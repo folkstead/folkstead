@@ -7,7 +7,7 @@ Status: Proposed outline; application implementation is not approved.
 ## Staged implementation outline (not yet authorized)
 
 1. Complete retention and operational details for the confirmed account model and
-   lifecycle defaults, initial creator admission, and platform support powers.
+   lifecycle defaults, public-creation abuse controls, and platform support powers.
    Use paths initially, with subdomains later, and the selected shared SQLite tenancy.
    Complete remaining stack decisions against those boundaries using current primary documentation.
 2. Preview creation and member onboarding: community name/purpose/guidelines,
@@ -30,7 +30,8 @@ Status: Proposed outline; application implementation is not approved.
 7. Complete the remaining initial experience: welcome/directory, conversations and
    events, moderation, privacy-preserving milestone configuration and consent.
    Exercise backup/restore/export/deletion and launch controls before inviting
-   external creators. Public creator signup is a later release decision.
+   external users. Launch with community creation available to any platform account
+   and invite-only membership. Per-community open registration is a later feature.
 
 Acceptance must include two-community negative authorization tests, expired/used/
 revoked invitation handling, platform recovery without membership disclosure,

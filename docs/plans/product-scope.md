@@ -28,14 +28,19 @@ database, or runtime exists at this planning checkpoint.
 - Owner invitation and moderation controls.
 - Basic branding and a small curated theme selection over a shared accessible layout.
 
-Community membership is **invite only** initially. Open registration and approval
-applications are future possibilities. There is no initial public community
-directory; owners share their links and invitations.
+Community membership is **invite only** initially. Later, each community's
+administrator will be able to choose open registration or invite-only joining.
+This is a per-community policy, not a platform-wide switch; open registration is
+not part of the initial release. Approval applications remain a separate future
+possibility. There is no initial public community directory; owners share their
+links and invitations.
 
-Creator access is a separate question from member access. Proposed rollout:
-prove independence and isolation, then invite creators to use the real creation
-flow, then open creation publicly with appropriate operational controls. The
-first-release creator-access policy is not yet decided.
+Community creation is open to anyone with a platform account at launch; no creator
+invitation or manual creator approval is required. Creating a community establishes
+its owner membership and does not grant access to other communities. Public
+creation does not make a community's membership or content public. Prove isolation
+and establish operational and abuse controls before external launch. This decision
+supersedes the proposed invite-only creator rollout.
 
 Owners can name the community, describe its purpose, upload a logo, select a theme,
 and set guidelines. Themes should change personality without separate application

@@ -15,6 +15,6 @@ to implement. Contributor and delivery rules live in [AGENTS.md](../AGENTS.md).
 | [Implementation stages](plans/implementation-stages.md) | Proposed; implementation not authorized | Planning sequencing, acceptance checks, or delivery |
 | [Reference findings](plans/reference-findings.md) | Observations only | Reusing interaction principles or evaluating reference-app patterns |
 
-Next decisions: [creator admission](plans/product-scope.md) and
-[retention and operational account details](plans/accounts-and-owner-access.md).
+Next decisions: [retention and operational account details](plans/accounts-and-owner-access.md).
+Creator access and initial versus future joining policies are confirmed in [product scope](plans/product-scope.md).
 Keep this index short; detailed decisions belong in their individual documents.

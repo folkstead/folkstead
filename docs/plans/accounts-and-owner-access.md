@@ -7,7 +7,8 @@ Status: Shared login, community identities, and lifecycle defaults confirmed; re
 ## Confirmed account model
 
 - Every member has a platform login, including members who do not create communities.
-  Creating communities is a separate capability; its admission policy remains open.
+  Anyone with a platform account can create a community at launch; no separate
+  creator invitation or approval is required.
 - Each community has a separate membership and profile for that person. For example,
   the same person can be Bob in Community A and Chris Jones in Community B.
 - Display names, profiles, roles, permissions, content, and notification preferences
@@ -16,6 +17,8 @@ Status: Shared login, community identities, and lifecycle defaults confirmed; re
 - Joining each community still requires its own invitation. Signing in alone does
   not authorize community access. Check the active membership and its permissions
   for every community-scoped operation, including uploads and background work.
+- Open registration is a future administrator-controlled choice per community;
+  initial membership remains invite-only. See [product scope](product-scope.md).
 - Creating a community establishes an owner membership. The platform dashboard can
   offer “Enter community” using the same login and current membership authorization;
   separate owner credentials are not required.
