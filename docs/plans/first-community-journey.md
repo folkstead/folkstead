@@ -288,4 +288,3 @@ both are incorporated above. No application checks have run at planning time.
 - [Better Auth Drizzle adapter](https://better-auth.com/docs/adapters/drizzle)
 - Existing [architecture references](architecture.md) cover Router, Tailwind,
   Hookstate, Zod, SQLite, Drizzle, shadcn, and NestJS.
-
