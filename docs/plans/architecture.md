@@ -1,19 +1,24 @@
 # Architecture options
 
-Status: Frontend choices partially selected; remaining stack and tenancy exploratory.
+Status: Frontend, validation, and backend choices partially selected; remaining stack and tenancy exploratory.
 
 [Planning index](../plans.md)
 
 ## Architecture decisions still open
 
-Frontend choices: Tailwind CSS for styling and Hookstate for client state are
-confirmed by the user. TanStack Router is selected under the user's delegated
+Frontend choices: Tailwind CSS for styling, Hookstate for client state, and
+shadcn/ui with Radix primitives for consistent UI components are confirmed by the
+user. Use shared components and theme tokens rather than independently styling
+each screen; explicitly select the Radix variant when scaffolding.
+TanStack Router is selected under the user's delegated
 router choice for its typed routes, parameters, and navigation. React is the
 proposed frontend framework for this combination. Strict TypeScript requirements
 are defined in [AGENTS.md](../../AGENTS.md).
 
-Zod is recommended for runtime input validation with inferred TypeScript types;
-it is not yet a selected dependency. SQLite is the recommended initial database
+Zod is confirmed for runtime input validation with inferred TypeScript types.
+NestJS is confirmed as the backend framework. Share applicable Zod contracts
+between client and server, with authoritative validation on the server.
+SQLite is the recommended initial database
 under discussion, assuming one backend host with persistent local storage;
 tenancy and migration details remain open. These choices do not authorize
 application scaffolding or dependency installation.
@@ -25,7 +30,7 @@ and validating data, and retesting constraints, transactions, and community isol
 Keep data conventions consistent and avoid unnecessary database-specific features;
 do not build a second database implementation or custom portability layer now.
 
-Backend framework, frontend build setup, database, package manager, hosting, authentication implementation,
+Frontend build setup, database, package manager, hosting, authentication implementation,
 community routing, and tenancy are not selected. A preliminary layout is
 `apps/web`, `apps/api`, `libs/ui`, and `libs/contracts`; it is not final.
 
@@ -51,4 +56,6 @@ References: [TanStack Router type safety](https://tanstack.com/router/latest/doc
 [Tailwind installation](https://tailwindcss.com/docs/installation/using-vite),
 [Hookstate getting started](https://hookstate.js.org/docs/getting-started/),
 [Zod](https://zod.dev/), [SQLite deployment guidance](https://www.sqlite.org/whentouse.html),
-and [Drizzle schema declarations](https://orm.drizzle.team/docs/sql-schema-declaration).
+[Drizzle schema declarations](https://orm.drizzle.team/docs/sql-schema-declaration),
+[shadcn/ui primitive options](https://ui.shadcn.com/docs/changelog/2026-01-base-ui),
+and [NestJS validation](https://docs.nestjs.com/techniques/validation).
