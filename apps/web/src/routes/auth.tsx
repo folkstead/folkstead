@@ -1,8 +1,9 @@
-import { Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { Link, useRouter } from "@tanstack/react-router";
+import { useContext, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Input } from "../../../../libs/ui/src/controls";
 import { auth } from "../auth-client";
+import { formText, NoticeContext, useAction } from "../state";
 
 type Mode = "signin" | "signup" | "recover" | "reset";
 
@@ -19,9 +20,22 @@ interface AuthPageProps {
   token?: string | undefined;
 }
 
-function field(data: FormData, key: string) {
-  const value = data.get(key);
-  return typeof value === "string" ? value : "";
+export function SignOut({ next, label = "Sign out" }: { next?: string; label?: string }) {
+  const { pending, status, run } = useAction();
+  const router = useRouter();
+  const setNotice = useContext(NoticeContext);
+  return (
+    <div className="signout">
+      <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(async () => {
+        const result = await auth.signOut();
+        if (result.error) throw new Error("Sign-out failed");
+        setNotice("");
+        router.clearCache();
+        await router.navigate({ to: "/sign-in", search: next ? { next } : {}, replace: true });
+      }, "We couldn't sign you out. Please try again.")}>{label}</Button>
+      {status.message && <p className="error" role="alert">{status.message}</p>}
+    </div>
+  );
 }
 
 export function AuthPage({ mode, next, token }: AuthPageProps) {
@@ -30,6 +44,7 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [unverifiedEmail, setUnverifiedEmail] = useState("");
+  const [signupComplete, setSignupComplete] = useState(false);
   const nextSearch = next ? { next } : {};
   const callbackURL = next ? "/sign-in?next=" + encodeURIComponent(next) : "/sign-in";
   const emailField = mode !== "reset";
@@ -52,11 +67,22 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
     }
   }
 
+  async function sendVerification(email: string) {
+    try {
+      const result = await auth.sendVerificationEmail({ email, callbackURL });
+      if (result.error) throw new Error("Verification mail failed");
+      setNotice("Check your email for a verification link, then sign in.");
+    } catch {
+      setError("We couldn't send verification mail. Please try again.");
+    }
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (signupComplete) return;
     const data = new FormData(event.currentTarget);
-    const email = field(data, "email").trim();
-    const password = field(data, "password");
+    const email = formText(data, "email").trim();
+    const password = formText(data, "password");
     void run(async () => {
       setUnverifiedEmail("");
       switch (mode) {
@@ -73,12 +99,13 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
           break;
         }
         case "signup": {
-          const result = await auth.signUp.email({ name: field(data, "name").trim(), email, password, callbackURL });
+          const result = await auth.signUp.email({ name: formText(data, "name").trim(), email, password, callbackURL });
+          setUnverifiedEmail(email);
           if (result.error) {
-            setUnverifiedEmail(email);
             setError("We couldn't complete signup. Check your details or request another verification email.");
           } else {
-            setNotice("Check your email for a verification link, then sign in.");
+            setSignupComplete(true);
+            await sendVerification(email);
           }
           break;
         }
@@ -114,15 +141,16 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
       </section>
       <div className="layout">
         <form className="panel form-stack" onSubmit={submit} aria-busy={pending}>
-          {!invalidReset && <>
-            {mode === "signup" && <label>Name<Input name="name" autoComplete="name" maxLength={80} required /></label>}
-            {emailField && <label>Email address<Input type="email" name="email" autoComplete="email" required /></label>}
+          {!invalidReset && !signupComplete && <>
+            {mode === "signup" && <label>Name<Input name="name" autoComplete="name" maxLength={80} disabled={pending} required /></label>}
+            {emailField && <label>Email address<Input type="email" name="email" autoComplete="email" disabled={pending} required /></label>}
             {passwordField && <label>Password<Input
               type="password"
               name="password"
               autoComplete={mode === "signin" ? "current-password" : "new-password"}
               minLength={mode === "signin" ? undefined : 8}
               maxLength={128}
+              disabled={pending}
               required
             /></label>}
             <Button type="submit" disabled={pending}>{action}</Button>
@@ -130,11 +158,7 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
           {(invalidReset || error) && <p className="error" role="alert">{invalidReset ? "This reset link is invalid or expired. Request a new one." : error}</p>}
           {notice && <p role="status">{notice}</p>}
           {unverifiedEmail && (
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(async () => {
-              const result = await auth.sendVerificationEmail({ email: unverifiedEmail, callbackURL });
-              if (result.error) setError("We couldn't send verification mail. Please try again.");
-              else setNotice("Check your email for a verification link.");
-            })}>Resend verification email</Button>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(() => sendVerification(unverifiedEmail))}>Resend verification email</Button>
           )}
           <div className="auth-links">
             {mode !== "signin" && <Link to="/sign-in" search={nextSearch}>Sign in</Link>}
