@@ -6,6 +6,11 @@ Status: Initial shared SQLite tenancy selected; remaining stack partially select
 
 ## Architecture decisions still open
 
+The [first journey plan](first-community-journey.md) proposes React/Vite, pnpm,
+Drizzle, and Better Auth for the approved R1 experience. These remain proposed
+until that implementation plan is approved; visual approval alone does not select
+additional dependencies or authorize scaffolding.
+
 Frontend choices: Tailwind CSS for styling, Hookstate for client state, and
 shadcn/ui with Radix primitives for consistent UI components are confirmed by the
 user. Use shared components and theme tokens rather than independently styling

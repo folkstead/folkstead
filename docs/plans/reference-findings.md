@@ -22,3 +22,13 @@ Preserve the interaction principles: inline errors/retries/instructions, pending
 indicators in stable controls, preserved labels/dimensions/content, and disabled
 actions when fresh data is required. Do not copy the whole app, its data, secrets,
 credentials, provider integrations, or purpose-specific assumptions.
+
+## Approved first-journey visual direction
+
+The user approved the Folkstead R1 mockup after reference inspection at Virtue Crew
+revision `16c8215`. That inspection covered `client/src/styles.css`, `ui.tsx`,
+`setup.tsx`, `home.tsx`, and the navigation in `main.tsx`. Carry forward the compact
+system-font layout, labeled shared fields, restrained panels, and guided onboarding.
+R1 adds community creation and a separate per-community display-name step; it is
+not a reproduction of Virtue Crew's identity model. See the
+[first journey plan](first-community-journey.md) for the approved flow and scope.
