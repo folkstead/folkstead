@@ -1,6 +1,6 @@
 # Architecture options
 
-Status: Frontend, validation, and backend choices partially selected; remaining stack and tenancy exploratory.
+Status: Initial shared SQLite tenancy selected; remaining stack partially selected.
 
 [Planning index](../plans.md)
 
@@ -18,9 +18,9 @@ are defined in [AGENTS.md](../../AGENTS.md).
 Zod is confirmed for runtime input validation with inferred TypeScript types.
 NestJS is confirmed as the backend framework. Share applicable Zod contracts
 between client and server, with authoritative validation on the server.
-SQLite is the recommended initial database
-under discussion, assuming one backend host with persistent local storage;
-tenancy and migration details remain open. These choices do not authorize
+SQLite is selected for the initial release, using one shared database on one
+backend host with persistent local storage. The user delegated the tenancy choice;
+the selected approach and tradeoffs are described below. These choices do not authorize
 application scaffolding or dependency installation.
 
 Drizzle ORM is proposed for typed database access and SQL migrations. It supports
@@ -35,20 +35,31 @@ subdomains planned for later. Use stable community IDs for data and authorizatio
 the URL resolves the community context but never grants access. Subdomain delivery
 will require a separate routing and session-security design when introduced.
 
-Frontend build setup, database, package manager, hosting, authentication implementation,
-and tenancy are not selected. A preliminary layout is
+Frontend build setup, package manager, hosting, and authentication implementation
+are not selected. A preliminary layout is
 `apps/web`, `apps/api`, `libs/ui`, and `libs/contracts`; it is not final.
 
-Compare these tenancy approaches against the [confirmed account model](accounts-and-owner-access.md):
+## Initial tenancy decision
 
-- Shared database with explicit tenant-scoped access and database-enforced
-  constraints/policies where supported: fewer provisioning units, but careful
-  isolation and per-community restore/deletion design are essential.
-- Separate community databases/storage scopes with a platform registry: clearer
-  data boundaries and individual restore units, but provisioning, schema upgrades,
-  backups, connection management, and jobs become fleet operations.
-- Schema-per-community in a shared database: another separation boundary, with
-  provisioning/migration and connection-context complexity to justify.
+Use one shared SQLite database for platform accounts and community-scoped data,
+consistent with the [confirmed account model](accounts-and-owner-access.md).
+This keeps provisioning, migrations, and whole-system backups simple initially.
+Separate databases per community would add provisioning and migration work;
+schema-per-community is not selected.
+
+Community-owned rows must carry a community ID. Use scoped uniqueness and composite
+foreign keys where needed to prevent references across communities. Enable foreign
+key enforcement and validate active membership and permissions on every scoped
+operation. SQLite constraints do not replace application authorization. Acceptance
+tests must attempt cross-community reads, writes, and references using two communities
+and distinct profiles behind the same platform login, plus an unauthorized account.
+
+Maintain automated consistent backups and test restore before external launch.
+A whole-database restore affects all communities; restoring one community requires
+a separate scoped export/import procedure, not replacing the live database file.
+Define deletion and backup-retention behavior before implementing those flows.
+Revisit PostgreSQL when measured write contention or multiple backend hosts justify
+it; do not build a second database implementation in advance.
 
 Evaluate self-service creation, independent community profiles and permissions, operational simplicity,
 backup/restore/export/deletion, tasks, chat delivery, notifications, uploads, and

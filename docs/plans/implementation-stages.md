@@ -8,8 +8,8 @@ Status: Proposed outline; application implementation is not approved.
 
 1. Define lifecycle rules for the confirmed shared platform login and independent
    community profiles, initial creator admission, and platform support powers.
-   Use paths initially, with subdomains later. Compare tenancy and select the smallest
-   complete stack against those boundaries using current primary documentation.
+   Use paths initially, with subdomains later, and the selected shared SQLite tenancy.
+   Complete remaining stack decisions against those boundaries using current primary documentation.
 2. Preview creation and member onboarding: community name/purpose/guidelines,
    theme, owner entry, invite acceptance, and the member landing experience.
    Choose visual direction without treating mockup approval as implementation approval.
