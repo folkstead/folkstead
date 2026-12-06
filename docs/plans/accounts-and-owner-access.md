@@ -1,44 +1,42 @@
 # Accounts and owner access
 
-Status: Account boundaries confirmed; creator-to-owner access proposal pending approval.
+Status: Shared platform login for every member and separate community identities confirmed; lifecycle details open.
 
 [Planning index](../plans.md)
 
-## Account scopes
+## Confirmed account model
 
-- A platform creator signs in to create and manage communities, eventually more
-  than one. Creating a community establishes an owner membership.
-- Member accounts belong to one community. Joining two communities means two
-  independent member accounts, even when the same email address is used.
-- Profiles, roles, permissions, messages, notification preferences, and account
-  deletion are independent per community. Membership elsewhere must not leak.
-- Invitations, authentication, password resets, and administrator actions must be
-  community-scoped. A community administrator manages only that community.
-- The link between platform creator login and owner membership is unresolved.
-  A global member identity plus memberships is not an acceptable silent substitute.
-- Platform administration is separate. Support access and powers must be designed
-  explicitly, not inherited as unrestricted community access.
+- Every member has a platform login, including members who do not create communities.
+  Creating communities is a separate capability; its admission policy remains open.
+- Each community has a separate membership and profile for that person. For example,
+  the same person can be Bob in Community A and Chris Jones in Community B.
+- Display names, profiles, roles, permissions, content, and notification preferences
+  are community-specific. Communities must not see the link between identities or
+  discover the person's other memberships.
+- Joining each community still requires its own invitation. Signing in alone does
+  not authorize community access. Check the active membership and its permissions
+  for every community-scoped operation, including uploads and background work.
+- Creating a community establishes an owner membership. The platform dashboard can
+  offer “Enter community” using the same login and current membership authorization;
+  separate owner credentials are not required.
+- Credentials and recovery belong to the platform account. Invitation acceptance
+  must verify the intended recipient; never link accounts merely from unverified
+  email input. Recovery and invitation responses must not reveal other memberships.
+- Community administration and platform administration remain separate. A community
+  administrator manages only their community. Shared login grants platform staff
+  no automatic access to private community content.
 
-## Next decision: creator access to the owner account
+## Lifecycle details still to design
 
-Recommendation, pending approval: create a real community-scoped owner member
-when creating the community, with a private explicit link from its creator account.
-The creator dashboard can offer “Enter community,” issuing a session for that
-specific member after checking the current link and membership permissions.
+Distinguish leaving/deleting a community profile from deleting the platform account.
+Specify ownership transfer, last-owner protection, community versus platform
+suspension, session revocation, credential recovery, and platform support powers.
+These details must be resolved before implementing the affected flows.
 
-This avoids requiring another password for each community the creator owns while
-preserving independent profiles, permissions, and sessions. It does not link
-ordinary members by email, expose a cross-community member directory, or give
-platform staff access. A platform login alone is not authorization to arbitrary
-community content. The link is a privileged authentication path and needs its
-own revocation, recovery, and audit rules.
+## Superseded decision
 
-Alternative: require separate community credentials for the owner too. This gives
-the simplest conceptual separation but adds setup and recovery friction for every
-community owned. A global member account is excluded by the confirmed model.
-
-Pending question: should creators enter their community-scoped owner accounts
-through their platform login, or maintain separate owner credentials?
-An answer selects the design, not permission to implement the application.
-Follow-up design must cover owner transfer/deletion, creator deletion, suspension,
-session revocation, recovery, and whether standalone owner credentials are needed.
+The earlier requirement for separate member credentials/accounts in each community,
+and the exclusion of a shared platform identity, are superseded by the user's
+explicit approval of platform login for every member. Independent community
+profiles and authorization boundaries remain required. This design approval does
+not authorize application implementation.

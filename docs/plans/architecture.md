@@ -39,7 +39,7 @@ Frontend build setup, database, package manager, hosting, authentication impleme
 and tenancy are not selected. A preliminary layout is
 `apps/web`, `apps/api`, `libs/ui`, and `libs/contracts`; it is not final.
 
-Compare these tenancy approaches after the account boundary is concrete:
+Compare these tenancy approaches against the [confirmed account model](accounts-and-owner-access.md):
 
 - Shared database with explicit tenant-scoped access and database-enforced
   constraints/policies where supported: fewer provisioning units, but careful
@@ -50,7 +50,7 @@ Compare these tenancy approaches after the account boundary is concrete:
 - Schema-per-community in a shared database: another separation boundary, with
   provisioning/migration and connection-context complexity to justify.
 
-Evaluate self-service creation, independent accounts, operational simplicity,
+Evaluate self-service creation, independent community profiles and permissions, operational simplicity,
 backup/restore/export/deletion, tasks, chat delivery, notifications, uploads, and
 a practical growth path. A `community_id` column alone does not prove isolation;
 separate databases alone do not either. Every request, subscription, cache key,

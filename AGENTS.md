@@ -27,8 +27,8 @@
 
 ## Product boundaries
 
-- Platform creator accounts and community member accounts are distinct. Do not replace independent community accounts with a global member identity.
-- Authentication, invitations, resets, permissions, content, uploads, and background work must enforce community scope. Email reuse across communities must work without revealing other memberships.
+- Every member uses a platform login, with separate community memberships and profiles. Creator capability does not grant access to arbitrary communities. Community names, roles, preferences, and content remain independent; never expose links to other community identities.
+- Authentication and credential recovery are platform-scoped. Invitations, membership authorization, content, uploads, and background work must enforce community scope. A platform session alone grants no community access; recovery and invitation responses must not reveal other memberships.
 - Community administration and platform administration are distinct; do not assume unrestricted support access.
 - Milestone dates are sensitive, private by default, with separate member consent for sharing and celebrations.
 

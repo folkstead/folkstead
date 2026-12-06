@@ -10,10 +10,11 @@ to implement. Contributor and delivery rules live in [AGENTS.md](../AGENTS.md).
 | Document | Status | Read when |
 | --- | --- | --- |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
-| [Accounts and owner access](plans/accounts-and-owner-access.md) | Boundaries confirmed; owner-access proposal open | Designing identity, permissions, onboarding, or account lifecycle |
+| [Accounts and owner access](plans/accounts-and-owner-access.md) | Shared login and community identities confirmed; lifecycle details open | Designing identity, permissions, onboarding, or account lifecycle |
 | [Architecture options](plans/architecture.md) | Stack partially selected; tenancy exploratory | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Implementation stages](plans/implementation-stages.md) | Proposed; implementation not authorized | Planning sequencing, acceptance checks, or delivery |
 | [Reference findings](plans/reference-findings.md) | Observations only | Reusing interaction principles or evaluating reference-app patterns |
 
-Next decision: [how a creator enters their community owner account](plans/accounts-and-owner-access.md).
+Next decisions: [account lifecycle and creator admission](plans/accounts-and-owner-access.md)
+and [database tenancy](plans/architecture.md).
 Keep this index short; detailed decisions belong in their individual documents.
