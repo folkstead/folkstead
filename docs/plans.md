@@ -11,7 +11,7 @@ to implement. Contributor and delivery rules live in [AGENTS.md](../AGENTS.md).
 | --- | --- | --- |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
 | [Accounts and owner access](plans/accounts-and-owner-access.md) | Boundaries confirmed; owner-access proposal open | Designing identity, permissions, onboarding, or account lifecycle |
-| [Architecture options](plans/architecture.md) | Exploratory | Choosing stack, routing, storage, or tenancy; also read account boundaries |
+| [Architecture options](plans/architecture.md) | Frontend choices partially selected; remaining architecture exploratory | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Implementation stages](plans/implementation-stages.md) | Proposed; implementation not authorized | Planning sequencing, acceptance checks, or delivery |
 | [Reference findings](plans/reference-findings.md) | Observations only | Reusing interaction principles or evaluating reference-app patterns |
 

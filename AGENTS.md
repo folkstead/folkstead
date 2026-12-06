@@ -18,6 +18,9 @@
 - Use Waypoint workflows when available; they replace Superpowers. Use Astra for architecture, planning, visual design, and mockup revisions; route routine implementation and tests through the applicable worker policy.
 - Folkstead application implementation is not yet approved. Do not scaffold Nx or choose frameworks, database, hosting, authentication, or a license merely because this repository exists.
 - Use an Nx monorepo and TypeScript for client and server application code once implementation is approved.
+- Write application code and tests in strict TypeScript (`.ts`, or `.tsx` for JSX). Require `strict`, `noUncheckedIndexedAccess`, and `exactOptionalPropertyTypes`; do not weaken compiler settings to make code pass.
+- Do not bypass proper types with explicit or implicit `any`, double assertions such as `as unknown as T`, unchecked casts/non-null assertions, suppression comments, or disabled lint rules. Use accurate types, narrowing, and runtime validation of `unknown` inputs at trust boundaries. Type assertions must reflect established evidence, not silence errors; negative type tests may use a documented `@ts-expect-error` only to verify an intentionally rejected case.
+- When scaffolding is approved, enforce these rules with type-aware linting and type checking in required CI, including tests and fixtures.
 - Choose the smallest complete solution. Reuse patterns, avoid speculative abstractions, and test meaningful behavior. Never cut validation, security, accessibility, or data-loss prevention.
 - Keep credentials, local machine details, operator data, and private continuity notes out of tracked documentation.
 - Virtue Crew is a read-only reference, not a migration source or a repository to modify for this task.
