@@ -30,8 +30,13 @@ and validating data, and retesting constraints, transactions, and community isol
 Keep data conventions consistent and avoid unnecessary database-specific features;
 do not build a second database implementation or custom portability layer now.
 
+Community URLs will initially use paths (for example `/c/garden-club`), with
+subdomains planned for later. Use stable community IDs for data and authorization;
+the URL resolves the community context but never grants access. Subdomain delivery
+will require a separate routing and session-security design when introduced.
+
 Frontend build setup, database, package manager, hosting, authentication implementation,
-community routing, and tenancy are not selected. A preliminary layout is
+and tenancy are not selected. A preliminary layout is
 `apps/web`, `apps/api`, `libs/ui`, and `libs/contracts`; it is not final.
 
 Compare these tenancy approaches after the account boundary is concrete:
