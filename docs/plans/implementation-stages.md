@@ -1,10 +1,13 @@
 # Implementation stages
 
-Status: Proposed outline; application implementation is not approved.
+Status: Broader release outline proposed; the [first community journey](first-community-journey.md) is approved for implementation.
 
 [Planning index](../plans.md)
 
-## Staged implementation outline (not yet authorized)
+## Staged release outline
+
+The first-journey plan defines the currently authorized subset. Later release
+features below are not implicitly authorized by approval of that slice.
 
 1. Complete retention and operational details for the confirmed account model and
    lifecycle defaults, public-creation abuse controls, and platform support powers.

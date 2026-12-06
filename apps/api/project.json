@@ -1,0 +1,15 @@
+{
+  "name": "api",
+  "projectType": "application",
+  "sourceRoot": "apps/api/src",
+  "targets": {
+    "dev": { "command": "tsx watch apps/api/src/main.ts" },
+    "lint": { "command": "eslint apps/api" },
+    "typecheck": { "command": "tsc -p apps/api --noEmit" },
+    "test": { "command": "vitest run --config apps/api/vitest.config.ts" },
+    "build": {
+      "command": "tsc -p apps/api/tsconfig.build.json",
+      "outputs": ["{workspaceRoot}/dist/api"]
+    }
+  }
+}

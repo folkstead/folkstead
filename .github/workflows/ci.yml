@@ -17,7 +17,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # While the repository is documentation-only, check the diff. Add app lint, typecheck, tests, and build when it is scaffolded.
       - name: Check whitespace and conflict markers
         shell: bash
         env:
@@ -28,3 +27,18 @@ jobs:
             base="$(git hash-object -t tree /dev/null)"
           fi
           git diff --check "$base" HEAD --
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npx --yes pnpm@12.26.0 install --frozen-lockfile
+      - name: Lint
+        run: npx --yes pnpm@12.26.0 lint
+      - name: Type check
+        run: npx --yes pnpm@12.26.0 typecheck
+      - name: Test
+        run: npx --yes pnpm@12.26.0 test
+      - name: Build
+        run: npx --yes pnpm@12.26.0 build

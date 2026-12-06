@@ -1,0 +1,20 @@
+import { fileURLToPath } from "node:url";
+import tailwind from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+
+const root = fileURLToPath(new URL(".", import.meta.url));
+const backendPort = process.env.FOLKSTEAD_API_PORT ?? "3001";
+
+export default defineConfig({
+  root,
+  plugins: [react(), tailwind()],
+  build: { outDir: "../../dist/web", emptyOutDir: true },
+  server: {
+    host: "127.0.0.1",
+    port: Number(process.env.FOLKSTEAD_WEB_PORT ?? "5173"),
+    strictPort: true,
+    proxy: { "/api": "http://127.0.0.1:" + backendPort },
+  },
+  test: { include: ["src/**/*.spec.ts?(x)"], environment: "jsdom" },
+});

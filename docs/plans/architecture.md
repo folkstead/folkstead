@@ -6,10 +6,9 @@ Status: Initial shared SQLite tenancy selected; remaining stack partially select
 
 ## Architecture decisions still open
 
-The [first journey plan](first-community-journey.md) proposes React/Vite, pnpm,
-Drizzle, and Better Auth for the approved R1 experience. These remain proposed
-until that implementation plan is approved; visual approval alone does not select
-additional dependencies or authorize scaffolding.
+The approved [first journey plan](first-community-journey.md) selects React/Vite,
+pnpm, Drizzle, and Better Auth for R1. React 18.3.1 is the initial compatibility
+baseline. Implementation authorization covers this bounded slice, not deployment.
 
 Frontend choices: Tailwind CSS for styling, Hookstate for client state, and
 shadcn/ui with Radix primitives for consistent UI components are confirmed by the
@@ -17,7 +16,7 @@ user. Use shared components and theme tokens rather than independently styling
 each screen; explicitly select the Radix variant when scaffolding.
 TanStack Router is selected under the user's delegated
 router choice for its typed routes, parameters, and navigation. React is the
-proposed frontend framework for this combination. Strict TypeScript requirements
+selected frontend framework for this combination. Strict TypeScript requirements
 are defined in [AGENTS.md](../../AGENTS.md).
 
 Zod is confirmed for runtime input validation with inferred TypeScript types.
@@ -25,10 +24,10 @@ NestJS is confirmed as the backend framework. Share applicable Zod contracts
 between client and server, with authoritative validation on the server.
 SQLite is selected for the initial release, using one shared database on one
 backend host with persistent local storage. The user delegated the tenancy choice;
-the selected approach and tradeoffs are described below. These choices do not authorize
-application scaffolding or dependency installation.
+the selected approach and tradeoffs are described below. The first-journey plan
+now authorizes scaffolding and dependency installation within its scope.
 
-Drizzle ORM is proposed for typed database access and SQL migrations. It supports
+Drizzle ORM is selected for typed database access and SQL migrations. It supports
 SQLite and PostgreSQL, but its table definitions and migrations are dialect-specific.
 A later move still requires adapting the schema and affected queries, transferring
 and validating data, and retesting constraints, transactions, and community isolation.
@@ -40,8 +39,8 @@ subdomains planned for later. Use stable community IDs for data and authorizatio
 the URL resolves the community context but never grants access. Subdomain delivery
 will require a separate routing and session-security design when introduced.
 
-Frontend build setup, package manager, hosting, and authentication implementation
-are not selected. A preliminary layout is
+Vite, pnpm, and Better Auth are selected for the first slice; hosting is not selected.
+The planned layout is
 `apps/web`, `apps/api`, `libs/ui`, and `libs/contracts`; it is not final.
 
 ## Initial tenancy decision

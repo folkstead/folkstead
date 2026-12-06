@@ -4,22 +4,26 @@
 > Edit-only workers implement and test; the coordinator owns review, integration,
 > commits, PRs, and CI.
 
-**Status:** Proposed implementation; visual direction R1 approved.
+**Status:** Approved; implementation in progress; visual direction R1 approved.
 **Goal:** A person creates a community, invites another person, and they join with
 a community-specific profile and participate in a persisted conversation.
 **Architecture:** One Nx workspace, a React browser client, and a NestJS API with
 one shared SQLite database. Platform authentication is shared; community membership
 and authorization are explicit. Serve browser and API through one origin.
 **Tech stack:** Confirmed TypeScript, Tailwind, Hookstate, shadcn/ui with Radix,
-TanStack Router, Zod, NestJS, SQLite. Proposed additions for this slice: React with
+TanStack Router, Zod, NestJS, SQLite. Approved additions for this slice: React with
 Vite, pnpm, Drizzle, Better Auth, Vitest, and Playwright.
 **Spec:** [Product scope](product-scope.md), [accounts](accounts-and-owner-access.md),
 [architecture](architecture.md), and the user-approved R1 onboarding mockup.
 **Mode:** Collaborative planning.
-**Delivery target:** Plan now; green feature PR and local preview after implementation approval.
-**Authorization:** “Looks good” approved R1 and preparation of this plan, not application
-implementation. Plan approval may authorize this bounded implementation and PR/CI
-delivery; merge and deployment remain separate.
+**Delivery target:** Green feature PR and verified local preview.
+**Authorization:** The user approved this plan with “Yes” and requested a React/Hookstate
+compatibility check. Implementation, local verification, and PR/CI delivery are
+authorized for this slice; merge and deployment remain separate.
+
+React compatibility: use React and React DOM 18.3.1 with matching React 18 types
+for this slice. Registry metadata for Hookstate 4.3.2 permits React 18 and 19;
+React 18 is a conservative baseline, not a claim that React 19 is unsupported.
 
 ## Approved visual direction
 
