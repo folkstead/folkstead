@@ -12,7 +12,9 @@
 
 ## Planning and implementation
 
-- Read [the planning record](docs/planning.md). Preserve confirmed decisions; proposals remain unapproved until accepted.
+- Start with [the planning index](docs/plans.md), then read only the plans relevant to the task and their explicit dependencies. Do not load the entire plans directory by default.
+- Keep individual plans in `docs/plans/`, using descriptive filenames and an explicit status (for example proposed, approved, implemented, or superseded). Keep `docs/plans.md` a short table of contents with links, status, and when to read each plan; do not accumulate detailed plans there.
+- Preserve confirmed decisions and distinguish them from proposals. Update the relevant plan and index as decisions change; link shared context instead of duplicating it. Keep completed or superseded plans available without requiring them for unrelated work.
 - Use Waypoint workflows when available; they replace Superpowers. Use Astra for architecture, planning, visual design, and mockup revisions; route routine implementation and tests through the applicable worker policy.
 - Folkstead application implementation is not yet approved. Do not scaffold Nx or choose frameworks, database, hosting, authentication, or a license merely because this repository exists.
 - Use an Nx monorepo and TypeScript for client and server application code once implementation is approved.
