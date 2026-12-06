@@ -1,0 +1,82 @@
+# Product scope
+
+Status: Confirmed direction and initial scope; unresolved details are called out below.
+
+[Planning index](../plans.md)
+
+## Confirmed direction
+
+Folkstead is the working name for a shared platform on which independent
+communities can eventually be created and operated by anyone. Each has its own
+purpose, identity, membership, rules, branding, profiles, conversations, events,
+guidelines, and administration. Online and in-person participation are equally
+important and can coexist in one community; communities are not permanently
+classified by participation mode.
+
+Use one shared codebase, an Nx monorepo, and TypeScript for client and server.
+Do not fork the application per community. Add libraries only for real boundaries.
+The repository began with only a README on `master`; no Nx scaffold, application,
+database, or runtime exists at this planning checkpoint.
+
+## Initial product scope
+
+- Welcome page with purpose and guidelines.
+- Member profiles and directory; profile location is optional.
+- Community conversations.
+- Events with in-person, online, and hybrid participation.
+- Optional configurable date-based milestones.
+- Owner invitation and moderation controls.
+- Basic branding and a small curated theme selection over a shared accessible layout.
+
+Community membership is **invite only** initially. Open registration and approval
+applications are future possibilities. There is no initial public community
+directory; owners share their links and invitations.
+
+Creator access is a separate question from member access. Proposed rollout:
+prove independence and isolation, then invite creators to use the real creation
+flow, then open creation publicly with appropriate operational controls. The
+first-release creator-access policy is not yet decided.
+
+Owners can name the community, describe its purpose, upload a logo, select a theme,
+and set guidelines. Themes should change personality without separate application
+implementations. Exact themes, visual style, and layouts need design review.
+Custom CSS, arbitrary layouts, a page builder, and a plugin system are excluded.
+
+## Events
+
+In-person events have a physical location; online events have a meeting URL;
+hybrid events have both. Show times appropriately for each member's time zone.
+Initially the organizer supplies an external meeting URL. Do not implement
+provider OAuth, meeting creation integrations, or built-in video now.
+
+Later integrations may let organizers connect a supported service and create or
+attach a meeting, but generic external URLs must remain available. Keep the core
+meeting information provider-neutral without speculative integration machinery.
+
+## Milestones and privacy
+
+A community can define named date-based milestones such as “Sobriety Date,”
+“Started Learning,” or “Joined the Club,” with a date-entry label or prompt.
+Members supply their own dates. Values are private by default; members control
+sharing. Anniversary reminders or celebrations are optional and require opt-in.
+Elapsed time and anniversaries can be derived from the date.
+
+Treat dates as potentially sensitive. A duration or anniversary announcement can
+reveal a date even if the raw date is hidden. Date sharing and announcement consent
+must be distinct. Exact UI, reminder delivery, time-zone/leap-day behavior, and
+handling of past announcements after consent withdrawal remain to be specified.
+Do not add automated achievements, custom-field builders, or a rules engine.
+
+## Name and explicit exclusions
+
+Folkstead remains the accepted working name. `folkstead.app` is only a domain
+candidate; a prior registry lookup suggested availability, but neither ownership
+nor current price/availability is established. Recheck before any purchase.
+Known existing uses include a handmade clothing/textile brand at folkstead.com,
+a FolkStead homesteading Telegram community, and “Moshi Folkstead” trading sites.
+Prior research was preliminary, not trademark clearance. Do not restart naming
+without a material new conflict.
+
+No duplicate repository, reference-app renaming or modification, reference-data
+migration, domain purchase, license selection, merge, or deployment is authorized
+by this planning record. Repository governance work does not authorize the app.
