@@ -1,0 +1,36 @@
+# Folkstead contributor instructions
+
+## Repository policy
+
+- All changes must go through pull requests. Never push directly to `master` or `main`.
+- Keep both branch names protected: require a PR and passing `CI` checks against the current base, prohibit force pushes and deletion, and configure no bypass actors, including administrators.
+- Do not disable protection, skip required checks, or weaken CI to merge a change. Missing, pending, cancelled, or failing checks are not passes.
+- The initial documentation-stage CI checks repository hygiene only. When application code is introduced, extend the required gate with meaningful lint, type checking, tests (including isolation), and builds in the same PR. Do not present documentation checks as application verification.
+- Use Conventional Commits, for example `feat: add community invitations`.
+- Implementation authorization includes verification, commits, pushes to feature branches, PR updates, and CI repair. Preserve explicit planning-only, local-only, no-push, and no-PR boundaries.
+- Merge requires the user's review/testing and explicit merge approval of the tested revision. Deployment requires separate authorization. Never infer either from green CI.
+
+## Planning and implementation
+
+- Read [the planning record](docs/planning.md). Preserve confirmed decisions; proposals remain unapproved until accepted.
+- Use Waypoint workflows when available; they replace Superpowers. Use Astra for architecture, planning, visual design, and mockup revisions; route routine implementation and tests through the applicable worker policy.
+- Folkstead application implementation is not yet approved. Do not scaffold Nx or choose frameworks, database, hosting, authentication, or a license merely because this repository exists.
+- Use an Nx monorepo and TypeScript for client and server application code once implementation is approved.
+- Choose the smallest complete solution. Reuse patterns, avoid speculative abstractions, and test meaningful behavior. Never cut validation, security, accessibility, or data-loss prevention.
+- Keep credentials, local machine details, operator data, and private continuity notes out of tracked documentation.
+- Virtue Crew is a read-only reference, not a migration source or a repository to modify for this task.
+
+## Product boundaries
+
+- Platform creator accounts and community member accounts are distinct. Do not replace independent community accounts with a global member identity.
+- Authentication, invitations, resets, permissions, content, uploads, and background work must enforce community scope. Email reuse across communities must work without revealing other memberships.
+- Community administration and platform administration are distinct; do not assume unrestricted support access.
+- Milestone dates are sensitive, private by default, with separate member consent for sharing and celebrations.
+
+## Interaction and delivery
+
+- Use shared transient save-success confirmations; keep errors, retries, and persistent instructions inline.
+- Keep pending indicators inside existing controls or fixed slots. Preserve labels, dimensions, and content; disable actions that depend on fresh data.
+- For approved UI/runtime work, prepare and verify a local preview before PR/CI, keep it running during CI and user testing, and provide its actual lifetime, clickable URL, and a short test checklist.
+- Documentation-only changes need a file walkthrough, not a runtime preview.
+- If providing a local development/test account password, use `test`; do not weaken production password policy to accommodate a fixture.
