@@ -1,10 +1,10 @@
 # Architecture options
 
-Status: Initial shared SQLite tenancy selected; remaining stack partially selected.
+Status: Initial stack and shared SQLite tenancy selected; operational decisions remain.
 
 [Planning index](../plans.md)
 
-## Architecture decisions still open
+## Initial stack decisions
 
 The approved [first journey plan](first-community-journey.md) selects React/Vite,
 pnpm, Drizzle, and Better Auth for R1. React 18.3.1 is the initial compatibility

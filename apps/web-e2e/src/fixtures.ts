@@ -1,0 +1,99 @@
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import sharp from "sharp";
+
+const password = "local-e2e-strong-password";
+export const guidelines = "Respect privacy and give everyone room to join the conversation.";
+
+export async function emailLink(page: Page, email: string, subject: string) {
+  const inbox = await page.context().newPage();
+  try {
+    await inbox.goto("/dev/inbox");
+    const record = inbox.getByRole("article").filter({
+      has: inbox.getByRole("heading", { name: subject, exact: true }),
+      hasText: "To " + email,
+    }).first();
+    await expect(record).toBeVisible();
+    const link = await record.getByRole("link", { name: "Open email link" }).getAttribute("href");
+    if (!link) throw new Error("Expected a local email with a link");
+    return link;
+  } finally {
+    await inbox.close();
+  }
+}
+
+export async function signIn(page: Page, email: string) {
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+export async function signUp(page: Page, email: string, next?: string) {
+  const ending = next ? "?next=" + encodeURIComponent(next) : "";
+  await page.goto("/sign-up" + ending);
+  await page.getByLabel("Name", { exact: true }).fill("Platform test account");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("Check your email for a verification link, then sign in.")).toBeVisible();
+  await page.goto(await emailLink(page, email, "Verify your Folkstead email"));
+  await expect(page.getByRole("heading", { name: "Your people are here." })).toBeVisible();
+  await signIn(page, email);
+}
+
+export async function createCommunity(page: Page, name: string, displayName: string, options: { logo?: boolean; retryCreation?: boolean } = {}) {
+  await page.getByRole("link", { name: "Create a community", exact: true }).click();
+  await page.getByLabel("Community name", { exact: true }).fill(name);
+  await page.getByLabel("What brings you together?").fill("Neighbors sharing food and stories.");
+  await page.getByLabel(/Your name in this community/).fill(displayName);
+  await page.getByRole("button", { name: "Continue", exact: true }).press("Enter");
+  const heading = page.getByRole("heading", { name: "Make it feel like your place." });
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeFocused();
+  await page.getByRole("radio", { name: "Clay" }).check();
+  await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
+  await page.getByLabel(/Community guidelines/).fill(guidelines);
+  if (options.logo) {
+    const image = await sharp({ create: { width: 12, height: 12, channels: 3, background: "#38563c" } }).png().toBuffer();
+    await page.getByLabel(/Community logo/).setInputFiles({ name: "community.png", mimeType: "image/png", buffer: image });
+  }
+  const submit = page.getByRole("button", { name: "Create community", exact: true });
+  if (options.retryCreation) {
+    await page.route("**/api/communities", (route) => route.fulfill({
+      status: 503, json: { code: "TEMPORARY_FAILURE" },
+    }), { times: 1 });
+  }
+  await submit.click();
+  if (options.retryCreation) {
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.getByLabel(/Community guidelines/)).toHaveValue(guidelines);
+    await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
+    await submit.click();
+  }
+  await expect(page.getByRole("heading", { name: "Good company starts with an invitation." })).toBeVisible();
+}
+
+export async function invite(page: Page, email: string) {
+  await page.getByLabel(/Member’s email address/).fill(email);
+  await page.getByRole("button", { name: "Send invitation" }).click();
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  return emailLink(page, email, "Your Folkstead invitation");
+}
+
+export async function join(page: Page, name: string, displayName: string) {
+  await expect(page.getByRole("heading", { name: "A seat at " + name + "." })).toBeVisible();
+  await expect(page.getByText(guidelines, { exact: true })).toBeVisible();
+  await page.getByLabel(/Your name here/).fill(displayName);
+  await page.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
+  await page.getByRole("button", { name: "Join community" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome, " + displayName + "." })).toBeVisible();
+}
+
+export async function post(page: Page, title: string, body: string) {
+  await page.getByRole("link", { name: "Conversations", exact: true }).click();
+  await page.getByLabel("Topic", { exact: true }).fill(title);
+  await page.getByLabel("Your message", { exact: true }).fill(body);
+  await page.getByRole("button", { name: "Post conversation" }).click();
+  await page.getByRole("link", { name: title, exact: true }).click();
+  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+}

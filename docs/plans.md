@@ -12,12 +12,12 @@ to implement. Contributor and delivery rules live in [AGENTS.md](../AGENTS.md).
 | --- | --- | --- |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
 | [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model and lifecycle defaults confirmed; retention details open | Designing identity, permissions, onboarding, or account lifecycle |
-| [Architecture options](plans/architecture.md) | Shared SQLite selected; remaining stack partially selected | Choosing stack, routing, storage, or tenancy; also read account boundaries |
+| [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Implementation stages](plans/implementation-stages.md) | Proposed; implementation not authorized | Planning sequencing, acceptance checks, or delivery |
-| [First community journey](plans/first-community-journey.md) | Approved; implementation in progress | Building the first create/invite/join/conversation slice |
+| [First community journey](plans/first-community-journey.md) | Implemented and locally verified; CI pending | Building the first create/invite/join/conversation slice |
 | [Reference findings](plans/reference-findings.md) | Observations only | Reusing interaction principles or evaluating reference-app patterns |
 
-Current work: implement and verify the [first community journey](plans/first-community-journey.md).
+Current work: verify and deliver the [first community journey](plans/first-community-journey.md).
 Retention and operational account details remain launch prerequisites in [accounts](plans/accounts-and-owner-access.md).
 Creator access and initial versus future joining policies are confirmed in [product scope](plans/product-scope.md).
 Keep this index short; detailed decisions belong in their individual documents.

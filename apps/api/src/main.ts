@@ -21,7 +21,7 @@ if (!config.local && existsSync(resolve(webDirectory, "index.html"))) {
       next();
       return;
     }
-    response.sendFile(resolve(webDirectory, "index.html"));
+    response.sendFile("index.html", { root: webDirectory });
   });
 }
 

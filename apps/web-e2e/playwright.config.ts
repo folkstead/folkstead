@@ -1,0 +1,51 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig, devices } from "@playwright/test";
+import { z } from "zod";
+
+const root = fileURLToPath(new URL("../..", import.meta.url));
+const port = z.coerce.number().int().min(1).max(65_535);
+const webPort = port.parse(process.env.FOLKSTEAD_E2E_WEB_PORT ?? 5273);
+const apiPort = port.parse(process.env.FOLKSTEAD_E2E_API_PORT ?? 3273);
+const origin = "http://127.0.0.1:" + webPort;
+const dataDirectory = process.env.FOLKSTEAD_E2E_DATA_DIR;
+if (!dataDirectory) throw new Error("Run the Playwright suite with pnpm e2e.");
+
+const env = {
+  NODE_ENV: "development",
+  FOLKSTEAD_WEB_PORT: String(webPort),
+  FOLKSTEAD_API_PORT: String(apiPort),
+  FOLKSTEAD_ORIGIN: origin,
+  FOLKSTEAD_DATA_DIR: dataDirectory,
+};
+
+export default defineConfig({
+  testDir: "./src",
+  outputDir: "../../test-results",
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: Boolean(process.env.CI),
+  timeout: 45_000,
+  use: {
+    ...devices["Desktop Chrome"],
+    baseURL: origin,
+    trace: "retain-on-failure",
+  },
+  webServer: [
+    {
+      command: "tsx --tsconfig apps/api/tsconfig.json apps/api/src/main.ts",
+      cwd: root,
+      env,
+      url: "http://127.0.0.1:" + apiPort + "/api/health",
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+    {
+      command: "vite --config apps/web-e2e/vite.config.ts",
+      cwd: root,
+      env,
+      url: origin + "/sign-in",
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+  ],
+});

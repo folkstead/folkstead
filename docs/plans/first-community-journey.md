@@ -4,7 +4,7 @@
 > Edit-only workers implement and test; the coordinator owns review, integration,
 > commits, PRs, and CI.
 
-**Status:** Approved; implementation in progress; visual direction R1 approved.
+**Status:** Implemented and locally verified; remote CI pending; visual direction R1 approved.
 **Goal:** A person creates a community, invites another person, and they join with
 a community-specific profile and participate in a persisted conversation.
 **Architecture:** One Nx workspace, a React browser client, and a NestJS API with
@@ -15,7 +15,7 @@ TanStack Router, Zod, NestJS, SQLite. Approved additions for this slice: React w
 Vite, pnpm, Drizzle, Better Auth, Vitest, and Playwright.
 **Spec:** [Product scope](product-scope.md), [accounts](accounts-and-owner-access.md),
 [architecture](architecture.md), and the user-approved R1 onboarding mockup.
-**Mode:** Collaborative planning.
+**Mode:** Approved implementation through a green PR and local preview.
 **Delivery target:** Green feature PR and verified local preview.
 **Authorization:** The user approved this plan with “Yes” and requested a React/Hookstate
 compatibility check. Implementation, local verification, and PR/CI delivery are
