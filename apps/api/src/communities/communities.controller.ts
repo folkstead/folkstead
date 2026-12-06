@@ -1,0 +1,43 @@
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Req, StreamableFile, UseGuards } from "@nestjs/common";
+import type { Request } from "express";
+import { createCommunitySchema } from "../../../../libs/contracts/src/community.js";
+import { platformAccount, SessionGuard } from "../auth/session.guard.js";
+import { validation } from "../validation.js";
+import { LogoService } from "./logo.service.js";
+import { CommunitiesService } from "./communities.service.js";
+
+@Controller("api")
+@UseGuards(SessionGuard)
+export class CommunitiesController {
+  constructor(
+    @Inject(CommunitiesService) private readonly communities: CommunitiesService,
+    @Inject(LogoService) private readonly logo: LogoService,
+  ) {}
+
+  @Get("communities/:id/logo")
+  async readLogo(@Req() request: Request, @Param("id") id: string) {
+    const data = await this.logo.read(platformAccount(request).id, id);
+    return new StreamableFile(data, { type: "image/webp" });
+  }
+
+  @Put("communities/:id/logo")
+  @HttpCode(204)
+  uploadLogo(@Req() request: Request, @Param("id") id: string, @Body() data: unknown) {
+    return this.logo.upload(platformAccount(request).id, id, data, request.get("content-type"));
+  }
+
+  @Get("me/communities")
+  list(@Req() request: Request) {
+    return this.communities.list(platformAccount(request).id);
+  }
+
+  @Post("communities")
+  create(@Req() request: Request, @Body() body: unknown) {
+    return this.communities.create(platformAccount(request).id, validation(createCommunitySchema, body));
+  }
+
+  @Get("communities/:slug")
+  summary(@Req() request: Request, @Param("slug") slug: string) {
+    return this.communities.summary(platformAccount(request).id, slug);
+  }
+}

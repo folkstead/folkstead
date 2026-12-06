@@ -18,6 +18,8 @@ describe("platform authentication through HTTP", () => {
   let runtime: Awaited<ReturnType<typeof createApp>>;
   let serverUrl: string;
   let failMail = false;
+  let verificationAttempts = 0;
+  let pausedRecovery: Promise<void> | undefined;
 
   beforeAll(async () => {
     inbox = await openLocalInbox();
@@ -26,6 +28,8 @@ describe("platform authentication through HTTP", () => {
       { origin, databasePath: join(directory, "test.sqlite"), secret: randomBytes(32).toString("hex"), local: true },
       {
         async send(message) {
+          if (message.subject.includes("Verify")) verificationAttempts++;
+          if (message.subject.includes("Reset")) await pausedRecovery;
           if (failMail) throw new Error("Test mail outage");
           await transport.send(message);
         },
@@ -44,7 +48,7 @@ describe("platform authentication through HTTP", () => {
     rmSync(directory, { recursive: true, force: true });
   });
 
-  function request(path: string, options: { body?: object; cookie?: string; from?: string } = {}) {
+  function request(path: string, options: { body?: object; cookie?: string; from?: string; signal?: AbortSignal } = {}) {
     const headers = new Headers({ origin: options.from ?? origin });
     if (options.cookie) headers.set("cookie", options.cookie);
     if (!options.body) return fetch(serverUrl + path, { headers, redirect: "manual" });
@@ -54,6 +58,7 @@ describe("platform authentication through HTTP", () => {
       headers,
       body: JSON.stringify(options.body),
       redirect: "manual",
+      ...(options.signal ? { signal: options.signal } : {}),
     });
   }
 
@@ -72,6 +77,7 @@ describe("platform authentication through HTTP", () => {
   }
 
   async function verify(email: string) {
+    expect((await request("/api/auth/send-verification-email", { body: { email, callbackURL: "/sign-in" } })).status).toBe(200);
     const link = messageLink(email, "Verify your Folkstead email");
     const response = await request(link.pathname + link.search);
     expect([200, 302]).toContain(response.status);
@@ -126,12 +132,22 @@ describe("platform authentication through HTTP", () => {
     expect((await request("/api/session", { cookie: second })).status).toBe(401);
   });
 
-  it("blocks an existing session and fresh sign-in after platform suspension", async () => {
+  it("blocks existing application and authentication sessions after platform suspension", async () => {
+    const activeEmail = "active-during-suspension@example.test";
+    const active = await authenticated(activeEmail);
     const email = "suspended@example.test";
     const signedIn = await authenticated(email);
     runtime.db.update(user).set({ status: "suspended" }).where(eq(user.email, email)).run();
     expect((await request("/api/session", { cookie: signedIn })).status).toBe(401);
     expect((await signin(email)).status).toBe(401);
+    expect((await request("/api/auth/get-session", { cookie: signedIn })).status).toBe(401);
+    const update = await request("/api/auth/update-user", { cookie: signedIn, body: { name: "Changed while suspended" } });
+    expect(update.status).toBe(401);
+    const current = await request("/api/auth/get-session", { cookie: active });
+    expect(current.status).toBe(200);
+    expect(await current.json()).toHaveProperty("user.email", activeEmail);
+    expect((await request("/api/auth/request-password-reset", { cookie: signedIn, body: { email } })).status).toBe(200);
+    expect((await request("/api/auth/sign-out", { cookie: signedIn, body: {} })).status).toBe(200);
   });
 
   it("keeps recovery responses identical and allows a retry following mail failure", async () => {
@@ -148,6 +164,7 @@ describe("platform authentication through HTTP", () => {
       const rejected = await recover(email);
       expect(rejected.status).toBe(200);
       expect(await rejected.json()).toEqual(publicResponse);
+      await runtime.flushMail();
       expect(inbox.messages.some((mail) => mail.to === email && mail.subject.includes("Reset"))).toBe(false);
     } finally {
       failMail = false;
@@ -155,7 +172,50 @@ describe("platform authentication through HTTP", () => {
     const retry = await recover(email);
     expect(retry.status).toBe(200);
     expect(await retry.json()).toEqual(publicResponse);
+    await runtime.flushMail();
     expect(messageLink(email, "Reset your Folkstead password").pathname).toMatch(/^\/api\/auth\/reset-password\//);
+  });
+
+  it("lets the client detect a verification delivery outage and resend without signing up again", async () => {
+    const email = "new-signup@example.test";
+    const attemptsBeforeSignup = verificationAttempts;
+    const send = () => request("/api/auth/send-verification-email", { body: { email, callbackURL: "/sign-in" } });
+
+    failMail = true;
+    try {
+      expect((await signup(email)).status).toBe(200);
+      const resume = runtime.db.select().from(user).where(eq(user.email, email)).get();
+      expect(resume?.emailVerified).toBe(false);
+      expect(verificationAttempts).toBe(attemptsBeforeSignup);
+      const failed = await send();
+      expect(failed.status).toBe(503);
+      expect(await failed.json()).toHaveProperty("code", "VERIFICATION_DELIVERY_FAILED");
+    } finally {
+      failMail = false;
+    }
+    expect((await send()).status).toBe(200);
+    const verification = messageLink(email, "Verify your Folkstead email");
+    expect((await request(verification.pathname + verification.search)).status).toBe(302);
+    expect((await signin(email)).status).toBe(200);
+  });
+
+  it("responds to password recovery before the blocked transport can complete", async () => {
+    const email = "paused-recovery@example.test";
+    await authenticated(email);
+    const release = Promise.withResolvers<void>();
+    pausedRecovery = release.promise;
+    try {
+      const result = await request("/api/auth/request-password-reset", {
+        body: { email, redirectTo: "/reset-password" },
+        signal: AbortSignal.timeout(2_500),
+      });
+      expect(result.status).toBe(200);
+      expect(inbox.messages.some((item) => item.to === email && item.subject.includes("Reset"))).toBe(false);
+    } finally {
+      pausedRecovery = undefined;
+      release.resolve();
+      await runtime.flushMail();
+    }
   });
 
   it("rejects expired and used reset tokens and revokes old sessions after resetting", async () => {
@@ -164,6 +224,7 @@ describe("platform authentication through HTTP", () => {
     async function recoverToken() {
       const response = await request("/api/auth/request-password-reset", { body: { email, redirectTo: "/reset-password" } });
       expect(response.status).toBe(200);
+      await runtime.flushMail();
       const link = messageLink(email, "Reset your Folkstead password");
       const token = link.pathname.split("/").at(-1);
       if (!token) throw new Error("Expected a reset token");

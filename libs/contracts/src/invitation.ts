@@ -1,0 +1,29 @@
+import { z } from "zod";
+import { displayNameSchema } from "./community.js";
+
+export const issueInvitationSchema = z.object({
+  email: z.email().max(254).trim().transform((email) => email.toLowerCase()),
+}).strict();
+
+export const acceptInvitationSchema = z.object({
+  displayName: displayNameSchema,
+  guidelinesAccepted: z.literal(true),
+}).strict();
+
+export const invitationSchema = z.object({
+  id: z.uuid(),
+  email: z.email(),
+  status: z.enum(["pending", "accepted", "revoked", "expired"]),
+  deliveryStatus: z.enum(["pending", "sent", "failed"]),
+  expiresAt: z.iso.datetime(),
+});
+
+export const invitationsSchema = z.array(invitationSchema);
+
+export const invitationPreviewSchema = z.object({
+  name: z.string(),
+  purpose: z.string(),
+  guidelines: z.string(),
+});
+
+export type Invitation = z.infer<typeof invitationSchema>;

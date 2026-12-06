@@ -9,7 +9,12 @@ import type { MailService } from "../mail/mail.service.js";
 
 export const AUTH = Symbol("auth");
 
-export function createAuth(config: AppConfig, db: AppDatabase, mail: MailService) {
+export function createAuth(
+  config: AppConfig,
+  db: AppDatabase,
+  mail: MailService,
+  runInBackground: (task: Promise<unknown>) => void,
+) {
   return betterAuth({
     appName: "Folkstead",
     baseURL: config.origin,
@@ -17,7 +22,7 @@ export function createAuth(config: AppConfig, db: AppDatabase, mail: MailService
     database: drizzleAdapter(db, { provider: "sqlite" }),
     trustedOrigins: [config.origin],
     logger: { disabled: true },
-    advanced: { useSecureCookies: !config.local },
+    advanced: { useSecureCookies: !config.local, backgroundTasks: { handler: runInBackground } },
     rateLimit: { enabled: !config.local },
     session: { cookieCache: { enabled: false } },
     user: { additionalFields: { status: { type: ["active", "suspended"], input: false, defaultValue: "active" } } },
@@ -37,9 +42,16 @@ export function createAuth(config: AppConfig, db: AppDatabase, mail: MailService
       },
     },
     emailVerification: {
-      sendOnSignUp: true,
+      sendOnSignUp: false,
       async sendVerificationEmail({ user: account, url }) {
-        await mail.send({ to: account.email, subject: "Verify your Folkstead email", text: url });
+        try {
+          await mail.send({ to: account.email, subject: "Verify your Folkstead email", text: url });
+        } catch {
+          throw new APIError("SERVICE_UNAVAILABLE", {
+            code: "VERIFICATION_DELIVERY_FAILED",
+            message: "Verification mail could not be delivered",
+          });
+        }
       },
     },
     databaseHooks: {
