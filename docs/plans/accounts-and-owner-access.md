@@ -1,6 +1,6 @@
 # Accounts and owner access
 
-Status: Shared platform login for every member and separate community identities confirmed; lifecycle details open.
+Status: Shared login, community identities, and lifecycle defaults confirmed; retention and operational details open.
 
 [Planning index](../plans.md)
 
@@ -26,12 +26,29 @@ Status: Shared platform login for every member and separate community identities
   administrator manages only their community. Shared login grants platform staff
   no automatic access to private community content.
 
-## Lifecycle details still to design
+## Confirmed lifecycle defaults
 
-Distinguish leaving/deleting a community profile from deleting the platform account.
-Specify ownership transfer, last-owner protection, community versus platform
-suspension, session revocation, credential recovery, and platform support powers.
-These details must be resolved before implementing the affected flows.
+- Leaving a community immediately revokes access to that community without affecting
+  other memberships. Existing conversations remain intact; profile removal and
+  attribution after leaving are separate decisions, not implied account deletion.
+- Deleting the platform account removes access everywhere and deletes personal
+  profile data. Explain retained content before confirmation. Keep shared
+  conversations readable, replace the deleted person's attribution with “Deleted
+  member,” and remove profile links. This does not mean post bodies are anonymous.
+- Ownership transfer requires the recipient to accept before the current owner
+  steps down. The last owner must transfer ownership or close the community before
+  leaving or deleting their platform account.
+- Community suspension blocks access only to that community. Platform suspension
+  blocks the shared login and access everywhere. Neither automatically deletes data.
+
+## Details still to design
+
+Define handling of personal information within retained posts and attachments,
+deletion requests, backup retention and deletion after restore, and profile removal
+or attribution when someone only leaves a community. Also specify community closure,
+credential recovery, session revocation mechanics, and platform support powers.
+Resolve these details before implementing the affected flows; no retention duration
+or unrestricted support access is approved by the defaults above.
 
 ## Superseded decision
 

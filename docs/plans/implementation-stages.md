@@ -6,8 +6,8 @@ Status: Proposed outline; application implementation is not approved.
 
 ## Staged implementation outline (not yet authorized)
 
-1. Define lifecycle rules for the confirmed shared platform login and independent
-   community profiles, initial creator admission, and platform support powers.
+1. Complete retention and operational details for the confirmed account model and
+   lifecycle defaults, initial creator admission, and platform support powers.
    Use paths initially, with subdomains later, and the selected shared SQLite tenancy.
    Complete remaining stack decisions against those boundaries using current primary documentation.
 2. Preview creation and member onboarding: community name/purpose/guidelines,
@@ -36,6 +36,9 @@ Acceptance must include two-community negative authorization tests, expired/used
 revoked invitation handling, platform recovery without membership disclosure,
 membership revocation despite a valid platform session, concurrent provisioning/invite use,
 member privacy, time-zone/event-mode behavior, and meaningful failure/retry paths.
+Lifecycle checks must cover immediate scoped access revocation, platform-wide
+suspension, ownership acceptance and last-owner protection, and account deletion
+with removed profiles and “Deleted member” attribution on retained conversations.
 Use safe fixtures; never reference-app or operator data. Expand checks with each
 slice rather than building empty infrastructure for every future feature.
 
