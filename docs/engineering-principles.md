@@ -1,0 +1,89 @@
+# Engineering principles
+
+Status: Approved by the user; applies to future planning, implementation, and review.
+
+[Planning index](plans.md) · [Contributor rules](../AGENTS.md)
+
+These principles support a larger Folkstead without requiring a wholesale rewrite
+of the first journey. Apply them to new work and improve existing code where that
+work touches it. They do not authorize implementing unapproved features.
+
+## Structure and ownership
+
+Use a modular monolith: one React app and one NestJS backend organized around
+features. Meetups and Chat each own their components, hooks, backend module, and
+tests. Create Nx libraries for real boundaries, not automatically for every folder.
+Avoid circular feature dependencies and miscellaneous utility collections.
+
+Routes compose screens and load data. Controllers validate requests and call
+services. Components own presentation and interaction; backend services own
+business operations. Split distinct responsibilities when needed rather than
+enforcing arbitrary file-length limits.
+
+## Reuse and contracts
+
+Shared buttons, fields, dialogs, avatars, empty states, and save/error feedback
+have one implementation. Use the established Tailwind theme tokens and
+shadcn/Radix patterns. Feature components such as `MeetupCard` and `ChatMessage`
+stay with their feature until another feature needs them. Prefer small composed
+components to a universal component with many configuration flags.
+
+Centralize repeated business rules, including permissions, RSVP eligibility, and
+message editing. The frontend may anticipate a rule for usability; the backend
+remains authoritative. Similar markup alone is not proof that two business
+concepts need the same abstraction. Extract shared code when it simplifies its
+callers and has a clear responsibility.
+
+Keep shared UI in `libs/ui` and Zod API input/output schemas in `libs/contracts`.
+Infer TypeScript types from schemas; validate untrusted inputs at boundaries.
+Keep database rows internal to the backend and return explicit API projections.
+Follow the strict TypeScript and type-safety requirements in `AGENTS.md`.
+
+## State and community scope
+
+Give each kind of state a clear owner:
+
+- The server owns persisted data.
+- URLs own navigation and shareable filters.
+- Local component state owns temporary UI details.
+- Hookstate coordinates client state that needs to be shared.
+
+Avoid competing copies of server data. When caching or real-time updates are
+introduced, specify invalidation and reconciliation behavior in the feature plan.
+
+Every community-owned Meetup, Chat message, upload, cache entry, and background
+job has explicit community scope. Enforce active membership and permissions on
+the server. Community switching and sign-out must clear stale community-specific
+client state. Never expose a member's profiles or memberships in other communities.
+
+## Interaction, failure, and concurrency
+
+Design failure paths alongside success. Preserve drafts, prevent duplicate
+submissions, provide actionable retries, and keep pending controls stable. Chat
+must distinguish sending, sent, and failed messages when that behavior is built.
+Meetup operations such as capacity-limited RSVPs need transactions and constraints
+that remain correct under concurrent requests. Define retry safety for mutations
+where retrying could create duplicate data.
+
+Shared controls must support keyboard navigation, focus management, meaningful
+labels, accessible validation, mobile layouts, and consistent themes. Use shared
+transient save confirmations and inline errors, retries, and persistent guidance.
+
+## Verification and reference use
+
+Test observable behavior and boundaries: focused business-rule tests, integration
+tests for authorization and database constraints, and a small set of complete
+browser journeys. Include cross-community access attempts, meaningful failures,
+and concurrency checks where competing writes affect correctness. Avoid tests
+that only mirror implementation details.
+
+Inspect Virtue Crew's relevant Meetups and Chat flows and code before designing
+their Folkstead counterparts. Record the behaviors carried over and reasons for
+intentional differences. Adapt them to Folkstead's community isolation and
+independent profiles. Follow the [reference guidance](plans/reference-findings.md)
+and keep Virtue Crew read-only.
+
+Add infrastructure for concrete needs. Keep migrations reviewed and data
+conventions consistent, but do not introduce speculative plugin systems, generic
+repositories, or a custom database portability layer. SQLite-to-PostgreSQL
+migration remains a deliberate schema, data-transfer, and verification task.

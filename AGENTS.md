@@ -16,16 +16,32 @@
 - Keep individual plans in `docs/plans/`, using descriptive filenames and an explicit status (for example proposed, approved, implemented, or superseded). Keep `docs/plans.md` a short table of contents with links, status, and when to read each plan; do not accumulate detailed plans there.
 - Preserve confirmed decisions and distinguish them from proposals. Update the relevant plan and index as decisions change; link shared context instead of duplicating it. Keep completed or superseded plans available without requiring them for unrelated work.
 - Use Waypoint workflows when available; they replace Superpowers. Use Astra for architecture, planning, visual design, and mockup revisions; route routine implementation and tests through the applicable worker policy.
-- Folkstead application implementation is not yet approved. Do not scaffold Nx or choose frameworks, database, hosting, authentication, or a license merely because this repository exists.
+- Application implementation is approved for the bounded [first community journey](docs/plans/first-community-journey.md). Follow its stack and scope; broader features, hosting, deployment, and license selection are not authorized merely because this repository exists.
 - Use an Nx monorepo and TypeScript for client and server application code once implementation is approved.
+- Write application code and tests in strict TypeScript (`.ts`, or `.tsx` for JSX). Require `strict`, `noUncheckedIndexedAccess`, and `exactOptionalPropertyTypes`; do not weaken compiler settings to make code pass.
+- Do not bypass proper types with explicit or implicit `any`, double assertions such as `as unknown as T`, unchecked casts/non-null assertions, suppression comments, or disabled lint rules. Use accurate types, narrowing, and runtime validation of `unknown` inputs at trust boundaries. Type assertions must reflect established evidence, not silence errors; negative type tests may use a documented `@ts-expect-error` only to verify an intentionally rejected case.
+- When scaffolding is approved, enforce these rules with type-aware linting and type checking in required CI, including tests and fixtures.
 - Choose the smallest complete solution. Reuse patterns, avoid speculative abstractions, and test meaningful behavior. Never cut validation, security, accessibility, or data-loss prevention.
 - Keep credentials, local machine details, operator data, and private continuity notes out of tracked documentation.
 - Virtue Crew is a read-only reference, not a migration source or a repository to modify for this task.
+- Use [Virtue Crew](https://github.com/octadecimal/virtue-crew) as the product reference for what a community is, including its Meetups and Chat functionality, as well as UI and code patterns. Before planning or implementing either feature, inspect the corresponding reference flows and code. Adapt them to Folkstead's community isolation and independent profiles; the initial conversation slice does not replace this product direction. See [reference findings](docs/plans/reference-findings.md).
+
+## Engineering principles
+
+- Follow the approved [engineering principles](docs/engineering-principles.md) when planning, implementing, and reviewing features.
+- Keep a modular monolith: organize the React app and NestJS backend by feature, with explicit dependencies and no circular imports.
+- Reuse shared UI and interaction behavior; keep feature components local until another feature needs them. Prefer composition over large configurable components.
+- Centralize business rules in backend services. Keep routes and controllers thin, and share Zod API contracts rather than database rows.
+- Give each kind of state one owner: server for persisted data, URL for navigation/shareable filters, local state for temporary UI, and Hookstate for coordinated client state.
+- Scope data, caches, uploads, and background work by community. Clear community-specific client state on community changes or sign-out.
+- Design failures and concurrency with success: preserve drafts, prevent duplicate submissions, provide retries, and use transactions and constraints for competing writes.
+- Build accessibility, theme tokens, and consistent feedback into shared controls. Test business behavior, authorization, isolation, and critical browser journeys.
+- Add infrastructure and abstractions for demonstrated needs. Reuse should simplify callers; do not create generic repositories, plugin systems, or database portability layers speculatively.
 
 ## Product boundaries
 
-- Platform creator accounts and community member accounts are distinct. Do not replace independent community accounts with a global member identity.
-- Authentication, invitations, resets, permissions, content, uploads, and background work must enforce community scope. Email reuse across communities must work without revealing other memberships.
+- Every member uses a platform login, with separate community memberships and profiles. Creator capability does not grant access to arbitrary communities. Community names, roles, preferences, and content remain independent; never expose links to other community identities.
+- Authentication and credential recovery are platform-scoped. Invitations, membership authorization, content, uploads, and background work must enforce community scope. A platform session alone grants no community access; recovery and invitation responses must not reveal other memberships.
 - Community administration and platform administration are distinct; do not assume unrestricted support access.
 - Milestone dates are sensitive, private by default, with separate member consent for sharing and celebrations.
 

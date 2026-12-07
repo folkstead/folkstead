@@ -1,0 +1,15 @@
+{
+  "name": "web",
+  "projectType": "application",
+  "sourceRoot": "apps/web/src",
+  "targets": {
+    "dev": { "command": "vite --config apps/web/vite.config.ts" },
+    "lint": { "command": "eslint apps/web libs" },
+    "typecheck": { "command": "tsc -p apps/web --noEmit" },
+    "test": { "command": "vitest run --config apps/web/vite.config.ts" },
+    "build": {
+      "command": "vite build --config apps/web/vite.config.ts",
+      "outputs": ["{workspaceRoot}/dist/web"]
+    }
+  }
+}

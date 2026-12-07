@@ -1,0 +1,55 @@
+import type { IncomingHttpHeaders } from "node:http";
+import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
+import type { CanActivate, ExecutionContext } from "@nestjs/common";
+import { fromNodeHeaders } from "better-auth/node";
+import { eq } from "drizzle-orm";
+import type { Request } from "express";
+import { DATABASE } from "../db/database.js";
+import type { AppDatabase } from "../db/database.js";
+import { user } from "../db/schema.js";
+import { AUTH } from "./auth.js";
+import type { PlatformAuth } from "./auth.js";
+
+interface PlatformAccount {
+  id: string;
+  email: string;
+}
+
+type PlatformSession =
+  | { status: "anonymous" | "inactive" }
+  | { status: "active"; account: PlatformAccount };
+
+export async function readPlatformSession(auth: PlatformAuth, db: AppDatabase, headers: IncomingHttpHeaders): Promise<PlatformSession> {
+  const session = await auth.api.getSession({
+    headers: fromNodeHeaders(headers),
+    query: { disableCookieCache: true, disableRefresh: true },
+  });
+  if (!session) return { status: "anonymous" };
+  const account = db.select().from(user).where(eq(user.id, session.user.id)).get();
+  if (!account?.emailVerified || account.status !== "active") return { status: "inactive" };
+  return { status: "active", account: { id: account.id, email: account.email } };
+}
+
+const accounts = new WeakMap<Request, PlatformAccount>();
+
+export function platformAccount(request: Request): PlatformAccount {
+  const account = accounts.get(request);
+  if (!account) throw new UnauthorizedException({ code: "SIGN_IN_REQUIRED" });
+  return account;
+}
+
+@Injectable()
+export class SessionGuard implements CanActivate {
+  constructor(
+    @Inject(AUTH) private readonly auth: PlatformAuth,
+    @Inject(DATABASE) private readonly db: AppDatabase,
+  ) {}
+
+  async canActivate(context: ExecutionContext) {
+    const request = context.switchToHttp().getRequest<Request>();
+    const session = await readPlatformSession(this.auth, this.db, request.headers);
+    if (session.status !== "active") throw new UnauthorizedException({ code: "SIGN_IN_REQUIRED" });
+    accounts.set(request, session.account);
+    return true;
+  }
+}

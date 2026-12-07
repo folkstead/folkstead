@@ -1,14 +1,18 @@
 # Implementation stages
 
-Status: Proposed outline; application implementation is not approved.
+Status: Broader release outline proposed; the [first community journey](first-community-journey.md) is approved for implementation.
 
 [Planning index](../plans.md)
 
-## Staged implementation outline (not yet authorized)
+## Staged release outline
 
-1. Resolve creator/owner access and initial creator admission. Define platform
-   support powers and community routing. Compare tenancy and select the smallest
-   complete stack against those boundaries using current primary documentation.
+The first-journey plan defines the currently authorized subset. Later release
+features below are not implicitly authorized by approval of that slice.
+
+1. Complete retention and operational details for the confirmed account model and
+   lifecycle defaults, public-creation abuse controls, and platform support powers.
+   Use paths initially, with subdomains later, and the selected shared SQLite tenancy.
+   Complete remaining stack decisions against those boundaries using current primary documentation.
 2. Preview creation and member onboarding: community name/purpose/guidelines,
    theme, owner entry, invite acceptance, and the member landing experience.
    Choose visual direction without treating mockup approval as implementation approval.
@@ -16,22 +20,29 @@ Status: Proposed outline; application implementation is not approved.
    slices. Obtain explicit application implementation approval.
 4. Scaffold Nx and the chosen TypeScript stack with lint, type checking, tests,
    builds, and required CI. Implement community provisioning, owner membership,
-   invitations, and community-specific sign-in/reset/session handling.
+   invitations, platform sign-in/recovery/session handling, and community-scoped authorization.
 5. Complete the first useful slice: creator creates and themes a community,
-   invites a member, member creates an account, then they start a conversation
+   invites a member, member signs in or creates a platform account and joins with
+   a community profile, then they start a conversation
    or participate in an event. Choose one interaction for the first slice;
    conversations and all three event modes remain part of the initial scope.
-6. Repeat in a second community. Verify email reuse, isolated sessions and roles,
-   scoped invites/resets, and rejection of cross-community content access. Include
+6. Repeat in a second community with the same platform login and a different name.
+   Verify independent profiles and roles, scoped invites, private membership links,
+   platform recovery, and rejection of cross-community content access. Include
    uploads, background jobs, notifications, and live delivery as each is introduced.
 7. Complete the remaining initial experience: welcome/directory, conversations and
    events, moderation, privacy-preserving milestone configuration and consent.
    Exercise backup/restore/export/deletion and launch controls before inviting
-   external creators. Public creator signup is a later release decision.
+   external users. Launch with community creation available to any platform account
+   and invite-only membership. Per-community open registration is a later feature.
 
 Acceptance must include two-community negative authorization tests, expired/used/
-revoked invitation handling, reset scoping, concurrent provisioning/invite use,
+revoked invitation handling, platform recovery without membership disclosure,
+membership revocation despite a valid platform session, concurrent provisioning/invite use,
 member privacy, time-zone/event-mode behavior, and meaningful failure/retry paths.
+Lifecycle checks must cover immediate scoped access revocation, platform-wide
+suspension, ownership acceptance and last-owner protection, and account deletion
+with removed profiles and “Deleted member” attribution on retained conversations.
 Use safe fixtures; never reference-app or operator data. Expand checks with each
 slice rather than building empty infrastructure for every future feature.
 

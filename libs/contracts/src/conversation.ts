@@ -1,0 +1,28 @@
+import { z } from "zod";
+
+export const createThreadSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  body: z.string().trim().min(1).max(3_000),
+}).strict();
+
+export const createReplySchema = z.object({
+  body: z.string().trim().min(1).max(1_000),
+}).strict();
+
+export const cursorQuerySchema = z.object({ cursor: z.uuid().optional() }).strict();
+
+export const replySchema = z.object({
+  id: z.uuid(),
+  body: z.string(),
+  authorDisplayName: z.string(),
+  createdAt: z.iso.datetime(),
+});
+
+export const threadSchema = replySchema.extend({ title: z.string() });
+export const threadPageSchema = z.object({ items: z.array(threadSchema), nextCursor: z.uuid().nullable() });
+export const replyPageSchema = z.object({ items: z.array(replySchema), nextCursor: z.uuid().nullable() });
+
+export type CreateThread = z.infer<typeof createThreadSchema>;
+export type CreateReply = z.infer<typeof createReplySchema>;
+export type Thread = z.infer<typeof threadSchema>;
+export type Reply = z.infer<typeof replySchema>;

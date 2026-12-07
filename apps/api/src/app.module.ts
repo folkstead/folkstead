@@ -1,0 +1,162 @@
+import "reflect-metadata";
+import { Controller, Get, Module, Req, UseGuards } from "@nestjs/common";
+import type { DynamicModule } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import { ExpressAdapter } from "@nestjs/platform-express";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { toNodeHandler } from "better-auth/node";
+import express from "express";
+import type { Request } from "express";
+import { APP_CONFIG } from "./config.js";
+import type { AppConfig } from "./config.js";
+import { AUTH, createAuth } from "./auth/auth.js";
+import type { PlatformAuth } from "./auth/auth.js";
+import { SessionGuard, platformAccount, readPlatformSession } from "./auth/session.guard.js";
+import { CommunitiesController } from "./communities/communities.controller.js";
+import { CommunitiesService } from "./communities/communities.service.js";
+import { ConversationsController } from "./conversations/conversations.controller.js";
+import { ConversationsService } from "./conversations/conversations.service.js";
+import { LogoService, logoMaxBytes } from "./communities/logo.service.js";
+import { MembershipGuard } from "./communities/membership.guard.js";
+import { DATABASE, openDatabase } from "./db/database.js";
+import { InvitationsController } from "./invitations/invitations.controller.js";
+import { InvitationsService } from "./invitations/invitations.service.js";
+import { MAIL } from "./mail/mail.service.js";
+import type { LocalInbox, MailService } from "./mail/mail.service.js";
+
+@Controller("api")
+class PlatformController {
+  @Get("health")
+  health() {
+    return { status: "ok" };
+  }
+
+  @Get("session")
+  @UseGuards(SessionGuard)
+  session(@Req() request: Request) {
+    const { email } = platformAccount(request);
+    return { email };
+  }
+}
+
+@Module({})
+class AppModule {
+  static register(
+    database: ReturnType<typeof openDatabase>,
+    config: AppConfig,
+    mail: MailService,
+    auth: PlatformAuth,
+  ): DynamicModule {
+    return {
+      module: AppModule,
+      controllers: [PlatformController, CommunitiesController, InvitationsController, ConversationsController],
+      providers: [
+        { provide: APP_CONFIG, useValue: config },
+        { provide: DATABASE, useValue: database.db },
+        { provide: AUTH, useValue: auth },
+        { provide: MAIL, useValue: mail },
+        SessionGuard,
+        MembershipGuard,
+        CommunitiesService,
+        InvitationsService,
+        ConversationsService,
+        LogoService,
+      ],
+    };
+  }
+}
+
+export async function createApp(config: AppConfig, mail: MailService, inbox?: LocalInbox) {
+  const database = openDatabase(config.databasePath);
+  const adapter = new ExpressAdapter();
+  const server = adapter.getInstance<ReturnType<typeof express>>();
+  server.disable("x-powered-by");
+  server.use((_request, response, next) => {
+    response.set("Referrer-Policy", "no-referrer");
+    response.set("X-Content-Type-Options", "nosniff");
+    next();
+  });
+  server.use("/api", (request, response, next) => {
+    response.set("Cache-Control", "no-store");
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && request.get("origin") !== config.origin) {
+      response.status(403).json({ code: "INVALID_ORIGIN" });
+      return;
+    }
+    next();
+  });
+
+  const rawLogo = express.raw({ type: () => true, limit: logoMaxBytes, inflate: false });
+  server.put("/api/communities/:id/logo", (request, response, next) => {
+    rawLogo(request, response, (error?: unknown) => {
+      if (!error) {
+        next();
+      } else if (typeof error === "object" && "status" in error && error.status === 413) {
+        response.status(413).json({ code: "LOGO_TOO_LARGE" });
+      } else {
+        response.status(400).json({ code: "INVALID_LOGO" });
+      }
+    });
+  });
+
+  const backgroundMail = new Set<Promise<unknown>>();
+  async function flushMail() {
+    await Promise.allSettled(backgroundMail);
+  }
+
+  try {
+    const auth = createAuth(config, database.db, mail, (task) => {
+      backgroundMail.add(task);
+      void task.then(
+        () => { backgroundMail.delete(task); },
+        () => {
+          backgroundMail.delete(task);
+          console.error("A Folkstead authentication background action failed.");
+        },
+      );
+    });
+    const app = await NestFactory.create<NestExpressApplication>(
+      AppModule.register(database, config, mail, auth),
+      adapter,
+      { logger: false, abortOnError: false },
+    );
+    const publicAuth = new Set([
+      "/sign-up/email", "/sign-in/email", "/sign-out",
+      "/verify-email", "/send-verification-email", "/request-password-reset", "/reset-password",
+    ]);
+    server.use("/api/auth", async (request, response, next) => {
+      const path = request.path.replace(/\/+$/, "");
+      if (!publicAuth.has(path) && !path.startsWith("/reset-password/")) {
+        const session = await readPlatformSession(auth, database.db, request.headers);
+        if (session.status === "inactive") {
+          response.status(401).json({ code: "SIGN_IN_REQUIRED" });
+          return;
+        }
+      }
+      next();
+    });
+    server.all("/api/auth/{*path}", toNodeHandler(auth));
+    if (config.local && inbox) {
+      server.get("/api/dev/inbox", (request, response) => {
+        if (request.socket.remoteAddress !== "127.0.0.1" || request.get("sec-fetch-site") === "cross-site") {
+          response.sendStatus(404);
+          return;
+        }
+        response.json({ messages: inbox.messages });
+      });
+    }
+    return {
+      app,
+      server,
+      flushMail,
+      db: database.db,
+      async close() {
+        await app.close();
+        await flushMail();
+        database.close();
+      },
+    };
+  } catch (error) {
+    database.close();
+    throw error;
+  }
+}
