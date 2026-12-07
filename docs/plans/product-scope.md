@@ -15,8 +15,8 @@ classified by participation mode.
 
 Use one shared codebase, an Nx monorepo, and TypeScript for client and server.
 Do not fork the application per community. Add libraries only for real boundaries.
-The repository began with only a README on `master`; no Nx scaffold, application,
-database, or runtime exists at this planning checkpoint.
+The first community journey now provides the Nx application, database, and local
+runtime; it was merged in PR #2. Broader product scope below remains staged work.
 
 ## Initial product scope
 

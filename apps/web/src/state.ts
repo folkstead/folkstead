@@ -13,13 +13,13 @@ export const NoticeContext = createContext<(notice: string) => void>(() => undef
 export function useCreateOperation() {
   const attempt = useRef<{ payload: string; key: string }>();
   return {
-    request(body: object): RequestInit {
-      const payload = JSON.stringify(body);
+    request(body: object, method = "POST", path = ""): RequestInit {
+      const payload = JSON.stringify([method, path, body]);
       if (attempt.current?.payload !== payload) attempt.current = { payload, key: crypto.randomUUID() };
       const request = jsonPost(body);
       const headers = new Headers(request.headers);
       headers.set(createOperationHeader, attempt.current.key);
-      return { ...request, headers };
+      return { ...request, method, headers };
     },
     complete() { attempt.current = undefined; },
   };
@@ -70,4 +70,23 @@ export function useNotice() {
 export function formText(data: FormData, name: string) {
   const value = data.get(name);
   return typeof value === "string" ? value : "";
+}
+
+interface CursorPage<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+export function useOlderPages<T extends { id: string }>(first: CursorPage<T>) {
+  const [loaded, setLoaded] = useState<{ base: CursorPage<T>; older: CursorPage<T> }>();
+  // Cursors belong to the first page that produced them, including requests still in flight.
+  const older = loaded?.base === first ? loaded.older : undefined;
+  return {
+    items: older ? [...new Map([...first.items, ...older.items].map((item) => [item.id, item])).values()] : first.items,
+    nextCursor: older ? older.nextCursor : first.nextCursor,
+    reset: !!loaded && !older,
+    append(next: CursorPage<T>) {
+      setLoaded({ base: first, older: { ...next, items: [...(older?.items ?? []), ...next.items] } });
+    },
+  };
 }

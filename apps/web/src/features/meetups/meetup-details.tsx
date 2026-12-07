@@ -1,0 +1,119 @@
+import { Link } from "@tanstack/react-router";
+import { useContext, useState } from "react";
+import type { Community } from "../../../../../libs/contracts/src/community";
+import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema } from "../../../../../libs/contracts/src/meetup";
+import type { MeetupDetail } from "../../../../../libs/contracts/src/meetup";
+import { Button } from "../../../../../libs/ui/src/controls";
+import { Intro } from "../../routes/communities";
+import { NoticeContext } from "../../state";
+import { answerLabels, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
+import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
+import { RsvpControls } from "./rsvp-controls";
+
+type Transition = "confirm" | "cancel";
+
+export function MeetupDetails({ community, initial }: { community: Community; initial: MeetupDetail }) {
+  const path = meetupPath(community.id, initial.id);
+  const { data: meetup, unavailable, refresh, refreshing, refreshError, denyAccess } = useMeetupResource(initial, path, meetupDetailSchema);
+  const [cancelling, setCancelling] = useState<{ version: number }>();
+  const [attempt, setAttempt] = useState<{ transition: Transition; version: number }>();
+  const action = useMeetupWrite(denyAccess);
+  const notice = useContext(NoticeContext);
+  const params = { slug: community.slug, meetupId: meetup.id };
+  const writeBlocked = action.pending || refreshing || !!refreshError;
+  const version = attempt?.version;
+  const stale = version !== undefined && version !== meetup.version;
+  const cancellationStale = cancelling !== undefined && cancelling.version !== meetup.version;
+  const joinUrl = /^https:\/\//i.test(meetup.meetingUrl) && meetup.canJoin ? meetup.meetingUrl : undefined;
+
+  function change(transition: Transition, expectedVersion: number) {
+    if (writeBlocked) return;
+    setAttempt({ transition, version: expectedVersion });
+    void action.write(path + "/" + transition, "POST", meetupTransitionSchema.parse({ expectedVersion }), async () => {
+      setAttempt(undefined);
+      setCancelling(undefined);
+      notice(transition === "confirm" ? "Meetup confirmed." : "Meetup cancelled.");
+      await refresh();
+    }, async () => {
+      setAttempt(undefined);
+      setCancelling(undefined);
+      await refresh();
+    });
+  }
+
+  if (unavailable) return <Intro title="This page is unavailable." />;
+  return (
+    <>
+      <Link className="back-link" to="/c/$slug/meetups" params={{ slug: community.slug }} search={{ view: "upcoming" }}>Back to meetups</Link>
+      <div className="row spread meetup-header">
+        <Intro title={meetup.title} />
+        <Button variant="secondary" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>
+      </div>
+      {refreshError && <p className="error" role="alert">{refreshError}</p>}
+      <div className="layout">
+        <section className="panel stack meetup-info" aria-label="Meetup details">
+          <MeetupStatus meetup={meetup} />
+          {meetup.description && <p className="reading-text">{meetup.description}</p>}
+          <MeetupTime meetup={meetup} />
+          <p>{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
+          {meetup.location && <div className="stack-tight"><h2>Location</h2><p className="reading-text">{meetup.location}</p></div>}
+          {meetup.meetingUrl && <div className="stack-tight">
+            <h2>Meeting URL</h2>
+            <p className="reading-text">{meetup.meetingUrl}</p>
+            {joinUrl && <div>
+              {refreshing || refreshError ? <Button disabled>Join online</Button>
+                : <Button asChild><a href={joinUrl} target="_blank" rel="noreferrer">Join online</a></Button>}
+            </div>}
+          </div>}
+          <p className="hint">Meetup details are visible to members of {community.name}.</p>
+          {(meetup.canEdit || meetup.canConfirm || meetup.canCancel || cancelling || action.uncertain || action.conflict) && (
+            <div className="stack meetup-section" aria-busy={action.pending}>
+              <div className="row">
+                {meetup.canEdit && <Link to="/c/$slug/meetups/$meetupId/edit" params={params}>Edit meetup</Link>}
+                {meetup.canConfirm && <Button type="button" disabled={writeBlocked || action.conflict || action.uncertain || !!cancelling}
+                  onClick={() => change("confirm", meetup.version)}>Confirm meetup</Button>}
+                {meetup.canCancel && <Button type="button" variant="secondary" disabled={writeBlocked || action.conflict || action.uncertain || !!cancelling}
+                  onClick={() => setCancelling({ version: meetup.version })}>Cancel meetup</Button>}
+              </div>
+              {cancelling && <div className="stack-tight">
+                <p className="hint">Cancel this meetup? Members can still see it, and RSVPs and online joining will close.</p>
+                {cancellationStale && <p className="hint">Review the updated meetup. Choose Cancel meetup again if you still want to cancel.</p>}
+                <div className="row">
+                  <Button type="button" disabled={writeBlocked || !meetup.canCancel || cancellationStale || action.conflict || action.uncertain}
+                    onClick={() => change("cancel", cancelling.version)}>Yes, cancel meetup</Button>
+                  <Button type="button" variant="secondary" disabled={action.pending} onClick={() => setCancelling(undefined)}>Keep meetup</Button>
+                </div>
+              </div>}
+              {action.status.message && <p role="alert" className="error">{action.status.message}</p>}
+              {action.conflict && stale && <div><Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {
+                setCancelling(undefined);
+                setAttempt(undefined);
+                action.acknowledge();
+              }}>I reviewed the latest meetup</Button></div>}
+              {action.uncertain && attempt && <div className="stack-tight">
+                <p className="hint">The change may have gone through. Retry this action to check.</p>
+                <div><Button type="button" variant="secondary" disabled={writeBlocked}
+                  onClick={() => void action.retry()}>Retry {attempt.transition === "confirm" ? "confirmation" : "cancellation"}</Button></div>
+              </div>}
+            </div>
+          )}
+        </section>
+        <section className="panel stack meetup-info" aria-label="Attendance and RSVP">
+          <div className="stack-tight">
+            <h2>Attendance</h2>
+            <dl className="row meetup-counts">
+              {meetupAnswerSchema.options.map((answer) => (
+                <div className="chip" key={answer}><dt>{answerLabels[answer]}</dt><dd>{meetup.counts[answer]}</dd></div>
+              ))}
+            </dl>
+            {meetup.awaitingReplyCount !== null && <p className="hint">Awaiting replies: {meetup.awaitingReplyCount}</p>}
+            {meetup.attendees.length > 0 && <ul className="stack-tight meetup-attendees">{meetup.attendees.map((person, index) => (
+              <li key={index}>{person.displayName} <span className="hint">· {answerLabels[person.answer]} · {modeLabels[person.participationMode]}</span></li>
+            ))}</ul>}
+          </div>
+          <RsvpControls meetup={meetup} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess} />
+        </section>
+      </div>
+    </>
+  );
+}
