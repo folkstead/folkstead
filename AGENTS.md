@@ -47,7 +47,7 @@
 
 ## Interaction and delivery
 
-- Use the repo-local [complete-work skill](.agents/skills/complete-work/SKILL.md) when the user explicitly invokes `$complete-work` to finish a tested PR, reconcile plans, and prepare any continuation prompt.
+- Use the repo-local [fs-work-complete skill](.agents/skills/fs-work-complete/SKILL.md) when the user explicitly invokes `$fs-work-complete` to finish a tested PR, reconcile plans, and prepare any continuation prompt.
 - Use shared transient save-success confirmations; keep errors, retries, and persistent instructions inline.
 - Keep pending indicators inside existing controls or fixed slots. Preserve labels, dimensions, and content; disable actions that depend on fresh data.
 - For approved UI/runtime work, prepare and verify a local preview before PR/CI, keep it running during CI and user testing, and provide its actual lifetime, clickable URL, and a short test checklist.

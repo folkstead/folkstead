@@ -1,11 +1,11 @@
 ---
-name: complete-work
-description: Use when the user explicitly runs complete-work to finish a tested Folkstead pull request, reconcile relevant plans, and hand off the next agreed task.
+name: fs-work-complete
+description: Use when the user explicitly runs fs-work-complete to finish a tested Folkstead pull request, reconcile relevant plans, and hand off the next agreed task.
 ---
 
 # Complete Folkstead work
 
-An explicit `$complete-work` invocation is the user's report that they tested the
+An explicit `$fs-work-complete` invocation is the user's report that they tested the
 revision handed to them and approve its merge. Apply it only to the one Folkstead
 PR and tested revision identified by their message or the thread's testing handoff.
 Reading this skill, unrelated praise, or a CI notification does not supply approval.
