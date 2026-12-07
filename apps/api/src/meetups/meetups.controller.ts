@@ -1,0 +1,64 @@
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
+import type { Request } from "express";
+import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
+import {
+  createMeetupSchema, meetupListQuerySchema, meetupRsvpSchema, meetupTransitionSchema, updateMeetupSchema,
+} from "../../../../libs/contracts/src/meetup.js";
+import { platformAccount, SessionGuard } from "../auth/session.guard.js";
+import { validation } from "../validation.js";
+import { MeetupsService } from "./meetups.service.js";
+
+function operationKey(request: Request) {
+  return validation(createOperationSchema, { operationKey: request.get(createOperationHeader) }).operationKey;
+}
+
+@Controller("api/communities/:id/meetups")
+@UseGuards(SessionGuard)
+export class MeetupsController {
+  constructor(@Inject(MeetupsService) private readonly meetups: MeetupsService) {}
+
+  @Get()
+  list(@Req() request: Request, @Param("id") id: string, @Query() query: unknown) {
+    return this.meetups.list(platformAccount(request).id, id, validation(meetupListQuerySchema, query));
+  }
+
+  @Post()
+  create(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.meetups.create(platformAccount(request).id, id, operationKey(request), validation(createMeetupSchema, body));
+  }
+
+  @Get(":meetupId")
+  detail(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string) {
+    return this.meetups.detail(platformAccount(request).id, id, meetupId);
+  }
+
+  @Patch(":meetupId")
+  edit(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
+    return this.meetups.change(platformAccount(request).id, id, meetupId, operationKey(request), {
+      action: "edit", input: validation(updateMeetupSchema, body),
+    });
+  }
+
+  @Post(":meetupId/confirm")
+  @HttpCode(200)
+  confirm(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
+    return this.meetups.change(platformAccount(request).id, id, meetupId, operationKey(request), {
+      action: "confirm", input: validation(meetupTransitionSchema, body),
+    });
+  }
+
+  @Post(":meetupId/cancel")
+  @HttpCode(200)
+  cancel(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
+    return this.meetups.change(platformAccount(request).id, id, meetupId, operationKey(request), {
+      action: "cancel", input: validation(meetupTransitionSchema, body),
+    });
+  }
+
+  @Put(":meetupId/rsvp")
+  rsvp(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
+    return this.meetups.change(platformAccount(request).id, id, meetupId, operationKey(request), {
+      action: "rsvp", input: validation(meetupRsvpSchema, body),
+    });
+  }
+}

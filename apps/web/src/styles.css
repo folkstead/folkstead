@@ -109,8 +109,23 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .save-notice { min-height: 1.4em; font-size: .875rem; color: var(--success); }
 .panel .save-notice { margin-top: 8px; }
 .topbar > a:not(.brand) { font-size: .875rem; }
+.meetup-header { margin-bottom: 18px; }
+.meetup-header .intro { margin-bottom: 0; }
+.meetup-views { gap: 4px 16px; }
+.meetup-views a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; }
+.meetup-views a[aria-current="page"] { color: var(--foreground); font-weight: 700; }
+.meetup-info, .meetup-review { min-width: 0; overflow-wrap: anywhere; }
+.meetup-status { background: var(--secondary); }
+.meetup-section { border-top: 1px solid var(--border); padding-top: 16px; }
+.meetup-counts .chip { display: inline-flex; gap: 5px; }
+.meetup-counts dd { font-weight: 650; }
+.meetup-attendees { list-style: disc; padding-inline-start: 18px; margin-top: 6px; }
+.meetup-review, .meetup-header + .error { margin-bottom: 16px; }
+.meetup-form { max-width: 680px; }
+.meetup-fieldset { min-width: 0; }
+.meetup-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 
 @media (max-width: 620px) {
-  .layout, .community-list { grid-template-columns: minmax(0, 1fr); }
+  .layout, .community-list, .meetup-fields { grid-template-columns: minmax(0, 1fr); }
   .shell { padding-inline: 14px; }
 }

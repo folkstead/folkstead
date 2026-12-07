@@ -4,8 +4,14 @@ import { useContext } from "react";
 import { communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
 import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation";
 import { replyPageSchema, threadPageSchema, threadSchema } from "../../../libs/contracts/src/conversation";
+import { meetupDetailSchema, meetupPageSchema } from "../../../libs/contracts/src/meetup";
 import { Button, SaveNotice } from "../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
+import { MeetupDetails } from "./features/meetups/meetup-details";
+import { EditMeetup, MeetupForm } from "./features/meetups/meetup-form";
+import { MeetupList } from "./features/meetups/meetup-list";
+import { meetupListPath, meetupPath } from "./features/meetups/resource";
+import type { MeetupView } from "./features/meetups/resource";
 import { AuthPage, SignOut } from "./routes/auth";
 import { CommunitiesPage, CommunityFrame, Intro } from "./routes/communities";
 import { ConversationsPage, ThreadPage, threadPath, threadsPath } from "./routes/conversations";
@@ -34,7 +40,7 @@ function Shell() {
 
 function nextSearch(search: Record<string, unknown>): { next?: string } {
   const next = search.next;
-  return typeof next === "string" && /^\/(?:communities(?:\/new)?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|conversations(?:\/[\w-]+)?))$/.test(next)
+  return typeof next === "string" && /^\/(?:communities(?:\/new)?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
     ? { next }
     : {};
 }
@@ -108,7 +114,9 @@ const secure = createRoute({
       await api("/api/session", sessionSchema, { signal: abortController.signal });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        redirect({ to: "/sign-in", search: nextSearch({ next: location.pathname }), throw: true });
+        const view = /^\/c\/[\w-]+\/meetups$/.test(location.pathname) && new URLSearchParams(location.searchStr).get("view");
+        const next = location.pathname + (view === "upcoming" || view === "past" ? "?view=" + view : "");
+        redirect({ to: "/sign-in", search: nextSearch({ next }), throw: true });
       }
       throw error;
     }
@@ -202,6 +210,53 @@ const thread = createRoute({
   },
 });
 
+const meetups = createRoute({
+  getParentRoute: () => community,
+  path: "/meetups",
+  validateSearch: (search: Record<string, unknown>): { view?: MeetupView } =>
+    search.view === "past" || search.view === "upcoming" ? { view: search.view } : {},
+  loaderDeps: ({ search }) => ({ view: search.view ?? "upcoming" }),
+  loader: ({ context, deps, abortController }) => api(
+    meetupListPath(context.community.id, deps.view), meetupPageSchema, { signal: abortController.signal },
+  ).catch(routeResourceError),
+  component: function Meetups() {
+    const view = meetups.useSearch().view ?? "upcoming";
+    return <MeetupList key={view} community={meetups.useRouteContext().community} initial={meetups.useLoaderData()} view={view} />;
+  },
+});
+
+const newMeetup = createRoute({
+  getParentRoute: () => community,
+  path: "/meetups/new",
+  component: function NewMeetup() {
+    return <MeetupForm community={newMeetup.useRouteContext().community} />;
+  },
+});
+
+const meetup = createRoute({
+  getParentRoute: () => community,
+  path: "/meetups/$meetupId",
+  loader: ({ context, params, abortController }) => api(
+    meetupPath(context.community.id, params.meetupId), meetupDetailSchema, { signal: abortController.signal },
+  ).catch(routeResourceError),
+  component: function Meetup() {
+    const initial = meetup.useLoaderData();
+    return <MeetupDetails key={initial.id} community={meetup.useRouteContext().community} initial={initial} />;
+  },
+});
+
+const editMeetup = createRoute({
+  getParentRoute: () => community,
+  path: "/meetups/$meetupId/edit",
+  loader: ({ context, params, abortController }) => api(
+    meetupPath(context.community.id, params.meetupId), meetupDetailSchema, { signal: abortController.signal },
+  ).catch(routeResourceError),
+  component: function Edit() {
+    const initial = editMeetup.useLoaderData();
+    return <EditMeetup key={initial.id} community={editMeetup.useRouteContext().community} initial={initial} />;
+  },
+});
+
 const invitation = createRoute({
   getParentRoute: () => root,
   path: "/invitations/$token",
@@ -230,7 +285,9 @@ const invitation = createRoute({
 export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([communities, createCommunity, community.addChildren([welcome, invitations, conversations, thread])]),
+    secure.addChildren([communities, createCommunity, community.addChildren([
+      welcome, invitations, conversations, thread, meetups, newMeetup, meetup, editMeetup,
+    ])]),
     ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => root, path: "/dev/inbox", component: DevInboxPage })] : []),
   ]),
   defaultErrorComponent: RouteFailure,

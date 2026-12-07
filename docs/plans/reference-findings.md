@@ -4,6 +4,41 @@ Status: Confirmed product-reference direction and read-only observations; refere
 
 [Planning index](../plans.md)
 
+## Meetups and Chat source inspection
+
+Inspected clean Virtue Crew revision `ef20a8280720ab9c09b17b38593e82c41a4b7033`
+for the [Meetups/Chat proposal](meetups-and-chat.md). These are client/server flow
+and test-source observations, not a running-app or test-execution claim.
+
+| Reference behavior and evidence | Folkstead treatment |
+| --- | --- |
+| `client/src/meetups.tsx:221`, `server/src/meetups.ts:772`: next confirmed meetup, unanswered proposals, upcoming/history; member-organized creation and availability suggestions | Retain member-organized propose/reply/confirm and clear list states; manual time selection first, availability matching later |
+| `server/src/meetups.ts:260`, `:1361`, `:1499`: organizer/admin management; organizer-only confirmation; yes/maybe/no/clear against proposal revision; organizer does not RSVP | Use community membership roles; retain version checks and organizer ownership; no minimum response tally to confirm |
+| `server/src/meetups.ts:1151`: current responses and sanitized attendee names respect attendance-sharing preference | Keep attendance names opt-in, scoped to the community; no platform profile disclosure |
+| `server/src/meetup-series.ts:6`, `:36`, `:52`: weekly series, eight-week horizon, one/future changes, DST rules | Defer recurrence and series changes; explicit timezone validation still belongs in the first slice |
+| `server/src/meetup-limits.ts:6`, `server/src/meetups.ts:1374`, `:1406`: in-person or virtual; Daily rooms and timed join credentials | Add confirmed hybrid requirement; use external URLs without provider integration, credentials or implied URL revocation |
+| `server/src/meetups.ts:1200`, `:1233`, `:1271`: photos, welcome support, private feedback | Later individually scoped features; do not bundle with basic scheduling |
+| `client/src/chat.tsx:362`, `server/src/chat.ts:41`, `:669`: Crew Chat, announcements, 1:1 DMs, chronological cursor-paged history; quoted replies rather than nested topics | Dedicated Chat feature; preserve existing titled Conversations and data separately |
+| `client/src/chat.tsx:1575`, `server/src/chat.ts:751`: HTTP writes, stable send IDs, Socket.IO change notices and refetch | Retain retry safety and reconciliation; choose transport for Folkstead, not because reference uses it |
+| `server/src/chat.ts:518`, `:641`, `client/src/chat.tsx:1155`: monotonic read position and visible/focused read marking | Community/membership-scoped unread tracking; do not claim recipient delivery/read receipts |
+| `server/src/chat.ts:250`, `:254`, `:978`: own edits, soft-delete placeholders, admin public moderation, DM participants and blocking | Separate public community moderation from private DM access; preserve removed-message and quote behavior |
+| `server/src/chat.ts:229`, `:730`, `:849`, `server/src/chat-polls.ts:15`: mentions, protected photos and referenced Meetup cards, polls | Defer until base Chat; every target and protected read needs community and conversation authorization |
+
+No capacity/waitlist, arbitrary channel system, or group DM contract was found in
+the inspected paths. Do not silently add them as reference requirements.
+
+The reference session resolves one global member/admin; meetup queries and invitee
+lists are global, public chat uses null participant IDs, and socket broadcasts are
+not tenant-scoped (`server/src/auth.ts:194`, `meetups.ts:745`, `chat.ts:41`, `:417`).
+Folkstead must scope queries, foreign keys, permissions, handles, attachments,
+read positions, subscriptions and notices to the community and its memberships.
+Copying those reference assumptions into shared SQLite would leak content or power.
+
+Relevant tests inspected, not run: `server/test/api.test.cts` around lines 1934
+(series), 5044 (virtual rooms), 5617 (RSVP), 5839 (management), 7647 (Chat retry/DM
+privacy), 7714 (unread), 8137 (socket authorization), 8272 (polls), 8601 (moderation);
+`server/test/meetup-series.test.cts` (DST/refill/rollback).
+
 ## Reference findings
 
 The user confirmed that [Virtue Crew](https://github.com/octadecimal/virtue-crew)

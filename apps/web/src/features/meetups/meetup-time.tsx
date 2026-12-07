@@ -1,0 +1,49 @@
+import type { MeetupSummary } from "../../../../../libs/contracts/src/meetup";
+
+export const modeLabels = { "in-person": "In person", online: "Online", hybrid: "Hybrid" };
+export const answerLabels = { yes: "Yes", maybe: "Maybe", no: "No" };
+
+export function localZone() {
+  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+export function wallTime(startAt: string, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone, calendar: "iso8601", numberingSystem: "latn",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(startAt));
+  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value;
+  return `${value("year")}-${value("month")}-${value("day")}T${value("hour")}:${value("minute")}`;
+}
+
+function timeRange(meetup: MeetupSummary, timeZone: string) {
+  const format = new Intl.DateTimeFormat(undefined, {
+    timeZone, weekday: "short", month: "short", day: "numeric", year: "numeric",
+    hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  });
+  const start = new Date(meetup.startAt);
+  const end = new Date(start.getTime() + meetup.durationMinutes * 60_000);
+  const offset = new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "longOffset" });
+  const offsetAt = (date: Date) => offset.formatToParts(date).find((part) => part.type === "timeZoneName")?.value;
+  return offsetAt(start) === offsetAt(end) ? format.formatRange(start, end) : format.format(start) + " – " + format.format(end);
+}
+
+export function MeetupTime({ meetup }: { meetup: MeetupSummary }) {
+  const viewerZone = localZone();
+  return (
+    <div className="stack-tight">
+      <p><time dateTime={meetup.startAt}>{timeRange(meetup, viewerZone)}</time> <span className="hint">({viewerZone})</span></p>
+      <p className="hint">Planning time in {meetup.planningZone}
+        {meetup.planningZone === viewerZone ? " is the same." : <> · {timeRange(meetup, meetup.planningZone)}</>}
+      </p>
+    </div>
+  );
+}
+
+export function MeetupStatus({ meetup }: { meetup: MeetupSummary }) {
+  const end = Date.parse(meetup.startAt) + meetup.durationMinutes * 60_000;
+  const status = meetup.status === "cancelled" ? "Cancelled"
+    : meetup.status === "confirmed" ? end <= Date.now() ? "Completed" : "Confirmed"
+    : Date.parse(meetup.startAt) <= Date.now() ? "Unconfirmed" : "Proposed";
+  return <div className="row"><span className="chip meetup-status">{status}</span><span className="hint">{modeLabels[meetup.mode]}</span></div>;
+}

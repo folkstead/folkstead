@@ -1,0 +1,288 @@
+import { createHash, randomUUID } from "node:crypto";
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { and, asc, count, desc, eq, gt, lt, ne, or, sql } from "drizzle-orm";
+import { meetupTimeOptions } from "../../../../libs/contracts/src/meetup.js";
+import type {
+  CreateMeetup, MeetupDetail, MeetupListQuery, MeetupRsvp, MeetupSummary, MeetupTransition, UpdateMeetup,
+} from "../../../../libs/contracts/src/meetup.js";
+import { activeCommunityMember, MembershipGuard } from "../communities/membership.guard.js";
+import { DATABASE } from "../db/database.js";
+import type { AppDatabase } from "../db/database.js";
+import { meetup, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
+
+const pageSize = 20;
+const minute = 60_000;
+type MeetupRow = typeof meetup.$inferSelect;
+type MeetupMember = typeof membership.$inferSelect;
+type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+
+type Change =
+  | { action: "edit"; input: UpdateMeetup }
+  | { action: "confirm" | "cancel"; input: MeetupTransition }
+  | { action: "rsvp"; input: MeetupRsvp };
+
+function stale() {
+  return new ConflictException({ code: "MEETUP_STALE", message: "Refresh the meetup and review the changes before trying again." });
+}
+
+function unavailable() {
+  return new ConflictException({ code: "MEETUP_ACTION_UNAVAILABLE" });
+}
+
+function operationConflict() {
+  return new ConflictException({ code: "MEETUP_OPERATION_CONFLICT" });
+}
+
+function inputError(field: string, message: string) {
+  return new BadRequestException({ code: "INVALID_INPUT", fieldErrors: { [field]: [message] } });
+}
+
+function fingerprint(input: object) {
+  return createHash("sha256").update(JSON.stringify(input)).digest("hex");
+}
+
+function timeChoice(input: CreateMeetup) {
+  return meetupTimeOptions(input.localStart, input.planningZone)
+    .find((option) => option.utcOffsetMinutes === input.utcOffsetMinutes);
+}
+
+function schedule(input: CreateMeetup, choice: ReturnType<typeof timeChoice>) {
+  if (!choice) throw inputError("localStart", "Choose an existing date and time for this planning zone.");
+  return {
+    title: input.title,
+    description: input.description,
+    startAt: new Date(choice.startAt),
+    planningZone: input.planningZone,
+    durationMinutes: input.durationMinutes,
+    mode: input.mode,
+    location: input.location,
+    meetingUrl: input.meetingUrl,
+  };
+}
+
+function permissions(row: MeetupRow, actor: MeetupMember, now: Date) {
+  const organizer = row.organizerId === actor.id;
+  const manager = organizer || actor.role === "owner";
+  const open = row.status !== "cancelled";
+  const upcoming = row.startAt > now;
+  const beforeEnd = row.startAt.getTime() + row.durationMinutes * minute > now.getTime();
+  return {
+    canEdit: manager && open,
+    canReschedule: organizer && open && upcoming,
+    canConfirm: organizer && row.status === "proposed" && upcoming,
+    canCancel: manager && open && beforeEnd,
+    canRsvp: !organizer && open && upcoming,
+    canJoin: row.status === "confirmed" && row.mode !== "in-person" && beforeEnd,
+  };
+}
+
+function summary(row: MeetupRow, organizerDisplayName: string | null): MeetupSummary {
+  return {
+    id: row.id,
+    title: row.title,
+    mode: row.mode,
+    status: row.status,
+    startAt: row.startAt.toISOString(),
+    planningZone: row.planningZone,
+    durationMinutes: row.durationMinutes,
+    organizerDisplayName,
+  };
+}
+
+@Injectable()
+export class MeetupsService {
+  constructor(
+    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
+  ) {}
+
+  list(accountId: string, communityId: string, { view, cursor }: MeetupListQuery) {
+    return this.db.transaction((tx) => {
+      this.memberships.require(accountId, communityId);
+      const now = Date.now();
+      const endAt = sql`${meetup.startAt} + ${meetup.durationMinutes} * ${minute}`;
+      const past = view === "past";
+      const bucket = past ? sql`${endAt} <= ${now}` : sql`${endAt} > ${now}`;
+      const scoped = and(eq(meetup.communityId, communityId), bucket);
+      const position = cursor
+        ? tx.select({ startAt: meetup.startAt }).from(meetup).where(and(scoped, eq(meetup.id, cursor))).get()
+        : undefined;
+      if (cursor && !position) throw new BadRequestException({ code: "INVALID_CURSOR" });
+      const compare = past ? lt : gt;
+      const fromCursor = cursor && position
+        ? or(compare(meetup.startAt, position.startAt), and(eq(meetup.startAt, position.startAt), compare(meetup.id, cursor)))
+        : undefined;
+      const order = past ? desc : asc;
+      const rows = tx.select({
+        row: meetup,
+        organizerDisplayName: sql<string | null>`case when ${activeCommunityMember()} then ${membership.displayName} end`,
+      }).from(meetup)
+        .leftJoin(membership, and(eq(meetup.organizerId, membership.id), eq(meetup.communityId, membership.communityId)))
+        .leftJoin(user, eq(membership.accountId, user.id))
+        .where(and(scoped, fromCursor))
+        .orderBy(order(meetup.startAt), order(meetup.id)).limit(pageSize + 1).all();
+      const page = rows.slice(0, pageSize);
+      return {
+        items: page.map(({ row, organizerDisplayName }) => summary(row, organizerDisplayName)),
+        nextCursor: rows.length > pageSize ? page.at(-1)?.row.id ?? null : null,
+      };
+    });
+  }
+
+  detail(accountId: string, communityId: string, id: string): MeetupDetail {
+    return this.db.transaction((tx) => {
+      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const row = this.find(tx, communityId, id);
+      const organizer = tx.select({ displayName: membership.displayName }).from(membership)
+        .innerJoin(user, eq(user.id, membership.accountId))
+        .where(and(eq(membership.communityId, communityId), eq(membership.id, row.organizerId), activeCommunityMember())).get();
+      const responses = tx.select({
+        memberId: membership.id, displayName: membership.displayName, answer: meetupRsvp.answer,
+        participationMode: meetupRsvp.participationMode, shareAttendance: meetupRsvp.shareAttendance, version: meetupRsvp.version,
+      }).from(meetupRsvp)
+        .innerJoin(membership, and(eq(meetupRsvp.communityId, membership.communityId), eq(meetupRsvp.memberId, membership.id)))
+        .innerJoin(user, eq(user.id, membership.accountId))
+        .where(and(
+          eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, id), eq(meetupRsvp.proposalRevision, row.proposalRevision),
+          activeCommunityMember(), ne(membership.id, row.organizerId),
+        )).orderBy(membership.displayName, membership.id).all();
+
+      const counts = { yes: 0, maybe: 0, no: 0 };
+      const attendees: MeetupDetail["attendees"] = [];
+      for (const { answer, shareAttendance, displayName, participationMode } of responses) {
+        if (answer) counts[answer]++;
+        if (shareAttendance && participationMode && (answer === "yes" || answer === "maybe")) {
+          attendees.push({ displayName, answer, participationMode });
+        }
+      }
+      const eligible = row.organizerId === actor.id
+        ? tx.select({ total: count() }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
+          .where(and(eq(membership.communityId, communityId), ne(membership.id, row.organizerId), activeCommunityMember())).get()?.total
+        : undefined;
+      const own = responses.find(({ memberId }) => memberId === actor.id);
+      return {
+        ...summary(row, organizer?.displayName ?? null),
+        description: row.description,
+        location: row.location,
+        meetingUrl: row.meetingUrl,
+        version: row.version,
+        proposalRevision: row.proposalRevision,
+        counts,
+        attendees,
+        awaitingReplyCount: eligible === undefined ? null : eligible - counts.yes - counts.maybe - counts.no,
+        ownRsvp: {
+          answer: own?.answer ?? null,
+          participationMode: own?.participationMode ?? null,
+          shareAttendance: own?.shareAttendance ?? false,
+          version: own?.version ?? 0,
+        },
+        ...permissions(row, actor, new Date()),
+      };
+    });
+  }
+
+  create(accountId: string, communityId: string, operationKey: string, input: CreateMeetup) {
+    const originalFingerprint = fingerprint(input);
+    const choice = timeChoice(input);
+    return this.db.transaction((tx) => {
+      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const original = tx.select({ id: meetup.id, fingerprint: meetup.createFingerprint }).from(meetup).where(and(
+        eq(meetup.communityId, communityId), eq(meetup.organizerId, actor.id), eq(meetup.createOperationKey, operationKey),
+      )).get();
+      if (original) {
+        if (original.fingerprint !== originalFingerprint) throw operationConflict();
+        return { id: original.id };
+      }
+      const details = schedule(input, choice);
+      const now = new Date();
+      if (details.startAt <= now) throw inputError("localStart", "Choose a future start time.");
+      const id = randomUUID();
+      tx.insert(meetup).values({
+        ...details, id, communityId, organizerId: actor.id, createOperationKey: operationKey,
+        createFingerprint: originalFingerprint, createdAt: now, updatedAt: now,
+      }).run();
+      return { id };
+    }, { behavior: "immediate" });
+  }
+
+  change(accountId: string, communityId: string, id: string, operationKey: string, change: Change) {
+    const currentFingerprint = fingerprint(change);
+    const choice = change.action === "edit" ? timeChoice(change.input) : undefined;
+    return this.db.transaction((tx) => {
+      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const row = this.find(tx, communityId, id);
+      const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
+      const previous = tx.select({ fingerprint: meetupMutation.fingerprint }).from(meetupMutation).where(and(
+        eq(meetupMutation.communityId, receipt.communityId), eq(meetupMutation.meetupId, receipt.meetupId),
+        eq(meetupMutation.memberId, receipt.memberId), eq(meetupMutation.operationKey, receipt.operationKey),
+      )).get();
+      if (previous) {
+        if (previous.fingerprint !== currentFingerprint) throw operationConflict();
+        return { id };
+      }
+      const now = new Date();
+      const allowed = permissions(row, actor, now);
+      if (change.action === "rsvp") {
+        if (row.proposalRevision !== change.input.proposalRevision) throw stale();
+        if (!allowed.canRsvp) throw unavailable();
+        this.recordRsvp(tx, row, actor.id, change.input);
+      } else {
+        if (row.version !== change.input.expectedVersion) throw stale();
+        const rowScope = and(eq(meetup.communityId, communityId), eq(meetup.id, id));
+        const version = { version: row.version + 1, updatedAt: now };
+        if (change.action === "edit") {
+          if (!allowed.canEdit) throw unavailable();
+          const details = schedule(change.input, choice);
+          const changedSchedule = details.startAt.getTime() !== row.startAt.getTime() || details.planningZone !== row.planningZone
+            || details.durationMinutes !== row.durationMinutes || details.mode !== row.mode
+            || details.location !== row.location || details.meetingUrl !== row.meetingUrl;
+          if (changedSchedule) {
+            if (!allowed.canReschedule) throw unavailable();
+            if (details.startAt <= now) throw inputError("localStart", "Choose a future start time.");
+            tx.update(meetup).set({ ...details, ...version, proposalRevision: row.proposalRevision + 1, status: "proposed" }).where(rowScope).run();
+          } else {
+            tx.update(meetup).set({ title: details.title, description: details.description, ...version }).where(rowScope).run();
+          }
+        } else {
+          const canAct = change.action === "confirm" ? allowed.canConfirm : allowed.canCancel;
+          if (!canAct) throw unavailable();
+          tx.update(meetup).set({ ...version, status: change.action === "confirm" ? "confirmed" : "cancelled" }).where(rowScope).run();
+        }
+      }
+      tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
+      return { id };
+    }, { behavior: "immediate" });
+  }
+
+  private recordRsvp(tx: Transaction, row: MeetupRow, memberId: string, input: MeetupRsvp) {
+    const { answer, shareAttendance, expectedRsvpVersion, proposalRevision } = input;
+    const scope = { communityId: row.communityId, meetupId: row.id, memberId, proposalRevision };
+    const condition = and(
+      eq(meetupRsvp.communityId, scope.communityId), eq(meetupRsvp.meetupId, scope.meetupId),
+      eq(meetupRsvp.proposalRevision, proposalRevision), eq(meetupRsvp.memberId, memberId),
+    );
+    const current = tx.select({ version: meetupRsvp.version }).from(meetupRsvp).where(condition).get();
+    if (expectedRsvpVersion !== (current?.version ?? 0)) throw stale();
+    let participationMode = input.participationMode;
+    if (answer === "yes" || answer === "maybe") {
+      if (row.mode === "hybrid") {
+        if (!participationMode) throw inputError("participationMode", "Choose in-person or online attendance.");
+      } else {
+        if (participationMode && participationMode !== row.mode) {
+          throw inputError("participationMode", "Use the meetup’s participation mode.");
+        }
+        participationMode = row.mode;
+      }
+    }
+    const values = { answer, shareAttendance, participationMode, version: expectedRsvpVersion + 1 };
+    // A cleared response keeps its version so a stale first reply cannot be applied a second time.
+    if (current) tx.update(meetupRsvp).set(values).where(condition).run();
+    else tx.insert(meetupRsvp).values({ ...scope, ...values }).run();
+  }
+
+  private find(tx: Transaction, communityId: string, id: string) {
+    const row = tx.select().from(meetup).where(and(eq(meetup.communityId, communityId), eq(meetup.id, id))).get();
+    if (!row) throw new NotFoundException({ code: "MEETUP_NOT_FOUND" });
+    return row;
+  }
+}

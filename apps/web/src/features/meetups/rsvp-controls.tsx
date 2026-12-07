@@ -1,0 +1,118 @@
+import { useContext, useState } from "react";
+import type { FormEvent } from "react";
+import { meetupAnswerSchema, meetupParticipationModeSchema, meetupRsvpSchema } from "../../../../../libs/contracts/src/meetup";
+import type { MeetupDetail, MeetupRsvp } from "../../../../../libs/contracts/src/meetup";
+import { Button, Field } from "../../../../../libs/ui/src/controls";
+import { NoticeContext } from "../../state";
+import { answerLabels, modeLabels } from "./meetup-time";
+import { useMeetupWrite } from "./resource";
+
+function rsvpDraft(meetup: MeetupDetail): MeetupRsvp {
+  const { answer, participationMode, shareAttendance, version } = meetup.ownRsvp;
+  return { answer, participationMode, shareAttendance, proposalRevision: meetup.proposalRevision, expectedRsvpVersion: version };
+}
+
+export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, denyAccess }: {
+  meetup: MeetupDetail;
+  path: string;
+  refreshing: boolean;
+  refresh: () => Promise<void>;
+  refreshError: string;
+  denyAccess: () => Promise<void>;
+}) {
+  const [draft, setDraft] = useState<MeetupRsvp>();
+  const action = useMeetupWrite(denyAccess);
+  const notice = useContext(NoticeContext);
+  const latest = rsvpDraft(meetup);
+  const current = draft ?? latest;
+  const stale = current.proposalRevision !== latest.proposalRevision || current.expectedRsvpVersion !== latest.expectedRsvpVersion;
+  const joining = current.answer === "yes" || current.answer === "maybe";
+  const disabled = !meetup.canRsvp || action.pending || action.uncertain;
+  const blocked = disabled || refreshing || !!refreshError || stale || action.conflict;
+
+  function setAnswer(answer: MeetupRsvp["answer"]) {
+    const attending = answer === "yes" || answer === "maybe";
+    setDraft({
+      ...current, answer, participationMode: attending ? current.participationMode : null,
+      shareAttendance: attending && current.shareAttendance,
+    });
+  }
+
+  function save(clear = false) {
+    if (blocked) return;
+    const respond = joining && !clear;
+    const participationMode = respond ? meetup.mode === "hybrid" ? current.participationMode : meetup.mode : null;
+    if (respond && !participationMode) {
+      action.setStatus({ message: "", fields: { participationMode: ["Choose how you will join."] } });
+      return;
+    }
+    const input = meetupRsvpSchema.parse({
+      ...current, answer: clear ? null : current.answer, participationMode, shareAttendance: respond && current.shareAttendance,
+    });
+    if (!draft) setDraft(current);
+    void action.write(path + "/rsvp", "PUT", input, async () => {
+      setDraft(undefined);
+      notice(clear ? "RSVP cleared." : "RSVP saved.");
+      await refresh();
+    }, refresh);
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    save();
+  }
+
+  if (!meetup.canRsvp && !draft) return null;
+  return (
+    <form className="form-stack meetup-section" onSubmit={submit} aria-busy={action.pending} noValidate>
+      <fieldset className="theme-field" disabled={disabled}>
+        <legend>Can you make it?</legend>
+        <div className="theme-list">
+          {meetupAnswerSchema.options.map((answer) => (
+            <label key={answer}>
+              <input type="radio" name="answer" value={answer} checked={current.answer === answer} onChange={() => setAnswer(answer)} />
+              <span>{answerLabels[answer]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {joining && meetup.mode === "hybrid" && <Field as="select" label="How will you join?" error={action.status.fields.participationMode?.[0]}
+        controlProps={{ name: "participationMode", value: current.participationMode ?? "", required: true, disabled,
+          onChange: (event) => {
+            const mode = meetupParticipationModeSchema.safeParse(event.target.value);
+            setDraft({ ...current, participationMode: mode.success ? mode.data : null });
+          },
+          children: <><option value="">Choose a participation mode</option>{meetupParticipationModeSchema.options.map((mode) => (
+            <option key={mode} value={mode}>{modeLabels[mode]}</option>
+          ))}</>,
+        }} />}
+      {joining && <label className="check"><input type="checkbox" name="shareAttendance" checked={current.shareAttendance} disabled={disabled}
+        onChange={(event) => setDraft({ ...current, shareAttendance: event.target.checked })} />
+        Share my attendance with this community
+      </label>}
+      <p className="hint">Your name stays hidden from the attendance list unless you choose to share it.</p>
+      {!meetup.canRsvp && <p role="status" className="hint">This meetup is no longer accepting replies. Your draft is still here.</p>}
+      {action.status.message && <p role="alert" className="error">{action.status.message}</p>}
+      {action.uncertain && <div className="stack-tight">
+        <p className="hint">Your reply may have been saved. Retry the same request to check.</p>
+        <div><Button type="button" variant="secondary" disabled={action.pending || refreshing || !!refreshError}
+          onClick={() => void action.retry()}>Retry RSVP</Button></div>
+      </div>}
+      {(stale || action.conflict) && <div className="stack-tight">
+        <p className="hint">{stale ? "Review the latest meetup details above before applying your reply." : "Refresh the meetup before trying again."}</p>
+        {stale && meetup.canRsvp && <div><Button type="button" variant="secondary" disabled={refreshing || disabled} onClick={() => {
+          setDraft({
+            ...current, proposalRevision: latest.proposalRevision, expectedRsvpVersion: latest.expectedRsvpVersion,
+            participationMode: current.proposalRevision === latest.proposalRevision ? current.participationMode : null,
+            shareAttendance: joining && current.proposalRevision === latest.proposalRevision && current.shareAttendance && latest.shareAttendance,
+          });
+          action.acknowledge();
+        }}>Use latest meetup for my reply</Button></div>}
+      </div>}
+      <div className="row">
+        <Button type="submit" disabled={blocked || current.answer === null}>Save RSVP</Button>
+        {latest.answer !== null && <Button type="button" variant="secondary" disabled={blocked} onClick={() => save(true)}>Clear RSVP</Button>}
+      </div>
+    </form>
+  );
+}
