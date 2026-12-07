@@ -1,4 +1,4 @@
-import { sqliteTable, integer, text, index, unique, foreignKey } from "drizzle-orm/sqlite-core";
+import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey } from "drizzle-orm/sqlite-core";
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
@@ -63,12 +63,14 @@ export const membership = sqliteTable("membership", {
   accountId: text("account_id").notNull().references(() => user.id),
   displayName: text("display_name").notNull(),
   role: text("role", { enum: ["owner", "member"] }).notNull(),
+  createOperationKey: text("create_operation_key"),
   status: text("status", { enum: ["active", "suspended", "revoked"] }).notNull().default("active"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 }, (table) => [
   unique("membership_account").on(table.communityId, table.accountId),
   unique("membership_community_id").on(table.communityId, table.id),
   index("membership_account_status").on(table.accountId, table.status),
+  uniqueIndex("membership_create_operation").on(table.accountId, table.createOperationKey),
 ]);
 export const invitation = sqliteTable("invitation", {
   id: text("id").primaryKey(),
@@ -86,6 +88,7 @@ export const thread = sqliteTable("thread", {
   id: text("id").primaryKey(),
   communityId: text("community_id").notNull().references(() => community.id),
   authorId: text("author_id").notNull(),
+  createOperationKey: text("create_operation_key"),
   title: text("title").notNull(),
   body: text("body").notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
@@ -93,6 +96,7 @@ export const thread = sqliteTable("thread", {
   unique("thread_community_id").on(table.communityId, table.id),
   foreignKey({ columns: [table.communityId, table.authorId], foreignColumns: [membership.communityId, membership.id] }),
   index("thread_page").on(table.communityId, table.createdAt, table.id),
+  uniqueIndex("thread_create_operation").on(table.communityId, table.authorId, table.createOperationKey),
 ]);
 
 export const reply = sqliteTable("reply", {
@@ -100,12 +104,14 @@ export const reply = sqliteTable("reply", {
   communityId: text("community_id").notNull(),
   threadId: text("thread_id").notNull(),
   authorId: text("author_id").notNull(),
+  createOperationKey: text("create_operation_key"),
   body: text("body").notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 }, (table) => [
   foreignKey({ columns: [table.communityId, table.threadId], foreignColumns: [thread.communityId, thread.id] }),
   foreignKey({ columns: [table.communityId, table.authorId], foreignColumns: [membership.communityId, membership.id] }),
   index("reply_page").on(table.communityId, table.threadId, table.createdAt, table.id),
+  uniqueIndex("reply_create_operation").on(table.communityId, table.threadId, table.authorId, table.createOperationKey),
 ]);
 
 export const communityLogo = sqliteTable("community_logo", {

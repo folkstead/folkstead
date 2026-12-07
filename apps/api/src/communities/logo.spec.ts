@@ -25,7 +25,7 @@ beforeAll(async () => {
     app.signIn("owner@example.test"), app.signIn("member@example.test"), app.signIn("outsider@example.test"),
   ]);
   const created = communitySchema.parse(await (await app.request("/api/communities", {
-    cookie: owner, json: { name: "Logo host", purpose: "Show community logos", guidelines: "Share kindly.", displayName: "Owner", theme: "grove" },
+    cookie: owner, headers: { "idempotency-key": randomUUID() }, json: { name: "Logo host", purpose: "Show community logos", guidelines: "Share kindly.", displayName: "Owner", theme: "grove" },
   })).json());
   community = created.id;
   slug = created.slug;

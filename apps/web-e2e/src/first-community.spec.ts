@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { createCommunity, invite, join, post, signUp } from "./fixtures.js";
 
 test("a verified owner invites a member who joins and persists a conversation", async ({ page, browser }) => {
@@ -14,7 +15,11 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await signUp(page, "owner-journey@example.test");
     await expect(page.getByRole("heading", { name: "No communities yet" })).toBeVisible();
     await createCommunity(page, community, "Alex", { logo: true, retryCreation: true });
+    const created = await page.request.get("/api/me/communities");
+    expect(communitiesSchema.parse(await created.json()).filter(({ name }) => name === community)).toHaveLength(1);
     const invitation = await invite(page, memberEmail);
+    await page.getByRole("link", { name: "Conversations", exact: true }).click();
+    await page.getByLabel("Topic", { exact: true }).fill("Keep this draft on refresh");
     await member.goto(invitation);
     await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
     await signUp(member, memberEmail, new URL(invitation).pathname);
@@ -28,6 +33,9 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(member.getByText(message, { exact: true })).toBeVisible();
     await expect(member.getByText("Jamie", { exact: true })).toBeVisible();
     const detailsPath = new URL(member.url()).pathname;
+    await page.getByRole("link", { name: "Conversations", exact: true }).click();
+    await expect(page.getByRole("link", { name: topic, exact: true })).toBeVisible();
+    await expect(page.getByLabel("Topic", { exact: true })).toHaveValue("Keep this draft on refresh");
 
     await page.goto(detailsPath);
     await expect(page.getByRole("heading", { name: topic, exact: true })).toBeVisible();

@@ -7,7 +7,7 @@ import {
 } from "../../../../libs/contracts/src/invitation";
 import type { Invitation } from "../../../../libs/contracts/src/invitation";
 import type { Community } from "../../../../libs/contracts/src/community";
-import { Button, Input, SaveNotice } from "../../../../libs/ui/src/controls";
+import { Button, Field, SaveNotice } from "../../../../libs/ui/src/controls";
 import { ApiError, api, apiAction, communityPath, jsonPost } from "../api";
 import { useAction, useNotice } from "../state";
 import { CommunityPreview, communityLogo, Intro } from "./communities";
@@ -19,17 +19,37 @@ function label(invitation: Invitation) {
   return "Pending";
 }
 
-export function InvitationsPage({ community, initial }: { community: Community; initial: Invitation[] }) {
+interface InvitationList {
+  sequence: number;
+  rows: Invitation[];
+}
+
+let invitationRead = 0;
+
+export function requestInvitations(path: string, options?: RequestInit) {
+  const sequence = ++invitationRead;
+  return { sequence, response: api(path, invitationsSchema, options) };
+}
+
+export function InvitationsPage({ community, initial }: { community: Community; initial: InvitationList }) {
   const path = communityPath(community.id) + "/invitations";
   const [email, setEmail] = useState("");
-  const [invitations, setInvitations] = useState(initial);
-  const [stale, setStale] = useState(false);
+  const [refreshed, setRefreshed] = useState<InvitationList>();
+  const [failedRead, setFailedRead] = useState(0);
+  // A route read can finish after a mutation has already started a newer list read.
+  const current = refreshed && refreshed.sequence > initial.sequence ? refreshed : initial;
+  const invitations = current.rows;
+  const stale = failedRead > current.sequence;
   const { pending, status, setStatus, run } = useAction();
   const { notice, setNotice } = useNotice();
 
   async function refresh() {
-    setInvitations(await api(path, invitationsSchema));
-    setStale(false);
+    const { sequence, response } = requestInvitations(path);
+    try {
+      setRefreshed({ sequence, rows: await response });
+    } catch {
+      setFailedRead(sequence);
+    }
   }
 
   async function send(request: () => Promise<Invitation>, update: (invitation: Invitation) => void) {
@@ -38,19 +58,18 @@ export function InvitationsPage({ community, initial }: { community: Community; 
       const invitation = await request();
       update(invitation);
       setNotice("Invitation sent.");
+      await refresh();
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       const message = error.code === "INVITATION_DELIVERY_FAILED"
         ? "We couldn't deliver the invitation. Retry delivery from the invitations list."
         : error.code === "INVITATION_ALREADY_PENDING"
           ? "An invitation is already pending for this address. See the invitations list."
-          : "";
+          : error.code === "ALREADY_MEMBER"
+            ? "This person already belongs to the community."
+            : "";
       if (!message) throw error;
-      try {
-        await refresh();
-      } catch {
-        setStale(true);
-      }
+      await refresh();
       setStatus({ message, fields: {} });
     }
   }
@@ -65,10 +84,7 @@ export function InvitationsPage({ community, initial }: { community: Community; 
     }
     void run(() => send(
       () => api(path, invitationSchema, jsonPost(result.data)),
-      (invitation) => {
-        setInvitations((rows) => [invitation, ...rows]);
-        setEmail("");
-      },
+      () => setEmail(""),
     ));
   }
 
@@ -77,10 +93,6 @@ export function InvitationsPage({ community, initial }: { community: Community; 
     void run(() => send(
       () => api(path + "/" + invitation.id + "/retry", invitationSchema, { method: "POST" }),
       (replacement) => {
-        setInvitations((rows) => [
-          replacement,
-          ...rows.map<Invitation>((row) => row.id === invitation.id ? { ...row, status: "revoked" } : row),
-        ]);
         if (email.trim().toLowerCase() === replacement.email.toLowerCase()) setEmail("");
       },
     ));
@@ -91,8 +103,8 @@ export function InvitationsPage({ community, initial }: { community: Community; 
     void run(async () => {
       setNotice("");
       await apiAction(path + "/" + invitation.id, { method: "DELETE" });
-      setInvitations((rows) => rows.map((row) => row.id === invitation.id ? { ...row, status: "revoked" } : row));
       setNotice("Invitation revoked.");
+      await refresh();
     });
   }
 
@@ -105,10 +117,7 @@ export function InvitationsPage({ community, initial }: { community: Community; 
       <div className="layout">
         <section className="panel form-stack" aria-busy={pending}>
           <form className="form-stack" onSubmit={issue}>
-            <label>Member’s email address
-              <Input name="email" type="email" autoComplete="off" maxLength={254} required value={email} disabled={pending || stale} onChange={(event) => setEmail(event.target.value)} aria-invalid={!!emailError} aria-describedby={emailError ? "invite-email-error" : undefined} />
-              {emailError && <span className="error" id="invite-email-error">{emailError}</span>}
-            </label>
+            <Field label="Member’s email address" error={emailError} controlProps={{ name: "email", type: "email", autoComplete: "off", maxLength: 254, required: true, value: email, disabled: pending || stale, onChange: (event) => setEmail(event.target.value) }} />
             <div><Button type="submit" disabled={pending || stale}>Send invitation</Button></div>
           </form>
           <hr className="rule" />
@@ -126,7 +135,7 @@ export function InvitationsPage({ community, initial }: { community: Community; 
               ))}
             </ul>
           ) : <p className="hint">No invitations yet.</p>}
-          {status.message && <p className="error" role="alert">{status.message}</p>}
+          {(status.message || stale) && <p className="error" role="alert">{status.message || "We couldn't refresh invitations. Please try again."}</p>}
           {stale && <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(refresh)}>Refresh invitations</Button>}
           <SaveNotice>{notice}</SaveNotice>
           <p className="hint">Only invited people can join and read conversations.</p>

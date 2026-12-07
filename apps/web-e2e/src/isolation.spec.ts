@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { createCommunity, invite, join, post, signUp } from "./fixtures.js";
@@ -50,7 +51,7 @@ test("two memberships use independent names and an unrelated account gets no com
     for (const id of [north.id, south.id]) {
       expect((await outsider.request.get("/api/communities/" + id + "/threads")).status()).toBe(404);
       const rejected = await outsider.request.post("/api/communities/" + id + "/threads", {
-        headers: { origin: new URL(outsider.url()).origin },
+        headers: { origin: new URL(outsider.url()).origin, "idempotency-key": randomUUID() },
         data: { title: "Unauthorized topic", body: "This must not persist." },
       });
       expect(rejected.status()).toBe(404);

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, lt, or } from "drizzle-orm";
 import type { CreateReply, CreateThread, Reply, Thread } from "../../../../libs/contracts/src/conversation.js";
 import { MembershipGuard } from "../communities/membership.guard.js";
@@ -39,12 +39,20 @@ export class ConversationsService {
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
   ) {}
 
-  createThread(accountId: string, communityId: string, content: CreateThread): Thread {
-    const { membership } = this.memberships.require(accountId, communityId);
-    const id = randomUUID();
-    const createdAt = new Date();
-    this.db.insert(thread).values({ ...content, id, communityId, authorId: membership.id, createdAt }).run();
-    return displayed({ ...content, id, createdAt, authorDisplayName: membership.displayName });
+  createThread(accountId: string, communityId: string, operationKey: string, content: CreateThread): Thread {
+    return this.db.transaction((tx) => {
+      const { membership } = this.memberships.require(accountId, communityId);
+      const original = tx.select().from(thread).where(and(
+        eq(thread.communityId, communityId), eq(thread.authorId, membership.id), eq(thread.createOperationKey, operationKey),
+      )).get();
+      if (original && (original.title !== content.title || original.body !== content.body)) {
+        throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
+      }
+      const row = original ?? tx.insert(thread).values({
+        ...content, id: randomUUID(), communityId, authorId: membership.id, createOperationKey: operationKey, createdAt: new Date(),
+      }).returning().get();
+      return displayed({ id: row.id, title: row.title, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName });
+    }, { behavior: "immediate" });
   }
 
   threads(accountId: string, communityId: string, cursor?: string) {
@@ -69,13 +77,22 @@ export class ConversationsService {
     return displayed(this.findThread(communityId, threadId));
   }
 
-  addReply(accountId: string, communityId: string, threadId: string, content: CreateReply): Reply {
-    const { membership } = this.memberships.require(accountId, communityId);
-    this.findThread(communityId, threadId);
-    const id = randomUUID();
-    const createdAt = new Date();
-    this.db.insert(reply).values({ ...content, id, communityId, threadId, authorId: membership.id, createdAt }).run();
-    return displayed({ ...content, id, createdAt, authorDisplayName: membership.displayName });
+  addReply(accountId: string, communityId: string, threadId: string, operationKey: string, content: CreateReply): Reply {
+    return this.db.transaction((tx) => {
+      const { membership } = this.memberships.require(accountId, communityId);
+      this.findThread(communityId, threadId);
+      const original = tx.select().from(reply).where(and(
+        eq(reply.communityId, communityId), eq(reply.threadId, threadId),
+        eq(reply.authorId, membership.id), eq(reply.createOperationKey, operationKey),
+      )).get();
+      if (original && original.body !== content.body) {
+        throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
+      }
+      const row = original ?? tx.insert(reply).values({
+        ...content, id: randomUUID(), communityId, threadId, authorId: membership.id, createOperationKey: operationKey, createdAt: new Date(),
+      }).returning().get();
+      return displayed({ id: row.id, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName });
+    }, { behavior: "immediate" });
   }
 
   replies(accountId: string, communityId: string, threadId: string, cursor?: string) {

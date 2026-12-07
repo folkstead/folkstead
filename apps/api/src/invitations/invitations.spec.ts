@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
@@ -25,7 +25,7 @@ afterAll(async () => app?.close());
 
 async function community(name: string, cookie = owner) {
   const response = await app.request("/api/communities", {
-    cookie,
+    cookie, headers: { "idempotency-key": randomUUID() },
     json: { name, purpose: "Shared conversation", guidelines: "Respect everyone.", theme: "grove", displayName: "Own name" },
   });
   expect(response.status).toBe(201);
@@ -160,4 +160,19 @@ it("shows failed delivery and rotates tokens on retry, including against accepta
   } else {
     expect((await retry(created.id, fresh.id)).status).toBe(409);
   }
+});
+
+it("does not retry an expired invitation once the recipient joined using its replacement", async () => {
+  const created = await community("Already joined after expiry");
+  const first = invitationSchema.parse(await (await issue(created.id)).json());
+  app.db.update(invitation).set({ expiresAt: new Date(0) }).where(eq(invitation.id, first.id)).run();
+  expect((await issue(created.id)).status).toBe(201);
+  expect((await accept(lastToken())).status).toBe(201);
+  const mailBeforeRetry = app.inbox.messages.length;
+  const rejected = await retry(created.id, first.id);
+  expect(rejected.status).toBe(409);
+  expect(await rejected.json()).toHaveProperty("code", "ALREADY_MEMBER");
+  expect(app.inbox.messages).toHaveLength(mailBeforeRetry);
+  const original = app.db.select().from(invitation).where(eq(invitation.id, first.id)).get();
+  expect(original?.revokedAt).toBeNull();
 });

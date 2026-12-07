@@ -9,9 +9,9 @@ import {
   createCommunitySchema,
 } from "../../../../libs/contracts/src/community";
 import type { Community, CreateCommunity } from "../../../../libs/contracts/src/community";
-import { Button, Input, Textarea } from "../../../../libs/ui/src/controls";
-import { ApiError, api, apiAction, communityPath, jsonPost } from "../api";
-import { useAction } from "../state";
+import { Button, Field } from "../../../../libs/ui/src/controls";
+import { ApiError, api, apiAction, communityPath } from "../api";
+import { useAction, useCreateOperation } from "../state";
 import { CommunityPreview, Intro } from "./communities";
 
 const detailsSchema = createCommunitySchema.pick({ name: true, purpose: true, displayName: true });
@@ -28,6 +28,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
   const [created, setCreated] = useState<Community>();
   const heading = useRef<HTMLDivElement>(null);
   const { pending, status, setStatus, run } = useAction();
+  const operation = useCreateOperation();
   const focusStep = useRef(false);
 
   useEffect(() => {
@@ -77,12 +78,13 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
       return;
     }
     void run(async (isCurrent) => {
-      const community = await api("/api/communities", communitySchema, jsonPost(result.data)).catch((error: unknown) => {
+      const community = await api("/api/communities", communitySchema, operation.request(result.data)).catch((error: unknown) => {
         if (error instanceof ApiError && ["name", "purpose", "displayName"].some((field) => error.fieldErrors[field]?.length)) {
           setStage(1);
         }
         throw error;
       });
+      operation.complete();
       if (file) {
         focusStep.current = true;
         setCreated(community);
@@ -123,19 +125,10 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
           </section>
         ) : stage === 1 ? (
           <form key="details" className="panel form-stack" onSubmit={submitDetails}>
-            <label>Community name
-              <Input name="name" value={data.name.get()} onChange={(event) => data.name.set(event.target.value)} required maxLength={70} aria-invalid={!!fieldError("name")} aria-describedby={fieldError("name") ? "create-name-error" : undefined} />
-              {fieldError("name") && <span id="create-name-error" className="error">{fieldError("name")}</span>}
-            </label>
-            <label>What brings you together?
-              <Textarea name="purpose" value={data.purpose.get()} onChange={(event) => data.purpose.set(event.target.value)} required maxLength={300} aria-invalid={!!fieldError("purpose")} aria-describedby={fieldError("purpose") ? "create-purpose-error" : undefined} />
-              {fieldError("purpose") && <span id="create-purpose-error" className="error">{fieldError("purpose")}</span>}
-            </label>
-            <label>Your name in this community
-              <Input name="displayName" value={data.displayName.get()} onChange={(event) => data.displayName.set(event.target.value)} required maxLength={60} aria-invalid={!!fieldError("displayName")} aria-describedby={fieldError("displayName") ? "create-display-error" : "create-display-hint"} />
-              {fieldError("displayName") && <span id="create-display-error" className="error">{fieldError("displayName")}</span>}
-              <span id="create-display-hint" className="hint">This name belongs to this community. Your other profiles stay separate.</span>
-            </label>
+            <Field label="Community name" error={fieldError("name")} controlProps={{ id: "create-name", name: "name", value: data.name.get(), onChange: (event) => data.name.set(event.target.value), required: true, maxLength: 70 }} />
+            <Field as="textarea" label="What brings you together?" error={fieldError("purpose")} controlProps={{ name: "purpose", value: data.purpose.get(), onChange: (event) => data.purpose.set(event.target.value), required: true, maxLength: 300 }} />
+            <Field label="Your name in this community" hint="This name belongs to this community. Your other profiles stay separate."
+              error={fieldError("displayName")} controlProps={{ name: "displayName", value: data.displayName.get(), onChange: (event) => data.displayName.set(event.target.value), required: true, maxLength: 60 }} />
             {status.message && <p className="error" role="alert">{status.message}</p>}
             <div className="row spread">
               <Link to="/communities">Back to your communities</Link>
@@ -144,9 +137,8 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
           </form>
         ) : (
           <form key="customize" className="panel form-stack" aria-busy={pending} onSubmit={create}>
-            <label>
-              <span>Community logo <span className="hint">(optional)</span></span>
-              <Input type="file" accept={logoTypes.join(",")} disabled={pending} aria-invalid={!!logoError} aria-describedby="logo-hint" onChange={(event) => {
+            <Field label="Community logo (optional)" hint="PNG, JPEG, or WebP. Up to 2 MB." error={logoError}
+              controlProps={{ type: "file", accept: logoTypes.join(","), disabled: pending, onChange: (event) => {
                 const image = event.target.files?.[0];
                 if (image && (!logoTypes.includes(image.type) || image.size > 2 * 1024 * 1024 || image.size === 0)) {
                   setLogoError("Choose a PNG, JPEG, or WebP image up to 2 MB.");
@@ -155,10 +147,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
                 setLogoError("");
                 setLogo("");
                 setFile(image);
-              }} />
-              <span className="hint" id="logo-hint">PNG, JPEG, or WebP. Up to 2 MB.</span>
-            </label>
-            {logoError && <p className="error" role="alert">{logoError}</p>}
+              } }} />
             {(file || logoError) && <div className="row spread">
               {file && <span className="hint">{file.name}</span>}
               <Button variant="secondary" type="button" disabled={pending} onClick={(event) => {
@@ -180,11 +169,8 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
                 ))}
               </div>
             </fieldset>
-            <label>Community guidelines
-              <Textarea name="guidelines" value={data.guidelines.get()} onChange={(event) => data.guidelines.set(event.target.value)} disabled={pending} required maxLength={1_000} aria-invalid={!!fieldError("guidelines")} aria-describedby={fieldError("guidelines") ? "create-guidelines-error" : "create-guidelines-hint"} />
-              {fieldError("guidelines") && <span id="create-guidelines-error" className="error">{fieldError("guidelines")}</span>}
-              <span id="create-guidelines-hint" className="hint">New members will read and accept these before joining.</span>
-            </label>
+            <Field as="textarea" label="Community guidelines" hint="New members will read and accept these before joining."
+              error={fieldError("guidelines")} controlProps={{ name: "guidelines", value: data.guidelines.get(), onChange: (event) => data.guidelines.set(event.target.value), disabled: pending, required: true, maxLength: 1_000 }} />
             {status.message && <p className="error" role="alert">{status.message}</p>}
             <div className="row spread">
               <Button type="button" variant="secondary" disabled={pending} onClick={() => {

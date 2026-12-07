@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { createCommunitySchema } from "../../../../libs/contracts/src/community.js";
+import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
 import { platformAccount, SessionGuard } from "../auth/session.guard.js";
 import { validation } from "../validation.js";
 import { LogoService } from "./logo.service.js";
@@ -33,7 +34,8 @@ export class CommunitiesController {
 
   @Post("communities")
   create(@Req() request: Request, @Body() body: unknown) {
-    return this.communities.create(platformAccount(request).id, validation(createCommunitySchema, body));
+    const { operationKey } = validation(createOperationSchema, { operationKey: request.get(createOperationHeader) });
+    return this.communities.create(platformAccount(request).id, operationKey, validation(createCommunitySchema, body));
   }
 
   @Get("communities/:slug")

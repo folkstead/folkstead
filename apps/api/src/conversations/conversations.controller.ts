@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Inject, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { createReplySchema, createThreadSchema, cursorQuerySchema } from "../../../../libs/contracts/src/conversation.js";
+import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
 import { platformAccount, SessionGuard } from "../auth/session.guard.js";
 import { validation } from "../validation.js";
 import { ConversationsService } from "./conversations.service.js";
@@ -17,7 +18,8 @@ export class ConversationsController {
 
   @Post()
   create(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
-    return this.conversations.createThread(platformAccount(request).id, id, validation(createThreadSchema, body));
+    const { operationKey } = validation(createOperationSchema, { operationKey: request.get(createOperationHeader) });
+    return this.conversations.createThread(platformAccount(request).id, id, operationKey, validation(createThreadSchema, body));
   }
 
   @Get(":threadId")
@@ -32,6 +34,7 @@ export class ConversationsController {
 
   @Post(":threadId/replies")
   reply(@Req() request: Request, @Param("id") id: string, @Param("threadId") threadId: string, @Body() body: unknown) {
-    return this.conversations.addReply(platformAccount(request).id, id, threadId, validation(createReplySchema, body));
+    const { operationKey } = validation(createOperationSchema, { operationKey: request.get(createOperationHeader) });
+    return this.conversations.addReply(platformAccount(request).id, id, threadId, operationKey, validation(createReplySchema, body));
   }
 }

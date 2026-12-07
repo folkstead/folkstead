@@ -237,6 +237,7 @@ it("shows failed invitation delivery and keeps the revoked link visible after re
     expiresAt: "2026-12-13T00:00:00Z",
   };
   let issued = false;
+  let replacement: { id: string; email: string; status: string; deliveryStatus: string; expiresAt: string } | undefined;
   mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === path && options?.method === "POST") {
@@ -244,9 +245,10 @@ it("shows failed invitation delivery and keeps the revoked link visible after re
       return Response.json({ code: "INVITATION_DELIVERY_FAILED" }, { status: 502 });
     }
     if (url === path + "/" + failed.id + "/retry") {
-      return Response.json({ ...failed, id: "32fefb6c-9f10-4216-ad72-e182c2e36d02", deliveryStatus: "sent" });
+      replacement = { ...failed, id: "32fefb6c-9f10-4216-ad72-e182c2e36d02", deliveryStatus: "sent" };
+      return Response.json(replacement);
     }
-    return Response.json(issued ? [failed] : []);
+    return Response.json(replacement ? [replacement, { ...failed, status: "revoked" }] : issued ? [failed] : []);
   });
   await visit("/c/sunday-table/invitations");
   await interact(() => write("[name=email]", failed.email));
@@ -275,4 +277,114 @@ it("clears conversation drafts and shows the matching display name after communi
   expect(element("[name=title]", HTMLInputElement).value).toBe("");
   await interact(() => { void app.navigate({ to: "/c/$slug/conversations", params: { slug: first.slug } }); });
   expect(element("[name=title]", HTMLInputElement).value).toBe("");
+});
+
+it("refreshes teammates' conversations, resets loaded pages, and preserves the draft", async () => {
+  const path = "/api/communities/" + first.id + "/threads";
+  const list = {
+    authorDisplayName: "Another member", body: "Hello from the table.", createdAt: "2026-12-12T00:00:00Z",
+  };
+  const original = { ...list, id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Original topic" };
+  const older = { ...list, id: "67c23dde-cf67-4470-80de-1365f81917c2", title: "Earlier topic" };
+  const fresh = { ...list, id: "5aab443a-48f3-4e50-adf5-f6dfce9c1000", title: "Updated topic" };
+  let latest = original;
+  const inFlight = Promise.withResolvers<Response>();
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === path + "?cursor=" + original.id) return Response.json({ items: [older], nextCursor: older.id });
+    if (url === path + "?cursor=" + older.id) return inFlight.promise;
+    if (url === path + "?cursor=" + fresh.id) return Response.json({ items: [original, older], nextCursor: null });
+    return Response.json({ items: [latest], nextCursor: latest.id });
+  });
+  const app = await visit("/c/sunday-table/conversations");
+  await interact(() => button("Load more conversations")?.click());
+  expect(container.textContent).toContain(older.title);
+  await interact(() => write("[name=title]", "Preserved draft"));
+  await interact(() => button("Load more conversations")?.click());
+  latest = fresh;
+  await interact(() => { void app.invalidate(); });
+  expect(container.textContent).toContain(fresh.title);
+  expect(container.textContent).not.toContain(older.title);
+  expect(container.textContent).toContain("Showing the latest conversations");
+  expect(element("[name=title]", HTMLInputElement).value).toBe("Preserved draft");
+  await interact(() => inFlight.resolve(Response.json({ items: [older], nextCursor: null })));
+  expect(container.textContent).not.toContain(older.title);
+  await interact(() => button("Load more conversations")?.click());
+  expect(Array.from(container.querySelectorAll("article h2"), (item) => item.textContent)).toEqual([fresh.title, original.title, older.title]);
+});
+
+it("revalidates replies and invitations while preserving each open draft", async () => {
+  const threadId = "6769c75d-9da3-4f0f-a15c-75913abe7fd2";
+  const base = "/api/communities/" + first.id;
+  const topic = { id: threadId, title: "Current topic", body: "Example body", authorDisplayName: "North", createdAt: "2026-12-12T00:00:00Z" };
+  const reply = { id: "b5916d35-6b75-42d8-8ce1-4093199c12d9", body: "A reply from someone else", authorDisplayName: "Guest", createdAt: topic.createdAt };
+  let updated = false;
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === base + "/threads/" + threadId) return Response.json(topic);
+    if (url === base + "/invitations") return Response.json(updated ? [{
+      id: "084d0338-a711-41ba-8092-ee86143fcd61", email: "new@example.test",
+      status: "pending", deliveryStatus: "sent", expiresAt: topic.createdAt,
+    }] : []);
+    return Response.json({ items: updated ? [reply] : [], nextCursor: null });
+  });
+  const app = await visit("/c/sunday-table/conversations/" + threadId);
+  await interact(() => write("[name=body]", "My reply draft"));
+  updated = true;
+  await interact(() => { void app.invalidate(); });
+  expect(container.textContent).toContain(reply.body);
+  expect(element("[name=body]", HTMLTextAreaElement).value).toBe("My reply draft");
+  updated = false;
+  await interact(() => { void app.navigate({ to: "/c/$slug/invitations", params: { slug: first.slug } }); });
+  await interact(() => write("[name=email]", "my-draft@example.test"));
+  updated = true;
+  await interact(() => { void app.invalidate(); });
+  expect(container.textContent).toContain("new@example.test");
+  expect(element("[name=email]", HTMLInputElement).value).toBe("my-draft@example.test");
+});
+
+it("reuses a creation key when the response is lost and changes it for an edited draft", async () => {
+  const requests: Array<string | null> = [];
+  mockApi((url, options) => {
+    if (url === "/api/communities") {
+      requests.push(new Headers(options?.headers).get("idempotency-key"));
+      throw new TypeError("Connection lost");
+    }
+    throw new Error("Unexpected API path " + url);
+  });
+  await visit("/communities/new");
+  await fillCreation();
+  await interact(submit);
+  await interact(submit);
+  await interact(() => write("[name=guidelines]", "Edited draft"));
+  await interact(submit);
+  expect(requests).toHaveLength(3);
+  expect(requests[0]).toMatch(/^[a-f0-9-]{36}$/);
+  expect(requests[1]).toBe(requests[0]);
+  expect(requests[2]).not.toBe(requests[1]);
+});
+
+it("refreshes the current invitation list after a send outlives its original route data", async () => {
+  const path = "/api/communities/" + first.id + "/invitations";
+  const invited = { status: "pending", deliveryStatus: "sent", expiresAt: "2026-12-15T00:00:00Z" };
+  const other = { ...invited, id: "a5dceb8e-dad9-46bd-be8b-f897ed577a35", email: "other@example.test" };
+  const sent = { ...invited, id: "838bd124-ad56-4807-9730-d092377938ab", email: "sent@example.test" };
+  const outgoing = Promise.withResolvers<Response>();
+  let rows: typeof sent[] = [];
+  mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === path && options?.method === "POST") return outgoing.promise;
+    return Response.json(rows);
+  });
+  const app = await visit("/c/sunday-table/invitations");
+  await interact(() => write("[name=email]", sent.email));
+  await interact(submit);
+  rows = [other];
+  await interact(() => { void app.invalidate(); });
+  expect(container.textContent).toContain(other.email);
+  rows = [sent, other];
+  await interact(() => outgoing.resolve(Response.json(sent)));
+  expect(container.textContent).toContain(sent.email);
+  expect(container.textContent).toContain(other.email);
+  expect(element("[name=email]", HTMLInputElement).value).toBe("");
 });

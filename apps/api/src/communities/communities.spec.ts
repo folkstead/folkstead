@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitiesSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
@@ -27,7 +28,7 @@ beforeAll(async () => {
 afterAll(async () => app?.close());
 
 function create(json: object = draft, cookie = ownerCookie) {
-  return app.request("/api/communities", { cookie, json });
+  return app.request("/api/communities", { cookie, json, headers: { "idempotency-key": randomUUID() } });
 }
 
 it("creates an owner profile and returns only the caller's communities", async () => {
@@ -81,4 +82,27 @@ it("assigns independent slugs under concurrent creates of the same name and obse
   expect(summary.status).toBe(404);
   const rows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: ownerCookie })).json());
   expect(rows.some((row) => row.id === created.id)).toBe(false);
+});
+
+it("returns the original community on concurrent/repeated creation and scopes operation keys to the creator", async () => {
+  const key = randomUUID();
+  const request = (json = draft, cookie = ownerCookie, operationKey: string = key) =>
+    app.request("/api/communities", { cookie, json, headers: { "idempotency-key": operationKey } });
+
+  const writes = await Promise.all([request(), request()]);
+  expect(writes.map((response) => response.status)).toEqual([201, 201]);
+  const [first, replay] = await Promise.all(writes.map(async (response) => communitySchema.parse(await response.json())));
+  expect(replay).toEqual(first);
+  const changed = await request({ ...draft, displayName: "A different name" });
+  expect(changed.status).toBe(409);
+  expect(await changed.json()).toHaveProperty("code", "CREATE_OPERATION_CONFLICT");
+  const outsider = communitySchema.parse(await (await request(draft, outsiderCookie)).json());
+  expect(outsider.id).not.toBe(first?.id);
+  const another = communitySchema.parse(await (await request(draft, ownerCookie, randomUUID())).json());
+  expect(another.id).not.toBe(first?.id);
+  expect((await request(draft, ownerCookie, "invalid")).status).toBe(400);
+  expect((await app.request("/api/communities", { cookie: ownerCookie, json: draft })).status).toBe(400);
+  if (!first) throw new Error("Expected original community");
+  app.db.update(membership).set({ status: "revoked" }).where(eq(membership.communityId, first.id)).run();
+  expect((await request()).status).toBe(404);
 });

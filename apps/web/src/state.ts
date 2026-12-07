@@ -1,5 +1,6 @@
 import { createContext, useEffect, useRef, useState } from "react";
-import { ApiError } from "./api";
+import { createOperationHeader } from "../../../libs/contracts/src/create-operation";
+import { ApiError, jsonPost } from "./api";
 
 interface ActionStatus {
   message: string;
@@ -8,6 +9,21 @@ interface ActionStatus {
 
 const initialStatus: ActionStatus = { message: "", fields: {} };
 export const NoticeContext = createContext<(notice: string) => void>(() => undefined);
+
+export function useCreateOperation() {
+  const attempt = useRef<{ payload: string; key: string }>();
+  return {
+    request(body: object): RequestInit {
+      const payload = JSON.stringify(body);
+      if (attempt.current?.payload !== payload) attempt.current = { payload, key: crypto.randomUUID() };
+      const request = jsonPost(body);
+      const headers = new Headers(request.headers);
+      headers.set(createOperationHeader, attempt.current.key);
+      return { ...request, headers };
+    },
+    complete() { attempt.current = undefined; },
+  };
+}
 
 export function useAction() {
   const inFlight = useRef(false);

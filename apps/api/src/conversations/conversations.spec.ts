@@ -21,7 +21,7 @@ beforeAll(async () => {
   outsider = await app.signIn("outsider@example.test");
   async function create(name: string, displayName: string) {
     const response = await app.request("/api/communities", {
-      cookie, json: { name, purpose: "Shared conversation", guidelines: "Respect everyone.", displayName, theme: "grove" },
+      cookie, headers: { "idempotency-key": randomUUID() }, json: { name, purpose: "Shared conversation", guidelines: "Respect everyone.", displayName, theme: "grove" },
     });
     expect(response.status).toBe(201);
     return communitySchema.parse(await response.json()).id;
@@ -34,20 +34,20 @@ afterAll(async () => app?.close());
 const path = (id: string) => "/api/communities/" + id + "/threads";
 
 async function createThread(communityId: string, title: string, body = "Conversation text") {
-  const response = await app.request(path(communityId), { cookie, json: { title, body } });
+  const response = await app.request(path(communityId), { cookie, headers: { "idempotency-key": randomUUID() }, json: { title, body } });
   expect(response.status).toBe(201);
   return threadSchema.parse(await response.json());
 }
 
 it("persists plain-text topics and replies under the local membership", async () => {
-  const spoofed = await app.request(path(first), { cookie, json: { title: "Spoof", body: "Test", authorId: "other account" } });
+  const spoofed = await app.request(path(first), { cookie, headers: { "idempotency-key": randomUUID() }, json: { title: "Spoof", body: "Test", authorId: "other account" } });
   expect(spoofed.status).toBe(400);
   const body = '<script>alert("text")</script>';
   const topic = await createThread(first, "First topic", body);
   expect(topic).toMatchObject({ title: "First topic", body, authorDisplayName: "First profile" });
   const another = await createThread(second, "Second topic");
   expect(another.authorDisplayName).toBe("Second profile");
-  const replyResponse = await app.request(path(first) + "/" + topic.id + "/replies", { cookie, json: { body: "A careful reply" } });
+  const replyResponse = await app.request(path(first) + "/" + topic.id + "/replies", { cookie, headers: { "idempotency-key": randomUUID() }, json: { body: "A careful reply" } });
   expect(replyResponse.status).toBe(201);
   const answer = replySchema.parse(await replyResponse.json());
   expect(answer).toMatchObject({ body: "A careful reply", authorDisplayName: "First profile" });
@@ -62,7 +62,7 @@ it("conceals foreign resources and blocks suspended or revoked memberships", asy
   expect((await app.request(path(first) + "/" + topic.id, { cookie: outsider })).status).toBe(404);
   expect((await app.request(path(second) + "/" + topic.id, { cookie })).status).toBe(404);
   expect((await app.request(path(second) + "/" + topic.id + "/replies", { cookie })).status).toBe(404);
-  expect((await app.request(path(second) + "/" + topic.id + "/replies", { cookie, json: { body: "No access" } })).status).toBe(404);
+  expect((await app.request(path(second) + "/" + topic.id + "/replies", { cookie, headers: { "idempotency-key": randomUUID() }, json: { body: "No access" } })).status).toBe(404);
   expect((await app.request(path(second) + "?cursor=" + topic.id, { cookie })).status).toBe(400);
   try {
     for (const status of ["suspended", "revoked"] as const) {
@@ -112,4 +112,27 @@ it("enforces cross-community references in SQLite directly", async () => {
   expect(() => app.db.insert(reply).values({ ...base, authorId: local.id, threadId: topic.id }).run()).toThrow(/FOREIGN KEY/);
   expect(() => app.db.insert(reply).values({ ...base, communityId: second, authorId: local.id, threadId: topic.id }).run()).toThrow(/FOREIGN KEY/);
   expect(() => app.db.insert(communityLogo).values({ communityId: first, storageKey: randomUUID(), uploaderId: foreignAuthor.id }).run()).toThrow(/FOREIGN KEY/);
+});
+
+it("replays thread and reply creation and restricts operation keys to the current author and scope", async () => {
+  const key = randomUUID();
+  const headers = { "idempotency-key": key };
+  const send = (url: string, json: object, actor = cookie) => app.request(url, { cookie: actor, json, headers });
+  const content = { title: "Only one topic", body: "One logical draft" };
+  const opened = threadSchema.parse(await (await send(path(first), content)).json());
+  const retried = threadSchema.parse(await (await send(path(first), content)).json());
+  expect(retried).toEqual(opened);
+  expect((await send(path(first), { ...content, title: "Different topic" })).status).toBe(409);
+  expect((await send(path(first), content, outsider)).status).toBe(404);
+  const independent = threadSchema.parse(await (await send(path(second), content)).json());
+  expect(independent.id).not.toBe(opened.id);
+  const replies = path(first) + "/" + opened.id + "/replies";
+  const replyPairs = await Promise.all([send(replies, { body: "One logical reply" }), send(replies, { body: "One logical reply" })]);
+  expect(replyPairs.map((response) => response.status)).toEqual([201, 201]);
+  const [original, replay] = await Promise.all(replyPairs.map(async (response) => replySchema.parse(await response.json())));
+  expect(replay).toEqual(original);
+  expect((await send(replies, { body: "Changed reply" })).status).toBe(409);
+  const otherThread = await createThread(first, "Other topic");
+  const otherReply = replySchema.parse(await (await send(path(first) + "/" + otherThread.id + "/replies", { body: "One logical reply" })).json());
+  expect(otherReply.id).not.toBe(original?.id);
 });

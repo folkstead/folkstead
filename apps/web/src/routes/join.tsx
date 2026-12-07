@@ -5,7 +5,7 @@ import { z } from "zod";
 import { communitySchema } from "../../../../libs/contracts/src/community";
 import { acceptInvitationSchema } from "../../../../libs/contracts/src/invitation";
 import type { invitationPreviewSchema } from "../../../../libs/contracts/src/invitation";
-import { Button, Input } from "../../../../libs/ui/src/controls";
+import { Button, Field } from "../../../../libs/ui/src/controls";
 import { ApiError, api, jsonPost } from "../api";
 import { useAction } from "../state";
 import { CommunityPreview, Intro } from "./communities";
@@ -78,11 +78,8 @@ export function JoinPage({ token, preview, onJoined }: {
       <Intro label="You’re invited" title={"A seat at " + preview.name + "."}>{preview.purpose}</Intro>
       <div className="layout">
         <form className="panel form-stack" onSubmit={join} aria-busy={pending}>
-          <label>Your name here
-            <Input name="displayName" value={displayName} onChange={(event) => setDisplayName(event.target.value)} required maxLength={60} disabled={pending} aria-invalid={!!nameError} aria-describedby={nameError ? "join-name-error" : "join-name-hint"} />
-            {nameError && <span className="error" id="join-name-error">{nameError}</span>}
-            <span className="hint" id="join-name-hint">This profile is visible only within this community.</span>
-          </label>
+          <Field label="Your name here" hint="This profile is visible only within this community." error={nameError}
+            controlProps={{ name: "displayName", value: displayName, onChange: (event) => setDisplayName(event.target.value), required: true, maxLength: 60, disabled: pending }} />
           <hr className="rule" />
           <section>
             <h2>Our guidelines</h2>

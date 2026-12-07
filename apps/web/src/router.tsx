@@ -2,7 +2,7 @@ import { Link, Outlet, createRootRoute, createRoute, createRouter, notFound, red
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useContext } from "react";
 import { communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
-import { invitationPreviewSchema, invitationsSchema } from "../../../libs/contracts/src/invitation";
+import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation";
 import { replyPageSchema, threadPageSchema, threadSchema } from "../../../libs/contracts/src/conversation";
 import { Button, SaveNotice } from "../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
@@ -11,7 +11,7 @@ import { CommunitiesPage, CommunityFrame, Intro } from "./routes/communities";
 import { ConversationsPage, ThreadPage, threadPath, threadsPath } from "./routes/conversations";
 import { CreateCommunityPage } from "./routes/create-community";
 import { DevInboxPage } from "./routes/dev-inbox";
-import { InvitationsPage } from "./routes/invitations";
+import { InvitationsPage, requestInvitations } from "./routes/invitations";
 import { InvitationUnavailable, JoinPage } from "./routes/join";
 import { WelcomePage } from "./routes/welcome";
 import { NoticeContext, useNotice } from "./state";
@@ -163,9 +163,12 @@ const welcome = createRoute({
 const invitations = createRoute({
   getParentRoute: () => community,
   path: "/invitations",
-  loader: ({ context, abortController }) => api(
-    communityPath(context.community.id) + "/invitations", invitationsSchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
+  loader: async ({ context, abortController }) => {
+    const { sequence, response } = requestInvitations(
+      communityPath(context.community.id) + "/invitations", { signal: abortController.signal },
+    );
+    return { sequence, rows: await response.catch(routeResourceError) };
+  },
   component: function Invitations() {
     return <InvitationsPage community={invitations.useRouteContext().community} initial={invitations.useLoaderData()} />;
   },

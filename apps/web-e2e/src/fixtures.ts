@@ -59,9 +59,11 @@ export async function createCommunity(page: Page, name: string, displayName: str
   }
   const submit = page.getByRole("button", { name: "Create community", exact: true });
   if (options.retryCreation) {
-    await page.route("**/api/communities", (route) => route.fulfill({
-      status: 503, json: { code: "TEMPORARY_FAILURE" },
-    }), { times: 1 });
+    await page.route("**/api/communities", async (route) => {
+      const committed = await route.fetch();
+      expect(committed.status()).toBe(201);
+      await route.abort();
+    }, { times: 1 });
   }
   await submit.click();
   if (options.retryCreation) {

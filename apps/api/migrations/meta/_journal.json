@@ -29,6 +29,13 @@
       "when": 1796596655077,
       "tag": "0003_conversations_and_logos",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796619811558,
+      "tag": "0004_create_operation_keys",
+      "breakpoints": true
     }
   ]
 }

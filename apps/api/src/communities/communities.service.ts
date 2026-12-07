@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { Inject, Injectable } from "@nestjs/common";
+import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { and, eq } from "drizzle-orm";
 import type { Community, CreateCommunity } from "../../../../libs/contracts/src/community.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
@@ -18,7 +19,7 @@ export class CommunitiesService {
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
   ) {}
 
-  create(accountId: string, input: CreateCommunity): Community {
+  create(accountId: string, operationKey: string, input: CreateCommunity): Community {
     const id = randomUUID();
     const base = input.name.normalize("NFKD").replace(/\p{Mark}/gu, "").toLowerCase()
       .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "community";
@@ -34,6 +35,17 @@ export class CommunitiesService {
     };
 
     return this.db.transaction((tx) => {
+      const original = tx.select({ communityId: membership.communityId }).from(membership).where(and(
+        eq(membership.accountId, accountId), eq(membership.createOperationKey, operationKey),
+      )).get();
+      if (original) {
+        const result = project(this.memberships.require(accountId, original.communityId, "owner"));
+        if (result.name !== input.name || result.purpose !== input.purpose || result.guidelines !== input.guidelines
+          || result.theme !== input.theme || result.membership.displayName !== input.displayName) {
+          throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
+        }
+        return result;
+      }
       const created = tx.insert(community).values(values)
         .onConflictDoNothing({ target: community.slug }).returning().get()
         ?? tx.insert(community).values({ ...values, slug: base + "-" + id }).returning().get();
@@ -41,6 +53,7 @@ export class CommunitiesService {
         id: randomUUID(),
         communityId: created.id,
         accountId,
+        createOperationKey: operationKey,
         displayName: input.displayName,
         role: "owner",
         createdAt,

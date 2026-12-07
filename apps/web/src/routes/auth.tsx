@@ -1,7 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useContext, useRef, useState } from "react";
+import { useContext, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Input } from "../../../../libs/ui/src/controls";
+import { Button, Field } from "../../../../libs/ui/src/controls";
 import { auth } from "../auth-client";
 import { formText, NoticeContext, useAction } from "../state";
 
@@ -39,9 +39,7 @@ export function SignOut({ next, label = "Sign out" }: { next?: string; label?: s
 }
 
 export function AuthPage({ mode, next, token }: AuthPageProps) {
-  const pendingRef = useRef(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const { pending, status, setStatus, run } = useAction();
   const [notice, setNotice] = useState("");
   const [unverifiedEmail, setUnverifiedEmail] = useState("");
   const [signupComplete, setSignupComplete] = useState(false);
@@ -51,20 +49,8 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
   const passwordField = mode !== "recover";
   const invalidReset = mode === "reset" && !token;
 
-  async function run(action: () => Promise<void>) {
-    if (pendingRef.current) return;
-    pendingRef.current = true;
-    setPending(true);
-    setError("");
-    setNotice("");
-    try {
-      await action();
-    } catch {
-      setError("Folkstead is temporarily unavailable. Please try again.");
-    } finally {
-      pendingRef.current = false;
-      setPending(false);
-    }
+  function setError(message: string) {
+    setStatus({ message, fields: {} });
   }
 
   async function sendVerification(email: string) {
@@ -83,13 +69,14 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
     const data = new FormData(event.currentTarget);
     const email = formText(data, "email").trim();
     const password = formText(data, "password");
-    void run(async () => {
+    void run(async (isCurrent) => {
+      setNotice("");
       setUnverifiedEmail("");
       switch (mode) {
         case "signin": {
           const result = await auth.signIn.email({ email, password });
           if (!result.error) {
-            location.assign(next ?? "/communities");
+            if (isCurrent()) location.assign(next ?? "/communities");
           } else if (result.error.code === "EMAIL_NOT_VERIFIED") {
             setUnverifiedEmail(email);
             setError("Verify your email address before signing in.");
@@ -119,11 +106,11 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
           if (!token) return;
           const result = await auth.resetPassword({ token, newPassword: password });
           if (result.error) setError("This reset link is invalid or expired. Request a new one.");
-          else location.assign("/sign-in");
+          else if (isCurrent()) location.assign("/sign-in");
           break;
         }
       }
-    });
+    }, "Folkstead is temporarily unavailable. Please try again.");
   }
 
   const action = {
@@ -142,23 +129,26 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
       <div className="layout">
         <form className="panel form-stack" onSubmit={submit} aria-busy={pending}>
           {!invalidReset && !signupComplete && <>
-            {mode === "signup" && <label>Name<Input name="name" autoComplete="name" maxLength={80} disabled={pending} required /></label>}
-            {emailField && <label>Email address<Input type="email" name="email" autoComplete="email" disabled={pending} required /></label>}
-            {passwordField && <label>Password<Input
-              type="password"
-              name="password"
-              autoComplete={mode === "signin" ? "current-password" : "new-password"}
-              minLength={mode === "signin" ? undefined : 8}
-              maxLength={128}
-              disabled={pending}
-              required
-            /></label>}
+            {mode === "signup" && <Field label="Name" controlProps={{ name: "name", autoComplete: "name", maxLength: 80, disabled: pending, required: true }} />}
+            {emailField && <Field label="Email address" controlProps={{ type: "email", name: "email", autoComplete: "email", disabled: pending, required: true }} />}
+            {passwordField && <Field label="Password" controlProps={{
+              type: "password",
+              name: "password",
+              autoComplete: mode === "signin" ? "current-password" : "new-password",
+              minLength: mode === "signin" ? undefined : 8,
+              maxLength: 128,
+              disabled: pending,
+              required: true,
+            }} />}
             <Button type="submit" disabled={pending}>{action}</Button>
           </>}
-          {(invalidReset || error) && <p className="error" role="alert">{invalidReset ? "This reset link is invalid or expired. Request a new one." : error}</p>}
+          {(invalidReset || status.message) && <p className="error" role="alert">{invalidReset ? "This reset link is invalid or expired. Request a new one." : status.message}</p>}
           {notice && <p role="status">{notice}</p>}
           {unverifiedEmail && (
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(() => sendVerification(unverifiedEmail))}>Resend verification email</Button>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(async () => {
+              setNotice("");
+              await sendVerification(unverifiedEmail);
+            })}>Resend verification email</Button>
           )}
           <div className="auth-links">
             {mode !== "signin" && <Link to="/sign-in" search={nextSearch}>Sign in</Link>}

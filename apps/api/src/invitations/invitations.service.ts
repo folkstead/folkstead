@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { BadGatewayException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
 import type { Invitation } from "../../../../libs/contracts/src/invitation.js";
 import { CommunitiesService } from "../communities/communities.service.js";
 import { MembershipGuard } from "../communities/membership.guard.js";
@@ -66,6 +66,21 @@ function validInvitation(db: Pick<AppDatabase, "select">, token: string, email: 
   return found;
 }
 
+function checkRecipient(db: Pick<AppDatabase, "select">, communityId: string, email: string, now: Date, replacing?: string) {
+  const alreadyMember = db.select({ id: membership.id }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
+    .where(and(eq(membership.communityId, communityId), eq(user.email, email))).get();
+  if (alreadyMember) throw new ConflictException({ code: "ALREADY_MEMBER" });
+  const pending = db.select({ id: invitation.id }).from(invitation).where(and(
+    eq(invitation.communityId, communityId),
+    eq(invitation.email, email),
+    isNull(invitation.acceptedAt),
+    isNull(invitation.revokedAt),
+    gt(invitation.expiresAt, now),
+    replacing === undefined ? undefined : ne(invitation.id, replacing),
+  )).get();
+  if (pending) throw new ConflictException({ code: "INVITATION_ALREADY_PENDING" });
+}
+
 @Injectable()
 export class InvitationsService {
   constructor(
@@ -87,17 +102,7 @@ export class InvitationsService {
     const now = new Date();
     const { token, values } = freshInvitation(communityId, email, now);
     const created = this.db.transaction((tx) => {
-      const alreadyMember = tx.select({ id: membership.id }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
-        .where(and(eq(membership.communityId, communityId), eq(user.email, email))).get();
-      if (alreadyMember) throw new ConflictException({ code: "ALREADY_MEMBER" });
-      const pending = tx.select({ id: invitation.id }).from(invitation).where(and(
-        eq(invitation.communityId, communityId),
-        eq(invitation.email, email),
-        isNull(invitation.acceptedAt),
-        isNull(invitation.revokedAt),
-        gt(invitation.expiresAt, now),
-      )).get();
-      if (pending) throw new ConflictException({ code: "INVITATION_ALREADY_PENDING" });
+      checkRecipient(tx, communityId, email, now);
       return tx.insert(invitation).values(values).returning().get();
     }, { behavior: "immediate" });
     return this.deliver(created, token);
@@ -123,16 +128,7 @@ export class InvitationsService {
       if (current.acceptedAt) throw new ConflictException({ code: "INVITATION_ALREADY_ACCEPTED" });
       if (current.revokedAt) throw new ConflictException({ code: "INVITATION_ALREADY_REVOKED" });
       const now = new Date();
-      const anotherPending = tx.select({ id: invitation.id }).from(invitation).where(and(
-        eq(invitation.communityId, communityId),
-        eq(invitation.email, current.email),
-        isNull(invitation.acceptedAt),
-        isNull(invitation.revokedAt),
-        gt(invitation.expiresAt, now),
-      )).get();
-      if (anotherPending && anotherPending.id !== current.id) {
-        throw new ConflictException({ code: "INVITATION_ALREADY_PENDING" });
-      }
+      checkRecipient(tx, communityId, current.email, now, current.id);
       const { token, values } = freshInvitation(communityId, current.email, now);
       tx.update(invitation).set({ revokedAt: now }).where(where).run();
       return { created: tx.insert(invitation).values(values).returning().get(), token };

@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
@@ -12,9 +12,9 @@ import {
   threadSchema,
 } from "../../../../libs/contracts/src/conversation";
 import type { Reply, Thread } from "../../../../libs/contracts/src/conversation";
-import { Button, Input, SaveNotice, Textarea } from "../../../../libs/ui/src/controls";
-import { api, communityPath, jsonPost } from "../api";
-import { useAction, useNotice } from "../state";
+import { Button, Field, SaveNotice } from "../../../../libs/ui/src/controls";
+import { api, communityPath } from "../api";
+import { useAction, useCreateOperation, useNotice } from "../state";
 import { CommunityMark, communityLogo, Intro } from "./communities";
 
 export function threadsPath(communityId: string) {
@@ -25,8 +25,23 @@ export function threadPath(communityId: string, threadId: string) {
   return threadsPath(communityId) + "/" + encodeURIComponent(threadId);
 }
 
-function byId<T extends { id: string }>(items: T[]) {
-  return [...new Map(items.map((item) => [item.id, item])).values()];
+interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+function useOlderPages<T extends { id: string }>(first: Page<T>) {
+  const [loaded, setLoaded] = useState<{ base: Page<T>; older: Page<T> }>();
+  // Cursors belong to the first page that produced them, including requests still in flight.
+  const older = loaded?.base === first ? loaded.older : undefined;
+  return {
+    items: older ? [...new Map([...first.items, ...older.items].map((item) => [item.id, item])).values()] : first.items,
+    nextCursor: older ? older.nextCursor : first.nextCursor,
+    reset: !!loaded && !older,
+    append(next: Page<T>) {
+      setLoaded({ base: first, older: { ...next, items: [...(older?.items ?? []), ...next.items] } });
+    },
+  };
 }
 
 const posted = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -62,7 +77,9 @@ export function ConversationsPage({ community, initial }: {
 }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [page, setPage] = useState(initial);
+  const page = useOlderPages(initial);
+  const router = useRouter();
+  const operation = useCreateOperation();
   const { pending, status, setStatus, run } = useAction();
   const { notice, setNotice } = useNotice();
   const path = threadsPath(community.id);
@@ -76,11 +93,12 @@ export function ConversationsPage({ community, initial }: {
     }
     void run(async () => {
       setNotice("");
-      const thread = await api(path, threadSchema, jsonPost(result.data));
-      setPage((current) => ({ ...current, items: byId([thread, ...current.items]) }));
+      await api(path, threadSchema, operation.request(result.data));
+      operation.complete();
       setTitle("");
       setBody("");
       setNotice("Conversation posted.");
+      await router.invalidate();
     });
   }
 
@@ -94,14 +112,8 @@ export function ConversationsPage({ community, initial }: {
           <div className="panel">
             <h2>Start a conversation</h2>
             <form className="form-stack" onSubmit={submit}>
-              <label>Topic
-                <Input name="title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required disabled={pending} aria-invalid={!!titleError} aria-describedby={titleError ? "topic-error" : undefined} />
-                {titleError && <span className="error" id="topic-error">{titleError}</span>}
-              </label>
-              <label>Your message
-                <Textarea name="body" value={body} onChange={(event) => setBody(event.target.value)} maxLength={3_000} required disabled={pending} aria-invalid={!!bodyError} aria-describedby={bodyError ? "message-error" : undefined} />
-                {bodyError && <span className="error" id="message-error">{bodyError}</span>}
-              </label>
+              <Field label="Topic" error={titleError} controlProps={{ name: "title", value: title, onChange: (event) => setTitle(event.target.value), maxLength: 120, required: true, disabled: pending }} />
+              <Field as="textarea" label="Your message" error={bodyError} controlProps={{ name: "body", value: body, onChange: (event) => setBody(event.target.value), maxLength: 3_000, required: true, disabled: pending }} />
               <div className="row spread">
                 <p className="hint">Posting as {community.membership.displayName}</p>
                 <Button type="submit" disabled={pending}>Post conversation</Button>
@@ -122,9 +134,10 @@ export function ConversationsPage({ community, initial }: {
             </section>
           )}
           {status.message && <p className="error" role="alert">{status.message}</p>}
+          {page.reset && <p className="hint">Showing the latest conversations. Load older conversations again.</p>}
           {page.nextCursor && <div><Button variant="secondary" disabled={pending} onClick={() => void run(async () => {
             const next = await api(path + "?cursor=" + page.nextCursor, threadPageSchema);
-            setPage((current) => ({ items: byId([...current.items, ...next.items]), nextCursor: next.nextCursor }));
+            page.append(next);
           })}>Load more conversations</Button></div>}
         </section>
         <CommunityProfile community={community} />
@@ -139,7 +152,9 @@ export function ThreadPage({ community, thread, initial }: {
   initial: z.infer<typeof replyPageSchema>;
 }) {
   const [body, setBody] = useState("");
-  const [page, setPage] = useState(initial);
+  const page = useOlderPages(initial);
+  const router = useRouter();
+  const operation = useCreateOperation();
   const { pending, status, setStatus, run } = useAction();
   const { notice, setNotice } = useNotice();
   const path = threadPath(community.id, thread.id) + "/replies";
@@ -153,10 +168,11 @@ export function ThreadPage({ community, thread, initial }: {
     }
     void run(async () => {
       setNotice("");
-      const reply = await api(path, replySchema, jsonPost(result.data));
-      setPage((current) => ({ ...current, items: byId([reply, ...current.items]) }));
+      await api(path, replySchema, operation.request(result.data));
+      operation.complete();
       setBody("");
       setNotice("Reply posted.");
+      await router.invalidate();
     });
   }
 
@@ -181,15 +197,13 @@ export function ThreadPage({ community, thread, initial }: {
                 </li>
               ))}
             </ul> : <p className="hint">No replies yet.</p>}
+            {page.reset && <p className="hint">Showing the latest replies. Load older replies again.</p>}
             {page.nextCursor && <div><Button variant="secondary" disabled={pending} onClick={() => void run(async () => {
               const next = await api(path + "?cursor=" + page.nextCursor, replyPageSchema);
-              setPage((current) => ({ items: byId([...current.items, ...next.items]), nextCursor: next.nextCursor }));
+              page.append(next);
             })}>Load more replies</Button></div>}
             <form className="form-stack" onSubmit={submit}>
-              <label>Reply to this conversation
-                <Textarea name="body" value={body} onChange={(event) => setBody(event.target.value)} maxLength={1_000} required disabled={pending} aria-invalid={!!bodyError} aria-describedby={bodyError ? "reply-error" : undefined} />
-                {bodyError && <span className="error" id="reply-error">{bodyError}</span>}
-              </label>
+              <Field as="textarea" label="Reply to this conversation" error={bodyError} controlProps={{ name: "body", value: body, onChange: (event) => setBody(event.target.value), maxLength: 1_000, required: true, disabled: pending }} />
               <div className="row spread">
                 <p className="hint">Posting as {community.membership.displayName}</p>
                 <Button type="submit" disabled={pending}>Reply</Button>
