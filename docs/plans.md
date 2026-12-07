@@ -10,6 +10,7 @@ to implement. Contributor and delivery rules live in [AGENTS.md](../AGENTS.md).
 
 | Document | Status | Read when |
 | --- | --- | --- |
+| [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
 | [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model and lifecycle defaults confirmed; retention details open | Designing identity, permissions, onboarding, or account lifecycle |
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |

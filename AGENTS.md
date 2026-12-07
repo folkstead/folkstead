@@ -26,6 +26,18 @@
 - Virtue Crew is a read-only reference, not a migration source or a repository to modify for this task.
 - Use [Virtue Crew](https://github.com/octadecimal/virtue-crew) as the product reference for what a community is, including its Meetups and Chat functionality, as well as UI and code patterns. Before planning or implementing either feature, inspect the corresponding reference flows and code. Adapt them to Folkstead's community isolation and independent profiles; the initial conversation slice does not replace this product direction. See [reference findings](docs/plans/reference-findings.md).
 
+## Engineering principles
+
+- Follow the approved [engineering principles](docs/engineering-principles.md) when planning, implementing, and reviewing features.
+- Keep a modular monolith: organize the React app and NestJS backend by feature, with explicit dependencies and no circular imports.
+- Reuse shared UI and interaction behavior; keep feature components local until another feature needs them. Prefer composition over large configurable components.
+- Centralize business rules in backend services. Keep routes and controllers thin, and share Zod API contracts rather than database rows.
+- Give each kind of state one owner: server for persisted data, URL for navigation/shareable filters, local state for temporary UI, and Hookstate for coordinated client state.
+- Scope data, caches, uploads, and background work by community. Clear community-specific client state on community changes or sign-out.
+- Design failures and concurrency with success: preserve drafts, prevent duplicate submissions, provide retries, and use transactions and constraints for competing writes.
+- Build accessibility, theme tokens, and consistent feedback into shared controls. Test business behavior, authorization, isolation, and critical browser journeys.
+- Add infrastructure and abstractions for demonstrated needs. Reuse should simplify callers; do not create generic repositories, plugin systems, or database portability layers speculatively.
+
 ## Product boundaries
 
 - Every member uses a platform login, with separate community memberships and profiles. Creator capability does not grant access to arbitrary communities. Community names, roles, preferences, and content remain independent; never expose links to other community identities.
