@@ -20,6 +20,12 @@ database, or runtime exists at this planning checkpoint.
 
 ## Initial product scope
 
+Virtue Crew defines the reference community experience, particularly **Meetups
+and Chat**. Follow its relevant flows when developing these capabilities, adapted
+to Folkstead's multiple independent communities. See [reference findings](reference-findings.md)
+for the confirmed direction and inspection requirements. The first implemented
+conversation slice does not complete this broader scope.
+
 - Welcome page with purpose and guidelines.
 - Member profiles and directory; profile location is optional.
 - Community conversations.

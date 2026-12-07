@@ -24,6 +24,7 @@
 - Choose the smallest complete solution. Reuse patterns, avoid speculative abstractions, and test meaningful behavior. Never cut validation, security, accessibility, or data-loss prevention.
 - Keep credentials, local machine details, operator data, and private continuity notes out of tracked documentation.
 - Virtue Crew is a read-only reference, not a migration source or a repository to modify for this task.
+- Use [Virtue Crew](https://github.com/octadecimal/virtue-crew) as the product reference for what a community is, including its Meetups and Chat functionality, as well as UI and code patterns. Before planning or implementing either feature, inspect the corresponding reference flows and code. Adapt them to Folkstead's community isolation and independent profiles; the initial conversation slice does not replace this product direction. See [reference findings](docs/plans/reference-findings.md).
 
 ## Product boundaries
 

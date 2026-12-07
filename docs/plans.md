@@ -15,7 +15,7 @@ to implement. Contributor and delivery rules live in [AGENTS.md](../AGENTS.md).
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Implementation stages](plans/implementation-stages.md) | Proposed; implementation not authorized | Planning sequencing, acceptance checks, or delivery |
 | [First community journey](plans/first-community-journey.md) | Implemented and locally verified; CI pending | Building the first create/invite/join/conversation slice |
-| [Reference findings](plans/reference-findings.md) | Observations only | Reusing interaction principles or evaluating reference-app patterns |
+| [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations | Planning Meetups or Chat, or reusing reference UI and code patterns |
 
 Current work: verify and deliver the [first community journey](plans/first-community-journey.md).
 Retention and operational account details remain launch prerequisites in [accounts](plans/accounts-and-owner-access.md).
