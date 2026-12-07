@@ -14,7 +14,7 @@ import {
 import type { Reply, Thread } from "../../../../libs/contracts/src/conversation";
 import { Button, Field, SaveNotice } from "../../../../libs/ui/src/controls";
 import { api, communityPath } from "../api";
-import { useAction, useCreateOperation, useNotice } from "../state";
+import { useAction, useCreateOperation, useNotice, useOlderPages } from "../state";
 import { CommunityMark, communityLogo, Intro } from "./communities";
 
 export function threadsPath(communityId: string) {
@@ -23,25 +23,6 @@ export function threadsPath(communityId: string) {
 
 export function threadPath(communityId: string, threadId: string) {
   return threadsPath(communityId) + "/" + encodeURIComponent(threadId);
-}
-
-interface Page<T> {
-  items: T[];
-  nextCursor: string | null;
-}
-
-function useOlderPages<T extends { id: string }>(first: Page<T>) {
-  const [loaded, setLoaded] = useState<{ base: Page<T>; older: Page<T> }>();
-  // Cursors belong to the first page that produced them, including requests still in flight.
-  const older = loaded?.base === first ? loaded.older : undefined;
-  return {
-    items: older ? [...new Map([...first.items, ...older.items].map((item) => [item.id, item])).values()] : first.items,
-    nextCursor: older ? older.nextCursor : first.nextCursor,
-    reset: !!loaded && !older,
-    append(next: Page<T>) {
-      setLoaded({ base: first, older: { ...next, items: [...(older?.items ?? []), ...next.items] } });
-    },
-  };
 }
 
 const posted = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });

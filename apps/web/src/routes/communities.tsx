@@ -71,6 +71,7 @@ export function CommunityFrame({ community }: { community: Community }) {
     <div className="community-view" data-theme={community.theme}>
       <nav className="community-nav" aria-label="Community">
         <Link to="/c/$slug/welcome" params={params} activeOptions={{ exact: true }}>Welcome</Link>
+        <Link to="/c/$slug/meetups" params={params}>Meetups</Link>
         <Link to="/c/$slug/conversations" params={params}>Conversations</Link>
         {community.membership.role === "owner" && <Link to="/c/$slug/invitations" params={params}>Invitations</Link>}
       </nav>

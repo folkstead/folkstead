@@ -1,6 +1,6 @@
 # First journey review fixes
 
-Status: Implemented and locally verified; remote CI pending.
+Status: Implemented, user-tested and approved, and merged in [PR #2](https://github.com/octadecimal/folkstead/pull/2) at `c7fac4bf0fa06be0db35b224315f911a1772de44`; required CI passed. Subsequent features require their own scope and merge approval.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
 

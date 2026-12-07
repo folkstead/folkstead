@@ -5,6 +5,10 @@ import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { community, communityLogo, membership, user } from "../db/schema.js";
 
+export function activeCommunityMember() {
+  return and(eq(membership.status, "active"), eq(user.emailVerified, true), eq(user.status, "active"));
+}
+
 export function missingCommunity() {
   return new NotFoundException({ code: "COMMUNITY_NOT_FOUND" });
 }
@@ -36,8 +40,8 @@ export class MembershipGuard {
       .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
       .innerJoin(user, eq(user.id, membership.accountId))
       .where(and(
-        eq(membership.accountId, accountId), eq(membership.status, "active"),
-        eq(user.emailVerified, true), eq(user.status, "active"), condition,
+        eq(membership.accountId, accountId), activeCommunityMember(),
+        condition,
       ));
   }
 }

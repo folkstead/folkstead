@@ -1,0 +1,137 @@
+import { z } from "zod";
+
+export const meetupModeSchema = z.enum(["in-person", "online", "hybrid"]);
+export const meetupParticipationModeSchema = z.enum(["in-person", "online"]);
+export const meetupAnswerSchema = z.enum(["yes", "maybe", "no"]);
+export const meetupViewSchema = z.enum(["upcoming", "past"]);
+
+const localStartSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/, "Enter a date and time.");
+const planningZoneSchema = z.string().trim().max(100).regex(/^[A-Za-z][A-Za-z0-9_+/\-]*$/, "Enter an IANA time zone.");
+const versionSchema = z.int().positive();
+const rsvpVersionSchema = z.int().nonnegative();
+
+const meetupFields = z.object({
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(3_000).default(""),
+  localStart: localStartSchema,
+  planningZone: planningZoneSchema,
+  utcOffsetMinutes: z.int().min(-24 * 60).max(24 * 60),
+  durationMinutes: z.int().min(1).max(24 * 60),
+  mode: meetupModeSchema,
+  location: z.string().trim().max(300).default(""),
+  meetingUrl: z.string().trim().max(2_048).default(""),
+}).strict();
+
+function validateMeetupDetails(details: z.infer<typeof meetupFields>, ctx: z.RefinementCtx) {
+  if (details.mode !== "online" && !details.location) {
+    ctx.addIssue({ code: "custom", path: ["location"], message: "Enter a physical location." });
+  }
+  if (details.mode !== "in-person") {
+    const url = URL.canParse(details.meetingUrl) ? new URL(details.meetingUrl) : null;
+    if (!url || !/^https:\/\//i.test(details.meetingUrl) || url.username || url.password) {
+      ctx.addIssue({ code: "custom", path: ["meetingUrl"], message: "Enter an HTTPS meeting link without credentials." });
+    }
+  }
+  if (details.mode === "online" && details.location) {
+    ctx.addIssue({ code: "custom", path: ["location"], message: "Remove the physical location for an online meetup." });
+  }
+  if (details.mode === "in-person" && details.meetingUrl) {
+    ctx.addIssue({ code: "custom", path: ["meetingUrl"], message: "Remove the meeting link for an in-person meetup." });
+  }
+}
+
+export const createMeetupSchema = meetupFields.superRefine(validateMeetupDetails);
+export const updateMeetupSchema = meetupFields.extend({ expectedVersion: versionSchema }).superRefine(validateMeetupDetails);
+export const meetupTransitionSchema = z.object({ expectedVersion: versionSchema }).strict();
+
+const rsvpFields = z.object({
+  answer: meetupAnswerSchema.nullable(),
+  participationMode: meetupParticipationModeSchema.nullable(),
+  shareAttendance: z.boolean(),
+});
+
+export const meetupRsvpSchema = rsvpFields.extend({
+  proposalRevision: versionSchema,
+  expectedRsvpVersion: rsvpVersionSchema,
+}).strict().refine(
+  ({ answer, participationMode, shareAttendance }) =>
+    answer === "yes" || answer === "maybe" || (participationMode === null && !shareAttendance),
+  { path: ["answer"], message: "Only Yes and Maybe can share attendance or select a participation mode." },
+);
+
+export const meetupListQuerySchema = z.object({
+  view: meetupViewSchema.default("upcoming"),
+  cursor: z.uuid().optional(),
+}).strict();
+
+export const meetupSummarySchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  mode: meetupModeSchema,
+  status: z.enum(["proposed", "confirmed", "cancelled"]),
+  startAt: z.iso.datetime(),
+  durationMinutes: z.int().positive(),
+  planningZone: z.string(),
+  organizerDisplayName: z.string().nullable(),
+});
+
+export const meetupDetailSchema = meetupSummarySchema.extend({
+  description: z.string(),
+  location: z.string(),
+  meetingUrl: z.string(),
+  version: versionSchema,
+  proposalRevision: versionSchema,
+  counts: z.object({ yes: z.int().nonnegative(), maybe: z.int().nonnegative(), no: z.int().nonnegative() }),
+  attendees: z.array(z.object({
+    displayName: z.string(), answer: z.enum(["yes", "maybe"]), participationMode: meetupParticipationModeSchema,
+  })),
+  awaitingReplyCount: z.int().nonnegative().nullable(),
+  ownRsvp: rsvpFields.extend({ version: rsvpVersionSchema }),
+  canEdit: z.boolean(),
+  canReschedule: z.boolean(),
+  canConfirm: z.boolean(),
+  canCancel: z.boolean(),
+  canRsvp: z.boolean(),
+  canJoin: z.boolean(),
+});
+
+export const meetupPageSchema = z.object({ items: z.array(meetupSummarySchema), nextCursor: z.uuid().nullable() });
+export const meetupWriteResultSchema = z.object({ id: z.uuid() });
+
+export type CreateMeetup = z.infer<typeof createMeetupSchema>;
+export type UpdateMeetup = z.infer<typeof updateMeetupSchema>;
+export type MeetupTransition = z.infer<typeof meetupTransitionSchema>;
+export type MeetupRsvp = z.infer<typeof meetupRsvpSchema>;
+export type MeetupListQuery = z.infer<typeof meetupListQuerySchema>;
+export type MeetupSummary = z.infer<typeof meetupSummarySchema>;
+export type MeetupDetail = z.infer<typeof meetupDetailSchema>;
+
+export function meetupTimeOptions(localStart: string, planningZone: string) {
+  if (!localStartSchema.safeParse(localStart).success || !planningZoneSchema.safeParse(planningZone).success) return [];
+  const wall = new Date(localStart + ":00.000Z");
+  if (!Number.isFinite(wall.getTime()) || !wall.toISOString().startsWith(localStart)) return [];
+
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat("en", { timeZone: planningZone, timeZoneName: "longOffset" });
+  } catch (error) {
+    if (error instanceof RangeError) return [];
+    throw error;
+  }
+
+  function offsetAt(epoch: number) {
+    const zone = formatter.formatToParts(epoch).find(({ type }) => type === "timeZoneName")?.value;
+    if (zone === "GMT") return 0;
+    const match = /^GMT([+-])(\d{2}):(\d{2})$/.exec(zone ?? "");
+    return match ? (match[1] === "-" ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3])) : undefined;
+  }
+
+  const epoch = wall.getTime();
+  const day = 24 * 60 * 60_000;
+  const offsets = new Set([offsetAt(epoch - day), offsetAt(epoch), offsetAt(epoch + day)]);
+  return [...offsets].flatMap((utcOffsetMinutes) => {
+    if (utcOffsetMinutes === undefined) return [];
+    const utc = epoch - utcOffsetMinutes * 60_000;
+    return offsetAt(utc) === utcOffsetMinutes ? [{ startAt: new Date(utc).toISOString(), utcOffsetMinutes }] : [];
+  }).sort((a, b) => a.startAt.localeCompare(b.startAt));
+}

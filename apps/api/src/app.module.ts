@@ -21,6 +21,7 @@ import { MembershipGuard } from "./communities/membership.guard.js";
 import { DATABASE, openDatabase } from "./db/database.js";
 import { InvitationsController } from "./invitations/invitations.controller.js";
 import { InvitationsService } from "./invitations/invitations.service.js";
+import { MeetupsModule } from "./meetups/meetups.module.js";
 import { MAIL } from "./mail/mail.service.js";
 import type { LocalInbox, MailService } from "./mail/mail.service.js";
 
@@ -49,6 +50,7 @@ class AppModule {
   ): DynamicModule {
     return {
       module: AppModule,
+      imports: [MeetupsModule.register(database.db, auth)],
       controllers: [PlatformController, CommunitiesController, InvitationsController, ConversationsController],
       providers: [
         { provide: APP_CONFIG, useValue: config },

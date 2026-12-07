@@ -1,4 +1,4 @@
-import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey } from "drizzle-orm/sqlite-core";
+import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey } from "drizzle-orm/sqlite-core";
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
@@ -120,4 +120,57 @@ export const communityLogo = sqliteTable("community_logo", {
   uploaderId: text("uploader_id").notNull(),
 }, (table) => [
   foreignKey({ columns: [table.communityId, table.uploaderId], foreignColumns: [membership.communityId, membership.id] }),
+]);
+
+export const meetup = sqliteTable("meetup", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  organizerId: text("organizer_id").notNull(),
+  createOperationKey: text("create_operation_key").notNull(),
+  createFingerprint: text("create_fingerprint").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  startAt: integer("start_at", { mode: "timestamp_ms" }).notNull(),
+  planningZone: text("planning_zone").notNull(),
+  durationMinutes: integer("duration_minutes").notNull(),
+  mode: text("mode", { enum: ["in-person", "online", "hybrid"] }).notNull(),
+  location: text("location").notNull(),
+  meetingUrl: text("meeting_url").notNull(),
+  status: text("status", { enum: ["proposed", "confirmed", "cancelled"] }).notNull().default("proposed"),
+  version: integer("version").notNull().default(1),
+  proposalRevision: integer("proposal_revision").notNull().default(1),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  unique("meetup_community_id").on(table.communityId, table.id),
+  foreignKey({ columns: [table.communityId, table.organizerId], foreignColumns: [membership.communityId, membership.id] }),
+  uniqueIndex("meetup_create_operation").on(table.communityId, table.organizerId, table.createOperationKey),
+  index("meetup_page").on(table.communityId, table.startAt, table.id),
+]);
+
+export const meetupRsvp = sqliteTable("meetup_rsvp", {
+  communityId: text("community_id").notNull(),
+  meetupId: text("meetup_id").notNull(),
+  memberId: text("member_id").notNull(),
+  proposalRevision: integer("proposal_revision").notNull(),
+  answer: text("answer", { enum: ["yes", "maybe", "no"] }),
+  participationMode: text("participation_mode", { enum: ["in-person", "online"] }),
+  shareAttendance: integer("share_attendance", { mode: "boolean" }).notNull(),
+  version: integer("version").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.meetupId, table.proposalRevision, table.memberId] }),
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+]);
+
+export const meetupMutation = sqliteTable("meetup_mutation", {
+  communityId: text("community_id").notNull(),
+  meetupId: text("meetup_id").notNull(),
+  memberId: text("member_id").notNull(),
+  operationKey: text("operation_key").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.meetupId, table.memberId, table.operationKey] }),
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
