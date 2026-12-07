@@ -1,0 +1,123 @@
+import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey } from "drizzle-orm/sqlite-core";
+
+export const user = sqliteTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+  image: text("image"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  status: text("status", { enum: ["active", "suspended"] }).notNull().default("active"),
+});
+
+export const session = sqliteTable("session", {
+  id: text("id").primaryKey(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+}, (table) => [index("session_user").on(table.userId)]);
+
+export const account = sqliteTable("account", {
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: integer("access_token_expires_at", { mode: "timestamp_ms" }),
+  refreshTokenExpiresAt: integer("refresh_token_expires_at", { mode: "timestamp_ms" }),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [index("account_user").on(table.userId)]);
+
+export const verification = sqliteTable("verification", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [index("verification_identifier").on(table.identifier)]);
+
+export const community = sqliteTable("community", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  purpose: text("purpose").notNull(),
+  guidelines: text("guidelines").notNull(),
+  theme: text("theme", { enum: ["grove", "clay", "ink"] }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+export const membership = sqliteTable("membership", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull().references(() => community.id),
+  accountId: text("account_id").notNull().references(() => user.id),
+  displayName: text("display_name").notNull(),
+  role: text("role", { enum: ["owner", "member"] }).notNull(),
+  createOperationKey: text("create_operation_key"),
+  status: text("status", { enum: ["active", "suspended", "revoked"] }).notNull().default("active"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  unique("membership_account").on(table.communityId, table.accountId),
+  unique("membership_community_id").on(table.communityId, table.id),
+  index("membership_account_status").on(table.accountId, table.status),
+  uniqueIndex("membership_create_operation").on(table.accountId, table.createOperationKey),
+]);
+export const invitation = sqliteTable("invitation", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull().references(() => community.id),
+  email: text("email").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  acceptedAt: integer("accepted_at", { mode: "timestamp_ms" }),
+  revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  deliveryStatus: text("delivery_status", { enum: ["pending", "sent", "failed"] }).notNull().default("pending"),
+}, (table) => [index("invitation_community_email").on(table.communityId, table.email)]);
+
+export const thread = sqliteTable("thread", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull().references(() => community.id),
+  authorId: text("author_id").notNull(),
+  createOperationKey: text("create_operation_key"),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  unique("thread_community_id").on(table.communityId, table.id),
+  foreignKey({ columns: [table.communityId, table.authorId], foreignColumns: [membership.communityId, membership.id] }),
+  index("thread_page").on(table.communityId, table.createdAt, table.id),
+  uniqueIndex("thread_create_operation").on(table.communityId, table.authorId, table.createOperationKey),
+]);
+
+export const reply = sqliteTable("reply", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  threadId: text("thread_id").notNull(),
+  authorId: text("author_id").notNull(),
+  createOperationKey: text("create_operation_key"),
+  body: text("body").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.threadId], foreignColumns: [thread.communityId, thread.id] }),
+  foreignKey({ columns: [table.communityId, table.authorId], foreignColumns: [membership.communityId, membership.id] }),
+  index("reply_page").on(table.communityId, table.threadId, table.createdAt, table.id),
+  uniqueIndex("reply_create_operation").on(table.communityId, table.threadId, table.authorId, table.createOperationKey),
+]);
+
+export const communityLogo = sqliteTable("community_logo", {
+  communityId: text("community_id").primaryKey().references(() => community.id),
+  storageKey: text("storage_key").notNull().unique(),
+  uploaderId: text("uploader_id").notNull(),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.uploaderId], foreignColumns: [membership.communityId, membership.id] }),
+]);

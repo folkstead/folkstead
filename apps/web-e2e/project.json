@@ -1,0 +1,9 @@
+{
+  "name": "web-e2e",
+  "projectType": "application",
+  "sourceRoot": "apps/web-e2e/src",
+  "targets": {
+    "lint": { "command": "eslint apps/web-e2e" },
+    "typecheck": { "command": "tsc -p apps/web-e2e --noEmit" }
+  }
+}

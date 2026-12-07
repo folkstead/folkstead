@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796595734161,
+      "tag": "0000_jittery_mad_thinker",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796596265924,
+      "tag": "0001_community_membership",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796596432825,
+      "tag": "0002_invitation_transitions",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796596655077,
+      "tag": "0003_conversations_and_logos",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796619811558,
+      "tag": "0004_create_operation_keys",
+      "breakpoints": true
+    }
+  ]
+}

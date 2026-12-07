@@ -1,0 +1,84 @@
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { eq } from "drizzle-orm";
+import { expect } from "vitest";
+import { createApp } from "../app.module.js";
+import { user } from "../db/schema.js";
+import { createMailService, openLocalInbox } from "../mail/mail.service.js";
+
+interface RequestOptions {
+  method?: string;
+  cookie?: string;
+  json?: object;
+  body?: BodyInit;
+  headers?: HeadersInit;
+}
+
+export async function openTestApp() {
+  const directory = mkdtempSync(join(tmpdir(), "folkstead-api-"));
+  const origin = "http://127.0.0.1:5173";
+  const inbox = await openLocalInbox();
+  const transport = createMailService(inbox.url, "folkstead@example.test");
+  let mailUnavailable = false;
+  const runtime = await createApp(
+    { origin, databasePath: join(directory, "test.sqlite"), secret: randomBytes(32).toString("hex"), local: true },
+    {
+      async send(message) {
+        if (mailUnavailable) throw new Error("Local test transport unavailable");
+        await transport.send(message);
+      },
+      close: () => transport.close(),
+    },
+    inbox,
+  );
+  await runtime.app.listen(0, "127.0.0.1");
+  const url = await runtime.app.getUrl();
+
+  function request(path: string, options: RequestOptions = {}) {
+    const headers = new Headers(options.headers);
+    if (!headers.has("origin")) headers.set("origin", origin);
+    if (options.cookie) headers.set("cookie", options.cookie);
+    if (options.json) headers.set("content-type", "application/json");
+    const init: RequestInit = { method: options.method ?? (options.json || options.body ? "POST" : "GET"), headers };
+    if (options.json) init.body = JSON.stringify(options.json);
+    else if (options.body) init.body = options.body;
+    return fetch(url + path, init);
+  }
+
+  async function signIn(email: string) {
+    const response = await request("/api/auth/sign-in/email", { json: { email, password: "long-test-password" } });
+    expect(response.status).toBe(200);
+    const cookie = response.headers.getSetCookie().find((value) => value.startsWith("better-auth.session_token="));
+    if (!cookie) throw new Error("Expected a session cookie");
+    return cookie.split(";", 1).join("");
+  }
+
+  async function register(email: string, verified = true) {
+    const response = await request("/api/auth/sign-up/email", {
+      json: { email, password: "long-test-password", name: "Platform identity" },
+    });
+    expect(response.status).toBe(200);
+    if (!verified) return;
+    runtime.db.update(user).set({ emailVerified: true }).where(eq(user.email, email)).run();
+  }
+
+  return {
+    db: runtime.db,
+    request,
+    signIn,
+    register,
+    inbox,
+    directory,
+    setMailUnavailable(value: boolean) { mailUnavailable = value; },
+    async close() {
+      await runtime.close();
+      transport.close();
+      await inbox.close();
+      rmSync(directory, { recursive: true, force: true });
+    },
+  };
+}
+
+export type TestApp = Awaited<ReturnType<typeof openTestApp>>;

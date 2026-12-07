@@ -1,0 +1,243 @@
+import { Link, Outlet, createRootRoute, createRoute, createRouter, notFound, redirect, useRouter } from "@tanstack/react-router";
+import type { ErrorComponentProps } from "@tanstack/react-router";
+import { useContext } from "react";
+import { communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
+import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation";
+import { replyPageSchema, threadPageSchema, threadSchema } from "../../../libs/contracts/src/conversation";
+import { Button, SaveNotice } from "../../../libs/ui/src/controls";
+import { ApiError, api, communityPath, sessionSchema } from "./api";
+import { AuthPage, SignOut } from "./routes/auth";
+import { CommunitiesPage, CommunityFrame, Intro } from "./routes/communities";
+import { ConversationsPage, ThreadPage, threadPath, threadsPath } from "./routes/conversations";
+import { CreateCommunityPage } from "./routes/create-community";
+import { DevInboxPage } from "./routes/dev-inbox";
+import { InvitationsPage, requestInvitations } from "./routes/invitations";
+import { InvitationUnavailable, JoinPage } from "./routes/join";
+import { WelcomePage } from "./routes/welcome";
+import { NoticeContext, useNotice } from "./state";
+
+function Shell() {
+  const { notice, setNotice } = useNotice();
+  return (
+    <NoticeContext.Provider value={setNotice}>
+      <div className="shell">
+        <header className="topbar">
+          <Link to="/" className="brand">folkstead</Link>
+          {import.meta.env.DEV && <a href="/dev/inbox" target="_blank" rel="noreferrer">Local test inbox</a>}
+        </header>
+        <main><Outlet /></main>
+        <SaveNotice>{notice}</SaveNotice>
+      </div>
+    </NoticeContext.Provider>
+  );
+}
+
+function nextSearch(search: Record<string, unknown>): { next?: string } {
+  const next = search.next;
+  return typeof next === "string" && /^\/(?:communities(?:\/new)?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|conversations(?:\/[\w-]+)?))$/.test(next)
+    ? { next }
+    : {};
+}
+
+function routeResourceError(error: unknown): never {
+  if (error instanceof ApiError && error.status === 404) notFound({ throw: true });
+  throw error;
+}
+
+function RouteUnavailable() {
+  return (
+    <section className="panel form-stack">
+      <Intro title="This page is unavailable." />
+      <Link to="/communities">Your communities</Link>
+    </section>
+  );
+}
+
+function RouteFailure({ reset }: ErrorComponentProps) {
+  const router = useRouter();
+  return (
+    <section className="panel form-stack">
+      <Intro title="We couldn’t load this page." />
+      <div className="row">
+        <Button onClick={() => {
+          reset();
+          void router.invalidate();
+        }}>Try again</Button>
+        <Link to="/communities">Your communities</Link>
+      </div>
+    </section>
+  );
+}
+
+export const root = createRootRoute({ component: Shell });
+const index = createRoute({ getParentRoute: () => root, path: "/", beforeLoad: () => { redirect({ to: "/communities", throw: true }); } });
+const signIn = createRoute({
+  getParentRoute: () => root,
+  path: "/sign-in",
+  validateSearch: nextSearch,
+  component: function SignIn() {
+    return <AuthPage mode="signin" next={signIn.useSearch().next} />;
+  },
+});
+const signUp = createRoute({
+  getParentRoute: () => root,
+  path: "/sign-up",
+  validateSearch: nextSearch,
+  component: function SignUp() {
+    return <AuthPage mode="signup" next={signUp.useSearch().next} />;
+  },
+});
+const forgotPassword = createRoute({
+  getParentRoute: () => root,
+  path: "/forgot-password",
+  component: () => <AuthPage mode="recover" />,
+});
+const resetPassword = createRoute({
+  getParentRoute: () => root,
+  path: "/reset-password",
+  validateSearch: (search: Record<string, unknown>): { token?: string } => typeof search.token === "string" ? { token: search.token } : {},
+  component: function ResetPassword() {
+    return <AuthPage mode="reset" token={resetPassword.useSearch().token} />;
+  },
+});
+const secure = createRoute({
+  getParentRoute: () => root,
+  id: "secure",
+  beforeLoad: async ({ location, abortController }) => {
+    try {
+      await api("/api/session", sessionSchema, { signal: abortController.signal });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        redirect({ to: "/sign-in", search: nextSearch({ next: location.pathname }), throw: true });
+      }
+      throw error;
+    }
+  },
+  component: () => <>
+    <nav className="account-nav row spread" aria-label="Account">
+      <Link to="/communities">Your communities</Link>
+      <SignOut />
+    </nav>
+    <Outlet />
+  </>,
+});
+
+const communities = createRoute({
+  getParentRoute: () => secure,
+  path: "/communities",
+  loader: ({ abortController }) => api("/api/me/communities", communitiesSchema, { signal: abortController.signal }),
+  component: function Communities() {
+    return <CommunitiesPage communities={communities.useLoaderData()} />;
+  },
+});
+
+const createCommunity = createRoute({
+  getParentRoute: () => secure,
+  path: "/communities/new",
+  component: function CreateCommunity() {
+    const setNotice = useContext(NoticeContext);
+    return <CreateCommunityPage onCreated={() => setNotice("Community created.")} />;
+  },
+});
+
+const community = createRoute({
+  getParentRoute: () => secure,
+  path: "/c/$slug",
+  beforeLoad: async ({ params, abortController }) => ({
+    community: await api(communityPath(params.slug), communitySchema, { signal: abortController.signal }).catch(routeResourceError),
+  }),
+  component: function CurrentCommunity() {
+    const current = community.useRouteContext().community;
+    return <CommunityFrame key={current.id} community={current} />;
+  },
+});
+
+const welcome = createRoute({
+  getParentRoute: () => community,
+  path: "/welcome",
+  component: function Welcome() {
+    return <WelcomePage community={welcome.useRouteContext().community} />;
+  },
+});
+
+const invitations = createRoute({
+  getParentRoute: () => community,
+  path: "/invitations",
+  loader: async ({ context, abortController }) => {
+    const { sequence, response } = requestInvitations(
+      communityPath(context.community.id) + "/invitations", { signal: abortController.signal },
+    );
+    return { sequence, rows: await response.catch(routeResourceError) };
+  },
+  component: function Invitations() {
+    return <InvitationsPage community={invitations.useRouteContext().community} initial={invitations.useLoaderData()} />;
+  },
+});
+
+const conversations = createRoute({
+  getParentRoute: () => community,
+  path: "/conversations",
+  loader: ({ context, abortController }) => api(
+    threadsPath(context.community.id), threadPageSchema, { signal: abortController.signal },
+  ).catch(routeResourceError),
+  component: function Conversations() {
+    return <ConversationsPage community={conversations.useRouteContext().community} initial={conversations.useLoaderData()} />;
+  },
+});
+
+const thread = createRoute({
+  getParentRoute: () => community,
+  path: "/conversations/$threadId",
+  loader: async ({ context, params, abortController }) => {
+    const path = threadPath(context.community.id, params.threadId);
+    const [topic, replies] = await Promise.all([
+      api(path, threadSchema, { signal: abortController.signal }),
+      api(path + "/replies", replyPageSchema, { signal: abortController.signal }),
+    ]).catch(routeResourceError);
+    return { topic, replies };
+  },
+  component: function Thread() {
+    const { topic, replies } = thread.useLoaderData();
+    return <ThreadPage key={topic.id} community={thread.useRouteContext().community} thread={topic} initial={replies} />;
+  },
+});
+
+const invitation = createRoute({
+  getParentRoute: () => root,
+  path: "/invitations/$token",
+  loader: async ({ params, abortController }) => {
+    if (!/^[\w-]+$/.test(params.token)) return null;
+    try {
+      return await api("/api/invitations/" + encodeURIComponent(params.token), invitationPreviewSchema, { signal: abortController.signal });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        redirect({ to: "/sign-in", search: { next: "/invitations/" + params.token }, throw: true });
+      }
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
+  component: function Invitation() {
+    const { token } = invitation.useParams();
+    const preview = invitation.useLoaderData();
+    const setNotice = useContext(NoticeContext);
+    return preview
+      ? <JoinPage key={token} token={token} preview={preview} onJoined={() => setNotice("You joined the community.")} />
+      : <InvitationUnavailable token={token} />;
+  },
+});
+
+export const router = createRouter({
+  routeTree: root.addChildren([
+    index, signIn, signUp, forgotPassword, resetPassword, invitation,
+    secure.addChildren([communities, createCommunity, community.addChildren([welcome, invitations, conversations, thread])]),
+    ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => root, path: "/dev/inbox", component: DevInboxPage })] : []),
+  ]),
+  defaultErrorComponent: RouteFailure,
+  defaultNotFoundComponent: RouteUnavailable,
+  defaultGcTime: 0,
+});
+
+declare module "@tanstack/react-router" {
+  interface Register { router: typeof router }
+}

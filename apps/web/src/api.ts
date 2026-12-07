@@ -1,0 +1,55 @@
+import { z } from "zod";
+import type { ZodType } from "zod";
+
+const errorPayload = z.object({
+  code: z.string().optional(),
+  fieldErrors: z.record(z.string(), z.array(z.string())).optional(),
+});
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+    readonly fieldErrors: Record<string, string[]> = {},
+  ) {
+    super(status === 401
+      ? "Sign in to continue."
+      : status === 404
+        ? "This page is unavailable."
+        : "We couldn't complete your request. Please try again.");
+  }
+}
+
+async function request(path: string, init?: RequestInit) {
+  const response = await fetch(path, init);
+  if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => null);
+    const parsed = errorPayload.safeParse(payload);
+    throw new ApiError(response.status, parsed.data?.code, parsed.data?.fieldErrors);
+  }
+  return response;
+}
+
+export async function api<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
+  const response = await request(path, init);
+  const data: unknown = await response.json();
+  return schema.parse(data);
+}
+
+export async function apiAction(path: string, init: RequestInit) {
+  await request(path, init);
+}
+
+export function jsonPost(body: object): RequestInit {
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
+export function communityPath(id: string) {
+  return "/api/communities/" + encodeURIComponent(id);
+}
+
+export const sessionSchema = z.object({ email: z.email() });

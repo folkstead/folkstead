@@ -1,0 +1,43 @@
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { and, eq } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { DATABASE } from "../db/database.js";
+import type { AppDatabase } from "../db/database.js";
+import { community, communityLogo, membership, user } from "../db/schema.js";
+
+export function missingCommunity() {
+  return new NotFoundException({ code: "COMMUNITY_NOT_FOUND" });
+}
+
+@Injectable()
+export class MembershipGuard {
+  constructor(@Inject(DATABASE) private readonly db: AppDatabase) {}
+
+  require(accountId: string, communityId: string, role?: "owner") {
+    const access = this.activeMemberships(accountId, eq(community.id, communityId)).get();
+    if (!access || (role && access.membership.role !== role)) throw missingCommunity();
+    return access;
+  }
+
+  requireBySlug(accountId: string, slug: string) {
+    const access = this.activeMemberships(accountId, eq(community.slug, slug)).get();
+    if (!access) throw missingCommunity();
+    return access;
+  }
+
+  list(accountId: string) {
+    return this.activeMemberships(accountId).orderBy(community.name, community.id).all();
+  }
+
+  private activeMemberships(accountId: string, condition?: SQL) {
+    return this.db.select({ community, membership, logo: { communityId: communityLogo.communityId } })
+      .from(membership)
+      .innerJoin(community, eq(membership.communityId, community.id))
+      .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
+      .innerJoin(user, eq(user.id, membership.accountId))
+      .where(and(
+        eq(membership.accountId, accountId), eq(membership.status, "active"),
+        eq(user.emailVerified, true), eq(user.status, "active"), condition,
+      ));
+  }
+}
