@@ -40,7 +40,7 @@ Current work, in order, each in its own PR with an aesthetics pass on the
 screens it touches:
 
 1. [Visual foundation](plans/visual-foundation.md): expand the [UI style guide](ui-style-guide.md) and refine shared tokens and controls. Merged in PR #47.
-2. [Community Dashboard](plans/community-dashboard.md) Slice 2, unread Announcements and Chat on Home. Merged in PR #TBD.
+2. [Community Dashboard](plans/community-dashboard.md) Slice 2, unread Announcements and Chat on Home. Merged in PR #48.
 3. [Community Dashboard](plans/community-dashboard.md) Slice 3, updates to your Meetups on Home.
 4. [Discussions](plans/discussions.md) Slice 2, share a discussion in Community Chat.
 5. [Community Admin](plans/community-admin.md) Slice 6, community dark themes and preview.

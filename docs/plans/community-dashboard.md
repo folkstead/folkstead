@@ -1,6 +1,6 @@
 # Community Dashboard
 
-Status: Slice 1 merged in PR #34. Slice 2 merged in PR #TBD. Slices 3–4 remain proposed.
+Status: Slice 1 merged in PR #34. Slice 2 merged in PR #48. Slices 3–4 remain proposed.
 
 [Planning index](../plans.md) · [Communities Dashboard](communities-dashboard.md) ·
 [First community journey](first-community-journey.md) ·

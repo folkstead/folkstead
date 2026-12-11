@@ -39,7 +39,13 @@ export function UnreadFeeds({ communityId, slug }: { communityId: string; slug: 
       } catch (error) {
         if (controller.signal.aborted) return;
         setLoad({ status: "error" });
-        if (error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404)) await router.invalidate();
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404)) {
+          try {
+            await router.invalidate();
+          } catch {
+            // The error state and retry stay visible if revalidation itself fails.
+          }
+        }
       }
     }
     void read();
