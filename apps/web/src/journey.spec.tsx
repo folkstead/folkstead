@@ -88,6 +88,9 @@ const second = {
 function mockApi(handler: (path: string, options?: RequestInit) => Response | Promise<Response>) {
   const fetcher = vi.fn((path: string, options?: RequestInit) => {
     if (path === "/api/session") return Promise.resolve(Response.json({ email: "north@example.test" }));
+    if (/^\/api\/communities\/[\w-]+\/members\/access$/.test(path)) {
+      return Promise.resolve(Response.json({ members: [] }));
+    }
     return Promise.resolve(handler(path, options));
   });
   vi.stubGlobal("fetch", fetcher);
@@ -463,6 +466,45 @@ it("refreshes the current invitation list after a send outlives its original rou
   expect(container.textContent).toContain(sent.email);
   expect(container.textContent).toContain(other.email);
   expect(element("[name=email]", HTMLInputElement).value).toBe("");
+});
+
+it("refreshes member access without showing an older roster after a suspension", async () => {
+  const base = "/api/communities/" + first.id;
+  const active = { membershipId: second.id, displayName: "Neighbor", role: "member", status: "active", accessVersion: 0 };
+  const suspended = { ...active, status: "suspended", accessVersion: 1 };
+  const olderRead = Promise.withResolvers<Response>();
+  let rows: typeof active[] = [];
+  let delayNextRead = false;
+  vi.stubGlobal("fetch", (url: string, options?: RequestInit) => {
+    if (url === "/api/session") return Response.json({ email: "north@example.test" });
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === base + "/invitations") return Response.json([]);
+    if (url === base + "/members/access") {
+      if (delayNextRead) {
+        delayNextRead = false;
+        return olderRead.promise;
+      }
+      return Response.json({ members: rows });
+    }
+    if (url === base + "/members/" + active.membershipId + "/access" && options?.method === "PATCH") {
+      rows = [suspended];
+      return Response.json(suspended);
+    }
+    throw new Error("Unexpected API path " + url);
+  });
+  const app = await visit("/c/sunday-table/admin/members-and-invitations");
+  rows = [active];
+  await interact(() => { void app.invalidate(); });
+  expect(button("Suspend Neighbor")).toBeDefined();
+
+  await interact(() => button("Suspend Neighbor")?.click());
+  delayNextRead = true;
+  await interact(() => { void app.invalidate(); });
+  await interact(() => button("Confirm suspension")?.click());
+  await interact(() => olderRead.resolve(Response.json({ members: [active] })));
+  expect(button("Suspend Neighbor")).toBeUndefined();
+  await interact(() => button("Suspended")?.click());
+  expect(button("Restore Neighbor")).toBeDefined();
 });
 
 it("loads meetup views from the URL", async () => {

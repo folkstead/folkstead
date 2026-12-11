@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -9,10 +8,10 @@ import {
 } from "../../../../libs/contracts/src/invitation";
 import type { Invitation } from "../../../../libs/contracts/src/invitation";
 import type { Community } from "../../../../libs/contracts/src/community";
-import { Button, Field, SaveNotice } from "../../../../libs/ui/src/controls";
+import { Button, Field } from "../../../../libs/ui/src/controls";
 import { ApiError, api, apiAction, communityPath, jsonPost } from "../api";
-import { useAction, useNotice } from "../state";
-import { CommunityPreview, communityLogo, Intro } from "./communities";
+import { useAction } from "../state";
+import { CommunityPreview, communityLogo } from "./communities";
 
 function label(invitation: Invitation) {
   if (invitation.status !== "pending") return invitation.status;
@@ -38,7 +37,11 @@ export function requestInvitations(path: string, options?: RequestInit) {
   return { sequence, response: api(path, invitationsSchema, options) };
 }
 
-export function InvitationsPage({ community, initial }: { community: Community; initial: InvitationList }) {
+export function InvitationsPage({ community, initial, setNotice }: {
+  community: Community;
+  initial: InvitationList;
+  setNotice: (notice: string) => void;
+}) {
   const path = communityPath(community.id) + "/invitations";
   const [email, setEmail] = useState("");
   const [refreshed, setRefreshed] = useState<InvitationList>();
@@ -61,7 +64,6 @@ export function InvitationsPage({ community, initial }: { community: Community; 
     } else recovery = "No pending invitation was found for this address. Try generating it again.";
   }
   const { pending, status, setStatus, run } = useAction();
-  const { notice, setNotice } = useNotice();
 
   async function refresh() {
     const { sequence, response } = requestInvitations(path);
@@ -175,12 +177,6 @@ export function InvitationsPage({ community, initial }: { community: Community; 
   const errorMessage = status.message || recovery || (stale ? "We couldn't refresh invitations. Please try again." : "");
   return (
     <>
-      <div className="row spread">
-        <Intro title="Members & Invitations">Invite people to {community.name}.</Intro>
-        <Button asChild variant="secondary">
-          <Link to="/c/$slug/members" params={{ slug: community.slug }}>View member directory</Link>
-        </Button>
-      </div>
       <div className="layout">
         <section className="panel form-stack" aria-busy={pending}>
           <form className="form-stack" onSubmit={issue}>
@@ -208,7 +204,6 @@ export function InvitationsPage({ community, initial }: { community: Community; 
           ) : <p className="hint">No invitations yet.</p>}
           {errorMessage && <p className="error" role="alert">{errorMessage}</p>}
           {stale && <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(refresh)}>Refresh invitations</Button>}
-          <SaveNotice>{notice}</SaveNotice>
           <p className="hint">Only invited people can join. Only active members can read community conversations.</p>
         </section>
         <CommunityPreview name={community.name} purpose={community.purpose} theme={community.theme} logo={communityLogo(community)} />
