@@ -38,7 +38,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
   const [draft, setDraft] = useState(q);
   const [items, setItems] = useState<ChatMessage[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(q));
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const seen = useRef({ community: 0, announcements: 0 });
@@ -135,19 +135,20 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
           <Field label="Search messages" controlProps={{ value: draft, onChange: (event) => setDraft(event.target.value), maxLength: 200, required: true }} />
           <Button type="submit" disabled={!draft.trim() || draft.trim().length > 200}>Search</Button>
         </form>
+        <p className="hint">Search Community Chat and Announcements in {community.name}.</p>
         <div className="chat-search-results" role="region" aria-label="Search results" aria-busy={loading}>
-          {!q && <p className="hint">Search Community Chat and Announcements.</p>}
-          {loading && <p role="status">Searching messages…</p>}
+          {loading && items.length === 0 && <p role="status">Searching messages…</p>}
           {error && <div className="row"><p className="error" role="alert">{error}</p><Button variant="secondary" onClick={() => setRefresh((value) => value + 1)}>Retry search</Button></div>}
           {!loading && !error && q && items.length === 0 && <p>No messages found.</p>}
           {!error && items.map((item) => <article className="chat-search-result" key={item.id}>
-            <p className="meta">{item.feed === "community" ? "Community Chat" : "Announcements"} · {item.author?.displayName ?? "Former member"} · <time dateTime={item.createdAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt))}</time></p>
+            <p><strong>{item.feed === "community" ? "Community Chat" : "Announcements"}</strong></p>
+            <p className="meta">{item.author?.displayName ?? "Former member"} · <time dateTime={item.createdAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt))}</time></p>
             <p className="reading-text">{excerpt(item.body, q)}</p>
             <a href={contextUrl(community.slug, item)} onClick={(event) => link(event, navigate)}>View in conversation</a>
           </article>)}
           <div className="row chat-search-pages">
-            {cursor && <a href={searchUrl(community.slug, q)} onClick={(event) => link(event, navigate)}>Back to newest results</a>}
-            {nextCursor && <a href={searchUrl(community.slug, q, nextCursor)} onClick={(event) => link(event, navigate)}>Earlier results</a>}
+            {cursor && <a href={searchUrl(community.slug, q)} aria-disabled={loading} onClick={(event) => loading ? event.preventDefault() : link(event, navigate)}>Back to newest results</a>}
+            {nextCursor && <a href={searchUrl(community.slug, q, nextCursor)} aria-disabled={loading} onClick={(event) => loading ? event.preventDefault() : link(event, navigate)}>Earlier results</a>}
           </div>
         </div>
       </div>

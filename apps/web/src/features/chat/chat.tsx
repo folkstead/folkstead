@@ -310,7 +310,8 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [pageCursor, setPageCursor] = useState<string | null>(null);
   const [error, setError] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadedBase, setLoadedBase] = useState("");
   const [retry, setRetry] = useState(0);
   const generation = useRef(0);
   const denied = useRef(false);
@@ -319,15 +320,19 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
     if (denied.current) return;
     const controller = new AbortController();
     const current = ++generation.current;
+    setLoading(true);
     void api(base + (pageCursor ? "?cursor=" + encodeURIComponent(pageCursor) : ""), chatPinsPageSchema, { signal: controller.signal }).then((page) => {
       if (generation.current !== current) return;
       setItems(page.items);
       setNextCursor(page.nextCursor);
       setError(false);
+      setLoadedBase(base);
+      setLoading(false);
     }).catch((caught: unknown) => {
       if (generation.current === current && !(caught instanceof DOMException && caught.name === "AbortError")) {
         if (caught instanceof ApiError && (caught.status === 401 || caught.status === 403 || caught.status === 404)) { denied.current = true; setItems([]); setNextCursor(null); }
         setError(true);
+        setLoading(false);
       }
     });
     return () => { controller.abort(); generation.current++; };
@@ -339,23 +344,24 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
     return () => window.removeEventListener("focus", focus);
   }, []);
 
-  return <div className="chat-pins-shell"><details className="chat-pins" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
+  return <div className="chat-pins-shell"><details className="chat-pins">
     <summary>Pinned Messages</summary>
     <div className="chat-pins-content">
-      {items.length === 0 && !error && <p className="hint">No pinned messages yet.</p>}
-      {items.map((item) => <div className="chat-pin" key={item.id}>
-        <p><span className="author">{item.author?.displayName ?? "Former member"}</span> · <time dateTime={item.createdAt}>{formatTime(item.createdAt)}</time></p>
+      {loadedBase !== base && !error && <p className="hint" role="status">Loading pinned messages…</p>}
+      {loadedBase === base && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
+      {loadedBase === base && items.map((item) => <div className="chat-pin" key={item.id}>
+        <p className="meta"><span className="author">{item.author?.displayName ?? "Former member"}</span> · <time dateTime={item.createdAt}>{formatTime(item.createdAt)}</time></p>
         <p className="reading-text">{item.body?.slice(0, 180) ?? chatMeetupQuote}</p>
         <a href={feedUrl(community.slug, feed, item.id)} onClick={clientLink(navigate)}>View in conversation</a>
       </div>)}
-      <div className="row">{pageCursor && <Button type="button" variant="secondary" onClick={() => setPageCursor(null)}>Back to newest pins</Button>}
-        {nextCursor && <Button type="button" variant="secondary" onClick={() => setPageCursor(nextCursor)}>Earlier pins</Button>}</div>
+      <div className="row">{loadedBase === base && pageCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(null)}>Back to newest pins</Button>}
+        {loadedBase === base && nextCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(nextCursor)}>Earlier pins</Button>}</div>
       {error && <div className="row"><p className="error" role="alert">We couldn’t load pinned messages.</p><Button variant="secondary" onClick={() => {
         denied.current = false;
         setRetry((value) => value + 1);
       }}>Retry pinned messages</Button></div>}
     </div>
-  </details>{!expanded && items[0] && <p className="chat-pin-preview">{items[0].body?.slice(0, 100) ?? chatMeetupQuote}</p>}</div>;
+  </details>{loadedBase === base && items[0] && <p className="chat-pin-preview">{items[0].body?.slice(0, 100) ?? chatMeetupQuote}</p>}</div>;
 }
 
 export function ChatPageView({ community, feed, initial, contextMessageId, navigate }: {

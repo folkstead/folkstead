@@ -60,6 +60,83 @@ async function openActions(page: Page, body: string) {
   return row;
 }
 
+test("Chat navigation and search fit phone and desktop viewports", async ({ page }) => {
+  await signUp(page, "chat-layout-owner@example.test");
+  await createCommunity(page, "Chat Layout Garden", "Layout owner");
+  await openChat(page);
+
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const feeds = page.getByRole("navigation", { name: "Chat feeds" });
+    await expect(feeds.getByRole("link")).toHaveCount(3);
+    await expect(feeds.getByRole("link").first()).toBeVisible();
+    const boxes = () => feeds.evaluate((nav) => {
+      const bounds = nav.getBoundingClientRect();
+      return [...nav.querySelectorAll("a")].map((link) => {
+        const box = link.getBoundingClientRect();
+        return { height: box.height, left: box.left - bounds.left, right: box.right - bounds.right };
+      });
+    });
+    await expect.poll(async () => {
+      const current = await boxes();
+      return current.length === 3 && current.every((box) => box.height >= 44 && box.left >= 0 && box.right <= 1);
+    }).toBe(true);
+    expect(await feeds.getByRole("link", { name: "Announcements" }).evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    })).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const send = await page.getByRole("button", { name: "Send", exact: true }).boundingBox();
+    const mobileNav = await page.getByRole("navigation", { name: "Community mobile" }).boundingBox();
+    if (!send || !mobileNav) throw new Error("Expected composer and mobile navigation");
+    expect(send.y + send.height).toBeLessThanOrEqual(mobileNav.y);
+
+    await feeds.getByRole("link", { name: "Search Messages" }).click();
+    const card = page.locator(".chat-search-panel");
+    const input = page.getByLabel("Search messages");
+    const [cardBox, inputBox] = await Promise.all([card.boundingBox(), input.boundingBox()]);
+    if (!cardBox || !inputBox) throw new Error("Expected search card and input");
+    expect(inputBox.x - cardBox.x).toBeGreaterThanOrEqual(13);
+    expect(cardBox.x + cardBox.width - inputBox.x - inputBox.width).toBeGreaterThanOrEqual(13);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await feeds.getByRole("link", { name: "Community Chat" }).click();
+  }
+
+  await page.setViewportSize({ width: 320, height: 844 });
+  const longMessage = "A long note for neighbors:\n" + "https://example.test/" + "very-long-unbroken-path/".repeat(6);
+  await send(page, longMessage);
+  const row = await openActions(page, longMessage);
+  await row.getByRole("button", { name: "Pin message" }).click();
+  await expect(page.locator(".chat-pin-preview")).toBeVisible();
+  await page.locator(".chat-pins summary").click();
+  await expect(page.locator(".chat-pin-preview")).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const composer = await page.getByRole("button", { name: "Send", exact: true }).boundingBox();
+  const bottomNav = await page.getByRole("navigation", { name: "Community mobile" }).boundingBox();
+  if (!composer || !bottomNav) throw new Error("Expected composer above mobile navigation");
+  expect(composer.y + composer.height).toBeLessThanOrEqual(bottomNav.y);
+
+  await page.getByRole("navigation", { name: "Chat feeds" }).getByRole("link", { name: "Search Messages" }).click();
+  await page.getByLabel("Search messages").fill("long note");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const resultLink = page.getByRole("region", { name: "Search results" }).getByRole("link", { name: "View in conversation" });
+  await expect(resultLink).toBeVisible();
+  await resultLink.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const [resultBox, navBox] = await Promise.all([resultLink.boundingBox(), page.getByRole("navigation", { name: "Community mobile" }).boundingBox()]);
+  if (!resultBox || !navBox) throw new Error("Expected result link above mobile navigation");
+  expect(resultBox.y + resultBox.height).toBeLessThanOrEqual(navBox.y);
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const card = await page.locator(".chat-search-panel").boundingBox();
+  const input = await page.getByLabel("Search messages").boundingBox();
+  if (!card || !input) throw new Error("Expected desktop search card and input");
+  expect(input.x - card.x).toBeGreaterThanOrEqual(19);
+  expect(input.width).toBeGreaterThanOrEqual(card.width * 0.6);
+});
+
 test("members share a Meetup and see live status and reaction changes", async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const context = await browser.newContext({ timezoneId: "Asia/Tokyo" });
