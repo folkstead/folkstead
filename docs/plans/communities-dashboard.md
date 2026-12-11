@@ -1,6 +1,6 @@
 # Communities Dashboard
 
-Status: Slice 1 implemented, pending review. Slices 2–3 remain proposed.
+Status: Slice 1 merged in PR #24. Slice 2 implemented, pending review. Slice 3 remains proposed.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [First community journey](first-community-journey.md) ·
@@ -107,6 +107,13 @@ Verify that unread Announcements in two communities appear under their
 respective names. Reading one feed updates only its entry on the next
 dashboard refresh. Verify that opening the dashboard does not mark anything
 read and that revoking membership removes that community's entry on refresh.
+
+Virtue Crew's [unread summary](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L519-L554)
+uses the member's read cursor and excludes their own posts and removed messages.
+Its [Announcements link](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L443-L449)
+opens normal feed catch-up. Folkstead carries those behaviors across active
+memberships, showing only community names and feed links so the dashboard stays
+scannable and message content remains in the authorized feed.
 
 ## Slice 3 — Unread Community Chat
 
