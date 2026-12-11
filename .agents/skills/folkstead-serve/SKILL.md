@@ -9,7 +9,7 @@ Run a loopback Folkstead preview that follows `origin/master` in a dedicated
 checkout. Use PowerShell 7.4 or later and the Node version in `.node-version`.
 
 The runtime, including the detached worktree and separate SQLite data, lives
-under `$env:LOCALAPPDATA\Folkstead\master-preview`. The preview uses web port 5174
+under `$env:LOCALAPPDATA\Folkstead\master-preview`. The preview uses web port 3232
 and API port 3002.
 
 From the Folkstead repository, prepare the worktree once if it is absent.
@@ -40,6 +40,6 @@ API, then starts Vite. Vite hot-reloads frontend edits and reconnects open tabs
 after a restart. See `master-preview.log` in the runtime directory for the
 served revision and sync errors.
 
-Return the verified [preview URL](http://127.0.0.1:5174) and its lifetime. Use a
+Return the verified [preview URL](http://127.0.0.1:3232) and its lifetime. Use a
 separate browser profile when also running another Folkstead preview on
 `127.0.0.1` because ports share local browser cookies.

@@ -5,7 +5,7 @@ param(
   [string]$Action = 'start',
   [string]$Runtime = (Join-Path $env:LOCALAPPDATA 'Folkstead\master-preview'),
   [string]$Worktree = '',
-  [int]$WebPort = 5174,
+  [int]$WebPort = 3232,
   [int]$ApiPort = 3002,
   [ValidateRange(1, 3600)]
   [int]$IntervalSeconds = 60
