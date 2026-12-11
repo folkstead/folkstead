@@ -1,10 +1,12 @@
-import { Link, Outlet, createRootRoute, createRoute, createRouter, notFound, redirect, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { useContext, useEffect, useRef, useState } from "react";
+import { Suspense, useContext, useEffect, useRef, useState } from "react";
 import { communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
+import type { Community } from "../../../libs/contracts/src/community";
 import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation";
 import { replyPageSchema, threadPageSchema, threadSchema } from "../../../libs/contracts/src/conversation";
 import { meetupDetailSchema, meetupPageSchema } from "../../../libs/contracts/src/meetup";
+import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../libs/contracts/src/profile-dates";
 import { Button, SaveNotice } from "../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
 import { MeetupDetails } from "./features/meetups/meetup-details";
@@ -12,8 +14,10 @@ import { EditMeetup, MeetupForm } from "./features/meetups/meetup-form";
 import { MeetupList } from "./features/meetups/meetup-list";
 import { meetupListPath, meetupPath } from "./features/meetups/resource";
 import type { MeetupView } from "./features/meetups/resource";
+import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
+import { SharedProfile } from "./features/profile-dates/shared-profile";
 import { AuthPage, SignOut } from "./routes/auth";
-import { CommunitiesPage, CommunityFrame, Intro } from "./routes/communities";
+import { CommunitiesPage, CommunityAdminPage, CommunityFrame, Intro } from "./routes/communities";
 import { ConversationsPage, ThreadPage, threadPath, threadsPath } from "./routes/conversations";
 import { CreateCommunityPage } from "./routes/create-community";
 import { DevDemoPage } from "./routes/dev-demo";
@@ -98,7 +102,7 @@ function DebugMenu() {
 
 function nextSearch(search: Record<string, unknown>): { next?: string } {
   const next = search.next;
-  return typeof next === "string" && /^\/(?:communities(?:\/new)?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
+  return typeof next === "string" && /^\/(?:communities(?:\/new)?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|profile|admin(?:\/profile-fields)?|settings\/profile-dates|members\/[\w-]+|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
     ? { next }
     : {};
 }
@@ -309,6 +313,80 @@ const editMeetup = createRoute({
   },
 });
 
+function requireCommunityOwner(current: Community) {
+  if (current.membership.role !== "owner") notFound({ throw: true });
+}
+
+const communityAdmin = createRoute({
+  getParentRoute: () => community,
+  path: "/admin",
+  beforeLoad: ({ context }) => requireCommunityOwner(context.community),
+});
+
+const communityAdminHome = createRoute({
+  getParentRoute: () => communityAdmin,
+  path: "/",
+  component: function Admin() {
+    return <CommunityAdminPage community={communityAdminHome.useRouteContext().community} />;
+  },
+});
+
+const ProfileDateSettingsPage = lazyRouteComponent(
+  () => import("./features/profile-dates/profile-date-settings"), "ProfileDateSettingsPage",
+);
+
+const profileDateSettings = createRoute({
+  getParentRoute: () => communityAdmin,
+  path: "/profile-fields",
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/profile-dates/settings", profileDateSettingsSchema, { signal: abortController.signal },
+  ).catch(routeResourceError),
+  component: function Settings() {
+    const current = profileDateSettings.useRouteContext().community;
+    const initial = profileDateSettings.useLoaderData();
+    return <>
+      <Link className="back-link" to="/c/$slug/admin" params={{ slug: current.slug }}>Back to Admin</Link>
+      <Suspense fallback={<p className="hint" role="status">Loading profile fields…</p>}>
+        <ProfileDateSettingsPage community={current} initial={initial} />
+      </Suspense>
+    </>;
+  },
+});
+
+const legacyProfileDateSettings = createRoute({
+  getParentRoute: () => community,
+  path: "/settings/profile-dates",
+  beforeLoad: ({ context, params }) => {
+    requireCommunityOwner(context.community);
+    redirect({ to: "/c/$slug/admin/profile-fields", params, replace: true, throw: true });
+  },
+});
+
+const profile = createRoute({
+  getParentRoute: () => community,
+  path: "/profile",
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/profile-dates/me", selfProfileDatesSchema, { signal: abortController.signal },
+  ).catch(routeResourceError),
+  component: function Profile() {
+    const router = useRouter();
+    return <ProfileDateEditor community={profile.useRouteContext().community} initial={profile.useLoaderData()}
+      onAccessDenied={() => router.invalidate()} />;
+  },
+});
+
+const memberProfile = createRoute({
+  getParentRoute: () => community,
+  path: "/members/$membershipId",
+  loader: ({ context, params, abortController }) => api(
+    communityPath(context.community.id) + "/members/" + encodeURIComponent(params.membershipId) + "/profile",
+    sharedMemberProfileSchema, { signal: abortController.signal },
+  ).catch(routeResourceError),
+  component: function MemberProfile() {
+    return <SharedProfile profile={memberProfile.useLoaderData()} />;
+  },
+});
+
 const invitation = createRoute({
   getParentRoute: () => root,
   path: "/invitations/$token",
@@ -338,7 +416,8 @@ export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([communities, createCommunity, community.addChildren([
-      welcome, invitations, conversations, thread, meetups, newMeetup, meetup, editMeetup,
+      welcome, invitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, profile, memberProfile,
+      communityAdmin.addChildren([communityAdminHome, profileDateSettings]), legacyProfileDateSettings,
     ])]),
     ...(import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true ? [createRoute({ getParentRoute: () => root, path: "/dev/demo", component: DevDemoPage })] : []),
     ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => root, path: "/dev/inbox", component: DevInboxPage })] : []),

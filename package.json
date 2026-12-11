@@ -18,6 +18,9 @@
     "db:generate": "drizzle-kit generate --config apps/api/drizzle.config.ts"
   },
   "dependencies": {
+    "@dnd-kit/collision": "0.5.3",
+    "@dnd-kit/dom": "0.5.3",
+    "@dnd-kit/react": "0.5.3",
     "@hookstate/core": "4.3.2",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",

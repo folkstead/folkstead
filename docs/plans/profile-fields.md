@@ -1,0 +1,232 @@
+# Profile Fields and Profile Dates Implementation Plan
+
+> **Execution:** Use `waypoint:executing-plans` for the coupled tasks below. The
+> implementation worker owns each test and implementation cycle. The coordinator
+> owns integration, Git, the pull request, and CI.
+
+**Status:** First slice implemented. Hands-on testing and merge approval pending.
+
+**Goal:** A community owner can offer and arrange several Profile Dates, and
+members can record and share each date independently within that community.
+
+**Architecture:** Add Profile Dates as a built-in, community-scoped feature.
+Use typed date definitions, stable section and field IDs, and member-owned entries.
+Expose separate responses for settings, self-editing, and viewing a shared profile.
+
+**Tech stack:** Nx, strict TypeScript, React, TanStack Router, NestJS, Zod,
+Drizzle and SQLite, dnd-kit, Vitest, Playwright.
+
+**Spec:** This document, [product scope](product-scope.md),
+[account boundaries](accounts-and-owner-access.md), and
+[engineering principles](../engineering-principles.md).
+
+**Mode:** Implementation approved.
+
+**Delivery target:** Deliver a working local preview and a green PR for hands-on
+review. Merge and deployment require separate approval.
+
+**Authorization:** The user approved continuing with the Profile Dates plan.
+
+## Field baseline
+
+| Type | Example uses | Type-specific settings |
+| --- | --- | --- |
+| Text | Display name, introduction | Short or multiline, length bound |
+| Date | Birthday, Sober Date, First Meeting | Month and day or full date |
+| Phone | Contact number | Country-aware input and formatting |
+| Email | Contact email | Email address validation |
+| Link | Website, portfolio | URL validation |
+| Choice | Languages, interests, contact preference | Named options, single or multiple selection |
+
+A **field type** describes the value and its validation. A **field definition**
+describes how a community uses that type. A **member entry** holds the value and
+the member's sharing choice for that community. Profile contact fields are separate
+from platform login and recovery credentials.
+
+| Common attribute | Meaning |
+| --- | --- |
+| Stable ID | Preserves values and sharing choices when an owner renames or moves a field |
+| Label | Visible name shown in admin settings and on member profiles |
+| Help text | Optional caption or description shown next to the input |
+| Required | Whether members must supply a value. Sharing is a separate choice |
+| Sharing policy | Default and permitted audiences. The member chooses their actual audience |
+| Placement | Optional section and subsection plus display order |
+| Status | Active or archived |
+
+The first slice implements **Date** only. The other rows guide future design and
+do not require database variants, custom-field controls, or an extension API in
+this slice. Number and yes/no remain candidates for concrete future uses. Consent
+is a dedicated action. The first slice leaves reminders, calculated durations,
+anniversary posts, and celebration consent for a separate design.
+
+## First slice behavior
+
+### Community settings
+
+- Put **Profile fields** under the community's **Admin** page for owners. The
+  **Profile Dates** feature starts off for
+  new and existing communities. Enable it to add multiple date fields. The settings
+  page shows definitions and a sample member view. Member values and participation
+  are outside the settings response.
+- A field has a name, optional help text, and a date format. **Birthday** can use
+  month and day and **Sober Date** can use a full date. Fix the format at creation.
+  A cosmetic rename keeps the field ID. For a different meaning or format, archive
+  the old field and create a new one.
+- The **Widget toolbox** offers a **Date** widget. Drag it to an insertion point
+  or open the **Add widget** icon menu in the destination group. The **Property Inspector**
+  shows the pending Date settings and the chosen destination. Adding it updates
+  the draft, and canceling discards the pending widget. Select an existing date,
+  section, or subsection to edit its properties in the inspector.
+- Start with a main list that can hold ungrouped fields. Owners can add named
+  sections and one level of named subsections, rearrange siblings, and move fields
+  between containers. Named sections appear as sibling cards on Edit Profile.
+  Show ungrouped dates before the named cards, and show a section's direct dates
+  before its subsection headings. Provide keyboard-accessible **Move up**,
+  **Move down**, and **Move to** controls. Keep focus on the moved item and announce
+  the result. Update the sample member view before saving.
+- Use a dedicated Date widget drag handle to reorder or move it to another group,
+  including an empty group. Show the insertion point before dropping. Canceling
+  the drag or dropping outside the layout leaves the draft intact. Dragging and
+  the alternative movement controls use the same layout rules and preserve saved
+  values and sharing choices. Keep placement motion brief and respect reduced-motion
+  preferences. **Save changes** persists the draft.
+- Removing a subsection moves its fields to its parent section. Removing a
+  section moves all its fields, including subsection fields, to the end of the
+  main list in their displayed order. Layout changes preserve field IDs, values,
+  and sharing choices.
+
+### Member profiles
+
+- All dates are optional. Each entry starts **Only me**. The member can choose
+  **Members of this community** independently for each saved date, change that
+  choice, or clear the entry. Editing a shared date resets it to **Only me**
+  unless the member explicitly chooses to share the new value. Owners see the
+  same shared profile as other members.
+- Add a member's Profile entry point in community navigation. From it members
+  can copy a link to their shared profile for other members of that community.
+  Use a scoped membership ID in that link. A community directory can be added
+  separately. The shared page shows only explicitly shared, active fields and
+  omits headings with no visible dates. It remains available for the member's
+  display name when there are no visible dates.
+- When the feature is disabled or a field is archived, remove the affected
+  dates from shared views and clear sharing choices in the same transaction.
+  Members can view and delete their own saved inactive dates under **Manage saved
+  dates**. Turning the feature on again or restoring a field keeps saved values
+  private until each member shares them again. Profile values follow the existing
+  account deletion boundary in [account lifecycle defaults](accounts-and-owner-access.md).
+
+### Data and permission rules
+
+- Represent full dates as calendar strings `YYYY-MM-DD` and month/day as `MM-DD`.
+  Accept February 29 as a yearless date. Validate real calendar dates server-side.
+  Keep values independent of time zones. Month/day inputs, requests, storage, and
+  responses contain no year. Full dates allow valid future dates in this slice.
+- Keep the community enable setting and layout revision, ordered section tree,
+  field definitions, and member values scoped to the community. Constrain each
+  value to one `(communityId, membershipId, fieldId)` and use scoped foreign keys
+  for membership, field, and layout references. Cascade entry deletion when the
+  owning membership is deleted, including archived and disabled entries. The
+  future platform-account deletion flow must remove profile dates if it retains
+  any membership record for attribution. Validate depth, membership in the layout,
+  and ordering before committing a layout change.
+- Require an active community membership for every read and write. Require the
+  existing community owner role for settings. Derive self-edit membership on the
+  server from the session and community. Validate active membership of both
+  viewer and subject on shared reads. Reuse the app's not-found behavior for
+  inaccessible community resources. Settings, errors, logs, and unrelated
+  profile responses must never disclose private dates.
+- Guard settings edits with an expected revision and commit layout changes
+  atomically. Check the current configuration revision and field status when
+  saving a member entry so a stale form cannot restore sharing after disable and
+  re-enable. Use a version on member entries for concurrent edits. Return a
+  conflict and preserve the draft when the submitted version is stale. Resolve
+  access, version, and mutation within the same write transaction.
+
+## Implementation tasks
+
+Perform the named focused test before implementing each task. Observe its failure
+for the missing behavior, then rerun it for a pass and run the broader regression
+command listed below. Review each task's diff and record the test results before
+continuing. Tasks run in order because later layers consume earlier contracts.
+
+### 1. Owner configuration and persistence
+
+- Create `libs/contracts/src/profile-dates.ts` with `profileDateFormatSchema`,
+  `profileDateSettingsSchema`, and `updateProfileDateSettingsSchema`. Define the
+  settings payload as enabled state, revision, field definitions, and ordered
+  placement in the section tree. Updates carry the expected revision. Validate
+  stable IDs, trimmed nonempty names, and bounded help text.
+- Add `apps/api/src/profile-dates/profile-dates.controller.ts` and
+  `profile-dates.service.ts` in the same directory. Wire them in
+  `apps/api/src/app.module.ts`. Add the scoped tables in `apps/api/src/db/schema.ts`
+  and generate and review SQL and metadata under `apps/api/migrations/` using
+  `npx --yes pnpm@12.26.0 db:generate --name profile_dates`.
+- Implement owner-only `GET` and `PUT /api/communities/:id/profile-dates/settings`.
+  Cover enablement, multiple definitions, immutable formats, revision conflicts,
+  depth and foreign-ID validation, moving and flattening sections, and migration
+  from a database with an existing community and no Profile Dates setting.
+- Focused test in `apps/api/src/profile-dates/profile-dates.spec.ts` with
+  `npx --yes pnpm@12.26.0 exec vitest run --config apps/api/vitest.config.ts apps/api/src/profile-dates/profile-dates.spec.ts -t 'owner settings'`.
+  Expect a missing settings endpoint before implementation and a pass afterward.
+  Run `npx --yes pnpm@12.26.0 exec nx test api` for API regressions.
+
+### 2. Self-edit and shared profile API
+
+- Extend the contracts with `selfProfileDatesSchema`, `putProfileDateEntrySchema`,
+  and `sharedMemberProfileSchema`. The self response includes the member's own
+  active and inactive entries. The shared response contains the display name and
+  only visible populated dates with their layout. Never return account IDs.
+- Extend the Profile Dates controller and service with
+  `GET /api/communities/:id/profile-dates/me`, `PUT` and
+  `DELETE /api/communities/:id/profile-dates/me/:fieldId`, and
+  `GET /api/communities/:id/members/:membershipId/profile`. Load values through
+  the scoped membership and clear sharing on field archive or feature disable.
+- Cover invalid calendar dates, yearless February 29, unauthorized ID swapping,
+  owner visibility, same-login community isolation, independent sharing, revoking
+  membership, deletion while inactive, reactivation without sharing, cascading
+  deletion of inactive entries when the owning membership is deleted, and stale
+  sharing writes after configuration or entry changes.
+- Run the focused API command from Task 1 with `-t 'member entries'` in place of
+  `-t 'owner settings'`. Expect absent self/shared routes initially, then passing
+  value and privacy tests. Rerun `npx --yes pnpm@12.26.0 exec nx test api`.
+
+### 3. Settings and member experience
+
+- Add `apps/web/src/features/profile-dates/profile-date-settings.tsx`,
+  `profile-date-editor.tsx`, and `shared-profile.tsx` in that feature directory.
+  Wire `/c/$slug/admin`, `/c/$slug/admin/profile-fields`, `/c/$slug/profile`, and
+  `/c/$slug/members/$membershipId` in `apps/web/src/router.tsx`. Redirect the
+  earlier settings link to Profile fields for owners. Update the safe sign-in
+  return paths and scoped navigation entries in `apps/web/src/routes/communities.tsx`.
+- Build the admin field layout, Date toolbox, Property Inspector, and sample
+  member preview using shared controls.
+  Add the member's date input, per-field sharing, link copy, and inactive-entry
+  deletion. Reuse inline errors, shared save notices, and fixed pending controls.
+  Key drafts to community and member. Refetch after mutation and clear scoped
+  state on community switch or sign-out. Keep sensitive values out of URLs, local
+  storage, and analytics.
+- Add `apps/web-e2e/src/profile-dates.spec.ts` using the existing browser fixtures.
+  Cover toolbox insertion, drag reordering and moving between groups, keyboard
+  reordering, inspector selection, section and subsection rendering, date format,
+  two fields with different sharing, a second community with independent settings,
+  and disable/re-enable with private entries. Run
+  `npx --yes pnpm@12.26.0 e2e profile-dates.spec.ts`. Expect missing navigation
+  before the UI is wired and a passing owner and member journey afterward. Run
+  `npx --yes pnpm@12.26.0 exec nx test web` and the full browser suite for regressions.
+
+## Acceptance and delivery
+
+- An owner can configure Birthday and Sober Date, arrange them in a section and
+  subsection, and see the same arrangement in the member's editor. A reorder
+  changes presentation without changing any entry or audience.
+- A member can save both dates, share one, and keep the other private even from
+  the owner. Another active member sees exactly the shared date. A second
+  community and an inactive member cannot use the first community's profile link
+  to retrieve dates. Archiving a field or disabling Profile Dates immediately
+  hides affected dates, permits owner-of-entry deletion, and requires fresh consent
+  for sharing after restoration.
+- Run the [README checks](../../README.md) for lint, types, tests, builds, and full
+  browser journeys. Required `CI` on the current PR head must pass. Before PR/CI,
+  start and verify a worktree-local stack using fake fixtures. Keep it available
+  through CI and hands-on testing. Hand off the URL and a short two-community
+  checklist. Merge requires explicit approval of the tested revision.

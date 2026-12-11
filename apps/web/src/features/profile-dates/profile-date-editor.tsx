@@ -1,0 +1,273 @@
+import { useContext, useState } from "react";
+import type { Community } from "../../../../../libs/contracts/src/community";
+import { isProfileDateValue, selfProfileDatesSchema } from "../../../../../libs/contracts/src/profile-dates";
+import type { SelfProfileDates } from "../../../../../libs/contracts/src/profile-dates";
+import { Button, Field } from "../../../../../libs/ui/src/controls";
+import { api, apiAction, ApiError, communityPath, jsonPost } from "../../api";
+import { Intro } from "../../routes/communities";
+import { NoticeContext, useAction } from "../../state";
+import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
+
+type ProfileDateEditorProps = {
+  community: Community;
+  initial: SelfProfileDates;
+  onAccessDenied?: () => void | Promise<void>;
+};
+
+type ActiveField = SelfProfileDates["fields"][number];
+type DateDraft = { revision: number; version: number; baseValue: string; value: string; shared: boolean };
+
+const months = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+const days = Array.from({ length: 31 }, (_, index) => index + 1);
+const twoDigits = (value: number) => String(value).padStart(2, "0");
+
+export function ProfileDateEditor(props: ProfileDateEditorProps) {
+  return <MemberDateEditor key={props.community.id + "/" + props.initial.membershipId} {...props} />;
+}
+
+function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEditorProps) {
+  const path = communityPath(community.id) + "/profile-dates/me";
+  const [snapshot, setSnapshot] = useState<{ base: SelfProfileDates; data: SelfProfileDates }>();
+  const profile = snapshot?.base === initial ? snapshot.data : initial;
+  const [drafts, setDrafts] = useState<Record<string, DateDraft>>({});
+  const [mutation, setMutation] = useState<{ id: string; method: "PUT" | "DELETE" }>();
+  const [saved, setSaved] = useState<{ id: string; message: string }>();
+  const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const [copyFallback, setCopyFallback] = useState("");
+  const action = useAction();
+  const notice = useContext(NoticeContext);
+  const fields = new Map(profile.fields.map((field) => [field.id, field]));
+
+  function removeDraft(id: string) {
+    setDrafts((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+  }
+
+  async function loseAccess() {
+    setUnavailable(true);
+    setDrafts({});
+    setCopyFallback("");
+    await onAccessDenied?.();
+  }
+
+  async function handleAccessDenied(error: unknown) {
+    if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+      await loseAccess();
+      return true;
+    }
+    return false;
+  }
+
+  async function refresh(isCurrent: () => boolean, committed = saved) {
+    try {
+      const data = await api(path, selfProfileDatesSchema);
+      if (!isCurrent()) return;
+      if (data.membershipId !== initial.membershipId) {
+        await loseAccess();
+        return;
+      }
+      setSnapshot({ base: initial, data });
+      setNeedsRefresh(false);
+      if (committed) {
+        removeDraft(committed.id);
+        setSaved(undefined);
+        notice(committed.message);
+      }
+    } catch (error) {
+      if (!isCurrent() || await handleAccessDenied(error)) return;
+      setNeedsRefresh(true);
+      action.setStatus({
+        message: committed ? "Your change was saved. Refresh to see the latest dates."
+          : "We couldn’t refresh your dates. Please try again.",
+        fields: {},
+      });
+    }
+  }
+
+  function write(id: string, method: "PUT" | "DELETE", body: object, message: string) {
+    if (needsRefresh || action.pending) return;
+    setMutation({ id, method });
+    void action.run(async (isCurrent) => {
+      try {
+        await apiAction(path + "/" + encodeURIComponent(id), { ...jsonPost(body), method });
+      } catch (error) {
+        if (!isCurrent() || await handleAccessDenied(error)) return;
+        if (error instanceof ApiError && (error.code === "PROFILE_DATE_ENTRY_STALE"
+          || error.code === "PROFILE_DATE_ENTRY_UNAVAILABLE")) {
+          setNeedsRefresh(true);
+          action.setStatus({ message: "Your profile dates changed. Refresh and review the latest dates before saving again.", fields: {} });
+          return;
+        }
+        if (!(error instanceof ApiError) || error.status >= 500) {
+          setNeedsRefresh(true);
+          action.setStatus({ message: "We couldn’t confirm the change. Refresh before trying again.", fields: {} });
+          return;
+        }
+        throw error;
+      }
+      if (isCurrent()) {
+        const committed = { id, message };
+        setSaved(committed);
+        await refresh(isCurrent, committed);
+      }
+    });
+  }
+
+  async function copyLink() {
+    setCopyFallback("");
+    const url = new URL("/c/" + encodeURIComponent(community.slug) + "/members/" + encodeURIComponent(profile.membershipId),
+      window.location.origin);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      notice("Profile link copied.");
+    } catch {
+      setCopyFallback(url.href);
+    }
+  }
+
+  function showField(field: ActiveField) {
+    const baseValue = field.value ?? "";
+    const base: DateDraft = {
+      revision: profile.revision, version: field.version, baseValue, value: baseValue, shared: field.shared,
+    };
+    const draft = drafts[field.id] ?? base;
+    const dirty = draft.value !== baseValue || draft.shared !== field.shared;
+    const stale = draft.revision !== base.revision || draft.version !== base.version;
+    const blocked = needsRefresh || action.pending || stale;
+    const inputsDisabled = action.pending || saved?.id === field.id;
+    const isCurrentField = mutation?.id === field.id;
+    const error = isCurrentField ? action.status.fields.value?.[0] : undefined;
+    const [month = "", day = ""] = draft.value.split("-");
+    const monthDay = field.format === "month-day";
+    const complete = monthDay ? Boolean(month && day) : Boolean(draft.value);
+    const change = (next: DateDraft) => {
+      if (next.revision === base.revision && next.version === base.version
+        && next.value === base.value && next.shared === base.shared) {
+        removeDraft(field.id);
+      } else {
+        setDrafts((current) => ({ ...current, [field.id]: next }));
+      }
+      if (isCurrentField && (error || action.status.message) && !needsRefresh) {
+        action.setStatus({ message: "", fields: {} });
+      }
+    };
+    const changeDate = (value: string) => change({ ...draft, value: value === "-" ? "" : value, shared: false });
+
+    return <form key={field.id} aria-label={field.name} className="form-stack border-t border-[var(--border)] pt-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (blocked || !dirty || !complete) return;
+        if (!isProfileDateValue(field.format, draft.value)) {
+          setMutation({ id: field.id, method: "PUT" });
+          action.setStatus({ message: "", fields: { value: ["Enter a valid calendar date."] } });
+          return;
+        }
+        write(field.id, "PUT", {
+          expectedRevision: draft.revision, expectedVersion: draft.version, value: draft.value, shared: draft.shared,
+        }, field.name + " saved.");
+      }}>
+      {monthDay ? <>
+        <div>
+          <p className="font-semibold">{field.name}</p>
+          {field.helpText && <p className="hint reading-text">{field.helpText}</p>}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field as="select" label={field.name + " month"} error={error} controlProps={{
+            value: month, disabled: inputsDisabled,
+            onChange: (event) => changeDate(event.target.value + "-" + day),
+            children: <><option value="">Choose a month</option>{months.map((name, index) => (
+              <option key={name} value={twoDigits(index + 1)}>{name}</option>
+            ))}</>,
+          }} />
+          <Field as="select" label={field.name + " day"} controlProps={{
+            value: day, disabled: inputsDisabled, "aria-invalid": error ? true : undefined,
+            onChange: (event) => changeDate(month + "-" + event.target.value),
+            children: <><option value="">Choose a day</option>{days.map((number) => (
+              <option key={number} value={twoDigits(number)}>{number}</option>
+            ))}</>,
+          }} />
+        </div>
+      </> : <Field label={field.name} hint={field.helpText} error={error} controlProps={{
+        type: "date", value: draft.value, disabled: inputsDisabled,
+        onChange: (event) => changeDate(event.target.value),
+      }} />}
+      <div className="stack-tight">
+        <p className="hint">{draft.shared ? "Shared in this community." : "Only me"}</p>
+        <label className="check">
+          <input type="checkbox" checked={draft.shared} disabled={blocked || !complete}
+            onChange={(event) => change({ ...draft, shared: event.target.checked })} />
+          Members of this community
+        </label>
+      </div>
+      {stale && <div className="stack-tight">
+        <p className="hint">
+          {field.value ? <>Latest saved date · <ProfileDateValue format={field.format} value={field.value} />
+            {" · "}{field.shared ? "Members of this community" : "Only me"}</> : "There is no saved date."}
+        </p>
+        <div><Button type="button" variant="secondary" disabled={needsRefresh || action.pending}
+          onClick={() => {
+            const value = draft.value === draft.baseValue ? base.value : draft.value;
+            change({ ...base, value, shared: value === base.value && base.shared && draft.shared });
+          }}>Use latest version with my draft</Button></div>
+      </div>}
+      {isCurrentField && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
+      <div className="row">
+        <Button type="submit" disabled={blocked || !dirty || !complete}
+          aria-busy={action.pending && isCurrentField && mutation.method === "PUT"}>Save {field.name}</Button>
+        {field.value && <Button type="button" variant="secondary" disabled={blocked}
+          aria-busy={action.pending && isCurrentField && mutation.method === "DELETE"}
+          onClick={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version },
+            field.name + " cleared.")}>Clear {field.name}</Button>}
+      </div>
+    </form>;
+  }
+
+  if (unavailable) return <Intro title="This page is unavailable." />;
+  return <>
+    <Intro title="Edit Profile">{profile.displayName} in {community.name}</Intro>
+    <div className="stack">
+      <div className="row">
+        <Button type="button" variant="secondary" onClick={() => void copyLink()}>Copy profile link</Button>
+        <Button type="button" variant="secondary" disabled={action.pending}
+          aria-busy={action.pending && !mutation} onClick={() => {
+            setMutation(undefined);
+            void action.run((isCurrent) => refresh(isCurrent));
+          }}>Refresh</Button>
+      </div>
+      <p className="hint">Other members of {community.name} can open your shared profile link.</p>
+      {copyFallback && <div className="stack-tight">
+        <p className="error" role="alert">We couldn’t copy your profile link. Select and copy it below.</p>
+        <Field label="Your shared profile link" controlProps={{ value: copyFallback, readOnly: true,
+          onFocus: (event) => event.currentTarget.select() }} />
+      </div>}
+      {!mutation && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
+      {profile.enabled ? <>
+        {fields.size === 0 && <p className="hint">This community hasn’t added any Profile Dates.</p>}
+        <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.map((id) => {
+          const field = fields.get(id);
+          return field && showField(field);
+        })} />
+      </> : <p className="hint">Profile Dates are turned off in this community.</p>}
+      {profile.inactiveEntries.length > 0 && <section className="panel stack">
+        <h2>Manage saved dates</h2>
+        <p className="hint">Only you can see these inactive dates.</p>
+        {profile.inactiveEntries.map((field) => <div className="stack-tight" key={field.id}>
+          <p className="font-semibold reading-text">{field.name}</p>
+          <p><ProfileDateValue format={field.format} value={field.value} /></p>
+          {mutation?.id === field.id && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
+          <div><Button type="button" variant="secondary" disabled={needsRefresh || action.pending}
+            aria-busy={action.pending && mutation?.id === field.id}
+            onClick={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version },
+              field.name + " deleted.")}>Delete {field.name}</Button></div>
+        </div>)}
+      </section>}
+    </div>
+  </>;
+}

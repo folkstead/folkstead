@@ -174,3 +174,50 @@ export const meetupMutation = sqliteTable("meetup_mutation", {
   foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }),
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
+
+export const profileDateSettings = sqliteTable("profile_date_settings", {
+  communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),
+  enabled: integer("enabled", { mode: "boolean" }).notNull(),
+  revision: integer("revision").notNull(),
+});
+
+export const profileDateSection = sqliteTable("profile_date_section", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull().references(() => profileDateSettings.communityId, { onDelete: "cascade" }),
+  parentId: text("parent_id"),
+  name: text("name").notNull(),
+  position: integer("position").notNull(),
+}, (table) => [
+  unique("profile_date_section_community_id").on(table.communityId, table.id),
+  foreignKey({ columns: [table.communityId, table.parentId], foreignColumns: [table.communityId, table.id] }),
+]);
+
+export const profileDateField = sqliteTable("profile_date_field", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull().references(() => profileDateSettings.communityId, { onDelete: "cascade" }),
+  sectionId: text("section_id"),
+  name: text("name").notNull(),
+  helpText: text("help_text").notNull(),
+  format: text("format", { enum: ["month-day", "full-date"] }).notNull(),
+  archived: integer("archived", { mode: "boolean" }).notNull(),
+  position: integer("position").notNull(),
+}, (table) => [
+  unique("profile_date_field_community_id").on(table.communityId, table.id),
+  foreignKey({ columns: [table.communityId, table.sectionId], foreignColumns: [profileDateSection.communityId, profileDateSection.id] }),
+]);
+
+export const profileDateEntry = sqliteTable("profile_date_entry", {
+  communityId: text("community_id").notNull(),
+  membershipId: text("membership_id").notNull(),
+  fieldId: text("field_id").notNull(),
+  value: text("value"),
+  shared: integer("shared", { mode: "boolean" }).notNull(),
+  version: integer("version").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.membershipId, table.fieldId] }),
+  foreignKey({ columns: [table.communityId, table.membershipId], foreignColumns: [membership.communityId, membership.id] })
+    .onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.fieldId], foreignColumns: [profileDateField.communityId, profileDateField.id] })
+    .onDelete("cascade"),
+  index("profile_date_entry_field").on(table.communityId, table.fieldId),
+]);

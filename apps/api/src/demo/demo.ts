@@ -2,7 +2,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { lstat, readdir, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { hashPassword } from "better-auth/crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import express from "express";
 import type { Request, Response } from "express";
 import { z } from "zod";
@@ -14,6 +15,34 @@ import type { LocalInbox } from "../mail/mail.service.js";
 
 const personas = ["alex", "blair", "casey"] as const;
 const personaSchema = z.enum(personas);
+
+type DateExample = Pick<typeof schema.profileDateField.$inferInsert, "name" | "format">;
+type DemoCommunity = {
+  community: Pick<typeof schema.community.$inferInsert, "slug" | "name" | "purpose" | "guidelines" | "theme">;
+  owner: typeof personas[number];
+  companion: typeof personas[number];
+  companionName: string;
+  mainDates: DateExample[];
+  nestedDate?: { section: string; subsection: string; field: DateExample };
+};
+
+const examples: DemoCommunity[] = [
+  {
+    community: { slug: "the-sunday-table", name: "The Sunday Table", purpose: "Good food and shared stories.", guidelines: "Respect each other’s privacy.", theme: "grove" },
+    owner: "alex", companion: "casey", companionName: "Casey",
+    mainDates: [{ name: "Birthday", format: "month-day" }, { name: "Joined the Table", format: "full-date" }],
+  },
+  {
+    community: { slug: "trail-companions", name: "Trail Companions", purpose: "Explore nearby paths together.", guidelines: "Look after one another.", theme: "clay" },
+    owner: "blair", companion: "alex", companionName: "A. Rivers",
+    mainDates: [{ name: "First Hike", format: "full-date" }],
+    nestedDate: { section: "Trail milestones", subsection: "Traditions", field: { name: "Trail Anniversary", format: "month-day" } },
+  },
+];
+
+function personaName(persona: typeof personas[number]) {
+  return persona.charAt(0).toUpperCase() + persona.slice(1);
+}
 
 export function mountDemo(server: ReturnType<typeof express>, config: AppConfig, db: AppDatabase, auth: PlatformAuth, inbox: LocalInbox | undefined, begin: ((request: Request) => () => void) | undefined) {
   if (!config.local || !config.demo) return;
@@ -27,9 +56,9 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
     }
     next();
   });
-  function identity(persona: typeof personas[number]) {
-    const marker = db.select().from(schema.verification).where(eq(schema.verification.identifier, "demo:" + persona)).get();
-    return marker ? db.select().from(schema.user).where(eq(schema.user.id, marker.value)).get() : undefined;
+  function identity(persona: typeof personas[number], database: Pick<AppDatabase, "select"> = db) {
+    const marker = database.select().from(schema.verification).where(eq(schema.verification.identifier, "demo:" + persona)).get();
+    return marker ? database.select().from(schema.user).where(eq(schema.user.id, marker.value)).get() : undefined;
   }
   router.get("/", (_request, response) => response.json({ seeded: personas.every((persona) => Boolean(identity(persona))) }));
   const logoDirectory = resolve(dirname(config.databasePath), "logos");
@@ -47,7 +76,42 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
       ? (await readdir(logoDirectory)).filter((file) => file.endsWith(".webp") && z.uuid().safeParse(file.slice(0, -5)).success)
       : [];
     db.transaction((tx) => {
-      if (!reset && identity("alex")) return;
+      function seedDates(communityId: string, { mainDates, nestedDate }: DemoCommunity) {
+        const result = tx.insert(schema.profileDateSettings).values({ communityId, enabled: true, revision: 1 })
+          .onConflictDoNothing({ target: schema.profileDateSettings.communityId }).run();
+        if (!result.changes) return;
+        const rows = mainDates.map((field, position) => ({
+          ...field, id: randomUUID(), communityId, helpText: "", archived: false, position,
+        }));
+        tx.insert(schema.profileDateField).values(rows).run();
+        if (nestedDate) {
+          const sectionId = randomUUID();
+          const subsectionId = randomUUID();
+          tx.insert(schema.profileDateSection).values({ id: sectionId, communityId, name: nestedDate.section, position: 0 }).run();
+          tx.insert(schema.profileDateSection).values({ id: subsectionId, communityId, parentId: sectionId, name: nestedDate.subsection, position: 0 }).run();
+          tx.insert(schema.profileDateField).values({ ...nestedDate.field, id: randomUUID(), communityId, sectionId: subsectionId,
+            helpText: "", archived: false, position: 0 }).run();
+        }
+      }
+
+      const existingAlex = !reset && identity("alex", tx);
+      if (existingAlex) {
+        const ids = { alex: existingAlex.id, blair: identity("blair", tx)?.id, casey: identity("casey", tx)?.id };
+        const companion = alias(schema.membership, "demo_companion");
+        for (const example of examples) {
+          const ownerId = ids[example.owner];
+          const companionId = ids[example.companion];
+          if (!ownerId || !companionId) continue;
+          const { slug } = example.community;
+          const matches = tx.select({ id: schema.community.id }).from(schema.community)
+            .innerJoin(schema.membership, and(eq(schema.membership.communityId, schema.community.id),
+              eq(schema.membership.accountId, ownerId), eq(schema.membership.role, "owner"), isNull(schema.membership.createOperationKey)))
+            .innerJoin(companion, and(eq(companion.communityId, schema.community.id), eq(companion.accountId, companionId), eq(companion.role, "member")))
+            .where(or(eq(schema.community.slug, slug), eq(schema.community.slug, sql`${slug} || '-' || ${schema.community.id}`))).all();
+          for (const { id } of matches) seedDates(id, example);
+        }
+        return;
+      }
 
       if (reset) {
         for (const table of [schema.meetupMutation, schema.meetupRsvp, schema.meetup, schema.reply, schema.thread,
@@ -58,7 +122,7 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
       const ids = { alex: randomUUID(), blair: randomUUID(), casey: randomUUID() };
       for (const persona of personas) {
         const id = ids[persona];
-        const name = persona.charAt(0).toUpperCase() + persona.slice(1);
+        const name = personaName(persona);
         const preferredEmail = persona + "@demo.example.test";
         const email = tx.select().from(schema.user).where(eq(schema.user.email, preferredEmail)).get()
           ? persona + "+" + id + "@demo.example.test" : preferredEmail;
@@ -66,22 +130,17 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
         tx.insert(schema.account).values({ id: randomUUID(), accountId: id, providerId: "credential", userId: id, password: hashed, createdAt: now, updatedAt: now }).run();
         tx.insert(schema.verification).values({ id: randomUUID(), identifier: "demo:" + persona, value: id, expiresAt: new Date("2099-01-01"), createdAt: now, updatedAt: now }).run();
       }
-      const a = randomUUID();
-      const b = randomUUID();
-      function slug(preferred: string, id: string) {
-        return tx.select().from(schema.community).where(eq(schema.community.slug, preferred)).get() ? preferred + "-" + id : preferred;
+      for (const example of examples) {
+        const id = randomUUID();
+        const preferred = example.community.slug;
+        const slug = tx.select().from(schema.community).where(eq(schema.community.slug, preferred)).get() ? preferred + "-" + id : preferred;
+        tx.insert(schema.community).values({ ...example.community, id, slug, createdAt: now }).run();
+        tx.insert(schema.membership).values([
+          { id: randomUUID(), communityId: id, accountId: ids[example.owner], displayName: personaName(example.owner), role: "owner", createdAt: now },
+          { id: randomUUID(), communityId: id, accountId: ids[example.companion], displayName: example.companionName, role: "member", createdAt: now },
+        ]).run();
+        seedDates(id, example);
       }
-      tx.insert(schema.community).values([
-        { id: a, slug: slug("the-sunday-table", a), name: "The Sunday Table", purpose: "Good food and shared stories.", guidelines: "Respect each other’s privacy.", theme: "grove", createdAt: now },
-        { id: b, slug: slug("trail-companions", b), name: "Trail Companions", purpose: "Explore nearby paths together.", guidelines: "Look after one another.", theme: "clay", createdAt: now },
-      ]).run();
-      tx.insert(schema.membership).values([
-        { id: randomUUID(), communityId: a, accountId: ids.alex, displayName: "Alex", role: "owner", createdAt: now },
-        { id: randomUUID(), communityId: a, accountId: ids.casey, displayName: "Casey", role: "member", createdAt: now },
-        { id: randomUUID(), communityId: b, accountId: ids.blair, displayName: "Blair", role: "owner", createdAt: now },
-        { id: randomUUID(), communityId: b, accountId: ids.alex, displayName: "A. Rivers", role: "member", createdAt: now },
-      ]).run();
-
     }, { behavior: "immediate" });
     if (reset) inbox?.messages.splice(0);
     for (const file of oldFiles) {
