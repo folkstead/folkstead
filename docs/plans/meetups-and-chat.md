@@ -171,9 +171,8 @@ The proposed [Community Chat plan](community-chat.md) now owns the Chat sequence
 including Announcements, Meetup cards, search, and direct messages. In-chat RSVP
 is a later candidate that would use the existing Meetup rules.
 
-Future Meetup candidates include free-time matching, suggested times, weekly
-series and exceptions, calendar export, welcome support, photos, and feedback.
-Confirm each candidate's scope separately. The account and Chat plans cover
+The proposed [Meetup follow-up plan](meetup-follow-ups.md) defines the next five
+Meetup slices and records later candidates. The account and Chat plans cover
 retention, moderation, backup and restore, and notifications before launch.
 
 Capacity/waitlists, arbitrary channels, presence/typing, provider integrations,
