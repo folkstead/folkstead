@@ -8,33 +8,17 @@ export const dateFormatLabels: Record<ProfileDateFormat, string> = {
   "full-date": "Full date",
 };
 
-export function MoveControls({ name, index, count, onMove }: { name: string; index: number; count: number; onMove: (offset: -1 | 1) => void }) {
+export function MoveControls({ name, index, count, disabled, onMove }: {
+  name: string; index: number; count: number; disabled: boolean; onMove: (offset: -1 | 1) => void;
+}) {
   const up = `Move ${name} up`;
   const down = `Move ${name} down`;
   return <div className="date-move-controls">
     <button type="button" className="date-icon-button" title={up} aria-label={up}
-      disabled={index === 0} onClick={() => onMove(-1)}><span aria-hidden="true">↑</span></button>
+      disabled={disabled || index === 0} onClick={() => onMove(-1)}><span aria-hidden="true">↑</span></button>
     <button type="button" className="date-icon-button" title={down} aria-label={down}
-      disabled={index === count - 1} onClick={() => onMove(1)}><span aria-hidden="true">↓</span></button>
+      disabled={disabled || index === count - 1} onClick={() => onMove(1)}><span aria-hidden="true">↓</span></button>
   </div>;
-}
-
-export function GroupActions({ name, onAdd, onRemove }: { name: string; onAdd?: () => void; onRemove: () => void }) {
-  return <details className="date-group-actions">
-    <summary className="date-icon-button" aria-label={`Actions for ${name}`} title={`Actions for ${name}`}>
-      <span aria-hidden="true">⋯</span>
-    </summary>
-    <div className="date-group-menu">
-      {onAdd && <button type="button" onClick={(event) => {
-        const details = event.currentTarget.closest("details");
-        if (details) details.open = false;
-        onAdd();
-      }}>Add subsection</button>}
-      <button type="button" aria-label={`Remove ${onAdd ? "section" : "subsection"} ${name}`} onClick={onRemove}>
-        Remove {onAdd ? "section" : "subsection"}
-      </button>
-    </div>
-  </details>;
 }
 
 export function MoveFieldTo({ destinations, onMove }: { destinations: { id: string; name: string }[]; onMove: (id: string) => void }) {

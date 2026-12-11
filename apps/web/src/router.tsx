@@ -1,6 +1,6 @@
-import { Link, Outlet, createRootRoute, createRoute, createRouter, notFound, redirect, useRouter } from "@tanstack/react-router";
+import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { useContext } from "react";
+import { Suspense, useContext } from "react";
 import { communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
 import type { Community } from "../../../libs/contracts/src/community";
 import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation";
@@ -15,7 +15,6 @@ import { MeetupList } from "./features/meetups/meetup-list";
 import { meetupListPath, meetupPath } from "./features/meetups/resource";
 import type { MeetupView } from "./features/meetups/resource";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
-import { ProfileDateSettingsPage } from "./features/profile-dates/profile-date-settings";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
 import { AuthPage, SignOut } from "./routes/auth";
 import { CommunitiesPage, CommunityAdminPage, CommunityFrame, Intro } from "./routes/communities";
@@ -282,6 +281,10 @@ const communityAdminHome = createRoute({
   },
 });
 
+const ProfileDateSettingsPage = lazyRouteComponent(
+  () => import("./features/profile-dates/profile-date-settings"), "ProfileDateSettingsPage",
+);
+
 const profileDateSettings = createRoute({
   getParentRoute: () => communityAdmin,
   path: "/profile-fields",
@@ -290,9 +293,12 @@ const profileDateSettings = createRoute({
   ).catch(routeResourceError),
   component: function Settings() {
     const current = profileDateSettings.useRouteContext().community;
+    const initial = profileDateSettings.useLoaderData();
     return <>
       <Link className="back-link" to="/c/$slug/admin" params={{ slug: current.slug }}>Back to Admin</Link>
-      <ProfileDateSettingsPage community={current} initial={profileDateSettings.useLoaderData()} />
+      <Suspense fallback={<p className="hint" role="status">Loading profile fields…</p>}>
+        <ProfileDateSettingsPage community={current} initial={initial} />
+      </Suspense>
     </>;
   },
 });

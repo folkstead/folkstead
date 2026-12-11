@@ -58,6 +58,10 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
   }
   try {
     act(() => root.render(<ProfileDateSettingsPage community={community} initial={initial} />));
+    const toolbox = container.querySelector('[aria-label="Widget toolbox"]');
+    expect(toolbox).not.toBeNull();
+    const inspector = container.querySelector('[aria-label="Property Inspector"]');
+    if (!inspector) throw new Error("Missing Property Inspector");
     expect(previewOrder()).toEqual(["Birthday", "First meeting", "Anniversary", "Sober date"]);
     const field = container.querySelector('[aria-label="Anniversary"]');
     if (!field) throw new Error("Missing Anniversary field");
@@ -67,34 +71,36 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     expect(container.querySelector("select")).toBeNull();
     expect(container.querySelector('[aria-label="Archive Anniversary"]')).toBeNull();
     act(() => button(field, "Edit Anniversary").click());
-    expect(field.querySelector("select")).not.toBeNull();
-    expect(button(field, "Archive Anniversary").disabled).toBe(false);
-    expect(document.activeElement).toBe(field.querySelector("input"));
-    act(() => button(field, "Done").click());
-    expect(field.querySelector("select")).toBeNull();
+    expect(inspector.querySelector("select")).not.toBeNull();
+    expect(button(inspector, "Archive Anniversary").disabled).toBe(false);
+    expect(document.activeElement).toBe(inspector.querySelector("input"));
+    act(() => button(inspector, "Done").click());
+    expect(inspector.querySelector("select")).toBeNull();
     expect(document.activeElement).toBe(button(field, "Edit Anniversary"));
+    act(() => moveUp.click());
+    expect(document.activeElement).toBe(button(field, "Edit Anniversary"));
+    expect(container.querySelector('[role="status"]')?.textContent).toMatch(/Anniversary moved to position 1/);
+    expect(previewOrder()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
 
-    act(() => button(container, "Add date").click());
+    act(() => button(toolbox ?? container, "Add date").click());
+    expect(container.querySelector('[aria-label="Pending date widget"]')).not.toBeNull();
     expect(button(field, "Edit Anniversary").getAttribute("aria-disabled")).toBe("true");
+    expect(button(field, "Move Anniversary down").disabled).toBe(true);
+    expect(button(container, "Save changes").disabled).toBe(true);
     const addFormat = container.querySelector("select");
     if (!addFormat) throw new Error("Missing format for new date");
     act(() => {
       addFormat.value = "full-date";
       addFormat.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    act(() => moveUp.click());
-    expect(container.querySelector("select")).toBe(addFormat);
     expect(addFormat.value).toBe("full-date");
-    expect(document.activeElement).toBe(button(field, "Edit Anniversary"));
-    expect(container.querySelector('[role="status"]')?.textContent).toMatch(/Anniversary moved to position 1/);
-    expect(previewOrder()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
     act(() => button(container, "Cancel").click());
-    expect(document.activeElement).toBe(button(container, "Add date"));
+    expect(container.querySelector('[aria-label="Pending date widget"]')).toBeNull();
+    expect(document.activeElement).toBe(button(toolbox ?? container, "Add date"));
 
-    const sectionActions = container.querySelector<HTMLElement>('summary[aria-label="Actions for Milestones"]');
-    if (!sectionActions) throw new Error("Missing section actions");
-    act(() => sectionActions.click());
-    act(() => button(container, "Remove section Milestones").click());
+    act(() => button(container, "Edit section Milestones").click());
+    expect(inspector.querySelector("input")?.value).toBe("Milestones");
+    act(() => button(inspector, "Remove section Milestones").click());
     expect(previewOrder()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
     await act(() => { button(container, "Save changes").click(); return Promise.resolve(); });
     const body = requests[0]?.body;

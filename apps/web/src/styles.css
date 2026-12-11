@@ -125,25 +125,42 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .meetup-fieldset { min-width: 0; }
 .meetup-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 
-.date-settings-layout { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; }
-.date-structure, .date-preview { min-width: 0; overflow-wrap: anywhere; }
+.date-settings-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 16px; }
+.date-sidebar { min-width: 0; display: grid; gap: 16px; }
+.date-structure, .date-preview, .date-inspector { min-width: 0; overflow-wrap: anywhere; }
 .date-structure-header { gap: 6px 12px; }
-.date-structure-header h2, .date-preview h2 { margin: 0; }
-.date-structure-header .row { gap: 6px; }
+.date-structure-header h2, .date-preview h2, .date-inspector h2 { margin: 0; }
+.date-inspector h3, .date-toolbox h3 { font-size: .9rem; font-weight: 650; }
+.date-inspector { gap: 12px; }
+.date-toolbox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; background: var(--secondary); border-radius: 8px; margin-top: 8px; }
+.date-toolbox-widget, .date-drag-preview { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--primary); font-size: .875rem; font-weight: 650; }
+.date-toolbox-widget:not(:disabled), .date-drag-handle { cursor: grab; touch-action: none; }
+.date-toolbox-widget:disabled { opacity: .55; }
+.date-drag-preview { pointer-events: none; }
+.date-toolbox-widget[data-dragging], .date-field-row[data-dragging] { opacity: .45; }
 .date-group, .date-archive { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
-.date-group h3, .date-inline-editor h3, .date-inline-editor h4 { font-size: .95rem; font-weight: 650; }
-.date-group > h3, .date-group > .hint { margin: 0 8px 5px; }
-.date-group-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; padding-inline-start: 8px; }
-.date-group-header label { color: var(--muted-foreground); font-size: .8rem; }
-.date-group-header .input { padding-inline: 8px; font-weight: 650; }
+.date-group h3, .date-group h4 { font-size: .95rem; font-weight: 650; }
+.date-group > h3 { margin: 0 8px 5px; }
+.date-group-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.date-group-name { width: 100%; min-height: 44px; padding: 6px 8px; border-radius: 8px; text-align: start; cursor: pointer; }
+.date-group-name:not([aria-disabled="true"]):hover, .date-group-name[aria-pressed="true"] { background: var(--secondary); color: var(--primary); }
 .date-subgroup { border-inline-start: 1px solid var(--border); margin: 10px 0 0 8px; padding-inline-start: 8px; }
 .date-list { list-style: none; padding: 0; margin: 4px 0 0; }
 .date-list > li + li { border-top: 1px solid var(--border); }
-.date-field-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.date-list > .date-pending-widget { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin-block: 4px; padding-inline: 10px; border: 1px dashed var(--ring); border-radius: 8px; color: var(--primary); font-size: .875rem; }
+.date-pending-widget span { color: var(--muted-foreground); font-size: .8rem; }
+.date-field-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; }
+.date-archived-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.date-drag-handle { display: grid; place-items: center; height: 44px; color: var(--muted-foreground); font-size: 1.1rem; }
+.date-field-row[data-drag-disabled] .date-drag-handle { cursor: default; opacity: .45; touch-action: auto; }
 .date-field-row[data-editing] { background: var(--secondary); border-radius: 8px; }
+.date-list > li[data-drop-target], .date-add-target[data-drop-target] { position: relative; }
+.date-list > li[data-drop-target]::before, .date-add-target[data-drop-target]::before { content: ""; position: absolute; inset: 0 0 auto; border-top: 3px solid var(--ring); pointer-events: none; }
+.date-add-target { display: grid; align-items: start; }
+.date-add-target button { justify-self: start; }
 .date-field-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; text-align: start; font-weight: 650; min-height: 44px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
 .date-field-name .hint { font-weight: 400; font-size: .8rem; }
-.date-field-name[aria-disabled="true"] { cursor: default; }
+.date-field-name[aria-disabled="true"], .date-group-name[aria-disabled="true"] { cursor: default; }
 .date-field-name[aria-disabled="true"] > :first-child { color: var(--muted-foreground); }
 .date-move-controls { display: flex; }
 .date-icon-button { display: grid; width: 44px; height: 44px; place-items: center; cursor: pointer; border-radius: 8px; color: var(--muted-foreground); font-size: 1rem; line-height: 1; }
@@ -151,24 +168,11 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .date-text-button { min-height: 44px; padding-inline: 8px; border-radius: 8px; color: var(--primary); font-size: .875rem; font-weight: 600; cursor: pointer; }
 .date-text-button:disabled { opacity: .55; cursor: default; }
 .date-icon-button:not(:disabled):hover, .date-field-name:not([aria-disabled="true"]):hover, .date-text-button:not(:disabled):hover { background: var(--secondary); color: var(--primary); }
-.date-inline-editor .date-text-button:not(:disabled):hover { background: var(--card); }
 .date-compact-button { padding: 6px 10px; font-size: .875rem; font-weight: 600; }
-.date-group-actions { position: relative; }
-.date-group-actions summary { list-style: none; font-size: 1.2rem; }
-.date-group-actions summary::-webkit-details-marker { display: none; }
-.date-group-actions[open] summary { background: var(--secondary); }
-.date-group-menu { position: absolute; z-index: 1; inset-inline-end: 0; width: max-content; max-width: 180px; border: 1px solid var(--border); border-radius: 8px; padding: 4px; background: var(--card); }
-.date-group-menu button { display: block; width: 100%; text-align: start; min-height: 44px; padding: 4px 8px; border-radius: 4px; font-size: .875rem; cursor: pointer; }
-.date-group-menu button:not(:disabled):hover { background: var(--secondary); }
-.date-remove, .date-inline-editor .date-remove:hover, .date-group-menu button:last-child { color: var(--destructive); }
-.date-group-menu button:disabled { opacity: .55; cursor: default; }
-.date-inline-editor { padding: 12px; margin-block: 8px; border-radius: 8px; background: var(--secondary); gap: 10px; }
-.date-inline-editor .input { background: var(--card); }
-.date-field-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 8px; }
-.date-field-actions .date-remove { margin-inline-start: auto; }
-.date-move-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; flex: 1 1 215px; min-width: 0; }
+.date-remove, .date-text-button.date-remove:hover { color: var(--destructive); }
+.date-move-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .date-archive summary { min-height: 44px; padding: 11px 8px; font-size: .875rem; font-weight: 650; cursor: pointer; }
-.date-archive p, .date-archive .date-field-row { padding-inline: 8px; }
+.date-archive p, .date-archived-row { padding-inline: 8px; }
 .date-preview { border-radius: var(--radius); background: var(--secondary); padding: 20px; }
 .date-preview > p { margin-top: 6px; }
 .date-preview-list { display: grid; gap: 10px; margin-top: 12px; }
@@ -183,7 +187,7 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 }
 
 @media (max-width: 440px) {
-  .date-structure, .date-preview { padding: 14px; }
+  .date-structure, .date-preview, .date-inspector { padding: 14px; }
   .date-field-name { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 

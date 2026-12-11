@@ -1,20 +1,31 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createCommunity, invite, join, signIn, signUp } from "./fixtures.js";
 
-async function addDate(page: Page, name: string, format: "month-day" | "full-date") {
-  await page.getByRole("button", { name: "Add date", exact: true }).click();
-  const editor = page.getByRole("region", { name: "Add date field", exact: true });
+async function fillDate(page: Page, name: string, format: "month-day" | "full-date") {
+  const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
+  await expect(editor.getByRole("heading", { name: "Add date field", exact: true })).toBeVisible();
   await editor.getByLabel("Field name", { exact: true }).fill(name);
   await editor.getByLabel("Date format", { exact: true }).selectOption(format);
   await editor.getByRole("button", { name: "Add field", exact: true }).click();
 }
 
+async function dragWidget(page: Page, source: Locator, target: Locator) {
+  const from = await source.boundingBox();
+  const to = await target.boundingBox();
+  if (!from || !to) throw new Error("The drag source or target is outside the layout.");
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 16 });
+  await page.mouse.up();
+}
+
 async function moveDate(page: Page, name: string, destination: string) {
   const row = page.getByRole("listitem", { name, exact: true });
   await row.getByRole("button", { name: "Edit " + name, exact: true }).click();
-  await row.getByLabel("Move to", { exact: true }).selectOption({ label: destination });
-  await row.getByRole("button", { name: "Move", exact: true }).press("Enter");
+  const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
+  await editor.getByLabel("Move to", { exact: true }).selectOption({ label: destination });
+  await editor.getByRole("button", { name: "Move", exact: true }).press("Enter");
   await expect(page.getByRole("button", { name: "Edit " + name, exact: true })).toBeFocused();
 }
 
@@ -30,6 +41,7 @@ async function saveSettings(page: Page) {
 test("owners arrange profile dates and members share them independently within each community", async ({ page, browser }) => {
   const memberContext = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   try {
+    await page.setViewportSize({ width: 1280, height: 1000 });
     const member = await memberContext.newPage();
     const ownerEmail = "dates-owner@example.test";
     const memberEmail = "dates-member@example.test";
@@ -52,8 +64,15 @@ test("owners arrange profile dates and members share them independently within e
     const enable = page.getByRole("checkbox", { name: "Enable Profile Dates", exact: true });
     await expect(enable).not.toBeChecked();
     await enable.check();
-    await addDate(page, "Birthday", "month-day");
-    await addDate(page, "Sober Date", "full-date");
+    const toolbox = page.getByRole("region", { name: "Widget toolbox" });
+    const inspector = page.getByRole("region", { name: "Property Inspector" });
+    const dateTool = toolbox.getByRole("button", { name: "Add date", exact: true });
+    await dateTool.press("Enter");
+    await expect(inspector.getByLabel("Field name", { exact: true })).toBeFocused();
+    await fillDate(page, "Birthday", "month-day");
+    await dragWidget(page, dateTool, page.getByRole("button", { name: "Add widget to Main list" }));
+    await expect(inspector.getByText("Main list", { exact: true })).toBeVisible();
+    await fillDate(page, "Sober Date", "full-date");
 
     const preview = page.getByRole("complementary", { name: "Sample member view", exact: true });
     const previewFields = preview.getByText(/^(Birthday|Sober Date)$/);
@@ -62,17 +81,30 @@ test("owners arrange profile dates and members share them independently within e
     await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toBeFocused();
     await expect(page.getByRole("status").filter({ hasText: "Sober Date moved to position 1." })).toBeAttached();
     await expect(previewFields).toHaveText(["Sober Date", "Birthday"]);
+    const birthdayHandle = page.getByTitle("Drag Birthday", { exact: true });
+    await dragWidget(page, birthdayHandle, page.getByRole("listitem", { name: "Sober Date", exact: true }));
+    await expect(previewFields).toHaveText(["Birthday", "Sober Date"]);
+    await dragWidget(page, birthdayHandle, page.getByRole("heading", { name: "Profile fields", level: 1 }));
+    await expect(page.getByRole("status").filter({ hasText: "Drag ended. Layout unchanged." })).toBeAttached();
+    await expect(previewFields).toHaveText(["Birthday", "Sober Date"]);
 
     await page.getByRole("button", { name: "Add section", exact: true }).click();
     const sectionName = page.getByLabel("Section name", { exact: true });
     await expect(sectionName).toBeFocused();
     await sectionName.fill("Milestones");
-    await page.getByLabel("Actions for Milestones", { exact: true }).click();
     await page.getByRole("button", { name: "Add subsection", exact: true }).click();
     const subsectionName = page.getByLabel("Subsection name", { exact: true });
     await expect(subsectionName).toBeFocused();
     await subsectionName.fill("Recovery");
-    await moveDate(page, "Birthday", "Milestones");
+    const addToRecovery = page.getByRole("button", { name: "Add widget to Recovery", exact: true });
+    await addToRecovery.click();
+    await expect(inspector.getByText("Milestones / Recovery", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Recovery", exact: true }).getByRole("listitem", { name: "Pending date widget" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeDisabled();
+    await inspector.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+    await expect(addToRecovery).toBeFocused();
+    await dragWidget(page, birthdayHandle, page.getByRole("button", { name: "Add widget to Milestones" }));
+    await expect(page.getByRole("region", { name: "Milestones", exact: true }).getByRole("listitem", { name: "Birthday" })).toBeVisible();
     await moveDate(page, "Sober Date", "Milestones / Recovery");
     await expect(preview.getByRole("heading", { name: "Recovery", exact: true })).toBeVisible();
     await saveSettings(page);

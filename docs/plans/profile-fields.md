@@ -14,7 +14,7 @@ Use typed date definitions, stable section and field IDs, and member-owned entri
 Expose separate responses for settings, self-editing, and viewing a shared profile.
 
 **Tech stack:** Nx, strict TypeScript, React, TanStack Router, NestJS, Zod,
-Drizzle and SQLite, Vitest, Playwright.
+Drizzle and SQLite, dnd-kit, Vitest, Playwright.
 
 **Spec:** This document, [product scope](product-scope.md),
 [account boundaries](accounts-and-owner-access.md), and
@@ -72,6 +72,11 @@ anniversary posts, and celebration consent for a separate design.
   month and day and **Sober Date** can use a full date. Fix the format at creation.
   A cosmetic rename keeps the field ID. For a different meaning or format, archive
   the old field and create a new one.
+- The **Widget toolbox** offers a **Date** widget. Drag it to an insertion point
+  or use **Add widget** in the destination group. The **Property Inspector**
+  shows the pending Date settings and the chosen destination. Adding it updates
+  the draft, and canceling discards the pending widget. Select an existing date,
+  section, or subsection to edit its properties in the inspector.
 - Start with a main list that can hold ungrouped fields. Owners can add named
   sections and one level of named subsections, rearrange siblings, and move fields
   between containers. Named sections appear as sibling cards on Edit Profile.
@@ -79,6 +84,11 @@ anniversary posts, and celebration consent for a separate design.
   before its subsection headings. Provide keyboard-accessible **Move up**,
   **Move down**, and **Move to** controls. Keep focus on the moved item and announce
   the result. Update the sample member view before saving.
+- Use a dedicated Date widget drag handle to reorder or move it to another group,
+  including an empty group. Show the insertion point before dropping. Canceling
+  the drag or dropping outside the layout leaves the draft intact. Dragging and
+  the alternative movement controls use the same layout rules and preserve saved
+  values and sharing choices. **Save changes** persists the draft.
 - Removing a subsection moves its fields to its parent section. Removing a
   section moves all its fields, including subsection fields, to the end of the
   main list in their displayed order. Layout changes preserve field IDs, values,
@@ -187,14 +197,16 @@ continuing. Tasks run in order because later layers consume earlier contracts.
   `/c/$slug/members/$membershipId` in `apps/web/src/router.tsx`. Redirect the
   earlier settings link to Profile fields for owners. Update the safe sign-in
   return paths and scoped navigation entries in `apps/web/src/routes/communities.tsx`.
-- Build the admin field list and sample member preview using shared controls.
+- Build the admin field layout, Date toolbox, Property Inspector, and sample
+  member preview using shared controls.
   Add the member's date input, per-field sharing, link copy, and inactive-entry
   deletion. Reuse inline errors, shared save notices, and fixed pending controls.
   Key drafts to community and member. Refetch after mutation and clear scoped
   state on community switch or sign-out. Keep sensitive values out of URLs, local
   storage, and analytics.
 - Add `apps/web-e2e/src/profile-dates.spec.ts` using the existing browser fixtures.
-  Cover keyboard reordering, section and subsection rendering, choice of format,
+  Cover toolbox insertion, drag reordering and moving between groups, keyboard
+  reordering, inspector selection, section and subsection rendering, date format,
   two fields with different sharing, a second community with independent settings,
   and disable/re-enable with private entries. Run
   `npx --yes pnpm@12.26.0 e2e profile-dates.spec.ts`. Expect missing navigation
