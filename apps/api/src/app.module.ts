@@ -55,9 +55,10 @@ class AppModule {
     mail: MailService,
     auth: PlatformAuth,
   ): DynamicModule {
+    const meetups = MeetupsModule.register(database.db, auth);
     return {
       module: AppModule,
-      imports: [MeetupsModule.register(database.db, auth), ChatModule.register(database.db, auth)],
+      imports: [meetups, ChatModule.register(database.db, auth, meetups)],
       controllers: [PlatformController, CommunitiesController, InvitationsController, ConversationsController, ProfileDatesController, MembersController],
       providers: [
         { provide: APP_CONFIG, useValue: config },

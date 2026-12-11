@@ -1,11 +1,12 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useEffect, useId, useState } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
-import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema } from "../../../../../libs/contracts/src/meetup";
+import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedMeetupSchema } from "../../../../../libs/contracts/src/meetup";
 import type { MeetupDetail } from "../../../../../libs/contracts/src/meetup";
 import { Button } from "../../../../../libs/ui/src/controls";
 import { Intro } from "../../routes/communities";
 import { NoticeContext } from "../../state";
+import { stageChatMeetup } from "../chat/draft-store";
 import { formatMeetupCalendar } from "./meetup-calendar";
 import { answerLabels, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
@@ -86,6 +87,12 @@ export function MeetupDetails({ community, initial }: { community: Community; in
           <MeetupStatus meetup={meetup} />
           {meetup.description && <p className="reading-text">{meetup.description}</p>}
           <MeetupTime meetup={meetup} />
+          <div>
+            <Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {
+              stageChatMeetup(community.id, sharedMeetupSchema.parse(meetup));
+              void router.navigate({ to: "/c/$slug/chat", params: { slug: community.slug } });
+            }}>Share in Community Chat</Button>
+          </div>
           {showCalendar && <div className="stack-tight">
             <div><Button type="button" variant="secondary" aria-describedby={calendarHint} disabled={calendarBlocked}
               onClick={downloadCalendar}>Download calendar file</Button></div>

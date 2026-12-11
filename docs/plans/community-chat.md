@@ -1,7 +1,7 @@
 # Community Chat implementation plan
 
-Status: Slice 1 implemented, pending review. Member reporting is deferred.
-Slices 2–4 remain proposed.
+Status: Slice 1 merged in PR #18. Slice 2 implemented, pending review.
+Member reporting is deferred. Slices 3–4 remain proposed.
 
 [Planning index](../plans.md) · [Meetups and Chat roadmap](meetups-and-chat.md) ·
 [Account boundaries](accounts-and-owner-access.md) ·
@@ -190,15 +190,29 @@ boundary on every read path.
 
 ## Slice 2 — Meetup links and reactions
 
-- Let members share an existing, authorized Meetup in Community Chat. Store its
-  scoped ID and show current title, viewer-local time, status, and a link to the
-  Meetup. Use the existing Meetup service for projection and access. Keep RSVP
-  on the Meetup detail page in this slice.
-- Add a small set of toggleable reactions. A membership can react once per
-  message and emoji. Keep reaction visibility in the feed and reuse change
-  reconciliation. Acceptance includes Meetup revisions and cancellations,
-  foreign attachment rejection, repeated share/reaction requests, and reading a
-  removed message after a missed change.
+Virtue Crew renders current Meetup data from a shared Meetup ID and tracks
+reaction revisions independently from text edits. Folkstead carries these
+behaviors forward with community-scoped references, aggregate counts and the
+viewer’s own selection, and the existing durable Chat change cursor. Verify
+that another active member sees a Meetup revision and a reaction in an already
+open feed, including at phone width.
+[Shared Meetup rendering](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L1765)
+· [Reaction writes](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L963)
+
+- From an authorized Meetup’s detail page, members can open the Community Chat
+  composer with that Meetup attached. They can add an optional caption, remove
+  the attachment, or send it. Chat stores the scoped Meetup ID and uses the
+  Meetup service to show its current title, viewer-local time, status, and detail
+  link. RSVP stays on the detail page.
+- Readers of either shared feed can add or remove Like, Love, and Celebrate
+  reactions. A membership has at most one reaction per message and emoji.
+  Show each count and the viewer’s selection. Reuse the change cursor for
+  reactions and updates to shared Meetups. These changes preserve message order,
+  edit state, and unread positions.
+- Verify current Meetup revisions and cancellations, foreign attachment
+  rejection, repeated share and reaction requests, and removal after a missed
+  change. A removed message retains its timeline position and exposes neither
+  its Meetup attachment nor its reactions.
 
 ## Slice 3 — Finding messages and keeping key information visible
 
