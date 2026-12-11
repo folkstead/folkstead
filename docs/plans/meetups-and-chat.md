@@ -1,6 +1,6 @@
 # Meetups and Chat
 
-Status: R1 Slice 1 implemented on its feature branch, pending merge. Later slices remain proposed.
+Status: R1 Meetup Slice 1 merged in PR #3 (`0593a30`). The baseline below describes the original proposal. See [Meetup follow-up slices](meetup-follow-ups.md) for subsequent Meetup work.
 
 [Index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [Reference findings](reference-findings.md) · [Product scope](product-scope.md) ·
