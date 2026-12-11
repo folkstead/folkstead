@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { chatMessageSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
-import { dashboardAnnouncementsSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
+import { dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { chatReadPosition, membership, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 
-it("summarizes only active memberships with unread announcements without updating read positions", async () => {
+it("summarizes unread chat feeds independently for active memberships without updating read positions", async () => {
   const app = await openTestApp();
   try {
     const ownerEmail = "announcement-owner@example.test";
@@ -39,7 +39,8 @@ it("summarizes only active memberships with unread announcements without updatin
       { id: randomUUID(), communityId: quiet.id },
     ].map((entry) => ({ ...entry, accountId: account.id, displayName: "Viewer", role: "member" as const, createdAt: new Date() }))).run();
 
-    const dashboardPath = "/api/me/communities/dashboard/announcements";
+    const announcementDashboardPath = "/api/me/communities/dashboard/announcements";
+    const chatDashboardPath = "/api/me/communities/dashboard/chat";
     const feedPath = (communityId: string, feed = "announcements") => `/api/communities/${communityId}/chat/${feed}`;
     async function send(communityId: string, cookie = owner, feed = "announcements") {
       const response = await app.request(feedPath(communityId, feed) + "/messages", {
@@ -48,11 +49,11 @@ it("summarizes only active memberships with unread announcements without updatin
       expect(response.status).toBe(201);
       return chatMessageSchema.parse(await response.json());
     }
-    async function dashboard() {
-      const response = await app.request(dashboardPath, { cookie: viewer });
+    async function dashboard(path = announcementDashboardPath) {
+      const response = await app.request(path, { cookie: viewer });
       expect(response.status).toBe(200);
       expect(response.headers.get("cache-control")).toBe("no-store");
-      return dashboardAnnouncementsSchema.parse(await response.json());
+      return dashboardUnreadCommunitiesSchema.parse(await response.json());
     }
     async function unreadCount(communityId: string) {
       const response = await app.request(feedPath(communityId) + "/messages", { cookie: viewer });
@@ -62,11 +63,13 @@ it("summarizes only active memberships with unread announcements without updatin
 
     const westAnnouncement = await send(west.id);
     const eastAnnouncement = await send(east.id);
-    await send(east.id, owner, "community");
+    const eastChat = await send(east.id, owner, "community");
     const removed = await send(quiet.id);
-    await send(quiet.id, owner, "community");
+    const quietChat = await send(quiet.id, owner, "community");
     await send(own.id, viewer);
+    await send(own.id, viewer, "community");
     await send(privateGroup.id);
+    await send(privateGroup.id, owner, "community");
     expect((await app.request(feedPath(quiet.id) + `/messages/${removed.id}`, {
       cookie: owner, method: "DELETE", json: { expectedVersion: 1, operationKey: randomUUID() },
     })).status).toBe(200);
@@ -75,24 +78,33 @@ it("summarizes only active memberships with unread announcements without updatin
         cookie, method: "PUT", json: { sequence },
       })).status).toBe(200);
     }
-    await catchUp(east.id, 1, viewer, "community");
+    await catchUp(east.id, eastChat.sequence, viewer, "community");
     await catchUp(west.id, westAnnouncement.sequence, owner);
     const positions = app.db.select().from(chatReadPosition).all();
 
     const eastEntry = { communityName: east.name, communitySlug: east.slug };
+    const quietEntry = { communityName: quiet.name, communitySlug: quiet.slug };
     const westEntry = { communityName: west.name, communitySlug: west.slug };
     expect(await dashboard()).toEqual([eastEntry, westEntry]);
-    expect((await app.request(dashboardPath)).status).toBe(401);
+    expect(await dashboard(chatDashboardPath)).toEqual([quietEntry]);
+    expect((await app.request(announcementDashboardPath)).status).toBe(401);
+    expect((await app.request(chatDashboardPath)).status).toBe(401);
     expect(await dashboard()).toEqual([eastEntry, westEntry]);
+    expect(await dashboard(chatDashboardPath)).toEqual([quietEntry]);
     expect(app.db.select().from(chatReadPosition).all()).toEqual(positions);
     expect(await Promise.all([east.id, west.id, quiet.id, own.id].map(unreadCount))).toEqual([1, 1, 0, 0]);
 
     await catchUp(east.id, eastAnnouncement.sequence);
     expect(await unreadCount(east.id)).toBe(0);
     expect(await dashboard()).toEqual([westEntry]);
+    expect(await dashboard(chatDashboardPath)).toEqual([quietEntry]);
+
+    await catchUp(quiet.id, quietChat.sequence, viewer, "community");
+    expect(await dashboard(chatDashboardPath)).toEqual([]);
 
     app.db.update(membership).set({ status: "revoked" }).where(eq(membership.id, westMembershipId)).run();
     expect(await dashboard()).toEqual([]);
+    expect(await dashboard(chatDashboardPath)).toEqual([]);
     expect((await app.request(feedPath(west.id) + "/messages", { cookie: viewer })).status).toBe(404);
   } finally {
     await app.close();

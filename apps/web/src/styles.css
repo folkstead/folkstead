@@ -70,6 +70,9 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .spread { justify-content: space-between; }
 .stack { display: grid; gap: 16px; }
 .stack-tight { display: grid; gap: 5px; }
+.dashboard-heading { margin-bottom: 16px; }
+.dashboard-heading .intro { margin-bottom: 0; }
+.dashboard-feed-link { display: flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .community-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .community-card { display: flex; align-items: flex-start; gap: 14px; overflow-wrap: anywhere; }
 .community-card h2 { margin-bottom: 0; }
