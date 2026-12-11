@@ -29,6 +29,10 @@ pwsh -NoProfile -File .agents/skills/folkstead-serve/scripts/folkstead-serve.ps1
 pwsh -NoProfile -File .agents/skills/folkstead-serve/scripts/folkstead-serve.ps1 stop
 ```
 
+Send `/folkstead-serve` to start the preview or `/folkstead-stop` to shut it down.
+The T3 Code slash picker lists the skills as `/skill:folkstead-serve` and
+`/skill:folkstead-stop`. Stopping preserves the worktree, demo data, and logs.
+
 `start` reuses an existing supervisor and waits for web and API health. `stop`
 asks the supervisor to close its own processes and waits for it to finish.
 Leave unrelated listeners running if a port is occupied. The preview survives

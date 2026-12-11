@@ -49,7 +49,8 @@
 
 - Follow the [UI style guide](docs/ui-style-guide.md) when writing or reviewing user-facing labels, headings, and copy.
 - Use the repo-local [fs-work-complete skill](.agents/skills/fs-work-complete/SKILL.md) when the user explicitly invokes `$fs-work-complete` to finish a tested PR, reconcile plans, and prepare any continuation prompt.
-- Use the repo-local [folkstead-serve skill](.agents/skills/folkstead-serve/SKILL.md) for requests to run an isolated live preview that follows GitHub `master`.
+- Use the repo-local [folkstead-serve skill](.agents/skills/folkstead-serve/SKILL.md) for `/folkstead-serve` and requests to run an isolated live preview that follows GitHub `master`.
+- Use the repo-local [folkstead-stop skill](.agents/skills/folkstead-stop/SKILL.md) for `/folkstead-stop` and explicit requests to stop that preview.
 - Use shared transient save-success confirmations; keep errors, retries, and persistent instructions inline.
 - Keep pending indicators inside existing controls or fixed slots. Preserve labels, dimensions, and content; disable actions that depend on fresh data.
 - For approved UI/runtime work, prepare and verify a local preview before PR/CI, keep it running during CI and user testing, and provide its actual lifetime, clickable URL, and a short test checklist.
