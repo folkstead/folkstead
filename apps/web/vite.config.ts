@@ -10,10 +10,12 @@ import { releaseHistory } from "../../tools/app-version-history.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const rootPackage = z.object({ version: z.string() }).parse(JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")));
-const appVersion = process.env.FOLKSTEAD_APP_VERSION || `${rootPackage.version}-dev`;
+// Unit tests always run as a development build, whatever release CI has stamped, so the update prompt stays out of them.
+const stamped = process.env.VITEST ? {} : process.env;
+const appVersion = stamped.FOLKSTEAD_APP_VERSION || `${rootPackage.version}-dev`;
 const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
 // Set by CI for a pull request build, whose newest release is GitHub's test merge.
-const pullRequest = z.coerce.number().int().positive().optional().parse(process.env.FOLKSTEAD_PR_NUMBER || undefined);
+const pullRequest = z.coerce.number().int().positive().optional().parse(stamped.FOLKSTEAD_PR_NUMBER || undefined);
 const backendPort = process.env.FOLKSTEAD_API_PORT ?? "3001";
 
 const changelogId = "virtual:folkstead-changelog";
