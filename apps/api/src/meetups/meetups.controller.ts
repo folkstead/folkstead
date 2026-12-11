@@ -22,6 +22,11 @@ export class MeetupsController {
     return this.meetups.list(platformAccount(request).id, id, validation(meetupListQuerySchema, query));
   }
 
+  @Get("priorities")
+  priorities(@Req() request: Request, @Param("id") id: string) {
+    return this.meetups.priorities(platformAccount(request).id, id);
+  }
+
   @Post()
   create(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
     return this.meetups.create(platformAccount(request).id, id, operationKey(request), validation(createMeetupSchema, body));

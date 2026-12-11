@@ -49,5 +49,6 @@ test("owners suspend and restore a member from Admin", async ({ page }) => {
   await signIn(page, memberEmail);
   await expect(page.getByRole("link", { name: "Your Communities", exact: true })).toBeVisible();
   await page.goto("/c/access-circle/welcome");
-  await expect(page.getByRole("heading", { name: "Welcome, Neighbor.", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/c\/access-circle\/home$/);
+  await expect(page.getByText("Welcome, Neighbor.", { exact: true })).toBeVisible();
 });
