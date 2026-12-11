@@ -87,7 +87,9 @@ area. Folkstead carries those interaction patterns into its community shell.
 
 Welcome, Meetups, and Chat stay visible on phones. Chat gets a primary slot,
 as it does in Virtue Crew. More contains Conversations, Members, and Profile,
-plus Invitations and Admin for owners, to keep labels legible at narrow widths.
+plus Admin for owners, to keep labels legible at narrow widths. Owner invitations
+are reached through Admin > Members & Invitations; the legacy invitations route
+remains supported for existing links and redirects.
 Links stay scoped to the current community. Desktop keeps its full community
 navigation.
 
