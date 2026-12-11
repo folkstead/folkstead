@@ -1,6 +1,6 @@
 # Meetups and Chat
 
-Status: R1 Slice 1 implemented on its feature branch, pending merge. Later slices remain proposed.
+Status: R1 Slice 1 merged in PR #3 at `0593a30`. Later Meetup work remains proposed.
 
 [Index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [Reference findings](reference-findings.md) · [Product scope](product-scope.md) ·
@@ -13,10 +13,11 @@ approval. GitHub reports its required CI successful. The first-journey verificat
 record is 25 API tests, 17 UI tests, and two browser journeys; these were not rerun
 for this planning-only inspection.
 
-Current Folkstead provides scoped threads/replies, composite foreign keys,
-membership authorization, shared fields/actions, cursor pagination, and scoped
-creation operation keys. It has no Meetup tables, Chat timeline, unread tracking,
-or live subscriptions. Keep existing conversation records, routes, and behavior.
+Before Meetup Slice 1, Folkstead provided scoped threads/replies, composite foreign
+keys, membership authorization, shared fields/actions, cursor pagination, and
+scoped creation operation keys. Meetup Slice 1 added Meetup tables and routes.
+Chat timelines, unread tracking, and live subscriptions are proposed in the
+[Community Chat plan](community-chat.md).
 
 Three viable sequences were considered:
 
@@ -164,31 +165,16 @@ reporting its actual lifetime. Deliver a reviewed green PR, preview URL, and sho
 test checklist. New user testing and explicit merge approval are required;
 PR #2's approval does not carry to this feature. Deployment is separate.
 
-## Subsequent slices: sequence, not approved implementation
+## Subsequent work
 
-2. **Community Chat and announcements.** Dedicated chronological message timeline,
-   bounded older history, a stable composer, sending/sent/failed states and safe retry,
-   quoted replies, own-message editing/removal and owner moderation, unread position,
-   and reconnect recovery. Community Chat permits active members to post;
-   announcements are owner-posted. Keep titled Conversations accessible without
-   rewriting their data into chat messages. Decide any eventual retirement separately.
-   Default candidate is HTTP mutations plus community-authorized SSE invalidation
-   and cursor catch-up, rather than adding a socket framework. The accepted detailed
-   Chat plan must define durable change ordering/tombstones, duplicate reconciliation,
-   read-position updates only when visible, scroll preservation, stream revocation,
-   reconnect after missed events, and membership revalidation before delivery.
-3. **Direct messages and safety.** Community-local member picker and 1:1 conversations,
-   explicit participant authorization on every read/write/subscription, block/mute/
-   report behavior, and safe notification preferences. Owners have no blanket access
-   to DMs. Decide report evidence and retention before implementing this slice.
-4. **Meetups/Chat connection and richer participation.** Share a scoped Meetup card,
-   show current status rather than copied stale details, and support safe in-chat
-   RSVP through the same Meetup rules. Then separately prioritize reference features:
-   free-time matching, suggested times, weekly series/exception handling, calendar
-   export, welcome support, photos, feedback, reactions, mentions and polls.
-   These are candidates, not a commitment to clone every reference feature.
-5. **Launch prerequisites.** Retention/deletion, operational moderation and abuse
-   controls, backup/restore, delivery/support policies and consent-safe notifications.
+The proposed [Community Chat plan](community-chat.md) now owns the Chat sequence,
+including Announcements, Meetup cards, search, and direct messages. In-chat RSVP
+is a later candidate that would use the existing Meetup rules.
+
+Future Meetup candidates include free-time matching, suggested times, weekly
+series and exceptions, calendar export, welcome support, photos, and feedback.
+Confirm each candidate's scope separately. The account and Chat plans cover
+retention, moderation, backup and restore, and notifications before launch.
 
 Capacity/waitlists, arbitrary channels, presence/typing, provider integrations,
 built-in video, push delivery and infrastructure for future scale are excluded from

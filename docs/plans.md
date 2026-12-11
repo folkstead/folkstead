@@ -1,8 +1,8 @@
 # Planning index
 
 Folkstead's first community journey and review fixes were tested, approved, and
-merged in PR #2 at `c7fac4b`, with passing CI. The first Meetup slice is approved
-for implementation. Later Meetup and Chat slices remain proposed.
+merged in PR #2 at `c7fac4b`, with passing CI. The first Meetup slice merged in
+PR #3 at `0593a30`. Later Meetup and Chat slices remain proposed.
 
 Read this index first, then only the documents relevant to the current task and
 their explicit dependencies. Proposals are not accepted decisions or permission
@@ -12,7 +12,8 @@ to implement. Contributor and delivery rules live in [AGENTS.md](../AGENTS.md).
 | --- | --- | --- |
 | [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
-| [Meetups and Chat](plans/meetups-and-chat.md) | Slice 1 implemented, pending merge; subsequent slices proposed | Reviewing Meetups or planning subsequent Chat work |
+| [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged; later Meetup work proposed | Reviewing the Meetup baseline or future Meetup work |
+| [Community Chat](plans/community-chat.md) | Proposed | Reviewing Chat and Announcements, Meetup sharing, search, and direct-message slices |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
 | [Profile fields and Profile Dates](plans/profile-fields.md) | First slice implemented, pending review | Planning field types, community-defined dates, profile layout, and member sharing |
