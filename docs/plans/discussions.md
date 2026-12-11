@@ -1,6 +1,7 @@
 # Discussions
 
-Status — Product direction agreed. Implementation slices are proposed.
+Status — Product direction agreed. Slice 1 implemented, pending review.
+Slices 2–4 are proposed.
 
 [Planning index](../plans.md) · [Community Chat](community-chat.md) ·
 [First community journey](first-community-journey.md) ·
@@ -32,22 +33,25 @@ the same topic across views. Follow the [UI style guide](../ui-style-guide.md).
 Update the desktop navigation, mobile More menu, Welcome link, and topic and
 reply flow copy. Make **Discussions** the list page heading, with the community
 name as supporting context. Use the topic title as the detail page heading.
-Give browsing and posting clear entry points so returning members can get to
-existing topics quickly, especially on phones. Use **Start a Discussion** for a
-section heading and **Post discussion** for its action. Keep existing
+When topics exist, place a **Browse discussions** link near the introduction
+that takes members to **Recent Discussions**. Give readers a **Start a discussion**
+link back to the form. Both links move focus to their destination and keep the
+form draft intact. Use **Start a Discussion** for the form heading and **Post discussion**
+for its action. Keep existing
 `/c/:slug/conversations` page and thread URLs and `/threads` API paths so
 bookmarks, sign-in returns, and existing data continue to work.
 
 **Verify** — On desktop and at phone width, open Discussions from navigation
 and Welcome, open an existing topic, start a new one, and reply. Check that
 More shows the current destination and the fixed bar clears the content and
-keyboard focus. Open a saved topic link when signed in and through sign-in.
+keyboard focus. At a narrow phone width, use the browse and start links with
+the keyboard and confirm a partial draft survives both jumps. Open a saved
+topic link when signed in and through sign-in.
 Run the existing journey and isolation coverage with the new labels.
 
 ## Slice 2 — Share a discussion in Community Chat
 
-**Prerequisites** — Slice 1 and review and integration of the existing Meetup
-sharing flow in Chat.
+**Prerequisites** — Slice 1 and the Meetup sharing flow in Chat, merged in PR #25.
 
 From an open topic, **Share in Community Chat** takes an active member to the
 composer with that discussion attached. The member can review the title, add an

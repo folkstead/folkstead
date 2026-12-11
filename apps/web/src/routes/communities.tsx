@@ -102,7 +102,7 @@ export function CommunityFrame({ community }: { community: Community }) {
         <Link to="/c/$slug/welcome" params={params} activeOptions={{ exact: true }}>Welcome</Link>
         <Link to="/c/$slug/meetups" params={params}>Meetups</Link>
         <Link to="/c/$slug/chat" params={params}>Chat</Link>
-        <Link to="/c/$slug/conversations" params={params}>Conversations</Link>
+        <Link to="/c/$slug/conversations" params={params}>Discussions</Link>
         <Link to="/c/$slug/members" params={params}>Members</Link>
         <Link to="/c/$slug/profile" params={params}>Profile</Link>
         {community.membership.role === "owner" && <>
@@ -134,7 +134,7 @@ export function CommunityFrame({ community }: { community: Community }) {
             <NavIcon name="more" /> <span>More</span>
           </button>
           {moreOpen && <div className="community-more-menu" id="community-more-menu">
-            <Link to="/c/$slug/conversations" params={params} onClick={closeMore}>Conversations</Link>
+            <Link to="/c/$slug/conversations" params={params} onClick={closeMore}>Discussions</Link>
             <Link to="/c/$slug/members" params={params} onClick={closeMore}>Members</Link>
             <Link to="/c/$slug/profile" params={params} onClick={closeMore}>Profile</Link>
             {community.membership.role === "owner" && <>

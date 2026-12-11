@@ -15,7 +15,7 @@ export function WelcomePage({ community }: { community: Community }) {
             <p>Your name and profile here belong to this community.</p>
           </div>
           <div className="row">
-            <Button asChild><Link to="/c/$slug/conversations" params={params}>Go to conversations</Link></Button>
+            <Button asChild><Link to="/c/$slug/conversations" params={params}>Go to Discussions</Link></Button>
             {community.membership.role === "owner" && <Button variant="secondary" asChild>
               <Link to="/c/$slug/invitations" params={params}>Invite someone</Link>
             </Button>}

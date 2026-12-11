@@ -78,7 +78,7 @@ export function ConversationsPage({ community, initial }: {
       operation.complete();
       setTitle("");
       setBody("");
-      setNotice("Conversation posted.");
+      setNotice("Discussion posted.");
       await router.invalidate();
     });
   }
@@ -87,39 +87,46 @@ export function ConversationsPage({ community, initial }: {
   const bodyError = status.fields.body?.[0];
   return (
     <>
-      <Intro label="Conversations" title={community.name}>{community.purpose}</Intro>
+      <Intro label={community.name} title="Discussions">{community.purpose}</Intro>
+      {page.items.length > 0 && <p className="hint discussion-shortcut"><a href="#recent-discussions">Browse discussions</a></p>}
       <div className="layout">
         <section className="stack" aria-busy={pending}>
           <div className="panel">
-            <h2>Start a conversation</h2>
+            <h2 className="anchor-target" id="start-discussion" tabIndex={-1}>Start a Discussion</h2>
             <form className="form-stack" onSubmit={submit}>
               <Field label="Topic" error={titleError} controlProps={{ name: "title", value: title, onChange: (event) => setTitle(event.target.value), maxLength: 120, required: true, disabled: pending }} />
               <Field as="textarea" label="Your message" error={bodyError} controlProps={{ name: "body", value: body, onChange: (event) => setBody(event.target.value), maxLength: 3_000, required: true, disabled: pending }} />
               <div className="row spread">
                 <p className="hint">Posting as {community.membership.displayName}</p>
-                <Button type="submit" disabled={pending}>Post conversation</Button>
+                <Button type="submit" disabled={pending}>Post discussion</Button>
               </div>
             </form>
             <SaveNotice>{notice}</SaveNotice>
           </div>
-          {page.items.length ? page.items.map((thread) => (
-            <article className="panel post" key={thread.id}>
-              <Author post={thread} />
-              <h2><Link to="/c/$slug/conversations/$threadId" params={{ slug: community.slug, threadId: thread.id }}>{thread.title}</Link></h2>
-              <p className="reading-text">{thread.body}</p>
-            </article>
-          )) : (
+          {page.items.length ? <section className="stack" aria-labelledby="recent-discussions">
+            <div className="row spread">
+              <h2 className="anchor-target" id="recent-discussions" tabIndex={-1}>Recent Discussions</h2>
+              <a className="hint" href="#start-discussion">Start a discussion</a>
+            </div>
+            {page.items.map((thread) => (
+              <article className="panel post" key={thread.id}>
+                <h2><Link to="/c/$slug/conversations/$threadId" params={{ slug: community.slug, threadId: thread.id }}>{thread.title}</Link></h2>
+                <Author post={thread} />
+                <p className="reading-text">{thread.body}</p>
+              </article>
+            ))}
+          </section> : (
             <section className="empty">
-              <h2>The conversation starts with you.</h2>
-              <p className="hint">Ask a question, share an idea, or say hello.</p>
+              <h2>No Discussions Yet</h2>
+              <p className="hint">Start a discussion to ask a question, share an idea, or make a decision together.</p>
             </section>
           )}
           {status.message && <p className="error" role="alert">{status.message}</p>}
-          {page.reset && <p className="hint">Showing the latest conversations. Load older conversations again.</p>}
+          {page.reset && <p className="hint">Showing the latest discussions. Load older discussions again.</p>}
           {page.nextCursor && <div><Button variant="secondary" disabled={pending} onClick={() => void run(async () => {
             const next = await api(path + "?cursor=" + page.nextCursor, threadPageSchema);
             page.append(next);
-          })}>Load more conversations</Button></div>}
+          })}>Load more discussions</Button></div>}
         </section>
         <CommunityProfile community={community} />
       </div>
@@ -160,7 +167,7 @@ export function ThreadPage({ community, thread, initial }: {
   const bodyError = status.fields.body?.[0];
   return (
     <>
-      <Link className="back-link" to="/c/$slug/conversations" params={{ slug: community.slug }}>All conversations</Link>
+      <Link className="back-link" to="/c/$slug/conversations" params={{ slug: community.slug }}>All discussions</Link>
       <Intro label={community.name} title={thread.title} />
       <div className="layout">
         <section className="stack" aria-busy={pending}>
@@ -184,7 +191,7 @@ export function ThreadPage({ community, thread, initial }: {
               page.append(next);
             })}>Load more replies</Button></div>}
             <form className="form-stack" onSubmit={submit}>
-              <Field as="textarea" label="Reply to this conversation" error={bodyError} controlProps={{ name: "body", value: body, onChange: (event) => setBody(event.target.value), maxLength: 1_000, required: true, disabled: pending }} />
+              <Field as="textarea" label="Reply to this discussion" error={bodyError} controlProps={{ name: "body", value: body, onChange: (event) => setBody(event.target.value), maxLength: 1_000, required: true, disabled: pending }} />
               <div className="row spread">
                 <p className="hint">Posting as {community.membership.displayName}</p>
                 <Button type="submit" disabled={pending}>Reply</Button>
