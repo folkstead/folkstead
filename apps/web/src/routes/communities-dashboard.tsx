@@ -1,8 +1,8 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ZodType } from "zod";
-import { communitiesDashboardSchema, dashboardAnnouncementsSchema } from "../../../../libs/contracts/src/communities-dashboard";
-import type { CommunitiesDashboard, DashboardAnnouncements, DashboardMeetup } from "../../../../libs/contracts/src/communities-dashboard";
+import { communitiesDashboardSchema, dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard";
+import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard";
 import { Button } from "../../../../libs/ui/src/controls";
 import { ApiError, api, sessionSchema } from "../api";
 import { localZone } from "../features/meetups/meetup-time";
@@ -38,19 +38,28 @@ function MeetupSection({ id, title, entries, empty }: {
   );
 }
 
-function AnnouncementsSection({ load, retry }: { load: SectionLoad<DashboardAnnouncements>; retry: () => void }) {
+function UnreadSection({ id, feedName, to, load, retry }: {
+  id: string;
+  feedName: "Announcements" | "Community Chat";
+  to: "/c/$slug/chat/announcements" | "/c/$slug/chat";
+  load: SectionLoad<DashboardUnreadCommunities>;
+  retry: () => void;
+}) {
+  const subject = feedName.toLowerCase();
   return (
-    <section className="panel stack-tight" aria-labelledby="unread-announcements">
-      <h2 id="unread-announcements">Unread Announcements</h2>
-      {load.status === "loading" && <p className="hint" role="status">Loading announcements…</p>}
+    <section className="panel stack-tight" aria-labelledby={id}>
+      <h2 id={id}>Unread {feedName}</h2>
+      {load.status === "loading" && <p className="hint" role="status">Loading {subject}…</p>}
       {(load.status === "error" || load.status === "retrying") && <div className="row">
-        <p className="error" role="alert">We couldn’t load unread announcements.</p>
+        <p className="error" role="alert">We couldn’t load unread {subject}.</p>
         <Button variant="secondary" disabled={load.status === "retrying"} aria-busy={load.status === "retrying"} onClick={retry}>Try again</Button>
       </div>}
-      {load.status === "ready" && (load.data.length ? <ul className="stack">
+      {load.status === "ready" && (load.data.length ? <ul>
         {load.data.map(({ communityName, communitySlug }) => (
-          <li key={communitySlug} className="community-card">
-            <Link to="/c/$slug/chat/announcements" params={{ slug: communitySlug }}>{communityName}</Link>
+          <li key={communitySlug}>
+            <Link className="dashboard-feed-link" to={to} params={{ slug: communitySlug }} aria-label={`${communityName}, ${feedName}`}>
+              {communityName}
+            </Link>
           </li>
         ))}
       </ul> : <p className="hint">You’re caught up.</p>)}
@@ -61,32 +70,59 @@ function AnnouncementsSection({ load, retry }: { load: SectionLoad<DashboardAnno
 export function CommunitiesDashboardPage({ email }: { email: string }) {
   const router = useRouter();
   const [meetups, setMeetups] = useState<SectionLoad<CommunitiesDashboard>>({ status: "loading" });
-  const [announcements, setAnnouncements] = useState<SectionLoad<DashboardAnnouncements>>({ status: "loading" });
-  const request = useRef<AbortController>();
-  const refresh = useCallback(async (scope: "initial" | "dashboard" | "announcements" = "dashboard") => {
-    const announcementsOnly = scope === "announcements";
-    request.current?.abort();
-    const controller = new AbortController();
-    const { signal } = controller;
-    request.current = controller;
+  const [announcements, setAnnouncements] = useState<SectionLoad<DashboardUnreadCommunities>>({ status: "loading" });
+  const [chat, setChat] = useState<SectionLoad<DashboardUnreadCommunities>>({ status: "loading" });
+  type RequestKey = "meetups" | "announcements" | "chat";
+  const requests = useRef<Partial<Record<RequestKey, AbortController>>>({});
+  const refresh = useCallback(async (scope: "initial" | "dashboard" | "announcements" | "chat" = "dashboard") => {
+    const keys: RequestKey[] = scope === "announcements" || scope === "chat" ? [scope] : ["meetups", "announcements", "chat"];
+    const controllers: Partial<Record<RequestKey, AbortController>> = {};
+    for (const key of keys) {
+      requests.current[key]?.abort();
+      const controller = new AbortController();
+      requests.current[key] = controller;
+      controllers[key] = controller;
+    }
     const pathname = router.latestLocation.pathname;
-    const isCurrent = () => !signal.aborted && router.latestLocation.pathname === pathname;
-    setAnnouncements({ status: announcementsOnly ? "retrying" : "loading" });
-    if (!announcementsOnly) setMeetups({ status: "loading" });
+    const isCurrent = (key: RequestKey) => {
+      const controller = controllers[key];
+      return controller !== undefined && !controller.signal.aborted && requests.current[key] === controller
+        && router.latestLocation.pathname === pathname;
+    };
+    if (scope === "announcements") setAnnouncements({ status: "retrying" });
+    else if (scope === "chat") setChat({ status: "retrying" });
+    else {
+      setMeetups({ status: "loading" });
+      setAnnouncements({ status: "loading" });
+      setChat({ status: "loading" });
+    }
+
+    function abortAll() {
+      for (const controller of Object.values(requests.current)) controller?.abort();
+    }
+
+    function failAffected() {
+      if (keys.includes("meetups")) setMeetups({ status: "error" });
+      if (keys.includes("announcements")) setAnnouncements({ status: "error" });
+      if (keys.includes("chat")) setChat({ status: "error" });
+    }
 
     async function invalidateSession() {
-      controller.abort();
+      abortAll();
       setMeetups({ status: "error" });
       setAnnouncements({ status: "error" });
+      setChat({ status: "error" });
       await router.invalidate();
     }
 
-    async function readSection<T>(path: string, schema: ZodType<T>, setLoad: (load: SectionLoad<T>) => void) {
+    async function readSection<T>(key: RequestKey, path: string, schema: ZodType<T>, setLoad: (load: SectionLoad<T>) => void) {
+      const controller = controllers[key];
+      if (!controller) return;
       try {
-        const data = await api(path, schema, { signal, cache: "no-store" });
-        if (isCurrent()) setLoad({ status: "ready", data });
+        const data = await api(path, schema, { signal: controller.signal, cache: "no-store" });
+        if (isCurrent(key)) setLoad({ status: "ready", data });
       } catch (error) {
-        if (!isCurrent()) return;
+        if (!isCurrent(key)) return;
         if (error instanceof ApiError && error.status === 401) await invalidateSession();
         else setLoad({ status: "error" });
       }
@@ -94,24 +130,29 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
 
     try {
       if (scope !== "initial") {
-        const session = await api("/api/session", sessionSchema, { signal });
-        if (!isCurrent()) return;
+        const sessionKey = keys[0];
+        if (sessionKey === undefined) return;
+        const controller = controllers[sessionKey];
+        if (!controller) return;
+        const session = await api("/api/session", sessionSchema, { signal: controller.signal });
+        if (!isCurrent(sessionKey)) return;
         if (session.email !== email) {
           await invalidateSession();
           return;
         }
       }
       await Promise.all([
-        readSection(dashboardPath + "/announcements", dashboardAnnouncementsSchema, setAnnouncements),
-        announcementsOnly ? undefined : readSection(dashboardPath, communitiesDashboardSchema, setMeetups),
+        readSection("announcements", dashboardPath + "/announcements", dashboardUnreadCommunitiesSchema, setAnnouncements),
+        readSection("chat", dashboardPath + "/chat", dashboardUnreadCommunitiesSchema, setChat),
+        readSection("meetups", dashboardPath, communitiesDashboardSchema, setMeetups),
       ]);
     } catch (error) {
-      if (!isCurrent()) return;
+      const current = keys.some(isCurrent);
+      if (!current) return;
       if (error instanceof ApiError && error.status === 401) {
         await invalidateSession();
       } else {
-        setAnnouncements({ status: "error" });
-        if (!announcementsOnly) setMeetups({ status: "error" });
+        failAffected();
       }
     }
   }, [email, router]);
@@ -131,9 +172,10 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
         if (document.hasFocus()) onFocus();
       } else {
         onBlur();
-        request.current?.abort();
+        for (const controller of Object.values(requests.current)) controller?.abort();
         setMeetups({ status: "loading" });
         setAnnouncements({ status: "loading" });
+        setChat({ status: "loading" });
       }
     }
     void refresh("initial");
@@ -144,13 +186,13 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      request.current?.abort();
+      for (const controller of Object.values(requests.current)) controller?.abort();
     };
   }, [refresh]);
 
   return (
     <>
-      <div className="row spread">
+      <div className="row spread dashboard-heading">
         <Intro title="Communities Dashboard" />
         <Button variant="secondary" disabled={meetups.status === "loading"} aria-busy={meetups.status === "loading"} onClick={() => void refresh()}>Refresh</Button>
       </div>
@@ -168,7 +210,10 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
           <MeetupSection id="upcoming-meetups" title="Upcoming Meetups" entries={meetups.data.upcoming} empty="No upcoming meetups." />
           <MeetupSection id="needs-your-reply" title="Needs Your Reply" entries={meetups.data.needsReply} empty="No meetups need your reply." />
         </>}
-        <AnnouncementsSection load={announcements} retry={() => void refresh("announcements")} />
+        <UnreadSection id="unread-announcements" feedName="Announcements" to="/c/$slug/chat/announcements"
+          load={announcements} retry={() => void refresh("announcements")} />
+        <UnreadSection id="unread-community-chat" feedName="Community Chat" to="/c/$slug/chat"
+          load={chat} retry={() => void refresh("chat")} />
       </div>}
     </>
   );
