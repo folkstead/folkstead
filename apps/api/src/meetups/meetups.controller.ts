@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Query
 import type { Request } from "express";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
 import {
-  createMeetupSchema, meetupListQuerySchema, meetupRsvpSchema, meetupTransitionSchema, updateMeetupSchema,
+  createMeetupSchema, meetupListQuerySchema, meetupNoticeDismissalSchema, meetupRsvpSchema, meetupTransitionSchema, updateMeetupSchema,
 } from "../../../../libs/contracts/src/meetup.js";
 import { platformAccount, SessionGuard } from "../auth/session.guard.js";
 import { validation } from "../validation.js";
@@ -60,5 +60,12 @@ export class MeetupsController {
     return this.meetups.change(platformAccount(request).id, id, meetupId, operationKey(request), {
       action: "rsvp", input: validation(meetupRsvpSchema, body),
     });
+  }
+
+  @Put(":meetupId/change-notice/dismiss")
+  @HttpCode(204)
+  dismissNotice(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
+    const { version } = validation(meetupNoticeDismissalSchema, body);
+    return this.meetups.dismissNotice(platformAccount(request).id, id, meetupId, version);
   }
 }
