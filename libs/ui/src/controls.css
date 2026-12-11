@@ -121,9 +121,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .toast:empty::before { content: none; }
 
 .segmented { display: inline-flex; justify-self: start; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; background: var(--muted); }
-.segmented > button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: 14px; border-radius: 9px; color: var(--muted-foreground); font: 600 .875rem/1.2 var(--font-sans); cursor: pointer; }
+.segmented > button { display: inline-flex; border: 1px solid transparent; align-items: center; justify-content: center; min-height: 44px; padding-inline: 14px; border-radius: 9px; color: var(--muted-foreground); font: 600 .875rem/1.2 var(--font-sans); cursor: pointer; }
 .segmented > button:not(:disabled):hover { color: var(--foreground); }
-.segmented > button[aria-pressed="true"] { background: var(--card); color: var(--foreground); box-shadow: var(--elevation-1); }
+.segmented > button[aria-pressed="true"] { background: var(--card); color: var(--foreground); box-shadow: var(--elevation-1); border-color: var(--border-strong); }
 .segmented > button:disabled { opacity: .5; cursor: not-allowed; }
 
 @media (max-width: 440px) {

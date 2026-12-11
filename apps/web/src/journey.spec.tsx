@@ -1403,6 +1403,7 @@ it("previews a theme in light and dark without saving or changing the display mo
 
 it("the preview follows the viewer's mode until a preview mode is chosen", async () => {
   mockAdmin();
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
   try {
     await visit("/c/sunday-table/admin/appearance");
     await interact(() => setDisplayMode("dark"));
@@ -1413,7 +1414,7 @@ it("the preview follows the viewer's mode until a preview mode is chosen", async
     await interact(() => setDisplayMode("dark"));
     expect(sample().dataset.mode).toBe("light");
   } finally {
-    setDisplayMode("light");
+    setDisplayMode("system");
     localStorage.clear();
   }
 });
@@ -1448,7 +1449,7 @@ it("lists the Admin sections as linked rows with the community as the eyebrow", 
   expect(container.querySelector("h1")?.textContent).toBe("Admin");
 });
 
-it("gives Admin pages a 44px back link with a decorative chevron", async () => {
+it("gives Admin pages a back link with a decorative chevron", async () => {
   mockAdmin();
   await visit("/c/sunday-table/admin/privacy-and-access");
   const back = container.querySelector("main a.back-link");
@@ -1470,9 +1471,10 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
       rows = [{ ...active, status: "suspended", accessVersion: 1 }];
       return Response.json(rows[0]);
     }
+    if (url === "/api/me/communities") return Response.json([]);
     throw new Error("Unexpected API path " + url);
   });
-  await visit("/c/sunday-table/admin/members-and-invitations");
+  const app = await visit("/c/sunday-table/admin/members-and-invitations");
   const access = element('section[aria-labelledby="member-access-heading"]', HTMLElement);
   const group = access.querySelector('div.segmented[aria-label="Member access views"]');
   expect(group?.querySelector('[aria-pressed="true"]')?.textContent).toBe("Active");
@@ -1485,7 +1487,14 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
   const inset = element(".confirm-inset", HTMLElement);
   expect(inset.querySelector("button.button--danger")?.textContent).toBe("Confirm suspension");
   expect(inset.querySelector("button.button--quiet")?.textContent).toBe("Cancel");
+  await interact(() => button("Cancel")?.click());
+  expect(container.querySelector(".confirm-inset")).toBeNull();
+  expect(document.activeElement).toBe(suspend);
+  await interact(() => suspend instanceof HTMLElement ? suspend.click() : undefined);
   expect(container.querySelector(".save-notice")).toBeNull();
   await interact(() => button("Confirm suspension")?.click());
   expect(container.querySelector(".toast")?.textContent).toContain("Neighbor’s access suspended.");
+  expect(document.activeElement).toBe(document.getElementById("member-access-heading"));
+  await interact(() => { void app.navigate({ to: "/communities" }); });
+  expect(container.querySelector(".toast")?.textContent).toBe("");
 });

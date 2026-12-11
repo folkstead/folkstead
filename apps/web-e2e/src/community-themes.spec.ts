@@ -135,6 +135,15 @@ test("owners preview each theme in Light and Dark without changing the page or t
   await expect(modes.getByRole("button", { name: "Light", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(preview).toHaveAttribute("data-mode", "light");
   await expect(save).toBeDisabled();
+  for (const viewer of ["Light", "Dark"]) {
+    await displayMode(page).selectOption({ label: viewer });
+    await expect.poll(async () => {
+      const edge = await modes.getByRole("button", { pressed: true }).evaluate((element) => getComputedStyle(element).borderTopColor);
+      const track = await modes.evaluate((element) => getComputedStyle(element).backgroundColor);
+      return contrast(edge, track);
+    }, { message: viewer + " pressed segment edge" }).toBeGreaterThanOrEqual(3);
+  }
+  await displayMode(page).selectOption({ label: "System" });
 
   const primaries: string[] = [];
   for (const theme of ["Grove", "Clay", "Ink"]) {

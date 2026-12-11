@@ -150,8 +150,8 @@ main { padding-top: 16px; }
 .debug-popover a:hover { background: var(--muted); }
 .meetup-toolbar { gap: var(--space-2); }
 .meetup-views { gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; background: var(--muted); }
-.meetup-views a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 13px; border-radius: 9px; color: var(--muted-foreground); font-size: .875rem; font-weight: 600; text-decoration: none; }
-.meetup-views a[aria-current="page"] { color: var(--foreground); background: var(--card); box-shadow: var(--elevation-1); }
+.meetup-views a { display: inline-flex; border: 1px solid transparent; align-items: center; min-height: 44px; padding-inline: 13px; border-radius: 9px; color: var(--muted-foreground); font-size: .875rem; font-weight: 600; text-decoration: none; }
+.meetup-views a[aria-current="page"] { color: var(--foreground); background: var(--card); box-shadow: var(--elevation-1); border-color: var(--border-strong); }
 .meetup-group { gap: var(--space-3); }
 .meetup-group > h2 { margin-bottom: 0; }
 .meetup-card { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }

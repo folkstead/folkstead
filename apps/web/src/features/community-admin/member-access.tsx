@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   memberAccessEntrySchema,
   memberAccessListSchema,
@@ -37,10 +37,14 @@ export function MemberAccess({ community, initial, setNotice }: {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const section = useRef<HTMLElement>(null);
   const current = refreshed && refreshed.sequence > initial.sequence ? refreshed : initial;
   const visible = current.members.filter((member) => member.status === filter);
 
   async function refresh() {
+    // Controls are disabled while pending; keep keyboard focus on a stable target.
+    heading.current?.focus();
     setPending(true);
     try {
       setRefreshed(await requestMemberAccess(community.id));
@@ -57,6 +61,7 @@ export function MemberAccess({ community, initial, setNotice }: {
 
   async function changeAccess(member: MemberAccessEntry) {
     const status = member.status === "active" ? "suspended" : "active";
+    heading.current?.focus();
     setPending(true);
     setError("");
     setNotice("");
@@ -84,9 +89,9 @@ export function MemberAccess({ community, initial, setNotice }: {
   }
 
   return (
-    <section className="panel form-stack" aria-labelledby="member-access-heading" aria-busy={pending}>
+    <section ref={section} className="panel form-stack" aria-labelledby="member-access-heading" aria-busy={pending}>
       <div className="stack-tight">
-        <h2 id="member-access-heading">Member Access</h2>
+        <h2 id="member-access-heading" ref={heading} tabIndex={-1}>Member Access</h2>
         <p className="hint">Suspension keeps the member’s profile, posts, and saved sharing choices. Restoring access resumes any sharing choices that are still saved and permitted.</p>
       </div>
       <Segmented label="Member access views" value={filter} options={accessViews} disabled={pending} onChange={(value) => { setFilter(value); setConfirmation(undefined); }} />
@@ -102,7 +107,7 @@ export function MemberAccess({ community, initial, setNotice }: {
             </div>
             <div className="member-row-actions">
               <Chip tone={member.status === "active" ? "success" : "danger"}>{member.status === "active" ? "Active" : "Suspended"}</Chip>
-              {member.role === "member" && <Button type="button" variant={member.status === "active" ? "danger" : "secondary"} disabled={pending || stale} onClick={() => { setConfirmation(member); setError(""); }}>
+              {member.role === "member" && <Button type="button" data-member-action={member.membershipId} variant={member.status === "active" ? "danger" : "secondary"} disabled={pending || stale} onClick={() => { setConfirmation(member); setError(""); }}>
                 {actionLabel(member)}
               </Button>}
             </div>
@@ -113,7 +118,7 @@ export function MemberAccess({ community, initial, setNotice }: {
               <Button type="button" variant={member.status === "active" ? "danger" : "primary"} disabled={pending || stale} onClick={() => void changeAccess(member)}>
                 {member.status === "active" ? "Confirm suspension" : "Confirm restoration"}
               </Button>
-              <Button type="button" variant="quiet" disabled={pending} onClick={() => setConfirmation(undefined)}>Cancel</Button>
+              <Button type="button" variant="quiet" disabled={pending} onClick={() => { setConfirmation(undefined); section.current?.querySelector<HTMLElement>(`[data-member-action="${CSS.escape(member.membershipId)}"]`)?.focus(); }}>Cancel</Button>
             </div>
           </div>}
         </li>)}

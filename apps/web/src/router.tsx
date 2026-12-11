@@ -45,6 +45,11 @@ function Shell() {
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
   }, [pathname, signedIn]);
+  const activeCommunity = /^\/c\/([^/]+)/.exec(pathname)?.[1];
+  useEffect(() => {
+    // A confirmation belongs to the community and session that produced it.
+    setNotice("");
+  }, [activeCommunity, signedIn, setNotice]);
   return (
     <NoticeContext.Provider value={setNotice}>
       <div className="shell">
