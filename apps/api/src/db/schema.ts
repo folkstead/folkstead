@@ -176,6 +176,92 @@ export const meetupMutation = sqliteTable("meetup_mutation", {
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
 
+export const chatFeedHead = sqliteTable("chat_feed_head", {
+  communityId: text("community_id").notNull().references(() => community.id, { onDelete: "cascade" }),
+  feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
+  messageHead: integer("message_head").notNull().default(0),
+  changeHead: integer("change_head").notNull().default(0),
+}, (table) => [primaryKey({ columns: [table.communityId, table.feed] })]);
+
+export const chatMessage = sqliteTable("chat_message", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
+  authorId: text("author_id").notNull(),
+  createOperationKey: text("create_operation_key").notNull(),
+  createFingerprint: text("create_fingerprint").notNull(),
+  sequence: integer("sequence").notNull(),
+  version: integer("version").notNull().default(1),
+  body: text("body"),
+  quoteMessageId: text("quote_message_id"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  removedAt: integer("removed_at", { mode: "timestamp_ms" }),
+}, (table) => [
+  unique("chat_message_community_feed_id").on(table.communityId, table.feed, table.id),
+  unique("chat_message_sequence").on(table.communityId, table.feed, table.sequence),
+  foreignKey({ columns: [table.communityId, table.authorId], foreignColumns: [membership.communityId, membership.id] }),
+  foreignKey({ columns: [table.communityId, table.feed, table.quoteMessageId], foreignColumns: [table.communityId, table.feed, table.id] }),
+  uniqueIndex("chat_message_create_operation").on(table.communityId, table.feed, table.authorId, table.createOperationKey),
+  index("chat_message_timeline").on(table.communityId, table.feed, table.sequence),
+  index("chat_message_quote").on(table.communityId, table.feed, table.quoteMessageId),
+]);
+
+export const chatChange = sqliteTable("chat_change", {
+  communityId: text("community_id").notNull(),
+  feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
+  cursor: integer("cursor").notNull(),
+  kind: text("kind", { enum: ["created", "edited", "removed", "quote-updated"] }).notNull(),
+  messageId: text("message_id").notNull(),
+  messageVersion: integer("message_version").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.feed, table.cursor] }),
+  foreignKey({ columns: [table.communityId, table.feed], foreignColumns: [chatFeedHead.communityId, chatFeedHead.feed] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
+  index("chat_change_message").on(table.communityId, table.feed, table.messageId),
+]);
+
+export const chatReadPosition = sqliteTable("chat_read_position", {
+  communityId: text("community_id").notNull(),
+  feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
+  memberId: text("member_id").notNull(),
+  sequence: integer("sequence").notNull().default(0),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.feed, table.memberId] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+]);
+
+export const chatMutation = sqliteTable("chat_mutation", {
+  communityId: text("community_id").notNull(),
+  feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
+  memberId: text("member_id").notNull(),
+  messageId: text("message_id").notNull(),
+  operationKey: text("operation_key").notNull(),
+  kind: text("kind", { enum: ["edit", "remove"] }).notNull(),
+  fingerprint: text("fingerprint").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.feed, table.memberId, table.operationKey] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+  foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
+]);
+
+export const chatModerationAction = sqliteTable("chat_moderation_action", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
+  messageId: text("message_id").notNull(),
+  actorId: text("actor_id").notNull(),
+  targetId: text("target_id").notNull(),
+  reason: text("reason").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.actorId], foreignColumns: [membership.communityId, membership.id] }),
+  foreignKey({ columns: [table.communityId, table.targetId], foreignColumns: [membership.communityId, membership.id] }),
+  foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
+  index("chat_moderation_message").on(table.communityId, table.feed, table.messageId),
+]);
+
 export const profileDateSettings = sqliteTable("profile_date_settings", {
   communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),
   enabled: integer("enabled", { mode: "boolean" }).notNull(),
