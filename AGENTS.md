@@ -24,7 +24,7 @@
 - Choose the smallest complete solution. Reuse patterns, avoid speculative abstractions, and test meaningful behavior. Never cut validation, security, accessibility, or data-loss prevention.
 - Keep credentials, local machine details, operator data, and private continuity notes out of tracked documentation.
 - Virtue Crew is a read-only reference, not a migration source or a repository to modify for this task.
-- Use [Virtue Crew](https://github.com/octadecimal/virtue-crew) as the product reference for what a community is, including its Meetups and Chat functionality, as well as UI and code patterns. Before planning or implementing either feature, inspect the corresponding reference flows and code. Adapt them to Folkstead's community isolation and independent profiles; the initial conversation slice does not replace this product direction. See [reference findings](docs/plans/reference-findings.md).
+- Use [Virtue Crew](https://github.com/octadecimal/virtue-crew) as the foundation for Folkstead's community experience, including navigation, responsive layouts, shared controls, Meetups, and Chat. Before planning or changing these areas or another member flow, inspect the corresponding flow and source. Record a commit-pinned link, the behavior to carry forward, any intentional differences and why, and how to verify the result in the relevant plan or PR. If no equivalent exists, record what you checked. Adapt patterns to Folkstead's own design, community isolation, and independent profiles. See [reference findings](docs/plans/reference-findings.md).
 
 ## Engineering principles
 
@@ -48,6 +48,7 @@
 ## Interaction and delivery
 
 - Follow the [UI style guide](docs/ui-style-guide.md) when writing or reviewing user-facing labels, headings, and copy.
+- In UI review, compare the implementation with the documented reference behavior and intentional differences. Include phone-width preview steps and expected results for responsive changes. Cover adopted behaviors that could regress in the existing test suite.
 - Use the repo-local [fs-work-complete skill](.agents/skills/fs-work-complete/SKILL.md) when the user explicitly invokes `$fs-work-complete` to finish a tested PR, reconcile plans, and prepare any continuation prompt.
 - Use the repo-local [folkstead-serve skill](.agents/skills/folkstead-serve/SKILL.md) for `/folkstead-serve` and requests to run an isolated live preview that follows GitHub `master`.
 - Use the repo-local [folkstead-stop skill](.agents/skills/folkstead-stop/SKILL.md) for `/folkstead-stop` and explicit requests to stop that preview.

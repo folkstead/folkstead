@@ -77,11 +77,10 @@ browser journeys. Include cross-community access attempts, meaningful failures,
 and concurrency checks where competing writes affect correctness. Avoid tests
 that only mirror implementation details.
 
-Inspect Virtue Crew's relevant Meetups and Chat flows and code before designing
-their Folkstead counterparts. Record the behaviors carried over and reasons for
-intentional differences. Adapt them to Folkstead's community isolation and
-independent profiles. Follow the [reference guidance](plans/reference-findings.md)
-and keep Virtue Crew read-only.
+Apply the [contributor rules for Virtue Crew](../AGENTS.md#planning-and-implementation)
+when designing, implementing, or reviewing the community experience. Use the
+[reference findings](plans/reference-findings.md) for recorded decisions and
+adapt patterns to Folkstead's community isolation and independent profiles.
 
 Add infrastructure for concrete needs. Keep migrations reviewed and data
 conventions consistent, but do not introduce speculative plugin systems, generic
