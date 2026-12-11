@@ -36,6 +36,7 @@ import { InvitationUnavailable, JoinPage } from "./routes/join";
 import { CommunityHomePage } from "./routes/community-home";
 import { MembersPage } from "./routes/members";
 import { NoticeContext, useNotice } from "./state";
+import { displayModes, isDisplayMode, setDisplayMode, useDisplayMode } from "./display-mode";
 
 function Shell() {
   const { notice, setNotice } = useNotice();
@@ -50,6 +51,7 @@ function Shell() {
         <header className="topbar">
           <Link to="/" className="brand">folkstead</Link>
           <div className="topbar-actions">
+            <DisplayModeControl />
             {signedIn ? <nav className="account-nav row" aria-label="Account">
               <Link to="/communities">Your Communities</Link>
               <DebugMenu />
@@ -61,6 +63,24 @@ function Shell() {
         <SaveNotice>{notice}</SaveNotice>
       </div>
     </NoticeContext.Provider>
+  );
+}
+
+function DisplayModeControl() {
+  const mode = useDisplayMode();
+  return (
+    <label className="display-mode">
+      <span className="sr-only">Display mode</span>
+      <svg className="display-mode-icon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <circle cx="12" cy="12" r="8" />
+        <path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" />
+      </svg>
+      <select value={mode} onChange={(event) => {
+        if (isDisplayMode(event.target.value)) setDisplayMode(event.target.value);
+      }}>
+        {Object.entries(displayModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </label>
   );
 }
 

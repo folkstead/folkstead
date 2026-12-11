@@ -15,12 +15,12 @@ slice per implementation thread and leave the next slice for its own handoff.
 | Document | Status | Read when |
 | --- | --- | --- |
 | [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
-| [Community Admin](plans/community-admin.md) | Slices 1–2 merged; Slice 3 superseded; Slice 7 implemented, pending review; Slices 4–6 and 8–9 proposed | Planning member access, field privacy, ownership transfer, or appearance |
+| [Community Admin](plans/community-admin.md) | Slices 1–2 and 7 merged; Slice 3 superseded; Slice 5 implemented, pending review; Slices 4, 6, and 8–9 proposed | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities and calendar download merged; change notices implemented, pending review | Reviewing Meetup change notices or starting the next Meetup follow-up |
 | [Community Chat](plans/community-chat.md) | Slices 1–2 merged; Slice 3 implemented, pending review; reporting deferred | Reviewing message search and pins, or planning history access and direct messages |
-| [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–2 merged; Slice 3 implemented, pending review | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
+| [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community Dashboard](plans/community-dashboard.md) | Slice 1 implemented, pending review; Slices 2–4 proposed | Reviewing Home and Meetup priorities or planning catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
