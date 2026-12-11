@@ -469,7 +469,7 @@ it("loads meetup views from the URL", async () => {
   const base = "/api/communities/" + first.id + "/meetups";
   const fetcher = mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
-    if (url === base + "?view=past") return Response.json({ items: [], nextCursor: null });
+    if (url === base + "?view=past") return Response.json({ items: [], nextCursor: null, nextConfirmed: null, needsReply: [] });
     return new Response(null, { status: 404 });
   });
   await visit("/c/sunday-table/meetups?view=past");

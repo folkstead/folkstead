@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, count, desc, eq, gt, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { meetupTimeOptions } from "../../../../libs/contracts/src/meetup.js";
 import type {
   CreateMeetup, MeetupDetail, MeetupListQuery, MeetupRsvp, MeetupSummary, MeetupTransition, UpdateMeetup,
@@ -98,7 +99,7 @@ export class MeetupsService {
 
   list(accountId: string, communityId: string, { view, cursor }: MeetupListQuery) {
     return this.db.transaction((tx) => {
-      this.memberships.require(accountId, communityId);
+      const { membership: actor } = this.memberships.require(accountId, communityId);
       const now = Date.now();
       const endAt = sql`${meetup.startAt} + ${meetup.durationMinutes} * ${minute}`;
       const past = view === "past";
@@ -113,18 +114,34 @@ export class MeetupsService {
         ? or(compare(meetup.startAt, position.startAt), and(eq(meetup.startAt, position.startAt), compare(meetup.id, cursor)))
         : undefined;
       const order = past ? desc : asc;
-      const rows = tx.select({
+      const selectRows = (condition: SQL | undefined, limit: number, ordering = asc) => tx.select({
         row: meetup,
         organizerDisplayName: sql<string | null>`case when ${activeCommunityMember()} then ${membership.displayName} end`,
+        ownAnswer: meetupRsvp.answer,
       }).from(meetup)
         .leftJoin(membership, and(eq(meetup.organizerId, membership.id), eq(meetup.communityId, membership.communityId)))
         .leftJoin(user, eq(membership.accountId, user.id))
-        .where(and(scoped, fromCursor))
-        .orderBy(order(meetup.startAt), order(meetup.id)).limit(pageSize + 1).all();
+        .leftJoin(meetupRsvp, and(
+          eq(meetupRsvp.communityId, meetup.communityId), eq(meetupRsvp.meetupId, meetup.id),
+          eq(meetupRsvp.memberId, actor.id), eq(meetupRsvp.proposalRevision, meetup.proposalRevision),
+        ))
+        .where(condition)
+        .orderBy(ordering(meetup.startAt), ordering(meetup.id)).limit(limit).all();
+      const project = ({ row, organizerDisplayName, ownAnswer }: ReturnType<typeof selectRows>[number]) => ({
+        ...summary(row, organizerDisplayName), ownAnswer,
+      });
+      const future = and(eq(meetup.communityId, communityId), gt(meetup.startAt, new Date(now)));
+      const nextConfirmed = past ? undefined : selectRows(and(future, eq(meetup.status, "confirmed")), 1)[0];
+      const needsReply = past ? [] : selectRows(and(
+        future, eq(meetup.status, "proposed"), ne(meetup.organizerId, actor.id), isNull(meetupRsvp.answer),
+      ), 3);
+      const rows = selectRows(and(scoped, fromCursor), pageSize + 1, order);
       const page = rows.slice(0, pageSize);
       return {
-        items: page.map(({ row, organizerDisplayName }) => summary(row, organizerDisplayName)),
+        items: page.map(project),
         nextCursor: rows.length > pageSize ? page.at(-1)?.row.id ?? null : null,
+        nextConfirmed: nextConfirmed ? project(nextConfirmed) : null,
+        needsReply: needsReply.map(project),
       };
     });
   }

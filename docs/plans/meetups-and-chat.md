@@ -1,6 +1,6 @@
 # Meetups and Chat
 
-Status: R1 Slice 1 merged in PR #3 at `0593a30`. Later Meetup work remains proposed.
+Status: R1 Slice 1 merged in PR #3 at `0593a30`. See the [Meetup follow-up plan](meetup-follow-ups.md) for subsequent slices.
 
 [Index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [Reference findings](reference-findings.md) · [Product scope](product-scope.md) ·
