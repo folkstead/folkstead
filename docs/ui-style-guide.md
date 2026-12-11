@@ -10,6 +10,9 @@
   weight. Use shared controls and theme tokens. A border or tinted surface
   should mark a group that benefits from being read together. Pair status
   color with text, and give icon-only actions an accessible name.
+- When the same visible link label leads to different destinations, include
+  the destination in each accessible name. Start with the visible label so
+  members can still use it to identify and activate the link.
 - Put values people need to compare next to each other in the reading order.
   In a reschedule notice, pair each start time with its time zone and duration
   under **Previously** and **Now**. A cancellation can fit in a compact row

@@ -9,6 +9,7 @@ import { createCommunity, invite, join, signIn, signUp } from "./fixtures.js";
 const dashboardPath = "/communities/dashboard";
 const dashboardApi = "**/api/me/communities/dashboard";
 const announcementDashboardApi = dashboardApi + "/announcements";
+const chatDashboardApi = dashboardApi + "/chat";
 const schedule = { localStart: "2040-01-15T10:00", planningZone: "UTC", utcOffsetMinutes: 0,
   durationMinutes: 60, mode: "in-person", location: "Private garden gate" };
 
@@ -25,11 +26,11 @@ async function propose(page: Page, communityName: string, title: string) {
   return { id, path: `${communityPath}/meetups/${id}`, communityPath, slug: community.slug, headers };
 }
 
-async function holdNextMeetupResponse(page: Page) {
+async function holdNextDashboardResponse(page: Page, path = dashboardApi) {
   const release = Promise.withResolvers<void>();
   const captured = Promise.withResolvers<void>();
   const completed = Promise.withResolvers<void>();
-  await page.route(dashboardApi, async (route) => {
+  await page.route(path, async (route) => {
     try {
       const saved = await route.fetch();
       expect(saved.ok()).toBe(true);
@@ -90,7 +91,7 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await expect(link).toHaveCount(0);
   expect(await page.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth)).toBe(true);
 
-  const interrupted = await holdNextMeetupResponse(page);
+  const interrupted = await holdNextDashboardResponse(page);
   await page.route(announcementDashboardApi, async (route) => {
     await interrupted.captured;
     await route.fulfill({ status: 401 });
@@ -112,7 +113,7 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await refresh.click();
   await expect(updatedLink).toBeVisible();
 
-  const oldSession = await holdNextMeetupResponse(page);
+  const oldSession = await holdNextDashboardResponse(page);
   const outsider = "dashboard-outsider-browser@example.test";
   try {
     await refresh.click();
@@ -135,7 +136,7 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await expect(page).toHaveURL(/\/communities$/);
 });
 
-test("retries unread announcements independently, opens the unread feed, and removes links after suspension", async ({ page, browser }) => {
+test("retries unread feeds independently, resumes each feed, and removes links after suspension", async ({ page, browser }) => {
   const memberContext = await browser.newContext();
   try {
     const member = await memberContext.newPage();
@@ -148,25 +149,43 @@ test("retries unread announcements independently, opens the unread feed, and rem
     await signUp(member, memberEmail, new URL(invitation).pathname);
     await join(member, communityName, "Focus member");
     const { communityPath, slug, headers } = await propose(page, communityName, title);
-    const feedPath = communityPath + "/chat/announcements";
-    async function announce(body: string) {
+    const announcementFeedPath = communityPath + "/chat/announcements";
+    const chatFeedPath = communityPath + "/chat/community";
+    async function post(feedPath: string, body: string) {
       const posted = await page.request.post(feedPath + "/messages", { headers: headers(), data: { body } });
       expect(posted.status()).toBe(201);
       return chatMessageSchema.parse(await posted.json());
     }
-    const announcement = await announce("The focus community has an update.");
+    const announcement = await post(announcementFeedPath, "The focus community has an update.");
+    const chatMessage = await post(chatFeedPath, "The focus community chat has an update.");
     const unavailable = (route: Route) => route.fulfill({ status: 503 });
     await member.route(announcementDashboardApi, unavailable);
+    await member.route(chatDashboardApi, unavailable);
     await member.goto(dashboardPath);
     const link = member.getByRole("region", { name: "Needs Your Reply" }).getByRole("link", { name: title });
     await expect(link).toBeVisible();
     const announcements = member.getByRole("region", { name: "Unread Announcements" });
     await expect(announcements.getByRole("alert")).toBeVisible();
+    const chats = member.getByRole("region", { name: "Unread Community Chat" });
+    await expect(chats.getByRole("alert")).toBeVisible();
     await member.unroute(announcementDashboardApi, unavailable);
-    const announcementLink = announcements.getByRole("link", { name: communityName, exact: true });
+    await member.unroute(chatDashboardApi, unavailable);
+    const announcementLink = announcements.getByRole("link", { name: `${communityName}, Announcements`, exact: true });
+    const chatLink = chats.getByRole("link", { name: `${communityName}, Community Chat`, exact: true });
     await member.route(dashboardApi, unavailable);
-    await announcements.getByRole("button", { name: "Try again", exact: true }).click();
-    await expect(announcementLink).toHaveAttribute("href", `/c/${slug}/chat/announcements`);
+    const pendingChat = await holdNextDashboardResponse(member, chatDashboardApi);
+    const retryChat = chats.getByRole("button", { name: "Try again", exact: true });
+    try {
+      await retryChat.click();
+      await pendingChat.captured;
+      await announcements.getByRole("button", { name: "Try again", exact: true }).click();
+      await expect(announcementLink).toHaveAttribute("href", `/c/${slug}/chat/announcements`);
+      await expect(retryChat).toBeDisabled();
+    } finally {
+      pendingChat.release();
+    }
+    await pendingChat.completed;
+    await expect(chatLink).toHaveAttribute("href", `/c/${slug}/chat`);
     await expect(link).toBeVisible();
     await member.unroute(dashboardApi, unavailable);
 
@@ -174,13 +193,25 @@ test("retries unread announcements independently, opens the unread feed, and rem
     await expect(member).toHaveURL(new RegExp(`/c/${slug}/chat/announcements$`));
     await expect(member.getByText("New messages", { exact: true })).toBeVisible();
     await expect(member.getByText("The focus community has an update.", { exact: true })).toBeVisible();
-    await expect.poll(async () => chatReadPositionSchema.parse(await (await member.request.get(feedPath + "/read")).json()).sequence)
+    await expect.poll(async () => chatReadPositionSchema.parse(await (await member.request.get(announcementFeedPath + "/read")).json()).sequence)
       .toBe(announcement.sequence);
     await member.goBack();
     await expect(announcements.getByText("You’re caught up.", { exact: true })).toBeVisible();
-    await announce("Another unread update.");
+    await expect(chatLink).toBeVisible();
+    await chatLink.press("Enter");
+    await expect(member).toHaveURL(new RegExp(`/c/${slug}/chat$`));
+    await expect(member.getByText("New messages", { exact: true })).toBeVisible();
+    await expect(member.getByText("The focus community chat has an update.", { exact: true })).toBeVisible();
+    await expect.poll(async () => chatReadPositionSchema.parse(await (await member.request.get(chatFeedPath + "/read")).json()).sequence)
+      .toBe(chatMessage.sequence);
+    await member.goBack();
+    await expect(chats.getByText("You’re caught up.", { exact: true })).toBeVisible();
+    await expect(announcements.getByText("You’re caught up.", { exact: true })).toBeVisible();
+    await post(announcementFeedPath, "Another unread update.");
+    await post(chatFeedPath, "Another unread chat update.");
     await member.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(announcementLink).toBeVisible();
+    await expect(chatLink).toBeVisible();
 
     const response = await page.request.get(`${communityPath}/members/access`);
     const roster = memberAccessListSchema.parse(await response.json());
@@ -198,6 +229,7 @@ test("retries unread announcements independently, opens the unread feed, and rem
     await expect(member.getByRole("heading", { name: "No communities yet", exact: true })).toBeVisible();
     await expect(link).toHaveCount(0);
     await expect(announcementLink).toHaveCount(0);
+    await expect(chatLink).toHaveCount(0);
   } finally {
     await memberContext.close();
   }
