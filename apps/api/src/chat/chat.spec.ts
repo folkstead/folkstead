@@ -1,0 +1,352 @@
+import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatReadPositionSchema } from "../../../../libs/contracts/src/chat.js";
+import { communitySchema } from "../../../../libs/contracts/src/community.js";
+import { chatChange, chatFeedHead, chatModerationAction, chatReadPosition, membership, session, user } from "../db/schema.js";
+import { openTestApp } from "../testing/test-app.js";
+import type { TestApp } from "../testing/test-app.js";
+
+let app: TestApp;
+let owner: string;
+let member: string;
+let outsider: string;
+let communityId: string;
+let memberId: string;
+let secondCommunityId: string;
+
+beforeAll(async () => {
+  app = await openTestApp();
+  for (const email of ["chat-owner@example.test", "chat-member@example.test", "chat-outsider@example.test"]) await app.register(email);
+  [owner, member, outsider] = await Promise.all([
+    app.signIn("chat-owner@example.test"), app.signIn("chat-member@example.test"), app.signIn("chat-outsider@example.test"),
+  ]);
+  const response = await app.request("/api/communities", {
+    cookie: owner,
+    headers: { "idempotency-key": randomUUID() },
+    json: {
+      name: "Chat community",
+      purpose: "Talk together",
+      guidelines: "Be kind.",
+      theme: "grove",
+      displayName: "Owner",
+    },
+  });
+  communityId = communitySchema.parse(await response.json()).id;
+  const memberAccount = app.db.select().from(user).where(eq(user.email, "chat-member@example.test")).get();
+  if (!memberAccount) throw new Error("Missing member fixture");
+  memberId = randomUUID();
+  app.db.insert(membership).values({
+    id: memberId, communityId, accountId: memberAccount.id, displayName: "Member", role: "member", createdAt: new Date(),
+  }).run();
+  const second = await app.request("/api/communities", {
+    cookie: outsider,
+    headers: { "idempotency-key": randomUUID() },
+    json: { name: "Other chat", purpose: "Other", guidelines: "Be kind.", theme: "clay", displayName: "Other owner" },
+  });
+  secondCommunityId = communitySchema.parse(await second.json()).id;
+});
+
+const base = (feed = "community", id = communityId) => `/api/communities/${id}/chat/${feed}`;
+
+async function send(body: string, cookie = owner, feed = "community", quoteMessageId?: string, operationKey = randomUUID()) {
+  const response = await app.request(base(feed) + "/messages", {
+    cookie, headers: { "idempotency-key": operationKey }, json: { body, ...(quoteMessageId ? { quoteMessageId } : {}) },
+  });
+  return { response, operationKey };
+}
+
+async function message(response: Response) {
+  expect(response.status).toBe(201);
+  return chatMessageSchema.parse(await response.json());
+}
+
+afterAll(async () => app?.close());
+
+it("serves the bounded community chat snapshot to an active member", async () => {
+  const response = await app.request(`/api/communities/${communityId}/chat/community/messages`, { cookie: owner });
+  expect(response.status).toBe(200);
+  const snapshot = chatPageSchema.parse(await response.json());
+  expect(snapshot).toMatchObject({
+    items: [],
+    hasOlder: false,
+    hasNewer: false,
+    changeCursor: 0,
+    feedHead: 0,
+    readSequence: 0,
+    firstUnreadSequence: null,
+    unreadCount: 0,
+  });
+  expect(snapshot.viewerMembershipId).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+it("enforces feed and community permissions and safely replays sends after a lost response", async () => {
+  const operationKey = randomUUID();
+  const created = await message((await send("Hello chat", member, "community", undefined, operationKey)).response);
+  const replay = await message((await send("Hello chat", member, "community", undefined, operationKey)).response);
+  expect(replay.id).toBe(created.id);
+  expect((await send("Changed retry", member, "community", undefined, operationKey)).response.status).toBe(409);
+  expect((await send("Member announcement", member, "announcements")).response.status).toBe(404);
+  expect((await send("Owner announcement", owner, "announcements")).response.status).toBe(201);
+  expect((await app.request(base() + "/messages", { cookie: outsider })).status).toBe(404);
+  expect((await app.request(base("community", secondCommunityId) + `/messages`, {
+    cookie: outsider, headers: { "idempotency-key": randomUUID() }, json: { body: "Foreign quote", quoteMessageId: created.id },
+  })).status).toBe(404);
+});
+
+it("uses versioned edits and removals while keeping quotes bounded and current", async () => {
+  const source = await message((await send("A".repeat(400), member)).response);
+  const reply = await message((await send("Quoted reply", owner, "community", source.id)).response);
+  expect(reply.quote?.body).toHaveLength(280);
+  const editKey = randomUUID();
+  const editBody = { body: "Edited source", expectedVersion: 1, operationKey: editKey };
+  const editedResponse = await app.request(base() + `/messages/${source.id}`, { cookie: member, method: "PATCH", json: editBody });
+  expect(editedResponse.status).toBe(200);
+  expect(chatMessageSchema.parse(await editedResponse.json())).toMatchObject({ id: source.id, body: "Edited source", version: 2, edited: true });
+  const editReplay = await app.request(base() + `/messages/${source.id}`, { cookie: member, method: "PATCH", json: editBody });
+  expect(chatMessageSchema.parse(await editReplay.json())).toMatchObject({ id: source.id, version: 2 });
+  expect((await app.request(base() + `/messages/${source.id}`, {
+    cookie: member, method: "PATCH", json: { body: "Stale", expectedVersion: 1, operationKey: randomUUID() },
+  })).status).toBe(409);
+  const around = chatPageSchema.parse(await (await app.request(base() + `/messages?around=${reply.id}`, { cookie: owner })).json());
+  expect(around.items.find(({ id }) => id === reply.id)?.quote).toMatchObject({ body: "Edited source", version: 2, edited: true });
+  expect((await app.request(base() + `/messages/${source.id}`, {
+    cookie: owner, method: "DELETE", json: { expectedVersion: 2, operationKey: randomUUID() },
+  })).status).toBe(400);
+  const removeKey = randomUUID();
+  const removedResponse = await app.request(base() + `/messages/${source.id}`, {
+    cookie: owner, method: "DELETE", json: { expectedVersion: 2, operationKey: removeKey, reason: "Community guideline" },
+  });
+  expect(removedResponse.status).toBe(200);
+  expect(chatMessageSchema.parse(await removedResponse.json())).toMatchObject({ body: null, version: 3, removed: true });
+  const replayRemoval = await app.request(base() + `/messages/${source.id}`, {
+    cookie: owner, method: "DELETE", json: { expectedVersion: 2, operationKey: removeKey, reason: "Community guideline" },
+  });
+  expect(replayRemoval.status).toBe(200);
+  expect(app.db.select().from(chatModerationAction).where(eq(chatModerationAction.messageId, source.id)).all()).toHaveLength(1);
+  const after = chatPageSchema.parse(await (await app.request(base() + `/messages?around=${reply.id}`, { cookie: owner })).json());
+  expect(after.items.find(({ id }) => id === reply.id)?.quote).toMatchObject({ body: null, version: 3, unavailable: true });
+  const removedReply = await app.request(base() + `/messages/${reply.id}`, {
+    cookie: owner, method: "DELETE", json: { expectedVersion: 1, operationKey: randomUUID() },
+  });
+  expect(removedReply.status).toBe(200);
+  expect(chatMessageSchema.parse(await removedReply.json())).toMatchObject({ id: reply.id, body: null, removed: true, quote: null });
+});
+
+it("pages stable history around a direct target with both older and newer boundaries", async () => {
+  const seeded = [];
+  for (let index = 0; index < 12; index++) seeded.push(await message((await send(`Page ${index}`)).response));
+  const older = chatPageSchema.parse(await (await app.request(base() + `/messages?beforeSequence=${seeded[8]?.sequence}&limit=3`, { cookie: owner })).json());
+  expect(older.items).toHaveLength(3);
+  expect(older.items.map(({ sequence }) => sequence)).toEqual([...older.items.map(({ sequence }) => sequence)].sort((a, b) => a - b));
+  expect(older.hasNewer).toBe(true);
+  const target = seeded[5];
+  if (!target) throw new Error("Missing page target");
+  const around = chatPageSchema.parse(await (await app.request(base() + `/messages?around=${target.id}&limit=5`, { cookie: owner })).json());
+  expect(around.items.some(({ id }) => id === target.id)).toBe(true);
+  expect(around.hasOlder).toBe(true);
+  expect(around.hasNewer).toBe(true);
+  expect((await app.request(base() + `/messages?around=${randomUUID()}`, { cookie: owner })).status).toBe(404);
+});
+
+it("catches up through a captured high-water mark and detects pruned or invalid cursors", async () => {
+  const first = await message((await send("Catch one")).response);
+  const second = await message((await send("Catch two")).response);
+  const page = chatChangesSchema.parse(await (await app.request(base() + "/changes?after=0&limit=1", { cookie: owner })).json());
+  expect(page.changes).toHaveLength(1);
+  const later = await message((await send("After capture")).response);
+  const rest = chatChangesSchema.parse(await (await app.request(
+    base() + `/changes?after=${page.nextCursor}&through=${page.capturedCursor}&limit=100`, { cookie: owner },
+  )).json());
+  expect(rest.changes.some(({ message: item }) => item.id === later.id)).toBe(false);
+  expect(rest.hasMore).toBe(false);
+  expect((await app.request(base() + `/changes?after=${page.capturedCursor + 100}`, { cookie: owner })).status).toBe(400);
+  const changes = app.db.select().from(chatChange).where(and(
+    eq(chatChange.communityId, communityId), eq(chatChange.feed, "community"),
+  )).all();
+  const earliest = changes.reduce((value, row) => Math.min(value, row.cursor), Number.POSITIVE_INFINITY);
+  app.db.delete(chatChange).where(and(
+    eq(chatChange.communityId, communityId), eq(chatChange.feed, "community"), eq(chatChange.cursor, earliest),
+  )).run();
+  const stale = chatChangesSchema.parse(await (await app.request(base() + "/changes?after=0", { cookie: owner })).json());
+  expect(stale.resetRequired).toBe(true);
+  expect(stale.changes).toEqual([]);
+  expect([first.id, second.id]).not.toContain(later.id);
+});
+
+it("advances private reads monotonically and atomically anchors the first unread snapshot", async () => {
+  const before = chatPageSchema.parse(await (await app.request(base() + "/messages", { cookie: member })).json());
+  expect((await app.request(base() + "/read", { cookie: member, method: "PUT", json: { sequence: before.feedHead } })).status).toBe(200);
+  const own = await message((await send("Member own", member)).response);
+  const fromOwner = await message((await send("Unread for member", owner)).response);
+  const snapshot = chatPageSchema.parse(await (await app.request(base() + "/messages", { cookie: member })).json());
+  expect(snapshot.firstUnreadSequence).toBe(fromOwner.sequence);
+  expect(snapshot.unreadCount).toBeGreaterThanOrEqual(1);
+  expect(snapshot.items.some(({ id }) => id === fromOwner.id)).toBe(true);
+  const advanced = await app.request(base() + "/read", { cookie: member, method: "PUT", json: { sequence: fromOwner.sequence } });
+  expect(chatReadPositionSchema.parse(await advanced.json()).sequence).toBe(fromOwner.sequence);
+  const regressed = await app.request(base() + "/read", { cookie: member, method: "PUT", json: { sequence: own.sequence } });
+  expect(chatReadPositionSchema.parse(await regressed.json()).sequence).toBe(fromOwner.sequence);
+  expect((await app.request(base() + "/read", { cookie: member, method: "PUT", json: { sequence: fromOwner.sequence + 10_000 } })).status).toBe(400);
+});
+
+it("initializes an invited member at both feed tails while keeping retained history browseable", async () => {
+  const email = "chat-newcomer@example.test";
+  await app.register(email);
+  const newcomer = await app.signIn(email);
+  const communityTail = chatPageSchema.parse(await (await app.request(base() + "/messages", { cookie: owner })).json()).feedHead;
+  const announcementTail = chatPageSchema.parse(await (await app.request(base("announcements") + "/messages", { cookie: owner })).json()).feedHead;
+  const issued = await app.request(`/api/communities/${communityId}/invitations`, { cookie: owner, json: { email } });
+  expect(issued.status).toBe(201);
+  const invitationMail = app.inbox.messages.findLast((item) => item.to === email);
+  if (!invitationMail) throw new Error("Missing newcomer invitation mail");
+  const token = new URL(invitationMail.text.trim()).pathname.split("/").at(-1);
+  if (!token) throw new Error("Missing invitation token");
+  const accepted = await app.request(`/api/invitations/${token}/accept`, {
+    cookie: newcomer, json: { displayName: "Newcomer", guidelinesAccepted: true, guidelines: "Be kind." },
+  });
+  expect(accepted.status).toBe(201);
+  const account = app.db.select().from(user).where(eq(user.email, email)).get();
+  if (!account) throw new Error("Missing newcomer account");
+  const joined = app.db.select().from(membership).where(and(
+    eq(membership.communityId, communityId), eq(membership.accountId, account.id),
+  )).get();
+  if (!joined) throw new Error("Missing newcomer membership");
+  const positions = app.db.select().from(chatReadPosition).where(and(
+    eq(chatReadPosition.communityId, communityId), eq(chatReadPosition.memberId, joined.id),
+  )).all();
+  expect(positions).toEqual(expect.arrayContaining([
+    expect.objectContaining({ feed: "community", sequence: communityTail }),
+    expect.objectContaining({ feed: "announcements", sequence: announcementTail }),
+  ]));
+  const history = chatPageSchema.parse(await (await app.request(base() + `/messages?beforeSequence=${communityTail + 1}&limit=5`, { cookie: newcomer })).json());
+  expect(history.items.length).toBeGreaterThan(0);
+  expect(history.readSequence).toBe(communityTail);
+});
+
+it("does not let an open demo SSE stream block ordinary requests or reset chat data", async () => {
+  const demo = await openTestApp({ demo: true });
+  try {
+    await demo.register("stream-owner@example.test");
+    const cookie = await demo.signIn("stream-owner@example.test");
+    const created = await demo.request("/api/communities", {
+      cookie, headers: { "idempotency-key": randomUUID() },
+      json: { name: "Stream demo", purpose: "Stream", guidelines: "Kind", theme: "ink", displayName: "Streamer" },
+    });
+    const id = communitySchema.parse(await created.json()).id;
+    expect((await demo.request(`/api/communities/${id}/chat/community/messages`, {
+      cookie, headers: { "idempotency-key": randomUUID() }, json: { body: "Reset me" },
+    })).status).toBe(201);
+    const eventsPath = `/api/communities/${id}/chat/commun%69ty/events/`;
+    const head = await Promise.race([
+      demo.request(`/api/communities/${id}/chat/community/events`, { cookie, method: "HEAD" }),
+      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("HEAD opened an SSE stream")), 1_000)),
+    ]);
+    expect(head.status).toBe(204);
+    const afterHead = await Promise.race([
+      demo.request("/api/health"),
+      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("HEAD blocked demo admission")), 1_000)),
+    ]);
+    expect(afterHead.status).toBe(200);
+    const stream = await demo.request(eventsPath, { cookie });
+    expect(stream.status).toBe(200);
+    const health = await Promise.race([
+      demo.request("/api/health"),
+      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("SSE blocked demo admission")), 1_000)),
+    ]);
+    expect(health.status).toBe(200);
+    const reset = await Promise.race([
+      demo.request("/api/dev/demo/reset", { method: "POST", json: {} }),
+      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("SSE blocked demo reset")), 1_000)),
+    ]);
+    expect(reset.status).toBe(200);
+    await stream.body?.cancel();
+  } finally {
+    await demo.close();
+  }
+});
+
+it("revalidates session expiry and membership revocation on an idle heartbeat", async () => {
+  const heartbeatApp = await openTestApp();
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    const ownerEmail = "heartbeat-owner@example.test";
+    const expiredEmail = "heartbeat-expired@example.test";
+    const revokedEmail = "heartbeat-revoked@example.test";
+    for (const email of [ownerEmail, expiredEmail, revokedEmail]) await heartbeatApp.register(email);
+    const [heartbeatOwner, expiredCookie, revokedCookie] = await Promise.all([
+      heartbeatApp.signIn(ownerEmail), heartbeatApp.signIn(expiredEmail), heartbeatApp.signIn(revokedEmail),
+    ]);
+    const created = await heartbeatApp.request("/api/communities", {
+      cookie: heartbeatOwner, headers: { "idempotency-key": randomUUID() },
+      json: { name: "Heartbeat chat", purpose: "Reconnect safely", guidelines: "Be kind.", theme: "grove", displayName: "Owner" },
+    });
+    const heartbeatCommunityId = communitySchema.parse(await created.json()).id;
+    const accounts = heartbeatApp.db.select().from(user).all();
+    const expiredAccount = accounts.find(({ email }) => email === expiredEmail);
+    const revokedAccount = accounts.find(({ email }) => email === revokedEmail);
+    if (!expiredAccount || !revokedAccount) throw new Error("Missing heartbeat account fixture");
+    const expiredMembershipId = randomUUID();
+    const revokedMembershipId = randomUUID();
+    heartbeatApp.db.insert(membership).values([
+      { id: expiredMembershipId, communityId: heartbeatCommunityId, accountId: expiredAccount.id, displayName: "Expires", role: "member", createdAt: new Date() },
+      { id: revokedMembershipId, communityId: heartbeatCommunityId, accountId: revokedAccount.id, displayName: "Revoked", role: "member", createdAt: new Date() },
+    ]).run();
+    const messagesPath = `/api/communities/${heartbeatCommunityId}/chat/community/messages`;
+    expect((await heartbeatApp.request(messagesPath, {
+      cookie: heartbeatOwner, headers: { "idempotency-key": randomUUID() }, json: { body: "Initial head" },
+    })).status).toBe(201);
+    const eventsPath = `/api/communities/${heartbeatCommunityId}/chat/community/events`;
+    const [expiredStream, revokedStream] = await Promise.all([
+      heartbeatApp.request(eventsPath, { cookie: expiredCookie }), heartbeatApp.request(eventsPath, { cookie: revokedCookie }),
+    ]);
+    const expiredReader = expiredStream.body?.getReader();
+    const revokedReader = revokedStream.body?.getReader();
+    if (!expiredReader || !revokedReader) throw new Error("Expected heartbeat SSE bodies");
+    expect(new TextDecoder().decode((await expiredReader.read()).value)).toContain("event: wakeup");
+    expect(new TextDecoder().decode((await revokedReader.read()).value)).toContain("event: wakeup");
+
+    const head = heartbeatApp.db.select().from(chatFeedHead).where(and(
+      eq(chatFeedHead.communityId, heartbeatCommunityId), eq(chatFeedHead.feed, "community"),
+    )).get();
+    if (!head) throw new Error("Missing heartbeat feed head");
+    heartbeatApp.db.update(chatFeedHead).set({ changeHead: head.changeHead + 1 }).where(and(
+      eq(chatFeedHead.communityId, heartbeatCommunityId), eq(chatFeedHead.feed, "community"),
+    )).run();
+    const durableExpired = expiredReader.read();
+    const durableRevoked = revokedReader.read();
+    await vi.advanceTimersByTimeAsync(15_000);
+    const durableChunks = await Promise.all([durableExpired, durableRevoked]);
+    expect(new TextDecoder().decode(durableChunks[0].value)).toContain(`"head":${head.changeHead + 1}`);
+
+    heartbeatApp.db.update(session).set({ expiresAt: new Date(0) }).where(eq(session.userId, expiredAccount.id)).run();
+    heartbeatApp.db.update(membership).set({ status: "revoked" }).where(eq(membership.id, revokedMembershipId)).run();
+    const expiredClosed = expiredReader.read();
+    const revokedClosed = revokedReader.read();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect((await expiredClosed).done).toBe(true);
+    expect((await revokedClosed).done).toBe(true);
+  } finally {
+    try {
+      await heartbeatApp.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+});
+
+it("revalidates the original session before delivering an SSE wakeup", async () => {
+  const stream = await app.request(base() + "/events", { cookie: member });
+  expect(stream.status).toBe(200);
+  const reader = stream.body?.getReader();
+  if (!reader) throw new Error("Expected SSE response body");
+  const initial = await reader.read();
+  expect(new TextDecoder().decode(initial.value)).toContain("event: wakeup");
+  expect((await app.request("/api/auth/sign-out", { cookie: member, method: "POST", json: {} })).status).toBe(200);
+  expect((await send("Wake after logout", owner)).response.status).toBe(201);
+  const closed = await Promise.race([
+    reader.read(),
+    new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("SSE stayed open after logout")), 2_000)),
+  ]);
+  expect(closed.done).toBe(true);
+});

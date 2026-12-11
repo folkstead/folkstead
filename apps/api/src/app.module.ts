@@ -30,6 +30,7 @@ import { MembersController } from "./members/members.controller.js";
 import { MembersService } from "./members/members.service.js";
 import { MAIL } from "./mail/mail.service.js";
 import type { LocalInbox, MailService } from "./mail/mail.service.js";
+import { ChatModule } from "./chat/chat.module.js";
 
 @Controller("api")
 class PlatformController {
@@ -56,7 +57,7 @@ class AppModule {
   ): DynamicModule {
     return {
       module: AppModule,
-      imports: [MeetupsModule.register(database.db, auth)],
+      imports: [MeetupsModule.register(database.db, auth), ChatModule.register(database.db, auth)],
       controllers: [PlatformController, CommunitiesController, InvitationsController, ConversationsController, ProfileDatesController, MembersController],
       providers: [
         { provide: APP_CONFIG, useValue: config },

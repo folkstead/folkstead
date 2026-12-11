@@ -8,7 +8,7 @@ import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { community, invitation, membership, user } from "../db/schema.js";
+import { chatFeedHead, chatReadPosition, community, invitation, membership, user } from "../db/schema.js";
 import { MAIL } from "../mail/mail.service.js";
 import type { MailService } from "../mail/mail.service.js";
 
@@ -162,14 +162,23 @@ export class InvitationsService {
       if (existing) throw new ConflictException({ code: "ALREADY_MEMBER" });
       if (link.guidelines !== guidelines) throw new ConflictException({ code: "INVITATION_GUIDELINES_CHANGED" });
       const now = new Date();
+      const membershipId = randomUUID();
       tx.insert(membership).values({
-        id: randomUUID(),
+        id: membershipId,
         communityId: link.communityId,
         accountId,
         displayName,
         role: "member",
         createdAt: now,
       }).run();
+      for (const feed of ["community", "announcements"] as const) {
+        const sequence = tx.select({ sequence: chatFeedHead.messageHead }).from(chatFeedHead).where(and(
+          eq(chatFeedHead.communityId, link.communityId), eq(chatFeedHead.feed, feed),
+        )).get()?.sequence ?? 0;
+        tx.insert(chatReadPosition).values({
+          communityId: link.communityId, feed, memberId: membershipId, sequence, updatedAt: now,
+        }).run();
+      }
       tx.update(invitation).set({ acceptedAt: now }).where(eq(invitation.id, link.id)).run();
       return link.slug;
     }, { behavior: "immediate" });
