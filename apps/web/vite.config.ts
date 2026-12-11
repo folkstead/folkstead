@@ -8,6 +8,7 @@ const backendPort = process.env.FOLKSTEAD_API_PORT ?? "3001";
 
 export default defineConfig({
   root,
+  define: { "import.meta.env.VITE_FOLKSTEAD_DEMO": JSON.stringify(process.env.FOLKSTEAD_DEMO === "1") },
   plugins: [react(), tailwind()],
   build: { outDir: "../../dist/web", emptyOutDir: true },
   server: {

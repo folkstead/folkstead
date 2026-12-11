@@ -20,6 +20,7 @@ import { AuthPage, SignOut } from "./routes/auth";
 import { CommunitiesPage, CommunityFrame, Intro } from "./routes/communities";
 import { ConversationsPage, ThreadPage, threadPath, threadsPath } from "./routes/conversations";
 import { CreateCommunityPage } from "./routes/create-community";
+import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
 import { InvitationsPage, requestInvitations } from "./routes/invitations";
 import { InvitationUnavailable, JoinPage } from "./routes/join";
@@ -33,6 +34,7 @@ function Shell() {
       <div className="shell">
         <header className="topbar">
           <Link to="/" className="brand">folkstead</Link>
+          {import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true && <a href="/dev/demo">Local demo</a>}
           {import.meta.env.DEV && <a href="/dev/inbox" target="_blank" rel="noreferrer">Local test inbox</a>}
         </header>
         <main><Outlet /></main>
@@ -331,6 +333,7 @@ export const router = createRouter({
     secure.addChildren([communities, createCommunity, community.addChildren([
       welcome, invitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, profileDateSettings, profile, memberProfile,
     ])]),
+    ...(import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true ? [createRoute({ getParentRoute: () => root, path: "/dev/demo", component: DevDemoPage })] : []),
     ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => root, path: "/dev/inbox", component: DevInboxPage })] : []),
   ]),
   defaultErrorComponent: RouteFailure,
