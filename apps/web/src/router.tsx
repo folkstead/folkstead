@@ -49,11 +49,11 @@ function Shell() {
         <header className="topbar">
           <Link to="/" className="brand">folkstead</Link>
           <div className="topbar-actions">
-            {signedIn && <nav className="account-nav row" aria-label="Account">
+            {signedIn ? <nav className="account-nav row" aria-label="Account">
               <Link to="/communities">Your Communities</Link>
+              <DebugMenu />
               <SignOut />
-            </nav>}
-            <DebugMenu />
+            </nav> : <DebugMenu />}
           </div>
         </header>
         <main><Outlet /></main>

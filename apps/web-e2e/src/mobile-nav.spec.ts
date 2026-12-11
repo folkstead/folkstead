@@ -22,9 +22,9 @@ test("mobile community navigation stays reachable and reserves content space", a
   await more.click();
   await expect(nav.getByRole("link", { name: "Members", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Profile", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Invitations", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Admin", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Conversations", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Invitations", exact: true })).toHaveCount(0);
 
   await page.keyboard.press("Escape");
   await expect(nav.getByRole("link", { name: "Profile", exact: true })).toBeHidden();
@@ -67,4 +67,8 @@ test("mobile community navigation stays reachable and reserves content space", a
   const desktopNav = page.getByRole("navigation", { name: "Community", exact: true });
   await expect(desktopNav.getByRole("link", { name: "Profile" })).toBeVisible();
   await expect(desktopNav.getByRole("link", { name: "Admin" })).toBeVisible();
+  await expect(desktopNav.getByRole("link", { name: "Invitations" })).toHaveCount(0);
+  await desktopNav.getByRole("link", { name: "Admin" }).click();
+  await page.getByRole("link", { name: "Members & Invitations", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
 });
