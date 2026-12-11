@@ -2,8 +2,14 @@
   "name": "web-e2e",
   "projectType": "application",
   "sourceRoot": "apps/web-e2e/src",
+  "implicitDependencies": ["web", "api"],
   "targets": {
     "lint": { "command": "eslint apps/web-e2e" },
-    "typecheck": { "command": "tsc -p apps/web-e2e --noEmit" }
+    "typecheck": { "command": "tsc -p apps/web-e2e --noEmit" },
+    "e2e": {
+      "command": "tsx apps/web-e2e/run.ts",
+      "cache": true,
+      "inputs": ["default", "^default"]
+    }
   }
 }

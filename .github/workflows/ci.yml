@@ -74,18 +74,9 @@ jobs:
       - name: Install locked dependencies
         if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 install --frozen-lockfile
-      - name: Lint
+      - name: Start Nx Cloud CI run
         if: steps.hygiene.outputs.plan_only != 'true'
-        run: npx --yes pnpm@12.26.0 lint
-      - name: Type check
-        if: steps.hygiene.outputs.plan_only != 'true'
-        run: npx --yes pnpm@12.26.0 typecheck
-      - name: Test
-        if: steps.hygiene.outputs.plan_only != 'true'
-        run: npx --yes pnpm@12.26.0 test
-      - name: Build
-        if: steps.hygiene.outputs.plan_only != 'true'
-        run: npx --yes pnpm@12.26.0 build
+        run: npx --yes pnpm@12.26.0 exec nx start-ci-run --no-distribution
       - name: Cache Playwright browsers
         if: steps.hygiene.outputs.plan_only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -96,6 +87,8 @@ jobs:
       - name: Install Chromium
         if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 exec playwright install --with-deps --only-shell chromium
-      - name: Browser journey and community isolation
+      - name: Lint, type check, test, build, browser journey, and community isolation
         if: steps.hygiene.outputs.plan_only != 'true'
-        run: npx --yes pnpm@12.26.0 e2e --workers=2
+        # One invocation lets Nx schedule all targets in parallel; unchanged tasks are
+        # restored from the Nx Cloud remote cache.
+        run: npx --yes pnpm@12.26.0 exec nx run-many -t lint typecheck test build e2e

@@ -4,6 +4,7 @@
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "shared"],
     "shared": [
+      "{workspaceRoot}/.node-version",
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/tsconfig.base.json",
