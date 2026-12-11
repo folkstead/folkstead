@@ -1,11 +1,12 @@
-import { Link } from "@tanstack/react-router";
-import { useContext, useState } from "react";
+import { Link, useRouter } from "@tanstack/react-router";
+import { useContext, useEffect, useId, useState } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema } from "../../../../../libs/contracts/src/meetup";
 import type { MeetupDetail } from "../../../../../libs/contracts/src/meetup";
 import { Button } from "../../../../../libs/ui/src/controls";
 import { Intro } from "../../routes/communities";
 import { NoticeContext } from "../../state";
+import { formatMeetupCalendar } from "./meetup-calendar";
 import { answerLabels, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { RsvpControls } from "./rsvp-controls";
@@ -19,12 +20,42 @@ export function MeetupDetails({ community, initial }: { community: Community; in
   const [attempt, setAttempt] = useState<{ transition: Transition; version: number }>();
   const action = useMeetupWrite(denyAccess);
   const notice = useContext(NoticeContext);
+  const router = useRouter();
+  const calendarHint = useId();
+  const [expiredStart, setExpiredStart] = useState<number>();
   const params = { slug: community.slug, meetupId: meetup.id };
   const writeBlocked = action.pending || refreshing || !!refreshError;
+  const start = Date.parse(meetup.startAt);
+  const showCalendar = meetup.status === "confirmed" && expiredStart !== start && start > Date.now();
+  const calendarBlocked = writeBlocked || action.conflict || action.uncertain;
   const version = attempt?.version;
   const stale = version !== undefined && version !== meetup.version;
   const cancellationStale = cancelling !== undefined && cancelling.version !== meetup.version;
   const joinUrl = /^https:\/\//i.test(meetup.meetingUrl) && meetup.canJoin ? meetup.meetingUrl : undefined;
+
+  useEffect(() => {
+    if (meetup.status !== "confirmed" || start <= Date.now()) return;
+    let timer: number;
+    function scheduleExpiry() {
+      const remaining = start - Date.now();
+      if (remaining <= 0) setExpiredStart(start);
+      else timer = window.setTimeout(scheduleExpiry, Math.min(remaining, 2_147_483_647));
+    }
+    scheduleExpiry();
+    return () => window.clearTimeout(timer);
+  }, [meetup.status, start]);
+
+  function downloadCalendar() {
+    if (!showCalendar || calendarBlocked || start <= Date.now()) return;
+    const location = router.buildLocation({ to: "/c/$slug/meetups/$meetupId", params });
+    const url = new URL(location.href, window.location.origin);
+    const file = new Blob([formatMeetupCalendar(meetup, url)], { type: "text/calendar;charset=utf-8" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = "meetup.ics";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1_000);
+  }
 
   function change(transition: Transition, expectedVersion: number) {
     if (writeBlocked) return;
@@ -55,6 +86,11 @@ export function MeetupDetails({ community, initial }: { community: Community; in
           <MeetupStatus meetup={meetup} />
           {meetup.description && <p className="reading-text">{meetup.description}</p>}
           <MeetupTime meetup={meetup} />
+          {showCalendar && <div className="stack-tight">
+            <div><Button type="button" variant="secondary" aria-describedby={calendarHint} disabled={calendarBlocked}
+              onClick={downloadCalendar}>Download calendar file</Button></div>
+            <p className="hint" id={calendarHint}>This is a copy. If the meetup changes, update or remove it in your calendar.</p>
+          </div>}
           <p>{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
           {meetup.location && <div className="stack-tight"><h2>Location</h2><p className="reading-text">{meetup.location}</p></div>}
           {meetup.meetingUrl && <div className="stack-tight">
