@@ -1,5 +1,29 @@
 # UI Style Guide
 
+## Visual Hierarchy and Layout
+
+- Name the page for its destination. Use a short subtitle when members need
+  context, such as the community name. Make the item title easy to find and
+  give the next useful action the strongest emphasis. Keep refresh and
+  dismiss visually quiet with a usable touch target and visible keyboard focus.
+- Group related information with consistent alignment, spacing, and type
+  weight. Use shared controls and theme tokens. A border or tinted surface
+  should mark a group that benefits from being read together. Pair status
+  color with text, and give icon-only actions an accessible name.
+- Put values people need to compare next to each other in the reading order.
+  In a reschedule notice, pair each start time with its time zone and duration
+  under **Previously** and **Now**. A cancellation can fit in a compact row
+  with its title and status. Use prose for additional context or an instruction.
+
+## Visual Review
+
+Inspect the rendered page at phone and desktop widths with realistic content.
+Include a long title and any dates, status labels, or actions that can wrap.
+At phone width, check for horizontal scrolling and make sure controls can
+scroll clear of fixed navigation. At desktop width, check that related labels,
+values, and actions still read together. At both sizes, verify that you can
+identify the item, understand its status, and find the next action at a glance.
+
 ## Community Navigation
 
 On phones, keep primary community destinations in a bottom bar with visible

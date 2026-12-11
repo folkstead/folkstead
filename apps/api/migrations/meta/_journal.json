@@ -82,8 +82,15 @@
     {
       "idx": 11,
       "version": "6",
+      "when": 1796971534963,
+      "tag": "0011_meetup_change_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
       "when": 1796972543205,
-      "tag": "0011_profile_date_field_sharing",
+      "tag": "0012_profile_date_field_sharing",
       "breakpoints": true
     }
   ]

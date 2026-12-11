@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetupDetailSchema, meetupPageSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
-import { meetup, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
+import { meetup, meetupChangeNotice, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
 
@@ -17,6 +17,15 @@ let participantId: string;
 let secondParticipantId: string;
 let accountId: string;
 
+async function createCommunity(name: string, displayName: string) {
+  const response = await app.request("/api/communities", {
+    cookie: owner, headers: { "idempotency-key": randomUUID() },
+    json: { name, purpose: "Make plans", guidelines: "Be kind", displayName, theme: "grove" },
+  });
+  expect(response.status).toBe(201);
+  return communitySchema.parse(await response.json()).id;
+}
+
 beforeAll(async () => {
   app = await openTestApp();
   await app.register("meetup-owner@example.test");
@@ -25,14 +34,6 @@ beforeAll(async () => {
   owner = await app.signIn("meetup-owner@example.test");
   participant = await app.signIn("meetup-participant@example.test");
   outsider = await app.signIn("meetup-outsider@example.test");
-  async function createCommunity(name: string, displayName: string) {
-    const response = await app.request("/api/communities", {
-      cookie: owner, headers: { "idempotency-key": randomUUID() },
-      json: { name, purpose: "Make plans", guidelines: "Be kind", displayName, theme: "grove" },
-    });
-    expect(response.status).toBe(201);
-    return communitySchema.parse(await response.json()).id;
-  }
   communityId = await createCommunity("Meetup community", "Local organizer");
   secondId = await createCommunity("Second meetup community", "Other organizer");
   const account = app.db.select({ id: user.id }).from(user).where(eq(user.email, "meetup-participant@example.test")).get();
@@ -74,6 +75,82 @@ async function details(url: string, cookie = owner) {
   expect(response.status).toBe(200);
   return meetupDetailSchema.parse(await response.json());
 }
+
+it("delivers the latest material update to private RSVP recipients and dismisses only that version", async () => {
+  const url = await propose(hybrid);
+  const { id } = await details(url);
+  const read = async (cookie = participant, list = path()) => {
+    const response = await app.request(list, { cookie });
+    expect(response.status).toBe(200);
+    const body: unknown = await response.json();
+    return body;
+  };
+  const dismiss = (version: number, cookie = participant, target = url) => app.request(target + "/change-notice/dismiss", {
+    method: "PUT", json: { version }, cookie,
+  });
+  expect((await send("PUT", url + "/rsvp", { ...reply, participationMode: "online" }, participant)).status).toBe(200);
+  const rescheduled = { ...hybrid, localStart: "2040-01-15T16:00", location: "New room", meetingUrl: "https://meet.example.test/new" };
+  const firstKey = randomUUID();
+  const first = () => send("PATCH", url, { ...rescheduled, expectedVersion: 1 }, owner, firstKey);
+  expect((await first()).status).toBe(200);
+  const firstNotice = {
+    meetupId: id, title: schedule.title, version: 2, needsReply: true,
+    change: { kind: "updated", fields: ["start", "location", "meeting-link"], previousTime: { startAt: "2040-01-15T20:00:00.000Z", planningZone: "America/New_York" } },
+    currentTime: { startAt: "2040-01-15T21:00:00.000Z", planningZone: "America/New_York" },
+  };
+  expect(await read()).toMatchObject({ changeNotices: [firstNotice] });
+  expect(meetupPageSchema.parse(await read()).changeNotices).toEqual([firstNotice]);
+  const stored = JSON.stringify(app.db.select({ change: meetupChangeNotice.change }).from(meetupChangeNotice).where(eq(meetupChangeNotice.meetupId, id)).all());
+  for (const sensitiveValue of [hybrid.location, hybrid.meetingUrl, rescheduled.location, rescheduled.meetingUrl]) {
+    expect(stored).not.toContain(sensitiveValue);
+  }
+  expect(await read(owner)).toMatchObject({ changeNotices: [] });
+  expect(await read(participant, path(secondId))).toMatchObject({ changeNotices: [] });
+  expect(await read(participant, path() + "?view=past")).toMatchObject({ changeNotices: [] });
+  expect((await dismiss(2, participant, path(secondId) + "/" + id)).status).toBe(204);
+  expect(await read()).toMatchObject({ changeNotices: [firstNotice] });
+
+  const corrected = { ...rescheduled, title: "Updated title", description: "Corrected description" };
+  expect((await send("PATCH", url, { ...corrected, expectedVersion: 2 })).status).toBe(200);
+  expect(await read()).toMatchObject({ changeNotices: [{ ...firstNotice, title: corrected.title }] });
+  const second = { ...corrected, durationMinutes: 90, planningZone: "UTC", localStart: "2040-01-15T21:00", utcOffsetMinutes: 0, mode: "online", location: "" };
+  expect((await send("PATCH", url, { ...second, expectedVersion: 3 })).status).toBe(200);
+  const secondNotice = {
+    meetupId: id, title: corrected.title, version: 4, needsReply: true,
+    change: { kind: "updated", fields: ["planning-zone", "duration", "participation", "location"], previousTime: { startAt: "2040-01-15T21:00:00.000Z", planningZone: "America/New_York" } },
+    currentTime: { startAt: "2040-01-15T21:00:00.000Z", planningZone: "UTC" },
+  };
+  expect(await read()).toMatchObject({ changeNotices: [secondNotice] });
+  expect((await dismiss(2)).status).toBe(204);
+  expect((await first()).status).toBe(200);
+  expect((await send("PATCH", url, { ...rescheduled, expectedVersion: 1 })).status).toBe(409);
+  expect(await read()).toMatchObject({ changeNotices: [secondNotice] });
+
+  const cancelKey = randomUUID();
+  const cancel = () => send("POST", url + "/cancel", { expectedVersion: 4 }, owner, cancelKey);
+  expect((await cancel()).status).toBe(200);
+  expect(await read()).toMatchObject({ changeNotices: [{ meetupId: id, version: 5, needsReply: false, change: { kind: "cancelled" }, currentTime: null }] });
+  expect((await dismiss(4)).status).toBe(204);
+  expect((await dismiss(0)).status).toBe(400);
+  expect((await dismiss(5)).status).toBe(204);
+  expect((await dismiss(5)).status).toBe(204);
+  expect((await cancel()).status).toBe(200);
+  expect(await read()).toMatchObject({ changeNotices: [] });
+});
+
+it("shows the previous and current length of a meetup when only its duration changes", async () => {
+  const url = await propose(schedule, owner, path(secondId));
+  const { id } = await details(url);
+  expect((await send("PUT", url + "/rsvp", reply, participant)).status).toBe(200);
+  expect((await send("PATCH", url, { ...schedule, durationMinutes: 90, expectedVersion: 1 })).status).toBe(200);
+  const response = await app.request(path(secondId), { cookie: participant });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ changeNotices: [expect.objectContaining({
+    meetupId: id, currentTime: null, currentDurationMinutes: 90,
+    change: { kind: "updated", fields: ["duration"], previousTime: null, previousDurationMinutes: 60 },
+  })] });
+  expect((await app.request(url + "/change-notice/dismiss", { method: "PUT", cookie: participant, json: { version: 2 } })).status).toBe(204);
+});
 
 it("creates a scoped meetup proposal and persists its UTC schedule", async () => {
   expect(await details(await propose())).toMatchObject({
@@ -273,6 +350,9 @@ it("scopes detail, cursors and composite foreign keys regardless of actor member
   expect(() => app.db.insert(meetupMutation).values({
     communityId, meetupId: row.id, memberId: secondParticipantId, operationKey: randomUUID(), fingerprint: "invalid fixture",
   }).run()).toThrow(/FOREIGN KEY/);
+  const notice = { communityId, meetupId: row.id, memberId: secondParticipantId, version: 2, change: { kind: "cancelled" }, changedAt: new Date() };
+  expect(() => app.db.insert(meetupChangeNotice).values(notice).run()).toThrow(/FOREIGN KEY/);
+  expect(() => app.db.insert(meetupChangeNotice).values({ ...notice, communityId: secondId }).run()).toThrow(/FOREIGN KEY/);
 });
 
 it("bounds upcoming pages and includes future cancellations with stable timestamp ties", async () => {
@@ -373,4 +453,76 @@ it("projects private current replies and full-community upcoming priorities inde
   expect(foreign.items.map(({ id }) => id)).not.toContain(target.id);
   expect(foreign.needsReply.map(({ id }) => id)).not.toContain(target.id);
   expect((await app.request(scopedPath, { cookie: outsider })).status).toBe(404);
+});
+
+it("keeps notices private through dismissal, membership suspension, expiry and a past cancellation", async () => {
+  const scopedId = await createCommunity("Meetup notice recipients", "Notice organizer");
+  const scopedPath = path(scopedId);
+  const otherAccount = app.db.select({ id: user.id }).from(user).where(eq(user.email, "meetup-outsider@example.test")).get();
+  if (!otherAccount) throw new Error("Missing fixture account");
+  const otherMemberId = randomUUID();
+  app.db.insert(membership).values([
+    { id: randomUUID(), communityId: scopedId, accountId, displayName: "Notice recipient", role: "member", createdAt: new Date() },
+    { id: otherMemberId, communityId: scopedId, accountId: otherAccount.id, displayName: "Another member", role: "member", createdAt: new Date() },
+  ]).run();
+  const expiredUrl = await propose(schedule, owner, scopedPath);
+  const expiredId = (await details(expiredUrl)).id;
+  const earlier = app.db.select().from(meetup).where(eq(meetup.id, expiredId)).get();
+  if (!earlier) throw new Error("Expected fixture template");
+  app.db.insert(meetup).values(Array.from({ length: 21 }, () => ({ ...earlier, id: randomUUID(), createOperationKey: randomUUID() }))).run();
+  const url = await propose({ ...schedule, localStart: "2041-01-15T15:00" }, owner, scopedPath);
+  const id = (await details(url)).id;
+  const update = { ...schedule, localStart: "2041-01-15T15:00", durationMinutes: 90 };
+  const response = (cookie: string, query = "") => app.request(scopedPath + query, { cookie });
+  async function list(cookie: string, query = "") {
+    const result = await response(cookie, query);
+    expect(result.status).toBe(200);
+    return meetupPageSchema.parse(await result.json());
+  }
+  function dismiss(cookie: string, version: number) {
+    return app.request(url + "/change-notice/dismiss", { method: "PUT", cookie, json: { version } });
+  }
+
+  expect((await send("PUT", expiredUrl + "/rsvp", reply, participant)).status).toBe(200);
+  expect((await send("PUT", expiredUrl + "/rsvp", { ...reply, answer: "no" }, outsider)).status).toBe(200);
+  expect((await send("PATCH", expiredUrl, { ...schedule, durationMinutes: 90, expectedVersion: 1 })).status).toBe(200);
+  expect((await list(outsider)).changeNotices).toEqual([]);
+  expect((await list(participant)).changeNotices).toEqual(expect.arrayContaining([expect.objectContaining({ meetupId: expiredId })]));
+  app.db.update(meetupChangeNotice).set({ changedAt: new Date(Date.now() - 30 * 24 * 60 * 60_000) })
+    .where(eq(meetupChangeNotice.meetupId, expiredId)).run();
+  expect((await send("POST", expiredUrl + "/cancel", { expectedVersion: 2 })).status).toBe(200);
+  expect((await list(participant)).changeNotices.some(({ meetupId }) => meetupId === expiredId)).toBe(false);
+
+  expect((await send("PUT", url + "/rsvp", reply, participant)).status).toBe(200);
+  expect((await send("PUT", url + "/rsvp", { ...reply, answer: "maybe" }, outsider)).status).toBe(200);
+  expect((await send("PATCH", url, { ...update, expectedVersion: 1 })).status).toBe(200);
+  const first = await list(participant);
+  expect(first.items.some(({ id: itemId }) => itemId === id)).toBe(false);
+  expect(first.changeNotices).toEqual([expect.objectContaining({ meetupId: id, version: 2, needsReply: true })]);
+  if (!first.nextCursor) throw new Error("Expected a next page");
+  expect((await list(participant, "?cursor=" + first.nextCursor)).changeNotices).toEqual(first.changeNotices);
+  expect((await dismiss(participant, 2)).status).toBe(204);
+  expect((await list(participant)).changeNotices).toEqual([]);
+  expect((await list(outsider)).changeNotices).toEqual(first.changeNotices);
+
+  app.db.update(user).set({ status: "suspended" }).where(eq(user.id, otherAccount.id)).run();
+  expect((await response(outsider)).status).toBe(401);
+  expect((await dismiss(outsider, 2)).status).toBe(401);
+  app.db.update(user).set({ status: "active" }).where(eq(user.id, otherAccount.id)).run();
+  app.db.update(membership).set({ status: "suspended" }).where(eq(membership.id, otherMemberId)).run();
+  expect((await response(outsider)).status).toBe(404);
+  expect((await dismiss(outsider, 2)).status).toBe(404);
+  expect((await send("POST", url + "/cancel", { expectedVersion: 2 })).status).toBe(200);
+  app.db.update(meetup).set({ startAt: new Date("2000-01-01T00:00:00.000Z") }).where(eq(meetup.id, id)).run();
+  app.db.update(membership).set({ status: "active" }).where(eq(membership.id, otherMemberId)).run();
+  const restored = await list(outsider);
+  expect(restored.items.some(({ id: itemId }) => itemId === id)).toBe(false);
+  expect(restored.changeNotices).toEqual([{
+    meetupId: id, title: schedule.title, version: 3, needsReply: false, change: { kind: "cancelled" }, currentTime: null,
+  }]);
+  expect((await list(participant)).changeNotices).toEqual([]);
+  expect((await list(outsider, "?view=past")).changeNotices).toEqual([]);
+  app.db.update(membership).set({ status: "revoked" }).where(eq(membership.id, otherMemberId)).run();
+  expect((await response(outsider)).status).toBe(404);
+  expect((await dismiss(outsider, 3)).status).toBe(404);
 });

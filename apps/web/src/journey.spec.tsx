@@ -511,11 +511,11 @@ it("loads meetup views from the URL", async () => {
   const base = "/api/communities/" + first.id + "/meetups";
   const fetcher = mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
-    if (url === base + "?view=past") return Response.json({ items: [], nextCursor: null, nextConfirmed: null, needsReply: [] });
+    if (url === base + "?view=past") return Response.json({ items: [], nextCursor: null, nextConfirmed: null, needsReply: [], changeNotices: [] });
     return new Response(null, { status: 404 });
   });
   await visit("/c/sunday-table/meetups?view=past");
-  expect(container.querySelector("h1")?.textContent).toBe("Make time together.");
+  expect(container.querySelector("h1")?.textContent).toBe("Meetups");
   expect(container.querySelector('a[aria-current="page"][href$="view=past"]')?.textContent).toBe("Past");
   expect(fetcher.mock.calls.some(([url]) => url === base + "?view=past")).toBe(true);
 });

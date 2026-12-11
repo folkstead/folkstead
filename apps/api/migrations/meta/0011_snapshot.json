@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "47d7d52f-8c03-474a-8606-f7b81e7a35cf",
+  "id": "b866df8e-ebff-4c33-bcd5-183482b1fbb6",
   "prevId": "4d504186-9811-47fd-8ccd-8344980a070b",
   "tables": {
     "account": {
@@ -1389,6 +1389,116 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "meetup_change_notice": {
+      "name": "meetup_change_notice",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "meetup_id": {
+          "name": "meetup_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "change": {
+          "name": "change",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "changed_at": {
+          "name": "changed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "dismissed_at": {
+          "name": "dismissed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "meetup_change_notice_delivery": {
+          "name": "meetup_change_notice_delivery",
+          "columns": [
+            "community_id",
+            "member_id",
+            "dismissed_at",
+            "changed_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "meetup_change_notice_community_id_meetup_id_meetup_community_id_id_fk": {
+          "name": "meetup_change_notice_community_id_meetup_id_meetup_community_id_id_fk",
+          "tableFrom": "meetup_change_notice",
+          "tableTo": "meetup",
+          "columnsFrom": [
+            "community_id",
+            "meetup_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "meetup_change_notice_community_id_member_id_membership_community_id_id_fk": {
+          "name": "meetup_change_notice_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "meetup_change_notice",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "meetup_change_notice_community_id_meetup_id_member_id_pk": {
+          "columns": [
+            "community_id",
+            "meetup_id",
+            "member_id"
+          ],
+          "name": "meetup_change_notice_community_id_meetup_id_member_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "meetup_mutation": {
       "name": "meetup_mutation",
       "columns": {
@@ -1877,14 +1987,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "sharing": {
-          "name": "sharing",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'member-chooses'"
-        },
         "position": {
           "name": "position",
           "type": "integer",
@@ -2027,6 +2129,13 @@
           "name": "community_id",
           "type": "text",
           "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "integer",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
