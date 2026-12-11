@@ -232,7 +232,8 @@ test("members share live chat while announcements, history, moderation and links
     await send(page, "The welcome table opens at nine.");
     const chatPath = new URL(page.url()).pathname;
 
-    await page.getByRole("link", { name: "Invitations", exact: true }).click();
+    await page.getByRole("link", { name: "Admin", exact: true }).click();
+    await page.getByRole("link", { name: "Members & Invitations", exact: true }).click();
     const invitation = await invite(page, memberEmail);
     await signUp(member, memberEmail, new URL(invitation).pathname);
     await join(member, communityName, "Garden member");
