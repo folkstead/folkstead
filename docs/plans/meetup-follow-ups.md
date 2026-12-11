@@ -37,7 +37,7 @@ for it. The implementation thread can refine file-level tasks against its base.
 
 ## 1. Upcoming Meetup priorities
 
-In Upcoming, show the next future confirmed Meetup and a **Needs your reply**
+In Upcoming, show the next future confirmed Meetup and a **Needs Your Reply**
 section with up to three future proposals the viewer can answer. Show the viewer’s
 own current answer on list cards where applicable. Keep chronological Upcoming
 and Past browsing available and keep RSVP submission on the detail page for

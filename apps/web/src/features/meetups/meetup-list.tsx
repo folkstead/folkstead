@@ -49,14 +49,14 @@ export function MeetupList({ community, initial, view }: { community: Community;
         {resource.refreshError && <p className="error" role="alert">{resource.refreshError}</p>}
         {page.reset && <p className="hint" role="status">Showing the latest meetups.</p>}
         {nextConfirmed && <section className="stack" aria-labelledby="next-confirmed-heading">
-          <h2 id="next-confirmed-heading">Next confirmed meetup</h2>
+          <h2 id="next-confirmed-heading">Next Confirmed Meetup</h2>
           <MeetupCard meetup={nextConfirmed} slug={community.slug} />
         </section>}
         {needsReply.length > 0 && <section className="stack" aria-labelledby="needs-reply-heading">
-          <h2 id="needs-reply-heading">Needs your reply</h2>
+          <h2 id="needs-reply-heading">Needs Your Reply</h2>
           {needsReply.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}
         </section>}
-        {chronological.length > 0 && <h2>{view === "upcoming" ? "Upcoming meetups" : "Past meetups"}</h2>}
+        {chronological.length > 0 && <h2>{view === "upcoming" ? "Upcoming Meetups" : "Past Meetups"}</h2>}
         {chronological.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}
         {!page.items.length && !priorityIds.size
           ? <section className="empty"><h2>{view === "upcoming" ? "No upcoming meetups" : "No past meetups"}</h2>
