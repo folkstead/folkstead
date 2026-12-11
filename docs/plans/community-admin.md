@@ -2,16 +2,26 @@
 
 **Status**
 
-Slice 1 was tested and merged in PR #12 at `863e6c9`. Slices 2–4 are
-proposed in the order below. Slices 5–6 are Appearance follow-ups that can
-start after Slice 1. Slices 7–9 extend Profile Fields privacy.
+Slice 1 was tested and merged in PR #12 at `863e6c9`. Slices 2–9 are proposed.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
 
 Start a separate implementation thread for each proposed slice. Use its heading,
 prerequisites, and verification criteria as the handoff. Each slice can be
-reviewed and tested on its own.
+reviewed and tested on its own once its prerequisites are in place.
+
+## Roadmap
+
+Start with **Suspend and Restore Member Access** for the next Admin thread.
+The slices below keep their original numbers so plans and handoffs can link to
+them. Use each slice’s prerequisites to determine when it can start.
+
+| Area | Slices | Dependencies |
+| --- | --- | --- |
+| Member Access and Ownership | [2. Suspend and Restore Member Access](#slice-2--suspend-and-restore-member-access), [4. Ownership Transfer](#slice-4--ownership-transfer) | Start with member access. Ownership transfer has its own lifecycle design. |
+| Profile Field Privacy | [3. Private Only Profile Dates](#slice-3--private-only-profile-dates), [7. Per-Field Sharing Controls](#slice-7--per-field-sharing-controls), [8. Share With Selected Members](#slice-8--share-with-selected-members), [9. Community-Visible Fields](#slice-9--community-visible-fields) | Slice 3 sets the community-wide limit for Slice 7. Slices 8 and 9 build on Slice 7. Slice 9 also needs an eligible field. |
+| Appearance | [5. Personal Dark Mode](#slice-5--personal-dark-mode), [6. Community Dark Themes and Preview](#slice-6--community-dark-themes-and-preview) | Personal Dark Mode can start independently of the access and privacy work. Community Dark Themes builds on it. |
 
 ## Slice 1 · Admin Settings
 
@@ -80,7 +90,7 @@ reuses the same profile without republishing previously shared dates.
 
 ## Slice 3 · Private Only Profile Dates
 
-**Status** Proposed after Slice 2.
+**Status** Proposed for the Profile Field Privacy area.
 
 **Prerequisites** Existing [Profile Dates](profile-fields.md) settings and
 member consent.
@@ -97,7 +107,7 @@ opts in again. Changes apply only to the selected community.
 
 ## Slice 4 · Ownership Transfer
 
-**Status** Proposed after Slice 3.
+**Status** Proposed for the Member Access and Ownership area.
 
 **Prerequisites** The [account lifecycle rules](accounts-and-owner-access.md)
 and an agreed transfer acceptance flow.
@@ -124,7 +134,8 @@ Use **System** by default and follow device setting changes while it is selected
 Persist an explicit choice in the current browser, apply it before first paint,
 and fall back to **System** when storage is unavailable. Apply the mode to the
 platform shell, signed-out screens, and community pages. Ship a shared dark
-palette across communities. Use the existing community palettes whenever the resolved mode is light.
+palette across communities. Use the existing community palettes whenever the
+resolved mode is light.
 
 Verify readable text, links, status indicators, and visible keyboard focus in
 both modes. Check forms, dialogs, notices, native controls, and logos. Exercise
@@ -194,8 +205,9 @@ field permits it. A community-wide **Private Only** setting still applies.
 Recipients should be visible to the person who shared the value, who can
 remove them at any time. Keep the recipient list private to the member who
 shared the value. Use community membership identities and limit each grant to
-that field. A profile link confers no access by itself. A removed recipient loses access immediately.
-A recipient who leaves or loses access must be selected again after returning.
+that field. A profile link confers no access by itself. A removed recipient
+loses access immediately. A recipient who leaves or loses access must be
+selected again after returning.
 
 Verify that only selected, currently active members can read the value, and
 that editing a recipient list takes effect on direct profile reads. Cover
@@ -208,6 +220,8 @@ Group-wide and role-based audiences need a separate design.
 
 **Prerequisites** Per-field sharing policies and an approved, low-sensitivity
 field type and use case. Profile Dates remain member-controlled or private.
+Decide which community-wide privacy limits apply to the new field type before
+adding it. Those limits still apply to an eligible field.
 
 Consider **Community Visible** for a field that serves a clear purpose on
 shared profiles, such as an optional volunteer-interest field. Label the
