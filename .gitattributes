@@ -1,0 +1,3 @@
+# Check out text files with LF everywhere so Nx task hashes match across
+# operating systems and the Nx Cloud remote cache is shared with CI.
+* text=auto eol=lf
