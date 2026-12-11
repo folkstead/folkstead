@@ -515,7 +515,7 @@ it("loads meetup views from the URL", async () => {
     return new Response(null, { status: 404 });
   });
   await visit("/c/sunday-table/meetups?view=past");
-  expect(container.querySelector("h1")?.textContent).toBe("Make time together.");
+  expect(container.querySelector("h1")?.textContent).toBe("Meetups");
   expect(container.querySelector('a[aria-current="page"][href$="view=past"]')?.textContent).toBe("Past");
   expect(fetcher.mock.calls.some(([url]) => url === base + "?view=past")).toBe(true);
 });

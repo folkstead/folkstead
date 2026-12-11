@@ -38,21 +38,22 @@ export function MeetupList({ community, initial, view }: { community: Community;
   if (resource.unavailable) return <Intro title="This page is unavailable." />;
   return (
     <>
-      <div className="row spread meetup-header">
-        <Intro title="Make time together.">Meetups in {community.name}</Intro>
-        <Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>
+      <div className="row spread meetup-header meetup-list-heading">
+        <Intro title="Meetups">{community.name}</Intro>
+        <Button asChild className="meetup-propose"><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>
       </div>
       <div className="stack">
-        <div className="row spread">
+        <div className="row spread meetup-toolbar">
           <nav className="row meetup-views" aria-label="Meetup views">
             <Link ref={upcomingTab} to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }} aria-current={view === "upcoming" ? "page" : undefined}>Upcoming</Link>
             <Link to="/c/$slug/meetups" params={params} search={{ view: "past" }} aria-current={view === "past" ? "page" : undefined}>Past</Link>
           </nav>
-          <Button variant="secondary" disabled={resource.refreshing} aria-busy={resource.refreshing} onClick={() => void resource.refresh()}>Refresh</Button>
+          <Button variant="secondary" className="meetup-quiet-button" disabled={resource.refreshing} aria-busy={resource.refreshing}
+            onClick={() => void resource.refresh()}>Refresh</Button>
         </div>
         {resource.refreshError && <p className="error" role="alert">{resource.refreshError}</p>}
         {page.reset && <p className="hint" role="status">Showing the latest meetups.</p>}
-        {changeNotices.length > 0 && <section className="stack" aria-labelledby="meetup-changes-heading">
+        {changeNotices.length > 0 && <section className="stack meetup-notices" aria-labelledby="meetup-changes-heading">
           <h2 id="meetup-changes-heading">Meetup Changes</h2>
           {changeNotices.map((notice) => <MeetupNoticeCard key={`${notice.meetupId}:${notice.version}`} notice={notice} community={community}
             stale={resource.refreshing || !!resource.refreshError} onDenied={resource.denyAccess} onDismissed={async (restoreFocus) => {
