@@ -19,8 +19,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities and calendar download merged; change notices implemented, pending review | Reviewing Meetup change notices or starting the next Meetup follow-up |
-| [Community Chat](plans/community-chat.md) | Slice 1 merged; Slice 2 implemented, pending review; reporting deferred | Reviewing Meetup sharing and reactions, or planning history access, search, and direct messages |
-| [Discussions](plans/discussions.md) | Slice 1 implemented, pending review; Slices 2–4 proposed | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
+| [Community Chat](plans/community-chat.md) | Slices 1–2 merged; Slice 3 implemented, pending review; reporting deferred | Reviewing message search and pins, or planning history access and direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–2 merged; Slice 3 implemented, pending review | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community Dashboard](plans/community-dashboard.md) | Proposed | Planning Home, Meetup priorities, and catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
@@ -32,6 +31,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
 | [First community journey](plans/first-community-journey.md) | Implemented; tested and merged in PR #2; CI passed | Understanding the create/invite/join/conversation baseline |
+| [Discussions](plans/discussions.md) | Slice 1 implemented, pending review; Slices 2–4 proposed | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
 | [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations and design decisions | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
 
 Current work: review Community Admin Slice 2 and the first [Profile Dates slice](plans/profile-fields.md).

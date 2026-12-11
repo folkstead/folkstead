@@ -3,8 +3,8 @@ import type { OnModuleDestroy } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
 import {
-  chatChangesQuerySchema, chatFeedSchema, chatMessagesQuerySchema, chatReadPositionSchema,
-  createChatMessageSchema, editChatMessageSchema, removeChatMessageSchema, setChatReactionSchema,
+  chatChangesQuerySchema, chatFeedSchema, chatMessagesQuerySchema, chatPinsQuerySchema, chatReadPositionSchema,
+  chatSearchQuerySchema, createChatMessageSchema, editChatMessageSchema, removeChatMessageSchema, setChatPinSchema, setChatReactionSchema,
 } from "../../../../libs/contracts/src/chat.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
 import { AUTH } from "../auth/auth.js";
@@ -59,6 +59,16 @@ export class ChatController implements OnModuleDestroy {
   @Put("messages/:messageId/reactions")
   reaction(@Req() request: Request, @Param("id") id: string, @Param("feed") value: string, @Param("messageId") messageId: string, @Body() body: unknown) {
     return this.chat.react(platformAccount(request).id, id, feed(value), messageId, validation(setChatReactionSchema, body));
+  }
+
+  @Put("messages/:messageId/pin")
+  pin(@Req() request: Request, @Param("id") id: string, @Param("feed") value: string, @Param("messageId") messageId: string, @Body() body: unknown) {
+    return this.chat.pin(platformAccount(request).id, id, feed(value), messageId, validation(setChatPinSchema, body));
+  }
+
+  @Get("pins")
+  pins(@Req() request: Request, @Param("id") id: string, @Param("feed") value: string, @Query() query: unknown) {
+    return this.chat.pins(platformAccount(request).id, id, feed(value), validation(chatPinsQuerySchema, query));
   }
 
   @Get("changes")
@@ -153,5 +163,16 @@ export class ChatController implements OnModuleDestroy {
 
   onModuleDestroy() {
     for (const close of [...this.closeStreams]) close();
+  }
+}
+
+@Controller("api/communities/:id/chat")
+@UseGuards(SessionGuard)
+export class ChatSearchController {
+  constructor(@Inject(ChatService) private readonly chat: ChatService) {}
+
+  @Get("search")
+  search(@Req() request: Request, @Param("id") id: string, @Query() query: unknown) {
+    return this.chat.search(platformAccount(request).id, id, validation(chatSearchQuerySchema, query));
   }
 }
