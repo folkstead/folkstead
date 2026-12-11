@@ -18,7 +18,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     const created = await page.request.get("/api/me/communities");
     expect(communitiesSchema.parse(await created.json()).filter(({ name }) => name === community)).toHaveLength(1);
     const invitation = await invite(page, memberEmail);
-    await page.getByRole("link", { name: "Conversations", exact: true }).click();
+    await page.getByRole("link", { name: "Discussions", exact: true }).click();
     await page.getByLabel("Topic", { exact: true }).fill("Keep this draft on refresh");
     await member.goto(invitation);
     await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
@@ -86,13 +86,13 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(member.getByText(message, { exact: true })).toBeVisible();
     await expect(member.getByText("Jamie", { exact: true })).toBeVisible();
     const detailsPath = new URL(member.url()).pathname;
-    await page.getByRole("link", { name: "Conversations", exact: true }).click();
+    await page.getByRole("link", { name: "Discussions", exact: true }).click();
     await expect(page.getByRole("link", { name: topic, exact: true })).toBeVisible();
     await expect(page.getByLabel("Topic", { exact: true })).toHaveValue("Keep this draft on refresh");
 
     await page.goto(detailsPath);
     await expect(page.getByRole("heading", { name: topic, exact: true })).toBeVisible();
-    await page.getByLabel("Reply to this conversation").fill("I can bring bread.");
+    await page.getByLabel("Reply to this discussion").fill("I can bring bread.");
     await page.getByRole("button", { name: "Reply", exact: true }).click();
     await expect(page.getByText("I can bring bread.", { exact: true })).toBeVisible();
     await member.reload();

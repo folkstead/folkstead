@@ -166,7 +166,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
             <p className="reading-text">{community.guidelines}</p>
           </section>
           <div className="row">
-            <Button asChild variant="secondary"><Link to="/c/$slug/conversations" params={params}>Go to conversations</Link></Button>
+            <Button asChild variant="secondary"><Link to="/c/$slug/conversations" params={params}>Go to Discussions</Link></Button>
             {community.membership.role === "owner" && <Link to="/c/$slug/invitations" params={params}>Invite someone</Link>}
           </div>
         </aside>

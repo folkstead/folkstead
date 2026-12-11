@@ -63,7 +63,7 @@ to Home after sign-in. Community creation continues to open Invitations for
 the owner.
 
 Carry forward the community name, purpose, guidelines, and the greeting with
-the member's community display name. Keep Conversations and the owner-only
+the member's community display name. Keep Discussions and the owner-only
 invitation action reachable. Show **Next Meetup** for the earliest future
 confirmed Meetup and **Needs Your Reply** for up to three proposals the viewer
 can still answer. Show title and local start time and open the same community's

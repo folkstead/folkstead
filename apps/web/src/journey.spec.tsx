@@ -460,6 +460,22 @@ it("clears conversation drafts and shows the matching display name after communi
   expect(element("[name=title]", HTMLInputElement).value).toBe("");
 });
 
+it("presents the topic list as Discussions with community context and clear browse and post actions", async () => {
+  mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    return Response.json({ items: [{
+      id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Choosing a garden day", body: "How about Saturday?",
+      authorDisplayName: "Another member", createdAt: "2026-12-12T00:00:00Z",
+    }], nextCursor: null });
+  });
+  await visit("/c/sunday-table/conversations");
+  expect(container.querySelector("h1")?.textContent).toBe("Discussions");
+  expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
+  expect(container.textContent).toContain("Share food.");
+  expect(container.querySelector("h2")?.textContent).toBe("Start a Discussion");
+  expect(container.querySelector("article h2")?.textContent).toBe("Choosing a garden day");
+});
+
 it("refreshes teammates' conversations, resets loaded pages, and preserves the draft", async () => {
   const path = "/api/communities/" + first.id + "/threads";
   const list = {
@@ -478,19 +494,19 @@ it("refreshes teammates' conversations, resets loaded pages, and preserves the d
     return Response.json({ items: [latest], nextCursor: latest.id });
   });
   const app = await visit("/c/sunday-table/conversations");
-  await interact(() => button("Load more conversations")?.click());
+  await interact(() => button("Load more discussions")?.click());
   expect(container.textContent).toContain(older.title);
   await interact(() => write("[name=title]", "Preserved draft"));
-  await interact(() => button("Load more conversations")?.click());
+  await interact(() => button("Load more discussions")?.click());
   latest = fresh;
   await interact(() => { void app.invalidate(); });
   expect(container.textContent).toContain(fresh.title);
   expect(container.textContent).not.toContain(older.title);
-  expect(container.textContent).toContain("Showing the latest conversations");
+  expect(container.textContent).toContain("Showing the latest discussions");
   expect(element("[name=title]", HTMLInputElement).value).toBe("Preserved draft");
   await interact(() => inFlight.resolve(Response.json({ items: [older], nextCursor: null })));
   expect(container.textContent).not.toContain(older.title);
-  await interact(() => button("Load more conversations")?.click());
+  await interact(() => button("Load more discussions")?.click());
   expect(Array.from(container.querySelectorAll("article h2"), (item) => item.textContent)).toEqual([fresh.title, original.title, older.title]);
 });
 

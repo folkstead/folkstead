@@ -35,7 +35,7 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(nav.getByRole("link", { name: "Members", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Profile", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Admin", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Conversations", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Discussions", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Invitations", exact: true })).toHaveCount(0);
 
   await page.keyboard.press("Escape");
@@ -47,20 +47,33 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(page.getByRole("heading", { name: "Chat", exact: true })).toBeVisible();
 
   await more.click();
-  await nav.getByRole("link", { name: "Conversations", exact: true }).click();
+  await nav.getByRole("link", { name: "Discussions", exact: true }).click();
   await expect(page).toHaveURL(/\/c\/mobile-garden\/conversations$/);
-  await expect(page.getByRole("heading", { name: "Start a conversation" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Discussions", exact: true })).toBeVisible();
+  await expect(page.getByText("Mobile Garden", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start a Discussion" })).toBeVisible();
+  await page.getByLabel("Topic", { exact: true }).fill("Existing Discussion");
+  await page.getByLabel("Your message", { exact: true }).fill("This topic is already here.");
+  await page.getByRole("button", { name: "Post discussion", exact: true }).click();
+  await page.getByLabel("Topic", { exact: true }).fill("Keep my draft");
+  await page.getByRole("link", { name: "Browse discussions", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Recent Discussions", exact: true })).toBeFocused();
+  await page.getByRole("link", { name: "Start a discussion", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Start a Discussion", exact: true })).toBeFocused();
+  await expect(page.getByLabel("Topic", { exact: true })).toHaveValue("Keep my draft");
   await more.click();
-  await expect(nav.getByRole("link", { name: "Conversations", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Discussions", exact: true })).toHaveAttribute("aria-current", "page");
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const barBox = await nav.boundingBox();
-  const submitBox = await page.getByRole("button", { name: "Post conversation" }).boundingBox();
+  const submitBox = await page.getByRole("button", { name: "Post discussion" }).boundingBox();
   if (!barBox || !submitBox) throw new Error("Expected the navigation and post button to be visible.");
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   expect(barBox.y + barBox.height).toBe(geometry.viewport);
   expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(barBox.y);
 
   await nav.getByRole("link", { name: "Admin", exact: true }).press("Tab");
+  await expect(page.getByRole("link", { name: "Browse discussions", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByLabel("Topic", { exact: true })).toBeFocused();
   await expect(more).toHaveAttribute("aria-expanded", "false");
 
