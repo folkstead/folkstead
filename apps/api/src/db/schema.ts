@@ -1,4 +1,5 @@
-import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
@@ -208,6 +209,7 @@ export const chatMessage = sqliteTable("chat_message", {
   createFingerprint: text("create_fingerprint").notNull(),
   sequence: integer("sequence").notNull(),
   version: integer("version").notNull().default(1),
+  reactionRevision: integer("reaction_revision").notNull().default(0),
   body: text("body"),
   quoteMessageId: text("quote_message_id"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
@@ -223,11 +225,37 @@ export const chatMessage = sqliteTable("chat_message", {
   index("chat_message_quote").on(table.communityId, table.feed, table.quoteMessageId),
 ]);
 
+export const chatMessageMeetup = sqliteTable("chat_message_meetup", {
+  communityId: text("community_id").notNull(),
+  feed: text("feed", { enum: ["community"] }).notNull(),
+  messageId: text("message_id").notNull(),
+  meetupId: text("meetup_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.feed, table.messageId] }),
+  check("chat_message_meetup_feed", sql`${table.feed} = 'community'`),
+  foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }),
+  index("chat_message_meetup_reference").on(table.communityId, table.meetupId),
+]);
+
+export const chatReaction = sqliteTable("chat_reaction", {
+  communityId: text("community_id").notNull(),
+  feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
+  messageId: text("message_id").notNull(),
+  memberId: text("member_id").notNull(),
+  emoji: text("emoji", { enum: ["like", "love", "celebrate"] }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.feed, table.messageId, table.emoji, table.memberId] }),
+  check("chat_reaction_emoji", sql`${table.emoji} in ('like', 'love', 'celebrate')`),
+  foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+]);
+
 export const chatChange = sqliteTable("chat_change", {
   communityId: text("community_id").notNull(),
   feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
   cursor: integer("cursor").notNull(),
-  kind: text("kind", { enum: ["created", "edited", "removed", "quote-updated"] }).notNull(),
+  kind: text("kind", { enum: ["created", "edited", "removed", "quote-updated", "meetup-updated", "reaction-updated"] }).notNull(),
   messageId: text("message_id").notNull(),
   messageVersion: integer("message_version").notNull(),
 }, (table) => [
@@ -254,7 +282,7 @@ export const chatMutation = sqliteTable("chat_mutation", {
   memberId: text("member_id").notNull(),
   messageId: text("message_id").notNull(),
   operationKey: text("operation_key").notNull(),
-  kind: text("kind", { enum: ["edit", "remove"] }).notNull(),
+  kind: text("kind", { enum: ["edit", "remove", "reaction"] }).notNull(),
   fingerprint: text("fingerprint").notNull(),
 }, (table) => [
   primaryKey({ columns: [table.communityId, table.feed, table.memberId, table.operationKey] }),

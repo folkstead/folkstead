@@ -1,12 +1,15 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
-import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatQuoteExcerptLength, chatReadPositionSchema } from "../../../../../libs/contracts/src/chat";
-import type { ChatFeed, ChatMessage, ChatPage } from "../../../../../libs/contracts/src/chat";
+import { chatChangesSchema, chatEmojiSchema, chatMeetupQuote, chatMessageSchema, chatPageSchema, chatQuoteExcerptLength, chatReadPositionSchema } from "../../../../../libs/contracts/src/chat";
+import type { ChatEmoji, ChatFeed, ChatMessage, ChatPage, SetChatReaction } from "../../../../../libs/contracts/src/chat";
 import type { Community } from "../../../../../libs/contracts/src/community";
+import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
 import { Button, Field } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
 import { Intro } from "../../routes/communities";
-import { chatDraft, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, saveChatDraft, saveChatOutbound, saveChatReply, subscribeChatAttempt } from "./draft-store";
+import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
+import { chatAttachment, chatDraft, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, saveChatAttachment, saveChatDraft, saveChatOutbound, saveChatReply, subscribeChatAttempt, takeChatMeetup } from "./draft-store";
+import type { ChatSendAttempt } from "./draft-store";
 import "./chat.css";
 
 export function chatPath(communityId: string, feed: ChatFeed) {
@@ -33,9 +36,18 @@ function newerQuote(left: ChatMessage["quote"], right: ChatMessage["quote"]) {
 }
 
 function newerMessage(left: ChatMessage | undefined, right: ChatMessage) {
-  if (!left || right.version > left.version) return right;
-  if (right.version < left.version) return left;
-  return { ...right, quote: newerQuote(left.quote, right.quote) };
+  if (!left) return right;
+  if (right.removed) return right;
+  if (left.removed) return left;
+  const text = right.version >= left.version ? right : left;
+  const reactions = right.reactionRevision >= left.reactionRevision ? right : left;
+  return {
+    ...text,
+    quote: newerQuote(left.quote, right.quote),
+    meetup: (right.meetup?.version ?? 0) >= (left.meetup?.version ?? 0) ? right.meetup : left.meetup,
+    reactions: reactions.reactions,
+    reactionRevision: reactions.reactionRevision,
+  };
 }
 
 export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[], sources = new Map<string, ChatMessage>()) {
@@ -51,7 +63,7 @@ export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[], s
       merged.set(id, { ...loaded, quote: {
         messageId: source.id,
         version: source.version,
-        body: source.removed ? null : source.body?.slice(0, chatQuoteExcerptLength) ?? null,
+        body: source.removed ? null : source.body?.slice(0, chatQuoteExcerptLength) ?? chatMeetupQuote,
         edited: source.edited,
         unavailable: source.removed,
       } });
@@ -63,6 +75,12 @@ export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[], s
 function formatTime(value: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
+
+const reactionLabels = {
+  like: { icon: "👍", label: "Like" },
+  love: { icon: "❤️", label: "Love" },
+  celebrate: { icon: "🎉", label: "Celebrate" },
+};
 
 function MessageActions({ message, community, feed, canPost, onReply, onChanged }: {
   message: ChatMessage;
@@ -80,9 +98,60 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
   const [stale, setStale] = useState(false);
   const [reviewedVersion, setReviewedVersion] = useState(message.version);
   const [copyStatus, setCopyStatus] = useState("");
+  const [showReactions, setShowReactions] = useState(false);
+  const [reactionPending, setReactionPending] = useState(false);
+  const [failedReaction, setFailedReaction] = useState<SetChatReaction>();
+  const [heldChip, setHeldChip] = useState<{ reaction: ChatMessage["reactions"][number]; trigger: HTMLButtonElement }>();
+  const reactionInFlight = useRef(false);
+  const actionsTrigger = useRef<HTMLElement>(null);
   const attempt = useRef<{ payload: string; key: string }>();
   const canRemove = message.isOwn || community.membership.role === "owner";
   const path = chatPath(community.id, feed) + "/messages/" + encodeURIComponent(message.id);
+  const chipDisappeared = heldChip && !message.reactions.some(({ emoji }) => emoji === heldChip.reaction.emoji);
+  const visibleReactions = chipDisappeared ? [...message.reactions, heldChip.reaction] : message.reactions;
+
+  useLayoutEffect(() => {
+    if (!heldChip || reactionPending) return;
+    if (chipDisappeared && document.activeElement === heldChip.trigger) actionsTrigger.current?.focus();
+    setHeldChip(undefined);
+  }, [heldChip, reactionPending, chipDisappeared]);
+
+  async function react(input: SetChatReaction, trigger?: HTMLButtonElement) {
+    if (reactionInFlight.current) return;
+    reactionInFlight.current = true;
+    setReactionPending(true);
+    try {
+      const next = await api(path + "/reactions", chatMessageSchema, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+      });
+      if (trigger === document.activeElement) actionsTrigger.current?.focus();
+      setFailedReaction(undefined);
+      onChanged(next);
+    } catch {
+      setFailedReaction(input);
+    } finally {
+      reactionInFlight.current = false;
+      setReactionPending(false);
+    }
+  }
+
+  function reactionButton(emoji: ChatEmoji, chip: boolean) {
+    const reaction = (chip ? visibleReactions : message.reactions).find((item) => item.emoji === emoji);
+    const { icon, label } = reactionLabels[emoji];
+    const count = reaction?.count ?? 0;
+    const pressed = reaction?.isOwn ?? false;
+    const blocked = reactionPending || !!failedReaction;
+    return <Button key={emoji} type="button" variant="secondary" className="chat-reaction"
+      aria-label={chip ? `${label}, ${count} ${count === 1 ? "reaction" : "reactions"}` : label}
+      aria-pressed={pressed} aria-disabled={blocked}
+      onClick={(event) => {
+        if (blocked || reactionInFlight.current) return;
+        if (chip && reaction) setHeldChip({ reaction, trigger: event.currentTarget });
+        void react({ emoji, active: !pressed, operationKey: crypto.randomUUID() });
+      }}>
+      <span aria-hidden="true">{icon}</span> {chip ? count : label}
+    </Button>;
+  }
 
   async function copyLink() {
     setCopyStatus("");
@@ -127,28 +196,58 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
   }
 
   return <>
+    {!message.removed && visibleReactions.length > 0 && <div className="row chat-reactions" aria-label="Reactions" role="group">
+      {chatEmojiSchema.options.map((emoji) => visibleReactions.some((reaction) => reaction.emoji === emoji) && reactionButton(emoji, true))}
+    </div>}
     <details className="chat-actions">
-      <summary>Actions</summary>
+      <summary ref={actionsTrigger}>Actions</summary>
       <div className="row">
         {canPost && !message.removed && <Button variant="secondary" onClick={onReply}>Reply</Button>}
+        {!message.removed && <Button variant="secondary" aria-expanded={showReactions} onClick={() => setShowReactions(!showReactions)}>Add reaction</Button>}
         <Button variant="secondary" onClick={() => void copyLink()}>Copy link</Button>
         {canPost && message.isOwn && !message.removed && <Button variant="secondary" onClick={() => { setBody(message.body ?? ""); setReviewedVersion(message.version); setStale(false); attempt.current = undefined; setMode("edit"); }}>Edit</Button>}
         {canRemove && !message.removed && <Button variant="secondary" className="chat-remove" onClick={() => { setReviewedVersion(message.version); setStale(false); attempt.current = undefined; setMode("remove"); }}>Remove</Button>}
       </div>
+      {!message.removed && showReactions && <div className="row chat-reactions" aria-label="Add reaction" role="group">
+        {chatEmojiSchema.options.map((emoji) => reactionButton(emoji, false))}
+      </div>}
     </details>
+    {!message.removed && failedReaction && <div className="row">
+      <p className="error" role="alert">We couldn’t save your reaction.</p>
+      <Button variant="secondary" aria-disabled={reactionPending} onClick={(event) => void react(failedReaction, event.currentTarget)}>Retry reaction</Button>
+    </div>}
     {copyStatus && <p className={copyStatus === "Link copied." ? "hint" : "error"} role="status">{copyStatus}</p>}
-    {mode === "edit" && <form className="chat-inline-form form-stack" onSubmit={(event) => { event.preventDefault(); void mutate("edit"); }}>
+    {!message.removed && mode === "edit" && <form className="chat-inline-form form-stack" onSubmit={(event) => { event.preventDefault(); void mutate("edit"); }}>
       <Field as="textarea" label="Edit message" error={error || undefined} controlProps={{ value: body, onChange: (event) => setBody(event.target.value), maxLength: 2_000, required: true }} />
       {stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>}
       <div className="row"><Button type="submit" disabled={pending || stale}>Save changes</Button><Button type="button" variant="secondary" onClick={() => setMode("none")}>Cancel</Button></div>
     </form>}
-    {mode === "remove" && <form className="chat-inline-form form-stack" onSubmit={(event) => { event.preventDefault(); void mutate("remove"); }}>
+    {!message.removed && mode === "remove" && <form className="chat-inline-form form-stack" onSubmit={(event) => { event.preventDefault(); void mutate("remove"); }}>
       {!message.isOwn && <Field label="Reason" error={error || undefined} controlProps={{ value: reason, onChange: (event) => setReason(event.target.value), maxLength: 500, required: true }} />}
       {message.isOwn && error && <p className="error" role="alert">{error}</p>}
       {stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>}
       <div className="row"><Button type="submit" disabled={pending || stale || (!message.isOwn && !reason.trim())}>Remove message</Button><Button type="button" variant="secondary" onClick={() => setMode("none")}>Cancel</Button></div>
     </form>}
   </>;
+}
+
+type ChatMeetupProps = {
+  meetup: SharedMeetup;
+  slug: string;
+  navigate: ((url: string) => void) | undefined;
+};
+
+function ChatMeetupLink({ meetup, slug, navigate }: ChatMeetupProps) {
+  return <a href={`/c/${encodeURIComponent(slug)}/meetups/${encodeURIComponent(meetup.id)}`}
+    onClick={clientLink(navigate)} title={meetup.title}>{meetup.title}</a>;
+}
+
+function ChatMeetupCard(props: ChatMeetupProps) {
+  return <div className="chat-meetup-card stack-tight">
+    <ChatMeetupLink {...props} />
+    <MeetupTime meetup={props.meetup} showPlanningTime={false} />
+    <MeetupStatus meetup={props.meetup} />
+  </div>;
 }
 
 function ChatMessageRow({ message, community, feed, canPost, navigate, highlighted, onReply, onChanged }: {
@@ -170,7 +269,8 @@ function ChatMessageRow({ message, community, feed, canPost, navigate, highlight
       <p><span className="author">{message.author?.displayName ?? "Former member"}</span>{message.edited && !message.removed && <span className="meta"> · Edited</span>}</p>
       <time className="meta" dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
     </div>
-    <p className="reading-text">{message.removed ? "Message removed" : message.body}</p>
+    {(message.removed || message.body) && <p className="reading-text">{message.removed ? "Message removed" : message.body}</p>}
+    {!message.removed && message.meetup && <ChatMeetupCard meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     <MessageActions message={message} community={community} feed={feed} canPost={canPost} onReply={onReply} onChanged={onChanged} />
   </article>;
 }
@@ -188,6 +288,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   const base = chatPath(community.id, feed);
   const [messages, setMessages] = useState(initial.items);
   const [draft, setDraft] = useState(() => chatDraft(key));
+  const [attachment, setAttachment] = useState(() => chatAttachment(key));
   const [reply, setReplyState] = useState<ChatMessage | undefined>(() => chatReply(key));
   const [outbound, setOutboundState] = useState(() => chatOutbound(key));
   const [olderPending, setOlderPending] = useState(false);
@@ -197,10 +298,11 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   const [readSequence, setReadSequence] = useState(initial.readSequence);
   const [catchupError, setCatchupError] = useState("");
   const [awayFromBottom, setAwayFromBottom] = useState(false);
+  const composerId = useId();
   const timeline = useRef<HTMLDivElement>(null);
   const unreadStart = useRef(initial.firstUnreadSequence);
   const mounted = useRef(true);
-  const sending = useRef<{ body: string; quoteMessageId?: string; key: string }>();
+  const sending = useRef(false);
   const catching = useRef(false);
   const catchAgain = useRef(false);
   const visibleSequences = useRef(new Set<number>());
@@ -228,6 +330,10 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     saveChatReply(key, value);
     setReplyState(value);
   }
+  function attach(value: SharedMeetup | undefined) {
+    saveChatAttachment(key, value);
+    setAttachment(value);
+  }
   function setOutbound(value: ReturnType<typeof chatOutbound>) {
     saveChatOutbound(key, value);
     if (mounted.current) {
@@ -248,6 +354,15 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     }
   }), [key]);
   useEffect(() => {
+    if (feed !== "community" || contextMessageId) return;
+    const meetup = takeChatMeetup(community.id);
+    if (meetup) {
+      saveChatAttachment(key, meetup);
+      setAttachment(meetup);
+      document.getElementById(composerId)?.focus();
+    }
+  }, [community.id, composerId, contextMessageId, feed, key]);
+  useEffect(() => {
     remember(initial.items);
     captureAnchor();
     setMessages((current) => {
@@ -258,8 +373,8 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     setHasOlder((current) => current || initial.hasOlder);
     hasNewerRef.current = initial.hasNewer;
     setHasNewer(initial.hasNewer);
-    cursorRef.current = Math.max(cursorRef.current, initial.changeCursor);
-    setCursor((current) => Math.max(current, initial.changeCursor));
+    // A bounded snapshot cannot account for missed changes to retained history.
+    if (initial.changeCursor > cursorRef.current) void catchUpRef.current();
     readRef.current = Math.max(readRef.current, initial.readSequence);
     setReadSequence((current) => Math.max(current, initial.readSequence));
   }, [initial]);
@@ -321,8 +436,9 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     remember(page.items);
     cursorRef.current = page.changeCursor;
     setCursor(page.changeCursor);
-    setMessages(page.items.map((message) => known.current.get(message.id) ?? message));
-    messagesRef.current = page.items;
+    const next = safeMerge([], page.items);
+    setMessages(next);
+    messagesRef.current = next;
     hasNewerRef.current = page.hasNewer;
     setHasNewer(page.hasNewer);
     setHasOlder(page.hasOlder);
@@ -463,18 +579,22 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     return () => { observer.disconnect(); visibleSequences.current.clear(); };
   }, [base, contextMessageId, messages]);
 
-  async function sendRequest(request: { body: string; quoteMessageId?: string; key: string }) {
-    sending.current = request;
+  async function sendRequest(request: ChatSendAttempt) {
+    if (sending.current) return;
+    sending.current = true;
     setOutbound({ ...request, status: "sending" });
     try {
       const created = await api(base + "/messages", chatMessageSchema, {
         method: "POST",
         headers: { "Content-Type": "application/json", "idempotency-key": request.key },
-        body: JSON.stringify({ body: request.body, ...(request.quoteMessageId ? { quoteMessageId: request.quoteMessageId } : {}) }),
+        body: JSON.stringify({
+          body: request.body,
+          ...(request.quoteMessageId ? { quoteMessageId: request.quoteMessageId } : {}),
+          ...(request.meetup ? { meetupId: request.meetup.id } : {}),
+        }),
       });
       if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) {
         saveChatOutbound(key, undefined);
-        saveChatReply(key, undefined);
       }
       if (!mounted.current) return;
       captureAnchor();
@@ -483,23 +603,24 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
         messagesRef.current = next;
         return next;
       });
-      sending.current = undefined;
       setOutboundState(undefined);
-      setReplyState(undefined);
     } catch {
       if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) setOutbound({ ...request, status: "failed" });
+    } finally {
+      sending.current = false;
     }
   }
 
   function send(event: FormEvent) {
     event.preventDefault();
     const body = draft.trim();
-    if (!body || outbound) return;
-    const request = sending.current?.body === body && sending.current.quoteMessageId === reply?.id
-      ? sending.current
-      : { body, ...(reply ? { quoteMessageId: reply.id } : {}), key: crypto.randomUUID() };
+    if ((!body && !attachment) || outbound || sending.current) return;
+    const request = { body, ...(reply ? { quoteMessageId: reply.id } : {}),
+      ...(attachment ? { meetup: attachment } : {}), key: crypto.randomUUID() };
     setDraft("");
     saveChatDraft(key, "");
+    setReply(undefined);
+    attach(undefined);
     void sendRequest(request);
   }
 
@@ -510,11 +631,9 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     try {
       const page = await api(base + "/messages?" + new URLSearchParams({ beforeSequence: String(first.sequence) }).toString(), chatPageSchema, { signal: reads.current.signal });
       if (!mounted.current) return;
-      const protectedPage = page.items.map((message) => known.current.get(message.id) ?? message);
-      remember(page.items);
       captureAnchor();
       setMessages((current) => {
-        const next = mergeMessages(protectedPage, current, quoteSources.current);
+        const next = safeMerge(current, page.items);
         messagesRef.current = next;
         return next;
       });
@@ -534,11 +653,10 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     try {
       while (more && mounted.current) {
         const page = await api(base + "/messages?" + new URLSearchParams({ afterSequence: String(after) }).toString(), chatPageSchema, { signal: reads.current.signal });
-        const protectedPage = page.items.map((message) => known.current.get(message.id) ?? message);
-        remember(page.items);
+        if (!mounted.current) return;
         captureAnchor();
         setMessages((current) => {
-          const next = mergeMessages(current, protectedPage, quoteSources.current);
+          const next = safeMerge(current, page.items);
           messagesRef.current = next;
           return next;
         });
@@ -556,6 +674,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
 
   const canPost = feed === "community" || community.membership.role === "owner";
   const title = feed === "community" ? "Community Chat" : "Announcements";
+  const replySource = reply && (known.current.get(reply.id) ?? reply);
   return <section className="chat-page" data-change-cursor={cursor}>
     <Intro title="Chat" />
     <div className="chat-workspace">
@@ -568,7 +687,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
         {contextMessageId && <aside className="chat-context" data-testid="chat-context"><p className="hint">Viewing a linked message in context.</p><a href={feedUrl(community.slug, feed)} onClick={clientLink(navigate)}>Return to chat</a></aside>}
         <div className="chat-status" data-testid="chat-status" aria-live="polite">
           {olderPending && <span>Loading earlier messages…</span>}
-          {outbound?.status === "sending" && <span>Sending “{outbound.body}”…</span>}
+          {outbound?.status === "sending" && <span>Sending “{outbound.body || outbound.meetup?.title}”…</span>}
           {catchupError && <><span className="error">{catchupError}</span> <Button variant="secondary" onClick={() => void catchUp()}>Retry catch-up</Button></>}
         </div>
         {hasOlder && <Button variant="secondary" disabled={olderPending} onClick={() => void loadOlder()}>Load earlier messages</Button>}
@@ -584,23 +703,27 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
             {!contextMessageId && message.sequence === unreadStart.current && <p className="chat-unread-divider">New messages</p>}
             <ChatMessageRow message={message} community={community} feed={feed} canPost={canPost} navigate={navigate}
               highlighted={message.id === contextMessageId} onReply={() => setReply(message)}
-              onChanged={(changed) => { captureAnchor(); setMessages((current) => {
-                const next = safeMerge(current, [changed]);
+              onChanged={(changed) => { if (!mounted.current) return; captureAnchor(); setMessages((current) => {
+                const includesChanged = current.some(({ id }) => id === changed.id);
+                const next = safeMerge(current, [changed]).filter(({ id }) => includesChanged || id !== changed.id);
                 messagesRef.current = next;
                 return next;
               }); }} />
           </Fragment>)
             : <div className="empty"><h3>No messages yet</h3><p className="hint">Start the conversation when you’re ready.</p></div>}
           {outbound && <article className="chat-message chat-outbound" aria-busy={outbound.status === "sending"}>
-            <p className="author">{community.membership.displayName}</p><p className="reading-text">{outbound.body}</p>
+            <p className="author">{community.membership.displayName}</p>{outbound.body && <p className="reading-text">{outbound.body}</p>}
+            {outbound.meetup && <ChatMeetupCard meetup={outbound.meetup} slug={community.slug} navigate={navigate} />}
             {outbound.status === "failed" && <div className="row"><p className="error">Failed to send</p><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="secondary" onClick={() => setOutbound(undefined)}>Discard</Button></div>}
           </article>}
         </div>
         {hasNewer && !contextMessageId && <Button className="chat-jump" data-testid="chat-jump" onClick={() => void loadNewer()}>Jump to new messages</Button>}
         {canPost && !contextMessageId && <form className="chat-composer" onSubmit={(event) => void send(event)}>
-          {reply && <div className="chat-replying"><p className="hint">Replying to {reply.author?.displayName ?? "Former member"}: {reply.removed ? "Original message unavailable" : reply.body}</p><Button type="button" variant="secondary" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}
-          <Field as="textarea" label="Message" controlProps={{ name: "message", value: draft, onChange: (event) => setDraft(event.target.value), maxLength: 2_000, required: true }} />
-          <div className="row spread"><p className="hint">Posting as {community.membership.displayName} in {community.name}</p><Button type="submit" disabled={!draft.trim() || !!outbound}>Send</Button></div>
+          {replySource && <div className="chat-replying"><p className="hint">Replying to {replySource.author?.displayName ?? "Former member"}: {replySource.removed ? "Original message unavailable" : replySource.body ?? chatMeetupQuote}</p><Button type="button" variant="secondary" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}
+          {attachment && <div className="chat-replying chat-attachment"><ChatMeetupLink meetup={attachment} slug={community.slug} navigate={navigate} />
+            <Button type="button" variant="secondary" onClick={() => attach(undefined)}>Remove attachment</Button></div>}
+          <Field as="textarea" label={attachment ? "Message (optional)" : "Message"} controlProps={{ id: composerId, name: "message", value: draft, onChange: (event) => setDraft(event.target.value), maxLength: 2_000, required: !attachment }} />
+          <div className="row spread"><p className="hint">Posting as {community.membership.displayName} in {community.name}</p><Button type="submit" disabled={(!draft.trim() && !attachment) || !!outbound}>Send</Button></div>
         </form>}
       </div>
     </div>

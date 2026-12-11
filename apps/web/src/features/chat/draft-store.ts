@@ -1,9 +1,14 @@
 import type { ChatMessage } from "../../../../../libs/contracts/src/chat";
+import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
+
+export type ChatSendAttempt = { body: string; quoteMessageId?: string; meetup?: SharedMeetup; key: string };
 
 const drafts = new Map<string, string>();
 const replies = new Map<string, ChatMessage>();
-const outbound = new Map<string, { body: string; quoteMessageId?: string; key: string; status: "sending" | "failed" }>();
+const attachments = new Map<string, SharedMeetup>();
+const outbound = new Map<string, ChatSendAttempt & { status: "sending" | "failed" }>();
 const attemptListeners = new Map<string, Set<() => void>>();
+let stagedMeetup: SharedMeetup | undefined;
 let activeCommunity = "";
 let generation = 0;
 
@@ -11,7 +16,9 @@ export function enterChatCommunity(communityId: string | undefined) {
   if (activeCommunity && activeCommunity !== communityId) {
     drafts.clear();
     replies.clear();
+    attachments.clear();
     outbound.clear();
+    stagedMeetup = undefined;
     generation++;
   }
   activeCommunity = communityId ?? "";
@@ -47,6 +54,27 @@ export function chatOutbound(key: string) {
   return outbound.get(key);
 }
 
+export function stageChatMeetup(communityId: string, meetup: SharedMeetup) {
+  enterChatCommunity(communityId);
+  stagedMeetup = meetup;
+}
+
+export function takeChatMeetup(communityId: string) {
+  if (!isActiveChatCommunity(communityId)) return undefined;
+  const meetup = stagedMeetup;
+  stagedMeetup = undefined;
+  return meetup;
+}
+
+export function chatAttachment(key: string) {
+  return attachments.get(key);
+}
+
+export function saveChatAttachment(key: string, meetup: SharedMeetup | undefined) {
+  if (meetup) attachments.set(key, meetup);
+  else attachments.delete(key);
+}
+
 export function saveChatOutbound(key: string, value: ReturnType<typeof chatOutbound>) {
   if (value) outbound.set(key, value);
   else outbound.delete(key);
@@ -66,7 +94,9 @@ export function subscribeChatAttempt(key: string, listener: () => void) {
 export function clearChatDrafts() {
   drafts.clear();
   replies.clear();
+  attachments.clear();
   outbound.clear();
+  stagedMeetup = undefined;
   activeCommunity = "";
   generation++;
 }

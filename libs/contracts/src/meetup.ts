@@ -97,6 +97,9 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   canJoin: z.boolean(),
 });
 
+export const sharedMeetupSchema = meetupSummarySchema.omit({ organizerDisplayName: true }).extend({ version: versionSchema });
+export type SharedMeetup = z.infer<typeof sharedMeetupSchema>;
+
 export const meetupListSummarySchema = meetupSummarySchema.extend({ ownAnswer: meetupAnswerSchema.nullable() });
 const noticeTimeSchema = z.strictObject({ startAt: z.iso.datetime(), planningZone: planningZoneSchema });
 const meetupChangeFieldSchema = z.enum(["start", "planning-zone", "duration", "participation", "location", "meeting-link"]);

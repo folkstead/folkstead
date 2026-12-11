@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sharedMeetupSchema } from "./meetup.js";
 
 export const chatFeedSchema = z.enum(["community", "announcements"]);
 export type ChatFeed = z.infer<typeof chatFeedSchema>;
@@ -6,6 +7,16 @@ export type ChatFeed = z.infer<typeof chatFeedSchema>;
 const sequenceSchema = z.number().int().nonnegative();
 const messageTextSchema = z.string().trim().min(1).max(2_000);
 export const chatQuoteExcerptLength = 280;
+export const chatMeetupQuote = "Shared a Meetup";
+export const chatEmojiSchema = z.enum(["like", "love", "celebrate"]);
+export type ChatEmoji = z.infer<typeof chatEmojiSchema>;
+
+export const setChatReactionSchema = z.object({
+  emoji: chatEmojiSchema,
+  active: z.boolean(),
+  operationKey: z.uuid(),
+}).strict();
+export type SetChatReaction = z.infer<typeof setChatReactionSchema>;
 
 export const chatQuoteSchema = z.object({
   messageId: z.uuid(),
@@ -28,6 +39,9 @@ export const chatMessageSchema = z.object({
   edited: z.boolean(),
   removed: z.boolean(),
   quote: chatQuoteSchema.nullable(),
+  meetup: sharedMeetupSchema.nullable(),
+  reactionRevision: sequenceSchema,
+  reactions: z.array(z.object({ emoji: chatEmojiSchema, count: z.int().positive(), isOwn: z.boolean() })),
 });
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
 
@@ -59,8 +73,11 @@ export const chatPageSchema = z.object({
 export type ChatPage = z.infer<typeof chatPageSchema>;
 
 export const createChatMessageSchema = z.object({
-  body: messageTextSchema,
+  body: z.string().trim().max(2_000).default(""),
   quoteMessageId: z.uuid().optional(),
+  meetupId: z.uuid().optional(),
+}).refine(({ body, meetupId }) => body.length > 0 || meetupId !== undefined, {
+  path: ["body"], message: "Enter a message or attach a Meetup.",
 });
 export type CreateChatMessage = z.infer<typeof createChatMessageSchema>;
 
@@ -87,7 +104,7 @@ export type ChatChangesQuery = z.infer<typeof chatChangesQuerySchema>;
 
 export const chatChangeSchema = z.object({
   cursor: z.number().int().positive(),
-  kind: z.enum(["created", "edited", "removed", "quote-updated"]),
+  kind: z.enum(["created", "edited", "removed", "quote-updated", "meetup-updated", "reaction-updated"]),
   message: chatMessageSchema,
 });
 export const chatChangesSchema = z.object({

@@ -7,12 +7,13 @@ import type { CommunitiesDashboard } from "../../../../libs/contracts/src/commun
 import { meetupNoticeChangeSchema, meetupTimeOptions } from "../../../../libs/contracts/src/meetup.js";
 import type {
   CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange,
-  MeetupRsvp, MeetupSummary, MeetupTransition, UpdateMeetup,
+  MeetupRsvp, MeetupSummary, MeetupTransition, SharedMeetup, UpdateMeetup,
 } from "../../../../libs/contracts/src/meetup.js";
+import { ChatFeedWakeups, recordChatChange } from "../chat/feed-changes.js";
 import { activeCommunityAccount, activeCommunityMember, MembershipGuard } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { community, meetup, meetupChangeNotice, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
+import { chatMessage, chatMessageMeetup, community, meetup, meetupChangeNotice, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
 
 const pageSize = 20;
 const minute = 60_000;
@@ -140,6 +141,7 @@ export class MeetupsService {
   constructor(
     @Inject(DATABASE) private readonly db: AppDatabase,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
+    @Inject(ChatFeedWakeups) private readonly chatWakeups: ChatFeedWakeups,
   ) {}
 
   list(accountId: string, communityId: string, { view, cursor }: MeetupListQuery) {
@@ -290,6 +292,15 @@ export class MeetupsService {
     });
   }
 
+  shared(db: Pick<AppDatabase, "select">, accountId: string, communityId: string, id: string): SharedMeetup {
+    this.memberships.require(accountId, communityId);
+    const row = this.find(db, communityId, id);
+    return {
+      id: row.id, title: row.title, startAt: row.startAt.toISOString(), durationMinutes: row.durationMinutes,
+      mode: row.mode, status: row.status, planningZone: row.planningZone, version: row.version,
+    };
+  }
+
   create(accountId: string, communityId: string, operationKey: string, input: CreateMeetup) {
     const originalFingerprint = fingerprint(input);
     const choice = timeChoice(input);
@@ -317,7 +328,7 @@ export class MeetupsService {
   change(accountId: string, communityId: string, id: string, operationKey: string, change: Change) {
     const currentFingerprint = fingerprint(change);
     const choice = change.action === "edit" ? timeChoice(change.input) : undefined;
-    return this.db.transaction((tx) => {
+    const shared = this.db.transaction((tx) => {
       const { membership: actor } = this.memberships.require(accountId, communityId);
       const row = this.find(tx, communityId, id);
       const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
@@ -327,7 +338,7 @@ export class MeetupsService {
       )).get();
       if (previous) {
         if (previous.fingerprint !== currentFingerprint) throw operationConflict();
-        return { id };
+        return false;
       }
       const now = new Date();
       const allowed = permissions(row, actor, now);
@@ -359,8 +370,22 @@ export class MeetupsService {
         }
       }
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
-      return { id };
+      return change.action !== "rsvp" && this.recordShareChanges(tx, communityId, id);
     }, { behavior: "immediate" });
+    if (shared) this.chatWakeups.notify(communityId, "community");
+    return { id };
+  }
+
+  private recordShareChanges(tx: Transaction, communityId: string, meetupId: string) {
+    const messages = tx.select({ messageId: chatMessage.id, messageVersion: chatMessage.version })
+      .from(chatMessageMeetup)
+      .innerJoin(chatMessage, and(eq(chatMessage.communityId, chatMessageMeetup.communityId),
+        eq(chatMessage.feed, chatMessageMeetup.feed), eq(chatMessage.id, chatMessageMeetup.messageId)))
+      .where(and(eq(chatMessageMeetup.communityId, communityId), eq(chatMessageMeetup.meetupId, meetupId), isNull(chatMessage.removedAt))).all();
+    for (const message of messages) {
+      recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...message });
+    }
+    return messages.length > 0;
   }
 
   private recordNotices(tx: Transaction, row: MeetupRow, change: MeetupNoticeChange, { version, updatedAt }: Pick<MeetupRow, "version" | "updatedAt">) {
@@ -410,7 +435,7 @@ export class MeetupsService {
     else tx.insert(meetupRsvp).values({ ...scope, ...values }).run();
   }
 
-  private find(tx: Transaction, communityId: string, id: string) {
+  private find(tx: Pick<AppDatabase, "select">, communityId: string, id: string) {
     const row = tx.select().from(meetup).where(and(eq(meetup.communityId, communityId), eq(meetup.id, id))).get();
     if (!row) throw new NotFoundException({ code: "MEETUP_NOT_FOUND" });
     return row;
