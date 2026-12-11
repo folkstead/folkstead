@@ -44,6 +44,8 @@ p { line-height: 1.6; }
 .input[aria-invalid="true"] { border-color: var(--destructive); }
 .textarea { min-height: 92px; resize: vertical; }
 :focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+.anchor-target { scroll-margin-top: 1rem; }
+.discussion-shortcut { margin-bottom: 12px; }
 a { color: var(--primary); text-decoration: underline; text-underline-offset: .17em; }
 .auth-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: .9rem; }
 .error { color: var(--destructive); }

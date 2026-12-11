@@ -204,7 +204,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
           ) : <p className="hint">No invitations yet.</p>}
           {errorMessage && <p className="error" role="alert">{errorMessage}</p>}
           {stale && <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(refresh)}>Refresh invitations</Button>}
-          <p className="hint">Only invited people can join. Only active members can read community conversations.</p>
+          <p className="hint">Only invited people can join. Only active members can read community discussions.</p>
         </section>
         <CommunityPreview name={community.name} purpose={community.purpose} theme={community.theme} logo={communityLogo(community)} />
       </div>
