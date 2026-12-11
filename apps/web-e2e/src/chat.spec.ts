@@ -323,3 +323,77 @@ test("a lost send response retries once while reconnect catch-up preserves the r
     await memberContext.close();
   }
 });
+
+test("search opens both feeds in context and pins update for another member", async ({ page, browser }) => {
+  test.setTimeout(75_000);
+  const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const member = await memberContext.newPage();
+    const name = "Finding Chat Garden";
+    const email = "chat-finding-member@example.test";
+    await signUp(page, "chat-finding-owner@example.test");
+    await createCommunity(page, name, "Search owner");
+    const invitation = await invite(page, email);
+    await signUp(member, email, new URL(invitation).pathname);
+    await join(member, name, "Search member");
+    await openChat(page);
+    await openChat(member);
+    await send(page, "The library key is in the blue box.");
+    await page.getByRole("link", { name: "Announcements", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
+    await send(page, "Library hours begin at noon.");
+
+    await member.getByRole("link", { name: "Search Messages" }).click();
+    await expect(member.getByRole("heading", { name: "Search Messages" })).toBeVisible();
+    await member.getByLabel("Search messages").fill("library");
+    await member.getByRole("button", { name: "Search", exact: true }).press("Enter");
+    const results = member.getByRole("region", { name: "Search results" });
+    await expect(results.getByRole("article")).toHaveCount(2);
+    await expect(results).toContainText("Community Chat");
+    await expect(results).toContainText("Announcements");
+    await results.getByRole("article").filter({ hasText: "Library hours" }).getByRole("link", { name: "View in conversation" }).click();
+    await expect(member.getByTestId("chat-context")).toBeVisible();
+    await expect(message(member, "Library hours begin at noon.")).toBeVisible();
+    await expect(member.getByLabel("Message", { exact: true })).toHaveCount(0);
+    await member.getByRole("link", { name: "Return to chat" }).click();
+    await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
+
+    const ownerRow = await openActions(page, "Library hours begin at noon.");
+    await ownerRow.getByRole("button", { name: "Pin message" }).click();
+    await expect(ownerRow.getByRole("button", { name: "Unpin message" })).toBeVisible();
+    const memberPins = member.locator(".chat-pins");
+    await expect(memberPins.getByText("Pinned Messages", { exact: true })).toBeVisible();
+    await memberPins.locator("summary").press("Enter");
+    await expect(memberPins.getByText("Library hours begin at noon.")).toBeVisible();
+    await expect(memberPins.getByRole("link", { name: "View in conversation" })).toBeVisible();
+    await expect(member.getByRole("button", { name: "Pin message" })).toHaveCount(0);
+    await member.getByRole("link", { name: "Community Chat", exact: true }).click();
+    await expect(member.getByRole("button", { name: "Send", exact: true })).toBeInViewport();
+    await member.getByRole("link", { name: "Announcements", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
+
+    await ownerRow.getByRole("button", { name: "Unpin message" }).click();
+    await member.locator(".chat-pins summary").press("Enter");
+    await expect(memberPins.getByText("No pinned messages yet.")).toBeVisible();
+    await ownerRow.getByRole("button", { name: "Pin message" }).click();
+    await expect(memberPins.getByText("Library hours begin at noon.")).toBeVisible();
+    await member.getByRole("link", { name: "Search Messages" }).click();
+    await expect(member.getByRole("heading", { name: "Search Messages" })).toBeVisible();
+    await member.getByLabel("Search messages").fill("library");
+    await member.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(member.getByRole("region", { name: "Search results" }).getByRole("article")).toHaveCount(2);
+    await ownerRow.getByRole("button", { name: "Remove" }).click();
+    await ownerRow.getByRole("button", { name: "Remove message" }).click();
+    await expect(member.getByRole("region", { name: "Search results" }).getByRole("article")).toHaveCount(1);
+    await member.getByRole("link", { name: "Announcements", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
+    await member.locator(".chat-pins summary").press("Enter");
+    await expect(member.locator(".chat-pins").getByText("No pinned messages yet.")).toBeVisible();
+    await member.getByRole("link", { name: "Search Messages" }).click();
+    await expect(member.getByRole("heading", { name: "Search Messages" })).toBeVisible();
+    await member.getByLabel("Search messages").fill("not-present-anywhere");
+    await member.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(member.getByText("No messages found.")).toBeVisible();
+    await expect(member.getByRole("navigation", { name: "Community mobile" })).toBeVisible();
+  } finally { await memberContext.close(); }
+});

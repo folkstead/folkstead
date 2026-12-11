@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, count, desc, eq, gt, isNull, lt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import type {
-  ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, CreateChatMessage, EditChatMessage, RemoveChatMessage, SetChatReaction,
+  ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, ChatPinsQuery, ChatSearchQuery, CreateChatMessage, EditChatMessage, RemoveChatMessage, SetChatPin, SetChatReaction,
 } from "../../../../libs/contracts/src/chat.js";
 import { activeCommunityMember } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
@@ -24,6 +25,27 @@ function fingerprint(value: object) {
 
 function missingMessage() {
   return new NotFoundException({ code: "CHAT_MESSAGE_NOT_FOUND" });
+}
+
+const pageCursorSchema = z.object({ communityId: z.uuid(), scope: z.enum(["search", "pins"]), key: z.string(), at: z.number().int().min(0).max(8_640_000_000_000_000), id: z.uuid() }).strict();
+type PageCursor = z.infer<typeof pageCursorSchema>;
+
+function pageCursor(value: string | undefined, communityId: string, scope: PageCursor["scope"], key: string) {
+  if (!value) return undefined;
+  try {
+    if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("Invalid encoding");
+    const decoded = Buffer.from(value, "base64url");
+    if (decoded.toString("base64url") !== value) throw new Error("Invalid encoding");
+    const parsed = pageCursorSchema.parse(JSON.parse(decoded.toString("utf8")));
+    if (parsed.communityId !== communityId || parsed.scope !== scope || parsed.key !== key) throw new Error("Wrong page context");
+    return parsed;
+  } catch {
+    throw new BadRequestException({ code: "INVALID_CHAT_PAGE_CURSOR" });
+  }
+}
+
+function encodePageCursor(value: PageCursor) {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
 function requireMember(db: ReadDatabase, accountId: string, communityId: string): Member {
@@ -121,6 +143,51 @@ export class ChatService {
     });
   }
 
+  search(accountId: string, communityId: string, query: ChatSearchQuery) {
+    return this.db.transaction((tx) => {
+      const member = requireMember(tx, accountId, communityId);
+      const cursor = pageCursor(query.cursor, communityId, "search", query.q);
+      const changeCursors = {
+        community: tx.select({ head: chatFeedHead.changeHead }).from(chatFeedHead).where(and(eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, "community"))).get()?.head ?? 0,
+        announcements: tx.select({ head: chatFeedHead.changeHead }).from(chatFeedHead).where(and(eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, "announcements"))).get()?.head ?? 0,
+      };
+      // SQLite lower() folds ASCII; instr treats percent and underscore as literal text.
+      const rows = tx.select().from(chatMessage).where(and(
+        eq(chatMessage.communityId, communityId), isNull(chatMessage.removedAt), isNotNull(chatMessage.body),
+        sql`instr(lower(${chatMessage.body}), lower(${query.q})) > 0`,
+        cursor ? or(lt(chatMessage.createdAt, new Date(cursor.at)), and(eq(chatMessage.createdAt, new Date(cursor.at)), lt(chatMessage.id, cursor.id))) : undefined,
+      )).orderBy(desc(chatMessage.createdAt), desc(chatMessage.id)).limit(query.limit + 1).all();
+      const items = rows.slice(0, query.limit);
+      const last = items.at(-1);
+      return {
+        items: items.map((row) => this.project(tx, member, row)),
+        nextCursor: rows.length > query.limit && last ? encodePageCursor({ communityId, scope: "search", key: query.q, at: last.createdAt.getTime(), id: last.id }) : null,
+        changeCursors,
+      };
+    });
+  }
+
+  pins(accountId: string, communityId: string, feed: ChatFeed, query: ChatPinsQuery) {
+    return this.db.transaction((tx) => {
+      const member = requireMember(tx, accountId, communityId);
+      const cursor = pageCursor(query.cursor, communityId, "pins", feed);
+      const changeCursor = tx.select({ head: chatFeedHead.changeHead }).from(chatFeedHead).where(and(
+        eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
+      )).get()?.head ?? 0;
+      const rows = tx.select().from(chatMessage).where(and(
+        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), isNull(chatMessage.removedAt), isNotNull(chatMessage.pinnedAt),
+        cursor ? or(lt(chatMessage.pinnedAt, new Date(cursor.at)), and(eq(chatMessage.pinnedAt, new Date(cursor.at)), lt(chatMessage.id, cursor.id))) : undefined,
+      )).orderBy(desc(chatMessage.pinnedAt), desc(chatMessage.id)).limit(query.limit + 1).all();
+      const items = rows.slice(0, query.limit);
+      const last = items.at(-1);
+      return {
+        items: items.map((row) => this.project(tx, member, row)),
+        nextCursor: rows.length > query.limit && last?.pinnedAt ? encodePageCursor({ communityId, scope: "pins", key: feed, at: last.pinnedAt.getTime(), id: last.id }) : null,
+        changeCursor,
+      };
+    });
+  }
+
   create(accountId: string, communityId: string, feed: ChatFeed, operationKey: string, input: CreateChatMessage): ChatMessage {
     const requestFingerprint = fingerprint(input);
     const result = this.db.transaction((tx) => {
@@ -183,7 +250,8 @@ export class ChatService {
       if (removesOther && member.role !== "owner") throw missingMessage();
       if (removesOther && !input.reason) throw new BadRequestException({ code: "MODERATION_REASON_REQUIRED" });
       const now = new Date();
-      const updated = tx.update(chatMessage).set({ body: null, version: row.version + 1, updatedAt: now, removedAt: now })
+      const updated = tx.update(chatMessage).set({ body: null, version: row.version + 1, updatedAt: now, removedAt: now,
+        pinnedAt: null, pinRevision: row.pinnedAt ? row.pinRevision + 1 : row.pinRevision })
         .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId))).returning().get();
       if (feed === "community") tx.delete(chatMessageMeetup).where(and(
         eq(chatMessageMeetup.communityId, communityId), eq(chatMessageMeetup.feed, feed), eq(chatMessageMeetup.messageId, messageId),
@@ -207,6 +275,14 @@ export class ChatService {
           eq(chatReaction.messageId, messageId), eq(chatReaction.memberId, member.id), eq(chatReaction.emoji, emoji))).run();
       if (result.changes === 0) return row;
       return tx.update(chatMessage).set({ reactionRevision: row.reactionRevision + 1 })
+        .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId))).returning().get();
+    });
+  }
+
+  pin(accountId: string, communityId: string, feed: ChatFeed, messageId: string, input: SetChatPin): ChatMessage {
+    return this.mutate(accountId, communityId, feed, messageId, "pin", input, (tx, _member, row) => {
+      if ((row.pinnedAt !== null) === input.pinned) return row;
+      return tx.update(chatMessage).set({ pinnedAt: input.pinned ? new Date() : null, pinRevision: row.pinRevision + 1 })
         .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId))).returning().get();
     });
   }
@@ -280,13 +356,14 @@ export class ChatService {
     communityId: string,
     feed: ChatFeed,
     messageId: string,
-    kind: "edit" | "remove" | "reaction",
-    input: EditChatMessage | RemoveChatMessage | SetChatReaction,
+    kind: "edit" | "remove" | "reaction" | "pin",
+    input: EditChatMessage | RemoveChatMessage | SetChatReaction | SetChatPin,
     apply: (tx: Transaction, member: Member, row: typeof chatMessage.$inferSelect) => typeof chatMessage.$inferSelect,
   ) {
     const requestFingerprint = fingerprint({ kind, ...input });
     const result = this.db.transaction((tx) => {
       const member = requireMember(tx, accountId, communityId);
+      if (kind === "pin" && member.role !== "owner") throw missingMessage();
       const receipt = tx.select().from(chatMutation).where(and(
         eq(chatMutation.communityId, communityId), eq(chatMutation.feed, feed),
         eq(chatMutation.memberId, member.id), eq(chatMutation.operationKey, input.operationKey),
@@ -305,14 +382,14 @@ export class ChatService {
         eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId),
       )).get();
       if (!row) throw missingMessage();
-      if (kind === "reaction" && row.removedAt) throw missingMessage();
+      if ((kind === "reaction" || kind === "pin") && row.removedAt) throw missingMessage();
       if (row.removedAt || ("expectedVersion" in input && row.version !== input.expectedVersion)) {
         throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
       }
       const updated = apply(tx, member, row);
       const changed = updated !== row;
       if (changed) recordChatChange(tx, {
-        communityId, feed, kind: kind === "edit" ? "edited" : kind === "remove" ? "removed" : "reaction-updated",
+        communityId, feed, kind: kind === "edit" ? "edited" : kind === "remove" ? "removed" : kind === "pin" ? "pin-updated" : "reaction-updated",
         messageId, messageVersion: updated.version,
       });
       tx.insert(chatMutation).values({
@@ -360,6 +437,8 @@ export class ChatService {
       } : null,
       meetup: attachment ? this.meetups.shared(db, member.accountId, row.communityId, attachment.meetupId) : null,
       reactionRevision: row.reactionRevision,
+      pinned: row.pinnedAt !== null,
+      pinRevision: row.pinRevision,
       reactions,
     };
   }

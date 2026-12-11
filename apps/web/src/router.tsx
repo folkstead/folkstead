@@ -20,6 +20,7 @@ import { MeetupList } from "./features/meetups/meetup-list";
 import { meetupListPath, meetupPath } from "./features/meetups/resource";
 import type { MeetupView } from "./features/meetups/resource";
 import { ChatPageView, chatPath } from "./features/chat/chat";
+import { ChatSearchPage } from "./features/chat/chat-search";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
@@ -118,6 +119,9 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   if (typeof next !== "string") return {};
   const chatDestination = /^\/c\/[\w-]+\/chat(?:\/announcements)?(?:\?message=([a-fA-F\d-]+))?$/.exec(next);
   if (chatDestination && (chatDestination[1] === undefined || chatSearch({ message: chatDestination[1] }).message)) return { next };
+  if (/^\/c\/[\w-]+\/chat\/search$/.test(next)) return { next };
+  if (/^\/c\/[\w-]+\/chat\/search\?q=[^&#]+$/.test(next)
+    && chatSearchQuery({ q: new URLSearchParams(next.slice(next.indexOf("?") + 1)).get("q") }).q) return { next };
   return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
     ? { next }
     : {};
@@ -196,7 +200,8 @@ const secure = createRoute({
         const query = new URLSearchParams(location.searchStr);
         const view = /^\/c\/[\w-]+\/meetups$/.test(location.pathname) && query.get("view");
         const message = /^\/c\/[\w-]+\/chat(?:\/announcements)?$/.test(location.pathname) && chatSearch({ message: query.get("message") }).message;
-        const next = location.pathname + (view === "upcoming" || view === "past" ? "?view=" + view : message ? "?message=" + message : "");
+        const search = /^\/c\/[\w-]+\/chat\/search$/.test(location.pathname) && chatSearchQuery({ q: query.get("q") }).q;
+        const next = location.pathname + (view === "upcoming" || view === "past" ? "?view=" + view : message ? "?message=" + message : search ? "?q=" + encodeURIComponent(search) : "");
         redirect({ to: "/sign-in", search: nextSearch({ next }), throw: true });
       }
       throw error;
@@ -310,6 +315,13 @@ function chatSearch(search: Record<string, unknown>): { message?: string } {
     : {};
 }
 
+function chatSearchQuery(search: Record<string, unknown>): { q?: string; cursor?: string } {
+  const q = typeof search.q === "string" ? search.q.trim() : "";
+  return q.length >= 1 && q.length <= 200
+    ? { q, ...(typeof search.cursor === "string" && search.cursor.length <= 2_000 ? { cursor: search.cursor } : {}) }
+    : {};
+}
+
 const chat = createRoute({
   getParentRoute: () => community,
   path: "/chat",
@@ -343,6 +355,20 @@ const announcements = createRoute({
     const message = announcements.useSearch().message;
     const initial = announcements.useLoaderData();
     return <ChatPageView key={initial.viewerMembershipId + ":announcements:" + (message ?? "live")} community={current} feed="announcements" initial={initial} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
+  },
+});
+
+const searchMessages = createRoute({
+  getParentRoute: () => community,
+  path: "/chat/search",
+  validateSearch: chatSearchQuery,
+  component: function SearchMessages() {
+    const appRouter = useRouter();
+    const current = searchMessages.useRouteContext().community;
+    const raw = useRouterState({ select: (state) => state.location.searchStr });
+    const parsed = new URLSearchParams(raw);
+    const { q, cursor } = chatSearchQuery({ q: parsed.get("q"), cursor: parsed.get("cursor") });
+    return <ChatSearchPage key={current.id + ":" + (q ?? "") + ":" + (cursor ?? "")} community={current} q={q ?? ""} {...(cursor ? { cursor } : {})} navigate={(url) => appRouter.history.push(url)} />;
   },
 });
 
@@ -554,7 +580,7 @@ export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([communities, communitiesDashboard, createCommunity, community.addChildren([
-      welcome, legacyInvitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, chat, announcements, profile, members, memberProfile,
+      welcome, legacyInvitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, chat, announcements, searchMessages, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings]), legacyProfileDateSettings,
     ])]),
     ...(import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true ? [createRoute({ getParentRoute: () => root, path: "/dev/demo", component: DevDemoPage })] : []),

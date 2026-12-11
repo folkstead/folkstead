@@ -195,6 +195,8 @@ export const chatMessage = sqliteTable("chat_message", {
   sequence: integer("sequence").notNull(),
   version: integer("version").notNull().default(1),
   reactionRevision: integer("reaction_revision").notNull().default(0),
+  pinnedAt: integer("pinned_at", { mode: "timestamp_ms" }),
+  pinRevision: integer("pin_revision").notNull().default(0),
   body: text("body"),
   quoteMessageId: text("quote_message_id"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
@@ -208,6 +210,7 @@ export const chatMessage = sqliteTable("chat_message", {
   uniqueIndex("chat_message_create_operation").on(table.communityId, table.feed, table.authorId, table.createOperationKey),
   index("chat_message_timeline").on(table.communityId, table.feed, table.sequence),
   index("chat_message_quote").on(table.communityId, table.feed, table.quoteMessageId),
+  index("chat_message_pins").on(table.communityId, table.feed, table.pinnedAt, table.id),
 ]);
 
 export const chatMessageMeetup = sqliteTable("chat_message_meetup", {
@@ -240,7 +243,7 @@ export const chatChange = sqliteTable("chat_change", {
   communityId: text("community_id").notNull(),
   feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
   cursor: integer("cursor").notNull(),
-  kind: text("kind", { enum: ["created", "edited", "removed", "quote-updated", "meetup-updated", "reaction-updated"] }).notNull(),
+  kind: text("kind", { enum: ["created", "edited", "removed", "quote-updated", "meetup-updated", "reaction-updated", "pin-updated"] }).notNull(),
   messageId: text("message_id").notNull(),
   messageVersion: integer("message_version").notNull(),
 }, (table) => [
@@ -267,7 +270,7 @@ export const chatMutation = sqliteTable("chat_mutation", {
   memberId: text("member_id").notNull(),
   messageId: text("message_id").notNull(),
   operationKey: text("operation_key").notNull(),
-  kind: text("kind", { enum: ["edit", "remove", "reaction"] }).notNull(),
+  kind: text("kind", { enum: ["edit", "remove", "reaction", "pin"] }).notNull(),
   fingerprint: text("fingerprint").notNull(),
 }, (table) => [
   primaryKey({ columns: [table.communityId, table.feed, table.memberId, table.operationKey] }),

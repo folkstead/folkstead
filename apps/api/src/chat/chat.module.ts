@@ -6,10 +6,10 @@ import { SessionGuard } from "../auth/session.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { ChatFeedWakeupsModule } from "./feed-changes.js";
-import { ChatController } from "./chat.controller.js";
+import { ChatController, ChatSearchController } from "./chat.controller.js";
 import { ChatService } from "./chat.service.js";
 
-@Module({ imports: [ChatFeedWakeupsModule], controllers: [ChatController], providers: [SessionGuard, ChatService] })
+@Module({ imports: [ChatFeedWakeupsModule], controllers: [ChatController, ChatSearchController], providers: [SessionGuard, ChatService] })
 export class ChatModule {
   static register(db: AppDatabase, auth: PlatformAuth, meetups: DynamicModule): DynamicModule {
     return { module: ChatModule, imports: [meetups], providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }] };

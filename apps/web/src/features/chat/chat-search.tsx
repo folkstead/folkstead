@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent, MouseEvent } from "react";
+import { chatSearchPageSchema } from "../../../../../libs/contracts/src/chat";
+import type { ChatFeed, ChatMessage } from "../../../../../libs/contracts/src/chat";
+import type { Community } from "../../../../../libs/contracts/src/community";
+import { Button, Field } from "../../../../../libs/ui/src/controls";
+import { ApiError, api, communityPath } from "../../api";
+import { Intro } from "../../routes/communities";
+import "./chat.css";
+
+function link(event: MouseEvent<HTMLAnchorElement>, navigate: (url: string) => void) {
+  if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  navigate(event.currentTarget.pathname + event.currentTarget.search);
+}
+
+function searchUrl(slug: string, q: string, cursor?: string) {
+  const query = new URLSearchParams({ q });
+  if (cursor) query.set("cursor", cursor);
+  return `/c/${encodeURIComponent(slug)}/chat/search?${query.toString()}`;
+}
+
+function contextUrl(slug: string, message: ChatMessage) {
+  return `/c/${encodeURIComponent(slug)}/chat${message.feed === "announcements" ? "/announcements" : ""}?message=${encodeURIComponent(message.id)}`;
+}
+
+function excerpt(body: string | null, q: string) {
+  if (!body) return "";
+  const match = body.toLocaleLowerCase().indexOf(q.toLocaleLowerCase());
+  const start = Math.max(0, match - 80);
+  const end = Math.min(body.length, start + 240);
+  return (start ? "…" : "") + body.slice(start, end) + (end < body.length ? "…" : "");
+}
+
+export function ChatSearchPage({ community, q, cursor, navigate }: {
+  community: Community; q: string; cursor?: string; navigate: (url: string) => void;
+}) {
+  const [draft, setDraft] = useState(q);
+  const [items, setItems] = useState<ChatMessage[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const seen = useRef({ community: 0, announcements: 0 });
+  const pending = useRef(false);
+  const inFlight = useRef(false);
+  const dirty = useRef(false);
+  const base = communityPath(community.id) + "/chat";
+
+  function invalidate() {
+    if (inFlight.current) dirty.current = true;
+    else setRefresh((value) => value + 1);
+  }
+
+  useEffect(() => {
+    if (!q) { setItems([]); return; }
+    const controller = new AbortController();
+    inFlight.current = true;
+    setLoading(true);
+    const query = new URLSearchParams({ q });
+    if (cursor) query.set("cursor", cursor);
+    void api(base + "/search?" + query.toString(), chatSearchPageSchema, { signal: controller.signal }).then((page) => {
+      if (controller.signal.aborted) return;
+      seen.current = page.changeCursors;
+      setItems(page.items);
+      setNextCursor(page.nextCursor);
+      setError("");
+    }).catch((caught: unknown) => {
+      if (controller.signal.aborted) return;
+      if (caught instanceof ApiError && (caught.status === 401 || caught.status === 403 || caught.status === 404)) {
+        setItems([]);
+        setNextCursor(null);
+        setError("Search is unavailable for this community.");
+      } else { setNextCursor(null); setError("We couldn’t search messages. Try again."); }
+    }).finally(() => {
+      if (controller.signal.aborted) return;
+      inFlight.current = false;
+      setLoading(false);
+      if (dirty.current) { dirty.current = false; setRefresh((value) => value + 1); }
+    });
+    return () => controller.abort();
+  }, [base, q, cursor, refresh]);
+
+  useEffect(() => {
+    if (!q) return;
+    const streams: EventSource[] = [];
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const wake = (feed: ChatFeed, event: Event) => {
+      let head: number | undefined;
+      if (event instanceof MessageEvent && typeof event.data === "string") {
+        try { const parsed: unknown = JSON.parse(event.data); if (typeof parsed === "object" && parsed !== null && "head" in parsed && typeof parsed.head === "number") head = parsed.head; } catch { /* A wakeup without a readable head still invalidates results. */ }
+      }
+      if (head === undefined || head > seen.current[feed]) invalidate();
+    };
+    for (const feed of ["community", "announcements"] as const) {
+      const stream = new EventSource(base + "/" + feed + "/events");
+      stream.addEventListener("wakeup", (event) => wake(feed, event));
+      stream.addEventListener("open", () => { if (pending.current) invalidate(); pending.current = true; });
+      stream.addEventListener("error", () => {
+        if (retryTimer) return;
+        retryTimer = setTimeout(() => { retryTimer = undefined; invalidate(); }, 500);
+      });
+      streams.push(stream);
+    }
+    const revalidate = () => { if (document.visibilityState !== "hidden") invalidate(); };
+    window.addEventListener("focus", revalidate);
+    window.addEventListener("online", revalidate);
+    document.addEventListener("visibilitychange", revalidate);
+    return () => {
+      for (const stream of streams) stream.close();
+      if (retryTimer) clearTimeout(retryTimer);
+      window.removeEventListener("focus", revalidate);
+      window.removeEventListener("online", revalidate);
+      document.removeEventListener("visibilitychange", revalidate);
+    };
+  }, [base, q]);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const term = draft.trim();
+    if (term.length < 1 || term.length > 200) return;
+    navigate(searchUrl(community.slug, term));
+  }
+
+  return <section className="chat-page chat-search-page">
+    <Intro title="Search Messages" />
+    <div className="chat-workspace">
+      <nav className="chat-feeds" aria-label="Chat feeds">
+        <a href={`/c/${encodeURIComponent(community.slug)}/chat`} onClick={(event) => link(event, navigate)}>Community Chat</a>
+        <a href={`/c/${encodeURIComponent(community.slug)}/chat/announcements`} onClick={(event) => link(event, navigate)}>Announcements</a>
+        <a href={`/c/${encodeURIComponent(community.slug)}/chat/search`} aria-current="page" onClick={(event) => link(event, navigate)}>Search Messages</a>
+      </nav>
+      <div className="chat-panel panel chat-search-panel">
+        <form className="chat-search-form" onSubmit={submit}>
+          <Field label="Search messages" controlProps={{ value: draft, onChange: (event) => setDraft(event.target.value), maxLength: 200, required: true }} />
+          <Button type="submit" disabled={!draft.trim() || draft.trim().length > 200}>Search</Button>
+        </form>
+        <div className="chat-search-results" role="region" aria-label="Search results" aria-busy={loading}>
+          {!q && <p className="hint">Search Community Chat and Announcements.</p>}
+          {loading && <p role="status">Searching messages…</p>}
+          {error && <div className="row"><p className="error" role="alert">{error}</p><Button variant="secondary" onClick={() => setRefresh((value) => value + 1)}>Retry search</Button></div>}
+          {!loading && !error && q && items.length === 0 && <p>No messages found.</p>}
+          {!error && items.map((item) => <article className="chat-search-result" key={item.id}>
+            <p className="meta">{item.feed === "community" ? "Community Chat" : "Announcements"} · {item.author?.displayName ?? "Former member"} · <time dateTime={item.createdAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt))}</time></p>
+            <p className="reading-text">{excerpt(item.body, q)}</p>
+            <a href={contextUrl(community.slug, item)} onClick={(event) => link(event, navigate)}>View in conversation</a>
+          </article>)}
+          <div className="row chat-search-pages">
+            {cursor && <a href={searchUrl(community.slug, q)} onClick={(event) => link(event, navigate)}>Back to newest results</a>}
+            {nextCursor && <a href={searchUrl(community.slug, q, nextCursor)} onClick={(event) => link(event, navigate)}>Earlier results</a>}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>;
+}
