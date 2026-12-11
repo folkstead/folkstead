@@ -181,8 +181,24 @@ jobs:
           restore-keys: pnpm-store-${{ runner.os }}-
       - name: Install locked dependencies
         run: npx --yes pnpm@12.26.0 install --frozen-lockfile
+      # Without a stamped version the web build falls back to a development version.
+      - name: Compute app version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node tools/app-version.ts)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected app version: '$version'"; exit 1; }
+          echo "FOLKSTEAD_APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "App version: $version"
       - name: Build the API and web app
         run: npx --yes pnpm@12.26.0 exec nx run-many -t build -p api web --skip-nx-cache
+      - name: Check the web build carries the release version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -rqE '[0-9]+\.[0-9]+\.[0-9]+-dev' dist/web/assets --include='*.js'; then
+            echo "The web build carries a development version instead of $FOLKSTEAD_APP_VERSION"; exit 1
+          fi
       - name: Package the Linux x64 release
         shell: bash
         run: |
