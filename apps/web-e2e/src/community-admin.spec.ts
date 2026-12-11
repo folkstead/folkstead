@@ -98,14 +98,16 @@ test("owners manage community settings without publishing drafts or changing com
 
   await page.getByRole("link", { name: "Back to Admin", exact: true }).click();
   await main.getByRole("link", { name: "Privacy & Access", exact: true }).click();
-  await expect(page.getByText("Profile Dates are off.", { exact: true })).toBeVisible();
-  await main.getByRole("link", { name: "Profile Fields", exact: true }).click();
-  await page.getByRole("checkbox", { name: "Enable Profile Dates", exact: true }).check();
+  await expect(page.getByText("Current mode Off", { exact: true })).toBeVisible();
+  const profileFields = main.getByRole("link", { name: "Profile Fields", exact: true });
+  await expect(profileFields).toHaveAttribute("href", admin + "/profile-fields#profile-dates-mode");
+  await profileFields.click();
+  await page.getByLabel("Profile Dates mode", { exact: true }).selectOption({ label: "Private Only" });
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByText("Profile Dates settings saved.", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Back to Admin", exact: true }).click();
   await main.getByRole("link", { name: "Privacy & Access", exact: true }).click();
-  await expect(page.getByText("Profile Dates are on.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Current mode Private Only", { exact: true })).toBeVisible();
   await main.getByRole("link", { name: "Members & Invitations", exact: true }).click();
   await page.getByLabel("Member’s email address", { exact: true }).fill("new-neighbor@example.test");
   await page.getByRole("button", { name: "Generate invite", exact: true }).click();

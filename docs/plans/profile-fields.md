@@ -9,6 +9,11 @@
 **Goal:** A community owner can offer and arrange several Profile Dates, and
 members can record and share each date independently within that community.
 
+[Community Admin Slice 3](community-admin.md#slice-3--private-only-profile-dates)
+extends the first slice's enable setting with a Private Only mode. Members keep
+editing their dates in this mode. It clears sharing choices, and returning to
+Member-Controlled Sharing requires fresh consent for each shared date.
+
 **Architecture:** Add Profile Dates as a built-in, community-scoped feature.
 Use typed date definitions, stable section and field IDs, and member-owned entries.
 Expose separate responses for settings, self-editing, and viewing a shared profile.

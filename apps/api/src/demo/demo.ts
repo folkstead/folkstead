@@ -77,7 +77,7 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
       : [];
     db.transaction((tx) => {
       function seedDates(communityId: string, { mainDates, nestedDate }: DemoCommunity) {
-        const result = tx.insert(schema.profileDateSettings).values({ communityId, enabled: true, revision: 1 })
+        const result = tx.insert(schema.profileDateSettings).values({ communityId, mode: "member-controlled", revision: 1 })
           .onConflictDoNothing({ target: schema.profileDateSettings.communityId }).run();
         if (!result.changes) return;
         const rows = mainDates.map((field, position) => ({

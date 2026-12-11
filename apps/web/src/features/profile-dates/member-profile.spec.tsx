@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Community } from "../../../../../libs/contracts/src/community";
+import type { SelfProfileDates } from "../../../../../libs/contracts/src/profile-dates";
 import { ProfileDateEditor } from "./profile-date-editor";
 import { SharedProfile } from "./shared-profile";
 
@@ -21,8 +22,8 @@ const groupedLayout = {
   sections: [{ id: sectionId, name: "Celebrations", fieldIds: [],
     subsections: [{ id: subsectionId, name: "Personal dates", fieldIds: [birthdayId] }] }],
 };
-const selfProfile = {
-  enabled: true, revision: 1, membershipId, displayName: "Rae", fields: [birthdayField],
+const selfProfile: SelfProfileDates = {
+  mode: "member-controlled", revision: 1, membershipId, displayName: "Rae", fields: [birthdayField],
   layout: groupedLayout, inactiveEntries: [],
 };
 
@@ -113,7 +114,7 @@ it("keeps a leap-day draft after a conflict and asks for fresh sharing consent b
 });
 
 it("deletes a member's saved date with the feature disabled and refreshes the list", async () => {
-  const inactive = { ...selfProfile, enabled: false, fields: [], layout: { fieldIds: [], sections: [] },
+  const inactive = { ...selfProfile, mode: "off" as const, fields: [], layout: { fieldIds: [], sections: [] },
     inactiveEntries: [{ ...birthday, helpText: "", version: 2 }] };
   const remove = vi.fn<typeof fetch>((_path, init) => Promise.resolve(init?.method === "DELETE"
     ? new Response(null, { status: 204 })

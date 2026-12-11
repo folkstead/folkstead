@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
+import type { ProfileDateMode } from "../../../../../libs/contracts/src/profile-dates";
 import { Intro } from "../../routes/communities";
+import { dateModeLabels } from "../profile-dates/profile-date-settings-controls";
 
 const adminSections = [
   { title: "Community Details", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
@@ -30,7 +32,13 @@ export function AdminSection({ slug, children }: { slug: string; children: React
   </>;
 }
 
-export function PrivacyAndAccessPage({ slug, datesEnabled }: { slug: string; datesEnabled: boolean }) {
+const dateModeDescriptions: Record<ProfileDateMode, string> = {
+  off: "Members can view or delete their own saved dates. Saved dates stay private.",
+  "private-only": "Members can add and edit their own dates. Only the member who saved a date can see it.",
+  "member-controlled": "Dates are private by default, including from community owners. Members can choose whether to share each date within this community.",
+};
+
+export function PrivacyAndAccessPage({ slug, dateMode }: { slug: string; dateMode: ProfileDateMode }) {
   return <>
     <Intro title="Privacy & Access" />
     <div className="stack">
@@ -42,15 +50,15 @@ export function PrivacyAndAccessPage({ slug, datesEnabled }: { slug: string; dat
       <section className="panel stack-tight">
         <h2>Community Visibility</h2>
         <p>Only active members can see community content and member profiles.</p>
-        <p>Suspending a membership blocks that person’s access and hides their shared profile. Restoring the membership resumes their saved Profile Dates sharing choices.</p>
+        <p>Suspending a membership blocks that person’s access and hides their shared profile. Restoring access resumes any sharing choices that are still saved and permitted.</p>
         <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Manage Member Access</Link></p>
       </section>
       <section className="panel stack-tight">
         <h2>Profile Dates</h2>
-        <p className="hint">Profile Dates are {datesEnabled ? "on" : "off"}.</p>
-        <p>Dates are private by default, including from community owners. Members choose whether to share each date within this community.</p>
-        <p>Turning off Profile Dates clears existing sharing choices and keeps saved dates private. If you turn the feature on again, members can choose to share their dates again.</p>
-        <p><Link to="/c/$slug/admin/profile-fields" params={{ slug }}>Profile Fields</Link></p>
+        <p className="hint">Current mode <strong>{dateModeLabels[dateMode]}</strong></p>
+        <p>{dateModeDescriptions[dateMode]}</p>
+        <p>Saving Off or Private Only clears existing sharing choices. If you enable sharing again, members must choose what to share.</p>
+        <p><Link to="/c/$slug/admin/profile-fields" params={{ slug }} hash="profile-dates-mode">Profile Fields</Link></p>
       </section>
     </div>
   </>;

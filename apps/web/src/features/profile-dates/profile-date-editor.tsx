@@ -41,6 +41,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
   const action = useAction();
   const notice = useContext(NoticeContext);
   const fields = new Map(profile.fields.map((field) => [field.id, field]));
+  const canShare = profile.mode === "member-controlled";
 
   function removeDraft(id: string) {
     setDrafts((current) => {
@@ -100,7 +101,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
       } catch (error) {
         if (!isCurrent() || await handleAccessDenied(error)) return;
         if (error instanceof ApiError && (error.code === "PROFILE_DATE_ENTRY_STALE"
-          || error.code === "PROFILE_DATE_ENTRY_UNAVAILABLE")) {
+          || error.code === "PROFILE_DATE_ENTRY_UNAVAILABLE" || error.code === "PROFILE_DATE_SHARING_UNAVAILABLE")) {
           setNeedsRefresh(true);
           action.setStatus({ message: "Your profile dates changed. Refresh and review the latest dates before saving again.", fields: {} });
           return;
@@ -140,6 +141,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
     const draft = drafts[field.id] ?? base;
     const dirty = draft.value !== baseValue || draft.shared !== field.shared;
     const stale = draft.revision !== base.revision || draft.version !== base.version;
+    const shared = canShare && (stale ? field.shared : draft.shared);
     const blocked = needsRefresh || action.pending || stale;
     const inputsDisabled = action.pending || saved?.id === field.id;
     const isCurrentField = mutation?.id === field.id;
@@ -170,7 +172,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
           return;
         }
         write(field.id, "PUT", {
-          expectedRevision: draft.revision, expectedVersion: draft.version, value: draft.value, shared: draft.shared,
+          expectedRevision: draft.revision, expectedVersion: draft.version, value: draft.value, shared,
         }, field.name + " saved.");
       }}>
       {monthDay ? <>
@@ -199,12 +201,12 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         onChange: (event) => changeDate(event.target.value),
       }} />}
       <div className="stack-tight">
-        <p className="hint">{draft.shared ? "Shared in this community." : "Only me"}</p>
-        <label className="check">
-          <input type="checkbox" checked={draft.shared} disabled={blocked || !complete}
+        <p className="hint">{shared ? "Shared in this community." : "Only me"}</p>
+        {canShare && <label className="check">
+          <input type="checkbox" checked={shared} disabled={blocked || !complete}
             onChange={(event) => change({ ...draft, shared: event.target.checked })} />
           Members of this community
-        </label>
+        </label>}
       </div>
       {stale && <div className="stack-tight">
         <p className="hint">
@@ -248,7 +250,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
           onFocus: (event) => event.currentTarget.select() }} />
       </div>}
       {!mutation && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
-      {profile.enabled ? <>
+      {profile.mode !== "off" ? <>
         {fields.size === 0 && <p className="hint">This community hasn’t added any Profile Dates.</p>}
         <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.map((id) => {
           const field = fields.get(id);

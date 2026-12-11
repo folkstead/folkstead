@@ -112,8 +112,8 @@ export class ProfileDatesService {
       if (foreignField || foreignSection) throw settingsError("layout", "Use IDs belonging to this community.");
 
       const revision = current.revision + 1;
-      tx.insert(profileDateSettings).values({ communityId, enabled: input.enabled, revision })
-        .onConflictDoUpdate({ target: profileDateSettings.communityId, set: { enabled: input.enabled, revision } }).run();
+      tx.insert(profileDateSettings).values({ communityId, mode: input.mode, revision })
+        .onConflictDoUpdate({ target: profileDateSettings.communityId, set: { mode: input.mode, revision } }).run();
       for (const section of sections) {
         const { name, parentId, position } = section;
         tx.insert(profileDateSection).values(section).onConflictDoUpdate({
@@ -135,7 +135,7 @@ export class ProfileDatesService {
       tx.update(profileDateEntry).set({ shared: false, version: sql`${profileDateEntry.version} + 1` })
         .where(and(
           eq(profileDateEntry.communityId, communityId), eq(profileDateEntry.shared, true),
-          input.enabled ? inArray(profileDateEntry.fieldId, archivedIds) : undefined,
+          input.mode === "member-controlled" ? inArray(profileDateEntry.fieldId, archivedIds) : undefined,
         )).run();
       return this.readSettings(tx, communityId);
     }, { behavior: "immediate" });
@@ -144,7 +144,7 @@ export class ProfileDatesService {
   self(accountId: string, communityId: string): SelfProfileDates {
     return this.db.transaction((tx) => {
       const { membership: actor } = this.memberships.require(accountId, communityId);
-      const { enabled, revision, fields, layout } = this.readSettings(tx, communityId);
+      const { mode, revision, fields, layout } = this.readSettings(tx, communityId);
       const entries = tx.select().from(profileDateEntry).where(and(
         eq(profileDateEntry.communityId, communityId), eq(profileDateEntry.membershipId, actor.id),
       )).all();
@@ -153,15 +153,18 @@ export class ProfileDatesService {
       const inactiveEntries: SelfProfileDates["inactiveEntries"] = [];
       for (const { archived, ...field } of fields) {
         const entry = byField.get(field.id);
-        if (enabled && !archived) {
-          activeFields.push({ ...field, value: entry?.value ?? null, shared: entry?.shared ?? false, version: entry?.version ?? 0 });
+        if (mode !== "off" && !archived) {
+          activeFields.push({
+            ...field, value: entry?.value ?? null, shared: mode === "member-controlled" && (entry?.shared ?? false),
+            version: entry?.version ?? 0,
+          });
         } else if (entry && entry.value !== null) {
           inactiveEntries.push({ ...field, value: entry.value, version: entry.version });
         }
       }
       return {
-        enabled, revision, membershipId: actor.id, displayName: actor.displayName,
-        fields: activeFields, layout: enabled ? layout : emptyLayout, inactiveEntries,
+        mode, revision, membershipId: actor.id, displayName: actor.displayName,
+        fields: activeFields, layout: mode === "off" ? emptyLayout : layout, inactiveEntries,
       };
     });
   }
@@ -174,8 +177,8 @@ export class ProfileDatesService {
           eq(membership.communityId, communityId), eq(membership.id, membershipId), activeCommunityMember(),
         )).get();
       if (!subject) throw missingCommunity();
-      const { enabled, layout } = this.readSettings(tx, communityId);
-      if (!enabled) return { ...subject, fields: [], layout: emptyLayout };
+      const { mode, layout } = this.readSettings(tx, communityId);
+      if (mode !== "member-controlled") return { ...subject, fields: [], layout: emptyLayout };
       const rows = tx.select({
         id: profileDateField.id, name: profileDateField.name, format: profileDateField.format, value: profileDateEntry.value,
       }).from(profileDateEntry).innerJoin(profileDateField, and(
@@ -200,7 +203,7 @@ export class ProfileDatesService {
       const input = action === "save"
         ? validation(putProfileDateEntrySchema, body)
         : { ...validation(deleteProfileDateEntrySchema, body), value: null, shared: false };
-      const settings = tx.select({ enabled: profileDateSettings.enabled, revision: profileDateSettings.revision })
+      const settings = tx.select({ mode: profileDateSettings.mode, revision: profileDateSettings.revision })
         .from(profileDateSettings).where(eq(profileDateSettings.communityId, communityId)).get();
       if (settings?.revision !== input.expectedRevision) throw entryStale();
       const scope = { communityId, membershipId: actor.id, fieldId };
@@ -211,8 +214,11 @@ export class ProfileDatesService {
       if ((current?.version ?? 0) !== input.expectedVersion) throw entryStale();
 
       if (input.value !== null) {
-        if (!settings.enabled || field.archived) {
+        if (settings.mode === "off" || field.archived) {
           throw new ConflictException({ code: "PROFILE_DATE_ENTRY_UNAVAILABLE", message: "This date is no longer available to edit." });
+        }
+        if (input.shared && settings.mode !== "member-controlled") {
+          throw new ConflictException({ code: "PROFILE_DATE_SHARING_UNAVAILABLE", message: "Profile Dates are private in this community." });
         }
         if (!isProfileDateValue(field.format, input.value)) {
           throw new BadRequestException({ code: "INVALID_INPUT", fieldErrors: { value: ["Use the format shown for this date."] } });
@@ -231,7 +237,7 @@ export class ProfileDatesService {
   }
 
   private readSettings(tx: Transaction, communityId: string): ProfileDateSettings {
-    const settings = tx.select({ enabled: profileDateSettings.enabled, revision: profileDateSettings.revision })
+    const settings = tx.select({ mode: profileDateSettings.mode, revision: profileDateSettings.revision })
       .from(profileDateSettings).where(eq(profileDateSettings.communityId, communityId)).get();
     const fields = tx.select().from(profileDateField).where(eq(profileDateField.communityId, communityId))
       .orderBy(asc(profileDateField.position), asc(profileDateField.id)).all();
@@ -252,7 +258,7 @@ export class ProfileDatesService {
       subsectionsByParent.set(parentId, subsections);
     }
     return {
-      ...settings ?? { enabled: false, revision: 0 },
+      ...settings ?? { mode: "off", revision: 0 },
       fields: fields.map(({ id, name, helpText, format, archived }) => ({ id, name, helpText, format, archived })),
       layout: {
         fieldIds: fieldsBySection.get(null) ?? [],

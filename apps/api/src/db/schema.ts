@@ -265,7 +265,7 @@ export const chatModerationAction = sqliteTable("chat_moderation_action", {
 
 export const profileDateSettings = sqliteTable("profile_date_settings", {
   communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),
-  enabled: integer("enabled", { mode: "boolean" }).notNull(),
+  mode: text("mode", { enum: ["off", "private-only", "member-controlled"] }).notNull().default("off"),
   revision: integer("revision").notNull(),
 });
 

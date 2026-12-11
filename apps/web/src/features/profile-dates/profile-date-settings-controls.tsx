@@ -1,11 +1,17 @@
 import { useState } from "react";
 import { Button, Field } from "../../../../../libs/ui/src/controls";
-import type { ProfileDateFormat } from "../../../../../libs/contracts/src/profile-dates";
+import type { ProfileDateFormat, ProfileDateMode } from "../../../../../libs/contracts/src/profile-dates";
 import type { DateField, DateLayout } from "./profile-date-layout";
 
 export const dateFormatLabels: Record<ProfileDateFormat, string> = {
   "month-day": "Month and day",
   "full-date": "Full date",
+};
+
+export const dateModeLabels: Record<ProfileDateMode, string> = {
+  off: "Off",
+  "private-only": "Private Only",
+  "member-controlled": "Member-Controlled Sharing",
 };
 
 export function MoveControls({ name, index, count, disabled, onMove }: {
@@ -38,7 +44,9 @@ export function MoveFieldTo({ destinations, onMove }: { destinations: { id: stri
   </div>;
 }
 
-export function SettingsPreview({ layout, definitions }: { layout: DateLayout; definitions: Map<string, DateField> }) {
+export function SettingsPreview({ layout, definitions, canShare }: {
+  layout: DateLayout; definitions: Map<string, DateField>; canShare: boolean;
+}) {
   function dates(ids: string[]) {
     return <dl className="date-preview-list">
       {ids.map((id) => {
@@ -57,7 +65,8 @@ export function SettingsPreview({ layout, definitions }: { layout: DateLayout; d
 
   return <aside className="date-preview" aria-label="Sample Member View">
     <h2>Sample Member View</h2>
-    <p className="hint">Dates are optional and private unless a member chooses to share them.</p>
+    <p className="hint">{canShare ? "Dates are optional and private unless a member chooses to share them."
+      : "Dates are optional and only visible to the member who saved them."}</p>
     {layout.fieldIds.length > 0 && dates(layout.fieldIds)}
     {layout.sections.map((section) => <section key={section.id}>
       <h3>{section.name.trim() || "Untitled section"}</h3>

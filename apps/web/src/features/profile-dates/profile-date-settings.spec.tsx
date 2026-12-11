@@ -16,7 +16,7 @@ const firstMeeting = "20000000-0000-4000-8000-000000000002";
 const soberDate = "20000000-0000-4000-8000-000000000003";
 const anniversary = "20000000-0000-4000-8000-000000000004";
 const initial: ProfileDateSettings = {
-  enabled: true,
+  mode: "member-controlled",
   revision: 7,
   fields: [
     { id: birthday, name: "Birthday", helpText: "", format: "month-day", archived: false },
@@ -68,7 +68,7 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     const moveUp = button(field, "Move Anniversary up");
     expect(moveUp.title).toBe("Move Anniversary up");
     expect(moveUp.querySelector('[aria-hidden="true"]')).not.toBeNull();
-    expect(container.querySelector("select")).toBeNull();
+    expect(inspector.querySelector("select")).toBeNull();
     expect(container.querySelector('[aria-label="Archive Anniversary"]')).toBeNull();
     act(() => button(field, "Edit Anniversary").click());
     expect(inspector.querySelector("select")).not.toBeNull();
@@ -87,7 +87,7 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     expect(button(field, "Edit Anniversary").getAttribute("aria-disabled")).toBe("true");
     expect(button(field, "Move Anniversary down").disabled).toBe(true);
     expect(button(container, "Save changes").disabled).toBe(true);
-    const addFormat = container.querySelector("select");
+    const addFormat = inspector.querySelector("select");
     if (!addFormat) throw new Error("Missing format for new date");
     act(() => {
       addFormat.value = "full-date";
@@ -106,13 +106,21 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     const body = requests[0]?.body;
     if (typeof body !== "string") throw new Error("Missing settings update");
     expect(updateProfileDateSettingsSchema.parse(JSON.parse(body))).toEqual({
-      enabled: true, expectedRevision: 7, fields: initial.fields,
+      mode: "member-controlled", expectedRevision: 7, fields: initial.fields,
       layout: { fieldIds: [birthday, anniversary, firstMeeting, soberDate], sections: [] },
     });
     expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/draft is still here/);
     expect(previewOrder()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
     await act(() => { button(container, "Discard draft and reload").click(); return Promise.resolve(); });
     expect(previewOrder()).toEqual(["Birthday", "First meeting", "Anniversary", "Sober date"]);
+    const mode = container.querySelector<HTMLSelectElement>("#profile-dates-mode select");
+    if (!mode) throw new Error("Missing Profile Dates mode");
+    act(() => {
+      mode.value = "private-only";
+      mode.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.querySelector('aside[aria-label="Sample Member View"]')?.textContent)
+      .toContain("Dates are optional and only visible to the member who saved them.");
   } finally {
     act(() => root.unmount());
     container.remove();

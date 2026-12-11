@@ -1,7 +1,9 @@
 import { Fragment, useContext, useId, useLayoutEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
-import { profileDateFormatSchema, profileDateSettingsSchema, updateProfileDateSettingsSchema } from "../../../../../libs/contracts/src/profile-dates";
+import {
+  profileDateFormatSchema, profileDateModeSchema, profileDateSettingsSchema, updateProfileDateSettingsSchema,
+} from "../../../../../libs/contracts/src/profile-dates";
 import type { ProfileDateSettings } from "../../../../../libs/contracts/src/profile-dates";
 import { Button, Field } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
@@ -11,7 +13,7 @@ import { mainList, moveBy, removeSection, removeSubsection, updateFieldOrder, up
 import type { DateField, DateLayout, DateSection, DateSubsection } from "./profile-date-layout";
 import { DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, dateTemplate, useDateCanvasMotion } from "./profile-date-drag";
 import type { DatePlacement } from "./profile-date-drag";
-import { dateFormatLabels, MoveControls, MoveFieldTo, SettingsPreview } from "./profile-date-settings-controls";
+import { dateFormatLabels, dateModeLabels, MoveControls, MoveFieldTo, SettingsPreview } from "./profile-date-settings-controls";
 
 const emptyField: Omit<DateField, "id" | "archived"> = { name: "", helpText: "", format: "month-day" };
 type Selection = { kind: "field" | "group"; id: string };
@@ -46,6 +48,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   const notice = useContext(NoticeContext);
   const path = communityPath(community.id) + "/profile-dates/settings";
   const { layout } = draft;
+  const enabled = draft.mode !== "off";
   const definitions = new Map(draft.fields.map((field) => [field.id, field]));
   const archivedFields = draft.fields.filter(({ archived }) => archived);
   const groups = layout.sections.flatMap((section) => [
@@ -188,7 +191,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         if (isCurrent()) {
           resetSettings(latest);
           announce("Latest Profile Dates settings loaded.");
-          focus("enabled");
+          focus("mode");
         }
       } catch (error) {
         if (isCurrent() && settingsAccessDenied(error)) setUnavailable(true);
@@ -204,11 +207,11 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     const parsed = updateProfileDateSettingsSchema.safeParse({ ...settings, expectedRevision: revision });
     if (!parsed.success) {
       setValidateNames(true);
-      action.setStatus({ message: draft.enabled
+      action.setStatus({ message: enabled
         ? "Enter a name for each date, section, and subsection."
         : "Turn on Profile Dates to finish naming dates and sections before saving.", fields: {} });
       const unnamed = draft.fields.find(({ name }) => !name.trim());
-      if (!draft.enabled) focus("enabled");
+      if (!enabled) focus("mode");
       else if (unnamed) {
         inspect("field", unnamed.id);
       } else {
@@ -393,14 +396,19 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     <Intro title="Profile Fields">Choose the dates members of {community.name} can add to their profiles.</Intro>
     <form className="stack" onSubmit={save} aria-busy={action.pending} noValidate>
       <fieldset className="form-stack min-w-0" disabled={action.pending}>
-        <div className="panel stack-tight">
-          <label className="check" htmlFor={prefix + "enabled"}>
-            <input id={prefix + "enabled"} type="checkbox" checked={draft.enabled} disabled={!!newField} aria-describedby={prefix + "enabled-help"}
-              onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} /> Enable Profile Dates
-          </label>
-          <p id={prefix + "enabled-help"} className="hint">When turned off, fields and saved dates are kept, and members will need to share any dates again after re-enabling.</p>
+        <div className="panel stack-tight" id="profile-dates-mode">
+          <Field as="select" label="Profile Dates mode"
+            hint="Saving Off or Private Only clears existing sharing choices and keeps saved dates private. If you enable sharing again, members must choose what to share."
+            controlProps={{
+              id: prefix + "mode", value: draft.mode, disabled: !!newField,
+              onChange: (event) => {
+                const mode = profileDateModeSchema.safeParse(event.target.value);
+                if (mode.success) setDraft({ ...draft, mode: mode.data });
+              },
+              children: profileDateModeSchema.options.map((mode) => <option key={mode} value={mode}>{dateModeLabels[mode]}</option>),
+            }} />
         </div>
-        {draft.enabled && <DateDragCanvas onDrop={dropField} onDragStart={motion.stop} announce={announce}>
+        {enabled && <DateDragCanvas onDrop={dropField} onDragStart={motion.stop} announce={announce}>
           <div className="layout date-settings-layout">
             <section ref={motion.scope} className="panel date-structure" aria-labelledby={prefix + "structure"}>
               <header className="row spread date-structure-header">
@@ -434,7 +442,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
               </section>)}
               {archivedFields.length > 0 && <details className="date-archive">
                 <summary>{`Archived dates (${archivedFields.length})`}</summary>
-                <p className="hint">Restored dates return to the main list. Members can choose to share them again.</p>
+                <p className="hint">Restored dates return to the main list. Saved dates stay private when restored.</p>
                 <ul className="date-list">
                   {archivedFields.map((field) => <li className="date-archived-row" key={field.id}>
                     <span>{field.name}</span>
@@ -451,7 +459,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                   : selectedGroup ? groupInspector(selectedGroup.group, selectedGroup.parent)
                   : <p className="hint">Select a date, section, or subsection to edit its properties.</p>}
               </section>
-              <SettingsPreview layout={layout} definitions={definitions} />
+              <SettingsPreview layout={layout} definitions={definitions} canShare={draft.mode === "member-controlled"} />
             </div>
           </div>
         </DateDragCanvas>}
