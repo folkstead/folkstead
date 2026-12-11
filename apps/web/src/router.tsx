@@ -1,6 +1,6 @@
-import { Link, Outlet, createRootRoute, createRoute, createRouter, notFound, redirect, useRouter } from "@tanstack/react-router";
+import { Link, Outlet, createRootRoute, createRoute, createRouter, notFound, redirect, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { useContext } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
 import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation";
 import { replyPageSchema, threadPageSchema, threadSchema } from "../../../libs/contracts/src/conversation";
@@ -25,18 +25,74 @@ import { NoticeContext, useNotice } from "./state";
 
 function Shell() {
   const { notice, setNotice } = useNotice();
+  const signedIn = useRouterState({ select: (state) => state.matches.some((match) => match.routeId === secure.id && match.status === "success") });
   return (
     <NoticeContext.Provider value={setNotice}>
       <div className="shell">
         <header className="topbar">
           <Link to="/" className="brand">folkstead</Link>
-          {import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true && <a href="/dev/demo">Local demo</a>}
-          {import.meta.env.DEV && <a href="/dev/inbox" target="_blank" rel="noreferrer">Local test inbox</a>}
+          <div className="topbar-actions">
+            {signedIn && <nav className="account-nav row" aria-label="Account">
+              <Link to="/communities">Your communities</Link>
+              <SignOut />
+            </nav>}
+            <DebugMenu />
+          </div>
         </header>
         <main><Outlet /></main>
         <SaveNotice>{notice}</SaveNotice>
       </div>
     </NoticeContext.Provider>
+  );
+}
+
+function DebugMenu() {
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const pathname = useRouterState({ select: (state) => state.location.href });
+  const hasDemo = import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true;
+
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open]);
+
+  if (!import.meta.env.DEV) return null;
+  return (
+    <div className="debug-menu" ref={menuRef} onKeyDown={(event) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }}>
+      <button
+        type="button"
+        className="debug-trigger"
+        aria-label="Debug"
+        aria-expanded={open}
+        aria-controls={open ? "debug-menu" : undefined}
+        onClick={() => setOpen((current) => !current)}
+        ref={triggerRef}
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <path d="M9 8.5h6M12 5v2M8 11H4m16 0h-4M8 15H5m14 0h-3M9 18l-2 2m8-2 2 2" />
+          <path d="M8 12.5a4 4 0 0 1 8 0v2a4 4 0 0 1-8 0v-2Z" />
+          <path d="M12 12v6" />
+        </svg>
+      </button>
+      {open && <div className="debug-popover" id="debug-menu">
+        {hasDemo && <a href="/dev/demo" onClick={() => setOpen(false)}>Local demo</a>}
+        <a href="/dev/inbox" target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>Local test inbox</a>
+      </div>}
+    </div>
   );
 }
 
@@ -123,13 +179,7 @@ const secure = createRoute({
       throw error;
     }
   },
-  component: () => <>
-    <nav className="account-nav row spread" aria-label="Account">
-      <Link to="/communities">Your communities</Link>
-      <SignOut />
-    </nav>
-    <Outlet />
-  </>,
+  component: () => <Outlet />,
 });
 
 const communities = createRoute({
