@@ -1,0 +1,100 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { expect, it } from "vitest";
+import { chatMessageSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
+import { dashboardAnnouncementsSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
+import { communitySchema } from "../../../../libs/contracts/src/community.js";
+import { chatReadPosition, membership, user } from "../db/schema.js";
+import { openTestApp } from "../testing/test-app.js";
+
+it("summarizes only active memberships with unread announcements without updating read positions", async () => {
+  const app = await openTestApp();
+  try {
+    const ownerEmail = "announcement-owner@example.test";
+    const viewerEmail = "announcement-viewer@example.test";
+    await app.register(ownerEmail);
+    await app.register(viewerEmail);
+    const owner = await app.signIn(ownerEmail);
+    const viewer = await app.signIn(viewerEmail);
+    const account = app.db.select({ id: user.id }).from(user).where(eq(user.email, viewerEmail)).get();
+    if (!account) throw new Error("Missing dashboard viewer account");
+
+    async function createCommunity(name: string, cookie: string) {
+      const response = await app.request("/api/communities", {
+        cookie, headers: { "idempotency-key": randomUUID() },
+        json: { name, purpose: "Talk together", guidelines: "Be kind", displayName: "Owner", theme: "grove" },
+      });
+      expect(response.status).toBe(201);
+      return communitySchema.parse(await response.json());
+    }
+    const west = await createCommunity("West group", owner);
+    const east = await createCommunity("East group", owner);
+    const quiet = await createCommunity("Quiet group", owner);
+    const own = await createCommunity("Own group", viewer);
+    const privateGroup = await createCommunity("Private group", owner);
+    const westMembershipId = randomUUID();
+    app.db.insert(membership).values([
+      { id: westMembershipId, communityId: west.id },
+      { id: randomUUID(), communityId: east.id },
+      { id: randomUUID(), communityId: quiet.id },
+    ].map((entry) => ({ ...entry, accountId: account.id, displayName: "Viewer", role: "member" as const, createdAt: new Date() }))).run();
+
+    const dashboardPath = "/api/me/communities/dashboard/announcements";
+    const feedPath = (communityId: string, feed = "announcements") => `/api/communities/${communityId}/chat/${feed}`;
+    async function send(communityId: string, cookie = owner, feed = "announcements") {
+      const response = await app.request(feedPath(communityId, feed) + "/messages", {
+        cookie, headers: { "idempotency-key": randomUUID() }, json: { body: "Private feed text" },
+      });
+      expect(response.status).toBe(201);
+      return chatMessageSchema.parse(await response.json());
+    }
+    async function dashboard() {
+      const response = await app.request(dashboardPath, { cookie: viewer });
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      return dashboardAnnouncementsSchema.parse(await response.json());
+    }
+    async function unreadCount(communityId: string) {
+      const response = await app.request(feedPath(communityId) + "/messages", { cookie: viewer });
+      expect(response.status).toBe(200);
+      return chatPageSchema.parse(await response.json()).unreadCount;
+    }
+
+    const westAnnouncement = await send(west.id);
+    const eastAnnouncement = await send(east.id);
+    await send(east.id, owner, "community");
+    const removed = await send(quiet.id);
+    await send(quiet.id, owner, "community");
+    await send(own.id, viewer);
+    await send(privateGroup.id);
+    expect((await app.request(feedPath(quiet.id) + `/messages/${removed.id}`, {
+      cookie: owner, method: "DELETE", json: { expectedVersion: 1, operationKey: randomUUID() },
+    })).status).toBe(200);
+    async function catchUp(communityId: string, sequence: number, cookie = viewer, feed = "announcements") {
+      expect((await app.request(feedPath(communityId, feed) + "/read", {
+        cookie, method: "PUT", json: { sequence },
+      })).status).toBe(200);
+    }
+    await catchUp(east.id, 1, viewer, "community");
+    await catchUp(west.id, westAnnouncement.sequence, owner);
+    const positions = app.db.select().from(chatReadPosition).all();
+
+    const eastEntry = { communityName: east.name, communitySlug: east.slug };
+    const westEntry = { communityName: west.name, communitySlug: west.slug };
+    expect(await dashboard()).toEqual([eastEntry, westEntry]);
+    expect((await app.request(dashboardPath)).status).toBe(401);
+    expect(await dashboard()).toEqual([eastEntry, westEntry]);
+    expect(app.db.select().from(chatReadPosition).all()).toEqual(positions);
+    expect(await Promise.all([east.id, west.id, quiet.id, own.id].map(unreadCount))).toEqual([1, 1, 0, 0]);
+
+    await catchUp(east.id, eastAnnouncement.sequence);
+    expect(await unreadCount(east.id)).toBe(0);
+    expect(await dashboard()).toEqual([westEntry]);
+
+    app.db.update(membership).set({ status: "revoked" }).where(eq(membership.id, westMembershipId)).run();
+    expect(await dashboard()).toEqual([]);
+    expect((await app.request(feedPath(west.id) + "/messages", { cookie: viewer })).status).toBe(404);
+  } finally {
+    await app.close();
+  }
+});

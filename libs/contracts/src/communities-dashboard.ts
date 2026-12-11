@@ -14,5 +14,11 @@ export const communitiesDashboardSchema = z.strictObject({
   needsReply: z.array(dashboardMeetupSchema).max(dashboardMeetupLimit),
 });
 
+export const dashboardAnnouncementsSchema = z.array(z.strictObject({
+  communityName: z.string(),
+  communitySlug: z.string(),
+}));
+
 export type CommunitiesDashboard = z.infer<typeof communitiesDashboardSchema>;
 export type DashboardMeetup = z.infer<typeof dashboardMeetupSchema>;
+export type DashboardAnnouncements = z.infer<typeof dashboardAnnouncementsSchema>;
