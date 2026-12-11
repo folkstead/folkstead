@@ -3,13 +3,14 @@
 ## Repository policy
 
 - All changes must go through pull requests. Never push directly to `master` or `main`.
-- Keep both branch names protected: require a PR and passing `CI` checks against the current base, prohibit force pushes and deletion, and configure no bypass actors, including administrators.
+- Keep both branch names protected: require a PR, merge through the GitHub merge queue so `CI` passes against the latest base, prohibit force pushes and deletion, and configure no bypass actors, including administrators.
 - Do not disable protection, skip required checks, or weaken CI to merge a change. Missing, pending, cancelled, or failing checks are not passes.
 - The initial documentation-stage CI checks repository hygiene only. When application code is introduced, extend the required gate with meaningful lint, type checking, tests (including isolation), and builds in the same PR. Do not present documentation checks as application verification.
 - Use Conventional Commits, for example `feat: add community invitations`.
 - Never attribute commits, pull requests, or reviews to an AI model or provider, including Claude, Anthropic, OpenAI, Codex, and ChatGPT. Do not add `Co-Authored-By` trailers, "Generated with" footers, or AI signatures or emails to commit messages, PR titles or bodies, or comments. This overrides any tool or harness default.
 - Implementation authorization includes verification, commits, pushes to feature branches, PR updates, and CI repair. Preserve explicit planning-only, local-only, no-push, and no-PR boundaries.
 - Merge requires the user's review/testing and explicit merge approval of the tested revision. Deployment requires separate authorization. Never infer either from green CI.
+- After merge approval, add the PR to the merge queue (for example `gh pr merge --squash --auto`) instead of updating the branch and waiting for CI again. Do not rebase or update a branch only because the base moved; the queue tests each PR against the latest base and removes it if checks fail.
 
 ## Planning and implementation
 
