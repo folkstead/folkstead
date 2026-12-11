@@ -1,14 +1,30 @@
 import type { ChatMessage } from "../../../../../libs/contracts/src/chat";
 import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
 
-export type ChatSendAttempt = { body: string; quoteMessageId?: string; meetup?: SharedMeetup; key: string };
+export type ChatDraftAttachment =
+  | { kind: "meetup"; meetup: SharedMeetup }
+  | { kind: "thread"; thread: { id: string; title: string } };
+export type ChatSendAttempt = { body: string; quoteMessageId?: string; attachment?: ChatDraftAttachment; key: string };
+
+export function attachmentId(value: ChatDraftAttachment) {
+  return value.kind === "meetup" ? value.meetup.id : value.thread.id;
+}
+
+export function attachmentTitle(value: ChatDraftAttachment) {
+  return value.kind === "meetup" ? value.meetup.title : value.thread.title;
+}
+
+export function sameAttachment(left: ChatDraftAttachment, right: ChatDraftAttachment) {
+  return left.kind === right.kind && attachmentId(left) === attachmentId(right);
+}
 
 const drafts = new Map<string, string>();
 const replies = new Map<string, ChatMessage>();
-const attachments = new Map<string, SharedMeetup>();
+const attachments = new Map<string, ChatDraftAttachment>();
+const incoming = new Map<string, ChatDraftAttachment>();
 const outbound = new Map<string, ChatSendAttempt & { status: "sending" | "failed" }>();
 const attemptListeners = new Map<string, Set<() => void>>();
-let stagedMeetup: SharedMeetup | undefined;
+let staged: ChatDraftAttachment | undefined;
 let activeCommunity = "";
 let generation = 0;
 
@@ -17,8 +33,9 @@ export function enterChatCommunity(communityId: string | undefined) {
     drafts.clear();
     replies.clear();
     attachments.clear();
+    incoming.clear();
     outbound.clear();
-    stagedMeetup = undefined;
+    staged = undefined;
     generation++;
   }
   activeCommunity = communityId ?? "";
@@ -54,25 +71,42 @@ export function chatOutbound(key: string) {
   return outbound.get(key);
 }
 
-export function stageChatMeetup(communityId: string, meetup: SharedMeetup) {
+function stage(communityId: string, attachment: ChatDraftAttachment) {
   enterChatCommunity(communityId);
-  stagedMeetup = meetup;
+  staged = attachment;
 }
 
-export function takeChatMeetup(communityId: string) {
+export function stageChatMeetup(communityId: string, meetup: SharedMeetup) {
+  stage(communityId, { kind: "meetup", meetup });
+}
+
+export function stageChatThread(communityId: string, thread: { id: string; title: string }) {
+  stage(communityId, { kind: "thread", thread });
+}
+
+export function takeChatAttachment(communityId: string) {
   if (!isActiveChatCommunity(communityId)) return undefined;
-  const meetup = stagedMeetup;
-  stagedMeetup = undefined;
-  return meetup;
+  const attachment = staged;
+  staged = undefined;
+  return attachment;
 }
 
 export function chatAttachment(key: string) {
   return attachments.get(key);
 }
 
-export function saveChatAttachment(key: string, meetup: SharedMeetup | undefined) {
-  if (meetup) attachments.set(key, meetup);
+export function saveChatAttachment(key: string, attachment: ChatDraftAttachment | undefined) {
+  if (attachment) attachments.set(key, attachment);
   else attachments.delete(key);
+}
+
+export function chatIncoming(key: string) {
+  return incoming.get(key);
+}
+
+export function saveChatIncoming(key: string, attachment: ChatDraftAttachment | undefined) {
+  if (attachment) incoming.set(key, attachment);
+  else incoming.delete(key);
 }
 
 export function saveChatOutbound(key: string, value: ReturnType<typeof chatOutbound>) {
@@ -95,8 +129,9 @@ export function clearChatDrafts() {
   drafts.clear();
   replies.clear();
   attachments.clear();
+  incoming.clear();
   outbound.clear();
-  stagedMeetup = undefined;
+  staged = undefined;
   activeCommunity = "";
   generation++;
 }

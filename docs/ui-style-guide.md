@@ -214,6 +214,12 @@ Let titles and controls wrap on narrow screens so members can read and act
 without hovering. If the source becomes unavailable, show a concise message
 in the preview's place.
 
+A message carries one shared item. Label the preview with its type (**Meetup**,
+**Discussion**) and make the title the link to the source. When a second item
+arrives in a draft, ask which to keep and leave the caption alone. When the
+source cannot be opened, keep the type label and show a short unavailable
+sentence without the title.
+
 ## Visual Review
 
 Inspect the rendered page at phone and desktop widths with realistic content.

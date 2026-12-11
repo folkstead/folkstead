@@ -797,8 +797,68 @@ it("presents the topic list as Discussions with community context and clear brow
   expect(container.querySelector("h1")?.textContent).toBe("Discussions");
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   expect(container.textContent).toContain("Share food.");
-  expect(container.querySelector("h2")?.textContent).toBe("Start a Discussion");
-  expect(container.querySelector("article h2")?.textContent).toBe("Choosing a garden day");
+  expect(Array.from(container.querySelectorAll("h2"), (heading) => heading.textContent)).toEqual(["Recent Discussions", "Start a Discussion"]);
+  expect(container.querySelector("article h3")?.textContent).toBe("Choosing a garden day");
+  expect(container.querySelector("article h3 a")?.getAttribute("href")).toBe("/c/sunday-table/conversations/cf4da075-af79-4923-8ec8-8e91b53ea70b");
+  const links = (name: string) => Array.from(container.querySelectorAll("a")).filter((link) => link.textContent === name);
+  expect(links("Start a discussion")).toHaveLength(1);
+  expect(links("Browse discussions")).toHaveLength(1);
+  expect(links("Start a discussion")[0]?.closest(".page-header-actions")).not.toBeNull();
+  expect(container.querySelector(".discussion-form-heading")?.contains(links("Browse discussions")[0] ?? null)).toBe(true);
+  expect(container.textContent).not.toContain("Welcome, North at the table.");
+});
+
+it("offers no browse or start links before the first discussion and shows the shared empty state", async () => {
+  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ items: [], nextCursor: null }));
+  await visit("/c/sunday-table/conversations");
+  const links = (name: string) => Array.from(container.querySelectorAll("a")).filter((link) => link.textContent === name);
+  expect(links("Start a discussion")).toHaveLength(0);
+  expect(links("Browse discussions")).toHaveLength(0);
+  expect(container.querySelector(".empty h2")?.textContent).toBe("No Discussions Yet");
+});
+
+const topicRow = {
+  id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Choosing a garden day", body: "How about Saturday?",
+  authorDisplayName: "Another member", createdAt: "2026-12-12T00:00:00Z",
+};
+
+it("confirms a posted discussion in the toast and moves focus to the list heading", async () => {
+  const posts: Array<RequestInit | undefined> = [];
+  let items: typeof topicRow[] = [];
+  mockApi((path, options) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (options?.method === "POST") {
+      posts.push(options);
+      items = [topicRow];
+      return Response.json(topicRow, { status: 201 });
+    }
+    return Response.json({ items, nextCursor: null });
+  });
+  await visit("/c/sunday-table/conversations");
+  await interact(() => { write("[name=title]", topicRow.title); write("[name=body]", topicRow.body); });
+  await interact(submit);
+  expect(posts).toHaveLength(1);
+  expect(element(".toast", HTMLElement).textContent).toBe("Discussion posted.");
+  expect(container.querySelector(".save-notice")).toBeNull();
+  expect(container.querySelector("article h3")?.textContent).toBe(topicRow.title);
+  expect(document.activeElement).toBe(element("#recent-discussions", HTMLElement));
+});
+
+it("shows a form error under the form and a load-more error under the list", async () => {
+  mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (path.includes("?cursor=")) return new Response(null, { status: 500 });
+    return Response.json({ items: [topicRow], nextCursor: topicRow.id });
+  });
+  await visit("/c/sunday-table/conversations");
+  await interact(submit);
+  const formPanel = element("#start-discussion", HTMLElement).closest(".panel");
+  expect(Array.from(formPanel?.querySelectorAll('[role="alert"]') ?? [], (alert) => alert.textContent)).toContain("Complete the highlighted fields.");
+  expect(element("#recent-discussions", HTMLElement).closest(".panel")?.querySelector('[role="alert"]')).toBeNull();
+  await interact(() => button("Load more discussions")?.click());
+  const list = element("#recent-discussions", HTMLElement).closest(".panel");
+  expect(list?.querySelector('[role="alert"]')).not.toBeNull();
+  expect(list?.contains(button("Load more discussions") ?? null)).toBe(true);
 });
 
 it("refreshes teammates' conversations, resets loaded pages, and preserves the draft", async () => {
@@ -832,7 +892,7 @@ it("refreshes teammates' conversations, resets loaded pages, and preserves the d
   await interact(() => inFlight.resolve(Response.json({ items: [older], nextCursor: null })));
   expect(container.textContent).not.toContain(older.title);
   await interact(() => button("Load more discussions")?.click());
-  expect(Array.from(container.querySelectorAll("article h2"), (item) => item.textContent)).toEqual([fresh.title, original.title, older.title]);
+  expect(Array.from(container.querySelectorAll("article h3"), (item) => item.textContent)).toEqual([fresh.title, original.title, older.title]);
 });
 
 it("revalidates replies and invitations while preserving each open draft", async () => {
@@ -1254,4 +1314,56 @@ it("groups schedule and place fields", async () => {
   expect(row("localStart")).not.toBeNull();
   expect(row("durationMinutes")).toBe(row("localStart"));
   expect(row("planningZone")).toBeNull();
+});
+
+const sharedTopic = {
+  id: "6769c75d-9da3-4f0f-a15c-75913abe7fd2", title: "Current topic", body: "Example body",
+  authorDisplayName: "North", createdAt: "2026-12-12T00:00:00Z",
+};
+
+it("confirms a reply in the toast and returns focus to the reply field", async () => {
+  const base = "/api/communities/" + first.id + "/threads/" + sharedTopic.id;
+  let replies: Array<{ id: string; body: string; authorDisplayName: string; createdAt: string }> = [];
+  mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === base) return Response.json(sharedTopic);
+    if (url === base + "/replies" && options?.method === "POST") {
+      replies = [{ id: "b5916d35-6b75-42d8-8ce1-4093199c12d9", body: "Thanks", authorDisplayName: "North", createdAt: sharedTopic.createdAt }];
+      return Response.json(replies[0], { status: 201 });
+    }
+    return Response.json({ items: replies, nextCursor: null });
+  });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  await interact(() => write("[name=body]", "Thanks"));
+  await interact(submit);
+  expect(element(".toast", HTMLElement).textContent).toBe("Reply posted.");
+  expect(container.textContent).toContain("Thanks");
+  expect(document.activeElement).toBe(element("[name=body]", HTMLTextAreaElement));
+  expect(container.querySelector(".reply-list")).not.toBeNull();
+});
+
+it("shares a discussion from its page into the Community Chat composer", async () => {
+  const base = "/api/communities/" + first.id + "/threads/" + sharedTopic.id;
+  vi.stubGlobal("EventSource", class { close() {} addEventListener() {} });
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === base) return Response.json(sharedTopic);
+    if (url === base + "/replies") return Response.json({ items: [], nextCursor: null });
+    if (url.includes("/chat/community/messages")) return Response.json({
+      items: [], hasOlder: false, hasNewer: false, changeCursor: 0, feedHead: 0, viewerMembershipId: "c622cd3a-0ef1-46fa-afae-10ca8f16b79a",
+      readSequence: 0, firstUnreadSequence: null, unreadCount: 0,
+    });
+    if (url.endsWith("/pins")) return Response.json({ items: [], nextCursor: null, changeCursor: 0 });
+    return Response.json({ changes: [], nextCursor: 0, capturedCursor: 0, hasMore: false, feedHead: 0, resetRequired: false });
+  });
+  const app = await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  const share = button("Share in Community Chat");
+  expect(share?.type).toBe("button");
+  share?.focus();
+  await interact(() => share?.click());
+  expect(app.state.location.pathname).toBe("/c/sunday-table/chat");
+  const card = element(".chat-composer .chat-card", HTMLElement);
+  expect(card.querySelector(".chat-card-kind")?.textContent).toBe("Discussion");
+  expect(card.querySelector("a")?.textContent).toBe(sharedTopic.title);
+  expect(document.activeElement).toBe(element("textarea[name=message]", HTMLTextAreaElement));
 });

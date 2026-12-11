@@ -1,7 +1,7 @@
 # Discussions
 
-Status — Product direction agreed. Slice 1 merged in PR #32.
-Slices 2–4 are proposed.
+Status — Product direction agreed. Slice 1 merged in PR #32. Slice 2 merged in PR #50.
+Slices 3–4 are proposed.
 
 [Planning index](../plans.md) · [Community Chat](community-chat.md) ·
 [First community journey](first-community-journey.md) ·
@@ -33,10 +33,10 @@ the same topic across views. Follow the [UI style guide](../ui-style-guide.md).
 Update the desktop navigation, mobile More menu, Welcome link, and topic and
 reply flow copy. Make **Discussions** the list page heading, with the community
 name as supporting context. Use the topic title as the detail page heading.
-When topics exist, place a **Browse discussions** link near the introduction
-that takes members to **Recent Discussions**. Give readers a **Start a discussion**
-link back to the form. Both links move focus to their destination and keep the
-form draft intact. Use **Start a Discussion** for the form heading and **Post discussion**
+When topics exist, **Recent Discussions** leads the page and a **Start a discussion**
+action in the page header takes members to the form. A **Browse discussions** link
+beside the form heading returns to the list. Both links move focus to their
+destination and keep the form draft intact. Use **Start a Discussion** for the form heading and **Post discussion**
 for its action. Keep existing
 `/c/:slug/conversations` page and thread URLs and `/threads` API paths so
 bookmarks, sign-in returns, and existing data continue to work.
@@ -84,6 +84,26 @@ removed Chat messages, and access after membership is lost. Attempt the foreign
 share with a login that belongs to both communities. Confirm the link and
 composer remain usable by keyboard and with a long title at phone width. Keep
 the existing Meetup sharing, quote, reaction, and unread behavior under test.
+
+**Implemented** — A Chat message carries at most one typed attachment. A discussion share is
+stored as a community-scoped reference from the Community Chat message to the topic; the database
+rejects a reference that crosses communities. The server checks active membership, posting
+permission, and that the topic belongs to the target community, and answers a topic from another
+community exactly as it answers a missing one. Reads resolve the title for active members. When a
+topic cannot be resolved the message shows **Discussion** with "This discussion is unavailable."
+and carries no title, link, or identifier. Removing the message removes the attachment. Chat
+search matches message text, not topic titles.
+
+When an attachment arrives and the draft already holds a different one, the composer asks which
+to keep, leaves the caption untouched, and holds **Send** until the member chooses. This applies
+to Meetup and discussion shares alike. Arrival focuses the message box and announces the
+attachment; removing it announces the removal and returns focus to the message box. A failed send
+keeps its own key and content, so retrying never duplicates the post and never disturbs a newer
+draft. In-progress and failed shares are scoped to the current membership and feed and are cleared
+on community change and sign-out.
+
+Editing or removing topics is still out of scope. When it is added, the unavailable state above
+is the behavior existing shares should fall back to.
 
 ## Pilot and follow-up slices
 
@@ -160,6 +180,25 @@ handoff as Folkstead's Meetup shares.
 [Share to Chat dialog](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/share-to-chat.tsx#L12) ·
 [Chat Meetup shares](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L1765) ·
 [Mobile navigation decision](reference-findings.md#mobile-community-navigation)
+
+Slice 2 inspected Virtue Crew's sharing and chat attachment code at the same commit. There is no
+discussion or titled-thread share in Virtue Crew; its shares cover Meetups, quick invites, and
+Meetup photos, and Activity Ideas has no share action. Carried forward: sharing starts from the
+source record; the card title links back to it; one attachment per message; an attachment-only
+message has a text fallback when quoted or pinned; a removed message hides its attachment; a
+retried send must match its original attachment; a quiet unavailable placeholder. Intentional
+differences: the member reviews and sends from the composer instead of a dialog that sends
+immediately, which allows removal before sending and the choice between two attachments; there is
+one destination; the reference is community-scoped and a foreign topic is indistinguishable from a
+missing one; the unavailable state shows no title; message rows and the Actions disclosure follow
+Folkstead's visual foundation instead of bubbles and hover actions. Verified by the Chat share API
+tests and the discussion share browser journey.
+[Share dialog and retry key](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/share-to-chat.tsx#L12-L45) ·
+[Share card and unavailable placeholder](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L1828-L1866) ·
+[Quote fallbacks](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L802-L809) ·
+[Composer focus on arrival](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L1152-L1175) ·
+[Server attachment validation and replay](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L760-L816) ·
+[Activity Ideas list, detail, and form](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/activity-ideas.tsx#L49-L117)
 
 Implement one approved slice per thread. Use the existing web journey,
 conversations API, Chat, and browser isolation suites where affected. For

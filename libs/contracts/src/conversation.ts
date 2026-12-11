@@ -26,3 +26,9 @@ export type CreateThread = z.infer<typeof createThreadSchema>;
 export type CreateReply = z.infer<typeof createReplySchema>;
 export type Thread = z.infer<typeof threadSchema>;
 export type Reply = z.infer<typeof replySchema>;
+
+export const sharedThreadSchema = z.discriminatedUnion("available", [
+  z.object({ available: z.literal(true), id: z.uuid(), title: z.string() }),
+  z.object({ available: z.literal(false) }),
+]);
+export type SharedThread = z.infer<typeof sharedThreadSchema>;

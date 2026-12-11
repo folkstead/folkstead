@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sharedThreadSchema } from "./conversation.js";
 import { sharedMeetupSchema } from "./meetup.js";
 
 export const chatFeedSchema = z.enum(["community", "announcements"]);
@@ -8,6 +9,7 @@ const sequenceSchema = z.number().int().nonnegative();
 const messageTextSchema = z.string().trim().min(1).max(2_000);
 export const chatQuoteExcerptLength = 280;
 export const chatMeetupQuote = "Shared a Meetup";
+export const chatThreadQuote = "Shared a discussion";
 export const chatEmojiSchema = z.enum(["like", "love", "celebrate"]);
 export type ChatEmoji = z.infer<typeof chatEmojiSchema>;
 
@@ -43,6 +45,7 @@ export const chatMessageSchema = z.object({
   removed: z.boolean(),
   quote: chatQuoteSchema.nullable(),
   meetup: sharedMeetupSchema.nullable(),
+  thread: sharedThreadSchema.nullable(),
   reactionRevision: sequenceSchema,
   pinned: z.boolean(),
   pinRevision: sequenceSchema,
@@ -98,7 +101,10 @@ export const createChatMessageSchema = z.object({
   body: z.string().trim().max(2_000).default(""),
   quoteMessageId: z.uuid().optional(),
   meetupId: z.uuid().optional(),
-}).refine(({ body, meetupId }) => body.length > 0 || meetupId !== undefined, {
+  threadId: z.uuid().optional(),
+}).refine(({ meetupId, threadId }) => meetupId === undefined || threadId === undefined, {
+  path: ["threadId"], message: "A message can have one attachment.",
+}).refine(({ body, meetupId, threadId }) => body.length > 0 || meetupId !== undefined || threadId !== undefined, {
   path: ["body"], message: "Enter a message or attach a Meetup.",
 });
 export type CreateChatMessage = z.infer<typeof createChatMessageSchema>;

@@ -1,14 +1,15 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
-import { chatChangesSchema, chatEmojiSchema, chatMeetupQuote, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatQuoteExcerptLength, chatReadPositionSchema } from "../../../../../libs/contracts/src/chat";
+import { chatChangesSchema, chatEmojiSchema, chatMeetupQuote, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatQuoteExcerptLength, chatReadPositionSchema, chatThreadQuote } from "../../../../../libs/contracts/src/chat";
 import type { ChatEmoji, ChatFeed, ChatMessage, ChatPage, SetChatReaction } from "../../../../../libs/contracts/src/chat";
 import type { Community } from "../../../../../libs/contracts/src/community";
+import type { SharedThread } from "../../../../../libs/contracts/src/conversation";
 import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
-import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
+import { Button, EmptyState, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
-import { chatAttachment, chatDraft, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, saveChatAttachment, saveChatDraft, saveChatOutbound, saveChatReply, subscribeChatAttempt, takeChatMeetup } from "./draft-store";
-import type { ChatSendAttempt } from "./draft-store";
+import { attachmentId, attachmentTitle, chatAttachment, chatDraft, chatIncoming, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, sameAttachment, saveChatAttachment, saveChatDraft, saveChatIncoming, saveChatOutbound, saveChatReply, subscribeChatAttempt, takeChatAttachment } from "./draft-store";
+import type { ChatDraftAttachment, ChatSendAttempt } from "./draft-store";
 import "./chat.css";
 
 export function chatPath(communityId: string, feed: ChatFeed) {
@@ -28,6 +29,21 @@ function clientLink(navigate: ((url: string) => void) | undefined) {
   };
 }
 
+function attachmentQuote(message: Pick<ChatMessage, "thread">) {
+  return message.thread ? chatThreadQuote : chatMeetupQuote;
+}
+
+const groupWindow = 5 * 60 * 1000;
+
+/** True when a message continues the previous author's run: no divider, no repeated header. */
+export function groupsWithPrevious(previous: ChatMessage | undefined, message: ChatMessage, unreadStart: number | null) {
+  if (!previous || previous.removed || message.removed) return false;
+  if (!previous.author || previous.author.id !== message.author?.id) return false;
+  if (unreadStart !== null && message.sequence === unreadStart) return false;
+  const gap = Date.parse(message.createdAt) - Date.parse(previous.createdAt);
+  return gap >= 0 && gap <= groupWindow;
+}
+
 function newerQuote(left: ChatMessage["quote"], right: ChatMessage["quote"]) {
   if (!left) return right;
   if (!right) return left;
@@ -45,6 +61,7 @@ function newerMessage(left: ChatMessage | undefined, right: ChatMessage) {
     ...text,
     quote: newerQuote(left.quote, right.quote),
     meetup: (right.meetup?.version ?? 0) >= (left.meetup?.version ?? 0) ? right.meetup : left.meetup,
+    thread: text.thread,
     reactions: reactions.reactions,
     reactionRevision: reactions.reactionRevision,
     pinned: pin.pinned,
@@ -65,7 +82,7 @@ export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[], s
       merged.set(id, { ...loaded, quote: {
         messageId: source.id,
         version: source.version,
-        body: source.removed ? null : source.body?.slice(0, chatQuoteExcerptLength) ?? chatMeetupQuote,
+        body: source.removed ? null : source.body?.slice(0, chatQuoteExcerptLength) ?? attachmentQuote(source),
         edited: source.edited,
         unavailable: source.removed,
       } });
@@ -220,23 +237,25 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
   }
 
   return <>
+    <div className="chat-message-footer">
     {!message.removed && visibleReactions.length > 0 && <div className="row chat-reactions" aria-label="Reactions" role="group">
       {chatEmojiSchema.options.map((emoji) => visibleReactions.some((reaction) => reaction.emoji === emoji) && reactionButton(emoji, true))}
     </div>}
     <details className="chat-actions">
       <summary ref={actionsTrigger}>Actions</summary>
       <div className="row">
-        {canPost && !message.removed && <Button variant="secondary" onClick={onReply}>Reply</Button>}
-        {!message.removed && <Button variant="secondary" aria-expanded={showReactions} onClick={() => setShowReactions(!showReactions)}>Add reaction</Button>}
-        <Button variant="secondary" onClick={() => void copyLink()}>Copy link</Button>
-        {canPost && message.isOwn && !message.removed && <Button variant="secondary" onClick={() => { setBody(message.body ?? ""); setReviewedVersion(message.version); setStale(false); attempt.current = undefined; setMode("edit"); }}>Edit</Button>}
-        {canRemove && !message.removed && <Button variant="secondary" className="chat-remove" onClick={() => { setReviewedVersion(message.version); setStale(false); attempt.current = undefined; setMode("remove"); }}>Remove</Button>}
-        {community.membership.role === "owner" && !message.removed && <Button variant="secondary" aria-disabled={pinPending} onClick={() => void setPin(!message.pinned)}>{message.pinned ? "Unpin message" : "Pin message"}</Button>}
+        {canPost && !message.removed && <Button variant="quiet" onClick={onReply}>Reply</Button>}
+        {!message.removed && <Button variant="quiet" aria-expanded={showReactions} onClick={() => setShowReactions(!showReactions)}>Add reaction</Button>}
+        <Button variant="quiet" onClick={() => void copyLink()}>Copy link</Button>
+        {canPost && message.isOwn && !message.removed && <Button variant="quiet" onClick={() => { setBody(message.body ?? ""); setReviewedVersion(message.version); setStale(false); attempt.current = undefined; setMode("edit"); }}>Edit</Button>}
+        {canRemove && !message.removed && <Button variant="danger" onClick={() => { setReviewedVersion(message.version); setStale(false); attempt.current = undefined; setMode("remove"); }}>Remove</Button>}
+        {community.membership.role === "owner" && !message.removed && <Button variant="quiet" aria-disabled={pinPending} onClick={() => void setPin(!message.pinned)}>{message.pinned ? "Unpin message" : "Pin message"}</Button>}
       </div>
       {!message.removed && showReactions && <div className="row chat-reactions" aria-label="Add reaction" role="group">
         {chatEmojiSchema.options.map((emoji) => reactionButton(emoji, false))}
       </div>}
     </details>
+    </div>
     {!message.removed && failedReaction && <div className="row">
       <p className="error" role="alert">We couldn’t save your reaction.</p>
       <Button variant="secondary" aria-disabled={reactionPending} onClick={(event) => void react(failedReaction, event.currentTarget)}>Retry reaction</Button>
@@ -246,57 +265,85 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
     {!message.removed && mode === "edit" && <form className="chat-inline-form form-stack" onSubmit={(event) => { event.preventDefault(); void mutate("edit"); }}>
       <Field as="textarea" label="Edit message" error={error || undefined} controlProps={{ value: body, onChange: (event) => setBody(event.target.value), maxLength: 2_000, required: true }} />
       {stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>}
-      <div className="row"><Button type="submit" disabled={pending || stale}>Save changes</Button><Button type="button" variant="secondary" onClick={() => setMode("none")}>Cancel</Button></div>
+      <div className="row"><Button type="submit" disabled={pending || stale}>Save changes</Button><Button type="button" variant="quiet" onClick={() => setMode("none")}>Cancel</Button></div>
     </form>}
     {!message.removed && mode === "remove" && <form className="chat-inline-form form-stack" onSubmit={(event) => { event.preventDefault(); void mutate("remove"); }}>
       {!message.isOwn && <Field label="Reason" error={error || undefined} controlProps={{ value: reason, onChange: (event) => setReason(event.target.value), maxLength: 500, required: true }} />}
       {message.isOwn && error && <p className="error" role="alert">{error}</p>}
       {stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>}
-      <div className="row"><Button type="submit" disabled={pending || stale || (!message.isOwn && !reason.trim())}>Remove message</Button><Button type="button" variant="secondary" onClick={() => setMode("none")}>Cancel</Button></div>
+      <div className="row"><Button type="submit" variant="danger" disabled={pending || stale || (!message.isOwn && !reason.trim())}>Remove message</Button><Button type="button" variant="quiet" onClick={() => setMode("none")}>Cancel</Button></div>
     </form>}
   </>;
 }
 
-type ChatMeetupProps = {
-  meetup: SharedMeetup;
+type ChatCardProps = {
   slug: string;
   navigate: ((url: string) => void) | undefined;
+  id?: string | undefined;
 };
 
-function ChatMeetupLink({ meetup, slug, navigate }: ChatMeetupProps) {
-  return <a href={`/c/${encodeURIComponent(slug)}/meetups/${encodeURIComponent(meetup.id)}`}
-    onClick={clientLink(navigate)} title={meetup.title}>{meetup.title}</a>;
-}
-
-function ChatMeetupCard(props: ChatMeetupProps) {
-  return <div className="chat-meetup-card stack-tight">
-    <ChatMeetupLink {...props} />
-    <MeetupTime meetup={props.meetup} showPlanningTime={false} />
-    <MeetupStatus meetup={props.meetup} />
+function ChatMeetupCard({ meetup, slug, navigate, id }: ChatCardProps & { meetup: SharedMeetup }) {
+  return <div className="chat-card" id={id}>
+    <span className="chat-card-kind">Meetup</span>
+    <a href={`/c/${encodeURIComponent(slug)}/meetups/${encodeURIComponent(meetup.id)}`} onClick={clientLink(navigate)}>{meetup.title}</a>
+    <MeetupTime meetup={meetup} showPlanningTime={false} />
+    <MeetupStatus meetup={meetup} />
   </div>;
 }
 
-function ChatMessageRow({ message, community, feed, canPost, navigate, highlighted, onReply, onChanged }: {
+function ChatThreadCard({ thread, slug, navigate, id }: ChatCardProps & { thread: SharedThread }) {
+  if (!thread.available) {
+    return <div className="chat-card" id={id} data-unavailable>
+      <span className="chat-card-kind">Discussion</span>
+      <p>This discussion is unavailable.</p>
+    </div>;
+  }
+  return <div className="chat-card" id={id}>
+    <span className="chat-card-kind">Discussion</span>
+    <a href={`/c/${encodeURIComponent(slug)}/conversations/${encodeURIComponent(thread.id)}`} onClick={clientLink(navigate)}>{thread.title}</a>
+  </div>;
+}
+
+function ChatAttachmentCard({ attachment, ...props }: ChatCardProps & { attachment: ChatDraftAttachment }) {
+  return attachment.kind === "meetup"
+    ? <ChatMeetupCard meetup={attachment.meetup} {...props} />
+    : <ChatThreadCard thread={{ available: true, ...attachment.thread }} {...props} />;
+}
+
+function kindLabel(attachment: ChatDraftAttachment) {
+  return attachment.kind === "meetup" ? "Meetup" : "Discussion";
+}
+
+function ChatMessageRow({ message, community, feed, canPost, navigate, highlighted, grouped, onReply, onChanged }: {
   message: ChatMessage;
   community: Community;
   feed: ChatFeed;
   canPost: boolean;
   navigate: ((url: string) => void) | undefined;
   highlighted: boolean;
+  grouped: boolean;
   onReply: () => void;
   onChanged: (message: ChatMessage) => void;
 }) {
-  return <article className="chat-message" id={"message-" + message.id} data-sequence={message.sequence} data-highlighted={highlighted || undefined}>
+  const name = message.author?.displayName ?? "Former member";
+  const markers = <>{message.edited && !message.removed && <span className="meta"> · Edited</span>}{message.pinned && !message.removed && <span className="meta"> · Pinned</span>}</>;
+  return <article className="chat-message" id={"message-" + message.id} data-sequence={message.sequence} data-highlighted={highlighted || undefined} data-grouped={grouped || undefined}>
     {message.quote && <blockquote className="chat-quote"><a href={feedUrl(community.slug, feed, message.quote.messageId)} onClick={clientLink(navigate)}>
       <p>{message.quote.unavailable ? "Original message unavailable" : message.quote.body}</p>
       {message.quote.edited && !message.quote.unavailable && <span className="meta">Edited</span>}
     </a></blockquote>}
-    <div className="row spread chat-message-meta">
-      <p><span className="author">{message.author?.displayName ?? "Former member"}</span>{message.edited && !message.removed && <span className="meta"> · Edited</span>}{message.pinned && !message.removed && <span className="meta"> · Pinned</span>}</p>
+    {grouped ? <>
+      <span className="sr-only">{name}</span>
+      {(message.edited || message.pinned) && !message.removed && <p className="chat-message-meta">{markers}</p>}
+    </> : <p className="chat-message-meta">
+      <span className="avatar" aria-hidden="true">{Array.from(name)[0]}</span>
+      <span className="author">{name}</span>
       <time className="meta" dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
-    </div>
+      {markers}
+    </p>}
     {(message.removed || message.body) && <p className="reading-text">{message.removed ? "Message removed" : message.body}</p>}
     {!message.removed && message.meetup && <ChatMeetupCard meetup={message.meetup} slug={community.slug} navigate={navigate} />}
+    {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
     <MessageActions message={message} community={community} feed={feed} canPost={canPost} onReply={onReply} onChanged={onChanged} />
   </article>;
 }
@@ -350,7 +397,7 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
       {loadedBase === base && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
       {loadedBase === base && items.map((item) => <div className="chat-pin" key={item.id}>
         <p className="meta"><span className="author">{item.author?.displayName ?? "Former member"}</span> · <time dateTime={item.createdAt}>{formatTime(item.createdAt)}</time></p>
-        <p className="reading-text">{item.body?.slice(0, 180) ?? chatMeetupQuote}</p>
+        <p className="reading-text">{item.body?.slice(0, 180) ?? attachmentQuote(item)}</p>
         <a href={feedUrl(community.slug, feed, item.id)} onClick={clientLink(navigate)}>View in conversation</a>
       </div>)}
       <div className="row">{loadedBase === base && pageCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(null)}>Back to newest pins</Button>}
@@ -360,7 +407,7 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
         setRetry((value) => value + 1);
       }}>Retry pinned messages</Button></div>}
     </div>
-  </details>{loadedBase === base && items[0] && <p className="chat-pin-preview">{items[0].body?.slice(0, 100) ?? chatMeetupQuote}</p>}</div>;
+  </details>{loadedBase === base && items[0] && <p className="chat-pin-preview">{items[0].body?.slice(0, 100) ?? attachmentQuote(items[0])}</p>}</div>;
 }
 
 export function ChatPageView({ community, feed, initial, contextMessageId, navigate }: {
@@ -377,6 +424,8 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   const [messages, setMessages] = useState(initial.items);
   const [draft, setDraft] = useState(() => chatDraft(key));
   const [attachment, setAttachment] = useState(() => chatAttachment(key));
+  const [incoming, setIncoming] = useState(() => chatAttachment(key) ? chatIncoming(key) : undefined);
+  const [announcement, setAnnouncement] = useState("");
   const [reply, setReplyState] = useState<ChatMessage | undefined>(() => chatReply(key));
   const [outbound, setOutboundState] = useState(() => chatOutbound(key));
   const [olderPending, setOlderPending] = useState(false);
@@ -388,6 +437,10 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   const [pinRefresh, setPinRefresh] = useState(0);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
   const composerId = useId();
+  const cardId = useId();
+  const promptId = useId();
+  const choice = useRef<HTMLDivElement>(null);
+  const focusChoice = useRef(false);
   const timeline = useRef<HTMLDivElement>(null);
   const unreadStart = useRef(initial.firstUnreadSequence);
   const mounted = useRef(true);
@@ -419,9 +472,22 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     saveChatReply(key, value);
     setReplyState(value);
   }
-  function attach(value: SharedMeetup | undefined) {
+  function attach(value: ChatDraftAttachment | undefined) {
     saveChatAttachment(key, value);
     setAttachment(value);
+  }
+  function decide(next: ChatDraftAttachment | undefined) {
+    saveChatIncoming(key, undefined);
+    setIncoming(undefined);
+    if (next) attach(next);
+    const kept = next ?? attachment;
+    if (kept) setAnnouncement(kindLabel(kept) + " attached: " + attachmentTitle(kept) + ".");
+    document.getElementById(composerId)?.focus();
+  }
+  function removeAttachment() {
+    attach(undefined);
+    setAnnouncement("Attachment removed.");
+    document.getElementById(composerId)?.focus();
   }
   function setOutbound(value: ReturnType<typeof chatOutbound>) {
     saveChatOutbound(key, value);
@@ -444,13 +510,26 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   }), [key]);
   useEffect(() => {
     if (feed !== "community" || contextMessageId) return;
-    const meetup = takeChatMeetup(community.id);
-    if (meetup) {
-      saveChatAttachment(key, meetup);
-      setAttachment(meetup);
+    const arrived = takeChatAttachment(community.id);
+    if (!arrived) return;
+    const current = chatAttachment(key);
+    if (!current || sameAttachment(current, arrived)) {
+      saveChatAttachment(key, arrived);
+      setAttachment(arrived);
+      setAnnouncement(kindLabel(arrived) + " attached: " + attachmentTitle(arrived) + ".");
       document.getElementById(composerId)?.focus();
+    } else {
+      saveChatIncoming(key, arrived);
+      setIncoming(arrived);
+      setAnnouncement("A message can have one attachment. Choose which to keep.");
+      focusChoice.current = true;
     }
   }, [community.id, composerId, contextMessageId, feed, key]);
+  useEffect(() => {
+    if (!focusChoice.current || !incoming) return;
+    focusChoice.current = false;
+    choice.current?.focus();
+  }, [incoming]);
   useEffect(() => {
     remember(initial.items);
     captureAnchor();
@@ -685,7 +764,8 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
         body: JSON.stringify({
           body: request.body,
           ...(request.quoteMessageId ? { quoteMessageId: request.quoteMessageId } : {}),
-          ...(request.meetup ? { meetupId: request.meetup.id } : {}),
+          ...(request.attachment?.kind === "meetup" ? { meetupId: request.attachment.meetup.id } : {}),
+          ...(request.attachment?.kind === "thread" ? { threadId: request.attachment.thread.id } : {}),
         }),
       });
       if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) {
@@ -709,9 +789,9 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   function send(event: FormEvent) {
     event.preventDefault();
     const body = draft.trim();
-    if ((!body && !attachment) || outbound || sending.current) return;
+    if ((!body && !attachment) || incoming || outbound || sending.current) return;
     const request = { body, ...(reply ? { quoteMessageId: reply.id } : {}),
-      ...(attachment ? { meetup: attachment } : {}), key: crypto.randomUUID() };
+      ...(attachment ? { attachment } : {}), key: crypto.randomUUID() };
     setDraft("");
     saveChatDraft(key, "");
     setReply(undefined);
@@ -771,7 +851,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   const title = feed === "community" ? "Community Chat" : "Announcements";
   const replySource = reply && (known.current.get(reply.id) ?? reply);
   return <section className="chat-page" data-change-cursor={cursor}>
-    <PageHeader title="Chat" />
+    <PageHeader eyebrow={community.name} title="Chat" />
     <div className="chat-workspace">
       <nav className="chat-feeds" aria-label="Chat feeds">
         <a href={feedUrl(community.slug, "community")} onClick={clientLink(navigate)} aria-current={feed === "community" ? "page" : undefined}>Community Chat</a>
@@ -782,12 +862,12 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
         <header className="chat-heading"><h2>{title}</h2></header>
         {contextMessageId && <aside className="chat-context" data-testid="chat-context"><p className="hint">Viewing a linked message in context.</p><a href={feedUrl(community.slug, feed)} onClick={clientLink(navigate)}>Return to chat</a></aside>}
         <PinnedMessages community={community} feed={feed} navigate={navigate} refresh={pinRefresh} />
+        <div className="chat-timeline-frame">
         <div className="chat-status" data-testid="chat-status" aria-live="polite">
           {olderPending && <span>Loading earlier messages…</span>}
-          {outbound?.status === "sending" && <span>Sending “{outbound.body || outbound.meetup?.title}”…</span>}
-          {catchupError && <><span className="error">{catchupError}</span> <Button variant="secondary" onClick={() => void catchUp()}>Retry catch-up</Button></>}
+          {outbound?.status === "sending" && <span>Sending “{outbound.body || (outbound.attachment && attachmentTitle(outbound.attachment))}”…</span>}
+          {catchupError && <><span className="error">{catchupError}</span><Button variant="secondary" onClick={() => void catchUp()}>Retry catch-up</Button></>}
         </div>
-        {hasOlder && <Button variant="secondary" disabled={olderPending} onClick={() => void loadOlder()}>Load earlier messages</Button>}
         <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending} onScroll={() => {
           const node = timeline.current;
           if (node) {
@@ -796,10 +876,11 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
             setAwayFromBottom(away);
           }
         }}>
-          {messages.length ? messages.map((message) => <Fragment key={message.id}>
+          {hasOlder && <Button variant="quiet" disabled={olderPending} onClick={() => void loadOlder()}>Load earlier messages</Button>}
+          {messages.length ? messages.map((message, index) => <Fragment key={message.id}>
             {!contextMessageId && message.sequence === unreadStart.current && <p className="chat-unread-divider">New messages</p>}
             <ChatMessageRow message={message} community={community} feed={feed} canPost={canPost} navigate={navigate}
-              highlighted={message.id === contextMessageId} onReply={() => setReply(message)}
+              highlighted={message.id === contextMessageId} grouped={groupsWithPrevious(messages[index - 1], message, contextMessageId ? null : unreadStart.current)} onReply={() => setReply(message)}
               onChanged={(changed) => { if (!mounted.current) return; const prior = known.current.get(changed.id); if (!prior || prior.pinRevision !== changed.pinRevision || prior.version !== changed.version || prior.removed !== changed.removed) setPinRefresh((value) => value + 1); captureAnchor(); setMessages((current) => {
                 const includesChanged = current.some(({ id }) => id === changed.id);
                 const next = safeMerge(current, [changed]).filter(({ id }) => includesChanged || id !== changed.id);
@@ -807,20 +888,34 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
                 return next;
               }); }} />
           </Fragment>)
-            : <div className="empty"><h3>No messages yet</h3><p className="hint">Start the conversation when you’re ready.</p></div>}
+            : <EmptyState title="No messages yet" headingLevel={3}>Start the conversation when you’re ready.</EmptyState>}
           {outbound && <article className="chat-message chat-outbound" aria-busy={outbound.status === "sending"}>
-            <p className="author">{community.membership.displayName}</p>{outbound.body && <p className="reading-text">{outbound.body}</p>}
-            {outbound.meetup && <ChatMeetupCard meetup={outbound.meetup} slug={community.slug} navigate={navigate} />}
-            {outbound.status === "failed" && <div className="row"><p className="error">Failed to send</p><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="secondary" onClick={() => setOutbound(undefined)}>Discard</Button></div>}
+            <p className="chat-message-meta"><span className="avatar" aria-hidden="true">{Array.from(community.membership.displayName)[0]}</span><span className="author">{community.membership.displayName}</span></p>{outbound.body && <p className="reading-text">{outbound.body}</p>}
+            {outbound.attachment && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
+            {outbound.status === "failed" && <div className="row"><p className="error">Failed to send</p><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => setOutbound(undefined)}>Discard</Button></div>}
           </article>}
         </div>
-        {hasNewer && !contextMessageId && <Button className="chat-jump" data-testid="chat-jump" onClick={() => void loadNewer()}>Jump to new messages</Button>}
+        </div>
+        {hasNewer && !contextMessageId && <Button variant="secondary" className="chat-jump" data-testid="chat-jump" onClick={() => void loadNewer()}>Jump to new messages</Button>}
         {canPost && !contextMessageId && <form className="chat-composer" onSubmit={(event) => void send(event)}>
-          {replySource && <div className="chat-replying"><p className="hint">Replying to {replySource.author?.displayName ?? "Former member"}: {replySource.removed ? "Original message unavailable" : replySource.body ?? chatMeetupQuote}</p><Button type="button" variant="secondary" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}
-          {attachment && <div className="chat-replying chat-attachment"><ChatMeetupLink meetup={attachment} slug={community.slug} navigate={navigate} />
-            <Button type="button" variant="secondary" onClick={() => attach(undefined)}>Remove attachment</Button></div>}
-          <Field as="textarea" label={attachment ? "Message (optional)" : "Message"} controlProps={{ id: composerId, name: "message", value: draft, onChange: (event) => setDraft(event.target.value), maxLength: 2_000, required: !attachment }} />
-          <div className="row spread"><p className="hint">Posting as {community.membership.displayName} in {community.name}</p><Button type="submit" disabled={(!draft.trim() && !attachment) || !!outbound}>Send</Button></div>
+          {replySource && <div className="chat-replying"><p className="hint">Replying to {replySource.author?.displayName ?? "Former member"}: {replySource.removed ? "Original message unavailable" : replySource.body ?? attachmentQuote(replySource)}</p><Button type="button" variant="quiet" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}
+          {attachment && incoming && <div className="chat-attachment-choice" role="group" aria-labelledby={promptId} tabIndex={-1} ref={choice}>
+            <p id={promptId}>A message can have one attachment. Choose which to keep.</p>
+            <ul className="stack-tight">
+              {[attachment, incoming].map((option) => <li key={option.kind + attachmentId(option)}>
+                <Button type="button" variant="secondary" className="chat-choice" onClick={() => decide(option === incoming ? incoming : undefined)}>
+                  <span className="chat-choice-action">{option.kind === "meetup" ? "Keep Meetup" : "Keep discussion"}</span>{" "}
+                  <span className="chat-choice-title">{attachmentTitle(option)}</span>
+                </Button>
+              </li>)}
+            </ul>
+          </div>}
+          {attachment && !incoming && <div className="chat-attachment">
+            <ChatAttachmentCard id={cardId} attachment={attachment} slug={community.slug} navigate={navigate} />
+            <Button type="button" variant="quiet" onClick={removeAttachment}>Remove attachment</Button></div>}
+          <Field as="textarea" label={attachment ? "Message (optional)" : "Message"} controlProps={{ id: composerId, name: "message", value: draft, onChange: (event) => setDraft(event.target.value), maxLength: 2_000, required: !attachment, "aria-describedby": attachment && !incoming ? cardId : undefined }} />
+          <div className="chat-composer-footer"><p className="hint">Posting as {community.membership.displayName} in {community.name}</p><Button type="submit" disabled={(!draft.trim() && !attachment) || !!incoming || !!outbound} aria-describedby={incoming ? promptId : undefined}>Send</Button></div>
+          <p className="sr-only" role="status">{announcement}</p>
         </form>}
       </div>
     </div>

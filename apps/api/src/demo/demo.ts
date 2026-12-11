@@ -115,7 +115,7 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
 
       if (reset) {
         for (const table of [schema.chatModerationAction, schema.chatMutation, schema.chatChange, schema.chatReadPosition,
-          schema.chatReaction, schema.chatMessageMeetup, schema.chatMessage, schema.chatFeedHead,
+          schema.chatReaction, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatMessage, schema.chatFeedHead,
           schema.meetupChangeNotice, schema.meetupMutation, schema.meetupRsvp, schema.meetup, schema.reply, schema.thread,
           schema.communityLogo, schema.invitation, schema.membership, schema.community,
           schema.session, schema.account, schema.verification, schema.user]) tx.delete(table).run();

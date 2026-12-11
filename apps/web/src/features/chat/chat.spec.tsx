@@ -4,8 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChatMessage, ChatPage } from "../../../../../libs/contracts/src/chat";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
-import { ChatPageView, mergeMessages } from "./chat";
-import { clearChatDrafts, stageChatMeetup } from "./draft-store";
+import { ChatPageView, groupsWithPrevious, mergeMessages } from "./chat";
+import { clearChatDrafts, stageChatMeetup, stageChatThread } from "./draft-store";
 
 const community: Community = {
   id: "635e6d96-edfa-417a-976d-5e7df718e19f",
@@ -32,6 +32,7 @@ const firstMessage: ChatMessage = {
     removed: false,
     quote: null,
     meetup: null,
+    thread: null,
     reactions: [],
     reactionRevision: 0,
     pinned: false,
@@ -220,7 +221,7 @@ it("keeps the snapshot change cursor while loading older history", async () => {
 it("applies missed removals to retained history when a newer loader snapshot omits it", async () => {
   const wakeup = captureWakeups();
   const earlier = { ...firstMessage, sequence: 2, id: "81fe190d-e535-4559-b24c-caa0d6a9cad3", body: null, meetup };
-  const removed = { ...earlier, version: 2, meetup: null, removed: true };
+  const removed = { ...earlier, version: 2, meetup: null, thread: null, removed: true };
   vi.stubGlobal("fetch", withPins(vi.fn((input: string) => {
     if (input.includes("beforeSequence=4")) {
       return Promise.resolve(Response.json({ ...initial, items: [earlier], hasOlder: false }));
@@ -261,8 +262,8 @@ it("keeps Meetup and reaction versions independent of the text version and honor
   const laterCard: ChatMessage = { ...firstMessage, meetup: { ...meetup, status: "cancelled", version: 2 } };
   const merged = mergeMessages([chosen], [laterCard]);
   expect(merged[0]).toMatchObject({ body: chosen.body, reactions: chosen.reactions, meetup: laterCard.meetup });
-  const removed = { ...chosen, version: 3, body: null, meetup: null, reactions: [], removed: true };
-  expect(mergeMessages([removed], [laterCard, chosen])[0]).toMatchObject({ removed: true, body: null, meetup: null, reactions: [] });
+  const removed = { ...chosen, version: 3, body: null, meetup: null, thread: null, reactions: [], removed: true };
+  expect(mergeMessages([removed], [laterCard, chosen])[0]).toMatchObject({ removed: true, body: null, meetup: null, thread: null, reactions: [] });
 });
 
 it("lets an announcement reader retry the same reaction request", async () => {
@@ -379,4 +380,268 @@ it("unblocks a remounted feed when its pending send settles", async () => {
   await interact(() => outgoing.resolve(Response.json({ ...firstMessage, id: "a60f3249-b8c5-4c0b-a239-b1c87352fd29", body: "First message", isOwn: true })));
   expect(container.querySelector("textarea")?.value).toBe("Later draft");
   expect(button("Send").disabled).toBe(false);
+});
+
+const topic = { id: "9a7c6f44-0b3e-4f6c-9d0f-5c2a1e7b3d10", title: "Planning the garden day" };
+const otherTopic = { id: "0d9f4e10-72f1-4a53-b4c5-3a8f6a0b2e11", title: "Seed swap" };
+const sharedTopic = { available: true as const, ...topic };
+
+const sharedMessage: ChatMessage = {
+  ...firstMessage, id: "7c1d2e30-5a64-4b79-8c83-1d2e3f405162", sequence: 5, body: null, thread: sharedTopic,
+};
+
+function renderChat(items: ChatMessage[] = [], overrides: Partial<ChatPage> = {}, role: "owner" | "member" = "owner") {
+  return act(() => Promise.resolve(root.render(
+    <ChatPageView community={{ ...community, membership: { displayName: "North", role } }} feed="community"
+      initial={{ ...initial, items, hasOlder: false, firstUnreadSequence: null, ...overrides }} contextMessageId={undefined} />,
+  )));
+}
+
+function composerButton(name: string) {
+  const match = [...container.querySelectorAll(".chat-composer button")].find((candidate) => candidate.textContent?.trim().startsWith(name));
+  if (!(match instanceof HTMLButtonElement)) throw new Error("Missing composer button: " + name);
+  return match;
+}
+
+const composerStatus = () => container.querySelector(".chat-composer [role=status].sr-only")?.textContent;
+
+it("attaches a staged discussion to the composer, focuses the message field, and announces it", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  stageChatThread(community.id, topic);
+  await renderChat();
+  const card = container.querySelector(".chat-composer .chat-card");
+  expect(card?.querySelector(".chat-card-kind")?.textContent).toBe("Discussion");
+  const link = card?.querySelector("a");
+  expect(link?.textContent).toBe(topic.title);
+  expect(link?.getAttribute("href")).toBe("/c/sunday-table/conversations/" + topic.id);
+  const field = container.querySelector("textarea[name=message]");
+  expect(document.activeElement).toBe(field);
+  expect(container.querySelector("label[for]")?.textContent).toBe("Message (optional)");
+  expect(field?.getAttribute("aria-describedby")).toBe(card?.id);
+  expect(composerStatus()).toBe("Discussion attached: " + topic.title + ".");
+});
+
+it("removes an attachment before sending and returns focus to the message field", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  stageChatThread(community.id, topic);
+  await renderChat();
+  await interact(() => button("Remove attachment").click());
+  expect(container.querySelector(".chat-composer .chat-card")).toBeNull();
+  expect(button("Send").disabled).toBe(true);
+  expect(document.activeElement).toBe(container.querySelector("textarea[name=message]"));
+  expect(composerStatus()).toBe("Attachment removed.");
+});
+
+it("posts a caption-less discussion share with an idempotency key", async () => {
+  const requests: Array<RequestInit | undefined> = [];
+  vi.stubGlobal("fetch", withPins(vi.fn((_input: string, init?: RequestInit) => {
+    requests.push(init);
+    return Promise.resolve(Response.json({ ...sharedMessage, isOwn: true }));
+  })));
+  stageChatThread(community.id, topic);
+  await renderChat();
+  await interact(() => button("Send").click());
+  expect(requests[0]?.body).toBe(JSON.stringify({ body: "", threadId: topic.id }));
+  expect(new Headers(requests[0]?.headers).get("idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
+  expect(container.querySelector(".chat-message .chat-card a")?.textContent).toBe(topic.title);
+});
+
+it("retries the original discussion share while a later draft and discussion stay in the composer", async () => {
+  const first = Promise.withResolvers<Response>();
+  const requests: Array<RequestInit | undefined> = [];
+  vi.stubGlobal("fetch", withPins(vi.fn((_input: string, init?: RequestInit) => {
+    requests.push(init);
+    return requests.length === 1 ? first.promise : Promise.resolve(Response.json({ ...sharedMessage, isOwn: true }));
+  })));
+  const render = (key: string) => act(() => Promise.resolve(root.render(
+    <ChatPageView key={key} community={community} feed="community" initial={initial} contextMessageId={undefined} />,
+  )));
+  stageChatThread(community.id, topic);
+  await render("first");
+  await interact(() => button("Send").click());
+  await interact(() => write("New draft"));
+  stageChatThread(community.id, otherTopic);
+  await render("second");
+  await interact(() => first.reject(new TypeError("Lost response")));
+  expect(container.textContent).toContain("Failed to send");
+  await interact(() => button("Retry").click());
+  expect(requests[0]?.body).toBe(JSON.stringify({ body: "", threadId: topic.id }));
+  expect(requests[1]).toEqual(requests[0]);
+  expect(container.querySelector(".chat-composer a")?.textContent).toBe(otherTopic.title);
+  expect(container.querySelector("textarea")?.value).toBe("New draft");
+});
+
+it("asks which attachment to keep, leaves the caption alone, and holds Send until the member chooses", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  stageChatMeetup(community.id, meetup);
+  await renderChat();
+  await interact(() => write("My caption"));
+  stageChatThread(community.id, topic);
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView key="again" community={community} feed="community" initial={initial} contextMessageId={undefined} />,
+  )));
+  const group = container.querySelector<HTMLElement>('.chat-composer [role="group"]');
+  expect(group?.textContent).toContain("A message can have one attachment. Choose which to keep.");
+  expect(group?.getAttribute("aria-labelledby")).toBe(group?.querySelector("p")?.id);
+  expect(document.activeElement).toBe(group);
+  expect(composerButton("Keep Meetup").textContent).toContain(meetup.title);
+  expect(composerButton("Keep discussion").textContent).toContain(topic.title);
+  expect(composerButton("Send").disabled).toBe(true);
+  expect(container.querySelector("textarea")?.value).toBe("My caption");
+  await interact(() => composerButton("Keep discussion").click());
+  expect(container.querySelector('.chat-composer [role="group"]')).toBeNull();
+  expect(container.querySelector(".chat-composer .chat-card-kind")?.textContent).toBe("Discussion");
+  expect(container.querySelector("textarea")?.value).toBe("My caption");
+  expect(document.activeElement).toBe(container.querySelector("textarea"));
+  expect(composerButton("Send").disabled).toBe(false);
+  expect(composerStatus()).toBe("Discussion attached: " + topic.title + ".");
+});
+
+it("keeps the attached Meetup when the member chooses it, and the choice survives a remount", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  stageChatMeetup(community.id, meetup);
+  await renderChat();
+  stageChatThread(community.id, topic);
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView key="again" community={community} feed="community" initial={initial} contextMessageId={undefined} />,
+  )));
+  expect(container.querySelector('.chat-composer [role="group"]')).not.toBeNull();
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView key="third" community={community} feed="community" initial={initial} contextMessageId={undefined} />,
+  )));
+  expect(container.querySelector('.chat-composer [role="group"]')).not.toBeNull();
+  await interact(() => composerButton("Keep Meetup").click());
+  expect(container.querySelector(".chat-composer .chat-card-kind")?.textContent).toBe("Meetup");
+  expect(composerStatus()).toBe("Meetup attached: " + meetup.title + ".");
+});
+
+it("asks which Meetup to keep when a different Meetup arrives", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  stageChatMeetup(community.id, meetup);
+  await renderChat();
+  stageChatMeetup(community.id, { ...meetup, id: "0922a235-86a7-4b9f-8b69-bbd81dc6b17d", title: "Later Meetup" });
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView key="again" community={community} feed="community" initial={initial} contextMessageId={undefined} />,
+  )));
+  expect(composerButton("Send").disabled).toBe(true);
+  expect([...container.querySelectorAll(".chat-composer .chat-choice")].map((item) => item.textContent)).toEqual([
+    "Keep Meetup " + meetup.title, "Keep Meetup Later Meetup",
+  ]);
+});
+
+it("does not ask when the same discussion arrives twice", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  stageChatThread(community.id, topic);
+  await renderChat();
+  stageChatThread(community.id, topic);
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView key="again" community={community} feed="community" initial={initial} contextMessageId={undefined} />,
+  )));
+  expect(container.querySelector('.chat-composer [role="group"]')).toBeNull();
+  expect(container.querySelectorAll(".chat-composer .chat-card")).toHaveLength(1);
+  expect(document.activeElement).toBe(container.querySelector("textarea"));
+});
+
+it("renders shared discussions in the feed, an unavailable placeholder, and no card on a removed message", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  const unavailable: ChatMessage = { ...sharedMessage, id: "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a", sequence: 6, thread: { available: false } };
+  const removed: ChatMessage = { ...sharedMessage, id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", sequence: 7, body: null, thread: null, removed: true };
+  await renderChat([sharedMessage, unavailable, removed]);
+  const rows = [...container.querySelectorAll(".chat-message")];
+  const link = rows[0]?.querySelector(".chat-card a");
+  expect(rows[0]?.querySelector(".chat-card-kind")?.textContent).toBe("Discussion");
+  expect(link?.getAttribute("href")).toBe("/c/sunday-table/conversations/" + topic.id);
+  expect(rows[1]?.querySelector(".chat-card")?.textContent).toBe("DiscussionThis discussion is unavailable.");
+  expect(rows[1]?.querySelector(".chat-card a")).toBeNull();
+  expect(rows[1]?.textContent).not.toContain(topic.id);
+  expect(rows[2]?.textContent).toContain("Message removed");
+  expect(rows[2]?.querySelector(".chat-card")).toBeNull();
+});
+
+it("quotes and pins a caption-less discussion share with its own fallback text", async () => {
+  vi.stubGlobal("fetch", vi.fn((input: string) => input.endsWith("/pins")
+    ? Promise.resolve(Response.json({ items: [{ ...sharedMessage, pinned: true, pinRevision: 1 }], nextCursor: null, changeCursor: 1 }))
+    : Promise.resolve(Response.json({}))));
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView community={community} feed="community" initial={{ ...initial, items: [sharedMessage], hasOlder: false }} contextMessageId={undefined} />,
+  )));
+  expect(container.querySelector(".chat-pin-preview")?.textContent).toBe("Shared a discussion");
+  expect(container.querySelector(".chat-pin .reading-text")?.textContent).toBe("Shared a discussion");
+  await interact(() => button("Reply").click());
+  expect(container.querySelector(".chat-replying")?.textContent).toContain("Shared a discussion");
+});
+
+it("keeps the discussion with the newer text version and drops it on a tombstone", () => {
+  const edited: ChatMessage = { ...sharedMessage, version: 2, body: "Look at this" };
+  const stale: ChatMessage = { ...sharedMessage, thread: { available: false } };
+  expect(mergeMessages([edited], [stale])[0]?.thread).toEqual(sharedTopic);
+  const quoted: ChatMessage = { ...firstMessage, id: "bb44daaa-0bab-4b02-a238-0b1ebaccdd33", sequence: 6,
+    quote: { messageId: sharedMessage.id, version: 1, body: null, edited: false, unavailable: false } };
+  expect(mergeMessages([quoted], [{ ...sharedMessage, version: 2, body: null }]).find(({ id }) => id === quoted.id)?.quote?.body).toBe("Shared a discussion");
+  const removed = { ...sharedMessage, version: 3, removed: true, thread: null };
+  expect(mergeMessages([removed], [edited])[0]?.thread).toBeNull();
+});
+
+it("leaves a staged discussion for the community feed, not announcements or a permalink", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  stageChatThread(community.id, topic);
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView community={community} feed="announcements" initial={{ ...initial, items: [] }} contextMessageId={undefined} />,
+  )));
+  expect(container.querySelector(".chat-card")).toBeNull();
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView key="context" community={community} feed="community" initial={{ ...initial, items: [firstMessage] }} contextMessageId={firstMessage.id} />,
+  )));
+  expect(container.querySelector(".chat-card")).toBeNull();
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView key="community" community={community} feed="community" initial={{ ...initial, items: [] }} contextMessageId={undefined} />,
+  )));
+  expect(container.querySelector(".chat-composer .chat-card a")?.textContent).toBe(topic.title);
+});
+
+const sameAuthor = (message: ChatMessage, overrides: Partial<ChatMessage>): ChatMessage => ({ ...message, ...overrides });
+
+it("groups a message with the previous one only within five minutes from the same author", () => {
+  const later = (seconds: number) => new Date(Date.parse(firstMessage.createdAt) + seconds * 1000).toISOString();
+  const next = sameAuthor(firstMessage, { id: "bb44daaa-0bab-4b02-a238-0b1ebaccdd33", sequence: 5, createdAt: later(120) });
+  expect(groupsWithPrevious(firstMessage, next, null)).toBe(true);
+  expect(groupsWithPrevious(undefined, next, null)).toBe(false);
+  expect(groupsWithPrevious(firstMessage, { ...next, createdAt: later(360) }, null)).toBe(false);
+  expect(groupsWithPrevious(firstMessage, { ...next, author: { id: "d0d0d0d0-0000-4000-8000-000000000000", displayName: "Sky" } }, null)).toBe(false);
+  expect(groupsWithPrevious(firstMessage, { ...next, removed: true }, null)).toBe(false);
+  expect(groupsWithPrevious({ ...firstMessage, removed: true }, next, null)).toBe(false);
+  expect(groupsWithPrevious(firstMessage, next, next.sequence)).toBe(false);
+});
+
+it("marks a grouped row and keeps the author available to assistive technology", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  const next = sameAuthor(firstMessage, { id: "bb44daaa-0bab-4b02-a238-0b1ebaccdd33", sequence: 5, body: "Second", createdAt: "2026-12-10T18:02:00.000Z" });
+  await renderChat([firstMessage, next]);
+  const [head, grouped] = [...container.querySelectorAll(".chat-message")];
+  expect(head?.hasAttribute("data-grouped")).toBe(false);
+  expect(head?.querySelector(".author")?.textContent).toBe("River");
+  expect(grouped?.hasAttribute("data-grouped")).toBe(true);
+  expect(grouped?.querySelector(".sr-only")?.textContent).toBe("River");
+  expect(grouped?.querySelector(".author")).toBeNull();
+});
+
+it("shows earlier-message loading inside the feed and keeps the status region mounted and empty when idle", async () => {
+  const pending = Promise.withResolvers<Response>();
+  vi.stubGlobal("fetch", withPins(vi.fn(() => pending.promise)));
+  await renderChat([firstMessage], { hasOlder: true });
+  const status = container.querySelector('[data-testid="chat-status"]');
+  expect(status?.getAttribute("aria-live")).toBe("polite");
+  expect(status?.childNodes).toHaveLength(0);
+  const load = button("Load earlier messages");
+  expect(load.closest('[role="feed"]')).not.toBeNull();
+  await interact(() => load.click());
+  expect(button("Load earlier messages").disabled).toBe(true);
+  expect(container.querySelector('[data-testid="chat-status"]')).toBe(status);
+  expect(status?.textContent).toBe("Loading earlier messages…");
+});
+
+it("offers exactly one primary action in the Chat view", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  await renderChat([firstMessage], { hasNewer: true, hasOlder: true });
+  expect([...container.querySelectorAll(".button--primary")].map((item) => item.textContent)).toEqual(["Send"]);
 });

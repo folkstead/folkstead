@@ -126,6 +126,10 @@ it("resets created domain data, removes old logos, and rejects old invitation to
   expect((await app.request(base + "/threads/" + topic.id + "/replies", {
     cookie, json: { body: "A reply" }, headers: { "idempotency-key": randomUUID() },
   })).status).toBe(201);
+  expect((await app.request(base + "/chat/community/messages", {
+    cookie, json: { threadId: topic.id }, headers: { "idempotency-key": randomUUID() },
+  })).status).toBe(201);
+  expect(app.db.select().from(schema.chatMessageThread).all()).toHaveLength(1);
   expect((await app.request(base + "/invitations", { cookie, json: { email: "invited@example.test" } })).status).toBe(201);
   const invitationMail = app.inbox.messages.find((message) => message.to === "invited@example.test");
   const token = invitationMail?.text.match(/\/invitations\/([\w-]+)/)?.[1];
@@ -153,7 +157,7 @@ it("resets created domain data, removes old logos, and rejects old invitation to
   expect(await readdir(join(app.directory, "logos"))).toHaveLength(3);
   expect((await app.request("/api/dev/demo/reset", { method: "POST" })).status).toBe(200);
   expect(await readdir(join(app.directory, "logos"))).toEqual(["keep.txt"]);
-  for (const table of [schema.reply, schema.thread, schema.invitation, schema.communityLogo, schema.meetupChangeNotice, schema.meetupRsvp, schema.meetupMutation, schema.meetup]) {
+  for (const table of [schema.chatMessageThread, schema.chatMessage, schema.reply, schema.thread, schema.invitation, schema.communityLogo, schema.meetupChangeNotice, schema.meetupRsvp, schema.meetupMutation, schema.meetup]) {
     expect(app.db.select().from(table).all()).toEqual([]);
   }
   const next = await enter("alex");

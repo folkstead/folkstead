@@ -32,7 +32,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
 | [First community journey](plans/first-community-journey.md) | Implemented; tested and merged in PR #2; CI passed | Understanding the create/invite/join/conversation baseline |
-| [Discussions](plans/discussions.md) | Slice 1 merged; Slices 2–4 proposed | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
+| [Discussions](plans/discussions.md) | Slices 1–2 merged; Slices 3–4 proposed (pilot) | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
 | [Visual foundation](plans/visual-foundation.md) | Implemented | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
 | [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations and design decisions | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
 
@@ -42,7 +42,7 @@ screens it touches:
 1. [Visual foundation](plans/visual-foundation.md): expand the [UI style guide](ui-style-guide.md) and refine shared tokens and controls. Merged in PR #47.
 2. [Community Dashboard](plans/community-dashboard.md) Slice 2, unread Announcements and Chat on Home. Merged in PR #48.
 3. [Community Dashboard](plans/community-dashboard.md) Slice 3, updates to your Meetups on Home. Merged in PR #49.
-4. [Discussions](plans/discussions.md) Slice 2, share a discussion in Community Chat.
+4. [Discussions](plans/discussions.md) Slice 2, share a discussion in Community Chat. Merged in PR #50.
 5. [Community Admin](plans/community-admin.md) Slice 6, community dark themes and preview.
 6. [Community Admin](plans/community-admin.md) Slice 8, share with selected members.
 7. A full aesthetics and UI/UX pass across the app.
