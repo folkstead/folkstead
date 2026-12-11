@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -174,9 +175,12 @@ export function InvitationsPage({ community, initial }: { community: Community; 
   const errorMessage = status.message || recovery || (stale ? "We couldn't refresh invitations. Please try again." : "");
   return (
     <>
-      <Intro label="Invitations" title="Good company starts with an invitation.">
-        Invite people to {community.name}.
-      </Intro>
+      <div className="row spread">
+        <Intro title="Members & Invitations">Invite people to {community.name}.</Intro>
+        <Button asChild variant="secondary">
+          <Link to="/c/$slug/members" params={{ slug: community.slug }}>View member directory</Link>
+        </Button>
+      </div>
       <div className="layout">
         <section className="panel form-stack" aria-busy={pending}>
           <form className="form-stack" onSubmit={issue}>
@@ -205,7 +209,7 @@ export function InvitationsPage({ community, initial }: { community: Community; 
           {errorMessage && <p className="error" role="alert">{errorMessage}</p>}
           {stale && <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(refresh)}>Refresh invitations</Button>}
           <SaveNotice>{notice}</SaveNotice>
-          <p className="hint">Only invited people can join and read conversations.</p>
+          <p className="hint">Only invited people can join. Only active members can read community conversations.</p>
         </section>
         <CommunityPreview name={community.name} purpose={community.purpose} theme={community.theme} logo={communityLogo(community)} />
       </div>

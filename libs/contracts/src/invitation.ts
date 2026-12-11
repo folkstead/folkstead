@@ -8,6 +8,7 @@ export const issueInvitationSchema = z.object({
 export const acceptInvitationSchema = z.object({
   displayName: displayNameSchema,
   guidelinesAccepted: z.literal(true),
+  guidelines: z.string().min(1).max(1_000),
 }).strict();
 
 export const invitationSchema = z.object({
@@ -32,3 +33,5 @@ export const invitationPreviewSchema = z.object({
 });
 
 export type Invitation = z.infer<typeof invitationSchema>;
+export type AcceptInvitation = z.infer<typeof acceptInvitationSchema>;
+export type InvitationPreview = z.infer<typeof invitationPreviewSchema>;

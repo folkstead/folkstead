@@ -89,6 +89,28 @@ it("removes replaced files and cleans a failed write without losing the current 
   }
 });
 
+it("accepts one replacement from competing logo drafts and cleans up the stale file", async () => {
+  expect((await upload(png)).status).toBe(204);
+  const summary = async () => communitySchema.parse(await (await app.request("/api/communities/" + slug, { cookie: owner })).json());
+  const version = (await summary()).logoVersion;
+  if (!version) throw new Error("Expected the saved logo version");
+  const replace = (image: Uint8Array<ArrayBuffer>, expectedVersion = version) => app.request("/api/communities/" + community + "/logo", {
+    method: "PUT", cookie: owner, body: image, headers: { "content-type": "image/png", "x-expected-logo-version": expectedVersion },
+  });
+  const other = new Uint8Array(await sharp({ create: { width: 12, height: 12, channels: 3, background: "red" } }).png().toBuffer());
+  const staleAbsent = await replace(other, "none");
+  const [first, second] = await Promise.all([replace(png), replace(other)]);
+  expect([first.status, second.status].sort()).toEqual([204, 409]);
+  expect(staleAbsent.status).toBe(409);
+  const rejected = first.status === 409 ? first : second;
+  expect(await rejected.json()).toHaveProperty("code", "COMMUNITY_LOGO_CONFLICT");
+  expect(readdirSync(files)).toHaveLength(1);
+  expect((await summary()).logoVersion).not.toBe(version);
+  const image = await read();
+  const metadata = await sharp(Buffer.from(await image.arrayBuffer())).metadata();
+  expect(metadata.width).toBe(first.ok ? 8 : 12);
+});
+
 it("rejects unsafe storage keys and foreign-community reads", async () => {
   expect((await upload(png)).status).toBe(204);
   const record = app.db.select().from(communityLogo).where(eq(communityLogo.communityId, community)).get();

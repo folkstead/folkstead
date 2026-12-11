@@ -37,14 +37,16 @@ export function CommunityPreview({ name, purpose, theme, logo }: {
 }
 
 export function communityLogo(community: Community) {
-  return community.hasLogo ? communityPath(community.id) + "/logo" : undefined;
+  if (!community.hasLogo) return undefined;
+  const path = communityPath(community.id) + "/logo";
+  return community.logoVersion ? path + "?v=" + encodeURIComponent(community.logoVersion) : path;
 }
 
 export function CommunitiesPage({ communities }: { communities: Community[] }) {
   return (
     <>
       <div className="row spread">
-        <Intro title="Your communities">Choose where you’d like to spend time today.</Intro>
+        <Intro title="Your Communities">Choose where you’d like to spend time today.</Intro>
         <Button asChild><Link to="/communities/new">Create a community</Link></Button>
       </div>
       {communities.length ? (
@@ -83,14 +85,4 @@ export function CommunityFrame({ community }: { community: Community }) {
       <Outlet key={community.id} />
     </div>
   );
-}
-
-export function CommunityAdminPage({ community }: { community: Community }) {
-  return <>
-    <Intro title="Admin">Manage settings for {community.name}.</Intro>
-    <section className="panel">
-      <h2><Link to="/c/$slug/admin/profile-fields" params={{ slug: community.slug }}>Profile fields</Link></h2>
-      <p className="hint">Choose which dates members can add to their profiles and how they’re organized.</p>
-    </section>
-  </>;
 }

@@ -55,8 +55,8 @@ export function SettingsPreview({ layout, definitions }: { layout: DateLayout; d
     </dl>;
   }
 
-  return <aside className="date-preview" aria-label="Sample member view">
-    <h2>Sample member view</h2>
+  return <aside className="date-preview" aria-label="Sample Member View">
+    <h2>Sample Member View</h2>
     <p className="hint">Dates are optional and private unless a member chooses to share them.</p>
     {layout.fieldIds.length > 0 && dates(layout.fieldIds)}
     {layout.sections.map((section) => <section key={section.id}>

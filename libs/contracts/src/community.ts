@@ -3,6 +3,10 @@ import { z } from "zod";
 export const displayNameSchema = z.string().trim().min(1).max(60);
 export const communityThemeSchema = z.enum(["grove", "clay", "ink"]);
 export const communityRoleSchema = z.enum(["owner", "member"]);
+const communityLogoVersionSchema = z.string().regex(/^[a-f0-9]{16}$/);
+export const expectedCommunityLogoVersionHeader = "x-expected-logo-version";
+export const noCommunityLogoVersion = "none";
+export const expectedCommunityLogoVersionSchema = z.union([communityLogoVersionSchema, z.literal(noCommunityLogoVersion)]);
 
 export const createCommunitySchema = z.object({
   name: z.string().trim().min(1).max(70),
@@ -12,6 +16,10 @@ export const createCommunitySchema = z.object({
   theme: communityThemeSchema,
 }).strict();
 
+export const communityDetailsSchema = createCommunitySchema.pick({ name: true, purpose: true, guidelines: true });
+export const updateCommunityDetailsSchema = communityDetailsSchema.extend({ expected: communityDetailsSchema });
+export const updateCommunityAppearanceSchema = z.strictObject({ theme: communityThemeSchema, expectedTheme: communityThemeSchema });
+
 export const communitySchema = z.object({
   id: z.uuid(),
   slug: z.string(),
@@ -20,6 +28,7 @@ export const communitySchema = z.object({
   guidelines: z.string(),
   theme: communityThemeSchema,
   hasLogo: z.boolean(),
+  logoVersion: communityLogoVersionSchema.optional(),
   membership: z.object({ displayName: displayNameSchema, role: communityRoleSchema }),
 });
 
@@ -27,3 +36,6 @@ export const communitiesSchema = z.array(communitySchema);
 
 export type Community = z.infer<typeof communitySchema>;
 export type CreateCommunity = z.infer<typeof createCommunitySchema>;
+export type CommunityDetails = z.infer<typeof communityDetailsSchema>;
+export type UpdateCommunityDetails = z.infer<typeof updateCommunityDetailsSchema>;
+export type UpdateCommunityAppearance = z.infer<typeof updateCommunityAppearanceSchema>;
