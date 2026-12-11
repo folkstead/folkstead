@@ -38,8 +38,8 @@ const generate = (communityId: string, email = recipientEmail, cookie = owner) =
 const revoke = (communityId: string, id: string, cookie = owner) => app.request(path(communityId) + "/" + id, { cookie, method: "DELETE" });
 const retry = (communityId: string, id: string, cookie = owner) => app.request(path(communityId) + "/" + id + "/retry", { cookie, json: {} });
 const preview = (token: string, cookie = recipient) => app.request("/api/invitations/" + token, { cookie });
-const accept = (token: string, displayName = "Local profile", guidelinesAccepted = true) => app.request("/api/invitations/" + token + "/accept", {
-  cookie: recipient, json: { displayName, guidelinesAccepted },
+const accept = (token: string, displayName = "Local profile", guidelinesAccepted = true, guidelines = "Respect everyone.") => app.request("/api/invitations/" + token + "/accept", {
+  cookie: recipient, json: { displayName, guidelinesAccepted, guidelines },
 });
 
 it("generates a copyable invitation without sending mail and keeps the link out of history", async () => {
@@ -144,6 +144,25 @@ it("reveals a preview only to the verified recipient and consumes it once with c
   expect(profiles).toHaveLength(2);
   expect((await preview(token)).status).toBe(404);
   expect((await issue(created.id)).status).toBe(409);
+});
+
+it("keeps an invitation pending when the owner changes the guidelines before the invitee accepts", async () => {
+  const created = await community("Guidelines Changed");
+  expect((await issue(created.id)).status).toBe(201);
+  const token = lastToken();
+  const earlier = invitationPreviewSchema.parse(await (await preview(token)).json());
+  const updated = "Ask before sharing someone’s story.";
+  expect((await app.request("/api/communities/" + created.id + "/settings/details", {
+    cookie: owner, method: "PATCH", json: { ...earlier, guidelines: updated, expected: earlier },
+  })).status).toBe(200);
+  const stale = await accept(token, "Local profile", true, earlier.guidelines);
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toHaveProperty("code", "INVITATION_GUIDELINES_CHANGED");
+  expect(invitationPreviewSchema.parse(await (await preview(token)).json()).guidelines).toBe(updated);
+  const rows = invitationsSchema.parse(await (await app.request(path(created.id), { cookie: owner })).json());
+  expect(rows[0]?.status).toBe("pending");
+  expect(app.db.select().from(membership).where(eq(membership.communityId, created.id)).all()).toHaveLength(1);
+  expect((await accept(token, "Local profile", true, updated)).status).toBe(201);
 });
 
 it("rejects expired and revoked links and resolves revoke versus acceptance atomically", async () => {

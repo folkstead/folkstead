@@ -54,11 +54,11 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     return found;
   }
   function previewOrder() {
-    return Array.from(container.querySelectorAll('aside[aria-label="Sample member view"] dt'), (node) => node.textContent);
+    return Array.from(container.querySelectorAll('aside[aria-label="Sample Member View"] dt'), (node) => node.textContent);
   }
   try {
     act(() => root.render(<ProfileDateSettingsPage community={community} initial={initial} />));
-    const toolbox = container.querySelector('[aria-label="Widget toolbox"]');
+    const toolbox = container.querySelector('[aria-label="Widget Toolbox"]');
     expect(toolbox).not.toBeNull();
     const inspector = container.querySelector('[aria-label="Property Inspector"]');
     if (!inspector) throw new Error("Missing Property Inspector");

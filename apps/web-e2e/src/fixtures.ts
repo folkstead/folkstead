@@ -72,7 +72,7 @@ export async function createCommunity(page: Page, name: string, displayName: str
     await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
     await submit.click();
   }
-  await expect(page.getByRole("heading", { name: "Good company starts with an invitation." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
 }
 
 export async function invite(page: Page, email: string) {
