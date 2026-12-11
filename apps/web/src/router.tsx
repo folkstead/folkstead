@@ -7,6 +7,7 @@ import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation"
 import { replyPageSchema, threadPageSchema, threadSchema } from "../../../libs/contracts/src/conversation";
 import { meetupDetailSchema, meetupPageSchema } from "../../../libs/contracts/src/meetup";
 import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../libs/contracts/src/profile-dates";
+import { memberDirectorySchema } from "../../../libs/contracts/src/members";
 import { Button, SaveNotice } from "../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
 import { MeetupDetails } from "./features/meetups/meetup-details";
@@ -25,6 +26,7 @@ import { DevInboxPage } from "./routes/dev-inbox";
 import { InvitationsPage, requestInvitations } from "./routes/invitations";
 import { InvitationUnavailable, JoinPage } from "./routes/join";
 import { WelcomePage } from "./routes/welcome";
+import { MembersPage } from "./routes/members";
 import { NoticeContext, useNotice } from "./state";
 
 function Shell() {
@@ -102,7 +104,7 @@ function DebugMenu() {
 
 function nextSearch(search: Record<string, unknown>): { next?: string } {
   const next = search.next;
-  return typeof next === "string" && /^\/(?:communities(?:\/new)?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|profile|admin(?:\/profile-fields)?|settings\/profile-dates|members\/[\w-]+|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
+  return typeof next === "string" && /^\/(?:communities(?:\/new)?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/profile-fields)?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
     ? { next }
     : {};
 }
@@ -383,7 +385,19 @@ const memberProfile = createRoute({
     sharedMemberProfileSchema, { signal: abortController.signal },
   ).catch(routeResourceError),
   component: function MemberProfile() {
-    return <SharedProfile profile={memberProfile.useLoaderData()} />;
+    const current = memberProfile.useRouteContext().community;
+    return <><Link className="back-link" to="/c/$slug/members" params={{ slug: current.slug }}>Back to Members</Link><SharedProfile profile={memberProfile.useLoaderData()} /></>;
+  },
+});
+
+const members = createRoute({
+  getParentRoute: () => community,
+  path: "/members",
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/members", memberDirectorySchema, { signal: abortController.signal },
+  ).catch(routeResourceError),
+  component: function Members() {
+    return <MembersPage community={members.useRouteContext().community} directory={members.useLoaderData()} />;
   },
 });
 
@@ -416,7 +430,7 @@ export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([communities, createCommunity, community.addChildren([
-      welcome, invitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, profile, memberProfile,
+      welcome, invitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, profileDateSettings]), legacyProfileDateSettings,
     ])]),
     ...(import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true ? [createRoute({ getParentRoute: () => root, path: "/dev/demo", component: DevDemoPage })] : []),
