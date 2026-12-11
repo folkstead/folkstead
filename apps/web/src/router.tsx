@@ -323,7 +323,8 @@ const chat = createRoute({
     const appRouter = useRouter();
     const current = chat.useRouteContext().community;
     const message = chat.useSearch().message;
-    return <ChatPageView key={current.id + ":community:" + (message ?? "live")} community={current} feed="community" initial={chat.useLoaderData()} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
+    const initial = chat.useLoaderData();
+    return <ChatPageView key={initial.viewerMembershipId + ":community:" + (message ?? "live")} community={current} feed="community" initial={initial} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
   },
 });
 
@@ -340,7 +341,8 @@ const announcements = createRoute({
     const appRouter = useRouter();
     const current = announcements.useRouteContext().community;
     const message = announcements.useSearch().message;
-    return <ChatPageView key={current.id + ":announcements:" + (message ?? "live")} community={current} feed="announcements" initial={announcements.useLoaderData()} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
+    const initial = announcements.useLoaderData();
+    return <ChatPageView key={initial.viewerMembershipId + ":announcements:" + (message ?? "live")} community={current} feed="announcements" initial={initial} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
   },
 });
 
