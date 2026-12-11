@@ -8,6 +8,7 @@
     "node": "24.19.0"
   },
   "scripts": {
+    "dev:demo": "tsx --tsconfig apps/api/tsconfig.json apps/api/src/demo/launch.ts",
     "dev": "nx run-many -t dev --parallel=2",
     "lint": "nx run-many -t lint",
     "typecheck": "nx run-many -t typecheck",

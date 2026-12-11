@@ -21,6 +21,44 @@ The browser port defaults to 5173 and the API port defaults to 3001. Set `FOLKST
 
 SQLite and logo files persist under `.folkstead/` by default. The API applies committed migrations on startup. To generate a migration after updating the Drizzle schema, run `npx --yes pnpm@12.26.0 db:generate --name describe_change` and review the generated SQL and metadata. Treat the configured data directory as private operator data.
 
+## Local demo
+
+```sh
+npx --yes pnpm@12.26.0 dev:demo
+```
+
+Open the **Demo preview** URL printed in the terminal, ending in `/dev/demo`.
+The signed-out page offers **Seed examples**, **Reset and reseed**, and
+**Enter as Alex**, **Enter as Blair**, or **Enter as Casey**. No login details
+are needed. Alex owns The Sunday Table and belongs to Trail Companions under a
+different display name, A. Rivers. Blair owns Trail Companions; Casey belongs
+only to The Sunday Table. Use another browser profile to compare members.
+
+Seeding is repeatable and keeps edits. Reset is immediate: it removes **every
+user and community in this checkout's demo sandbox**, including newly created
+ones, sessions, invitations, conversations, Meetups, uploaded logos, and inbox
+messages, then creates fresh examples. Other worktrees, ordinary `.folkstead/`
+data, and production data are separate. The demo uses verified `.test` accounts;
+the ordinary signup and password rules still apply to accounts you create.
+
+Demo SQLite, logos, and the process ownership lock live in this checkout's
+ignored `.folkstead-demo/` directory. Each checkout uses a distinct auth cookie
+name and preferred loopback port pair. A sandbox ownership marker prevents demo
+mode from claiming populated ordinary storage, and ordinary mode refuses marked
+demo storage. These ports are stable across restarts
+when available; occupied ports fall back to free ports, so always check the
+printed URL. Browser and API binds are strict. Leave `FOLKSTEAD_DATA_DIR` unset:
+demo mode rejects directory overrides, linked storage paths, and production
+mode. Only one demo API can own a checkout's sandbox at a time; its operating
+system lock is released even after an abrupt stop. API mutations require the
+exact browser origin. The demo page is excluded from production builds and demo
+API endpoints are absent in ordinary development and production.
+
+Keep the launch terminal running while using the preview. Ctrl+C stops this demo
+stack. Restart the command to reload API changes; Vite updates browser changes.
+Persistent demo data survives restarts. Entering a different persona reloads the
+browser to clear the previous persona's client state. A reset invalidates every
+old demo session; enter again from `/dev/demo` afterward.
 ## Checks
 
 ```sh
