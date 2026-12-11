@@ -3,22 +3,24 @@ import { useRef } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { meetupPageSchema } from "../../../../../libs/contracts/src/meetup";
 import type { MeetupListSummary } from "../../../../../libs/contracts/src/meetup";
-import { Button, PageHeader } from "../../../../../libs/ui/src/controls";
+import { Button, Chip, EmptyState, PageHeader } from "../../../../../libs/ui/src/controls";
 import { api } from "../../api";
 import { useAction, useOlderPages } from "../../state";
 import { MeetupNoticeCard } from "./meetup-change-notice";
-import { answerLabels, MeetupStatus, MeetupTime } from "./meetup-time";
+import { answerLabels, localZone, MeetupStatus, MeetupTime } from "./meetup-time";
 import { meetupAccessDenied, meetupListPath, useMeetupResource } from "./resource";
 import type { MeetupPage, MeetupView } from "./resource";
 
-function MeetupCard({ meetup, slug }: { meetup: MeetupListSummary; slug: string }) {
+function MeetupCard({ meetup, slug, featured = false }: { meetup: MeetupListSummary; slug: string; featured?: boolean }) {
   return (
-    <article className="panel post meetup-card">
-      <MeetupStatus meetup={meetup} />
-      <h3><Link to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: meetup.id }}>{meetup.title}</Link></h3>
-      <MeetupTime meetup={meetup} />
-      <p className="hint">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
-      {meetup.ownAnswer && <p className="hint">Your reply: {answerLabels[meetup.ownAnswer]}</p>}
+    <article className={featured ? "panel meetup-card meetup-next" : "panel meetup-card"}>
+      <div className="meetup-card-heading">
+        <h3><Link to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: meetup.id }}>{meetup.title}</Link></h3>
+        <MeetupStatus meetup={meetup} />
+      </div>
+      <MeetupTime meetup={meetup} showPlanningTime={meetup.planningZone !== localZone()} />
+      <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
+      {meetup.ownAnswer && <p><Chip tone="accent">Your reply: {answerLabels[meetup.ownAnswer]}</Chip></p>}
     </article>
   );
 }
@@ -37,22 +39,20 @@ export function MeetupList({ community, initial, view }: { community: Community;
   if (resource.unavailable) return <PageHeader title="This page is unavailable." />;
   return (
     <>
-      <div className="row spread meetup-header meetup-list-heading">
-        <PageHeader title="Meetups">{community.name}</PageHeader>
-        <Button asChild className="meetup-propose"><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>
-      </div>
+      <PageHeader eyebrow={community.name} title="Meetups"
+        actions={<Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>} />
       <div className="stack">
         <div className="row spread meetup-toolbar">
           <nav className="row meetup-views" aria-label="Meetup views">
             <Link ref={upcomingTab} to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }} aria-current={view === "upcoming" ? "page" : undefined}>Upcoming</Link>
             <Link to="/c/$slug/meetups" params={params} search={{ view: "past" }} aria-current={view === "past" ? "page" : undefined}>Past</Link>
           </nav>
-          <Button variant="secondary" className="meetup-quiet-button" disabled={resource.refreshing} aria-busy={resource.refreshing}
+          <Button variant="quiet" disabled={resource.refreshing} aria-busy={resource.refreshing}
             onClick={() => void resource.refresh()}>Refresh</Button>
         </div>
         {resource.refreshError && <p className="error" role="alert">{resource.refreshError}</p>}
         {page.reset && <p className="hint" role="status">Showing the latest meetups.</p>}
-        {changeNotices.length > 0 && <section className="stack meetup-notices" aria-labelledby="meetup-changes-heading">
+        {changeNotices.length > 0 && <section className="stack meetup-group" aria-labelledby="meetup-changes-heading">
           <h2 id="meetup-changes-heading">Meetup Changes</h2>
           {changeNotices.map((notice) => <MeetupNoticeCard key={`${notice.meetupId}:${notice.version}`} notice={notice} community={community}
             stale={resource.refreshing || !!resource.refreshError} onDenied={resource.denyAccess} onDismissed={async (restoreFocus) => {
@@ -60,20 +60,22 @@ export function MeetupList({ community, initial, view }: { community: Community;
               await resource.refresh();
             }} />)}
         </section>}
-        {nextConfirmed && <section className="stack" aria-labelledby="next-confirmed-heading">
+        {nextConfirmed && <section className="stack meetup-group" aria-labelledby="next-confirmed-heading">
           <h2 id="next-confirmed-heading">Next Confirmed Meetup</h2>
-          <MeetupCard meetup={nextConfirmed} slug={community.slug} />
+          <MeetupCard meetup={nextConfirmed} slug={community.slug} featured />
         </section>}
-        {needsReply.length > 0 && <section className="stack" aria-labelledby="needs-reply-heading">
+        {needsReply.length > 0 && <section className="stack meetup-group" aria-labelledby="needs-reply-heading">
           <h2 id="needs-reply-heading">Needs Your Reply</h2>
           {needsReply.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}
         </section>}
-        {chronological.length > 0 && <h2>{view === "upcoming" ? "Upcoming Meetups" : "Past Meetups"}</h2>}
-        {chronological.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}
+        {chronological.length > 0 && <section className="stack meetup-group" aria-labelledby="chronological-heading">
+          <h2 id="chronological-heading">{view === "upcoming" ? "Upcoming Meetups" : "Past Meetups"}</h2>
+          {chronological.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}
+        </section>}
         {!page.items.length && !priorityIds.size
-          ? <section className="empty"><h2>{view === "upcoming" ? "No upcoming meetups" : "No past meetups"}</h2>
-            {view === "upcoming" && <p className="hint">Propose a time to get together with your community.</p>}
-          </section> : null}
+          ? <EmptyState title={view === "upcoming" ? "No upcoming meetups" : "No past meetups"}>
+            {view === "upcoming" ? "Propose a time to get together with your community." : undefined}
+          </EmptyState> : null}
         {page.nextCursor && <div>
           <Button variant="secondary" disabled={more.pending || resource.refreshing} aria-busy={more.pending} onClick={() => {
             const cursor = page.nextCursor;

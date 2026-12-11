@@ -111,3 +111,23 @@ export function EmptyState({ title, children, action, headingLevel = 2 }: EmptyS
 export function UnreadCount({ children }: { children: ReactNode }) {
   return <span className="unread-count" aria-hidden="true">{children}</span>;
 }
+
+interface ChipProps extends ComponentProps<"span"> {
+  tone?: "accent" | "success" | "danger" | undefined;
+}
+
+/** A short status or count. Neutral unless the status needs a tone; always pair color with text. */
+export function Chip({ tone, className = "", ...props }: ChipProps) {
+  return <span className={`chip ${className}`.trim()} data-tone={tone} {...props} />;
+}
+
+interface NoticeProps extends ComponentProps<"div"> {
+  asChild?: boolean;
+  tone?: "info" | "danger";
+}
+
+/** An inline message about a change or a decision the member should not miss. */
+export function Notice({ asChild, tone = "info", className = "", ...props }: NoticeProps) {
+  const Component = asChild ? Slot : "div";
+  return <Component className={`notice ${className}`.trim()} data-tone={tone} {...props} />;
+}

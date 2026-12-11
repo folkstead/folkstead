@@ -257,6 +257,8 @@ export class MeetupsService {
       return {
         nextConfirmed: select(upcomingConfirmed(now), 1)[0] ?? null,
         needsReply: select(upcomingNeedsReply(now, actor.id), 3),
+        // Home shows the notices Upcoming shows. listNotices is their only query.
+        changeNotices: this.listNotices(tx, actor, now),
       };
     });
   }

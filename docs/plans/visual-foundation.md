@@ -46,9 +46,13 @@ controls, and adds the shared control it is first to need.
   Announcements & Chat as divided rows in one panel. Chip tones moved to
   Slice 3, where Meetup status chips first need them. Your Communities cards
   and the Communities Dashboard's one-line panels moved to Slice 7.
-- Slice 3, Meetups and change notices: inline `Notice`; status chip tones;
-  list header actions and segmented switch; detail actions and `danger`
-  variant; fix the two-column form row; RSVP selected state.
+- Slice 3, Meetups and change notices: done. `Chip` tones and `Notice` (info
+  and danger; a success tone waits for its first use); change notices on Home
+  and Meetups; list header actions, title-first cards, and one featured next
+  Meetup; detail actions in rows, a labelled list for location and meeting
+  link, and the `danger` variant for Cancel; form groups and the two-column
+  row fix; RSVP selected state; Title Case for the Propose a Meetup and Edit
+  Meetup page titles.
 - Slice 4, Discussions and Chat: shared content preview; Chat header, message
   rows, and composer; Discussions list first; move inline confirmations to the
   toast.

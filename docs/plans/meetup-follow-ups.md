@@ -78,6 +78,11 @@ and members need to update or remove it if the plan changes.
 
 Status: Merged in PR #23.
 
+Home also shows these notices as
+[Updates to Your Meetups](community-dashboard.md#slice-3--updates-to-your-meetups).
+Both surfaces read the same query, so a change to the audience, expiry, or
+dismissal rules here applies to both.
+
 Show members who answered Yes or Maybe before a material update what changed
 and whether a fresh reply is needed. Show cancellation even when the Meetup no
 longer appears in their upcoming plans. Start with an in-app section on Upcoming

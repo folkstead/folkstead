@@ -1,11 +1,12 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { Community } from "../../../../libs/contracts/src/community";
 import { meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup";
 import { Button, PageHeader } from "../../../../libs/ui/src/controls";
 import { api } from "../api";
 import { UnreadFeeds } from "../features/chat/unread-feeds";
+import { MeetupUpdates } from "../features/meetups/meetup-updates";
 import { meetupAccessDenied, meetupPath } from "../features/meetups/resource";
 import { CommunityMark, communityLogo } from "./communities";
 
@@ -24,6 +25,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
   const router = useRouter();
   const [load, setLoad] = useState<PrioritiesLoad>({ status: "loading" });
   const [retry, setRetry] = useState<{ recheckAccess: boolean }>();
+  const nextHeading = useRef<HTMLHeadingElement>(null);
   const { id, slug } = community;
   const { role } = community.membership;
   const params = { slug };
@@ -116,7 +118,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
       <div className="layout community-home">
         <div className="stack">
           <section className="panel community-home-next" aria-labelledby="community-home-next">
-            <h2 id="community-home-next">Next Meetup</h2>
+            <h2 id="community-home-next" tabIndex={-1} ref={nextHeading}>Next Meetup</h2>
             {load.status === "loading" && <p className="hint" role="status">Loading meetups…</p>}
             {(load.status === "error" || load.status === "retrying") && <div className="row">
               <p className="error" role="alert">We couldn’t load meetup priorities.</p>
@@ -137,6 +139,8 @@ export function CommunityHomePage({ community, email }: { community: Community; 
               <Button asChild variant="quiet"><Link to="/c/$slug/meetups" params={params}>View all meetups</Link></Button>
             </div>
           </section>
+          {load.status === "ready" && <MeetupUpdates community={community} notices={load.data.changeNotices} focusFallback={nextHeading}
+            onChanged={() => setRetry({ recheckAccess: false })} />}
           <div className="panel stack community-home-groups">
             <section aria-labelledby="community-home-replies">
               <h2 id="community-home-replies">Needs Your Reply</h2>

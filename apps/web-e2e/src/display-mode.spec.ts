@@ -58,6 +58,8 @@ function expectReadable(colors: Record<string, string>, mode: "light" | "dark") 
     ["destructive", "card"], ["destructive", "background"], ["success", "card"], ["success", "background"],
     ["foreground", "muted"], ["foreground", "field"], ["muted-foreground", "muted"], ["primary", "muted"],
     ["destructive", "destructive-surface"], ["success", "success-surface"],
+    ["muted-foreground", "secondary"], ["foreground", "destructive-surface"], ["muted-foreground", "destructive-surface"],
+    ["primary", "destructive-surface"],
   ];
   for (const [foreground, background] of text) {
     expect(contrast(colors[foreground], colors[background]), mode + " " + foreground + " on " + background).toBeGreaterThanOrEqual(4.5);

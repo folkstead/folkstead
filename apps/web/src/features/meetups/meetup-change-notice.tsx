@@ -3,7 +3,7 @@ import { useContext } from "react";
 import type { MouseEvent } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import type { MeetupChangeField, MeetupChangeNotice } from "../../../../../libs/contracts/src/meetup";
-import { Button } from "../../../../../libs/ui/src/controls";
+import { Button, Notice } from "../../../../../libs/ui/src/controls";
 import { apiAction, jsonPost } from "../../api";
 import { NoticeContext, useAction } from "../../state";
 import { meetupAccessDenied, meetupPath } from "./resource";
@@ -68,26 +68,30 @@ export function MeetupNoticeCard({ notice, community, stale, onDismissed, onDeni
   }
 
   return (
-    <article className="panel post meetup-notice">
-      <div className="meetup-notice-heading">
-        <div>
-          <p className="meetup-notice-status" data-cancelled={change.kind === "cancelled" || undefined}>{status}</p>
-          <h3><Link to="/c/$slug/meetups/$meetupId" params={params}>{notice.title}</Link></h3>
+    <Notice asChild tone={change.kind === "cancelled" ? "danger" : "info"}>
+      <article className="meetup-notice">
+        <div className="meetup-notice-heading">
+          <div>
+            <p className="notice-status">{status}</p>
+            <h3><Link to="/c/$slug/meetups/$meetupId" params={params}>{notice.title}</Link></h3>
+          </div>
+          <Button variant="quiet" type="button" className="meetup-notice-dismiss" aria-label={`Dismiss change for ${notice.title}`}
+            disabled={stale || action.pending} aria-busy={action.pending} onClick={dismiss}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          </Button>
         </div>
-        <Button variant="secondary" type="button" className="meetup-quiet-button meetup-notice-dismiss" aria-label={`Dismiss change for ${notice.title}`}
-          disabled={stale || action.pending} aria-busy={action.pending} onClick={dismiss}><span aria-hidden="true">×</span></Button>
-      </div>
-      {change.kind === "updated" && <>
-        {hasComparison && <dl className="meetup-comparison">
-          <ComparisonRow label="Previously" time={change.previousTime} duration={change.previousDurationMinutes} />
-          <ComparisonRow label="Now" time={currentTime} duration={currentDurationMinutes} />
-        </dl>}
-        {otherChanges.length > 0 && <p className="hint">Changed {new Intl.ListFormat("en").format(otherChanges)}.</p>}
-        {notice.needsReply ? <Link className="meetup-notice-rsvp" to="/c/$slug/meetups/$meetupId" params={params}>
-          RSVP again <span aria-hidden="true">→</span>
-        </Link> : <p className="hint">No new RSVP is needed.</p>}
-      </>}
-      {action.status.message && <p className="error" role="alert">{action.status.message}</p>}
-    </article>
+        {change.kind === "updated" && <>
+          {hasComparison && <dl className="meetup-comparison">
+            <ComparisonRow label="Previously" time={change.previousTime} duration={change.previousDurationMinutes} />
+            <ComparisonRow label="Now" time={currentTime} duration={currentDurationMinutes} />
+          </dl>}
+          {otherChanges.length > 0 && <p className="hint">Changed {new Intl.ListFormat("en").format(otherChanges)}.</p>}
+          {notice.needsReply ? <Link className="meetup-notice-rsvp" to="/c/$slug/meetups/$meetupId" params={params}>
+            RSVP again <span aria-hidden="true">→</span>
+          </Link> : <p className="hint">No new RSVP is needed.</p>}
+        </>}
+        {action.status.message && <p className="error" role="alert">{action.status.message}</p>}
+      </article>
+    </Notice>
   );
 }

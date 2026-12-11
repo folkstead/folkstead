@@ -1,0 +1,290 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { communitiesSchema } from "../../../libs/contracts/src/community.js";
+import { meetupDetailSchema, meetupPrioritiesSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
+import { createCommunity, invite, join, signUp } from "./fixtures.js";
+
+test.use({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
+
+const schedule = { localStart: "2040-01-15T10:00", planningZone: "UTC", utcOffsetMinutes: 0, durationMinutes: 60, mode: "in-person", location: "Garden gate" };
+
+async function resolve(page: Page, name: string) {
+  const communities = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json());
+  const community = communities.find((entry) => entry.name === name);
+  if (!community) throw new Error("Expected community " + name);
+  return community;
+}
+
+/** Meetup writes go through the API so each journey spends its time on what members see. */
+function meetups(page: Page, communityId: string) {
+  const base = `/api/communities/${communityId}/meetups`;
+  const headers = () => ({ origin: new URL(page.url()).origin, "idempotency-key": randomUUID() });
+  async function detail(id: string) {
+    return meetupDetailSchema.parse(await (await page.request.get(`${base}/${id}`)).json());
+  }
+  return {
+    base,
+    async propose(title: string) {
+      const created = await page.request.post(base, { headers: headers(), data: { ...schedule, title } });
+      expect(created.status()).toBe(201);
+      return meetupWriteResultSchema.parse(await created.json()).id;
+    },
+    async reschedule(id: string, localStart: string, durationMinutes: number) {
+      const current = await detail(id);
+      const response = await page.request.patch(`${base}/${id}`, {
+        headers: headers(), data: { ...schedule, title: current.title, localStart, durationMinutes, expectedVersion: current.version },
+      });
+      expect(response.status()).toBe(200);
+    },
+    async transition(id: string, action: "confirm" | "cancel") {
+      const response = await page.request.post(`${base}/${id}/${action}`, { headers: headers(), data: { expectedVersion: (await detail(id)).version } });
+      expect(response.status()).toBe(200);
+    },
+    async reply(id: string, answer: "yes" | "no") {
+      const current = await detail(id);
+      const response = await page.request.put(`${base}/${id}/rsvp`, {
+        headers: headers(),
+        data: { proposalRevision: current.proposalRevision, expectedRsvpVersion: current.ownRsvp.version, answer, participationMode: null, shareAttendance: false },
+      });
+      expect(response.status()).toBe(200);
+    },
+  };
+}
+
+const updatesRegion = (page: Page) => page.getByRole("region", { name: "Updates to Your Meetups", exact: true });
+const noOverflow = (page: Page) => page.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth);
+
+test("Home shows a reschedule only to members who replied, and dismissal agrees with Meetups", async ({ page, browser }) => {
+  const eligibleContext = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
+  const bystanderContext = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
+  try {
+    const eligible = await eligibleContext.newPage();
+    const bystander = await bystanderContext.newPage();
+    const eligibleEmail = "updates-eligible@example.test";
+    const bystanderEmail = "updates-bystander@example.test";
+    await signUp(page, "updates-owner@example.test");
+    await createCommunity(page, "Updates Garden", "Garden owner");
+    const gardenInvitations = [await invite(page, eligibleEmail), await invite(page, bystanderEmail)];
+    await page.getByRole("link", { name: "Your Communities", exact: true }).click();
+    await createCommunity(page, "Updates Orchard", "Orchard owner");
+    const orchardInvitation = await invite(page, eligibleEmail);
+    await signUp(eligible, eligibleEmail, new URL(gardenInvitations[0] ?? "").pathname);
+    await join(eligible, "Updates Garden", "Garden eligible");
+    await eligible.goto(new URL(orchardInvitation).pathname);
+    await join(eligible, "Updates Orchard", "Orchard eligible");
+    await signUp(bystander, bystanderEmail, new URL(gardenInvitations[1] ?? "").pathname);
+    await join(bystander, "Updates Garden", "Garden bystander");
+
+    const garden = await resolve(page, "Updates Garden");
+    const orchard = await resolve(eligible, "Updates Orchard");
+    const walkTitle = "Garden walk along the river with a deliberately long title";
+    const owner = meetups(page, garden.id);
+    const walk = await owner.propose(walkTitle);
+    await owner.propose("Garden supper");
+    await meetups(eligible, garden.id).reply(walk, "yes");
+    await meetups(bystander, garden.id).reply(walk, "no");
+
+    const home = `/c/${garden.slug}/home`;
+    await eligible.goto(home);
+    await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
+    await expect(updatesRegion(eligible)).toHaveCount(0);
+
+    await owner.reschedule(walk, "2040-01-16T10:00", 90);
+    await eligible.reload();
+    const updates = updatesRegion(eligible);
+    await expect(updates.getByText("Schedule updated", { exact: true })).toBeVisible();
+    await expect(updates.getByRole("link", { name: walkTitle, exact: true })).toHaveAttribute("href", `/c/${garden.slug}/meetups/${walk}`);
+    await expect(updates.locator("dl > div")).toHaveCount(2);
+    await expect(updates.locator("dl > div").first()).toContainText("Previously");
+    await expect(updates.locator("dl > div").first().locator("time")).toHaveAttribute("datetime", "2040-01-15T10:00:00.000Z");
+    await expect(updates.locator("dl > div").first()).toContainText("60 minutes");
+    await expect(updates.locator("dl > div").last()).toContainText("Now");
+    await expect(updates.locator("dl > div").last().locator("time")).toHaveAttribute("datetime", "2040-01-16T10:00:00.000Z");
+    await expect(updates.locator("dl > div").last()).toContainText("90 minutes");
+    await expect(updates.getByRole("link", { name: /^RSVP again/ })).toBeVisible();
+    await expect(eligible.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: walkTitle, exact: false })).toBeVisible();
+    const dismiss = updates.getByRole("button", { name: `Dismiss change for ${walkTitle}`, exact: true });
+    const box = await dismiss.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(await noOverflow(eligible)).toBe(true);
+
+    // Only members who replied Yes or Maybe receive it, and only in this community.
+    await bystander.goto(home);
+    await expect(bystander.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
+    await expect(updatesRegion(bystander)).toHaveCount(0);
+    const bystanderPriorities = await bystander.request.get(`/api/communities/${garden.id}/meetups/priorities`);
+    expect(meetupPrioritiesSchema.parse(await bystanderPriorities.json()).changeNotices).toEqual([]);
+    await page.goto(home);
+    await expect(page.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
+    await expect(updatesRegion(page)).toHaveCount(0);
+    await eligible.goto(`/c/${orchard.slug}/home`);
+    await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
+    await expect(updatesRegion(eligible)).toHaveCount(0);
+
+    // Meetups shows the same notice.
+    await eligible.goto(`/c/${garden.slug}/meetups`);
+    const changes = eligible.getByRole("region", { name: "Meetup Changes", exact: true });
+    await expect(changes.getByRole("article")).toHaveCount(1);
+    await expect(changes.locator("dl > div").first().locator("time")).toHaveAttribute("datetime", "2040-01-15T10:00:00.000Z");
+    await expect(changes.locator("dl > div").last().locator("time")).toHaveAttribute("datetime", "2040-01-16T10:00:00.000Z");
+
+    // Replying again updates the card on both surfaces.
+    await eligible.goto(home);
+    await updates.getByRole("link", { name: /^RSVP again/ }).press("Enter");
+    await expect(eligible.getByRole("heading", { name: walkTitle, exact: true })).toBeVisible();
+    await eligible.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Yes", { exact: true }).click();
+    await eligible.getByRole("button", { name: "Save RSVP", exact: true }).click();
+    await expect(eligible.getByRole("button", { name: "Clear RSVP", exact: true })).toBeVisible();
+    await eligible.goto(home);
+    await expect(updates.getByText("No new RSVP is needed.", { exact: true })).toBeVisible();
+    await expect(updates.getByRole("link", { name: /^RSVP again/ })).toHaveCount(0);
+    await expect(eligible.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: walkTitle, exact: false })).toHaveCount(0);
+    await eligible.goto(`/c/${garden.slug}/meetups`);
+    await expect(changes.getByText("No new RSVP is needed.", { exact: true })).toBeVisible();
+
+    // Dismissing on Home clears Meetups.
+    await eligible.goto(home);
+    const homeDismiss = updates.getByRole("button", { name: `Dismiss change for ${walkTitle}`, exact: true });
+    await homeDismiss.focus();
+    await homeDismiss.press("Enter");
+    await expect(eligible.getByText("Meetup change dismissed.", { exact: true })).toBeVisible();
+    await expect(updates).toHaveCount(0);
+    await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeFocused();
+    await eligible.goto(`/c/${garden.slug}/meetups`);
+    await expect(eligible.getByRole("heading", { name: "Upcoming Meetups", exact: true })).toBeVisible();
+    await expect(changes).toHaveCount(0);
+    await eligible.goto(home);
+    await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
+    await expect(updates).toHaveCount(0);
+
+    // A dismissal does not hide a later change, and dismissing on Meetups clears Home.
+    await owner.reschedule(walk, "2040-01-17T10:00", 120);
+    await eligible.reload();
+    await expect(updates.getByText("Schedule updated", { exact: true })).toBeVisible();
+    await eligible.goto(`/c/${garden.slug}/meetups`);
+    await changes.getByRole("button", { name: `Dismiss change for ${walkTitle}`, exact: true }).click();
+    await expect(changes).toHaveCount(0);
+    await eligible.goto(home);
+    await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
+    await expect(updates).toHaveCount(0);
+  } finally {
+    await eligibleContext.close();
+    await bystanderContext.close();
+  }
+});
+
+test("a cancellation stays discoverable on Home after the meetup leaves Next Meetup", async ({ page, browser }) => {
+  const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
+  try {
+    const member = await memberContext.newPage();
+    const memberEmail = "updates-meadow-member@example.test";
+    await signUp(page, "updates-meadow-owner@example.test");
+    await createCommunity(page, "Updates Meadow", "Meadow owner");
+    const invitation = await invite(page, memberEmail);
+    await signUp(member, memberEmail, new URL(invitation).pathname);
+    await join(member, "Updates Meadow", "Meadow member");
+    const meadow = await resolve(page, "Updates Meadow");
+    const owner = meetups(page, meadow.id);
+    const picnic = await owner.propose("Meadow picnic");
+    await meetups(member, meadow.id).reply(picnic, "yes");
+    await owner.transition(picnic, "confirm");
+
+    const home = `/c/${meadow.slug}/home`;
+    await member.goto(home);
+    const next = member.locator("#community-home-next").locator("..");
+    await expect(next.getByText("Meadow picnic", { exact: true })).toBeVisible();
+    await expect(updatesRegion(member)).toHaveCount(0);
+
+    await owner.transition(picnic, "cancel");
+    await member.reload();
+    await expect(next.getByText("No upcoming meetups are confirmed.", { exact: true })).toBeVisible();
+    await expect(next.getByText("Meadow picnic", { exact: true })).toHaveCount(0);
+    const updates = updatesRegion(member);
+    await expect(updates.getByText("Cancelled", { exact: true })).toBeVisible();
+    const link = updates.getByRole("link", { name: "Meadow picnic", exact: true });
+    await expect(link).toBeVisible();
+    await expect(updates.getByRole("link", { name: /^RSVP again/ })).toHaveCount(0);
+    await expect(updates.locator("dl")).toHaveCount(0);
+
+    await member.setViewportSize({ width: 320, height: 640 });
+    expect(await noOverflow(member)).toBe(true);
+    const dismiss = updates.getByRole("button", { name: "Dismiss change for Meadow picnic", exact: true });
+    for (const target of [link, dismiss]) {
+      const box = await target.boundingBox();
+      expect((box?.x ?? -1)).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
+    }
+    await member.setViewportSize({ width: 390, height: 844 });
+
+    await link.press("Enter");
+    await expect(member.getByRole("heading", { name: "Meadow picnic", exact: true })).toBeVisible();
+    await expect(member.getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(member.getByRole("button", { name: "Save RSVP", exact: true })).toHaveCount(0);
+    await member.goto(home);
+
+    await member.route("**/change-notice/dismiss", (route) => route.fulfill({ status: 500 }), { times: 1 });
+    await dismiss.click();
+    await expect(updates.getByRole("alert")).toHaveText("We couldn’t dismiss this meetup change. Try again.");
+    await expect(link).toBeVisible();
+    await dismiss.click();
+    await expect(updates).toHaveCount(0);
+
+    await member.goto(`/c/${meadow.slug}/meetups`);
+    const card = member.getByRole("article").filter({ hasText: "Meadow picnic" });
+    await expect(card.getByText("Cancelled", { exact: true })).toBeVisible();
+  } finally {
+    await memberContext.close();
+  }
+});
+
+test("Meetups screens hold their layout at desktop and phone widths", async ({ page }) => {
+  await signUp(page, "updates-layout-owner@example.test");
+  await createCommunity(page, "Updates Layout", "Layout owner");
+  const layout = await resolve(page, "Updates Layout");
+  const base = `/c/${layout.slug}/meetups`;
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(base + "/new");
+  await expect(page.getByRole("heading", { name: "Propose a Meetup", exact: true })).toBeVisible();
+  const date = await page.getByLabel("Date and time", { exact: true }).boundingBox();
+  const duration = await page.getByLabel("Duration (minutes)", { exact: true }).boundingBox();
+  const zone = await page.getByLabel("Planning zone", { exact: true }).boundingBox();
+  if (!date || !duration || !zone) throw new Error("Expected the schedule fields to be visible");
+  expect(Math.abs(date.y - duration.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(date.height - duration.height)).toBeLessThanOrEqual(1);
+  expect(zone.y).toBeGreaterThan(duration.y + duration.height);
+  await page.getByLabel("Title", { exact: true }).fill("A layout check meetup with a very long title that keeps going well past one line");
+  await page.getByLabel("Date and time", { exact: true }).fill("2040-02-10T10:00");
+  await page.getByLabel("Participation mode", { exact: true }).selectOption("hybrid");
+  await page.getByLabel("Location", { exact: true }).fill("Library reading room");
+  await page.getByLabel("Meeting URL", { exact: true }).fill("https://example.test/layout-room");
+  await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm meetup", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Download calendar file", exact: true })).toBeVisible();
+
+  const share = await page.getByRole("button", { name: "Share in Community Chat", exact: true }).boundingBox();
+  const download = await page.getByRole("button", { name: "Download calendar file", exact: true }).boundingBox();
+  const edit = await page.getByRole("link", { name: "Edit meetup", exact: true }).boundingBox();
+  const cancel = await page.getByRole("button", { name: "Cancel meetup", exact: true }).boundingBox();
+  if (!share || !download || !edit || !cancel) throw new Error("Expected the Meetup actions to be visible");
+  expect(Math.abs(share.y - download.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(edit.y - cancel.y)).toBeLessThanOrEqual(1);
+  const detailPath = new URL(page.url()).pathname;
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
+  for (const path of [base, detailPath, detailPath + "/edit"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await noOverflow(page), path).toBe(true);
+  }
+  await page.goto(detailPath);
+  await expect(page.getByRole("button", { name: "Cancel meetup", exact: true })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const last = await page.locator("main .panel").last().boundingBox();
+  const bar = await nav.boundingBox();
+  if (!last || !bar) throw new Error("Expected the last panel and the navigation to be visible");
+  expect(last.y + last.height).toBeLessThanOrEqual(bar.y);
+});

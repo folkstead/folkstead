@@ -1,4 +1,5 @@
 import type { MeetupSummary } from "../../../../../libs/contracts/src/meetup";
+import { Chip } from "../../../../../libs/ui/src/controls";
 
 export const modeLabels = { "in-person": "In person", online: "Online", hybrid: "Hybrid" };
 export const answerLabels = { yes: "Yes", maybe: "Maybe", no: "No" };
@@ -35,8 +36,8 @@ export function MeetupTime({ meetup, showPlanningTime = true }: {
   const viewerZone = localZone();
   return (
     <div className="stack-tight">
-      <p><time dateTime={meetup.startAt}>{timeRange(meetup, viewerZone)}</time> <span className="hint">({viewerZone})</span></p>
-      {showPlanningTime && <p className="hint">Planning time in {meetup.planningZone}
+      <p><time dateTime={meetup.startAt}>{timeRange(meetup, viewerZone)}</time> <span className="meta">({viewerZone})</span></p>
+      {showPlanningTime && <p className="meta">Planning time in {meetup.planningZone}
         {meetup.planningZone === viewerZone ? " is the same." : <> · {timeRange(meetup, meetup.planningZone)}</>}
       </p>}
     </div>
@@ -48,5 +49,6 @@ export function MeetupStatus({ meetup }: { meetup: Pick<MeetupSummary, "startAt"
   const status = meetup.status === "cancelled" ? "Cancelled"
     : meetup.status === "confirmed" ? end <= Date.now() ? "Completed" : "Confirmed"
     : Date.parse(meetup.startAt) <= Date.now() ? "Unconfirmed" : "Proposed";
-  return <div className="row"><span className="chip meetup-status">{status}</span><span className="hint">{modeLabels[meetup.mode]}</span></div>;
+  const tone = status === "Confirmed" ? "success" : status === "Cancelled" ? "danger" : undefined;
+  return <div className="row"><Chip tone={tone}>{status}</Chip><span className="meta">{modeLabels[meetup.mode]}</span></div>;
 }

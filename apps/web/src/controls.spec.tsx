@@ -2,7 +2,7 @@ import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { Button, EmptyState, Field, PageHeader, Toast, UnreadCount } from "../../../libs/ui/src/controls";
+import { Button, Chip, EmptyState, Field, Notice, PageHeader, Toast, UnreadCount } from "../../../libs/ui/src/controls";
 
 function render(element: ReactElement) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -122,6 +122,35 @@ it("renders UnreadCount as a decorative count", () => {
     expect(view.container.children).toHaveLength(1);
     expect(count?.getAttribute("aria-hidden")).toBe("true");
     expect(count?.textContent).toBe("99+");
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("renders a Chip that is neutral unless it has a tone", () => {
+  const view = render(<><Chip>Proposed</Chip><Chip tone="danger">Cancelled</Chip></>);
+  try {
+    const [neutral, danger] = Array.from(view.container.querySelectorAll("span.chip"));
+    expect(neutral?.textContent).toBe("Proposed");
+    expect(neutral?.hasAttribute("data-tone")).toBe(false);
+    expect(danger?.getAttribute("data-tone")).toBe("danger");
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("renders a Notice as an info block by default and merges onto a child with asChild", () => {
+  const view = render(<><Notice>Heads up</Notice><Notice asChild tone="danger"><article className="x">Cancelled</article></Notice></>);
+  try {
+    const plain = view.container.firstElementChild;
+    expect(plain?.tagName).toBe("DIV");
+    expect(plain?.className).toContain("notice");
+    expect(plain?.getAttribute("data-tone")).toBe("info");
+    const article = view.container.querySelector("article");
+    expect(view.container.querySelectorAll("article")).toHaveLength(1);
+    expect(article?.classList.contains("notice")).toBe(true);
+    expect(article?.classList.contains("x")).toBe(true);
+    expect(article?.getAttribute("data-tone")).toBe("danger");
   } finally {
     view.cleanup();
   }

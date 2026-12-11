@@ -80,6 +80,7 @@ it("returns scoped meetup priorities with stable ordering and reply eligibility"
         title: `Proposal ${offset}`,
         startAt: `2040-01-15T10:0${offset}:00.000Z`,
       })),
+      changeNotices: [],
     });
     app.db.update(membership).set({ status: "revoked" }).where(eq(membership.id, viewerMembershipId)).run();
     expect((await app.request(`/api/communities/${community.id}/meetups/priorities`, { cookie: viewer })).status).toBe(404);

@@ -1,6 +1,6 @@
 # Community Dashboard
 
-Status: Slice 1 merged in PR #34. Slice 2 merged in PR #48. Slices 3–4 remain proposed.
+Status: Slice 1 merged in PR #34. Slice 2 merged in PR #48. Slice 3 merged in PR #49. Slice 4 remains proposed.
 
 [Planning index](../plans.md) · [Communities Dashboard](communities-dashboard.md) ·
 [First community journey](first-community-journey.md) ·
@@ -186,12 +186,95 @@ and the refresh on focus. It differs on purpose:
 
 ## Slice 3 — Updates to Your Meetups
 
-Surface the recipient-scoped change notices already available in Upcoming
-Meetups. Link to the existing Meetup experience and use its audience, expiry,
-and dismissal rules. Verify that a reschedule or cancellation appears only
-for eligible recipients, and that dismissal and expiry agree across Home and
-Meetups. Verify that a cancellation remains discoverable after the Meetup
-leaves the upcoming list. Use a single source of truth for notices.
+Home shows **Updates to Your Meetups** under Next Meetup when the member has
+[Meetup change notices](meetup-follow-ups.md#3-meetup-change-notices). Each
+update is the same card Upcoming Meetups shows: the kind of change, the title
+as a link to the Meetup, the previous and current time with zone and length,
+whether a new RSVP is needed, and a dismiss control. Home shows the newest
+three and links to Meetups for the rest.
+
+Home has no notice rules of its own. The Meetup summary Home already loads,
+`GET /api/communities/:id/meetups/priorities`, returns the notices from the
+query Upcoming uses, so the audience, the 30-day expiry, and dismissal are the
+same on both. Dismissing on either surface sends the same request and removes
+the update from both. After a dismissal Home re-reads its summary without
+hiding the page. The summary's existing loading state and retry cover updates.
+
+A cancelled Meetup leaves Next Meetup and Needs Your Reply at once and leaves
+Upcoming when its time passes. Its update stays on Home and on Upcoming until
+the member dismisses it or it expires, and its link opens the cancelled
+Meetup.
+
+The slice also gives the Meetups screens their aesthetics pass: a header
+with the community eyebrow and the primary action, title-first cards with a
+status chip, one featured Next Confirmed Meetup, grouped sections, detail
+actions in rows with a `danger` Cancel, equal response cells, an RSVP selected
+state, and a form grouped into When and Where. `Chip` gains tones and `Notice`
+is new in `libs/ui`.
+
+### Virtue Crew reference for Slice 3
+
+Commit `59f08a4f1139973cdc8a1db63acb170598594282`.
+
+- [Updates to your meetups](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/home.tsx#L219-L223)
+  appears on Home only when there is something to show, under the featured
+  Meetup. Each [row](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/home.tsx#L50-L67)
+  names the kind of change and links to the Meetup.
+- The server lists the [newest three changes the member is a recipient of](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/home.ts#L140-L142)
+  and keeps a [cancellation's title](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/home.ts#L16-L22)
+  after the Meetup is gone.
+- [Recipients are recorded with the change](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/home-meetup-changes.ts#L5-L25),
+  before a reschedule clears replies, and changes are kept for 30 days.
+- Meetups screens: the [list header](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L306-L317),
+  the [featured next Meetup](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L387-L411),
+  [title-first rows](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L496-L545),
+  [detail facts](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L1076-L1081),
+  [response cells](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L1128-L1150),
+  [grouped manage actions](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L1170-L1212), and
+  [RSVP options](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L1509-L1584).
+
+Folkstead carries forward the section that appears only when needed, its place
+under the featured Meetup, the newest three, the link to the source, recipients
+fixed at the time of the change, the 30-day window, a cancellation that
+outlives the Meetup's place in the member's plans, and the Meetups screen
+patterns above. It differs on purpose:
+
+- Home and Meetups read one set of notices. Virtue Crew keeps a separate
+  Home change log.
+- Recipients are members who replied Yes or Maybe. Virtue Crew uses the
+  organizer and Yes replies.
+- Only schedule, place, participation, and cancellation changes produce an
+  update. Virtue Crew also lists confirmations.
+- A member can dismiss an update. Virtue Crew's only age out.
+- The update shows the previous and current time and whether to RSVP again.
+  Virtue Crew shows one generic line.
+- A cancellation links to the cancelled Meetup, which Folkstead keeps.
+- Updates are scoped to one community and the caller's membership there, and
+  Home reads a snapshot instead of listening to events.
+- RSVP stays a radio group with an explicit save, because participation mode
+  and attendance sharing need a form. Cancel keeps the Meetup as a cancelled
+  record instead of deleting it.
+
+### Verification for Slice 3
+
+- API: after every step, the summary's notices equal Upcoming's for the same
+  member. A reschedule reaches Yes and Maybe replies only; a second change
+  collapses into one notice; a dismissal with the current version removes it
+  from both surfaces for that member only; a notice older than 30 days is gone
+  from both; a cancellation remains after the Meetup's time has passed; one
+  login in two communities gets independent results; suspended and revoked
+  memberships, a foreign community, and an unknown community return the same
+  not-found response; signed-out and suspended accounts are rejected.
+- Browser, at phone width: a reschedule appears on Home for the member who
+  replied and not for a member who declined, the organizer, or the same member
+  in another community; replying again updates the card on both surfaces;
+  dismissing on Home clears Meetups and dismissing on Meetups clears Home; a
+  cancellation leaves Next Meetup, stays under Updates to Your Meetups, and
+  opens the cancelled Meetup; a failed dismissal keeps the card with a retry.
+- Check the reading order on a phone (Next Meetup, Updates to Your Meetups,
+  Needs Your Reply, Announcements & Chat, then purpose and guidelines), 44px
+  targets, no horizontal scrolling at 320px, and that the last action clears
+  the bottom navigation. Review light and dark, and each community palette.
 
 ## Slice 4 — Recent Community Activity
 
@@ -218,3 +301,16 @@ ideas, and dashboard customization are outside this draft.
   Counts above 99 show as 99+.
 - Unread indicators sit below Needs Your Reply, in the same panel.
 - Home does not show an unread badge on the Chat navigation item.
+
+## Confirmed Slice 3 decisions
+
+- Home reads change notices through its Meetup summary, from the same query
+  as Upcoming Meetups. There is no Home-specific audience, expiry, or
+  dismissal.
+- Updates sit under Next Meetup and above Needs Your Reply. Home shows three
+  and links to Meetups for more.
+- The organizer does not receive an update, including when an owner cancels
+  the organizer's Meetup. Changing that is a Meetup notice decision.
+- The section is called Updates to Your Meetups on Home and Meetup Changes on
+  Meetups. Proposed status chips are neutral, and no success notice tone exists
+  until something needs one.
