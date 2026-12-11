@@ -1,69 +1,41 @@
-.chat-unread-divider {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--primary);
-  font-size: .8rem;
-  font-weight: 700;
-}
+/* Shared content preview: a type label, then the title as the link to its source. */
+.chat-card { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); overflow-wrap: anywhere; }
+.chat-card-kind { color: var(--muted-foreground); font-size: .75rem; font-weight: 600; }
+.chat-card > a { display: inline-flex; align-items: center; width: fit-content; max-width: 100%; min-height: 44px; font-weight: 600; text-decoration-line: none; }
+.chat-card > a:hover, .chat-card > a:focus-visible { text-decoration-line: underline; }
+.chat-card p { margin: 0; }
+.chat-card[data-unavailable] p:last-child { min-height: 44px; display: flex; align-items: center; color: var(--muted-foreground); font-size: .875rem; }
+.chat-composer .chat-card { border-color: transparent; background: var(--muted); }
 
-.chat-unread-divider::before,
-.chat-unread-divider::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid var(--primary);
-}
+/* Composer: one attachment with its remove action, or the choice between two. */
+.chat-attachment { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.chat-attachment > .chat-card { flex: 1 1 12rem; min-width: 0; }
+.chat-attachment > .button { flex: none; }
+.chat-attachment-choice { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+.chat-attachment-choice > p { margin: 0; color: var(--foreground); font-size: .875rem; font-weight: 600; }
+.chat-attachment-choice > ul { display: grid; gap: var(--space-2); }
+/* Each option is one button: the action, then the title it keeps (two lines at most; the full title is in the accessible name). */
+.chat-choice.button { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; justify-items: start; gap: 2px; width: 100%; min-height: 44px; padding: var(--space-2) var(--space-3); text-align: start; white-space: normal; }
+.chat-choice-action { font-size: .8125rem; font-weight: 600; }
+.chat-choice-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted-foreground); font-size: .875rem; font-weight: 400; overflow-wrap: anywhere; }
 
-.chat-meetup-card {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow-wrap: anywhere;
-}
+/* Reactions: pills; the member's own reaction uses the selected treatment. */
+.chat-reactions { gap: 6px; }
+.chat-actions .chat-reactions { margin-top: 6px; }
+.chat-reaction.button { min-height: 44px; min-width: 44px; padding: 4px 12px; border-color: var(--border); border-radius: var(--radius-full); background: var(--muted); }
+.chat-reaction[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary); color: var(--primary); box-shadow: none; }
+.chat-reaction[aria-disabled="true"] { cursor: default; }
 
-.chat-meetup-card > a {
-  font-weight: 600;
-}
+.chat-unread-divider { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0; color: var(--primary); font-size: .8125rem; font-weight: 600; }
+.chat-unread-divider::before, .chat-unread-divider::after { content: ""; flex: 1; border-top: 1px solid var(--primary); }
 
-.chat-attachment > a {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chat-attachment > .button {
-  flex: none;
-}
-
-.chat-reactions {
-  gap: 6px;
-}
-
-.chat-actions .chat-reactions {
-  margin-top: 6px;
-}
-
-.chat-reaction.button {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 4px 9px;
-}
-
-.chat-reaction[aria-pressed="true"] {
-  border-color: var(--primary);
-  box-shadow: inset 0 0 0 1px var(--primary);
-}
-
-.chat-reaction[aria-disabled="true"] {
-  cursor: default;
-}
-
-.chat-pins-shell { flex: none; margin-inline: 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--secondary); }
-.chat-pins summary { min-height: 44px; padding: 10px 12px; cursor: pointer; font-weight: 600; }
+/* Pinned messages: a quiet row under the heading, not a tinted box. */
+.chat-pins-shell { flex: none; border-top: 1px solid var(--border); }
+.chat-pins summary { min-height: 44px; padding: 10px 20px; cursor: pointer; color: var(--muted-foreground); font-size: .875rem; font-weight: 600; }
+.chat-pins summary:hover { color: var(--foreground); }
+.chat-pins-content { max-height: min(28vh, 220px); overflow-y: auto; padding: 0 20px 10px; }
 .chat-pins[open] + .chat-pin-preview { display: none; }
-.chat-pin-preview { margin: 0 12px 10px; color: var(--muted-foreground); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.chat-pins-content { max-height: min(28vh, 220px); overflow-y: auto; padding: 0 12px 10px; }
+.chat-pin-preview { margin: 0 20px 10px; color: var(--muted-foreground); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chat-pin { display: grid; gap: 4px; padding: 8px 0; overflow-wrap: anywhere; }
 .chat-pin + .chat-pin { border-top: 1px solid var(--border); }
 .chat-pin p { margin: 0; }
@@ -81,7 +53,8 @@
 .chat-search-pages:empty { display: none; }
 
 @media (max-width: 620px) {
-  .chat-pins-shell { margin-inline: 14px; }
+  .chat-pins summary, .chat-pins-content { padding-inline: 14px; }
+  .chat-pin-preview { margin-inline: 14px; }
   .chat-search-page .chat-workspace { align-items: stretch; }
   .chat-search-page .chat-search-panel { padding: 14px; }
   .chat-search-form { align-items: stretch; flex-direction: column; }

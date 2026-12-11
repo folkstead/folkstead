@@ -53,9 +53,10 @@ controls, and adds the shared control it is first to need.
   link, and the `danger` variant for Cancel; form groups and the two-column
   row fix; RSVP selected state; Title Case for the Propose a Meetup and Edit
   Meetup page titles.
-- Slice 4, Discussions and Chat: shared content preview; Chat header, message
-  rows, and composer; Discussions list first; move inline confirmations to the
-  toast.
+- Slice 4, Discussions and Chat: done. Shared content preview with a type
+  label; Chat header, grouped message rows, reaction pills, floating status, and
+  auto-growing composer; Discussions list first as divided rows; confirmations
+  moved to the toast.
 - Slice 5, community dark themes and Admin: split the dark block into shared
   neutrals plus per-palette accents and update the display-mode expectation;
   Appearance swatches; Admin index as divided rows; Members & Invitations rows.

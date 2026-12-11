@@ -241,6 +241,19 @@ export const chatMessageMeetup = sqliteTable("chat_message_meetup", {
   index("chat_message_meetup_reference").on(table.communityId, table.meetupId),
 ]);
 
+export const chatMessageThread = sqliteTable("chat_message_thread", {
+  communityId: text("community_id").notNull(),
+  feed: text("feed", { enum: ["community"] }).notNull(),
+  messageId: text("message_id").notNull(),
+  threadId: text("thread_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.feed, table.messageId] }),
+  check("chat_message_thread_feed", sql`${table.feed} = 'community'`),
+  foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
+  foreignKey({ columns: [table.communityId, table.threadId], foreignColumns: [thread.communityId, thread.id] }),
+  index("chat_message_thread_reference").on(table.communityId, table.threadId),
+]);
+
 export const chatReaction = sqliteTable("chat_reaction", {
   communityId: text("community_id").notNull(),
   feed: text("feed", { enum: ["community", "announcements"] }).notNull(),

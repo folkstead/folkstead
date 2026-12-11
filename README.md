@@ -33,7 +33,7 @@ Every community is **independent**. Members sign in with one platform account, b
 | | |
 | --- | --- |
 | 🗓️ **Meetups** | Propose in-person, online, or hybrid Meetups, collect RSVPs, and confirm the time. Times show in each member's time zone, members can download a calendar file, and changes ask members to reply again. |
-| 💬 **Chat** | Community Chat and Announcements, with replies, reactions, message search, pinned messages, Meetup sharing, and retries for messages that fail to send. |
+| 💬 **Chat** | Community Chat and Announcements, with replies, reactions, message search, pinned messages, Meetup and discussion sharing, and retries for messages that fail to send. |
 | ✉️ **Discussions** | Titled topics with replies for questions, proposals, and decisions that need more than a chat message. |
 | 🏡 **Community Home** | Each community opens on its next Meetup, changes to the Meetups you replied to, the proposals waiting on your reply, unread Announcements and Chat, and its purpose and guidelines. |
 | 🧭 **Communities Dashboard** | See upcoming Meetups, replies you owe, and unread messages across all your communities at a glance. |
@@ -145,7 +145,8 @@ Folkstead is in active pre-release development. Each feature is planned as a ser
 - [x] Community Admin, profile fields, and Profile Dates
 - [x] Members directory with shared profiles
 - [x] Community Home with the next Meetup, Meetup updates, replies you owe, and unread Announcements and Chat
-- [ ] Sharing Discussions in Chat, message history access, and direct messages
+- [x] Sharing Discussions in Chat
+- [ ] Message history access and direct messages
 - [ ] Hosting and public launch
 
 The [planning index](docs/plans.md) tracks each plan and its status.

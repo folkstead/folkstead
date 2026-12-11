@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, lt, or } from "drizzle-orm";
-import type { CreateReply, CreateThread, Reply, Thread } from "../../../../libs/contracts/src/conversation.js";
+import type { CreateReply, CreateThread, Reply, SharedThread, Thread } from "../../../../libs/contracts/src/conversation.js";
 import { MembershipGuard } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
@@ -111,6 +111,22 @@ export class ConversationsService {
     )).where(and(scoped, fromCursor))
       .orderBy(desc(reply.createdAt), desc(reply.id)).limit(pageSize + 1).all();
     return toPage(rows);
+  }
+
+  shareable(db: Pick<AppDatabase, "select">, communityId: string, threadId: string) {
+    const row = this.sharedRow(db, communityId, threadId);
+    if (!row) throw topicMissing();
+    return row;
+  }
+
+  shared(db: Pick<AppDatabase, "select">, communityId: string, threadId: string): SharedThread {
+    const row = this.sharedRow(db, communityId, threadId);
+    return row ? { available: true, id: row.id, title: row.title } : { available: false };
+  }
+
+  private sharedRow(db: Pick<AppDatabase, "select">, communityId: string, threadId: string) {
+    return db.select({ id: thread.id, title: thread.title }).from(thread)
+      .where(and(eq(thread.communityId, communityId), eq(thread.id, threadId))).get();
   }
 
   private findThread(communityId: string, threadId: string) {

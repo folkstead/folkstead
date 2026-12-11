@@ -203,7 +203,9 @@ open feed, including at phone width.
   composer with that Meetup attached. They can add an optional caption, remove
   the attachment, or send it. Chat stores the scoped Meetup ID and uses the
   Meetup service to show its current title, viewer-local time, status, and detail
-  link. RSVP stays on the detail page.
+  link. RSVP stays on the detail page. Discussion shares use the same handoff,
+  retry, and removal behavior; see
+  [Discussions Slice 2](discussions.md#slice-2--share-a-discussion-in-community-chat).
 - Readers of either shared feed can add or remove Like, Love, and Celebrate
   reactions. A membership has at most one reaction per message and emoji.
   Show each count and the viewer’s selection. Reuse the change cursor for

@@ -10,11 +10,12 @@ import type { DashboardUnreadCommunities } from "../../../../libs/contracts/src/
 import { activeCommunityAccount, activeCommunityMember } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { chatMeetupQuote, chatQuoteExcerptLength } from "../../../../libs/contracts/src/chat.js";
+import { chatMeetupQuote, chatQuoteExcerptLength, chatThreadQuote } from "../../../../libs/contracts/src/chat.js";
 import {
-  chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatModerationAction, chatMutation, chatReaction, chatReadPosition,
+  chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition,
   community, membership, user,
 } from "../db/schema.js";
+import { ConversationsService } from "../conversations/conversations.service.js";
 import { MeetupsService } from "../meetups/meetups.service.js";
 import { ChatFeedWakeups, recordChatChange } from "./feed-changes.js";
 
@@ -84,6 +85,7 @@ export class ChatService {
   constructor(
     @Inject(DATABASE) private readonly db: AppDatabase,
     @Inject(MeetupsService) private readonly meetups: MeetupsService,
+    @Inject(ConversationsService) private readonly conversations: ConversationsService,
     @Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups,
   ) {}
 
@@ -246,6 +248,10 @@ export class ChatService {
         if (feed !== "community") throw new BadRequestException({ code: "CHAT_MEETUP_NOT_ALLOWED" });
         this.meetups.shared(tx, accountId, communityId, input.meetupId);
       }
+      if (input.threadId) {
+        if (feed !== "community") throw new BadRequestException({ code: "CHAT_THREAD_NOT_ALLOWED" });
+        this.conversations.shareable(tx, communityId, input.threadId);
+      }
       if (input.quoteMessageId) {
         const quote = tx.select().from(chatMessage).where(and(
           eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, input.quoteMessageId),
@@ -268,6 +274,7 @@ export class ChatService {
         ...(input.quoteMessageId ? { quoteMessageId: input.quoteMessageId } : {}), createdAt: now, updatedAt: now,
       }).returning().get();
       if (input.meetupId) tx.insert(chatMessageMeetup).values({ communityId, feed: "community", messageId: row.id, meetupId: input.meetupId }).run();
+      if (input.threadId) tx.insert(chatMessageThread).values({ communityId, feed: "community", messageId: row.id, threadId: input.threadId }).run();
       recordChatChange(tx, { communityId, feed, kind: "created", messageId: row.id, messageVersion: 1 });
       return { message: this.project(tx, member, row), changed: true };
     }, { behavior: "immediate" });
@@ -296,6 +303,9 @@ export class ChatService {
         .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId))).returning().get();
       if (feed === "community") tx.delete(chatMessageMeetup).where(and(
         eq(chatMessageMeetup.communityId, communityId), eq(chatMessageMeetup.feed, feed), eq(chatMessageMeetup.messageId, messageId),
+      )).run();
+      if (feed === "community") tx.delete(chatMessageThread).where(and(
+        eq(chatMessageThread.communityId, communityId), eq(chatMessageThread.feed, feed), eq(chatMessageThread.messageId, messageId),
       )).run();
       tx.delete(chatReaction).where(and(eq(chatReaction.communityId, communityId), eq(chatReaction.feed, feed),
         eq(chatReaction.messageId, messageId))).run();
@@ -450,6 +460,9 @@ export class ChatService {
     const attachment = !row.removedAt && row.feed === "community" ? db.select({ meetupId: chatMessageMeetup.meetupId })
       .from(chatMessageMeetup).where(and(eq(chatMessageMeetup.communityId, row.communityId), eq(chatMessageMeetup.feed, row.feed),
         eq(chatMessageMeetup.messageId, row.id))).get() : undefined;
+    const threadAttachment = !row.removedAt && row.feed === "community" ? db.select({ threadId: chatMessageThread.threadId })
+      .from(chatMessageThread).where(and(eq(chatMessageThread.communityId, row.communityId), eq(chatMessageThread.feed, row.feed),
+        eq(chatMessageThread.messageId, row.id))).get() : undefined;
     const reactions = row.removedAt ? [] : db.select({
       emoji: chatReaction.emoji, count: count(),
       isOwn: sql`max(case when ${chatReaction.memberId} = ${member.id} then 1 else 0 end)`.mapWith(Boolean),
@@ -470,16 +483,25 @@ export class ChatService {
       quote: row.removedAt ? null : row.quoteMessageId ? {
         messageId: row.quoteMessageId,
         version: quoteRow?.version ?? 1,
-        body: !quoteRow || quoteRow.removedAt ? null : quoteRow.body?.slice(0, chatQuoteExcerptLength) ?? chatMeetupQuote,
+        body: !quoteRow || quoteRow.removedAt ? null : quoteRow.body?.slice(0, chatQuoteExcerptLength) ?? this.attachmentQuote(db, quoteRow),
         edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt,
         unavailable: !quoteRow || quoteRow.removedAt !== null,
       } : null,
       meetup: attachment ? this.meetups.shared(db, member.accountId, row.communityId, attachment.meetupId) : null,
+      thread: threadAttachment ? this.conversations.shared(db, row.communityId, threadAttachment.threadId) : null,
       reactionRevision: row.reactionRevision,
       pinned: row.pinnedAt !== null,
       pinRevision: row.pinRevision,
       reactions,
     };
+  }
+
+  private attachmentQuote(db: ReadDatabase, row: typeof chatMessage.$inferSelect) {
+    if (row.feed !== "community") return chatMeetupQuote;
+    const shared = db.select({ threadId: chatMessageThread.threadId }).from(chatMessageThread).where(and(
+      eq(chatMessageThread.communityId, row.communityId), eq(chatMessageThread.feed, row.feed), eq(chatMessageThread.messageId, row.id),
+    )).get();
+    return shared ? chatThreadQuote : chatMeetupQuote;
   }
 
   private requirePosting(member: Member, feed: ChatFeed) {

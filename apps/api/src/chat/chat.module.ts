@@ -16,7 +16,7 @@ import { ChatService } from "./chat.service.js";
   providers: [SessionGuard, ChatService],
 })
 export class ChatModule {
-  static register(db: AppDatabase, auth: PlatformAuth, meetups: DynamicModule): DynamicModule {
-    return { module: ChatModule, imports: [meetups], providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }] };
+  static register(db: AppDatabase, auth: PlatformAuth, meetups: DynamicModule, conversations: DynamicModule): DynamicModule {
+    return { module: ChatModule, imports: [meetups, conversations], providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }] };
   }
 }

@@ -16,8 +16,7 @@ import type { PlatformAuth } from "./auth/auth.js";
 import { SessionGuard, platformAccount, readPlatformSession } from "./auth/session.guard.js";
 import { CommunitiesController } from "./communities/communities.controller.js";
 import { CommunitiesService } from "./communities/communities.service.js";
-import { ConversationsController } from "./conversations/conversations.controller.js";
-import { ConversationsService } from "./conversations/conversations.service.js";
+import { ConversationsModule } from "./conversations/conversations.module.js";
 import { LogoService, logoMaxBytes } from "./communities/logo.service.js";
 import { MembershipGuard } from "./communities/membership.guard.js";
 import { DATABASE, openDatabase } from "./db/database.js";
@@ -56,10 +55,11 @@ class AppModule {
     auth: PlatformAuth,
   ): DynamicModule {
     const meetups = MeetupsModule.register(database.db, auth);
+    const conversations = ConversationsModule.register(database.db, auth);
     return {
       module: AppModule,
-      imports: [meetups, ChatModule.register(database.db, auth, meetups)],
-      controllers: [PlatformController, CommunitiesController, InvitationsController, ConversationsController, ProfileDatesController, MembersController],
+      imports: [meetups, conversations, ChatModule.register(database.db, auth, meetups, conversations)],
+      controllers: [PlatformController, CommunitiesController, InvitationsController, ProfileDatesController, MembersController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: DATABASE, useValue: database.db },
@@ -69,7 +69,6 @@ class AppModule {
         MembershipGuard,
         CommunitiesService,
         InvitationsService,
-        ConversationsService,
         LogoService,
         ProfileDatesService,
         MembersService,

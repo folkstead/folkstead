@@ -99,6 +99,13 @@
       "when": 1796975760612,
       "tag": "0013_profile_date_field_sharing",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796986894400,
+      "tag": "0014_chat_thread_shares",
+      "breakpoints": true
     }
   ]
 }
