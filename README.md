@@ -34,6 +34,10 @@ are needed. Alex owns The Sunday Table and belongs to Trail Companions under a
 different display name, A. Rivers. Blair owns Trail Companions; Casey belongs
 only to The Sunday Table. Use another browser profile to compare members.
 
+Both example communities include configured Profile Dates. As Alex or Blair,
+open the community you own and choose **Admin → Profile fields** to explore the
+sample layout. Members can enter their own dates from **Profile**.
+
 Seeding is repeatable and keeps edits. Reset is immediate: it removes **every
 user and community in this checkout's demo sandbox**, including newly created
 ones, sessions, invitations, conversations, Meetups, uploaded logos, and inbox
