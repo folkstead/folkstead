@@ -24,6 +24,16 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
     await signUp(member, memberEmail, new URL(invitation).pathname);
     await join(member, community, "Jamie");
+    const header = member.getByRole("banner");
+    await expect(header.getByRole("link", { name: "Your communities", exact: true })).toBeVisible();
+    await expect(header.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    const debug = member.getByRole("button", { name: "Debug", exact: true });
+    await expect(debug).toBeVisible();
+    await expect(member.getByRole("link", { name: "Local test inbox", exact: true })).toHaveCount(0);
+    await debug.click();
+    await expect(member.getByRole("link", { name: "Local test inbox", exact: true })).toBeVisible();
+    await member.keyboard.press("Escape");
+    await expect(member.getByRole("link", { name: "Local test inbox", exact: true })).toHaveCount(0);
     await expect(member.getByRole("link", { name: "Invitations", exact: true })).toHaveCount(0);
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
