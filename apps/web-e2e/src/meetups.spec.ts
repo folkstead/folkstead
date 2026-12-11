@@ -1,11 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { createCommunity, invite, join, signUp } from "./fixtures.js";
 
+const calendarLabel = "Download calendar file";
+
+async function downloadCalendar(page: Page) {
+  const calendar = page.getByRole("button", { name: calendarLabel, exact: true });
+  await expect(calendar).toBeEnabled();
+  const [download] = await Promise.all([page.waitForEvent("download"), calendar.click()]);
+  expect(download.suggestedFilename()).toMatch(/\.ics$/);
+  return (await readFile(await download.path(), "utf8")).replace(/\r\n[ \t]/g, "");
+}
+
 test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup", async ({ page, browser }) => {
-  const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, timezoneId: "Asia/Tokyo" });
   const outsiderContext = await browser.newContext();
   try {
     const member = await memberContext.newPage();
@@ -26,7 +37,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await member.getByRole("link", { name: "Propose a meetup", exact: true }).click();
     await member.getByLabel("Title", { exact: true }).fill("Hybrid garden planning");
     await member.getByLabel("Description", { exact: true }).fill("Bring ideas for our shared garden.");
-    await member.getByLabel("Date and time", { exact: true }).fill("2030-06-15T10:00");
+    await member.getByLabel("Date and time", { exact: true }).fill("2030-03-10T01:30");
     await member.getByLabel("Planning zone", { exact: true }).fill("America/Los_Angeles");
     await member.getByLabel("Duration (minutes)", { exact: true }).fill("60");
     await member.getByLabel("Participation mode", { exact: true }).selectOption("hybrid");
@@ -38,6 +49,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     const meetupId = detailPath.split("/").at(-1);
     if (!meetupId) throw new Error("Expected a persisted meetup ID");
     await expect(member.getByText("Proposed", { exact: true })).toBeVisible();
+    await expect(member.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
     await expect(member.getByRole("radio", { name: "Yes", exact: true })).toHaveCount(0);
 
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
@@ -83,16 +95,55 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await member.getByRole("button", { name: "Confirm meetup", exact: true }).click();
     await expect(member.getByText("Confirmed", { exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "Join online", exact: true })).toHaveAttribute("href", "https://example.test/garden-call");
+    await expect(member.getByRole("button", { name: calendarLabel, exact: true }))
+      .toHaveAccessibleDescription("This is a copy. If the meetup changes, update or remove it in your calendar.");
+    const firstCalendar = await downloadCalendar(member);
+    expect(firstCalendar).toContain("\r\nSUMMARY:Hybrid garden planning\r\n");
+    expect(firstCalendar).toContain("\r\nDTSTART:20300310T093000Z\r\nDTEND:20300310T103000Z\r\n");
+    expect(firstCalendar).toContain(`\r\nURL:${new URL(detailPath, member.url()).href}\r\n`);
+    expect(firstCalendar).not.toMatch(/Community garden gate|garden-call|Bring ideas|Garden owner|Garden member/);
+    const uid = firstCalendar.match(/^UID:.+$/m)?.[0];
+    expect(uid).toBeDefined();
+
+    const failedRefresh = Promise.withResolvers<void>();
+    await member.route(`**/api/communities/*/meetups/${meetupId}`, async (route) => {
+      await failedRefresh.promise;
+      await route.fulfill({ status: 500 });
+    }, { times: 1 });
+    const calendar = member.getByRole("button", { name: calendarLabel, exact: true });
+    const refresh = member.getByRole("button", { name: "Refresh", exact: true });
+    try {
+      await refresh.click();
+      await expect(calendar).toBeDisabled();
+    } finally {
+      failedRefresh.resolve();
+    }
+    await expect(member.getByRole("alert")).toContainText("We couldn’t refresh the meetup information.");
+    await expect(calendar).toBeDisabled();
+    await refresh.click();
+    await expect(calendar).toBeEnabled();
+
     await page.reload();
     await expect(page.getByRole("radio", { name: "Yes", exact: true })).toBeChecked();
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
     await expect(page.getByRole("region", { name: "Next Confirmed Meetup", exact: true }).getByRole("link", { name: "Hybrid garden planning", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Hybrid garden planning", exact: true })).toHaveCount(1);
+    await page.getByRole("link", { name: "Hybrid garden planning", exact: true }).click();
+    await expect(page.getByRole("button", { name: calendarLabel, exact: true })).toBeEnabled();
+    await page.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Maybe", { exact: true }).click();
+    await page.getByLabel("How will you join?", { exact: true }).selectOption("in-person");
 
     await member.getByRole("link", { name: "Edit meetup", exact: true }).click();
     await member.getByLabel("Date and time", { exact: true }).fill("2030-06-16T10:00");
     await member.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(member.getByText("Proposed", { exact: true })).toBeVisible();
+    await expect(member.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText(/this meetup (has )?changed/i);
+    await expect(page.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
+    await expect(page.getByRole("radio", { name: "Maybe", exact: true })).toBeChecked();
+    await expect(page.getByLabel("How will you join?", { exact: true })).toHaveValue("in-person");
+    await page.getByRole("link", { name: "Back to meetups", exact: true }).click();
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(page.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: "Hybrid garden planning", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Next Confirmed Meetup", exact: true })).toHaveCount(0);
@@ -105,9 +156,13 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await member.reload();
     await member.getByRole("button", { name: "Confirm meetup", exact: true }).click();
     await expect(member.getByText("Confirmed", { exact: true })).toBeVisible();
+    const revisedCalendar = await downloadCalendar(member);
+    expect(revisedCalendar.match(/^UID:.+$/m)?.[0]).toBe(uid);
+    expect(revisedCalendar).toContain("\r\nDTSTART:20300616T170000Z\r\nDTEND:20300616T180000Z\r\n");
     await member.getByRole("button", { name: "Cancel meetup", exact: true }).click();
     await member.getByRole("button", { name: "Yes, cancel meetup", exact: true }).click();
     await expect(member.getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(member.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Hybrid garden planning", exact: true })).toBeVisible();
     await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
@@ -148,6 +203,16 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     for (const name of ["Confirmed beyond first page", "Future proposal 1", "Future proposal 2", "Future proposal 3", "Future proposal 22"]) {
       await expect(page.getByRole("link", { name, exact: true })).toHaveCount(1);
     }
+    await page.clock.install({ time: new Date("2031-06-23T09:59:45Z") });
+    await page.getByRole("link", { name: "Confirmed beyond first page", exact: true }).click();
+    const ownerCalendar = page.getByRole("button", { name: calendarLabel, exact: true });
+    await expect(ownerCalendar).toBeEnabled();
+    await page.clock.fastForward(20_000);
+    await expect(ownerCalendar).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Confirmed beyond first page", exact: true })).toBeVisible();
+    await expect(ownerCalendar).toHaveCount(0);
+
     await signUp(outsider, "meetup-outsider@example.test");
     await expect(outsider.getByRole("heading", { name: "No communities yet", exact: true })).toBeVisible();
     expect((await outsider.request.get(`/api/communities/${community.id}/meetups`)).status()).toBe(404);
@@ -155,6 +220,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await outsider.goto(detailPath);
     await expect(outsider.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
     await expect(outsider.getByText("Hybrid garden planning", { exact: true })).toHaveCount(0);
+    await expect(outsider.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await memberContext.close();
