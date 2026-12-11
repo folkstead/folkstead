@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { invitationPreviewSchema, invitationSchema, invitationsSchema } from "../../../../libs/contracts/src/invitation.js";
+import { generatedInvitationSchema, invitationPreviewSchema, invitationSchema, invitationsSchema } from "../../../../libs/contracts/src/invitation.js";
 import { invitation, membership, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
@@ -34,11 +34,49 @@ async function community(name: string, cookie = owner) {
 
 const path = (communityId: string) => "/api/communities/" + communityId + "/invitations";
 const issue = (communityId: string, email = recipientEmail, cookie = owner) => app.request(path(communityId), { cookie, json: { email } });
+const generate = (communityId: string, email = recipientEmail, cookie = owner) => app.request(path(communityId) + "/generate", { cookie, json: { email } });
 const revoke = (communityId: string, id: string, cookie = owner) => app.request(path(communityId) + "/" + id, { cookie, method: "DELETE" });
 const retry = (communityId: string, id: string, cookie = owner) => app.request(path(communityId) + "/" + id + "/retry", { cookie, json: {} });
 const preview = (token: string, cookie = recipient) => app.request("/api/invitations/" + token, { cookie });
 const accept = (token: string, displayName = "Local profile", guidelinesAccepted = true) => app.request("/api/invitations/" + token + "/accept", {
   cookie: recipient, json: { displayName, guidelinesAccepted },
+});
+
+it("generates a copyable invitation without sending mail and keeps the link out of history", async () => {
+  const created = await community("Copyable invitation");
+  const other = await community("Other invitation owner", unrelated);
+  const before = app.inbox.messages.length;
+  expect((await generate(created.id, recipientEmail, unrelated)).status).toBe(404);
+  expect((await generate(created.id, "invalid address")).status).toBe(400);
+  const response = await generate(created.id, recipientEmail.toUpperCase());
+  expect(response.status).toBe(201);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const body = generatedInvitationSchema.parse(await response.json());
+  expect(body.invitation).toMatchObject({ email: recipientEmail, deliveryStatus: "not_requested", status: "pending" });
+  const pathname = new URL(body.url).pathname;
+  expect(pathname).toMatch(/^\/invitations\/[A-Za-z0-9_-]{43}$/);
+  const token = pathname.slice("/invitations/".length);
+  const stored = app.db.select().from(invitation).where(eq(invitation.id, body.invitation.id)).get();
+  expect(stored?.tokenHash).toBe(createHash("sha256").update(token).digest("hex"));
+  expect(JSON.stringify(stored)).not.toContain(token);
+  expect((await preview(token, unrelated)).status).toBe(404);
+  expect((await revoke(other.id, body.invitation.id, unrelated)).status).toBe(404);
+  expect((await retry(created.id, body.invitation.id)).status).toBe(409);
+  expect(app.inbox.messages).toHaveLength(before);
+  const history: unknown = await (await app.request(path(created.id), { cookie: owner })).json();
+  expect(history).toEqual([body.invitation]);
+  expect((await preview(token)).status).toBe(200);
+});
+
+it("leaves one pending invitation when manual generation and email delivery compete", async () => {
+  const created = await community("Competing invitation sends");
+  const before = app.inbox.messages.length;
+  const [manual, delivered] = await Promise.all([generate(created.id), issue(created.id)]);
+  expect([manual.status, delivered.status].sort()).toEqual([201, 409]);
+  const rows = invitationsSchema.parse(await (await app.request(path(created.id), { cookie: owner })).json());
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ status: "pending", deliveryStatus: manual.ok ? "not_requested" : "sent" });
+  expect(app.inbox.messages).toHaveLength(before + (delivered.ok ? 1 : 0));
 });
 
 function lastToken(email = recipientEmail) {
