@@ -7,7 +7,6 @@ import {
 import type { ProfileDateSettings } from "../../../../../libs/contracts/src/profile-dates";
 import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
-
 import { NoticeContext, useAction } from "../../state";
 import { mainList, moveBy, removeSection, removeSubsection, updateFieldOrder, updateSection, updateSubsection } from "./profile-date-layout";
 import type { DateField, DateLayout, DateSection, DateSubsection } from "./profile-date-layout";

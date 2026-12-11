@@ -82,8 +82,8 @@ page titles, and mark initials only. Use weights 400, 600, and 700.
 - Leave 24px between the page header and content, 16px between panels and
   between fields, 6px between a label and its control, and 8px between
   controls in a row. Panels pad 20px (16px on narrow phones).
-- Phones are 600px wide or less: the bottom bar replaces the tabs and
-  two-column layouts become one column. Design the phone layout first.
+- Phones are 600px wide or less: the bottom bar replaces the tabs. Layouts
+  with two columns collapse to one at 620px. Design the phone layout first.
 - Interactive targets are at least 44px in both dimensions.
 - Let titles, names, and controls wrap. Nothing scrolls horizontally at 320px.
 
@@ -95,13 +95,14 @@ page titles, and mark initials only. Use weights 400, 600, and 700.
 | Panel | A group read together | `card`, hairline edge, `--elevation-1`, 16px radius |
 | Featured panel | The one thing to notice, or a preview | `secondary`, accent top edge, no shadow |
 | Inset | A sub-group inside a panel | `muted` or `secondary`, 10px radius, no edge |
-| Floating | Menus, the toast, dialogs | `popover`, hairline edge, `--elevation-3` |
+| Floating | Menus and dialogs | `popover`, hairline edge, `--elevation-3` |
+| Toast | A brief save confirmation | Inverted `foreground` fill, no edge, `--elevation-3` |
 
 - Do not nest panels. Inside a panel, separate groups with a divider or an
   inset.
 - Use at most one featured panel in a page region.
 - `--elevation-2` is for surfaces that stay put while content moves under
-  them, such as the bottom bar.
+  them, such as floating controls like the Chat jump button.
 - A list of similar items is one panel with divided rows, not a panel per
   short item. Give an item its own panel when it has several lines or actions.
 
@@ -134,7 +135,8 @@ need the same thing.
   the error under the hint. Mark optional fields in the label.
 - **Page header.** Use `PageHeader`: an optional eyebrow, the page title, an
   optional one-sentence description, and optional actions. On a community
-  page the eyebrow is the community name. Put the page's main action in the
+  page the eyebrow should be the community name; some pages still show the
+  name in the description until their slice adopts this. Put the page's main action in the
   header actions; it wraps below the title on phones.
 - **Panels and rows.** Use `.panel` for groups and divided rows for lists.
   A row has a title, one line of supporting text or meta, and at most one

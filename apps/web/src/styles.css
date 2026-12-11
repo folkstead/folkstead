@@ -41,14 +41,14 @@ main { padding-top: 16px; }
 .theme-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .theme-list label { position: relative; display: block; }
 .theme-list input { width: 1px; height: 1px; position: absolute; opacity: 0; }
-.theme-list span { min-height: 44px; display: grid; place-items: center; border-radius: var(--radius-md); border: 1px solid var(--border); cursor: pointer; }
+.theme-list span { min-height: 44px; display: grid; place-items: center; border-radius: var(--radius-md); border: 1px solid var(--border-strong); cursor: pointer; }
 .theme-list input:checked + span { background: var(--secondary); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
 .theme-list input:focus-visible + span { outline: 3px solid var(--ring); outline-offset: 2px; }
 .theme-list input:disabled + span { opacity: .55; cursor: default; }
 .account-nav { gap: 10px; font-size: .9375rem; }
 .account-nav > a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 12px; border-radius: var(--radius-md); color: var(--foreground); font-weight: 600; text-decoration: none; }
 .account-nav > a:hover { background: var(--muted); }
-.account-nav > a[aria-current="page"] { color: var(--primary); }
+.account-nav > a[aria-current="page"] { color: var(--primary); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .3em; }
 .community-nav { display: flex; flex-wrap: wrap; gap: 0 4px; border-bottom: 1px solid var(--border); margin-bottom: 28px; }
 .community-nav a { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; padding-inline: 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; border-radius: var(--radius-sm) var(--radius-sm) 0 0; color: var(--muted-foreground); font-size: .9375rem; font-weight: 600; }
 .community-nav a:hover { background: var(--muted); color: var(--foreground); }
@@ -79,6 +79,7 @@ main { padding-top: 16px; }
 }
 .community-more-menu a { min-height: 44px; justify-content: flex-start; padding-inline: 10px; border-radius: var(--radius-md); color: var(--foreground); font-size: .9rem; font-weight: 600; }
 .community-more-menu a:hover { background: var(--muted); }
+.community-more-menu a[data-status="active"] { background: var(--secondary); color: var(--primary); font-weight: 700; }
 .signout .button { padding-inline: 12px; color: var(--foreground); font-size: .9375rem; }
 .invitation-list { display: grid; gap: 14px; }
 .invitation-row { display: grid; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 14px; overflow-wrap: anywhere; }

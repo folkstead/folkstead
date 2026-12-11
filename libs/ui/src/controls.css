@@ -97,7 +97,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .panel .save-notice { margin-top: 8px; }
 .toast { position: fixed; z-index: 5; left: 50%; bottom: 24px; display: inline-flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 10px 16px; border-radius: var(--radius-full); background: var(--foreground); color: var(--background); font: 600 .875rem/1.3 var(--font-sans); box-shadow: var(--elevation-3); pointer-events: none; transform: translateX(-50%); }
 .toast::before { content: ""; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--toast-check) center / contain no-repeat; mask: var(--toast-check) center / contain no-repeat; --toast-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8'/%3E%3C/svg%3E"); }
-.toast:empty { opacity: 0; transform: translate(-50%, 8px); }
+.toast:empty { opacity: 0; transform: translate(-50%, 8px); padding: 0; background: none; box-shadow: none; }
+.toast:empty::before { content: none; }
 
 @media (max-width: 440px) {
   .panel { padding: 16px; }
@@ -110,6 +111,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
   }
   .button:not(:disabled):active { transform: translateY(1px); }
   .toast { transition: opacity var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-standard); }
+  .toast:empty { transition: none; }
   .debug-popover, .community-more-menu, .date-add-menu-popup { animation: menu-enter var(--duration-base) var(--ease-standard); }
 }
 

@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import type { Community } from "../../../../libs/contracts/src/community";
 import type { MemberDirectory } from "../../../../libs/contracts/src/members";
-import { CommunityMark } from "./communities";
 import { PageHeader } from "../../../../libs/ui/src/controls";
+import { CommunityMark } from "./communities";
 
 export function MembersPage({ community, directory }: { community: Community; directory: MemberDirectory }) {
   return <>

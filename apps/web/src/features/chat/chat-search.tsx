@@ -5,7 +5,6 @@ import type { ChatFeed, ChatMessage } from "../../../../../libs/contracts/src/ch
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
-
 import "./chat.css";
 
 function link(event: MouseEvent<HTMLAnchorElement>, navigate: (url: string) => void) {

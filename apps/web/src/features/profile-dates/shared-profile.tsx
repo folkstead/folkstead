@@ -1,7 +1,6 @@
 import type { SharedMemberProfile } from "../../../../../libs/contracts/src/profile-dates";
-
-import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { PageHeader } from "../../../../../libs/ui/src/controls";
+import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 
 export function SharedProfile({ profile }: { profile: SharedMemberProfile }) {
   const dates = new Map(profile.fields.map((field) => [field.id, field]));

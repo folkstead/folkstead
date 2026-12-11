@@ -97,6 +97,15 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(more).toBeFocused();
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(more).toHaveAttribute("data-status", "active");
+  // The current item must not be marked by colour alone.
+  await more.click();
+  const currentItem = await nav.getByRole("link", { name: "Profile", exact: true }).evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { weight: Number(style.fontWeight), background: style.backgroundColor };
+  });
+  expect(currentItem.weight).toBeGreaterThanOrEqual(700);
+  expect(currentItem.background).not.toBe("rgba(0, 0, 0, 0)");
+  await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 900, height: 640 });
   await expect(nav).toBeHidden();
