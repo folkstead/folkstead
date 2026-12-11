@@ -24,9 +24,9 @@ import { ChatSearchPage } from "./features/chat/chat-search";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
+import { HeaderChangelog } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
 import { AuthPage } from "./routes/auth";
-import { ChangelogPage } from "./routes/changelog";
 import { CommunitiesPage, CommunityFrame } from "./routes/communities";
 import { CommunitiesDashboardPage } from "./routes/communities-dashboard";
 import { ConversationsPage, ThreadPage, threadPath, threadsPath } from "./routes/conversations";
@@ -114,13 +114,16 @@ function Shell() {
           (mainRef.current?.querySelector("h1") ?? mainRef.current)?.focus();
         }}>Skip to content</a>
         <header className="topbar">
-          <Link to="/" className="brand">
-            <svg className="brand-mark" aria-hidden="true" viewBox="0 0 64 64" width="28" height="28">
-              <rect className="brand-mark-tile" width="64" height="64" rx="12" />
-              <path className="brand-mark-glyph" d="M39 15h-6a9 9 0 0 0-9 9v5h-5v6h5v14h7V35h8v-6h-8v-5a3 3 0 0 1 3-3h5z" />
-            </svg>
-            folkstead
-          </Link>
+          <div className="header-brand">
+            <Link to="/" className="brand">
+              <svg className="brand-mark" aria-hidden="true" viewBox="0 0 64 64" width="28" height="28">
+                <rect className="brand-mark-tile" width="64" height="64" rx="12" />
+                <path className="brand-mark-glyph" d="M39 15h-6a9 9 0 0 0-9 9v5h-5v6h5v14h7V35h8v-6h-8v-5a3 3 0 0 1 3-3h5z" />
+              </svg>
+              folkstead
+            </Link>
+            <HeaderChangelog />
+          </div>
           <div className="topbar-actions">
             <DisplayModeControl />
             {email !== undefined ? <nav className="account-nav" aria-label="Account">
@@ -196,7 +199,7 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   if (/^\/c\/[\w-]+\/chat\/search$/.test(next)) return { next };
   if (/^\/c\/[\w-]+\/chat\/search\?q=[^&#]+$/.test(next)
     && chatSearchQuery({ q: new URLSearchParams(next.slice(next.indexOf("?") + 1)).get("q") }).q) return { next };
-  return /^\/(?:changelog|communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
+  return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
     ? { next }
     : {};
 }
@@ -301,8 +304,6 @@ const communitiesDashboard = createRoute({
     return <CommunitiesDashboardPage key={email} email={email} />;
   },
 });
-
-const changelog = createRoute({ getParentRoute: () => secure, path: "/changelog", component: ChangelogPage });
 
 const createCommunity = createRoute({
   getParentRoute: () => secure,
@@ -659,7 +660,7 @@ const invitation = createRoute({
 export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([communities, communitiesDashboard, changelog, createCommunity, community.addChildren([
+    secure.addChildren([communities, communitiesDashboard, createCommunity, community.addChildren([
       home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, chat, announcements, searchMessages, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings]), legacyProfileDateSettings,
     ])]),

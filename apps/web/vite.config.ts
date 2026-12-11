@@ -11,6 +11,8 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 const rootPackage = z.object({ version: z.string() }).parse(JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")));
 const appVersion = process.env.FOLKSTEAD_APP_VERSION || `${rootPackage.version}-dev`;
 const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
+// Set by CI for a pull request build, whose newest release is GitHub's test merge.
+const pullRequest = z.coerce.number().int().positive().optional().parse(process.env.FOLKSTEAD_PR_NUMBER || undefined);
 const backendPort = process.env.FOLKSTEAD_API_PORT ?? "3001";
 
 const changelogId = "virtual:folkstead-changelog";
@@ -22,8 +24,7 @@ function changelog(): Plugin {
     resolveId: (source) => source === changelogId ? "\0" + changelogId : undefined,
     load(id) {
       if (id !== "\0" + changelogId) return undefined;
-      const pullRequest = /-pr\.(\d+)$/.exec(appVersion)?.[1];
-      const releases = releaseHistory(undefined, { cwd: repositoryRoot, ...(pullRequest === undefined ? {} : { prNumber: Number(pullRequest) }) });
+      const releases = releaseHistory(undefined, { cwd: repositoryRoot, ...(pullRequest === undefined ? {} : { prNumber: pullRequest }) });
       return "export default " + JSON.stringify(releases) + ";";
     },
   };

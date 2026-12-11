@@ -80,9 +80,9 @@ Version 1.0.0 therefore needs a deliberate breaking change, such as `feat!:` or 
 
 Master uses squash merges through the merge queue, so each landing commit counts once. Its subject (the PR title for a multi-commit PR, or the single commit's subject) and any `BREAKING CHANGE` footer decide the bump. Bullet lines in the squash body do not count.
 
-PR builds compute the version from GitHub's test merge and append `-pr.<number>`. CI passes it to the web build as `FOLKSTEAD_APP_VERSION`. Local builds show `0.0.0-dev`, from the root package version. Run `node tools/app-version.ts` to print the version for your checkout.
+PR builds compute the version from GitHub's test merge. CI passes it to the web build as `FOLKSTEAD_APP_VERSION`, and passes the PR number as `FOLKSTEAD_PR_NUMBER` so the newest release links to the PR rather than to the test merge commit. Local builds show `0.0.0-dev`, from the root package version. Run `node tools/app-version.ts` to print the version for your checkout.
 
-The web build also reads the changelog from git history: one release per version, newest first, with its date, its commit subjects, and a link to its PR (or its commit when it landed without one). The account menu shows the version at the bottom; choosing it opens the changelog at `/changelog`. The commit subjects are public, because the repository is. Run `node tools/app-version.ts --changelog <file>` to write the same history as JSON locally; add `--pr <number>` to name the newest release's pull request.
+The web build also reads the changelog from git history: one release per version, newest first, with its date, its commit subjects, and a link to its PR (or its commit when it landed without one). The header shows the version beside the Folkstead name, for everyone, signed in or not; choosing it opens the changelog in a dialog. The commit subjects are public, because the repository is. Run `node tools/app-version.ts --changelog <file>` to write the same history as JSON locally; add `--pr <number>` (what `FOLKSTEAD_PR_NUMBER` does in the web build) to name the newest release's pull request.
 
 CI rejects commit subjects and PR titles that are not Conventional Commits. In the merge queue it also checks the subject of each commit that will land on master.
 

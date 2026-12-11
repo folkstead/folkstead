@@ -131,10 +131,11 @@ jobs:
         run: |
           set -euo pipefail
           version=$(node tools/app-version.ts)
-          if [[ -n "$PR_NUMBER" ]]; then
-            version="$version-pr.$PR_NUMBER"
-          fi
           echo "FOLKSTEAD_APP_VERSION=$version" >> "$GITHUB_ENV"
+          if [[ -n "$PR_NUMBER" ]]; then
+            # The newest release of a PR build is GitHub's test merge, which has no page of its own.
+            echo "FOLKSTEAD_PR_NUMBER=$PR_NUMBER" >> "$GITHUB_ENV"
+          fi
           echo "App version: $version"
       - name: Lint, type check, test, build, browser journey, and community isolation
         if: steps.hygiene.outputs.plan_only != 'true'
