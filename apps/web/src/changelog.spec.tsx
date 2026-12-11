@@ -85,6 +85,7 @@ it("lists only the newer releases, newest first, in a modal prompt", async () =>
   expect(dialog?.textContent).toContain("Newest");
   expect(dialog?.textContent).not.toContain("Current");
   expect(dialog?.querySelector('section[aria-label="What changed"]')?.getAttribute("tabindex")).toBe("0");
+  expect(document.activeElement?.textContent).toBe("OK, refresh");
   expect(dialog?.contains(document.activeElement)).toBe(true);
 });
 

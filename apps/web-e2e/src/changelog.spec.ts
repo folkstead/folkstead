@@ -16,6 +16,7 @@ test("the header version opens the changelog built from git history", async ({ p
   const dialog = page.getByRole("dialog", { name: "Changelog", exact: true });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Close changelog", exact: true })).toBeFocused();
+  await expect(dialog.getByRole("region", { name: "Release history" })).not.toBeFocused();
 
   const first = dialog.getByRole("article").filter({ has: page.getByRole("heading", { name: "v0.0.0", level: 3, exact: true }) });
   await expect(first.getByText("Initial commit", { exact: true })).toBeVisible();

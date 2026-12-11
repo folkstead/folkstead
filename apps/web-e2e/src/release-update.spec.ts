@@ -6,7 +6,7 @@ const release = (version: string, note: string) => ({ version, date: "2026-11-30
 const releases = [release("1.10.0", "Release notes 1"), release("1.2.0", "Release notes 2"), release(current, "Release notes 3"), release("0.9.9", "Release notes 4")];
 
 test("a newer release waits for unsaved input and other dialogs, then refreshes the current URL on confirmation", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ width: 390, height: 844 });
   let served = releases.slice(2);
   await page.route("**/changelog.json", (route) => route.fulfill({ json: served }));
   const update = page.getByRole("dialog", { name: "A new version is available", exact: true });
@@ -48,13 +48,17 @@ test("a newer release waits for unsaved input and other dialogs, then refreshes 
   // Only the newer releases, newest first, within the phone viewport.
   await expect(update.getByRole("heading", { level: 3 })).toHaveText(["v1.11.0", "v1.10.0", "v1.2.0"]);
   await expect(update.getByText("Release notes 0")).toBeVisible();
+  await expect(update.getByRole("button", { name: "OK, refresh", exact: true })).toBeFocused();
+  await expect(update.getByRole("region", { name: "What changed" })).not.toBeFocused();
   await expect(update.getByText("Release notes 3")).toHaveCount(0);
   const box = await update.boundingBox();
   expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
-  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
   expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
-  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(812);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  // Three short releases: the dialog fits its content instead of filling the 86% cap.
+  expect(box?.height ?? Infinity).toBeLessThan(844 * 0.86);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(844);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
   // Escape dismisses it for 1.11.0 only.
   await page.keyboard.press("Escape");

@@ -160,6 +160,8 @@ export function ReleaseUpdate({ version }: { version: string }) {
       if (node.open || dismissed.current === latest || document.visibilityState !== "visible"
         || document.querySelector(automaticDialogBlockers)) return;
       node.showModal();
+      // showModal focuses the first focusable element, the scrollable history, which would show a focus ring around the whole list.
+      node.querySelector<HTMLElement>(".release-update-actions button")?.focus();
     };
     show();
     const observer = new MutationObserver(show);
