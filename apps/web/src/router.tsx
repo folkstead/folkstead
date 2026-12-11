@@ -185,7 +185,7 @@ const invitations = createRoute({
     return { sequence, rows: await response.catch(routeResourceError) };
   },
   component: function Invitations() {
-    return <InvitationsPage community={invitations.useRouteContext().community} initial={invitations.useLoaderData()} />;
+    return <InvitationsPage key={invitations.useRouteContext().community.id} community={invitations.useRouteContext().community} initial={invitations.useLoaderData()} />;
   },
 });
 
