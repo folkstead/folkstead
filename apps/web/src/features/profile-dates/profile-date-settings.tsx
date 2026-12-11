@@ -9,7 +9,7 @@ import { Intro } from "../../routes/communities";
 import { NoticeContext, useAction } from "../../state";
 import { mainList, moveBy, removeSection, removeSubsection, updateFieldOrder, updateSection, updateSubsection } from "./profile-date-layout";
 import type { DateField, DateLayout, DateSection, DateSubsection } from "./profile-date-layout";
-import { DateAddTarget, DateDragCanvas, DateToolbox, DateWidget, dateTemplate } from "./profile-date-drag";
+import { DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, dateTemplate, useDateCanvasMotion } from "./profile-date-drag";
 import type { DatePlacement } from "./profile-date-drag";
 import { dateFormatLabels, MoveControls, MoveFieldTo, SettingsPreview } from "./profile-date-settings-controls";
 
@@ -42,6 +42,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   const [focusTarget, setFocusTarget] = useState<{ id: string }>();
   const prefix = useId();
   const action = useAction();
+  const motion = useDateCanvasMotion();
   const notice = useContext(NoticeContext);
   const path = communityPath(community.id) + "/profile-dates/settings";
   const { layout } = draft;
@@ -88,13 +89,15 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   function startAdd(placement: DatePlacement, launcher: string) {
     if (dragDisabled) return;
+    motion.capture();
     setNewField({ field: emptyField, placement, launcher });
     setInvalidName(false);
     announce(`Adding a date to ${destinations.find(({ id }) => id === placement.container)?.name}.`);
     focus("inspect-name");
   }
 
-  function changeLayout(update: (current: DateLayout) => DateLayout) {
+  function changeLayout(update: (current: DateLayout) => DateLayout, droppedId?: string) {
+    motion.capture(droppedId);
     setDraft((current) => ({ ...current, layout: update(current.layout) }));
   }
 
@@ -110,6 +113,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     }
     const { container, before } = newField.placement;
     const field = { ...newField.field, id: crypto.randomUUID(), archived: false };
+    motion.capture();
     setDraft((current) => ({
       ...current,
       fields: [...current.fields, field],
@@ -121,14 +125,18 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     focus(field.id);
   }
 
-  function moveField(field: DateField, source: string, { container, before }: DatePlacement) {
+  function moveField(field: DateField, source: string, { container, before }: DatePlacement, dropped = false) {
     const destination = destinations.find(({ id }) => id === container);
     if (!destination || before === field.id || (before !== null && !destination.fieldIds.includes(before))) return;
     const order = insertBefore(destination.fieldIds.filter((id) => id !== field.id), field.id, before);
+    if (source === container && order.every((id, index) => id === destination.fieldIds[index])) {
+      announce("Drag ended. Layout unchanged.");
+      return;
+    }
     changeLayout((current) => updateFieldOrder(
       updateFieldOrder(current, source, (ids) => ids.filter((id) => id !== field.id)),
       container, () => order,
-    ));
+    ), dropped ? field.id : undefined);
     announce(`${field.name} moved to ${destination.name}, position ${order.indexOf(field.id) + 1}.`);
     focus(field.id);
   }
@@ -141,7 +149,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     }
     const field = definitions.get(source);
     const origin = destinations.find(({ fieldIds }) => fieldIds.includes(source));
-    if (field && origin) moveField(field, origin.id, placement);
+    if (field && origin) moveField(field, origin.id, placement, true);
   }
 
   function changeArchiveStatus(field: DateField, container: string, archived: boolean) {
@@ -239,7 +247,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     });
   }
 
-  function fields(ids: string[], container: string, name: string) {
+  function fields(ids: string[], container: string) {
     const pendingBefore = newField?.placement.container === container ? newField.placement.before : undefined;
     const pendingWidget = <li className="date-pending-widget" aria-label="Pending date widget">New date <span>Pending</span></li>;
     return <>
@@ -265,8 +273,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           </DateWidget>
         </Fragment>;
       })}{pendingBefore === null && pendingWidget}</ul>}
-      <DateAddTarget container={container} name={name} id={prefix + "add:" + container} disabled={dragDisabled}
-        onAdd={() => startAdd({ container, before: null }, "add:" + container)} />
+      <DateEndTarget container={container} disabled={dragDisabled} />
     </>;
   }
 
@@ -291,6 +298,8 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         announce(`${name} moved to position ${index + offset + 1}.`);
         focus(group.id);
       }} />
+      <DateAddMenu name={name} id={prefix + "add:" + group.id} disabled={dragDisabled}
+        onAdd={() => startAdd({ container: group.id, before: null }, "add:" + group.id)} />
     </div>;
   }
 
@@ -330,7 +339,11 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         }} />
         <div className="row">
           <Button type="button" className="date-compact-button" onClick={addField}>Add field</Button>
-          <button type="button" className="date-text-button" onClick={() => { setNewField(undefined); focus(newField.launcher); }}>Cancel</button>
+          <button type="button" className="date-text-button" onClick={() => {
+            motion.capture();
+            setNewField(undefined);
+            focus(newField.launcher);
+          }}>Cancel</button>
         </div>
       </> : selectedField && fieldContainer && <>
         <p className="hint">{dateFormatLabels[field.format]} · Format fixed</p>
@@ -387,9 +400,9 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           </label>
           <p id={prefix + "enabled-help"} className="hint">When turned off, fields and saved dates are kept, and members will need to share any dates again after re-enabling.</p>
         </div>
-        {draft.enabled && <DateDragCanvas onDrop={dropField} announce={announce}>
+        {draft.enabled && <DateDragCanvas onDrop={dropField} onDragStart={motion.stop} announce={announce}>
           <div className="layout date-settings-layout">
-            <section className="panel date-structure" aria-labelledby={prefix + "structure"}>
+            <section ref={motion.scope} className="panel date-structure" aria-labelledby={prefix + "structure"}>
               <header className="row spread date-structure-header">
                 <h2 id={prefix + "structure"}>Date fields and sections</h2>
                 <button type="button" className="date-text-button" disabled={dragDisabled} onClick={() => addGroup()}>Add section</button>
@@ -398,21 +411,25 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                 container: selectedGroup?.group.id ?? fieldContainer?.id ?? mainList, before: null,
               }, "add-date")} />
               <section className="date-group" aria-labelledby={prefix + mainList}>
-                <h3 id={prefix + mainList} tabIndex={-1}>Main list</h3>
-                {fields(layout.fieldIds, mainList, "Main list")}
+                <div className="date-group-header">
+                  <h3 id={prefix + mainList} tabIndex={-1} className="date-main-heading">Main list</h3>
+                  <DateAddMenu name="Main list" id={prefix + "add:" + mainList} disabled={dragDisabled}
+                    onAdd={() => startAdd({ container: mainList, before: null }, "add:" + mainList)} />
+                </div>
+                {fields(layout.fieldIds, mainList)}
               </section>
               {layout.sections.map((section, index) => <section className="date-group" aria-label={groupName(section)} key={section.id}>
                 {groupHeader(section, index, layout.sections.length, (offset) => {
                   changeLayout((current) => ({ ...current, sections: moveBy(current.sections, index, offset) }));
                 })}
-                {fields(section.fieldIds, section.id, groupName(section))}
+                {fields(section.fieldIds, section.id)}
                 {section.subsections.map((subsection, subIndex) => <section className="date-subgroup"
                   aria-label={groupName(subsection, section)} key={subsection.id}>
                   {groupHeader(subsection, subIndex, section.subsections.length, (offset) => {
                     changeLayout((current) => updateSection(current, section.id,
                       (item) => ({ ...item, subsections: moveBy(item.subsections, subIndex, offset) })));
                   }, section)}
-                  {fields(subsection.fieldIds, subsection.id, groupName(subsection, section))}
+                  {fields(subsection.fieldIds, subsection.id)}
                 </section>)}
               </section>)}
               {archivedFields.length > 0 && <details className="date-archive">

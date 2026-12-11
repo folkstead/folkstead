@@ -10,13 +10,14 @@ async function fillDate(page: Page, name: string, format: "month-day" | "full-da
   await editor.getByRole("button", { name: "Add field", exact: true }).click();
 }
 
-async function dragWidget(page: Page, source: Locator, target: Locator) {
+async function dragWidget(page: Page, source: Locator, target: Locator, expectDropTarget = true) {
   const from = await source.boundingBox();
   const to = await target.boundingBox();
   if (!from || !to) throw new Error("The drag source or target is outside the layout.");
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 16 });
+  if (expectDropTarget) await expect(target).toHaveAttribute("data-drop-target", "true");
   await page.mouse.up();
 }
 
@@ -41,7 +42,8 @@ async function saveSettings(page: Page) {
 test("owners arrange profile dates and members share them independently within each community", async ({ page, browser }) => {
   const memberContext = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   try {
-    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.setViewportSize({ width: 1280, height: 1200 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     const member = await memberContext.newPage();
     const ownerEmail = "dates-owner@example.test";
     const memberEmail = "dates-member@example.test";
@@ -66,11 +68,13 @@ test("owners arrange profile dates and members share them independently within e
     await enable.check();
     const toolbox = page.getByRole("region", { name: "Widget toolbox" });
     const inspector = page.getByRole("region", { name: "Property Inspector" });
+    const mainList = page.getByRole("region", { name: "Main list", exact: true });
+    const mainEnd = mainList.locator("[data-date-drop-end]");
     const dateTool = toolbox.getByRole("button", { name: "Add date", exact: true });
     await dateTool.press("Enter");
     await expect(inspector.getByLabel("Field name", { exact: true })).toBeFocused();
     await fillDate(page, "Birthday", "month-day");
-    await dragWidget(page, dateTool, page.getByRole("button", { name: "Add widget to Main list" }));
+    await dragWidget(page, dateTool, mainEnd);
     await expect(inspector.getByText("Main list", { exact: true })).toBeVisible();
     await fillDate(page, "Sober Date", "full-date");
 
@@ -81,12 +85,39 @@ test("owners arrange profile dates and members share them independently within e
     await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toBeFocused();
     await expect(page.getByRole("status").filter({ hasText: "Sober Date moved to position 1." })).toBeAttached();
     await expect(previewFields).toHaveText(["Sober Date", "Birthday"]);
+    const canvas = page.getByRole("region", { name: "Date fields and sections", exact: true });
+    await canvas.evaluate(async (element) => {
+      await Promise.allSettled(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
+      const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
+      const animate: unknown = descriptor?.value;
+      if (!descriptor || typeof animate !== "function") throw new Error("Web Animations API unavailable");
+      Object.defineProperty(Element.prototype, "animate", { ...descriptor,
+        value: function (this: Element, ...args: Parameters<Element["animate"]>) {
+          const animation: unknown = Reflect.apply(animate, this, args);
+          if (animation instanceof Animation && element.contains(this) && this.classList.contains("date-field-row")) animation.pause();
+          return animation;
+        },
+      });
+      element.addEventListener("restore-animation", () => { Object.defineProperty(Element.prototype, "animate", descriptor); }, { once: true });
+    });
     const birthdayHandle = page.getByTitle("Drag Birthday", { exact: true });
     await dragWidget(page, birthdayHandle, page.getByRole("listitem", { name: "Sober Date", exact: true }));
     await expect(previewFields).toHaveText(["Birthday", "Sober Date"]);
-    await dragWidget(page, birthdayHandle, page.getByRole("heading", { name: "Profile fields", level: 1 }));
+    const shiftedRow = canvas.getByRole("listitem", { name: "Sober Date", exact: true }).locator(".date-field-row");
+    expect(await shiftedRow.evaluate(async (row) => {
+      await Promise.all(row.getAnimations().map((animation) => animation.ready));
+      return getComputedStyle(row).transform;
+    })).not.toBe("none");
+    await canvas.evaluate((element) => element.getAnimations({ subtree: true }).forEach((animation) => animation.finish()));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await dragWidget(page, birthdayHandle, mainEnd);
+    await expect(previewFields).toHaveText(["Sober Date", "Birthday"]);
+    expect(await shiftedRow.evaluate((row) => row.getAnimations())).toHaveLength(0);
+    await canvas.dispatchEvent("restore-animation");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await dragWidget(page, birthdayHandle, page.getByRole("heading", { name: "Profile fields", level: 1 }), false);
     await expect(page.getByRole("status").filter({ hasText: "Drag ended. Layout unchanged." })).toBeAttached();
-    await expect(previewFields).toHaveText(["Birthday", "Sober Date"]);
+    await expect(previewFields).toHaveText(["Sober Date", "Birthday"]);
 
     await page.getByRole("button", { name: "Add section", exact: true }).click();
     const sectionName = page.getByLabel("Section name", { exact: true });
@@ -96,15 +127,25 @@ test("owners arrange profile dates and members share them independently within e
     const subsectionName = page.getByLabel("Subsection name", { exact: true });
     await expect(subsectionName).toBeFocused();
     await subsectionName.fill("Recovery");
-    const addToRecovery = page.getByRole("button", { name: "Add widget to Recovery", exact: true });
-    await addToRecovery.click();
+    const recovery = page.getByRole("region", { name: "Recovery", exact: true });
+    const addToRecovery = recovery.getByRole("button", { name: "Add widget to Recovery", exact: true });
+    const addDateToRecovery = recovery.getByRole("button", { name: "Date", exact: true });
+    await addToRecovery.press("Enter");
+    await expect(addDateToRecovery).toBeFocused();
+    await addDateToRecovery.press("Escape");
+    await expect(addToRecovery).toBeFocused();
+    await expect(addDateToRecovery).toHaveCount(0);
+    await addToRecovery.press("Enter");
+    await addDateToRecovery.press("Enter");
+    await expect(inspector.getByLabel("Field name", { exact: true })).toBeFocused();
     await expect(inspector.getByText("Milestones / Recovery", { exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Recovery", exact: true }).getByRole("listitem", { name: "Pending date widget" })).toBeVisible();
+    await expect(recovery.getByRole("listitem", { name: "Pending date widget" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeDisabled();
     await inspector.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
     await expect(addToRecovery).toBeFocused();
-    await dragWidget(page, birthdayHandle, page.getByRole("button", { name: "Add widget to Milestones" }));
-    await expect(page.getByRole("region", { name: "Milestones", exact: true }).getByRole("listitem", { name: "Birthday" })).toBeVisible();
+    const milestones = page.getByRole("region", { name: "Milestones", exact: true });
+    await dragWidget(page, birthdayHandle, milestones.locator(":scope > [data-date-drop-end]"));
+    await expect(milestones.getByRole("listitem", { name: "Birthday" })).toBeVisible();
     await moveDate(page, "Sober Date", "Milestones / Recovery");
     await expect(preview.getByRole("heading", { name: "Recovery", exact: true })).toBeVisible();
     await saveSettings(page);

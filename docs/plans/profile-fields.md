@@ -73,7 +73,7 @@ anniversary posts, and celebration consent for a separate design.
   A cosmetic rename keeps the field ID. For a different meaning or format, archive
   the old field and create a new one.
 - The **Widget toolbox** offers a **Date** widget. Drag it to an insertion point
-  or use **Add widget** in the destination group. The **Property Inspector**
+  or open the **Add widget** icon menu in the destination group. The **Property Inspector**
   shows the pending Date settings and the chosen destination. Adding it updates
   the draft, and canceling discards the pending widget. Select an existing date,
   section, or subsection to edit its properties in the inspector.
@@ -88,7 +88,8 @@ anniversary posts, and celebration consent for a separate design.
   including an empty group. Show the insertion point before dropping. Canceling
   the drag or dropping outside the layout leaves the draft intact. Dragging and
   the alternative movement controls use the same layout rules and preserve saved
-  values and sharing choices. **Save changes** persists the draft.
+  values and sharing choices. Keep placement motion brief and respect reduced-motion
+  preferences. **Save changes** persists the draft.
 - Removing a subsection moves its fields to its parent section. Removing a
   section moves all its fields, including subsection fields, to the end of the
   main list in their displayed order. Layout changes preserve field IDs, values,

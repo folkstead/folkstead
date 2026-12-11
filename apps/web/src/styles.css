@@ -137,11 +137,11 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .date-toolbox-widget:not(:disabled), .date-drag-handle { cursor: grab; touch-action: none; }
 .date-toolbox-widget:disabled { opacity: .55; }
 .date-drag-preview { pointer-events: none; }
-.date-toolbox-widget[data-dragging], .date-field-row[data-dragging] { opacity: .45; }
+.date-toolbox-widget[data-dragging], .date-widget-source[data-dragging] { opacity: .45; }
 .date-group, .date-archive { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
 .date-group h3, .date-group h4 { font-size: .95rem; font-weight: 650; }
-.date-group > h3 { margin: 0 8px 5px; }
-.date-group-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.date-main-heading { margin-inline-start: 8px; }
+.date-group-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
 .date-group-name { width: 100%; min-height: 44px; padding: 6px 8px; border-radius: 8px; text-align: start; cursor: pointer; }
 .date-group-name:not([aria-disabled="true"]):hover, .date-group-name[aria-pressed="true"] { background: var(--secondary); color: var(--primary); }
 .date-subgroup { border-inline-start: 1px solid var(--border); margin: 10px 0 0 8px; padding-inline-start: 8px; }
@@ -149,15 +149,22 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .date-list > li + li { border-top: 1px solid var(--border); }
 .date-list > .date-pending-widget { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin-block: 4px; padding-inline: 10px; border: 1px dashed var(--ring); border-radius: 8px; color: var(--primary); font-size: .875rem; }
 .date-pending-widget span { color: var(--muted-foreground); font-size: .8rem; }
-.date-field-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; }
+.date-field-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; border-radius: 8px; }
 .date-archived-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .date-drag-handle { display: grid; place-items: center; height: 44px; color: var(--muted-foreground); font-size: 1.1rem; }
-.date-field-row[data-drag-disabled] .date-drag-handle { cursor: default; opacity: .45; touch-action: auto; }
+.date-widget-source[data-drag-disabled] .date-drag-handle { cursor: default; opacity: .45; touch-action: auto; }
 .date-field-row[data-editing] { background: var(--secondary); border-radius: 8px; }
-.date-list > li[data-drop-target], .date-add-target[data-drop-target] { position: relative; }
-.date-list > li[data-drop-target]::before, .date-add-target[data-drop-target]::before { content: ""; position: absolute; inset: 0 0 auto; border-top: 3px solid var(--ring); pointer-events: none; }
-.date-add-target { display: grid; align-items: start; }
-.date-add-target button { justify-self: start; }
+.date-list > li[data-date-drop-row], .date-end-target { position: relative; }
+.date-list > li[data-date-drop-row]::before, .date-end-target::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; border-top: 3px solid var(--ring); opacity: 0; transform: scaleX(.96); pointer-events: none; }
+.date-list > li[data-drop-target]::before, .date-end-target[data-drop-target]::before { opacity: 1; transform: scaleX(1); }
+.date-end-target { display: grid; place-items: center; min-height: 28px; border: 1px dashed transparent; border-radius: 6px; }
+.date-end-target span { opacity: 0; color: var(--muted-foreground); font-size: .75rem; }
+.date-structure:has([data-dragging]) .date-end-target { border-color: var(--border); }
+.date-structure:has([data-dragging]) .date-end-target span { opacity: 1; }
+.date-end-target[data-drop-target] { background: var(--secondary); }
+.date-add-menu { position: relative; }
+.date-add-menu-popup { position: absolute; z-index: 2; inset-inline-end: 0; min-width: 7rem; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+.date-add-menu-popup button { width: 100%; text-align: start; }
 .date-field-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; text-align: start; font-weight: 650; min-height: 44px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
 .date-field-name .hint { font-weight: 400; font-size: .8rem; }
 .date-field-name[aria-disabled="true"], .date-group-name[aria-disabled="true"] { cursor: default; }
@@ -181,6 +188,17 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .date-preview > section { border-top: 1px solid var(--border); padding-top: 12px; }
 .date-preview section section { border-inline-start: 1px solid var(--border); padding-inline-start: 12px; }
 .date-preview h3, .date-preview h4 { font-size: .95rem; font-weight: 650; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .date-list > li[data-date-drop-row]::before, .date-end-target::before, .date-end-target span { transition: opacity 140ms ease-out, transform 140ms ease-out; }
+  .date-end-target { transition: border-color 140ms ease-out, background-color 140ms ease-out; }
+  .date-pending-widget { animation: date-pending-arrival 175ms ease-out; }
+}
+
+@keyframes date-pending-arrival {
+  from { opacity: .35; transform: translateY(-6px); background: var(--secondary); }
+  to { opacity: 1; transform: translateY(0); background: transparent; }
+}
 
 @media (max-width: 760px) {
   .date-settings-layout { grid-template-columns: minmax(0, 1fr); }
