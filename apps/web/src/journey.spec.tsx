@@ -2,7 +2,7 @@ import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/rea
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { MeetupDetail } from "../../../libs/contracts/src/meetup";
+import type { MeetupChangeNotice, MeetupDetail, MeetupListSummary } from "../../../libs/contracts/src/meetup";
 import { router } from "./router";
 
 const { signup, verification } = vi.hoisted(() => ({
@@ -83,6 +83,19 @@ const second = {
   slug: "morning-grove",
   name: "Morning Grove",
   membership: { displayName: "North in the grove", role: "owner" },
+};
+
+const rescheduled: MeetupChangeNotice = {
+  meetupId: "32fefb6c-9f10-4216-ad72-e182c2e36d02", title: "Recipe exchange", version: 2, needsReply: true,
+  change: {
+    kind: "updated", fields: ["start", "duration", "location"], previousDurationMinutes: 60,
+    previousTime: { startAt: "2030-06-15T17:00:00.000Z", planningZone: "America/Los_Angeles" },
+  },
+  currentTime: { startAt: "2030-06-16T17:00:00.000Z", planningZone: "America/Los_Angeles" }, currentDurationMinutes: 90,
+};
+const cancelled: MeetupChangeNotice = {
+  meetupId: "80e00c4e-ecd4-4cca-9348-debd9889221a", title: "Seed swap", version: 3, needsReply: false,
+  change: { kind: "cancelled" }, currentTime: null,
 };
 
 type Handler = (path: string, options?: RequestInit) => Response | Promise<Response>;
@@ -234,7 +247,7 @@ it("redirects a saved Welcome link to Home and keeps orientation visible while p
   expect(container.textContent).toContain("Loading meetups");
   expect(container.querySelector(".intro .eyebrow")?.textContent).toBe(first.name);
   expect(container.querySelector('.community-home-actions a[href="/c/sunday-table/meetups"]')?.textContent).toBe("View all meetups");
-  await interact(() => priorities.resolve(Response.json({ nextConfirmed: null, needsReply: [] })));
+  await interact(() => priorities.resolve(Response.json({ nextConfirmed: null, needsReply: [], changeNotices: [] })));
   expect(container.querySelector('a[href="/c/sunday-table/meetups/new"]')?.textContent).toBe("Propose a meetup");
 });
 
@@ -252,7 +265,7 @@ it("aborts pending priorities when switching communities and retries in the acti
     }
     return ++groveAttempts === 1
       ? new Response(null, { status: 403 })
-      : Response.json({ nextConfirmed: next, needsReply: [] });
+      : Response.json({ nextConfirmed: next, needsReply: [], changeNotices: [] });
   });
   const app = await visit("/c/sunday-table/home");
   expect(firstRequest?.cache).toBe("no-store");
@@ -262,9 +275,9 @@ it("aborts pending priorities when switching communities and retries in the acti
   expect(container.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load meetup priorities");
   await interact(() => button("Try again")?.click());
   expect(container.querySelector('a[href="/c/morning-grove/meetups/' + next.id + '"]')).not.toBeNull();
-  await interact(() => delayed.resolve(Response.json({ nextConfirmed: { ...next, title: "Private table meetup" }, needsReply: [] })));
+  await interact(() => delayed.resolve(Response.json({ nextConfirmed: { ...next, title: "Private table meetup" }, needsReply: [], changeNotices: [{ ...rescheduled, title: "Private table change" }] })));
   expect(container.textContent).toContain(next.title);
-  expect(container.textContent).not.toMatch(/Private table meetup|North at the table/);
+  expect(container.textContent).not.toMatch(/Private table meetup|Private table change|North at the table/);
 });
 
 it("hides the previous Home when the tab becomes hidden and verifies the foreground viewer", async () => {
@@ -284,7 +297,7 @@ it("hides the previous Home when the tab becomes hidden and verifies the foregro
     if (url === "/api/communities/" + first.slug) {
       return Response.json(accountChanged ? { ...first, membership: { displayName: "South at the table", role: "member" } } : first);
     }
-    return Response.json({ nextConfirmed: accountChanged ? null : next, needsReply: [] });
+    return Response.json({ nextConfirmed: accountChanged ? null : next, needsReply: [], changeNotices: [] });
   }));
   await visit("/c/sunday-table/home");
   expect(container.textContent).toContain(next.title);
@@ -325,7 +338,7 @@ it("rechecks community access when a Home priorities request is denied", async (
 });
 
 const unreadSection = 'section[aria-labelledby="community-home-unread"]';
-const emptyPriorities = { nextConfirmed: null, needsReply: [] };
+const emptyPriorities = { nextConfirmed: null, needsReply: [], changeNotices: [] };
 const unreadPath = (community: { id: string }) => "/api/communities/" + community.id + "/chat/unread";
 const homeApi = (path: string) => {
   if (path === "/api/communities/" + first.slug) return Response.json(first);
@@ -376,7 +389,7 @@ it("retries a failed unread summary beside working Meetup content", async () => 
   let summaryReads = 0;
   const fetcher = mockApi((path) => {
     if (path === "/api/communities/" + first.slug) return Response.json(first);
-    return Response.json({ nextConfirmed: next, needsReply: [] });
+    return Response.json({ nextConfirmed: next, needsReply: [], changeNotices: [] });
   }, () => {
     summaryReads++;
     return summaryReads === 1 ? new Response(null, { status: 500 }) : retry.promise;
@@ -429,6 +442,203 @@ it("rechecks community access when the unread summary is denied", async () => {
   await visit("/c/sunday-table/home");
   expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");
   expect(container.querySelector('nav[aria-label="Community"]')).toBeNull();
+});
+
+const updatesSection = 'section[aria-labelledby="community-home-updates"]';
+const prioritiesPath = "/api/communities/" + first.id + "/meetups/priorities";
+const dismissPath = (notice: MeetupChangeNotice) => "/api/communities/" + first.id + "/meetups/" + notice.meetupId + "/change-notice/dismiss";
+const priorities = (changeNotices: MeetupChangeNotice[]) => ({ nextConfirmed: null, needsReply: [], changeNotices });
+const updateButton = (notice: MeetupChangeNotice) =>
+  element('button[aria-label="Dismiss change for ' + notice.title + '"]', HTMLButtonElement);
+
+it("shows updates to the member's meetups on Home", async () => {
+  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json(priorities([rescheduled, cancelled])));
+  await visit("/c/sunday-table/home");
+  const section = element(updatesSection, HTMLElement);
+  expect(section.querySelector("h2")?.textContent).toBe("Updates to Your Meetups");
+  const [updated, removed] = Array.from(section.querySelectorAll("article"));
+  const href = "/c/sunday-table/meetups/" + rescheduled.meetupId;
+  expect(updated?.getAttribute("data-tone")).toBe("info");
+  expect(updated?.textContent).toContain("Schedule updated");
+  expect(updated?.querySelector("h3 a")?.getAttribute("href")).toBe(href);
+  const rows = Array.from(updated?.querySelectorAll("dl > div") ?? []);
+  expect(rows.map((row) => row.querySelector("dt")?.textContent)).toEqual(["Previously", "Now"]);
+  expect(rows.map((row) => row.querySelector("time")?.getAttribute("dateTime"))).toEqual(["2030-06-15T17:00:00.000Z", "2030-06-16T17:00:00.000Z"]);
+  expect(rows[0]?.textContent).toContain("60 minutes");
+  expect(rows[1]?.textContent).toContain("90 minutes");
+  expect(updated?.textContent).toContain("Changed location.");
+  expect(Array.from(updated?.querySelectorAll("a") ?? []).find((link) => link.textContent?.startsWith("RSVP again"))?.getAttribute("href")).toBe(href);
+  expect(removed?.getAttribute("data-tone")).toBe("danger");
+  expect(removed?.textContent).toContain("Cancelled");
+  expect(removed?.querySelector("h3 a")?.getAttribute("href")).toBe("/c/sunday-table/meetups/" + cancelled.meetupId);
+  expect(removed?.querySelector("dl")).toBeNull();
+  expect(removed?.textContent).not.toContain("RSVP again");
+  const next = element("#community-home-next", HTMLElement).closest("section");
+  const replies = element("#community-home-replies", HTMLElement);
+  expect((next?.compareDocumentPosition(section) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(section.compareDocumentPosition(replies) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("shows no updates section without updates, while loading, or after a failed load", async () => {
+  const pending = Promise.withResolvers<Response>();
+  let mode: "empty" | "pending" | "error" = "pending";
+  mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (mode === "pending") return pending.promise;
+    return mode === "error" ? new Response(null, { status: 500 }) : Response.json(priorities([]));
+  });
+  await visit("/c/sunday-table/home");
+  expect(container.querySelector(updatesSection)).toBeNull();
+  await interact(() => pending.resolve(Response.json(priorities([]))));
+  expect(container.querySelector(updatesSection)).toBeNull();
+  mode = "error";
+  await interact(() => root.render(null));
+  await visit("/c/sunday-table/home");
+  expect(container.querySelector(updatesSection)).toBeNull();
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load meetup priorities");
+});
+
+it("dismisses an update on Home through the shared request and re-reads the summary", async () => {
+  const dismissal = Promise.withResolvers<Response>();
+  const reread = Promise.withResolvers<Response>();
+  const newer: MeetupChangeNotice = { ...rescheduled, version: 4 };
+  const next = { id: "ab7d7d28-85cb-4c3d-b4ef-f0f41a5c8d79", title: "Grove coffee", startAt: "2030-01-01T10:00:00Z" };
+  let reads = 0;
+  let dismissals: RequestInit | undefined;
+  const fetcher = mockApi((path, options) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (path === dismissPath(rescheduled)) {
+      dismissals = options;
+      return dismissal.promise;
+    }
+    if (path === prioritiesPath) return ++reads === 1 ? Response.json({ ...priorities([rescheduled, cancelled]), nextConfirmed: next }) : reread.promise;
+    return new Response(null, { status: 404 });
+  });
+  await visit("/c/sunday-table/home");
+  const dismiss = updateButton(rescheduled);
+  dismiss.focus();
+  await interact(() => dismiss.click());
+  expect(dismissals?.method).toBe("PUT");
+  expect(dismissals?.body).toBe(JSON.stringify({ version: 2 }));
+  expect(dismiss.disabled).toBe(true);
+  expect(dismiss.getAttribute("aria-busy")).toBe("true");
+  await interact(() => dismissal.resolve(new Response(null, { status: 204 })));
+  const section = element(updatesSection, HTMLElement);
+  expect(section.querySelectorAll("article")).toHaveLength(1);
+  expect(section.textContent).not.toContain("Recipe exchange");
+  expect(container.textContent).toContain("Meetup change dismissed.");
+  expect(document.activeElement).toBe(section.querySelector("h2"));
+  expect(fetcher.mock.calls.filter(([path]) => path === prioritiesPath)).toHaveLength(2);
+  expect(container.textContent).toContain(next.title);
+  expect(container.textContent).not.toContain("Loading meetups");
+  await interact(() => reread.resolve(Response.json({ ...priorities([cancelled, newer]), nextConfirmed: next })));
+  expect(element(updatesSection, HTMLElement).querySelectorAll("article")).toHaveLength(2);
+  expect(container.textContent).toContain("Recipe exchange");
+});
+
+it("returns focus to Next Meetup when the last update is dismissed", async () => {
+  let reads = 0;
+  mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (path === dismissPath(cancelled)) return new Response(null, { status: 204 });
+    return Response.json(priorities(++reads === 1 ? [cancelled] : []));
+  });
+  await visit("/c/sunday-table/home");
+  updateButton(cancelled).focus();
+  await interact(() => updateButton(cancelled).click());
+  expect(container.querySelector(updatesSection)).toBeNull();
+  expect(document.activeElement).toBe(element("#community-home-next", HTMLElement));
+});
+
+it("keeps the update and offers a retry when dismissal fails", async () => {
+  let dismissals = 0;
+  const fetcher = mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (path === dismissPath(cancelled)) return ++dismissals === 1 ? new Response(null, { status: 500 }) : new Response(null, { status: 204 });
+    return Response.json(priorities([cancelled]));
+  });
+  await visit("/c/sunday-table/home");
+  await interact(() => updateButton(cancelled).click());
+  const section = element(updatesSection, HTMLElement);
+  expect(section.querySelector('[role="alert"]')?.textContent).toBe("We couldn’t dismiss this meetup change. Try again.");
+  expect(section.querySelectorAll("article")).toHaveLength(1);
+  expect(fetcher.mock.calls.filter(([path]) => path === prioritiesPath)).toHaveLength(1);
+  await interact(() => updateButton(cancelled).click());
+  expect(dismissals).toBe(2);
+});
+
+it("shows three updates and links to the rest in Meetups", async () => {
+  const many = ["1", "2", "3", "4", "5"].map((digit): MeetupChangeNotice => ({
+    ...cancelled, meetupId: "00000000-0000-4000-8000-00000000000" + digit, title: "Meetup " + digit,
+  }));
+  let notices = many;
+  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json(priorities(notices)));
+  await visit("/c/sunday-table/home");
+  expect(element(updatesSection, HTMLElement).querySelectorAll("article")).toHaveLength(3);
+  const more = Array.from(container.querySelectorAll(updatesSection + " a")).find((link) => link.textContent === "View all 5 updates in Meetups");
+  expect(more?.getAttribute("href")).toBe("/c/sunday-table/meetups");
+  notices = many.slice(0, 3);
+  await interact(() => root.render(null));
+  await visit("/c/sunday-table/home");
+  expect(container.textContent).not.toContain("updates in Meetups");
+});
+
+it("rechecks community access when a dismissal is denied", async () => {
+  let allowed = true;
+  mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return allowed ? Response.json(first) : new Response(null, { status: 404 });
+    if (path === dismissPath(cancelled)) {
+      allowed = false;
+      return new Response(null, { status: 404 });
+    }
+    return Response.json(priorities([cancelled]));
+  });
+  await visit("/c/sunday-table/home");
+  await interact(() => updateButton(cancelled).click());
+  expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");
+});
+
+it("renders the same notice on Home and on Upcoming", async () => {
+  mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (path === prioritiesPath) return Response.json(priorities([rescheduled]));
+    if (path.startsWith("/api/communities/" + first.id + "/meetups")) {
+      return Response.json({ items: [], nextCursor: null, nextConfirmed: null, needsReply: [], changeNotices: [rescheduled] });
+    }
+    return new Response(null, { status: 404 });
+  });
+  await visit("/c/sunday-table/home");
+  const home = element(updatesSection + " article", HTMLElement);
+  const homeText = home.textContent;
+  const homeTone = home.getAttribute("data-tone");
+  await interact(() => root.render(null));
+  await visit("/c/sunday-table/meetups");
+  const list = element('section[aria-labelledby="meetup-changes-heading"] article', HTMLElement);
+  expect(list.textContent).toBe(homeText);
+  expect(list.getAttribute("data-tone")).toBe(homeTone);
+});
+
+it("keeps Home content, focus, and a retry when a background re-read fails after a dismissal", async () => {
+  let reads = 0;
+  mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (path === dismissPath(rescheduled)) return new Response(null, { status: 204 });
+    if (path !== prioritiesPath) return new Response(null, { status: 404 });
+    reads++;
+    if (reads === 2) return new Response(null, { status: 500 });
+    return Response.json(priorities([rescheduled, cancelled]));
+  });
+  await visit("/c/sunday-table/home");
+  updateButton(rescheduled).focus();
+  await interact(() => updateButton(rescheduled).click());
+  const section = element(updatesSection, HTMLElement);
+  expect(section.querySelectorAll("article")).toHaveLength(1);
+  expect(document.activeElement).toBe(section.querySelector("h2"));
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("couldn’t refresh your meetups");
+  expect(container.textContent).not.toContain("couldn’t load meetup priorities");
+  await interact(() => button("Try again")?.click());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(reads).toBe(3);
 });
 
 it.each([
@@ -975,4 +1185,73 @@ it("keeps newer meetup data when older revalidation finishes later", async () =>
   expect(container.querySelector("h1")?.textContent).toBe("New details");
   await interact(() => old.resolve(Response.json({ ...meetupFixture, title: "Old refresh", version: 2 })));
   expect(container.querySelector("h1")?.textContent).toBe("New details");
+});
+
+const listItem = (id: string, title: string, over: Partial<MeetupListSummary> = {}): MeetupListSummary => ({
+  id, title, status: "proposed", mode: "hybrid", startAt: "2030-06-15T17:00:00.000Z", planningZone: "America/Los_Angeles",
+  durationMinutes: 60, organizerDisplayName: "North at the table", ownAnswer: null, ...over,
+});
+const emptyPage = { items: [], nextCursor: null, nextConfirmed: null, needsReply: [], changeNotices: [] };
+
+it("marks meetup status with text and a tone", async () => {
+  const items = [
+    listItem("00000000-0000-4000-8000-000000000001", "Confirmed supper", { status: "confirmed", ownAnswer: "yes" }),
+    listItem("00000000-0000-4000-8000-000000000002", "Proposed walk"),
+    listItem("00000000-0000-4000-8000-000000000003", "Cancelled picnic", { status: "cancelled" }),
+  ];
+  mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ ...emptyPage, items }));
+  await visit("/c/sunday-table/meetups");
+  expect(container.querySelector("h1")?.textContent).toBe("Meetups");
+  expect(container.querySelector(".intro .eyebrow")?.textContent).toBe(first.name);
+  const tones = Array.from(container.querySelectorAll("article")).map((card) => {
+    const status = card.querySelector(".chip");
+    return [card.querySelector("h3 a")?.textContent, status?.textContent, status?.getAttribute("data-tone")];
+  });
+  expect(tones).toEqual([["Confirmed supper", "Confirmed", "success"], ["Proposed walk", "Proposed", null], ["Cancelled picnic", "Cancelled", "danger"]]);
+  const heading = container.querySelector("article h3");
+  const chip = container.querySelector("article .chip");
+  expect((heading?.compareDocumentPosition(chip ?? container) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(container.querySelector('article .chip[data-tone="accent"]')?.textContent).toBe("Your reply: Yes");
+  expect(container.querySelectorAll("main .button--primary")).toHaveLength(1);
+});
+
+it("shows the planning time on a card only when it differs from the viewer's zone", async () => {
+  const viewerZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const elsewhere = viewerZone === "Pacific/Auckland" ? "Europe/Paris" : "Pacific/Auckland";
+  const items = [
+    listItem("00000000-0000-4000-8000-000000000004", "Home zone", { planningZone: viewerZone }),
+    listItem("00000000-0000-4000-8000-000000000005", "Other zone", { planningZone: elsewhere }),
+  ];
+  mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ ...emptyPage, items }));
+  await visit("/c/sunday-table/meetups");
+  const [same, other] = Array.from(container.querySelectorAll("article"));
+  expect(same?.textContent).not.toContain("Planning time in");
+  expect(other?.textContent).toContain("Planning time in " + elsewhere);
+});
+
+it("asks before cancelling with a danger action", async () => {
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    return url === meetupApi ? Response.json(meetupFixture) : new Response(null, { status: 404 });
+  });
+  await visit(meetupUrl);
+  expect(container.querySelector(".notice")).toBeNull();
+  expect(container.querySelector('a[href$="/edit"]')?.textContent).toBe("Edit meetup");
+  expect(button("Cancel meetup")?.classList.contains("button--danger")).toBe(true);
+  await interact(() => button("Cancel meetup")?.click());
+  const confirmation = element('.notice[data-tone="danger"]', HTMLElement);
+  expect(confirmation.textContent).toContain("Cancel this meetup?");
+  expect(Array.from(confirmation.querySelectorAll("button"), (item) => item.textContent)).toEqual(["Yes, cancel meetup", "Keep meetup"]);
+  await interact(() => button("Keep meetup")?.click());
+  expect(container.querySelector(".notice")).toBeNull();
+});
+
+it("groups schedule and place fields", async () => {
+  mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : new Response(null, { status: 404 }));
+  await visit("/c/sunday-table/meetups/new");
+  expect(Array.from(container.querySelectorAll("form h2"), (heading) => heading.textContent)).toEqual(["When", "Where"]);
+  const row = (name: string) => element("[name=" + name + "]", HTMLElement).closest(".meetup-fields");
+  expect(row("localStart")).not.toBeNull();
+  expect(row("durationMinutes")).toBe(row("localStart"));
+  expect(row("planningZone")).toBeNull();
 });

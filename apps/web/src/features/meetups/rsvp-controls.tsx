@@ -67,7 +67,7 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
     <form className="form-stack meetup-section" onSubmit={submit} aria-busy={action.pending} noValidate>
       <fieldset className="theme-field" disabled={disabled}>
         <legend>Can you make it?</legend>
-        <div className="theme-list">
+        <div className="theme-list meetup-rsvp-options">
           {meetupAnswerSchema.options.map((answer) => (
             <label key={answer}>
               <input type="radio" name="answer" value={answer} checked={current.answer === answer} onChange={() => setAnswer(answer)} />

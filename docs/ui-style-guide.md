@@ -95,6 +95,7 @@ page titles, and mark initials only. Use weights 400, 600, and 700.
 | Panel | A group read together | `card`, hairline edge, `--elevation-1`, 16px radius |
 | Featured panel | The one thing to notice, or a preview | `secondary`, accent top edge, no shadow |
 | Inset | A sub-group inside a panel | `muted` or `secondary`, 10px radius, no edge |
+| Notice | A change or a decision the member should not miss | Tone surface (`secondary` or `destructive-surface`), hairline tone edge, 10px radius, no shadow |
 | Floating | Menus and dialogs | `popover`, hairline edge, `--elevation-3` |
 | Toast | A brief save confirmation | Inverted `foreground` fill, no edge, `--elevation-3` |
 
@@ -145,7 +146,14 @@ need the same thing.
   Neutral by default; use the accent, success, or danger tone only when the
   status needs it. Show unread items with an accent dot or count beside the
   title, plus text that says what is unread. Use `UnreadCount` for the
-  count and show 99+ above 99.
+  count and show 99+ above 99. Use `Chip` with `success` for a confirmed
+  state, `danger` for a cancelled one, and `accent` for the member's own
+  choice.
+- **Notices.** Use `Notice` for an inline message about a change or a
+  decision: `info` for an update, `danger` for a cancellation or the
+  confirmation of a destructive action. Lead with a short status label, then
+  the item title as the link to its source. In an info notice use links and
+  `quiet` buttons. Do not nest notices.
 - **View switches and tabs.** Use underlined tabs for destinations and a
   segmented switch for views of the same list. The current view is not
   primary-filled.

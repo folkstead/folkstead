@@ -157,13 +157,11 @@ export function MeetupForm({ community, latest, refresh, refreshing = false, ref
       {latest
         ? <Link className="back-link" to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: latest.id }}>Back to meetup</Link>
         : <Link className="back-link" to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }}>Back to meetups</Link>}
-      <div className="row spread meetup-header">
-        <PageHeader title={editing ? "Edit meetup" : "Propose a meetup"}>
-          Meetup details are visible to members of {community.name}.
-        </PageHeader>
-        {refresh && <Button variant="secondary" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>}
-      </div>
-      {refreshError && <p role="alert" className="error">{refreshError}</p>}
+      <PageHeader eyebrow={community.name} title={editing ? "Edit Meetup" : "Propose a Meetup"}
+        actions={refresh && <Button variant="quiet" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>}>
+        Meetup details are visible to members of {community.name}.
+      </PageHeader>
+      {refreshError && <p role="alert" className="error meetup-page-error">{refreshError}</p>}
       {!canEdit && <p role="status" className="hint">This meetup can no longer be edited. Your draft is still here.</p>}
       {latest && (stale || action.conflict) && <section className="panel stack-tight meetup-review" aria-label="Latest meetup details">
         <h2>Review the latest meetup</h2>
@@ -186,24 +184,28 @@ export function MeetupForm({ community, latest, refresh, refreshing = false, ref
         <Field as="textarea" label="Description" error={fieldError("description")} controlProps={{ name: "description",
           value: draft.description, maxLength: 3_000, disabled, onChange: (event) => change("description", event.target.value) }} />
         {canReschedule && <>
-          <div className="meetup-fields">
-            <Field label="Date and time" error={fieldError("localStart")} controlProps={{ name: "localStart",
-              type: "datetime-local", value: draft.localStart, required: true, disabled, onChange: (event) => change("localStart", event.target.value) }} />
+          <section className="form-stack meetup-form-group" aria-labelledby="meetup-when-heading">
+            <h2 id="meetup-when-heading">When</h2>
+            <div className="meetup-fields">
+              <Field label="Date and time" error={fieldError("localStart")} controlProps={{ name: "localStart",
+                type: "datetime-local", value: draft.localStart, required: true, disabled, onChange: (event) => change("localStart", event.target.value) }} />
+              <Field label="Duration (minutes)" error={fieldError("durationMinutes")} controlProps={{ name: "durationMinutes", type: "number",
+                min: 1, max: 1440, value: draft.durationMinutes, required: true, disabled, onChange: (event) => change("durationMinutes", event.target.value) }} />
+            </div>
             <Field label="Planning zone" hint="Use a city-based zone such as America/Los_Angeles." error={fieldError("planningZone")}
               controlProps={{ name: "planningZone", value: draft.planningZone, maxLength: 100,
                 required: true, disabled, onChange: (event) => change("planningZone", event.target.value) }} />
-          </div>
-          {timeOptions.length > 1 && <Field as="select" label="Which time did you mean?"
-            hint="The clocks change on this date, so this local time occurs twice." error={fieldError("utcOffsetMinutes")}
-            controlProps={{ name: "utcOffsetMinutes", value: draft.utcOffsetMinutes ?? "", required: true, disabled,
-              onChange: (event) => change("utcOffsetMinutes", event.target.value === "" ? null : Number(event.target.value)),
-              children: <><option value="">Choose a time</option>{timeOptions.map((option, index) => (
-                <option value={option.utcOffsetMinutes} key={option.startAt}>{index === 0 ? "Earlier" : "Later"} ({offsetLabel(option.utcOffsetMinutes)})</option>
-              ))}</>,
-            }} />}
-          <div className="meetup-fields">
-            <Field label="Duration (minutes)" error={fieldError("durationMinutes")} controlProps={{ name: "durationMinutes", type: "number",
-              min: 1, max: 1440, value: draft.durationMinutes, required: true, disabled, onChange: (event) => change("durationMinutes", event.target.value) }} />
+            {timeOptions.length > 1 && <Field as="select" label="Which time did you mean?"
+              hint="The clocks change on this date, so this local time occurs twice." error={fieldError("utcOffsetMinutes")}
+              controlProps={{ name: "utcOffsetMinutes", value: draft.utcOffsetMinutes ?? "", required: true, disabled,
+                onChange: (event) => change("utcOffsetMinutes", event.target.value === "" ? null : Number(event.target.value)),
+                children: <><option value="">Choose a time</option>{timeOptions.map((option, index) => (
+                  <option value={option.utcOffsetMinutes} key={option.startAt}>{index === 0 ? "Earlier" : "Later"} ({offsetLabel(option.utcOffsetMinutes)})</option>
+                ))}</>,
+              }} />}
+          </section>
+          <section className="form-stack meetup-form-group" aria-labelledby="meetup-where-heading">
+            <h2 id="meetup-where-heading">Where</h2>
             <Field as="select" label="Participation mode" error={fieldError("mode")} controlProps={{
               name: "mode", value: draft.mode, disabled,
               onChange: (event) => {
@@ -212,13 +214,13 @@ export function MeetupForm({ community, latest, refresh, refreshing = false, ref
               },
               children: meetupModeSchema.options.map((mode) => <option key={mode} value={mode}>{modeLabels[mode]}</option>),
             }} />
-          </div>
-          {draft.mode !== "online" && <Field label="Location" error={fieldError("location")} controlProps={{ name: "location", value: draft.location,
-            maxLength: 300, required: true, disabled, onChange: (event) => change("location", event.target.value) }} />}
-          {draft.mode !== "in-person" && <Field label="Meeting URL" error={fieldError("meetingUrl")} controlProps={{ name: "meetingUrl", type: "url",
-            value: draft.meetingUrl, maxLength: 2048, required: true, disabled, onChange: (event) => change("meetingUrl", event.target.value) }} />}
+            {draft.mode !== "online" && <Field label="Location" error={fieldError("location")} controlProps={{ name: "location", value: draft.location,
+              maxLength: 300, required: true, disabled, onChange: (event) => change("location", event.target.value) }} />}
+            {draft.mode !== "in-person" && <Field label="Meeting URL" error={fieldError("meetingUrl")} controlProps={{ name: "meetingUrl", type: "url",
+              value: draft.meetingUrl, maxLength: 2048, required: true, disabled, onChange: (event) => change("meetingUrl", event.target.value) }} />}
+          </section>
         </>}
-        {editing && canReschedule && <p className="hint" role="status">
+        {editing && canReschedule && <p className={scheduleEdit ? "notice" : "hint"} role="status">
           {scheduleEdit ? "Saving these schedule or joining changes will return the meetup to Proposed. Members will need to RSVP again."
             : "Changes to the schedule or joining details require fresh replies. Title and description corrections preserve replies."}
         </p>}

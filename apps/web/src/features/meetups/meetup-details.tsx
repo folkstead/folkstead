@@ -3,7 +3,7 @@ import { useContext, useEffect, useId, useState } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedMeetupSchema } from "../../../../../libs/contracts/src/meetup";
 import type { MeetupDetail } from "../../../../../libs/contracts/src/meetup";
-import { Button, PageHeader } from "../../../../../libs/ui/src/controls";
+import { Button, Notice, PageHeader } from "../../../../../libs/ui/src/controls";
 import { NoticeContext } from "../../state";
 import { stageChatMeetup } from "../chat/draft-store";
 import { formatMeetupCalendar } from "./meetup-calendar";
@@ -76,56 +76,56 @@ export function MeetupDetails({ community, initial }: { community: Community; in
   return (
     <>
       <Link className="back-link" to="/c/$slug/meetups" params={{ slug: community.slug }} search={{ view: "upcoming" }}>Back to meetups</Link>
-      <div className="row spread meetup-header">
-        <PageHeader title={meetup.title} />
-        <Button variant="secondary" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>
-      </div>
-      {refreshError && <p className="error" role="alert">{refreshError}</p>}
+      <PageHeader eyebrow={community.name} title={meetup.title}
+        actions={<Button variant="quiet" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>} />
+      {refreshError && <p className="error meetup-page-error" role="alert">{refreshError}</p>}
       <div className="layout">
         <section className="panel stack meetup-info" aria-label="Meetup details">
           <MeetupStatus meetup={meetup} />
           {meetup.description && <p className="reading-text">{meetup.description}</p>}
           <MeetupTime meetup={meetup} />
-          <div>
-            <Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {
-              stageChatMeetup(community.id, sharedMeetupSchema.parse(meetup));
-              void router.navigate({ to: "/c/$slug/chat", params: { slug: community.slug } });
-            }}>Share in Community Chat</Button>
-          </div>
-          {showCalendar && <div className="stack-tight">
-            <div><Button type="button" variant="secondary" aria-describedby={calendarHint} disabled={calendarBlocked}
-              onClick={downloadCalendar}>Download calendar file</Button></div>
-            <p className="hint" id={calendarHint}>This is a copy. If the meetup changes, update or remove it in your calendar.</p>
-          </div>}
-          <p>{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
-          {meetup.location && <div className="stack-tight"><h2>Location</h2><p className="reading-text">{meetup.location}</p></div>}
-          {meetup.meetingUrl && <div className="stack-tight">
-            <h2>Meeting URL</h2>
-            <p className="reading-text">{meetup.meetingUrl}</p>
-            {joinUrl && <div>
-              {refreshing || refreshError ? <Button disabled>Join online</Button>
-                : <Button asChild><a href={joinUrl} target="_blank" rel="noreferrer">Join online</a></Button>}
+          <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
+          {(meetup.location || meetup.meetingUrl) && <dl className="meetup-facts">
+            {meetup.location && <div><dt>Location</dt><dd className="reading-text">{meetup.location}</dd></div>}
+            {meetup.meetingUrl && <div>
+              <dt>Meeting URL</dt>
+              <dd className="reading-text">{meetup.meetingUrl}</dd>
+              {joinUrl && <dd>
+                {refreshing || refreshError ? <Button disabled>Join online</Button>
+                  : <Button asChild><a href={joinUrl} target="_blank" rel="noreferrer">Join online</a></Button>}
+              </dd>}
             </div>}
-          </div>}
+          </dl>}
+          <div className="stack-tight">
+            <div className="row">
+              <Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {
+                stageChatMeetup(community.id, sharedMeetupSchema.parse(meetup));
+                void router.navigate({ to: "/c/$slug/chat", params: { slug: community.slug } });
+              }}>Share in Community Chat</Button>
+              {showCalendar && <Button type="button" variant="secondary" aria-describedby={calendarHint} disabled={calendarBlocked}
+                onClick={downloadCalendar}>Download calendar file</Button>}
+            </div>
+            {showCalendar && <p className="hint" id={calendarHint}>This is a copy. If the meetup changes, update or remove it in your calendar.</p>}
+          </div>
           <p className="hint">Meetup details are visible to members of {community.name}.</p>
           {(meetup.canEdit || meetup.canConfirm || meetup.canCancel || cancelling || action.uncertain || action.conflict) && (
             <div className="stack meetup-section" aria-busy={action.pending}>
               <div className="row">
-                {meetup.canEdit && <Link to="/c/$slug/meetups/$meetupId/edit" params={params}>Edit meetup</Link>}
+                {meetup.canEdit && <Button asChild variant="secondary"><Link to="/c/$slug/meetups/$meetupId/edit" params={params}>Edit meetup</Link></Button>}
                 {meetup.canConfirm && <Button type="button" disabled={writeBlocked || action.conflict || action.uncertain || !!cancelling}
                   onClick={() => change("confirm", meetup.version)}>Confirm meetup</Button>}
-                {meetup.canCancel && <Button type="button" variant="secondary" disabled={writeBlocked || action.conflict || action.uncertain || !!cancelling}
+                {meetup.canCancel && <Button type="button" variant="danger" disabled={writeBlocked || action.conflict || action.uncertain || !!cancelling}
                   onClick={() => setCancelling({ version: meetup.version })}>Cancel meetup</Button>}
               </div>
-              {cancelling && <div className="stack-tight">
-                <p className="hint">Cancel this meetup? Members can still see it, and RSVPs and online joining will close.</p>
+              {cancelling && <Notice tone="danger">
+                <p>Cancel this meetup? Members can still see it, and RSVPs and online joining will close.</p>
                 {cancellationStale && <p className="hint">Review the updated meetup. Choose Cancel meetup again if you still want to cancel.</p>}
                 <div className="row">
-                  <Button type="button" disabled={writeBlocked || !meetup.canCancel || cancellationStale || action.conflict || action.uncertain}
+                  <Button type="button" variant="danger" disabled={writeBlocked || !meetup.canCancel || cancellationStale || action.conflict || action.uncertain}
                     onClick={() => change("cancel", cancelling.version)}>Yes, cancel meetup</Button>
                   <Button type="button" variant="secondary" disabled={action.pending} onClick={() => setCancelling(undefined)}>Keep meetup</Button>
                 </div>
-              </div>}
+              </Notice>}
               {action.status.message && <p role="alert" className="error">{action.status.message}</p>}
               {action.conflict && stale && <div><Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {
                 setCancelling(undefined);
@@ -143,9 +143,9 @@ export function MeetupDetails({ community, initial }: { community: Community; in
         <section className="panel stack meetup-info" aria-label="Attendance and RSVP">
           <div className="stack-tight">
             <h2>Attendance</h2>
-            <dl className="row meetup-counts">
+            <dl className="meetup-counts">
               {meetupAnswerSchema.options.map((answer) => (
-                <div className="chip" key={answer}><dt>{answerLabels[answer]}</dt><dd>{meetup.counts[answer]}</dd></div>
+                <div key={answer}><dt>{answerLabels[answer]}</dt><dd>{meetup.counts[answer]}</dd></div>
               ))}
             </dl>
             {meetup.awaitingReplyCount !== null && <p className="hint">Awaiting replies: {meetup.awaitingReplyCount}</p>}

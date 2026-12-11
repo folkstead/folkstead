@@ -102,10 +102,6 @@ export type SharedMeetup = z.infer<typeof sharedMeetupSchema>;
 
 export const meetupListSummarySchema = meetupSummarySchema.extend({ ownAnswer: meetupAnswerSchema.nullable() });
 const meetupPrioritySchema = z.strictObject({ id: z.uuid(), title: z.string(), startAt: z.iso.datetime() });
-export const meetupPrioritiesSchema = z.strictObject({
-  nextConfirmed: meetupPrioritySchema.nullable(),
-  needsReply: z.array(meetupPrioritySchema).max(3),
-});
 const noticeTimeSchema = z.strictObject({ startAt: z.iso.datetime(), planningZone: planningZoneSchema });
 const meetupChangeFieldSchema = z.enum(["start", "planning-zone", "duration", "participation", "location", "meeting-link"]);
 export const meetupNoticeChangeSchema = z.discriminatedUnion("kind", [
@@ -115,9 +111,14 @@ export const meetupNoticeChangeSchema = z.discriminatedUnion("kind", [
     previousDurationMinutes: durationSchema.optional(),
   }),
 ]);
-const meetupChangeNoticeSchema = z.strictObject({
+export const meetupChangeNoticeSchema = z.strictObject({
   meetupId: z.uuid(), title: z.string(), version: versionSchema, change: meetupNoticeChangeSchema,
   currentTime: noticeTimeSchema.nullable(), currentDurationMinutes: durationSchema.optional(), needsReply: z.boolean(),
+});
+export const meetupPrioritiesSchema = z.strictObject({
+  nextConfirmed: meetupPrioritySchema.nullable(),
+  needsReply: z.array(meetupPrioritySchema).max(3),
+  changeNotices: z.array(meetupChangeNoticeSchema),
 });
 export const meetupPageSchema = z.object({
   items: z.array(meetupListSummarySchema), nextCursor: z.uuid().nullable(),

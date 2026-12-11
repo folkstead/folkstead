@@ -71,7 +71,7 @@ h2 a:hover, h3 a:hover, h2 a:focus-visible, h3 a:focus-visible { text-decoration
 .button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
 
 /* Fields */
-.field { display: grid; gap: 6px; }
+.field { display: grid; gap: 6px; align-content: start; }
 .field > label, .form-stack label { font-size: .875rem; font-weight: 600; }
 .form-stack { display: grid; gap: var(--space-4); }
 .form-stack label { display: grid; gap: 6px; }
@@ -91,6 +91,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .chip { display: inline-block; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--muted); color: var(--foreground); font: 600 .75rem/1.2 var(--font-sans); }
 .avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--secondary); color: var(--primary); font-size: .875rem; font-weight: 600; }
 .mark { display: grid; place-items: center; flex: none; width: 52px; height: 52px; object-fit: cover; border-radius: 14px; margin-bottom: 20px; background: var(--primary); color: var(--primary-foreground); font: 700 26px/1 var(--font-heading); }
+
+.chip[data-tone="accent"] { background: var(--secondary); border-color: color-mix(in srgb, var(--primary) 20%, transparent); color: var(--primary); }
+.chip[data-tone="success"] { background: var(--success-surface); border-color: color-mix(in srgb, var(--success) 25%, transparent); color: var(--success); }
+.chip[data-tone="danger"] { background: var(--destructive-surface); border-color: color-mix(in srgb, var(--destructive) 25%, transparent); color: var(--destructive); }
+
+/* Notice: an inline message about a change or a decision. Info by default. Hold links and quiet buttons in an info notice, not secondary buttons. */
+.notice { --notice-accent: var(--primary); --notice-surface: var(--secondary); display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--notice-accent) 22%, transparent); border-radius: var(--radius-md); background: var(--notice-surface); overflow-wrap: anywhere; }
+.notice[data-tone="danger"] { --notice-accent: var(--destructive); --notice-surface: var(--destructive-surface); }
+.notice-status { color: var(--notice-accent); font-size: .8125rem; font-weight: 600; }
+.notice .button--quiet:not(:disabled):hover { background: color-mix(in srgb, var(--notice-accent) 12%, transparent); }
 
 /* Divided rows: a list of linked items inside a panel. */
 .item-rows > li + li { border-top: 1px solid var(--border); }
