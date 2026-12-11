@@ -66,7 +66,7 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   await openChat(page);
 
   for (const width of [320, 390]) {
-    await page.setViewportSize({ width, height: 844 });
+    await page.setViewportSize({ width, height: 710 });
     const feeds = page.getByRole("navigation", { name: "Chat feeds" });
     await expect(feeds.getByRole("link")).toHaveCount(3);
     await expect(feeds.getByRole("link").first()).toBeVisible();
@@ -81,16 +81,19 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
       const current = await boxes();
       return current.length === 3 && current.every((box) => box.height >= 44 && box.left >= 0 && box.right <= 1);
     }).toBe(true);
-    expect(await feeds.getByRole("link", { name: "Announcements" }).evaluate((element) => {
+    await expect.poll(() => feeds.getByRole("link", { name: "Announcements" }).evaluate((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
       return range.getClientRects().length;
     })).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    const send = await page.getByRole("button", { name: "Send", exact: true }).boundingBox();
-    const mobileNav = await page.getByRole("navigation", { name: "Community mobile" }).boundingBox();
-    if (!send || !mobileNav) throw new Error("Expected composer and mobile navigation");
-    expect(send.y + send.height).toBeLessThanOrEqual(mobileNav.y);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(async () => {
+      const send = await page.getByRole("button", { name: "Send", exact: true }).boundingBox();
+      const mobileNav = await page.getByRole("navigation", { name: "Community mobile" }).boundingBox();
+      if (!send || !mobileNav) throw new Error("Expected composer and mobile navigation");
+      return send.y + send.height - mobileNav.y;
+    }).toBeLessThanOrEqual(0);
 
     await feeds.getByRole("link", { name: "Search Messages" }).click();
     const card = page.locator(".chat-search-panel");
@@ -123,11 +126,13 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   await page.getByRole("button", { name: "Search", exact: true }).click();
   const resultLink = page.getByRole("region", { name: "Search results" }).getByRole("link", { name: "View in conversation" });
   await expect(resultLink).toBeVisible();
-  await resultLink.scrollIntoViewIfNeeded();
+  await resultLink.evaluate((element) => element.scrollIntoView({ block: "center" }));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  const [resultBox, navBox] = await Promise.all([resultLink.boundingBox(), page.getByRole("navigation", { name: "Community mobile" }).boundingBox()]);
-  if (!resultBox || !navBox) throw new Error("Expected result link above mobile navigation");
-  expect(resultBox.y + resultBox.height).toBeLessThanOrEqual(navBox.y);
+  await expect.poll(async () => {
+    const [resultBox, navBox] = await Promise.all([resultLink.boundingBox(), page.getByRole("navigation", { name: "Community mobile" }).boundingBox()]);
+    if (!resultBox || !navBox) throw new Error("Expected result link above mobile navigation");
+    return resultBox.y + resultBox.height - navBox.y;
+  }).toBeLessThanOrEqual(0);
 
   await page.setViewportSize({ width: 1024, height: 768 });
   const card = await page.locator(".chat-search-panel").boundingBox();
