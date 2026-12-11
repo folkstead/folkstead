@@ -2,7 +2,8 @@
 
 **Status**
 
-Slice 1 was tested and merged in PR #12 at `863e6c9`. Slices 2–4 are proposed in the order below.
+Slice 1 was tested and merged in PR #12 at `863e6c9`. Slices 2–4 are
+proposed in the order below. Slice 5 is an independent Appearance follow-up.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -86,3 +87,27 @@ before the current owner steps down. Keep at least one active owner throughout.
 Follow the [account and ownership boundaries](accounts-and-owner-access.md).
 Decide retention and attribution before designing permanent removal or
 community closure.
+
+## Slice 5 · Dark Mode and Community Themes
+
+**Status** Proposed. This slice can be planned independently of Slices 2–4.
+
+Keep Grove, Clay, and Ink as the community palettes. Design a light and dark
+variant for each palette using shared UI tokens. Owners choose the palette in
+**Admin → Appearance** and can preview both variants before saving. The preview
+leaves the rest of the page in the viewer's current mode.
+
+Give each viewer a **System**, **Light**, or **Dark** setting in the account
+menu. Use **System** by default and follow changes to the device setting while
+it is selected. Treat display mode as a browser preference. Persist an explicit
+choice in the current browser, apply it before the first paint, and fall back
+to **System** when browser storage is unavailable. The chosen mode also applies
+to signed-out screens and platform pages. Changing communities applies the destination's palette in the
+same mode. A community owner controls the palette and each viewer controls
+their display mode.
+
+Review the dark palettes before implementation. Verify readable text, links,
+status indicators, and keyboard focus in all six palette and mode combinations.
+Check forms, dialogs, notices, native controls, and logos. Exercise reloads, the
+signed-out flow, system setting changes, and switching between communities. Changing a viewer's mode leaves the saved
+community palette and other viewers' modes intact.
