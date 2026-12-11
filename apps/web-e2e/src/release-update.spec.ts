@@ -60,6 +60,13 @@ test("a newer release waits for unsaved input and other dialogs, then refreshes 
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(844);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
+  // On a desktop it is as wide as the changelog, and still only as tall as its content.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const wide = await update.boundingBox();
+  expect(Math.round(wide?.width ?? 0)).toBe(960);
+  expect(wide?.height ?? Infinity).toBeLessThan(800 * 0.86);
+  await page.setViewportSize({ width: 390, height: 844 });
+
   // Escape dismisses it for 1.11.0 only.
   await page.keyboard.press("Escape");
   await expect(update).toBeHidden();

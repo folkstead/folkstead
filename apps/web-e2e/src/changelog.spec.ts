@@ -35,6 +35,13 @@ test("the header version opens the changelog built from git history", async ({ p
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(812);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 
+  // On a desktop it is wide and tall, 960px by 86% of the viewport.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const wide = await dialog.boundingBox();
+  expect(Math.round(wide?.width ?? 0)).toBe(960);
+  expect(Math.round(wide?.height ?? 0)).toBe(Math.round(800 * 0.86));
+  await page.setViewportSize({ width: 375, height: 812 });
+
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
