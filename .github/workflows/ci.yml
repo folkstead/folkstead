@@ -74,9 +74,6 @@ jobs:
       - name: Install locked dependencies
         if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 install --frozen-lockfile
-      - name: Start Nx Cloud CI run
-        if: steps.hygiene.outputs.plan_only != 'true'
-        run: npx --yes pnpm@12.26.0 exec nx start-ci-run --no-distribution
       - name: Cache Playwright browsers
         if: steps.hygiene.outputs.plan_only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
