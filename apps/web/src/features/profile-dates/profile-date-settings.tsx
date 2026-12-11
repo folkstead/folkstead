@@ -33,6 +33,7 @@ export function ProfileDateSettingsPage(props: { community: Community; initial: 
 
 function SettingsForm({ community, initial }: { community: Community; initial: ProfileDateSettings }) {
   const [draft, setDraft] = useState(initial);
+  const [lastSaved, setLastSaved] = useState(initial);
   const [selection, setSelection] = useState<Selection>();
   const [newField, setNewField] = useState<PendingField>();
   const [invalidName, setInvalidName] = useState(false);
@@ -176,6 +177,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   function resetSettings(settings: ProfileDateSettings) {
     setDraft(settings);
+    setLastSaved(settings);
     setNewField(undefined);
     setSelection(undefined);
     setValidateNames(false);
@@ -221,6 +223,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         const saved = await api(path, profileDateSettingsSchema, { ...jsonPost(parsed.data), method: "PUT" });
         if (!isCurrent()) return;
         setDraft(saved);
+        setLastSaved(saved);
         setValidateNames(false);
         notice("Profile Dates settings saved.");
       } catch (error) {
@@ -236,7 +239,10 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
       }
       try {
         const latest = await api(path, profileDateSettingsSchema);
-        if (isCurrent()) setDraft(latest);
+        if (isCurrent()) {
+          setDraft(latest);
+          setLastSaved(latest);
+        }
       } catch (error) {
         if (!isCurrent()) return;
         if (settingsAccessDenied(error)) setUnavailable(true);
@@ -340,7 +346,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           if (newField) setNewField({ ...newField, field: { ...field, helpText } });
           else if (selectedField) changeField(selectedField.id, { helpText });
         } }} />
-      <Field as="select" label="Sharing options" hint={sharingHint(field.sharing, initial.fields.find(({ id }) => id === selectedField?.id)?.sharing)}
+      <Field as="select" label="Sharing options" hint={sharingHint(field.sharing, lastSaved.fields.find(({ id }) => id === selectedField?.id)?.sharing)}
         controlProps={{
           value: field.sharing,
           onChange: (event) => {

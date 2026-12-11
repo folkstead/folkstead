@@ -263,3 +263,14 @@ it("keeps only people present in both the draft and the latest version", async (
   await click(button("Use latest version with my draft"));
   expect([...container.querySelectorAll(".recipient-pill")].map((pill) => pill.textContent)).toEqual([]);
 });
+
+it("reloads the member list when Refresh is used after the picker has loaded it", async () => {
+  const { membersCalls } = stub();
+  render(saved);
+  await click(button("Choose members"));
+  await flush();
+  expect(membersCalls()).toBe(1);
+  await click(button("Refresh"));
+  await flush();
+  expect(membersCalls()).toBe(2);
+});

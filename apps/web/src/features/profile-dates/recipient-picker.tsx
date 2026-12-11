@@ -114,6 +114,7 @@ export function RecipientPicker({ fieldName, communitySlug, selected, directory,
       }}>Choose members</Button></div>
     {open && <fieldset id={listId} className="member-picker" tabIndex={-1} ref={groupRef} onKeyDown={keyDown}>
       <legend>Choose who can see {fieldName}</legend>
+      <div className="member-picker-body">
       {directory.members.length > searchThreshold && <Field label="Search members" controlProps={{
         type: "search", value: query, onChange: (event) => setQuery(event.target.value),
         onKeyDown: (event) => { if (event.key === "Enter") event.preventDefault(); },
@@ -149,6 +150,7 @@ export function RecipientPicker({ fieldName, communitySlug, selected, directory,
       </div>
       {atLimit && <p className="hint">You can choose up to {profileDateRecipientLimit} members.</p>}
       <div><Button type="button" variant="secondary" onClick={close}>Done</Button></div>
+      </div>
     </fieldset>}
   </div>;
 }

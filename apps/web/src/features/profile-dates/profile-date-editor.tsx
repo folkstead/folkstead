@@ -293,6 +293,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
       <Button type="button" variant="quiet" disabled={action.pending}
         aria-busy={action.pending && !mutation} onClick={() => {
           setMutation(undefined);
+          if (directory.status !== "idle") void loadDirectory();
           void action.run((isCurrent) => refresh(isCurrent));
         }}>Refresh</Button>
     </>}>Your name here is {profile.displayName}. Dates are optional and private until you share them.</PageHeader>
@@ -305,12 +306,20 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
       </div>}
       {!mutation && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
       {fields.size ? <>
-        {profile.fields.some(({ sharing }) => allowsCommunityMembers(sharing)) && <p className="hint">
-          Community Members are people who are signed in and have an active membership in {community.name}.
-        </p>}
-        {profile.fields.some(({ sharing }) => allowsSelectedMembers(sharing)) && <p className="hint">
-          Selected Members are the people you choose. Only you can see your list, and you can change it at any time.
-        </p>}
+        <details className="profile-help">
+          <summary>Who can see what</summary>
+          <dl>
+            <div><dt>Only Me</dt><dd>Only you can see the date.</dd></div>
+            {profile.fields.some(({ sharing }) => allowsCommunityMembers(sharing)) && <div>
+              <dt>Community Members</dt>
+              <dd>Community Members are people who are signed in and have an active membership in {community.name}.</dd>
+            </div>}
+            {profile.fields.some(({ sharing }) => allowsSelectedMembers(sharing)) && <div>
+              <dt>Selected Members</dt>
+              <dd>Selected Members are the people you choose. Only you can see your list, and you can change it at any time.</dd>
+            </div>}
+          </dl>
+        </details>
         <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.map((id) => {
           const field = fields.get(id);
           return field && showField(field);

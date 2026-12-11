@@ -174,3 +174,42 @@ it("offers four sharing policies and warns only when saving removes an audience 
     vi.unstubAllGlobals();
   }
 });
+
+it("compares sharing warnings with the last saved policy, not the policy loaded at page open", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let stored: ProfileDateSettings = initial;
+  vi.stubGlobal("fetch", vi.fn((_path: string, init?: RequestInit) => {
+    if (init?.method === "PUT") {
+      const body = updateProfileDateSettingsSchema.parse(JSON.parse(typeof init.body === "string" ? init.body : "{}"));
+      stored = { revision: stored.revision + 1, fields: body.fields, layout: body.layout };
+    }
+    return Promise.resolve(Response.json(stored));
+  }));
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const choose = (value: string) => {
+    const select = Array.from(container.querySelectorAll("select")).find((candidate) => candidate.labels?.[0]?.textContent === "Sharing options");
+    if (!select) throw new Error("Missing Sharing options");
+    act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    return select.closest("div")?.textContent ?? "";
+  };
+  try {
+    act(() => root.render(<ProfileDateSettingsPage community={community} initial={initial} />));
+    act(() => Array.from(container.querySelectorAll("button")).find((candidate) => candidate.getAttribute("aria-label") === "Edit Birthday")?.click());
+    expect(choose("selected-or-community")).not.toContain("Saving this clears");
+    await act(async () => {
+      Array.from(container.querySelectorAll("button")).find((candidate) => candidate.textContent === "Save changes")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(choose("member-chooses")).toContain("Saving this clears members\u2019 Selected Members choices for this field.");
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
