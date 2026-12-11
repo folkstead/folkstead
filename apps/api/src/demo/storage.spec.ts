@@ -34,8 +34,8 @@ it("owns a separate checkout directory and cookie namespace and releases process
   }
 });
 
-it("rejects demo mode in production and arbitrary directory overrides before creating storage", () => {
-  expect(() => readConfig({ NODE_ENV: "production", FOLKSTEAD_DEMO: "1", FOLKSTEAD_ORIGIN: "https://example.test" })).toThrow("requires development");
+it("rejects a production demo without its own directory and local directory overrides before creating storage", () => {
+  expect(() => readConfig({ NODE_ENV: "production", FOLKSTEAD_DEMO: "1", FOLKSTEAD_ORIGIN: "https://example.test", BETTER_AUTH_SECRET: "0123456789abcdef0123456789abcdef" })).toThrow("explicit FOLKSTEAD_DATA_DIR");
   expect(() => readConfig({ FOLKSTEAD_DEMO: "1", FOLKSTEAD_DATA_DIR: "ordinary-data" })).toThrow("checkout-owned storage");
   expect(() => readConfig({ FOLKSTEAD_DEMO: "1", FOLKSTEAD_ORIGIN: "http://example.test" })).toThrow("loopback");
 });

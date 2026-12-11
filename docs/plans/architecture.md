@@ -39,7 +39,8 @@ subdomains planned for later. Use stable community IDs for data and authorizatio
 the URL resolves the community context but never grants access. Subdomain delivery
 will require a separate routing and session-security design when introduced.
 
-Vite, pnpm, and Better Auth are selected for the first slice; hosting is not selected.
+Vite, pnpm, and Better Auth are selected for the first slice. Hosting is a shared
+GCE VM behind Caddy, described in the [deployment plan](deployment.md).
 The planned layout is
 `apps/web`, `apps/api`, `libs/ui`, and `libs/contracts`; it is not final.
 

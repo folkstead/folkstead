@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up Folkstead hourly at half past the hour
+
+[Timer]
+# Virtue Crew backs up on the hour; stay clear of it on the shared VM.
+OnCalendar=*-*-* *:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

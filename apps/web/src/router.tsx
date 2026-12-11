@@ -39,6 +39,7 @@ import { CommunityHomePage } from "./routes/community-home";
 import { MembersPage } from "./routes/members";
 import { NoticeContext, useNotice } from "./state";
 import { displayModes, isDisplayMode, setDisplayMode, useDisplayMode } from "./display-mode";
+import { hostedBuild, hostedDemo, useHostedDemo } from "./hosted-demo";
 import { useDisclosure } from "./menu";
 
 /** Shows a thin progress line when a navigation is still pending after a short delay. */
@@ -164,9 +165,10 @@ function DisplayModeControl() {
 function DebugMenu() {
   const href = useRouterState({ select: (state) => state.location.href });
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
-  const hasDemo = import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true;
+  const hosted = useHostedDemo();
+  const hasDemo = (import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true) || hosted;
 
-  if (!import.meta.env.DEV) return null;
+  if (!import.meta.env.DEV && !hosted) return null;
   return (
     <div className="debug-menu" ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
       <button
@@ -658,6 +660,24 @@ const invitation = createRoute({
   },
 });
 
+// Production builds keep the demo pages behind the API's hosted demo answer.
+async function requireHostedDemo() {
+  if (!await hostedDemo()) notFound({ throw: true });
+}
+
+function devRoutes() {
+  if (hostedBuild) {
+    return [
+      createRoute({ getParentRoute: () => root, path: "/dev/demo", beforeLoad: requireHostedDemo, component: DevDemoPage }),
+      createRoute({ getParentRoute: () => root, path: "/dev/inbox", beforeLoad: requireHostedDemo, component: DevInboxPage }),
+    ];
+  }
+  return [
+    ...(import.meta.env.VITE_FOLKSTEAD_DEMO === true ? [createRoute({ getParentRoute: () => root, path: "/dev/demo", component: DevDemoPage })] : []),
+    createRoute({ getParentRoute: () => root, path: "/dev/inbox", component: DevInboxPage }),
+  ];
+}
+
 export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
@@ -665,8 +685,7 @@ export const router = createRouter({
       home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, chat, announcements, searchMessages, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings]), legacyProfileDateSettings,
     ])]),
-    ...(import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true ? [createRoute({ getParentRoute: () => root, path: "/dev/demo", component: DevDemoPage })] : []),
-    ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => root, path: "/dev/inbox", component: DevInboxPage })] : []),
+    ...devRoutes(),
   ]),
   defaultErrorComponent: RouteFailure,
   defaultNotFoundComponent: RouteUnavailable,

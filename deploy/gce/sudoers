@@ -1,0 +1,1 @@
+folkstead-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart folkstead.service, /usr/bin/systemctl stop folkstead.service

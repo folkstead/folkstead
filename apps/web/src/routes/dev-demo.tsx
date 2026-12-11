@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
 import { Button, PageHeader } from "../../../../libs/ui/src/controls";
 import { api, apiAction } from "../api";
+import { hostedBuild } from "../hosted-demo";
 import { NoticeContext, useAction } from "../state";
 
 
@@ -35,14 +36,16 @@ export function DevDemoPage() {
   }
   return <section className="panel form-stack" aria-busy={pending}>
     <PageHeader title="Local Demo">Explore two example communities with separate member profiles.</PageHeader>
-    <p>This .folkstead-demo sandbox belongs only to this checkout. It is separate from ordinary local data and other worktrees.</p>
+    <p>{hostedBuild
+      ? "This is a public demo. Anyone can reset it, so don’t enter real personal information."
+      : "This .folkstead-demo sandbox belongs only to this checkout. It is separate from ordinary local data and other worktrees."}</p>
     {status.message && <p className="error" role="alert">{status.message}</p>}
     {!loaded && <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>Retry loading demo</Button>}
     <div className="row">
       <Button disabled={pending || !loaded} onClick={() => void seed(false)}>Seed examples</Button>
       <Button variant="secondary" disabled={pending || !loaded} onClick={() => void seed(true)}>Reset and reseed</Button>
     </div>
-    <p className="hint">Seed keeps your edits. Reset permanently removes all users, communities, sessions, invitations, content, uploads, and inbox messages in this checkout’s demo sandbox, then recreates the examples.</p>
+    <p className="hint">Seed keeps your edits. Reset permanently removes all users, communities, sessions, invitations, content, uploads, and inbox messages in {hostedBuild ? "this demo" : "this checkout’s demo sandbox"}, then recreates the examples.</p>
     <div className="stack">
       <div><h2>Alex</h2><p>Owns The Sunday Table. Joins Trail Companions as A. Rivers.</p>
         <Button disabled={pending || !loaded || !seeded} onClick={() => void enter("alex")}>Enter as Alex</Button></div>

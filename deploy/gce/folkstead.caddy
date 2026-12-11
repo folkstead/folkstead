@@ -1,0 +1,7 @@
+folkstead.app {
+	reverse_proxy 127.0.0.1:3082
+}
+
+www.folkstead.app {
+	redir https://folkstead.app{uri} permanent
+}

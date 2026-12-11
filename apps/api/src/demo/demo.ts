@@ -11,7 +11,7 @@ import type { PlatformAuth } from "../auth/auth.js";
 import type { AppConfig } from "../config.js";
 import type { AppDatabase } from "../db/database.js";
 import * as schema from "../db/schema.js";
-import type { LocalInbox } from "../mail/mail.service.js";
+import type { TestInbox } from "../mail/mail.service.js";
 
 const personas = ["alex", "blair", "casey"] as const;
 const personaSchema = z.enum(personas);
@@ -47,8 +47,9 @@ function personaName(persona: typeof personas[number]) {
   return persona.charAt(0).toUpperCase() + persona.slice(1);
 }
 
-export function mountDemo(server: ReturnType<typeof express>, config: AppConfig, db: AppDatabase, auth: PlatformAuth, inbox: LocalInbox | undefined, begin: ((request: Request) => () => void) | undefined) {
-  if (!config.local || !config.demo) return;
+export function mountDemo(server: ReturnType<typeof express>, config: AppConfig, db: AppDatabase, auth: PlatformAuth, inbox: TestInbox | undefined, begin: ((request: Request) => () => void) | undefined) {
+  // Local demos and the operator-enabled hosted demo (see config.ts) only.
+  if (!config.demo) return;
   const password = randomBytes(48).toString("base64url");
   const passwordHash = hashPassword(password);
   const router = express.Router();
