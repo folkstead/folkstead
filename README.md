@@ -35,7 +35,8 @@ Every community is **independent**. Members sign in with one platform account, b
 | 🗓️ **Meetups** | Propose in-person, online, or hybrid Meetups, collect RSVPs, and confirm the time. Times show in each member's time zone, members can download a calendar file, and changes ask members to reply again. |
 | 💬 **Chat** | Community Chat and Announcements, with replies, reactions, message search, pinned messages, Meetup sharing, and retries for messages that fail to send. |
 | ✉️ **Discussions** | Titled topics with replies for questions, proposals, and decisions that need more than a chat message. |
-| 🧭 **Dashboards** | See upcoming Meetups, replies you owe, and unread messages across all your communities at a glance. |
+| 🏡 **Community Home** | Each community opens on its next Meetup, the proposals waiting on your reply, and its purpose and guidelines. |
+| 🧭 **Communities Dashboard** | See upcoming Meetups, replies you owe, and unread messages across all your communities at a glance. |
 | 🪪 **Independent profiles** | A separate name and profile in each community. Optional Profile Dates, such as birthdays and anniversaries, are private by default and shared only with consent. |
 | 🛠️ **Community Admin** | Owners manage details, appearance, privacy and access, invitations, members, and profile fields. |
 | 🔒 **Isolation by design** | Data, uploads, and background work are scoped to a community. Signing in alone grants no community access. |
@@ -53,10 +54,12 @@ Every community is **independent**. Members sign in with one platform account, b
     <td align="center"><sub><b>Communities Dashboard</b>: what needs you, everywhere</sub></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/assets/readme/chat.png" alt="Community Chat with a conversation about an upcoming Meetup"></td>
+    <td width="50%"><img src="docs/assets/readme/home.png" alt="Community Home showing the next Meetup, a proposal waiting on a reply, and the community's purpose and guidelines"></td>
+    <td width="50%"><img src="docs/assets/readme/chat.png" alt="Community Chat with a conversation about an upcoming Meetup"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><sub><b>Community Chat</b>: with Announcements, search, and pinned messages</sub></td>
+    <td align="center"><sub><b>Community Home</b>: the next Meetup and what needs your reply</sub></td>
+    <td align="center"><sub><b>Community Chat</b>: with Announcements, search, and pinned messages</sub></td>
   </tr>
 </table>
 
@@ -141,7 +144,7 @@ Folkstead is in active pre-release development. Each feature is planned as a ser
 - [x] Communities Dashboard across every membership
 - [x] Community Admin, profile fields, and Profile Dates
 - [x] Members directory with shared profiles
-- [ ] A Home dashboard inside each community
+- [x] Community Home with the next Meetup and replies you owe
 - [ ] Sharing Discussions in Chat, message history access, and direct messages
 - [ ] Hosting and public launch
 
