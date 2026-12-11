@@ -1,6 +1,6 @@
 # Community Dashboard
 
-Status: Proposed. The slice order and entry behavior are open for review.
+Status: Slice 1 implemented, pending review. Slices 2–4 remain proposed.
 
 [Planning index](../plans.md) · [Communities Dashboard](communities-dashboard.md) ·
 [First community journey](first-community-journey.md) ·
@@ -15,7 +15,7 @@ platform landing page. **Communities Dashboard** remains the cross-community
 overview for active memberships. Community Home uses the selected community and
 the member's identity in that community.
 
-## Proposed slices
+## Slices
 
 | Slice | Member outcome | Prerequisites |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ choosing whether to build Slice 4.
 
 ## Slice 1 — Home and Meetup Priorities
 
-**Recommended entry behavior.** Evolve Welcome into Home at `/c/:slug/home`.
+**Approved entry behavior.** Evolve Welcome into Home at `/c/:slug/home`.
 Use Home in the existing desktop and phone navigation slot and open it from
 community cards and after accepting an invitation. Redirect saved
 `/c/:slug/welcome` links to Home through the same access check. Support returning
@@ -63,7 +63,7 @@ to Home after sign-in. Community creation continues to open Invitations for
 the owner.
 
 Carry forward the community name, purpose, guidelines, and the greeting with
-the member's community display name. Keep Conversations and the owner-only
+the member's community display name. Keep Discussions and the owner-only
 invitation action reachable. Show **Next Meetup** for the earliest future
 confirmed Meetup and **Needs Your Reply** for up to three proposals the viewer
 can still answer. Show title and local start time and open the same community's
@@ -87,13 +87,13 @@ changes, ignore superseded responses, and keep private data out of shared caches
 
 ### Design review
 
-Preview Home at desktop and phone widths in the existing community shell
-before implementation. Use Folkstead's typography, theme tokens, and shared
-controls. Review whether the community identity is immediately clear, the
-next Meetup and reply actions are easy to find, and the purpose and guidelines
-remain easy to reach. Check both an active community and a quiet one so the
-layout feels intentional at either end. On phones, check reading order, touch
-targets, and how the content scrolls above the existing bottom navigation.
+The approved desktop and phone design puts the community identity and greeting
+first, followed by Next Meetup and Needs Your Reply. Purpose, guidelines, and
+community actions sit alongside the Meetup sections on desktop and below them
+on phones. In a quiet community, Home offers a direct link to propose a Meetup.
+Use Folkstead's typography, theme tokens, and shared controls. In the browser,
+check the reading order, touch targets, and that the last action scrolls clear of
+the bottom navigation.
 
 ### Verification for Slice 1
 
@@ -148,11 +148,8 @@ new-member activity, and Profile Date celebrations require separate product
 and privacy decisions. Virtual joining controls, personal reminders, activity
 ideas, and dashboard customization are outside this draft.
 
-## Decisions for review
+## Confirmed Slice 1 decisions
 
-- Should Home take the current Welcome slot with legacy links redirecting,
-  or should Welcome remain a separate orientation page? The draft recommends
-  one entry page so members can find the dashboard without a second tab.
-- Should Home first show the next confirmed Meetup for everyone or prefer the
-  viewer's own plans? The draft starts with the shared community Meetup and
-  keeps the priority list personal.
+- Home takes the Welcome slot, and saved Welcome links redirect to it.
+- Next Meetup shows the earliest confirmed event in the community regardless of
+  the viewer's RSVP. Needs Your Reply is specific to the viewing member.

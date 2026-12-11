@@ -59,7 +59,7 @@ export function CommunitiesPage({ communities }: { communities: Community[] }) {
             <li className="panel community-card" data-theme={community.theme} key={community.id}>
               <CommunityMark name={community.name} logo={communityLogo(community)} />
               <div className="stack-tight">
-                <h2><Link to="/c/$slug/welcome" params={{ slug: community.slug }}>{community.name}</Link></h2>
+                <h2><Link to="/c/$slug/home" params={{ slug: community.slug }}>{community.name}</Link></h2>
                 <p className="reading-text">{community.purpose}</p>
                 <p className="hint">Your name here is {community.membership.displayName}.</p>
               </div>
@@ -99,7 +99,7 @@ export function CommunityFrame({ community }: { community: Community }) {
   return (
     <div className="community-view" data-theme={community.theme}>
       <nav className="community-nav" aria-label="Community">
-        <Link to="/c/$slug/welcome" params={params} activeOptions={{ exact: true }}>Welcome</Link>
+        <Link to="/c/$slug/home" params={params} activeOptions={{ exact: true }}>Home</Link>
         <Link to="/c/$slug/meetups" params={params}>Meetups</Link>
         <Link to="/c/$slug/chat" params={params}>Chat</Link>
         <Link to="/c/$slug/conversations" params={params}>Discussions</Link>
@@ -108,8 +108,8 @@ export function CommunityFrame({ community }: { community: Community }) {
         {community.membership.role === "owner" && <Link to="/c/$slug/admin" params={params}>Admin</Link>}
       </nav>
       <nav className="community-mobile-nav" aria-label="Community mobile">
-        <Link to="/c/$slug/welcome" params={params} activeOptions={{ exact: true }}>
-          <NavIcon name="home" /> <span>Welcome</span>
+        <Link to="/c/$slug/home" params={params} activeOptions={{ exact: true }}>
+          <NavIcon name="home" /> <span>Home</span>
         </Link>
         <Link to="/c/$slug/meetups" params={params}>
           <NavIcon name="calendar" /> <span>Meetups</span>

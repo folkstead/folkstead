@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { createCommunity, guidelines, invite, post, signUp } from "./fixtures.js";
+import { createCommunity, guidelines, invite, post, signIn, signUp } from "./fixtures.js";
 
 test("a verified owner invites a member who joins and persists a conversation", async ({ page, browser }) => {
   const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -47,7 +47,10 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(consent).not.toBeChecked();
     await consent.check();
     await joinButton.click();
-    await expect(member.getByRole("heading", { name: "Welcome, Jamie." })).toBeVisible();
+    await expect(member).toHaveURL(/\/c\/[^/]+\/home$/);
+    await expect(member.getByText("Welcome, Jamie.", { exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: "Invite someone", exact: true })).toHaveCount(0);
+    await expect(member.getByRole("heading", { name: "Our Guidelines", exact: true })).toBeVisible();
     const header = member.getByRole("banner");
     await expect(header.getByRole("link", { name: "Your Communities", exact: true })).toBeVisible();
     const signOut = header.getByRole("button", { name: "Sign out", exact: true });
@@ -99,6 +102,13 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await member.goto(invitation);
     await expect(member.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
     await member.getByRole("link", { name: "Your Communities", exact: true }).click();
+    await member.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
+    await member.goto("/c/the-sunday-table/home");
+    await expect(member).toHaveURL(/\/sign-in\?next=/);
+    await signIn(member, memberEmail);
+    await expect(member).toHaveURL(/\/c\/the-sunday-table\/home$/);
+    await expect(member.getByText("Welcome, Jamie.", { exact: true })).toBeVisible();
     await member.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
     await member.goto(detailsPath);
