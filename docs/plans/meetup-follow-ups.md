@@ -176,8 +176,8 @@ through the existing community router.
 
 ## Later candidates and boundaries
 
-Consider live Meetup cards after base Chat lands. Keep them community-scoped and
-resolve their current state from Meetups. Try activity ideas and spontaneous
+Consider live Meetup cards after [base Chat](community-chat.md) lands. Keep them
+community-scoped and resolve their current state from Meetups. Try activity ideas and spontaneous
 invitations in Chat before adding separate workflows. Consider a structured
 arrival or access note before buddy matching. Revisit weekly series and saved
 availability when actual Meetup use demonstrates the need. Defer daily series,
