@@ -17,6 +17,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
 | [Community Admin](plans/community-admin.md) | Slices 1–2 and 7 merged; Slice 3 superseded; Slice 5 implemented, pending review; Slices 4, 6, and 8–9 proposed | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
+| [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed; passkey spike passed; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities and calendar download merged; change notices implemented, pending review | Reviewing Meetup change notices or starting the next Meetup follow-up |
 | [Community Chat](plans/community-chat.md) | Slices 1–2 merged; Slice 3 implemented, pending review; reporting deferred | Reviewing message search and pins, or planning history access and direct messages |
