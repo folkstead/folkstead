@@ -16,7 +16,7 @@ export function wallTime(startAt: string, timeZone: string) {
   return `${value("year")}-${value("month")}-${value("day")}T${value("hour")}:${value("minute")}`;
 }
 
-function timeRange(meetup: MeetupSummary, timeZone: string) {
+function timeRange(meetup: Pick<MeetupSummary, "startAt" | "durationMinutes">, timeZone: string) {
   const format = new Intl.DateTimeFormat(undefined, {
     timeZone, weekday: "short", month: "short", day: "numeric", year: "numeric",
     hour: "numeric", minute: "2-digit", timeZoneName: "short",
@@ -28,19 +28,22 @@ function timeRange(meetup: MeetupSummary, timeZone: string) {
   return offsetAt(start) === offsetAt(end) ? format.formatRange(start, end) : format.format(start) + " – " + format.format(end);
 }
 
-export function MeetupTime({ meetup }: { meetup: MeetupSummary }) {
+export function MeetupTime({ meetup, showPlanningTime = true }: {
+  meetup: Pick<MeetupSummary, "startAt" | "durationMinutes" | "planningZone">;
+  showPlanningTime?: boolean;
+}) {
   const viewerZone = localZone();
   return (
     <div className="stack-tight">
       <p><time dateTime={meetup.startAt}>{timeRange(meetup, viewerZone)}</time> <span className="hint">({viewerZone})</span></p>
-      <p className="hint">Planning time in {meetup.planningZone}
+      {showPlanningTime && <p className="hint">Planning time in {meetup.planningZone}
         {meetup.planningZone === viewerZone ? " is the same." : <> · {timeRange(meetup, meetup.planningZone)}</>}
-      </p>
+      </p>}
     </div>
   );
 }
 
-export function MeetupStatus({ meetup }: { meetup: MeetupSummary }) {
+export function MeetupStatus({ meetup }: { meetup: Pick<MeetupSummary, "startAt" | "durationMinutes" | "status" | "mode"> }) {
   const end = Date.parse(meetup.startAt) + meetup.durationMinutes * 60_000;
   const status = meetup.status === "cancelled" ? "Cancelled"
     : meetup.status === "confirmed" ? end <= Date.now() ? "Completed" : "Confirmed"

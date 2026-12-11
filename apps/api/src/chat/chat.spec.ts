@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatReadPositionSchema } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
+import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { chatChange, chatFeedHead, chatModerationAction, chatReadPosition, membership, session, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
@@ -78,6 +79,82 @@ it("serves the bounded community chat snapshot to an active member", async () =>
     unreadCount: 0,
   });
   expect(snapshot.viewerMembershipId).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+it("shares only a scoped Meetup and catches up its current card through removal", async () => {
+  const schedule = {
+    title: "Coffee meetup", description: "Details stay on the Meetup page",
+    localStart: "2040-01-15T15:00", planningZone: "America/New_York", utcOffsetMinutes: -300,
+    durationMinutes: 60, mode: "in-person", location: "Community room",
+  };
+  const meetups = (id: string) => `/api/communities/${id}/meetups`;
+  const write = (path: string, cookie: string, json: object, method = "POST", key = randomUUID()) =>
+    app.request(path, { cookie, method, headers: { "idempotency-key": key }, json });
+  const meetup = meetupWriteResultSchema.parse(await (await write(meetups(communityId), owner, schedule)).json());
+  const other = meetupWriteResultSchema.parse(await (await write(meetups(secondCommunityId), outsider, schedule)).json());
+  expect((await write(base() + "/messages", member, { body: "Foreign", meetupId: other.id })).status).toBe(404);
+  expect((await write(base("announcements") + "/messages", owner, { body: "Attached", meetupId: meetup.id })).status).toBe(400);
+  const operationKey = randomUUID();
+  const share = () => write(base() + "/messages", member, { meetupId: meetup.id }, "POST", operationKey);
+  const shared = await message(await share());
+  expect(shared).toMatchObject({ body: null, meetup: { id: meetup.id, title: schedule.title, version: 1 } });
+  expect((await message(await share())).id).toBe(shared.id);
+  expect((await write(base() + "/messages", member, { meetupId: other.id }, "POST", operationKey)).status).toBe(409);
+  const reply = await message((await send("See you", owner, "community", shared.id)).response);
+  expect(reply.quote?.body).toBe("Shared a Meetup");
+  const snapshot = async () => chatPageSchema.parse(await (await app.request(base() + `/messages?around=${shared.id}`, { cookie: owner })).json());
+  const before = await snapshot();
+  expect((await write(meetups(communityId) + "/" + meetup.id, owner, { ...schedule, title: "Late coffee", expectedVersion: 1 }, "PATCH")).status).toBe(200);
+  expect((await write(meetups(communityId) + "/" + meetup.id + "/cancel", owner, { expectedVersion: 2 })).status).toBe(200);
+  const catchup = async () => chatChangesSchema.parse(await (await app.request(base() + `/changes?after=${before.changeCursor}`, { cookie: owner })).json());
+  const changes = await catchup();
+  expect(changes.changes).toHaveLength(2);
+  expect(changes.changes[0]?.message).toMatchObject({ id: shared.id, sequence: shared.sequence, version: 1, edited: false,
+    meetup: { title: "Late coffee", status: "cancelled", version: 3 } });
+  expect(changes.changes[0]?.message.meetup).not.toHaveProperty("location");
+  expect(await snapshot()).toMatchObject({ feedHead: before.feedHead, unreadCount: before.unreadCount, readSequence: before.readSequence });
+  expect((await app.request(base() + `/messages/${shared.id}`, { cookie: member, method: "DELETE",
+    json: { operationKey: randomUUID(), expectedVersion: 1 } })).status).toBe(200);
+  expect((await message(await share())).meetup).toBeNull();
+  expect((await catchup()).changes.every(({ message: item }) => item.removed && item.meetup === null && item.reactions.length === 0)).toBe(true);
+});
+
+it("replays a desired reaction without undoing a later change, including for announcement readers", async () => {
+  const announced = await message((await send("An update", owner, "announcements")).response);
+  const path = base("announcements");
+  const react = (active: boolean, operationKey = randomUUID(), cookie = member) =>
+    app.request(path + `/messages/${announced.id}/reactions`, { cookie, method: "PUT", json: { emoji: "like", active, operationKey } });
+  const snapshot = async (cookie: string) => chatPageSchema.parse(await (await app.request(path + `/messages?around=${announced.id}`, { cookie })).json());
+  const before = await snapshot(member);
+  const firstKey = randomUUID();
+  const first = await react(true, firstKey);
+  expect(first.status).toBe(200);
+  expect(chatMessageSchema.parse(await first.json())).toMatchObject({ version: 1, edited: false, reactionRevision: 1,
+    reactions: [{ emoji: "like", count: 1, isOwn: true }] });
+  expect((await snapshot(owner)).items.find(({ id }) => id === announced.id)?.reactions).toEqual([{ emoji: "like", count: 1, isOwn: false }]);
+  expect((await react(true)).status).toBe(200);
+  expect((await react(false, firstKey)).status).toBe(409);
+  expect((await react(false)).status).toBe(200);
+  const replay = await react(true, firstKey);
+  expect(chatMessageSchema.parse(await replay.json())).toMatchObject({ version: 1, reactionRevision: 2, reactions: [] });
+  expect(await snapshot(member)).toMatchObject({ feedHead: before.feedHead, changeCursor: before.changeCursor + 2, readSequence: before.readSequence, unreadCount: before.unreadCount });
+  expect((await react(true, randomUUID(), outsider)).status).toBe(404);
+  const invalidFeed = await app.request(base() + `/messages/${announced.id}/reactions`, {
+    cookie: member, method: "PUT", json: { emoji: "like", active: true, operationKey: randomUUID() },
+  });
+  expect(invalidFeed.status).toBe(404);
+  app.db.update(membership).set({ status: "suspended" }).where(eq(membership.id, memberId)).run();
+  try {
+    expect((await react(true, firstKey)).status).toBe(404);
+  } finally {
+    app.db.update(membership).set({ status: "active" }).where(eq(membership.id, memberId)).run();
+  }
+  const latestKey = randomUUID();
+  expect((await react(true, latestKey)).status).toBe(200);
+  expect((await app.request(path + `/messages/${announced.id}`, { cookie: owner, method: "DELETE",
+    json: { expectedVersion: 1, operationKey: randomUUID() } })).status).toBe(200);
+  expect(chatMessageSchema.parse(await (await react(true, latestKey)).json())).toMatchObject({ removed: true, reactions: [] });
+  expect((await react(true)).status).toBe(404);
 });
 
 it("enforces feed and community permissions and safely replays sends after a lost response", async () => {
