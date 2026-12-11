@@ -2,7 +2,7 @@ import { Fragment, useContext, useId, useLayoutEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import {
-  profileDateFormatSchema, profileDateSettingsSchema, profileDateSharingSchema, updateProfileDateSettingsSchema,
+  allowsCommunityMembers, allowsSelectedMembers, profileDateFormatSchema, profileDateSettingsSchema, profileDateSharingSchema, updateProfileDateSettingsSchema,
 } from "../../../../../libs/contracts/src/profile-dates";
 import type { ProfileDateSettings } from "../../../../../libs/contracts/src/profile-dates";
 import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
@@ -33,6 +33,7 @@ export function ProfileDateSettingsPage(props: { community: Community; initial: 
 
 function SettingsForm({ community, initial }: { community: Community; initial: ProfileDateSettings }) {
   const [draft, setDraft] = useState(initial);
+  const [lastSaved, setLastSaved] = useState(initial);
   const [selection, setSelection] = useState<Selection>();
   const [newField, setNewField] = useState<PendingField>();
   const [invalidName, setInvalidName] = useState(false);
@@ -176,6 +177,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   function resetSettings(settings: ProfileDateSettings) {
     setDraft(settings);
+    setLastSaved(settings);
     setNewField(undefined);
     setSelection(undefined);
     setValidateNames(false);
@@ -221,6 +223,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         const saved = await api(path, profileDateSettingsSchema, { ...jsonPost(parsed.data), method: "PUT" });
         if (!isCurrent()) return;
         setDraft(saved);
+        setLastSaved(saved);
         setValidateNames(false);
         notice("Profile Dates settings saved.");
       } catch (error) {
@@ -236,7 +239,10 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
       }
       try {
         const latest = await api(path, profileDateSettingsSchema);
-        if (isCurrent()) setDraft(latest);
+        if (isCurrent()) {
+          setDraft(latest);
+          setLastSaved(latest);
+        }
       } catch (error) {
         if (!isCurrent()) return;
         if (settingsAccessDenied(error)) setUnavailable(true);
@@ -307,6 +313,18 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     setSelection(undefined);
   }
 
+  function sharingHint(sharing: DateField["sharing"], saved: DateField["sharing"] | undefined) {
+    if (sharing === "only-me") return "Saving Only Me clears existing sharing choices for this field.";
+    const base = sharing === "selected-members" ? "Members can choose Only Me or pick specific members for this date."
+      : sharing === "member-chooses" ? "Members can choose Only Me or Community Members for this date."
+        : "Members can choose Only Me, pick specific members, or share with Community Members.";
+    const removed = [
+      saved && allowsSelectedMembers(saved) && !allowsSelectedMembers(sharing) ? " Saving this clears members\u2019 Selected Members choices for this field." : "",
+      saved && allowsCommunityMembers(saved) && !allowsCommunityMembers(sharing) ? " Saving this clears members\u2019 Community Members choices for this field." : "",
+    ].join("");
+    return base + removed;
+  }
+
   function fieldInspector() {
     const field = newField?.field ?? selectedField;
     if (!field) return null;
@@ -328,9 +346,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           if (newField) setNewField({ ...newField, field: { ...field, helpText } });
           else if (selectedField) changeField(selectedField.id, { helpText });
         } }} />
-      <Field as="select" label="Sharing options" hint={field.sharing === "only-me"
-        ? "Saving Only Me clears existing sharing choices for this field."
-        : "Members can choose Only Me or Community Members for this date."}
+      <Field as="select" label="Sharing options" hint={sharingHint(field.sharing, lastSaved.fields.find(({ id }) => id === selectedField?.id)?.sharing)}
         controlProps={{
           value: field.sharing,
           onChange: (event) => {

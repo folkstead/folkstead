@@ -23,6 +23,8 @@ type DemoCommunity = {
   companion: typeof personas[number];
   companionName: string;
   mainDates: DateExample[];
+  /** Directory-only members (verified, no credentials) so the member picker has people to search and tell apart. */
+  neighbors?: string[];
   nestedDate?: { section: string; subsection: string; field: DateExample };
 };
 
@@ -31,6 +33,7 @@ const examples: DemoCommunity[] = [
     community: { slug: "the-sunday-table", name: "The Sunday Table", purpose: "Good food and shared stories.", guidelines: "Respect each other’s privacy.", theme: "grove" },
     owner: "alex", companion: "casey", companionName: "Casey",
     mainDates: [{ name: "Birthday", format: "month-day" }, { name: "Joined the Table", format: "full-date" }],
+    neighbors: ["Dana", "Eli", "Farah", "Gus", "Hana", "Imani", "Jo", "Jo", "Bartholomew Featherstonehaugh-Montgomery of Little Wickham"],
   },
   {
     community: { slug: "trail-companions", name: "Trail Companions", purpose: "Explore nearby paths together.", guidelines: "Look after one another.", theme: "clay" },
@@ -141,6 +144,16 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
           { id: randomUUID(), communityId: id, accountId: ids[example.owner], displayName: personaName(example.owner), role: "owner", createdAt: now },
           { id: randomUUID(), communityId: id, accountId: ids[example.companion], displayName: example.companionName, role: "member", createdAt: now },
         ]).run();
+        for (const displayName of example.neighbors ?? []) {
+          const neighborId = randomUUID();
+          tx.insert(schema.user).values({
+            id: neighborId, name: displayName, email: "neighbor+" + neighborId + "@demo.example.test", emailVerified: true,
+            createdAt: now, updatedAt: now,
+          }).run();
+          tx.insert(schema.membership).values({
+            id: randomUUID(), communityId: id, accountId: neighborId, displayName, role: "member", createdAt: now,
+          }).run();
+        }
         seedDates(id, example);
       }
     }, { behavior: "immediate" });

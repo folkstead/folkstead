@@ -103,7 +103,7 @@ it("member entries validate calendar dates and expose only explicitly shared dat
   expect(await initial.json()).toEqual({
     membershipId, displayName: "Community member", revision: 0, fields: [], layout: emptyLayout, inactiveEntries: [],
   });
-  const emptyShared = { displayName: "Community member", fields: [], layout: emptyLayout };
+  const emptyShared = { displayName: "Community member", isViewer: false, fields: [], layout: emptyLayout };
   const initialShared = await sharedProfile(id, membershipId);
   expect(initialShared.status).toBe(200);
   expect(await initialShared.json()).toEqual(emptyShared);
@@ -124,8 +124,8 @@ it("member entries validate calendar dates and expose only explicitly shared dat
   expect((await mutateEntry(id, milestone.id, { ...version, value: "2096-02-29" })).status).toBe(204);
   const shared = await sharedProfile(id, membershipId);
   expect(await shared.json()).toEqual({
-    displayName: "Community member",
-    fields: [{ id: birthday.id, name: "Birthday", format: "month-day", value: "02-29" }],
+    displayName: "Community member", isViewer: false,
+    fields: [{ id: birthday.id, name: "Birthday", format: "month-day", value: "02-29", audience: "community-members" }],
     layout: { fieldIds: [], sections: [visibleGroup] },
   });
   const admin = await app.request(settingsPath(id), { cookie: owner });
@@ -185,7 +185,7 @@ it("restricting one date clears its sharing choices without affecting other fiel
   if (!organizer) throw new Error("Missing organizer");
   const before = sharedMemberProfileSchema.parse(await (await sharedProfile(first.id, first.membershipId)).json());
   expect(before.fields).toContainEqual({
-    id: first.birthday.id, name: "Birthday", format: "month-day", value: "04-01",
+    id: first.birthday.id, name: "Birthday", format: "month-day", value: "04-01", audience: "community-members",
   });
 
   const access = (status: "suspended" | "active", expectedAccessVersion: number) =>
@@ -228,10 +228,10 @@ it("restricting one date clears its sharing choices without affecting other fiel
   const after = sharedMemberProfileSchema.parse(await (await sharedProfile(first.id, first.membershipId)).json());
   expect(after.fields).toHaveLength(2);
   expect(after.fields).toContainEqual({
-    id: first.birthday.id, name: "Birthday", format: "month-day", value: "05-01",
+    id: first.birthday.id, name: "Birthday", format: "month-day", value: "05-01", audience: "community-members",
   });
   expect(after.fields).toContainEqual({
-    id: first.milestone.id, name: "Milestone", format: "full-date", value: "2020-04-01",
+    id: first.milestone.id, name: "Milestone", format: "full-date", value: "2020-04-01", audience: "community-members",
   });
 });
 

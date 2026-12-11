@@ -54,13 +54,13 @@ export function PrivacyAndAccessPage({ community }: { community: Community }) {
       <section className="panel admin-prose">
         <h2>Community Visibility</h2>
         <p>Only active members can see community content and member profiles.</p>
-        <p>Suspending a membership blocks that person’s access and hides their shared profile. Restoring access resumes any sharing choices that are still saved and permitted.</p>
+        <p>Suspending a membership blocks that person’s access and hides their shared profile. Restoring access resumes any sharing choices that are still saved and permitted. Dates other members shared with this person through Selected Members are withdrawn and must be shared again.</p>
         <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Manage Member Access</Link></p>
       </section>
       <section className="panel admin-prose">
         <h2>Profile Dates</h2>
-        <p>Dates are private by default, including from community owners. Members can choose to share individual dates when the field allows it.</p>
-        <p>Saving Only Me or archiving a field clears its existing sharing choices and keeps saved dates private. If you allow sharing again, members can choose to share that date again.</p>
+        <p>Dates are private by default, including from community owners. Members can share an individual date with members they select or with all Community Members, when the field allows it. Only the member can see who they selected.</p>
+        <p>Saving Only Me or archiving a field clears its existing sharing choices and keeps saved dates private. Removing an audience from a field clears the choices that used it. If you allow sharing again, members can choose to share that date again.</p>
         <p><Link to="/c/$slug/admin/profile-fields" params={{ slug }}>Profile Fields</Link></p>
       </section>
     </div>

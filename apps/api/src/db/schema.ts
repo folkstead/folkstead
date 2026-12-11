@@ -346,7 +346,7 @@ export const profileDateField = sqliteTable("profile_date_field", {
   helpText: text("help_text").notNull(),
   format: text("format", { enum: ["month-day", "full-date"] }).notNull(),
   archived: integer("archived", { mode: "boolean" }).notNull(),
-  sharing: text("sharing", { enum: ["only-me", "member-chooses"] }).notNull().default("member-chooses"),
+  sharing: text("sharing", { enum: ["only-me", "selected-members", "member-chooses", "selected-or-community"] }).notNull().default("member-chooses"),
   position: integer("position").notNull(),
 }, (table) => [
   unique("profile_date_field_community_id").on(table.communityId, table.id),
@@ -367,4 +367,21 @@ export const profileDateEntry = sqliteTable("profile_date_entry", {
   foreignKey({ columns: [table.communityId, table.fieldId], foreignColumns: [profileDateField.communityId, profileDateField.id] })
     .onDelete("cascade"),
   index("profile_date_entry_field").on(table.communityId, table.fieldId),
+]);
+
+export const profileDateGrant = sqliteTable("profile_date_grant", {
+  communityId: text("community_id").notNull(),
+  membershipId: text("membership_id").notNull(),
+  fieldId: text("field_id").notNull(),
+  recipientId: text("recipient_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.membershipId, table.fieldId, table.recipientId] }),
+  foreignKey({
+    columns: [table.communityId, table.membershipId, table.fieldId],
+    foreignColumns: [profileDateEntry.communityId, profileDateEntry.membershipId, profileDateEntry.fieldId],
+  }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.recipientId], foreignColumns: [membership.communityId, membership.id] })
+    .onDelete("cascade"),
+  check("profile_date_grant_not_self", sql`${table.membershipId} <> ${table.recipientId}`),
+  index("profile_date_grant_recipient").on(table.communityId, table.recipientId),
 ]);

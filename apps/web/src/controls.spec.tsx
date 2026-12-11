@@ -2,7 +2,7 @@ import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Toast, UnreadCount } from "../../../libs/ui/src/controls";
+import { Avatar, Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Toast, UnreadCount } from "../../../libs/ui/src/controls";
 
 function render(element: ReactElement) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -181,6 +181,20 @@ it("disables every Segmented button when the switch is disabled", () => {
   const view = render(<Segmented label="Views" value="a" options={options} onChange={() => undefined} disabled />);
   try {
     expect(Array.from(view.container.querySelectorAll("button")).every((button) => button.disabled)).toBe(true);
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("renders an Avatar as a decorative first initial, with a large size", () => {
+  const view = render(<><Avatar name=" Rae" /><Avatar name="Zoe" size="lg" /><Avatar name="  " /></>);
+  try {
+    const [small, large, blank] = Array.from(view.container.querySelectorAll("span.avatar"));
+    expect(small?.textContent).toBe("R");
+    expect(small?.getAttribute("aria-hidden")).toBe("true");
+    expect(small?.classList.contains("avatar--lg")).toBe(false);
+    expect(large?.classList.contains("avatar--lg")).toBe(true);
+    expect(blank?.textContent).toBe("?");
   } finally {
     view.cleanup();
   }

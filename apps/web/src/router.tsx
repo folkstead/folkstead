@@ -568,7 +568,10 @@ const memberProfile = createRoute({
   ).catch(routeResourceError),
   component: function MemberProfile() {
     const current = memberProfile.useRouteContext().community;
-    return <><Link className="back-link" to="/c/$slug/members" params={{ slug: current.slug }}>Back to Members</Link><SharedProfile profile={memberProfile.useLoaderData()} /></>;
+    const profile = memberProfile.useLoaderData();
+    return <><Link className="back-link" to="/c/$slug/members" params={{ slug: current.slug }}>Back to Members</Link>
+      <SharedProfile profile={profile} communityName={current.name} actions={profile.isViewer
+        ? <Button asChild variant="secondary"><Link to="/c/$slug/profile" params={{ slug: current.slug }}>Edit Profile</Link></Button> : undefined} /></>;
   },
 });
 

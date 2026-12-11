@@ -63,15 +63,18 @@ controls, and adds the shared control it is first to need.
   preview; the Admin landing as linked rows; Members & Invitations rows, chips,
   and toast confirmations; Profile Fields hovers, menu surface, and motion
   tokens.
-- Slice 6, Profile and Members: member picker; round avatars for people;
-  member profile layout and empty state; Edit Profile
-  surfaces and motion tokens.
+- Slice 6, Profile and Members (done in PR #52): the shared `Avatar` and a
+  large size; Members as one divided list with a chevron; shared profile
+  header, labelled facts, and empty states; Edit Profile header actions, field
+  forms, recipient pills, and the member picker. Showing roles on Members and
+  unique display names moved to Slice 7.
 - Slice 7, final pass: account menu decision, community identity in the frame,
   toast dismissal, signed-out pages, `theme-color`, unified breakpoints, dead
   CSS and the `--radius` alias, and a full sweep (320, 390, and 1280px; light
   and dark; all palettes; keyboard; reduced motion; every state), plus Your
   Communities cards and Communities Dashboard rows; one shared back link with a
-  44px target; a clearer pressed state for the segmented switch in dark mode.
+  44px target; a role on Members and a decision on unique display names; a
+  clearer pressed state for the segmented switch in dark mode.
 
 ## Reference record
 

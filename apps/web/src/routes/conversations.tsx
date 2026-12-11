@@ -12,7 +12,7 @@ import {
   threadSchema,
 } from "../../../../libs/contracts/src/conversation";
 import type { Reply, Thread } from "../../../../libs/contracts/src/conversation";
-import { Button, EmptyState, Field, PageHeader } from "../../../../libs/ui/src/controls";
+import { Avatar, Button, EmptyState, Field, PageHeader } from "../../../../libs/ui/src/controls";
 import { api, communityPath } from "../api";
 import { stageChatThread } from "../features/chat/draft-store";
 import { NoticeContext, useAction, useCreateOperation, useOlderPages } from "../state";
@@ -30,7 +30,7 @@ const postedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeS
 function Author({ post }: { post: Reply }) {
   return (
     <div className="row">
-      <span className="avatar" aria-hidden="true">{Array.from(post.authorDisplayName)[0]}</span>
+      <Avatar name={post.authorDisplayName} />
       <div>
         <div className="author">{post.authorDisplayName}</div>
         <time className="meta" dateTime={post.createdAt}>{postedAt.format(new Date(post.createdAt))}</time>
@@ -95,7 +95,7 @@ export function ConversationsPage({ community, initial }: {
             {page.items.map((thread) => (
               <li key={thread.id}>
                 <article className="discussion-row">
-                  <span className="avatar" aria-hidden="true">{Array.from(thread.authorDisplayName)[0]}</span>
+                  <Avatar name={thread.authorDisplayName} />
                   <h3><Link to="/c/$slug/conversations/$threadId" params={{ slug: community.slug, threadId: thread.id }}>{thread.title}</Link></h3>
                   <p className="meta"><span className="author">{thread.authorDisplayName}</span> · <time dateTime={thread.createdAt}>{postedAt.format(new Date(thread.createdAt))}</time></p>
                   <p className="discussion-excerpt">{thread.body}</p>

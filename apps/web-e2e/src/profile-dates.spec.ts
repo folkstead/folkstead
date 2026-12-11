@@ -1,14 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { createCommunity, invite, join, signIn, signUp } from "./fixtures.js";
-
-async function fillDate(page: Page, name: string, format: "month-day" | "full-date") {
-  const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
-  await expect(editor.getByRole("heading", { name: "Add Date Field", exact: true })).toBeVisible();
-  await editor.getByLabel("Field name", { exact: true }).fill(name);
-  await editor.getByLabel("Date format", { exact: true }).selectOption(format);
-  await editor.getByRole("button", { name: "Add field", exact: true }).click();
-}
+import { createCommunity, fillDate, invite, join, saveSettings, signIn, signUp } from "./fixtures.js";
 
 async function dragWidget(page: Page, source: Locator, target: Locator, expectDropTarget = true) {
   const from = await source.boundingBox();
@@ -31,15 +23,6 @@ async function moveDate(page: Page, name: string, destination: string) {
   await editor.getByLabel("Move to", { exact: true }).selectOption({ label: destination });
   await editor.getByRole("button", { name: "Move", exact: true }).press("Enter");
   await expect(page.getByRole("button", { name: "Edit " + name, exact: true })).toBeFocused();
-}
-
-async function saveSettings(page: Page) {
-  const [response] = await Promise.all([
-    page.waitForResponse((request) => request.request().method() === "PUT" && request.url().endsWith("/profile-dates/settings")),
-    page.getByRole("button", { name: "Save changes", exact: true }).click(),
-  ]);
-  expect(response.status()).toBe(200);
-  await expect(page.getByText("Profile Dates settings saved.", { exact: true })).toBeVisible();
 }
 
 test("owners arrange profile dates and members share them independently within each community", async ({ page, browser }) => {
@@ -162,7 +145,8 @@ test("owners arrange profile dates and members share them independently within e
     await member.getByRole("link", { name: "North Dates", exact: true }).click();
     await member.getByRole("link", { name: "Members", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
-    await expect(member.getByText(/2 members in North Dates\./)).toBeVisible();
+    await expect(member.getByText(/^2 members\./)).toBeVisible();
+    await expect(member.locator(".intro .eyebrow")).toHaveText("North Dates");
     await expect(member.getByRole("link", { name: "North member (You)", exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "North owner", exact: true })).toBeVisible();
     await member.getByRole("link", { name: "North member (You)", exact: true }).click();
@@ -213,12 +197,12 @@ test("owners arrange profile dates and members share them independently within e
     await editBirthday.press("Enter");
     await expect(inspector.getByLabel("Field name", { exact: true })).toBeFocused();
     await expect(sharingOptions).toHaveValue("member-chooses");
-    await expect(sharingOptions.locator("option:checked")).toHaveText("Member chooses");
+    await expect(sharingOptions.locator("option:checked")).toHaveText("Only Me or Community Members");
     await expect(sharingOptions).toHaveAccessibleDescription("Members can choose Only Me or Community Members for this date.");
     await sharingOptions.selectOption({ label: "Only Me" });
     await expect(sharingOptions).toHaveAccessibleDescription("Saving Only Me clears existing sharing choices for this field.");
     await expect(editBirthday).toContainText("Month and day · Only Me");
-    await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toContainText("Full date · Member chooses");
+    await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toContainText("Full date · Only Me or Community Members");
     await expect(preview.getByText("Month and day · Only Me", { exact: true })).toBeVisible();
     await expect(preview.getByText("Full date · Only Me or Community Members", { exact: true })).toBeVisible();
     await inspector.getByRole("button", { name: "Done", exact: true }).press("Enter");
@@ -246,7 +230,7 @@ test("owners arrange profile dates and members share them independently within e
 
     await page.goto(settingsPath);
     await page.getByRole("button", { name: "Edit Birthday", exact: true }).click();
-    await sharingOptions.selectOption({ label: "Member chooses" });
+    await sharingOptions.selectOption({ label: "Only Me or Community Members" });
     await saveSettings(page);
     await member.reload();
     await expect(birthdayMonth).toHaveValue("02");
@@ -267,7 +251,8 @@ test("owners arrange profile dates and members share them independently within e
     await member.goto(await invite(page, memberEmail));
     await join(member, "South Dates", "South member");
     await member.getByRole("link", { name: "Members", exact: true }).click();
-    await expect(member.getByText(/2 members in South Dates\./)).toBeVisible();
+    await expect(member.getByText(/^2 members\./)).toBeVisible();
+    await expect(member.locator(".intro .eyebrow")).toHaveText("South Dates");
     await expect(member.getByRole("link", { name: "South member (You)", exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "South owner", exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "North member (You)", exact: true })).toHaveCount(0);

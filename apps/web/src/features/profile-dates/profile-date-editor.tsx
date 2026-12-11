@@ -1,11 +1,13 @@
 import { useContext, useState } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
-import { isProfileDateValue, selfProfileDatesSchema } from "../../../../../libs/contracts/src/profile-dates";
+import { allowsCommunityMembers, allowsSelectedMembers, isProfileDateValue, selfProfileDatesSchema } from "../../../../../libs/contracts/src/profile-dates";
 import type { SelfProfileDates } from "../../../../../libs/contracts/src/profile-dates";
 import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { api, apiAction, ApiError, communityPath, jsonPost } from "../../api";
 import { NoticeContext, useAction } from "../../state";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
+import { describeRecipients, RecipientPicker, useMemberDirectory } from "./recipient-picker";
+import type { Recipient } from "./recipient-picker";
 
 type ProfileDateEditorProps = {
   community: Community;
@@ -14,7 +16,15 @@ type ProfileDateEditorProps = {
 };
 
 type ActiveField = SelfProfileDates["fields"][number];
-type DateDraft = { revision: number; version: number; baseValue: string; value: string; shared: boolean };
+type Audience = "only-me" | "selected" | "community";
+type DateDraft = {
+  revision: number; version: number; baseValue: string; value: string; audience: Audience; recipients: Recipient[];
+};
+
+function savedAudience(field: ActiveField): Audience {
+  return field.shared ? "community" : field.recipients.length > 0 ? "selected" : "only-me";
+}
+const sameIds = (a: Recipient[], b: Recipient[]) => a.length === b.length && a.every(({ membershipId }) => b.some((other) => other.membershipId === membershipId));
 
 const months = [
   "January", "February", "March", "April", "May", "June",
@@ -36,7 +46,9 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
   const [saved, setSaved] = useState<{ id: string; message: string }>();
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [recipientsMessage, setRecipientsMessage] = useState<{ id: string; message: string }>();
   const [copyFallback, setCopyFallback] = useState("");
+  const { directory, load: loadDirectory } = useMemberDirectory(community.id);
   const action = useAction();
   const notice = useContext(NoticeContext);
   const fields = new Map(profile.fields.map((field) => [field.id, field]));
@@ -98,6 +110,18 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         await apiAction(path + "/" + encodeURIComponent(id), { ...jsonPost(body), method });
       } catch (error) {
         if (!isCurrent() || await handleAccessDenied(error)) return;
+        if (error instanceof ApiError && error.code === "PROFILE_DATE_RECIPIENTS_UNAVAILABLE") {
+          const members = await loadDirectory();
+          if (!isCurrent()) return;
+          const available = new Set(members?.map(({ membershipId }) => membershipId));
+          setDrafts((current) => {
+            const draft = current[id];
+            if (!draft) return current;
+            return { ...current, [id]: { ...draft, recipients: members ? draft.recipients.filter((r) => available.has(r.membershipId)) : draft.recipients } };
+          });
+          setRecipientsMessage({ id, message: "Some selected members are no longer available. Review who can see " + (fields.get(id)?.name ?? "this date") + " and save again." });
+          return;
+        }
         if (error instanceof ApiError && (error.code === "PROFILE_DATE_ENTRY_STALE"
           || error.code === "PROFILE_DATE_ENTRY_UNAVAILABLE" || error.code === "PROFILE_DATE_SHARING_UNAVAILABLE")) {
           setNeedsRefresh(true);
@@ -133,14 +157,18 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
 
   function showField(field: ActiveField) {
     const baseValue = field.value ?? "";
+    const baseAudience = savedAudience(field);
     const base: DateDraft = {
-      revision: profile.revision, version: field.version, baseValue, value: baseValue, shared: field.shared,
+      revision: profile.revision, version: field.version, baseValue, value: baseValue, audience: baseAudience,
+      recipients: field.recipients,
     };
     const draft = drafts[field.id] ?? base;
-    const dirty = draft.value !== baseValue || draft.shared !== field.shared;
+    const canCommunity = allowsCommunityMembers(field.sharing);
+    const canSelect = allowsSelectedMembers(field.sharing);
     const stale = draft.revision !== base.revision || draft.version !== base.version;
-    const canShare = field.sharing === "member-chooses";
-    const shared = canShare && (stale ? field.shared : draft.shared);
+    const audience: Audience = stale ? baseAudience : draft.audience;
+    const dirty = draft.value !== baseValue || audience !== baseAudience
+      || (audience === "selected" && !sameIds(draft.recipients, field.recipients));
     const blocked = needsRefresh || action.pending || stale;
     const inputsDisabled = action.pending || saved?.id === field.id;
     const isCurrentField = mutation?.id === field.id;
@@ -149,19 +177,26 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
     const monthDay = field.format === "month-day";
     const complete = monthDay ? Boolean(month && day) : Boolean(draft.value);
     const change = (next: DateDraft) => {
-      if (next.revision === base.revision && next.version === base.version
-        && next.value === base.value && next.shared === base.shared) {
+      if (next.revision === base.revision && next.version === base.version && next.value === base.value
+        && next.audience === base.audience && sameIds(next.recipients, base.recipients)) {
         removeDraft(field.id);
       } else {
         setDrafts((current) => ({ ...current, [field.id]: next }));
       }
+      if (recipientsMessage?.id === field.id) setRecipientsMessage(undefined);
       if (isCurrentField && (error || action.status.message) && !needsRefresh) {
         action.setStatus({ message: "", fields: {} });
       }
     };
-    const changeDate = (value: string) => change({ ...draft, value: value === "-" ? "" : value, shared: false });
+    const changeDate = (value: string) => change({ ...draft, value: value === "-" ? "" : value, audience: "only-me" });
+    const summaryId = "audience-summary-" + field.id;
+    const summary = audience === "community"
+      ? "Every signed-in, active member of " + community.name + " can see this date."
+      : audience === "selected" ? describeRecipients(draft.recipients) : "Only you can see this date.";
+    const unsavedAudience = !stale && Boolean(field.value)
+      && (audience !== baseAudience || (audience === "selected" && !sameIds(draft.recipients, field.recipients)));
 
-    return <form key={field.id} aria-label={field.name} className="form-stack border-t border-[var(--border)] pt-4"
+    return <form key={field.id} aria-label={field.name} className="form-stack profile-field"
       onSubmit={(event) => {
         event.preventDefault();
         if (blocked || !dirty || !complete) return;
@@ -171,7 +206,8 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
           return;
         }
         write(field.id, "PUT", {
-          expectedRevision: draft.revision, expectedVersion: draft.version, value: draft.value, shared,
+          expectedRevision: draft.revision, expectedVersion: draft.version, value: draft.value,
+          shared: audience === "community", recipientIds: audience === "selected" ? draft.recipients.map(({ membershipId }) => membershipId) : [],
         }, field.name + " saved.");
       }}>
       {monthDay ? <>
@@ -199,33 +235,50 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         type: "date", value: draft.value, disabled: inputsDisabled,
         onChange: (event) => changeDate(event.target.value),
       }} />}
-      {canShare ? <Field as="select" label={`Who can see ${field.name}?`} controlProps={{
-        value: shared ? "community" : "only-me", disabled: blocked || !complete,
-        onChange: (event) => change({ ...draft, shared: event.target.value === "community" }),
+      {canCommunity || canSelect ? <Field as="select" label={`Who can see ${field.name}?`} controlProps={{
+        value: audience, disabled: blocked || !complete, "aria-describedby": summaryId,
+        onChange: (event) => {
+          const next = event.target.value;
+          change({ ...draft, audience: next === "community" ? "community" : next === "selected" ? "selected" : "only-me" });
+        },
         children: <>
           <option value="only-me">Only Me</option>
-          <option value="community">Community Members</option>
+          {canSelect && <option value="selected">Selected Members</option>}
+          {canCommunity && <option value="community">Community Members</option>}
         </>,
       }} /> : <div className="stack-tight">
         <p>Who can see {field.name}?</p>
         <p className="hint">Only Me</p>
       </div>}
+      <p className="hint" id={summaryId}>{summary}</p>
+      {audience === "selected" && <RecipientPicker fieldName={field.name} communitySlug={community.slug}
+        selected={draft.recipients} directory={directory} onLoad={() => void loadDirectory()}
+        disabled={blocked || !complete}
+        onChange={(recipients) => change({ ...draft, recipients })} />}
+      {unsavedAudience && <p className="hint">Save {field.name} to apply this change.</p>}
+      {recipientsMessage?.id === field.id && <p className="error" role="alert">{recipientsMessage.message}</p>}
       {stale && <div className="stack-tight">
         <p className="hint">
           {field.value ? <>Latest saved date · <ProfileDateValue format={field.format} value={field.value} />
-            {" · "}{field.shared ? "Community Members" : "Only Me"}</> : "There is no saved date."}
+            {" · "}{baseAudience === "community" ? "Community Members" : baseAudience === "selected" ? "Selected Members" : "Only Me"}</> : "There is no saved date."}
         </p>
         <div><Button type="button" variant="secondary" disabled={needsRefresh || action.pending}
           onClick={() => {
             const value = draft.value === draft.baseValue ? base.value : draft.value;
-            change({ ...base, value, shared: value === base.value && base.shared && draft.shared });
+            const keep = value === base.value && base.audience !== "only-me" && draft.audience === base.audience;
+            const latest = new Set(base.recipients.map(({ membershipId }) => membershipId));
+            change({
+              ...base, value, audience: keep ? base.audience : "only-me",
+              recipients: keep && base.audience === "selected"
+                ? draft.recipients.filter(({ membershipId }) => latest.has(membershipId)) : base.recipients,
+            });
           }}>Use latest version with my draft</Button></div>
       </div>}
       {isCurrentField && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
       <div className="row">
         <Button type="submit" disabled={blocked || !dirty || !complete}
           aria-busy={action.pending && isCurrentField && mutation.method === "PUT"}>Save {field.name}</Button>
-        {field.value && <Button type="button" variant="secondary" disabled={blocked}
+        {field.value && <Button type="button" variant="quiet" disabled={blocked}
           aria-busy={action.pending && isCurrentField && mutation.method === "DELETE"}
           onClick={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version },
             field.name + " cleared.")}>Clear {field.name}</Button>}
@@ -235,17 +288,17 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
 
   if (unavailable) return <PageHeader title="This page is unavailable." />;
   return <>
-    <PageHeader title="Edit Profile">{profile.displayName} in {community.name}</PageHeader>
+    <PageHeader eyebrow={community.name} title="Edit Profile" actions={<>
+      <Button type="button" variant="secondary" onClick={() => void copyLink()}>Copy profile link</Button>
+      <Button type="button" variant="quiet" disabled={action.pending}
+        aria-busy={action.pending && !mutation} onClick={() => {
+          setMutation(undefined);
+          if (directory.status !== "idle") void loadDirectory();
+          void action.run((isCurrent) => refresh(isCurrent));
+        }}>Refresh</Button>
+    </>}>Your name here is {profile.displayName}. Dates are optional and private until you share them.</PageHeader>
     <div className="stack">
-      <div className="row">
-        <Button type="button" variant="secondary" onClick={() => void copyLink()}>Copy profile link</Button>
-        <Button type="button" variant="secondary" disabled={action.pending}
-          aria-busy={action.pending && !mutation} onClick={() => {
-            setMutation(undefined);
-            void action.run((isCurrent) => refresh(isCurrent));
-          }}>Refresh</Button>
-      </div>
-      <p className="hint">Other members of {community.name} can open your shared profile link.</p>
+      <p className="hint">Other members of {community.name} can open your profile link. They see only what you share with them.</p>
       {copyFallback && <div className="stack-tight">
         <p className="error" role="alert">We couldn’t copy your profile link. Select and copy it below.</p>
         <Field label="Your shared profile link" controlProps={{ value: copyFallback, readOnly: true,
@@ -253,9 +306,20 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
       </div>}
       {!mutation && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
       {fields.size ? <>
-        {profile.fields.some(({ sharing }) => sharing === "member-chooses") && <p className="hint">
-          Community Members are people who are signed in and have an active membership in {community.name}.
-        </p>}
+        <details className="profile-help">
+          <summary>Who can see what</summary>
+          <dl>
+            <div><dt>Only Me</dt><dd>Only you can see the date.</dd></div>
+            {profile.fields.some(({ sharing }) => allowsCommunityMembers(sharing)) && <div>
+              <dt>Community Members</dt>
+              <dd>Community Members are people who are signed in and have an active membership in {community.name}.</dd>
+            </div>}
+            {profile.fields.some(({ sharing }) => allowsSelectedMembers(sharing)) && <div>
+              <dt>Selected Members</dt>
+              <dd>Selected Members are the people you choose. Only you can see your list, and you can change it at any time.</dd>
+            </div>}
+          </dl>
+        </details>
         <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.map((id) => {
           const field = fields.get(id);
           return field && showField(field);
@@ -264,15 +328,17 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
       {profile.inactiveEntries.length > 0 && <section className="panel stack">
         <h2>Manage saved dates</h2>
         <p className="hint">Only you can see these inactive dates.</p>
-        {profile.inactiveEntries.map((field) => <div className="stack-tight" key={field.id}>
-          <p className="font-semibold reading-text">{field.name}</p>
-          <p><ProfileDateValue format={field.format} value={field.value} /></p>
-          {mutation?.id === field.id && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
-          <div><Button type="button" variant="secondary" disabled={needsRefresh || action.pending}
-            aria-busy={action.pending && mutation?.id === field.id}
-            onClick={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version },
-              field.name + " deleted.")}>Delete {field.name}</Button></div>
-        </div>)}
+        <ul className="item-rows">
+          {profile.inactiveEntries.map((field) => <li className="stack-tight inactive-date" key={field.id}>
+            <p className="font-semibold reading-text">{field.name}</p>
+            <p><ProfileDateValue format={field.format} value={field.value} /></p>
+            {mutation?.id === field.id && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
+            <div><Button type="button" variant="danger" disabled={needsRefresh || action.pending}
+              aria-busy={action.pending && mutation?.id === field.id}
+              onClick={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version },
+                field.name + " deleted.")}>Delete {field.name}</Button></div>
+          </li>)}
+        </ul>
       </section>}
     </div>
   </>;

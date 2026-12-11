@@ -90,6 +90,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 /* Chips, avatars, marks */
 .chip { display: inline-block; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--muted); color: var(--foreground); font: 600 .75rem/1.2 var(--font-sans); }
 .avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--secondary); color: var(--primary); font-size: .875rem; font-weight: 600; }
+.avatar--lg { width: 56px; height: 56px; font-size: 1.25rem; }
 .mark { display: grid; place-items: center; flex: none; width: 52px; height: 52px; object-fit: cover; border-radius: 14px; margin-bottom: 20px; background: var(--primary); color: var(--primary-foreground); font: 700 26px/1 var(--font-heading); }
 
 .chip[data-tone="accent"] { background: var(--secondary); border-color: color-mix(in srgb, var(--primary) 20%, transparent); color: var(--primary); }

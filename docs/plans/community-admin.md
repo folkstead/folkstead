@@ -4,7 +4,8 @@
 
 Slice 1 was tested and merged in PR #12 at `c8575d0`. Slice 2 merged in PR #21
 at `1544cc8`. Slice 7 merged in PR #26 and supersedes Slice 3. Slice 5 merged
-in PR #35. Slice 6 merged in PR #51. Slices 4 and 8–9 are proposed.
+in PR #35. Slice 6 merged in PR #51. Slice 8 merged in PR #52. Slices 4 and 9
+are proposed.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -86,6 +87,9 @@ Restoring that same membership makes the member's existing sharing choices
 effective again if the affected fields still allow them.
 This preserves consent the member already gave; it does not grant a new audience
 or change the Profile Dates API contract.
+Dates that other members shared with the suspended member through
+[Selected Members](#slice-8--share-with-selected-members) are withdrawn at
+suspension and must be shared again after restoration.
 
 Verify that suspension blocks direct links and writes in the affected community,
 leaves another community available to the same account, and that restoration
@@ -258,25 +262,97 @@ disabled dates stay archived and private until individually restored and shared.
 
 ## Slice 8 · Share With Selected Members
 
-**Status** Proposed after Slice 7.
+**Status** Merged in PR #52.
 
 **Prerequisites** Per-field sharing policies and the [member directory](members-directory.md).
 
-Let an owner enable **Selected Members** for a field. The person entering
-the value picks the recipients from the active members of that same community.
-**Only Me** remains available. **Community Members** is available when the
-field permits it.
+An owner can offer **Selected Members** for a field. The member entering the
+value picks recipients from the active members of that community.
 
-Recipients should be visible to the person who shared the value, who can
-remove them at any time. Keep the recipient list private to the member who
-shared the value. Use community membership identities and limit each grant to
-that field. A profile link confers no access by itself. A removed recipient
-loses access immediately. A recipient who leaves or loses access must be
-selected again after returning.
+| Field policy | Audience choices for the member |
+| --- | --- |
+| Only Me | **Only Me** |
+| Only Me or Selected Members | **Only Me** or **Selected Members** |
+| Only Me or Community Members | **Only Me** or **Community Members** |
+| Only Me, Selected Members, or Community Members | Any of the three |
 
-Verify that only selected, currently active members can read the value, and
-that editing a recipient list takes effect on direct profile reads. Cover
-inactive and cross-community identities and the loss of sharing permission.
+Existing fields keep their policy, so Selected Members appears only where an
+owner turns it on. Every new or edited value still starts at **Only Me**.
+
+### Confirmed decisions
+
+- A selection is a set of grants, one per value and recipient, between
+  memberships of the same community. The database rejects a grant that crosses
+  communities or names the sharer.
+- A value has one audience. With nobody selected it is **Only Me**; there is
+  no saved empty selection.
+- The member saves the whole list with the value. Recipient changes apply on
+  Save, with a visible unsaved cue. Only the member who shared a value can see
+  its recipient list. Owners, recipients, the settings page, and the directory
+  cannot.
+- A recipient sees the value on the sharer's profile, marked **Shared with
+  selected members**, so they know not to repeat it. Recipients are not
+  notified.
+- A profile link confers nothing. Every read checks that the viewer and the
+  sharer are active members, that the field still offers the audience, and
+  that a grant names the viewer. Owners see a value only if they were selected.
+- Recipients must be other active members of the same community when the list
+  is saved. An unavailable recipient fails the whole save with one message
+  that does not say which member or why.
+- When an owner saves a policy that no longer offers Selected Members, or
+  archives the field, the field's grants are deleted in the same transaction
+  and the affected values become **Only Me**. A policy that no longer offers
+  Community Members clears those choices the same way. A value is never moved
+  to a different audience, and offering an audience again publishes nothing
+  until the member opts in.
+- Suspending a member deletes the grants they received, in the same
+  transaction. After restoration they must be selected again. The suspended
+  member's own selections are kept, as in Slice 2.
+- A selection is limited to 200 members.
+- The owner's policy label formerly named "Member chooses" is now **Only Me or
+  Community Members**; the stored value is unchanged.
+
+**Open gap** Any later flow that ends or pauses a membership's access, such as
+leaving a community, removal, or platform account suspension, must call
+`revokeReceivedGrants` in the same transaction. Today no application flow
+besides Slice 2 suspension changes membership status or platform account
+status, so there is nothing to hook; until such a flow exists, a member whose
+account is unavailable can read nothing because every read requires an
+active, verified account. Deleting a membership already removes its grants.
+
+### Reference
+
+Virtue Crew at `59f08a4f1139973cdc8a1db63acb170598594282`:
+
+- [Audience select, sharing preview, and member picker](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L510-L597):
+  carried forward as a per-value select with a described-by summary and an
+  inline, searchable checkbox list that closes on Escape and returns focus.
+  Folkstead limits the options to the owner's field policy, lists selected
+  members as removable pills, moves focus to the group instead of the search
+  box, and shows search only in larger communities.
+- [Duplicate display names](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L432-L442):
+  the profile link is carried forward. Folkstead has no member number to show.
+- [List validation and replacement](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/members.ts#L82-L134),
+  the [read rule](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/members.ts#L255-L262),
+  and [withdrawal when a member is deactivated](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/members.ts#L913):
+  carried forward with community scope, the entry version as the conflict
+  check, and a failure message that names no member.
+- Virtue Crew keeps an empty selection as its own state and has one crew with
+  no owner policy. Folkstead saves an empty selection as Only Me, and policy
+  tightening follows Slice 7.
+
+### Verification
+
+API tests cover: only selected, active members read a value; owners and other
+members get nothing from the same link; a selection is per field; list edits
+apply to the next read; unknown, own, cross-community, suspended, revoked,
+unverified, and platform-suspended recipients are rejected alike; each policy
+tightening clears only the audience it removes and loosening republishes
+nothing; suspension withdraws received grants and keeps given ones; and
+membership deletion cascades. The `selected-members` browser journey covers
+selection, removal, suspension, and tightening across three accounts, and the
+picker at phone width.
+
 Group-wide and role-based audiences need a separate design.
 
 ## Slice 9 · Community-Visible Fields

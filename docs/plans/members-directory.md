@@ -17,3 +17,9 @@ Contact details, call availability, and reminders are outside this slice.
 
 Verify directory and profile navigation, community-specific names for members of
 multiple communities, and server-side access for members and nonmembers.
+
+The directory is one divided list with a round initial avatar for each member.
+Its entries still contain only the membership ID and display name. The same
+endpoint supplies the member picker for
+[Selected Members](community-admin.md#slice-8--share-with-selected-members);
+showing roles in the directory needs its own decision.

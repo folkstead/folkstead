@@ -181,7 +181,13 @@ need the same thing.
   primary-filled. Use `Segmented` for a switch that changes a view in place;
   the current choice is marked with `aria-pressed`.
 - **Avatars and marks.** People are circles. Communities are rounded squares.
-  Fall back to the first letter of the name.
+  Fall back to the first letter of the name. Use the large avatar beside a
+  profile title.
+- **Choosing people.** Use a list of checkbox rows with each person's avatar
+  and name, in place, under the control that opens it. Show who is selected
+  outside the list, with a way to remove each person, and say how many are
+  selected. Add search when the list is long. When two people share a name,
+  offer a link to each profile.
 - **Empty states.** Use `EmptyState` with a title that names what is missing,
   one sentence on what to do next, and the action when the member can take it.
 - **Menus.** Open from the control that owns them, close on Escape and
