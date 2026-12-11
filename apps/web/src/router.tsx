@@ -25,6 +25,7 @@ import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor"
 import { SharedProfile } from "./features/profile-dates/shared-profile";
 import { AuthPage, SignOut } from "./routes/auth";
 import { CommunitiesPage, CommunityFrame, Intro } from "./routes/communities";
+import { CommunitiesDashboardPage } from "./routes/communities-dashboard";
 import { ConversationsPage, ThreadPage, threadPath, threadsPath } from "./routes/conversations";
 import { CreateCommunityPage } from "./routes/create-community";
 import { DevDemoPage } from "./routes/dev-demo";
@@ -117,7 +118,7 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   if (typeof next !== "string") return {};
   const chatDestination = /^\/c\/[\w-]+\/chat(?:\/announcements)?(?:\?message=([a-fA-F\d-]+))?$/.exec(next);
   if (chatDestination && (chatDestination[1] === undefined || chatSearch({ message: chatDestination[1] }).message)) return { next };
-  return /^\/(?:communities(?:\/new)?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
+  return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
     ? { next }
     : {};
 }
@@ -188,7 +189,8 @@ const secure = createRoute({
   id: "secure",
   beforeLoad: async ({ location, abortController }) => {
     try {
-      await api("/api/session", sessionSchema, { signal: abortController.signal });
+      const { email } = await api("/api/session", sessionSchema, { signal: abortController.signal });
+      return { email };
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         const query = new URLSearchParams(location.searchStr);
@@ -209,6 +211,15 @@ const communities = createRoute({
   loader: ({ abortController }) => api("/api/me/communities", communitiesSchema, { signal: abortController.signal }),
   component: function Communities() {
     return <CommunitiesPage communities={communities.useLoaderData()} />;
+  },
+});
+
+const communitiesDashboard = createRoute({
+  getParentRoute: () => secure,
+  path: "/communities/dashboard",
+  component: function Dashboard() {
+    const { email } = communitiesDashboard.useRouteContext();
+    return <CommunitiesDashboardPage key={email} email={email} />;
   },
 });
 
@@ -540,7 +551,7 @@ const invitation = createRoute({
 export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([communities, createCommunity, community.addChildren([
+    secure.addChildren([communities, communitiesDashboard, createCommunity, community.addChildren([
       welcome, legacyInvitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, chat, announcements, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings]), legacyProfileDateSettings,
     ])]),

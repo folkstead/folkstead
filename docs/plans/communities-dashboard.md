@@ -1,6 +1,6 @@
 # Communities Dashboard
 
-Status: Proposed. Scope, placement, and rollout order are recommendations for review.
+Status: Slice 1 implemented, pending review. Slices 2–3 remain proposed.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [First community journey](first-community-journey.md) ·
@@ -42,9 +42,8 @@ for equal start times.
 Each item shows its title, community name, and start time in the member's local
 time zone. Open the existing Meetup detail for the source community, where the
 member can see joining details or reply. Keep full browsing in each community's
-Meetups view. Five per section is a proposed default for a quick overview.
-Grouping by community is an alternative if readers prefer to check in on
-each community in turn. Review that choice before implementation.
+Meetups view. Keep results from different communities together in start order,
+with up to five in each section.
 
 Show a distinct empty state for a member with no communities, with a link to
 **Your Communities**. For members with communities, show when a section has

@@ -2,15 +2,17 @@ import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import { dashboardMeetupLimit } from "../../../../libs/contracts/src/communities-dashboard.js";
+import type { CommunitiesDashboard } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { meetupNoticeChangeSchema, meetupTimeOptions } from "../../../../libs/contracts/src/meetup.js";
 import type {
   CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange,
   MeetupRsvp, MeetupSummary, MeetupTransition, UpdateMeetup,
 } from "../../../../libs/contracts/src/meetup.js";
-import { activeCommunityMember, MembershipGuard } from "../communities/membership.guard.js";
+import { activeCommunityAccount, activeCommunityMember, MembershipGuard } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { meetup, meetupChangeNotice, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
+import { community, meetup, meetupChangeNotice, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
 
 const pageSize = 20;
 const minute = 60_000;
@@ -18,6 +20,22 @@ const noticeLifetime = 30 * 24 * 60 * minute;
 type MeetupRow = typeof meetup.$inferSelect;
 type MeetupMember = typeof membership.$inferSelect;
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type ViewerMembership = string | typeof membership.id;
+
+function currentReply(viewer: ViewerMembership) {
+  return and(
+    eq(meetupRsvp.communityId, meetup.communityId), eq(meetupRsvp.meetupId, meetup.id),
+    eq(meetupRsvp.memberId, viewer), eq(meetupRsvp.proposalRevision, meetup.proposalRevision),
+  );
+}
+
+function upcomingConfirmed(now: Date) {
+  return and(gt(meetup.startAt, now), eq(meetup.status, "confirmed"));
+}
+
+function upcomingNeedsReply(now: Date, viewer: ViewerMembership) {
+  return and(gt(meetup.startAt, now), eq(meetup.status, "proposed"), ne(meetup.organizerId, viewer), isNull(meetupRsvp.answer));
+}
 
 type Change =
   | { action: "edit"; input: UpdateMeetup }
@@ -82,13 +100,6 @@ function describeUpdate(row: MeetupRow, details: ReturnType<typeof schedule>): M
     kind: "updated", fields, previousTime: moved || zoneChanged ? noticeTime(row) : null,
     ...(durationChanged ? { previousDurationMinutes: row.durationMinutes } : {}),
   };
-}
-
-function currentReply(memberId: string) {
-  return and(
-    eq(meetupRsvp.communityId, meetup.communityId), eq(meetupRsvp.meetupId, meetup.id),
-    eq(meetupRsvp.memberId, memberId), eq(meetupRsvp.proposalRevision, meetup.proposalRevision),
-  );
 }
 
 function unseenNotice(now: Date) {
@@ -161,11 +172,9 @@ export class MeetupsService {
       const project = ({ row, organizerDisplayName, ownAnswer }: ReturnType<typeof selectRows>[number]) => ({
         ...summary(row, organizerDisplayName), ownAnswer,
       });
-      const future = and(eq(meetup.communityId, communityId), gt(meetup.startAt, new Date(now)));
-      const nextConfirmed = past ? undefined : selectRows(and(future, eq(meetup.status, "confirmed")), 1)[0];
-      const needsReply = past ? [] : selectRows(and(
-        future, eq(meetup.status, "proposed"), ne(meetup.organizerId, actor.id), isNull(meetupRsvp.answer),
-      ), 3);
+      const scope = eq(meetup.communityId, communityId);
+      const nextConfirmed = past ? undefined : selectRows(and(scope, upcomingConfirmed(new Date(now))), 1)[0];
+      const needsReply = past ? [] : selectRows(and(scope, upcomingNeedsReply(new Date(now), actor.id)), 3);
       const rows = selectRows(and(scoped, fromCursor), pageSize + 1, order);
       const page = rows.slice(0, pageSize);
       return {
@@ -204,6 +213,28 @@ export class MeetupsService {
         ...(change.kind === "updated" && change.previousDurationMinutes !== undefined ? { currentDurationMinutes: row.durationMinutes } : {}),
         needsReply: change.kind === "updated" && ownAnswer === null && permissions(row, actor, now).canRsvp,
       };
+    });
+  }
+
+  dashboard(accountId: string): CommunitiesDashboard {
+    return this.db.transaction((tx) => {
+      const now = new Date();
+      const scope = activeCommunityAccount(accountId);
+      const select = (eligibility: SQL | undefined) => tx.select({
+        id: meetup.id, title: meetup.title, startAt: meetup.startAt, communityName: community.name, communitySlug: community.slug,
+      }).from(membership)
+        .innerJoin(user, eq(user.id, membership.accountId))
+        .innerJoin(community, eq(community.id, membership.communityId))
+        .innerJoin(meetup, eq(meetup.communityId, membership.communityId))
+        .leftJoin(meetupRsvp, currentReply(membership.id))
+        .where(and(scope, eligibility))
+        .orderBy(asc(meetup.startAt), asc(meetup.id)).limit(dashboardMeetupLimit).all()
+        .map((row) => ({ ...row, startAt: row.startAt.toISOString() }));
+      const upcoming = select(upcomingConfirmed(now));
+      const needsReply = select(upcomingNeedsReply(now, membership.id));
+      const hasCommunities = upcoming.length > 0 || needsReply.length > 0 || Boolean(tx.select({ id: membership.id })
+        .from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(scope).limit(1).get());
+      return { hasCommunities, upcoming, needsReply };
     });
   }
 
