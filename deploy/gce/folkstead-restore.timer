@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the latest Folkstead backup on the second of each month
+
+[Timer]
+# Virtue Crew's drill runs on the first; keep the two app starts apart.
+OnCalendar=*-*-02 05:30:00 America/Los_Angeles
+Persistent=true
+
+[Install]
+WantedBy=timers.target

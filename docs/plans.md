@@ -30,6 +30,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Members directory](plans/members-directory.md) | Initial slice merged; presentation refreshed | Browsing a community’s members and opening their shared profiles |
 | [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model, lifecycle defaults, and optional profile copying direction confirmed; retention details open | Designing identity, permissions, onboarding, or account lifecycle |
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
+| [Deployment](plans/deployment.md) | Approved; shared VM with Virtue Crew; public demo mode | Changing release packaging, the deploy job, the VM runbook, or backups, or leaving demo mode |
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
 | [First community journey](plans/first-community-journey.md) | Implemented; tested and merged in PR #2; CI passed | Understanding the create/invite/join/conversation baseline |
 | [Discussions](plans/discussions.md) | Slices 1–2 merged; Slices 3–4 proposed (pilot) | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |

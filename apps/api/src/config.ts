@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { assertOrdinaryStorage, demoStorage } from "./demo/storage.js";
+import { assertOrdinaryStorage, demoStorage, hostedDemoStorage } from "./demo/storage.js";
 
 export const APP_CONFIG = Symbol("app-config");
 
@@ -27,22 +27,32 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   if (!validProtocol || configuredUrl.href !== configuredUrl.origin + "/") {
     throw new Error("Set FOLKSTEAD_ORIGIN to the browser origin using HTTPS in production or HTTP loopback for development.");
   }
+  const secret = z.string().min(32).parse(env.BETTER_AUTH_SECRET ?? (local ? randomBytes(32).toString("hex") : undefined));
   const demoEnabled = env.FOLKSTEAD_DEMO === "1";
-  if (demoEnabled && (!local || env.FOLKSTEAD_DATA_DIR !== undefined)) {
-    throw new Error("Demo mode requires development and its checkout-owned storage; omit FOLKSTEAD_DATA_DIR");
+  let demo: ReturnType<typeof demoStorage> | undefined;
+  if (demoEnabled && local) {
+    if (env.FOLKSTEAD_DATA_DIR !== undefined) {
+      throw new Error("Local demo mode uses its checkout-owned storage; omit FOLKSTEAD_DATA_DIR");
+    }
+    demo = demoStorage();
+  } else if (demoEnabled) {
+    // The public hosted demo: anyone can reset its data, so it only claims an
+    // explicitly configured directory that is empty or already marked as demo data.
+    if (!env.FOLKSTEAD_DATA_DIR) throw new Error("The hosted demo requires an explicit FOLKSTEAD_DATA_DIR");
+    demo = hostedDemoStorage(env.FOLKSTEAD_DATA_DIR);
   }
-  const demo = demoEnabled ? demoStorage() : undefined;
   const dataDirectory = demo?.directory ?? resolve(env.FOLKSTEAD_DATA_DIR ?? ".folkstead");
   if (!demo) assertOrdinaryStorage(dataDirectory);
   const config: AppConfig = {
     origin: configuredUrl.origin,
     local,
     ...(demo ? { demo: { cookiePrefix: demo.cookiePrefix } } : {}),
-    secret: z.string().min(32).parse(env.BETTER_AUTH_SECRET ?? (local ? randomBytes(32).toString("hex") : undefined)),
+    secret,
     databasePath: resolve(dataDirectory, "folkstead.sqlite"),
   };
 
-  const mail = local ? undefined : {
+  // Development and demo mail stays in the in-process test inbox.
+  const mail = local || demo ? undefined : {
     url: z.url({ protocol: /^smtps$/ }).parse(env.FOLKSTEAD_SMTP_URL),
     from: z.email().parse(env.FOLKSTEAD_SMTP_FROM),
   };

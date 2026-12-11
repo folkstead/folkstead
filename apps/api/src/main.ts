@@ -4,16 +4,13 @@ import { existsSync } from "node:fs";
 import express from "express";
 import { createApp } from "./app.module.js";
 import { readConfig } from "./config.js";
-import { createMailService, openLocalInbox } from "./mail/mail.service.js";
+import { openMail } from "./mail/mail.service.js";
 
 const { config, apiPort, host, mail, dataDirectory } = readConfig(process.env);
 const unlockDemo = config.demo ? lockDemo(dataDirectory) : undefined;
 process.once("exit", () => unlockDemo?.());
-const inbox = config.local ? await openLocalInbox() : undefined;
-const transport = mail ?? (inbox ? { url: inbox.url, from: "folkstead@example.test" } : undefined);
-if (!transport) throw new Error("SMTP is required");
-const mailService = createMailService(transport.url, transport.from);
-const runtime = await createApp(config, mailService, inbox);
+const delivery = await openMail(config, mail);
+const runtime = await createApp(config, delivery.mail, delivery.inbox);
 const webDirectory = resolve("dist/web");
 
 if (!config.local && existsSync(resolve(webDirectory, "index.html"))) {
@@ -33,8 +30,7 @@ console.log("Folkstead API listening on port", apiPort);
 
 async function stop() {
   await runtime.close();
-  mailService.close();
-  await inbox?.close();
+  await delivery.close();
 }
 
 process.once("SIGINT", () => void stop());

@@ -14,8 +14,16 @@ export function assertOrdinaryStorage(directory: string) {
 }
 
 export function demoStorage(root = checkoutDirectory) {
-  const directory = resolve(root, ".folkstead-demo");
-  let ancestor = resolve(root);
+  return claimDemoStorage(resolve(root, ".folkstead-demo"), resolve(root), "Folkstead local demo sandbox v1");
+}
+
+/** The operator-enabled public demo owns its configured data directory outright. */
+export function hostedDemoStorage(directory: string) {
+  return claimDemoStorage(resolve(directory), resolve(directory), "Folkstead hosted demo v1");
+}
+
+function claimDemoStorage(directory: string, owner: string, label: string) {
+  let ancestor = dirname(directory);
   while (true) {
     if (lstatSync(ancestor).isSymbolicLink()) throw new Error("Demo storage cannot use linked paths");
     const parent = dirname(ancestor);
@@ -33,10 +41,10 @@ export function demoStorage(root = checkoutDirectory) {
   mkdirSync(directory, { recursive: true });
   regular(join(directory, "logos"), "directory");
   for (const file of ["folkstead.sqlite", "folkstead.sqlite-wal", "folkstead.sqlite-shm", "runtime.lock", "runtime.lock-journal"]) regular(join(directory, file), "file");
-  const cookiePrefix = "folkstead-demo-" + createHash("sha256").update(resolve(root)).digest("hex").slice(0, 16);
+  const cookiePrefix = "folkstead-demo-" + createHash("sha256").update(owner).digest("hex").slice(0, 16);
   const marker = join(directory, markerName);
   regular(marker, "file");
-  const ownership = "Folkstead local demo sandbox v1\n" + cookiePrefix + "\n";
+  const ownership = label + "\n" + cookiePrefix + "\n";
   if (!lstatSync(marker, { throwIfNoEntry: false })) {
     if (readdirSync(directory).length > 0) throw new Error("Refusing to claim populated unmarked demo storage");
     writeFileSync(marker, ownership, { flag: "wx" });

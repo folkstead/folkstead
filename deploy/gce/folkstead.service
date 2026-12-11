@@ -1,0 +1,50 @@
+[Unit]
+Description=Folkstead
+ConditionPathExists=/opt/folkstead/releases/current/dist/api/apps/api/src/main.js
+Wants=systemd-resolved.service
+After=systemd-resolved.service
+
+[Service]
+User=folkstead
+Group=folkstead
+# The app resolves dist/web and apps/api/migrations from its working directory.
+WorkingDirectory=/opt/folkstead/releases/current
+StateDirectory=folkstead
+StateDirectoryMode=0700
+UMask=0077
+# Holds only FOLKSTEAD_ORIGIN, BETTER_AUTH_SECRET, FOLKSTEAD_SMTP_URL, and
+# FOLKSTEAD_SMTP_FROM. Values in this file override the settings below.
+EnvironmentFile=/etc/folkstead/app.env
+Environment=NODE_ENV=production
+Environment=FOLKSTEAD_API_HOST=127.0.0.1
+Environment=FOLKSTEAD_API_PORT=3082
+Environment=FOLKSTEAD_DATA_DIR=/var/lib/folkstead
+# Let V8 collect garbage well before the cgroup limit on the shared e2-micro.
+Environment=NODE_OPTIONS=--max-old-space-size=192
+ExecStartPre=+/usr/sbin/nft -f /etc/folkstead/egress.nft
+ExecStart=/usr/local/bin/node dist/api/apps/api/src/main.js
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=15s
+MemoryMax=300M
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/folkstead
+ProtectHome=true
+ProtectProc=invisible
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+InaccessiblePaths=-/opt/virtue-crew -/var/lib/virtue-crew -/etc/virtue-crew -/opt/medspread -/var/lib/medspread -/etc/medspread
+RestrictAddressFamilies=AF_INET
+SystemCallArchitectures=native
+SystemCallFilter=~io_uring_setup
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

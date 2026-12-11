@@ -1,0 +1,16 @@
+[Unit]
+Description=Back up the Folkstead database, logos, and recovery configuration
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+EnvironmentFile=/etc/folkstead/backup.env
+RuntimeDirectory=folkstead-backup
+RuntimeDirectoryMode=0700
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/local/libexec/folkstead-database-backup backup
+TimeoutStartSec=15min

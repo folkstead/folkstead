@@ -1,0 +1,10 @@
+{
+  "name": "deploy-gce",
+  "projectType": "application",
+  "sourceRoot": "deploy/gce",
+  "targets": {
+    "lint": { "command": "eslint deploy/gce" },
+    "typecheck": { "command": "tsc -p deploy/gce --noEmit" },
+    "test": { "command": "vitest run --config deploy/gce/vitest.config.ts" }
+  }
+}

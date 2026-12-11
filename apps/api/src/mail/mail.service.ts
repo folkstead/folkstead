@@ -2,6 +2,7 @@ import { once } from "node:events";
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import { SMTPServer } from "smtp-server";
+import type { AppConfig } from "../config.js";
 
 export const MAIL = Symbol("mail");
 
@@ -38,6 +39,16 @@ export function createMailService(smtpUrl: string, from: string): MailService {
   };
 }
 
+/** Mail kept for the test inbox page instead of being delivered. */
+export interface TestInbox {
+  messages: Message[];
+}
+
+function keep(messages: Message[], message: Message) {
+  messages.push(message);
+  if (messages.length > 100) messages.splice(0, messages.length - 100);
+}
+
 export async function openLocalInbox() {
   const messages: Message[] = [];
   const smtp = new SMTPServer({
@@ -50,9 +61,8 @@ export async function openLocalInbox() {
           return;
         }
         for (const { address } of envelope.envelope.rcptTo) {
-          messages.push({ to: address, subject: mail.subject ?? "", text: mail.text ?? "" });
+          keep(messages, { to: address, subject: mail.subject ?? "", text: mail.text ?? "" });
         }
-        if (messages.length > 100) messages.splice(0, messages.length - 100);
         callback();
       }, () => callback(new Error("Message could not be read")));
     },
@@ -69,3 +79,37 @@ export async function openLocalInbox() {
 }
 
 export type LocalInbox = Awaited<ReturnType<typeof openLocalInbox>>;
+
+/**
+ * Captures the hosted demo's mail in memory without any network delivery, so
+ * seeded and visitor addresses never reach a real relay.
+ */
+export function captureMail(): { mail: MailService; inbox: TestInbox } {
+  const messages: Message[] = [];
+  return {
+    mail: {
+      send({ to, subject, text }) {
+        keep(messages, { to, subject, text });
+        return Promise.resolve();
+      },
+      close: () => undefined,
+    },
+    inbox: { messages },
+  };
+}
+
+/** Chooses where this process sends mail: the local test inbox, the hosted demo capture, or SMTPS. */
+export async function openMail(config: Pick<AppConfig, "local" | "demo">, smtp: { url: string; from: string } | undefined) {
+  if (config.local) {
+    const inbox = await openLocalInbox();
+    const mail = createMailService(inbox.url, "folkstead@example.test");
+    return { mail, inbox, async close() { mail.close(); await inbox.close(); } };
+  }
+  if (config.demo) {
+    const captured = captureMail();
+    return { ...captured, close: () => Promise.resolve() };
+  }
+  if (!smtp) throw new Error("SMTP is required");
+  const mail = createMailService(smtp.url, smtp.from);
+  return { mail, inbox: undefined, close() { mail.close(); return Promise.resolve(); } };
+}

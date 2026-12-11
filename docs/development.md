@@ -54,11 +54,12 @@ mode from claiming populated ordinary storage, and ordinary mode refuses marked
 demo storage. These ports are stable across restarts
 when available; occupied ports fall back to free ports, so always check the
 printed URL. Browser and API binds are strict. Leave `FOLKSTEAD_DATA_DIR` unset:
-demo mode rejects directory overrides, linked storage paths, and production
-mode. Only one demo API can own a checkout's sandbox at a time; its operating
+local demo mode rejects directory overrides and linked storage paths. Only one demo API can own a checkout's sandbox at a time; its operating
 system lock is released even after an abrupt stop. API mutations require the
-exact browser origin. The demo page is excluded from production builds and demo
-API endpoints are absent in ordinary development and production.
+exact browser origin. Demo API endpoints are absent in ordinary development and
+production, and production builds show the demo pages only when the API serves
+them. The operator-enabled [hosted demo](plans/deployment.md#public-demo-mode) is
+the only production use.
 
 Keep the launch terminal running while using the preview. Ctrl+C stops this demo
 stack. Restart the command to reload API changes; Vite updates browser changes.
@@ -101,4 +102,4 @@ npx --yes pnpm@12.26.0 e2e
 
 The browser suite starts and stops a test API and Vite server, and deletes its temporary SQLite and logo data on exit. It uses ports 5273 and 3273, configurable with `FOLKSTEAD_E2E_WEB_PORT` and `FOLKSTEAD_E2E_API_PORT`. Failed test traces in `test-results/` can contain test account or invitation data.
 
-The build places browser assets in `dist/web` and the API entry point in `dist/api/apps/api/src/main.js`. Run that entry point from the repository root so it can find the committed migrations and browser build. Production mode requires an HTTPS origin, an explicit auth secret, and TLS SMTP settings supplied through the environment. External launch remains a separate stage.
+The build places browser assets in `dist/web` and the API entry point in `dist/api/apps/api/src/main.js`. Run that entry point from the repository root so it can find the committed migrations and browser build. Production mode requires an HTTPS origin, an explicit auth secret, and TLS SMTP settings supplied through the environment. The [deployment plan](plans/deployment.md) and [VM runbook](../deploy/gce/README.md) cover the hosted release.

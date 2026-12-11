@@ -28,7 +28,7 @@ import { ProfileDatesService } from "./profile-dates/profile-dates.service.js";
 import { MembersController } from "./members/members.controller.js";
 import { MembersService } from "./members/members.service.js";
 import { MAIL } from "./mail/mail.service.js";
-import type { LocalInbox, MailService } from "./mail/mail.service.js";
+import type { MailService, TestInbox } from "./mail/mail.service.js";
 import { ChatModule } from "./chat/chat.module.js";
 
 @Controller("api")
@@ -77,8 +77,7 @@ class AppModule {
   }
 }
 
-export async function createApp(config: AppConfig, mail: MailService, inbox?: LocalInbox) {
-  if (config.demo && !config.local) throw new Error("Demo mode requires local development");
+export async function createApp(config: AppConfig, mail: MailService, inbox?: TestInbox) {
   const database = openDatabase(config.databasePath);
   const adapter = new ExpressAdapter();
   const server = adapter.getInstance<ReturnType<typeof express>>();
@@ -152,7 +151,8 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Lo
       try { await authHandler(request, response); } finally { end?.(); }
     });
     mountDemo(server, config, database.db, auth, inbox, admission?.begin);
-    if (config.local && inbox) {
+    // Development and the hosted demo capture mail here; production SMTP never does.
+    if ((config.local || config.demo) && inbox) {
       server.get("/api/dev/inbox", (request, response) => {
         if (request.socket.remoteAddress !== "127.0.0.1" || request.get("sec-fetch-site") === "cross-site") {
           response.sendStatus(404);
