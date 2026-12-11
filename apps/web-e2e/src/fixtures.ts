@@ -92,10 +92,10 @@ export async function join(page: Page, name: string, displayName: string) {
 }
 
 export async function post(page: Page, title: string, body: string) {
-  await page.getByRole("link", { name: "Conversations", exact: true }).click();
+  await page.getByRole("link", { name: "Discussions", exact: true }).click();
   await page.getByLabel("Topic", { exact: true }).fill(title);
   await page.getByLabel("Your message", { exact: true }).fill(body);
-  await page.getByRole("button", { name: "Post conversation" }).click();
+  await page.getByRole("button", { name: "Post discussion" }).click();
   await page.getByRole("link", { name: title, exact: true }).click();
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 }

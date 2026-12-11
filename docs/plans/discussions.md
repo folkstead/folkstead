@@ -1,0 +1,167 @@
+# Discussions
+
+Status — Product direction agreed. Slice 1 implemented, pending review.
+Slices 2–4 are proposed.
+
+[Planning index](../plans.md) · [Community Chat](community-chat.md) ·
+[First community journey](first-community-journey.md) ·
+[UI style guide](../ui-style-guide.md)
+
+## Product direction
+
+Chat supports quick exchanges. Discussions gives a community a place to put a
+question, proposal, or decision under a title, reply over several days, and
+return to the same topic later. A member might use Chat to ask who is free on
+Saturday and start a discussion to decide what to do for next month's meetup.
+
+Rename the existing Conversations feature to **Discussions**. Keep it in the
+desktop community navigation and under **More** on phones. Let members share a
+discussion in Community Chat so others can find the topic and reply in the
+thread. Use the existing topic and reply records, permissions, and links as
+the starting point.
+
+Use the shared community shell, controls, spacing, and theme tokens. Give the
+topic title visual priority and use quieter styling for author and time. Keep
+reading widths comfortable and use panels where they help group content. Use
+consistent names across the list, thread, and Chat share so members can follow
+the same topic across views. Follow the [UI style guide](../ui-style-guide.md).
+
+## Slice 1 — Give Discussions a clear home
+
+**Prerequisite** — The first community journey's topic and reply flow.
+
+Update the desktop navigation, mobile More menu, Welcome link, and topic and
+reply flow copy. Make **Discussions** the list page heading, with the community
+name as supporting context. Use the topic title as the detail page heading.
+When topics exist, place a **Browse discussions** link near the introduction
+that takes members to **Recent Discussions**. Give readers a **Start a discussion**
+link back to the form. Both links move focus to their destination and keep the
+form draft intact. Use **Start a Discussion** for the form heading and **Post discussion**
+for its action. Keep existing
+`/c/:slug/conversations` page and thread URLs and `/threads` API paths so
+bookmarks, sign-in returns, and existing data continue to work.
+
+**Verify** — On desktop and at phone width, open Discussions from navigation
+and Welcome, open an existing topic, start a new one, and reply. Check that
+More shows the current destination and the fixed bar clears the content and
+keyboard focus. At a narrow phone width, use the browse and start links with
+the keyboard and confirm a partial draft survives both jumps. Open a saved
+topic link when signed in and through sign-in.
+Run the existing journey and isolation coverage with the new labels.
+
+## Slice 2 — Share a discussion in Community Chat
+
+**Prerequisites** — Slice 1 and the Meetup sharing flow in Chat, merged in PR #25.
+
+From an open topic, **Share in Community Chat** takes an active member to the
+composer with that discussion attached. The member can review the title, add an
+optional caption, remove the attachment, and explicitly send. The resulting
+message shows the title and opens the original topic. The discussion body and
+replies stay in the topic. A message can have one attachment. If a Meetup share
+is already in the draft, let the member choose which attachment to keep and
+preserve the caption. Start with the Community Chat feed.
+
+Place **Share in Community Chat** with the opening post as a secondary action.
+On arrival in Chat, focus the composer and announce the attachment. Show the
+title and **Remove attachment** with the draft, and give **Send** primary
+emphasis. In the feed, use a compact preview with a **Discussion** label and
+the title as the link to the topic. Let long titles and controls wrap at phone
+width. Show a quiet unavailable state when the topic cannot be opened.
+
+Use the existing Meetup handoff and retry behavior as the implementation
+reference. Add a typed, community-scoped thread reference and resolve its title on
+authorized reads. The server validates active membership, posting permission,
+and the target community. An unavailable target shows a generic unavailable
+state without its title or content. A removed message hides the attachment.
+Keep in-progress and failed shares scoped to the current membership and feed,
+and preserve a newer draft when retrying an earlier send.
+
+**Verify** — In two active member sessions, share an existing topic on desktop
+or phone. The second member sees it arrive, opens it, and replies in the topic.
+Cover attachment removal before sending, retry after a lost response with no
+duplicate post, a later draft surviving retry, a foreign or missing thread ID,
+removed Chat messages, and access after membership is lost. Attempt the foreign
+share with a login that belongs to both communities. Confirm the link and
+composer remain usable by keyboard and with a long title at phone width. Keep
+the existing Meetup sharing, quote, reaction, and unread behavior under test.
+
+## Pilot and follow-up slices
+
+After Slices 1 and 2, run a small, agreed pilot with a community that has a way
+to handle inappropriate content. Post a real question as a discussion, share
+it once in Community Chat, invite replies over several days, and post the outcome
+as a normal reply. Check whether members find the topic from Chat, return to
+contribute, and can find the outcome later. Ask where they looked first when
+returning.
+
+### Slice 3 — Find active discussions again
+
+**Prerequisite** — The pilot shows that ongoing topics are hard to find from
+the Discussions list.
+
+Propose showing recent reply activity and sorting by latest activity, so a new
+reply can bring an older topic back into view. Keep the list compact and
+title-first, group reply activity with its timestamp, and make the ordering
+clear. Preserve drafts and keyboard focus when refreshing. Keep pagination
+stable with a deterministic tie-breaker and the existing refresh/reset behavior
+when the list changes. Verify that a fresh reply moves the topic up after
+refresh, topics with no replies use their creation time, and paging across equal
+timestamps or changed activity does not silently omit topics or show duplicates.
+
+### Slice 4 — Make decisions easy to find in a topic
+
+**Prerequisite** — The pilot shows that members can find a topic but have trouble
+finding the result among its replies. This slice depends on the pilot, independently
+of Slice 3.
+
+Propose letting the topic author mark one reply as the outcome. Show it in a
+labeled section near the top with the reply author's name and a way to reach the
+original reply in context. Keep replies open. Verify that the author can set,
+replace, and clear the outcome with labeled controls. Check that another member
+cannot set it and that a reply from another topic or community cannot be
+selected. Define behavior for unavailable authors or replies in the
+implementation plan.
+
+Consider subscriptions, unread badges, search, and categories only when use
+shows a need. Confirm discussion moderation, retention, and account lifecycle
+requirements before broad rollout. Editing or removing topics would also need
+to preserve create retry semantics and update existing Chat shares.
+[Accounts and owner access](accounts-and-owner-access.md)
+
+## Visual review
+
+During implementation planning, preview the list and topic from Slice 1 and the
+share composer and sent message from Slice 2 at phone and desktop widths.
+Use the same realistic topic across screens to check hierarchy, wording, and
+the handoff into Chat. Review the rendered slice in supported themes and with
+enlarged text before delivery.
+
+- Use a 120-character title, a long display name, multiline posts, and enough
+  replies to scroll. Check title wrapping, reading width, and visible keyboard
+  focus. At phone width, check that the keyboard and bottom navigation leave
+  the composer and its actions reachable.
+- Check applicable empty, loading, pending, failed, and unavailable states.
+  Keep control labels and dimensions stable during pending actions, preserve
+  drafts on failure, and use shared save confirmations and inline errors.
+
+## Reference and delivery
+
+The inspected Virtue Crew navigation and routes provide Chat and Activity Ideas
+under Meetups. Activity Ideas is the closest titled flow. Its detail view gives
+an idea a stable destination, and Chat Meetup shares open the source record.
+Folkstead applies those patterns to existing community-wide titled topics so
+members can discuss any community question and reply in one place. Topic access
+and Chat shares follow Folkstead's active community membership rules. Virtue
+Crew asks the sender to choose a destination. Folkstead opens the Community Chat
+composer directly because this slice has one destination and uses the same
+handoff as Folkstead's Meetup shares.
+[Virtue Crew routes](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L119) ·
+[Activity Ideas](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/activity-ideas.tsx#L49) ·
+[Share to Chat dialog](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/share-to-chat.tsx#L12) ·
+[Chat Meetup shares](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L1765) ·
+[Mobile navigation decision](reference-findings.md#mobile-community-navigation)
+
+Implement one approved slice per thread. Use the existing web journey,
+conversations API, Chat, and browser isolation suites where affected. For
+implementation PRs, run lint, type checks, tests, build, and browser CI. The
+phone and desktop checks above belong on the feature-worktree preview checklist.

@@ -20,6 +20,15 @@
 - Keep content and control positions stable during background refreshes.
   Show an empty state after a successful load returns no items.
 
+## Shared Content Previews
+
+Identify the content type and use the title as the link to its source. Include
+only the details that help members recognize the item. In a composer, group the
+preview and its remove action together above or beside the editable message.
+Let titles and controls wrap on narrow screens so members can read and act
+without hovering. If the source becomes unavailable, show a concise message
+in the preview's place.
+
 ## Visual Review
 
 Inspect the rendered page at phone and desktop widths with realistic content.
