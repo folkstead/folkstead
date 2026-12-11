@@ -18,31 +18,59 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Check whitespace and conflict markers
+        id: hygiene
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          set -euo pipefail
           base="${BASE_SHA:-HEAD^1}"
           if [[ "$base" == 0000000000000000000000000000000000000000 ]]; then
             base="$(git hash-object -t tree /dev/null)"
           fi
           git diff --check "$base" HEAD --
 
+          plan_only=false
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            diff_status=0
+            git diff --quiet --no-renames "$base" HEAD -- . \
+              ':(exclude,glob)docs/plans.md' \
+              ':(exclude,glob)docs/plans/*.md' || diff_status=$?
+            case "$diff_status" in
+              0) plan_only=true ;;
+              1) ;;
+              *)
+                echo "Unable to determine whether the pull request is docs-only (git diff status $diff_status)." >&2
+                exit "$diff_status"
+                ;;
+            esac
+          fi
+
+          echo "plan_only=$plan_only" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: steps.hygiene.outputs.plan_only != 'true'
         with:
           node-version-file: .node-version
           package-manager-cache: false
       - name: Install locked dependencies
+        if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 install --frozen-lockfile
       - name: Lint
+        if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 lint
       - name: Type check
+        if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 typecheck
       - name: Test
+        if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 test
       - name: Build
+        if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 build
       - name: Install Chromium
+        if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 exec playwright install --with-deps chromium
       - name: Browser journey and community isolation
+        if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 e2e
