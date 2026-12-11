@@ -81,7 +81,7 @@ export function JoinPage({ token, preview, onJoined }: {
         const community = await api("/api" + destination + "/accept", communitySchema, jsonPost(parsed.data));
         if (isCurrent()) {
           onJoined();
-          await navigate({ to: "/c/$slug/welcome", params: { slug: community.slug }, replace: true });
+          await navigate({ to: "/c/$slug/home", params: { slug: community.slug }, replace: true });
         }
       } catch (error) {
         if (error instanceof ApiError && error.code === "INVITATION_GUIDELINES_CHANGED") {

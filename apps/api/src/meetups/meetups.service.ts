@@ -240,6 +240,27 @@ export class MeetupsService {
     });
   }
 
+  priorities(accountId: string, communityId: string) {
+    return this.db.transaction((tx) => {
+      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const now = new Date();
+      const scope = eq(meetup.communityId, communityId);
+      const select = (eligibility: SQL | undefined, limit: number) => tx.select({
+        row: meetup, ownAnswer: meetupRsvp.answer,
+      }).from(meetup)
+        .leftJoin(meetupRsvp, currentReply(actor.id))
+        .where(and(scope, eligibility))
+        .orderBy(asc(meetup.startAt), asc(meetup.id))
+        .limit(limit)
+        .all()
+        .map(({ row }) => ({ id: row.id, title: row.title, startAt: row.startAt.toISOString() }));
+      return {
+        nextConfirmed: select(upcomingConfirmed(now), 1)[0] ?? null,
+        needsReply: select(upcomingNeedsReply(now, actor.id), 3),
+      };
+    });
+  }
+
   detail(accountId: string, communityId: string, id: string): MeetupDetail {
     return this.db.transaction((tx) => {
       const { membership: actor } = this.memberships.require(accountId, communityId);

@@ -88,7 +88,8 @@ export async function join(page: Page, name: string, displayName: string) {
   await page.getByLabel(/Your name here/).fill(displayName);
   await page.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
   await page.getByRole("button", { name: "Join community" }).click();
-  await expect(page.getByRole("heading", { name: "Welcome, " + displayName + "." })).toBeVisible();
+  await expect(page).toHaveURL(/\/c\/[^/]+\/home$/);
+  await expect(page.getByText("Welcome, " + displayName + ".", { exact: true })).toBeVisible();
 }
 
 export async function post(page: Page, title: string, body: string) {
