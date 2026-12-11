@@ -4,7 +4,7 @@ Status: Approved for implementation, limited to invitations bound to a verified 
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
 
-Communities continue to use verified-email invitations for this slice. Email-free joining and unbound links have a separate design and approval path.
+Communities continue to use verified-email invitations for this slice. Email-free joining and unbound links have a separate design and approval path in [community email requirements](community-email-policy.md).
 
 ## Owner and recipient flow
 
