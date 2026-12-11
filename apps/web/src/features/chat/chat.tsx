@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
-import { chatChangesSchema, chatEmojiSchema, chatMeetupQuote, chatMessageSchema, chatPageSchema, chatQuoteExcerptLength, chatReadPositionSchema } from "../../../../../libs/contracts/src/chat";
+import { chatChangesSchema, chatEmojiSchema, chatMeetupQuote, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatQuoteExcerptLength, chatReadPositionSchema } from "../../../../../libs/contracts/src/chat";
 import type { ChatEmoji, ChatFeed, ChatMessage, ChatPage, SetChatReaction } from "../../../../../libs/contracts/src/chat";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
@@ -41,12 +41,15 @@ function newerMessage(left: ChatMessage | undefined, right: ChatMessage) {
   if (left.removed) return left;
   const text = right.version >= left.version ? right : left;
   const reactions = right.reactionRevision >= left.reactionRevision ? right : left;
+  const pin = right.pinRevision >= left.pinRevision ? right : left;
   return {
     ...text,
     quote: newerQuote(left.quote, right.quote),
     meetup: (right.meetup?.version ?? 0) >= (left.meetup?.version ?? 0) ? right.meetup : left.meetup,
     reactions: reactions.reactions,
     reactionRevision: reactions.reactionRevision,
+    pinned: pin.pinned,
+    pinRevision: pin.pinRevision,
   };
 }
 
@@ -101,6 +104,9 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
   const [showReactions, setShowReactions] = useState(false);
   const [reactionPending, setReactionPending] = useState(false);
   const [failedReaction, setFailedReaction] = useState<SetChatReaction>();
+  const [pinPending, setPinPending] = useState(false);
+  const [pinError, setPinError] = useState(false);
+  const pinAttempt = useRef<{ pinned: boolean; key: string }>();
   const [heldChip, setHeldChip] = useState<{ reaction: ChatMessage["reactions"][number]; trigger: HTMLButtonElement }>();
   const reactionInFlight = useRef(false);
   const actionsTrigger = useRef<HTMLElement>(null);
@@ -164,6 +170,25 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
     }
   }
 
+  async function setPin(pinned: boolean) {
+    if (pinPending) return;
+    setPinPending(true);
+    setPinError(false);
+    if (pinAttempt.current?.pinned !== pinned) pinAttempt.current = { pinned, key: crypto.randomUUID() };
+    try {
+      const next = await api(path + "/pin", chatMessageSchema, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pinned, operationKey: pinAttempt.current.key }),
+      });
+      pinAttempt.current = undefined;
+      onChanged(next);
+    } catch {
+      setPinError(true);
+    } finally {
+      setPinPending(false);
+    }
+  }
+
   async function mutate(kind: "edit" | "remove") {
     setPending(true);
     setError("");
@@ -207,6 +232,7 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
         <Button variant="secondary" onClick={() => void copyLink()}>Copy link</Button>
         {canPost && message.isOwn && !message.removed && <Button variant="secondary" onClick={() => { setBody(message.body ?? ""); setReviewedVersion(message.version); setStale(false); attempt.current = undefined; setMode("edit"); }}>Edit</Button>}
         {canRemove && !message.removed && <Button variant="secondary" className="chat-remove" onClick={() => { setReviewedVersion(message.version); setStale(false); attempt.current = undefined; setMode("remove"); }}>Remove</Button>}
+        {community.membership.role === "owner" && !message.removed && <Button variant="secondary" aria-disabled={pinPending} onClick={() => void setPin(!message.pinned)}>{message.pinned ? "Unpin message" : "Pin message"}</Button>}
       </div>
       {!message.removed && showReactions && <div className="row chat-reactions" aria-label="Add reaction" role="group">
         {chatEmojiSchema.options.map((emoji) => reactionButton(emoji, false))}
@@ -216,6 +242,7 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
       <p className="error" role="alert">We couldn’t save your reaction.</p>
       <Button variant="secondary" aria-disabled={reactionPending} onClick={(event) => void react(failedReaction, event.currentTarget)}>Retry reaction</Button>
     </div>}
+    {pinError && <p className="error" role="alert">We couldn’t update the pin. Try again.</p>}
     {copyStatus && <p className={copyStatus === "Link copied." ? "hint" : "error"} role="status">{copyStatus}</p>}
     {!message.removed && mode === "edit" && <form className="chat-inline-form form-stack" onSubmit={(event) => { event.preventDefault(); void mutate("edit"); }}>
       <Field as="textarea" label="Edit message" error={error || undefined} controlProps={{ value: body, onChange: (event) => setBody(event.target.value), maxLength: 2_000, required: true }} />
@@ -266,13 +293,75 @@ function ChatMessageRow({ message, community, feed, canPost, navigate, highlight
       {message.quote.edited && !message.quote.unavailable && <span className="meta">Edited</span>}
     </a></blockquote>}
     <div className="row spread chat-message-meta">
-      <p><span className="author">{message.author?.displayName ?? "Former member"}</span>{message.edited && !message.removed && <span className="meta"> · Edited</span>}</p>
+      <p><span className="author">{message.author?.displayName ?? "Former member"}</span>{message.edited && !message.removed && <span className="meta"> · Edited</span>}{message.pinned && !message.removed && <span className="meta"> · Pinned</span>}</p>
       <time className="meta" dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
     </div>
     {(message.removed || message.body) && <p className="reading-text">{message.removed ? "Message removed" : message.body}</p>}
     {!message.removed && message.meetup && <ChatMeetupCard meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     <MessageActions message={message} community={community} feed={feed} canPost={canPost} onReply={onReply} onChanged={onChanged} />
   </article>;
+}
+
+function PinnedMessages({ community, feed, navigate, refresh }: {
+  community: Community; feed: ChatFeed; navigate: ((url: string) => void) | undefined; refresh: number;
+}) {
+  const base = chatPath(community.id, feed) + "/pins";
+  const [items, setItems] = useState<ChatMessage[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [pageCursor, setPageCursor] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadedBase, setLoadedBase] = useState("");
+  const [retry, setRetry] = useState(0);
+  const generation = useRef(0);
+  const denied = useRef(false);
+
+  useEffect(() => {
+    if (denied.current) return;
+    const controller = new AbortController();
+    const current = ++generation.current;
+    setLoading(true);
+    void api(base + (pageCursor ? "?cursor=" + encodeURIComponent(pageCursor) : ""), chatPinsPageSchema, { signal: controller.signal }).then((page) => {
+      if (generation.current !== current) return;
+      setItems(page.items);
+      setNextCursor(page.nextCursor);
+      setError(false);
+      setLoadedBase(base);
+      setLoading(false);
+    }).catch((caught: unknown) => {
+      if (generation.current === current && !(caught instanceof DOMException && caught.name === "AbortError")) {
+        if (caught instanceof ApiError && (caught.status === 401 || caught.status === 403 || caught.status === 404)) { denied.current = true; setItems([]); setNextCursor(null); }
+        setError(true);
+        setLoading(false);
+      }
+    });
+    return () => { controller.abort(); generation.current++; };
+  }, [base, pageCursor, refresh, retry]);
+
+  useEffect(() => {
+    const focus = () => setRetry((value) => value + 1);
+    window.addEventListener("focus", focus);
+    return () => window.removeEventListener("focus", focus);
+  }, []);
+
+  return <div className="chat-pins-shell"><details className="chat-pins">
+    <summary>Pinned Messages</summary>
+    <div className="chat-pins-content">
+      {loadedBase !== base && !error && <p className="hint" role="status">Loading pinned messages…</p>}
+      {loadedBase === base && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
+      {loadedBase === base && items.map((item) => <div className="chat-pin" key={item.id}>
+        <p className="meta"><span className="author">{item.author?.displayName ?? "Former member"}</span> · <time dateTime={item.createdAt}>{formatTime(item.createdAt)}</time></p>
+        <p className="reading-text">{item.body?.slice(0, 180) ?? chatMeetupQuote}</p>
+        <a href={feedUrl(community.slug, feed, item.id)} onClick={clientLink(navigate)}>View in conversation</a>
+      </div>)}
+      <div className="row">{loadedBase === base && pageCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(null)}>Back to newest pins</Button>}
+        {loadedBase === base && nextCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(nextCursor)}>Earlier pins</Button>}</div>
+      {error && <div className="row"><p className="error" role="alert">We couldn’t load pinned messages.</p><Button variant="secondary" onClick={() => {
+        denied.current = false;
+        setRetry((value) => value + 1);
+      }}>Retry pinned messages</Button></div>}
+    </div>
+  </details>{loadedBase === base && items[0] && <p className="chat-pin-preview">{items[0].body?.slice(0, 100) ?? chatMeetupQuote}</p>}</div>;
 }
 
 export function ChatPageView({ community, feed, initial, contextMessageId, navigate }: {
@@ -297,6 +386,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   const [cursor, setCursor] = useState(initial.changeCursor);
   const [readSequence, setReadSequence] = useState(initial.readSequence);
   const [catchupError, setCatchupError] = useState("");
+  const [pinRefresh, setPinRefresh] = useState(0);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
   const composerId = useId();
   const timeline = useRef<HTMLDivElement>(null);
@@ -444,6 +534,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     setHasOlder(page.hasOlder);
     readRef.current = Math.max(readRef.current, page.readSequence);
     setReadSequence(readRef.current);
+    setPinRefresh((value) => value + 1);
   }
 
   async function catchUp() {
@@ -467,6 +558,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
           return;
         }
         const changes = page.changes;
+        if (changes.some((change) => change.kind === "pin-updated" || change.kind === "edited" || change.kind === "removed")) setPinRefresh((value) => value + 1);
         remember(changes.map((change) => change.message));
         const currentMessages = messagesRef.current;
         const loaded = new Set(currentMessages.map((message) => message.id));
@@ -517,6 +609,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
 
   useEffect(() => {
     let events: EventSource | undefined;
+    let pinRecheck: ReturnType<typeof setTimeout> | undefined;
     const wake = () => { void catchUpRef.current(); };
     const opened = () => { void catchUpRef.current(); void refreshRead().then(() => advanceReadRef.current()); };
     const connect = () => {
@@ -524,6 +617,9 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
       events = new EventSource(base + "/events");
       events.addEventListener("wakeup", wake);
       events.addEventListener("open", opened);
+      events.addEventListener("error", () => {
+        if (!pinRecheck) pinRecheck = setTimeout(() => { pinRecheck = undefined; setPinRefresh((value) => value + 1); }, 500);
+      });
     };
     connect();
     const focus = () => { if (!contextRef.current) { void catchUpRef.current(); void refreshRead().then(() => advanceReadRef.current()); } };
@@ -537,7 +633,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     window.addEventListener("focus", focus);
     window.addEventListener("online", online);
     document.addEventListener("visibilitychange", visibility);
-    return () => { events?.close(); window.removeEventListener("focus", focus); window.removeEventListener("online", online); document.removeEventListener("visibilitychange", visibility); };
+    return () => { events?.close(); if (pinRecheck) clearTimeout(pinRecheck); window.removeEventListener("focus", focus); window.removeEventListener("online", online); document.removeEventListener("visibilitychange", visibility); };
   }, [base, contextMessageId]);
 
   async function advanceRead() {
@@ -681,10 +777,12 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
       <nav className="chat-feeds" aria-label="Chat feeds">
         <a href={feedUrl(community.slug, "community")} onClick={clientLink(navigate)} aria-current={feed === "community" ? "page" : undefined}>Community Chat</a>
         <a href={feedUrl(community.slug, "announcements")} onClick={clientLink(navigate)} aria-current={feed === "announcements" ? "page" : undefined}>Announcements</a>
+        <a href={`/c/${encodeURIComponent(community.slug)}/chat/search`} onClick={clientLink(navigate)}>Search Messages</a>
       </nav>
       <div className="chat-panel panel">
         <header className="chat-heading"><h2>{title}</h2></header>
         {contextMessageId && <aside className="chat-context" data-testid="chat-context"><p className="hint">Viewing a linked message in context.</p><a href={feedUrl(community.slug, feed)} onClick={clientLink(navigate)}>Return to chat</a></aside>}
+        <PinnedMessages community={community} feed={feed} navigate={navigate} refresh={pinRefresh} />
         <div className="chat-status" data-testid="chat-status" aria-live="polite">
           {olderPending && <span>Loading earlier messages…</span>}
           {outbound?.status === "sending" && <span>Sending “{outbound.body || outbound.meetup?.title}”…</span>}
@@ -703,7 +801,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
             {!contextMessageId && message.sequence === unreadStart.current && <p className="chat-unread-divider">New messages</p>}
             <ChatMessageRow message={message} community={community} feed={feed} canPost={canPost} navigate={navigate}
               highlighted={message.id === contextMessageId} onReply={() => setReply(message)}
-              onChanged={(changed) => { if (!mounted.current) return; captureAnchor(); setMessages((current) => {
+              onChanged={(changed) => { if (!mounted.current) return; const prior = known.current.get(changed.id); if (!prior || prior.pinRevision !== changed.pinRevision || prior.version !== changed.version || prior.removed !== changed.removed) setPinRefresh((value) => value + 1); captureAnchor(); setMessages((current) => {
                 const includesChanged = current.some(({ id }) => id === changed.id);
                 const next = safeMerge(current, [changed]).filter(({ id }) => includesChanged || id !== changed.id);
                 messagesRef.current = next;

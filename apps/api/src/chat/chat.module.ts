@@ -7,12 +7,12 @@ import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { ChatDashboardController } from "./chat-dashboard.controller.js";
 import { ChatFeedWakeupsModule } from "./feed-changes.js";
-import { ChatController } from "./chat.controller.js";
+import { ChatController, ChatSearchController } from "./chat.controller.js";
 import { ChatService } from "./chat.service.js";
 
 @Module({
   imports: [ChatFeedWakeupsModule],
-  controllers: [ChatController, ChatDashboardController],
+  controllers: [ChatController, ChatSearchController, ChatDashboardController],
   providers: [SessionGuard, ChatService],
 })
 export class ChatModule {

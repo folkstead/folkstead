@@ -18,6 +18,9 @@ export const setChatReactionSchema = z.object({
 }).strict();
 export type SetChatReaction = z.infer<typeof setChatReactionSchema>;
 
+export const setChatPinSchema = z.object({ pinned: z.boolean(), operationKey: z.uuid() }).strict();
+export type SetChatPin = z.infer<typeof setChatPinSchema>;
+
 export const chatQuoteSchema = z.object({
   messageId: z.uuid(),
   version: z.number().int().positive(),
@@ -41,6 +44,8 @@ export const chatMessageSchema = z.object({
   quote: chatQuoteSchema.nullable(),
   meetup: sharedMeetupSchema.nullable(),
   reactionRevision: sequenceSchema,
+  pinned: z.boolean(),
+  pinRevision: sequenceSchema,
   reactions: z.array(z.object({ emoji: chatEmojiSchema, count: z.int().positive(), isOwn: z.boolean() })),
 });
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
@@ -71,6 +76,23 @@ export const chatPageSchema = z.object({
   unreadCount: sequenceSchema,
 });
 export type ChatPage = z.infer<typeof chatPageSchema>;
+
+const pageLimitSchema = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(50)).default(20);
+export const chatSearchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(200),
+  cursor: z.string().min(1).max(2_000).optional(),
+  limit: pageLimitSchema,
+}).strict();
+export type ChatSearchQuery = z.infer<typeof chatSearchQuerySchema>;
+export const chatPinsQuerySchema = z.object({ cursor: z.string().min(1).max(2_000).optional(), limit: pageLimitSchema }).strict();
+export type ChatPinsQuery = z.infer<typeof chatPinsQuerySchema>;
+export const chatSearchPageSchema = z.object({
+  items: z.array(chatMessageSchema), nextCursor: z.string().nullable(),
+  changeCursors: z.object({ community: sequenceSchema, announcements: sequenceSchema }),
+});
+export const chatPinsPageSchema = z.object({
+  items: z.array(chatMessageSchema), nextCursor: z.string().nullable(), changeCursor: sequenceSchema,
+});
 
 export const createChatMessageSchema = z.object({
   body: z.string().trim().max(2_000).default(""),
@@ -104,7 +126,7 @@ export type ChatChangesQuery = z.infer<typeof chatChangesQuerySchema>;
 
 export const chatChangeSchema = z.object({
   cursor: z.number().int().positive(),
-  kind: z.enum(["created", "edited", "removed", "quote-updated", "meetup-updated", "reaction-updated"]),
+  kind: z.enum(["created", "edited", "removed", "quote-updated", "meetup-updated", "reaction-updated", "pin-updated"]),
   message: chatMessageSchema,
 });
 export const chatChangesSchema = z.object({
