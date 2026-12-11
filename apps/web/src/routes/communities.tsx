@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Community } from "../../../../libs/contracts/src/community";
 import { Button } from "../../../../libs/ui/src/controls";
 import { communityPath } from "../api";
+import { enterChatCommunity } from "../features/chat/draft-store";
 
 export function Intro({ label, title, children }: { label?: string; title: string; children?: ReactNode }) {
   return (
@@ -68,12 +69,14 @@ export function CommunitiesPage({ communities }: { communities: Community[] }) {
 }
 
 export function CommunityFrame({ community }: { community: Community }) {
+  enterChatCommunity(community.id);
   const params = { slug: community.slug };
   return (
     <div className="community-view" data-theme={community.theme}>
       <nav className="community-nav" aria-label="Community">
         <Link to="/c/$slug/welcome" params={params} activeOptions={{ exact: true }}>Welcome</Link>
         <Link to="/c/$slug/meetups" params={params}>Meetups</Link>
+        <Link to="/c/$slug/chat" params={params}>Chat</Link>
         <Link to="/c/$slug/conversations" params={params}>Conversations</Link>
         <Link to="/c/$slug/members" params={params}>Members</Link>
         <Link to="/c/$slug/profile" params={params}>Profile</Link>

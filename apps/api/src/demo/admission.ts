@@ -4,6 +4,18 @@ import { finalize } from "rxjs";
 
 interface PendingRequest { active: number; ended: boolean; complete(): void }
 
+function isChatEventStream(request: express.Request) {
+  if (request.method !== "GET") return false;
+  const match = /^\/communities\/([^/]+)\/chat\/([^/]+)\/events\/?$/.exec(request.path);
+  if (!match) return false;
+  try {
+    const feed = decodeURIComponent(match[2] ?? "");
+    return feed === "community" || feed === "announcements";
+  } catch {
+    return false;
+  }
+}
+
 // A disconnected browser does not cancel an already-running database or mail action.
 export function demoAdmission(flushMail: () => Promise<void>) {
   const requests = new WeakMap<express.Request, PendingRequest>();
@@ -18,6 +30,10 @@ export function demoAdmission(flushMail: () => Promise<void>) {
     };
   }
   const middleware: express.RequestHandler = (request, response, next) => {
+    if (isChatEventStream(request)) {
+      next();
+      return;
+    }
     const previous = tail;
     let finish: () => void = () => undefined;
     const completion = new Promise<void>((resolve) => { finish = resolve; });
