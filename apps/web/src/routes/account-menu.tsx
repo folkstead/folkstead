@@ -8,6 +8,7 @@ export function AccountMenu({ email }: { email: string }) {
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
   const { pending, error, signOut } = useSignOut();
   const close = () => setOpen(false);
+  const version = import.meta.env.VITE_FOLKSTEAD_APP_VERSION;
   return (
     <div className="account-menu" ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
       <button
@@ -31,7 +32,7 @@ export function AccountMenu({ email }: { email: string }) {
         <hr />
         <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
         {error && <p className="error" role="alert">{error}</p>}
-        <p className="meta account-version">Folkstead v{import.meta.env.VITE_FOLKSTEAD_APP_VERSION}</p>
+        <Link to="/changelog" className="account-version" aria-label={`Changelog, version ${version}`} onClick={close}>Folkstead v{version}</Link>
       </div>}
     </div>
   );

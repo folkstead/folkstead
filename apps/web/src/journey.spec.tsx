@@ -12,6 +12,18 @@ const { signup, verification, signOutRequest } = vi.hoisted(() => ({
   signOutRequest: vi.fn<() => Promise<{ error: { code: string } | null }>>(),
 }));
 
+const { changelogImport } = vi.hoisted(() => ({ changelogImport: { fail: true } }));
+
+vi.mock("virtual:folkstead-changelog", () => {
+  if (changelogImport.fail) throw new Error("The changelog chunk did not load.");
+  return {
+    default: [
+      { version: "0.1.0", date: "2025-02-03", changes: ["fix: second", "feat: first"], prNumber: 7 },
+      { version: "0.0.0", date: "2025-01-01", changes: ["Initial commit"], commitSha: "ad6d0133ef63235e1efee10df3711623ef905676" },
+    ],
+  };
+});
+
 vi.mock("./auth-client", () => ({
   auth: { signUp: { email: signup }, sendVerificationEmail: verification, signOut: signOutRequest },
 }));
@@ -262,10 +274,14 @@ it("opens the account menu with the email and platform links, and closes it with
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
   expect(trigger.getAttribute("aria-controls")).toBe("account-menu");
   expect(menu.querySelector(".account-identity")?.textContent).toBe("Signed in asnorth@example.test");
-  expect(Array.from(menu.querySelectorAll("a")).map((link) => link.textContent)).toEqual(["Your Communities", "Communities Dashboard"]);
+  const links = Array.from(menu.querySelectorAll("a"));
+  expect(links.map((link) => link.textContent)).toEqual(["Your Communities", "Communities Dashboard", expect.stringMatching(/^Folkstead v\d+\.\d+\.\d+/)]);
+  const version = links[2];
+  expect(version?.getAttribute("href")).toBe("/changelog");
+  expect(version?.getAttribute("aria-label")).toBe(`Changelog, version ${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`);
   expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe("Your Communities");
   expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Sign out"]);
-  expect(menu.querySelector(".account-version")?.textContent).toMatch(/^Folkstead v\d+\.\d+\.\d+/);
+  expect(version?.classList.contains("account-version")).toBe(true);
   const dashboard = element('#account-menu a[href="/communities/dashboard"]', HTMLAnchorElement);
   dashboard.focus();
   await interact(() => {
@@ -274,6 +290,36 @@ it("opens the account menu with the email and platform links, and closes it with
   expect(container.querySelector("#account-menu")).toBeNull();
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(trigger);
+});
+
+it("shows the changelog from the account menu, retrying when it fails to load", async () => {
+  mockApi(() => Response.json([first]));
+  changelogImport.fail = true;
+  await visit("/communities");
+  await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
+  await interact(() => element('#account-menu a[href="/changelog"]', HTMLAnchorElement).click());
+  expect(container.querySelector("#account-menu")).toBeNull();
+  expect(container.querySelector("h1")?.textContent).toBe("Changelog");
+  expect(document.title).toBe("Changelog \u00b7 Folkstead");
+  await vi.waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toBe("We couldn\u2019t load the changelog."));
+  changelogImport.fail = false;
+  await interact(() => button("Try again")?.click());
+  await vi.waitFor(() => expect(container.querySelectorAll("article")).toHaveLength(2));
+  const [pull, root] = Array.from(container.querySelectorAll("article"));
+  expect(pull?.querySelector("h2")?.textContent).toBe("v0.1.0");
+  const pullLink = pull?.querySelector("a");
+  expect(pullLink?.textContent).toBe("PR #7 (opens in a new tab)");
+  expect(pullLink?.getAttribute("href")).toBe("https://github.com/folkstead/folkstead/pull/7");
+  expect(pullLink?.getAttribute("target")).toBe("_blank");
+  expect(pullLink?.getAttribute("rel")).toBe("noopener noreferrer");
+  expect(pull?.querySelector("time")?.getAttribute("datetime")).toBe("2025-02-03");
+  expect(pull?.querySelector("time")?.textContent).toBe("Feb 3, 2025");
+  expect(Array.from(pull?.querySelectorAll("li") ?? []).map((item) => item.textContent)).toEqual(["feat: first", "fix: second"]);
+  expect(root?.querySelector("h2")?.textContent).toBe("v0.0.0");
+  const commit = root?.querySelector("a");
+  expect(commit?.textContent).toBe("Commit ad6d013 (opens in a new tab)");
+  expect(commit?.getAttribute("href")).toBe("https://github.com/folkstead/folkstead/commit/ad6d0133ef63235e1efee10df3711623ef905676");
+  expect(Array.from(root?.querySelectorAll("li") ?? []).map((item) => item.textContent)).toEqual(["Initial commit"]);
 });
 
 it("closes the account menu when a link is chosen and moves focus to the new page title", async () => {

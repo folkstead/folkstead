@@ -9,7 +9,7 @@
     "test": { "command": "vitest run --config apps/web/vite.config.ts" },
     "build": {
       "command": "vite build --config apps/web/vite.config.ts",
-      "inputs": ["default", "^default", { "env": "FOLKSTEAD_APP_VERSION" }],
+      "inputs": ["default", "^default", { "env": "FOLKSTEAD_APP_VERSION" }, { "runtime": "git rev-parse HEAD" }],
       "outputs": ["{workspaceRoot}/dist/web"]
     }
   }

@@ -68,11 +68,21 @@ old demo session; enter again from `/dev/demo` afterward.
 
 ## App version
 
-The version starts at `1.0.0` on master commit `e1677952b14a7dcb7eda8843f60e1f02042558a9`. Each first-parent commit after it (a merge or squash commit) bumps the version once, using the strongest change among the non-merge commits it introduces. An exclamation mark before the subject colon, or a `BREAKING CHANGE` or `BREAKING-CHANGE` footer, bumps the major version. A `feat` subject bumps the minor version. Anything else bumps the patch version. Merge commit subjects are ignored.
+The version starts at `0.0.0` on the repository's first commit, `ad6d0133ef63235e1efee10df3711623ef905676`. Each first-parent commit after it (a merge or squash commit) bumps the version once, using the strongest change among the non-merge commits it introduces. Merge commit subjects are ignored.
+
+| Commit | Bump |
+| --- | --- |
+| An exclamation mark before the subject colon (`feat!:`), or a `BREAKING CHANGE` or `BREAKING-CHANGE` footer | major |
+| `feat` | minor |
+| `fix`, `docs`, `ci`, `chore`, `refactor`, `perf`, `style`, `test`, `build`, `revert` | patch |
+
+Version 1.0.0 therefore needs a deliberate breaking change, such as `feat!:` or a `BREAKING CHANGE` footer.
 
 Master uses squash merges through the merge queue, so each landing commit counts once. Its subject (the PR title for a multi-commit PR, or the single commit's subject) and any `BREAKING CHANGE` footer decide the bump. Bullet lines in the squash body do not count.
 
-PR builds compute the version from GitHub's test merge and append `-pr.<number>`. CI passes it to the web build as `FOLKSTEAD_APP_VERSION`. Local builds show `1.0.0-dev`, from the root package version. The account menu shows the version at the bottom. Run `node tools/app-version.ts` to print the version for your checkout.
+PR builds compute the version from GitHub's test merge and append `-pr.<number>`. CI passes it to the web build as `FOLKSTEAD_APP_VERSION`. Local builds show `0.0.0-dev`, from the root package version. Run `node tools/app-version.ts` to print the version for your checkout.
+
+The web build also reads the changelog from git history: one release per version, newest first, with its date, its commit subjects, and a link to its PR (or its commit when it landed without one). The account menu shows the version at the bottom; choosing it opens the changelog at `/changelog`. The commit subjects are public, because the repository is. Run `node tools/app-version.ts --changelog <file>` to write the same history as JSON locally; add `--pr <number>` to name the newest release's pull request.
 
 CI rejects commit subjects and PR titles that are not Conventional Commits. In the merge queue it also checks the subject of each commit that will land on master.
 

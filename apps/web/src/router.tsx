@@ -26,6 +26,7 @@ import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor"
 import { SharedProfile } from "./features/profile-dates/shared-profile";
 import { AccountMenu } from "./routes/account-menu";
 import { AuthPage } from "./routes/auth";
+import { ChangelogPage } from "./routes/changelog";
 import { CommunitiesPage, CommunityFrame } from "./routes/communities";
 import { CommunitiesDashboardPage } from "./routes/communities-dashboard";
 import { ConversationsPage, ThreadPage, threadPath, threadsPath } from "./routes/conversations";
@@ -195,7 +196,7 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   if (/^\/c\/[\w-]+\/chat\/search$/.test(next)) return { next };
   if (/^\/c\/[\w-]+\/chat\/search\?q=[^&#]+$/.test(next)
     && chatSearchQuery({ q: new URLSearchParams(next.slice(next.indexOf("?") + 1)).get("q") }).q) return { next };
-  return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
+  return /^\/(?:changelog|communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
     ? { next }
     : {};
 }
@@ -300,6 +301,8 @@ const communitiesDashboard = createRoute({
     return <CommunitiesDashboardPage key={email} email={email} />;
   },
 });
+
+const changelog = createRoute({ getParentRoute: () => secure, path: "/changelog", component: ChangelogPage });
 
 const createCommunity = createRoute({
   getParentRoute: () => secure,
@@ -656,7 +659,7 @@ const invitation = createRoute({
 export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([communities, communitiesDashboard, createCommunity, community.addChildren([
+    secure.addChildren([communities, communitiesDashboard, changelog, createCommunity, community.addChildren([
       home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, chat, announcements, searchMessages, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings]), legacyProfileDateSettings,
     ])]),
