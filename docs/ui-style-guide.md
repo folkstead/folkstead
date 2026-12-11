@@ -1,5 +1,14 @@
 # UI Style Guide
 
+## Community Navigation
+
+On phones, keep primary community destinations in a bottom bar with visible
+labels, a current-page indicator, and space for the device's home indicator.
+Keep page content and keyboard focus clear of the bar. Put secondary
+destinations behind More, with the same role-based visibility as on desktop.
+See the [reference decision](plans/reference-findings.md#mobile-community-navigation)
+for the Virtue Crew source and Folkstead's destination choices.
+
 ## Capitalization
 
 Use Title Case for page titles, navigation items, tabs, and named sections.

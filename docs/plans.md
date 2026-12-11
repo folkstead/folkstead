@@ -28,7 +28,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
 | [First community journey](plans/first-community-journey.md) | Implemented; tested and merged in PR #2; CI passed | Understanding the create/invite/join/conversation baseline |
-| [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations | Planning Meetups or Chat, or reusing reference UI and code patterns |
+| [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations and design decisions | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
 
 Current work: review the first [Profile Dates slice](plans/profile-fields.md).
 Retention and operational account details remain launch prerequisites in [accounts](plans/accounts-and-owner-access.md).

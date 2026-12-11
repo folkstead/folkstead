@@ -58,7 +58,16 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(member.getByRole("link", { name: "Local test inbox", exact: true })).toBeVisible();
     await member.keyboard.press("Escape");
     await expect(member.getByRole("link", { name: "Local test inbox", exact: true })).toHaveCount(0);
-    await expect(member.getByRole("link", { name: "Invitations", exact: true })).toHaveCount(0);
+    const communityNav = member.getByRole("navigation", { name: "Community mobile" });
+    const more = communityNav.getByRole("button", { name: "More" });
+    await more.click();
+    for (const name of ["Members", "Profile"]) {
+      await expect(communityNav.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    for (const name of ["Invitations", "Admin"]) {
+      await expect(communityNav.getByRole("link", { name, exact: true })).toHaveCount(0);
+    }
+    await more.press("Escape");
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     const topic = "What should we bring?";

@@ -76,3 +76,21 @@ system-font layout, labeled shared fields, restrained panels, and guided onboard
 R1 adds community creation and a separate per-community display-name step; it is
 not a reproduction of Virtue Crew's identity model. See the
 [first journey plan](first-community-journey.md) for the approved flow and scope.
+
+## Mobile Community Navigation
+
+Virtue Crew places labeled primary destinations in a fixed bottom bar on phones,
+marks the current destination, and reserves space for the bar and device safe
+area. Folkstead carries those interaction patterns into its community shell.
+[Navigation implementation](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L416)
+· [Responsive styles](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/styles.css#L2067)
+
+Welcome, Meetups, and Conversations stay visible on phones. More contains
+Members and Profile, plus Invitations and Admin for owners, to keep labels
+legible at narrow widths. Links stay scoped to the current community. Desktop
+keeps its full community navigation.
+
+Verify at phone width that the bar stays visible while scrolling, the last
+content can scroll clear of it, and selecting a destination updates the current
+state. Open More as an owner and as a member to check destination visibility.
+Check that the bar clears the home indicator on an iPhone.
