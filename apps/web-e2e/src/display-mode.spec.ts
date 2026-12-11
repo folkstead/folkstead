@@ -125,8 +125,8 @@ test("Dark mode covers signed-out and community pages with a shared palette and 
   await page.emulateMedia({ colorScheme: "light" });
   await signUp(page, "display-mode-owner@example.test");
   await createCommunity(page, "Lantern Kitchen", "Kitchen host");
-  await page.goto("/c/lantern-kitchen/welcome");
-  await expect(page.getByRole("heading", { name: "Lantern Kitchen", exact: true })).toBeVisible();
+  await page.goto("/c/lantern-kitchen/home");
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 
   const shell = page.locator("html");
   const community = page.locator(".community-view");
@@ -167,8 +167,8 @@ test("Dark mode covers signed-out and community pages with a shared palette and 
   await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
   await expect.poll(() => colorScheme(page)).toBe("dark");
   await displayMode(page).selectOption({ label: "Light" });
-  await page.goto("/c/lantern-kitchen/welcome");
-  await expect(page.getByRole("heading", { name: "Lantern Kitchen", exact: true })).toBeVisible();
+  await page.goto("/c/lantern-kitchen/home");
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   expect((await tokens(community)).primary).toBe(lightCommunity.primary);
 
   // The choice belongs to this browser, so it survives signing out and back in.
