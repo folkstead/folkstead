@@ -159,6 +159,15 @@ test("owners arrange profile dates and members share them independently within e
     }
     await member.goto("/communities");
     await member.getByRole("link", { name: "North Dates", exact: true }).click();
+    await member.getByRole("link", { name: "Members", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
+    await expect(member.getByText(/2 members in North Dates\./)).toBeVisible();
+    await expect(member.getByRole("link", { name: "North member (You)", exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: "North owner", exact: true })).toBeVisible();
+    await member.getByRole("link", { name: "North member (You)", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "North member", exact: true })).toBeVisible();
+    await member.getByRole("link", { name: "Back to Members", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
     await member.getByRole("link", { name: "Profile", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Milestones", level: 2 })).toBeVisible();
     await expect(member.getByRole("heading", { name: "Recovery", level: 3 })).toBeVisible();
@@ -216,6 +225,11 @@ test("owners arrange profile dates and members share them independently within e
     await createCommunity(page, "South Dates", "South owner");
     await member.goto(await invite(page, memberEmail));
     await join(member, "South Dates", "South member");
+    await member.getByRole("link", { name: "Members", exact: true }).click();
+    await expect(member.getByText(/2 members in South Dates\./)).toBeVisible();
+    await expect(member.getByRole("link", { name: "South member (You)", exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: "South owner", exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: "North member (You)", exact: true })).toHaveCount(0);
     await member.getByRole("link", { name: "Profile", exact: true }).click();
     await expect(member.getByText("Profile Dates are turned off in this community.", { exact: true })).toBeVisible();
     await expect(birthdayMonth).toHaveCount(0);
