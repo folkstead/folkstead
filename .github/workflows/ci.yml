@@ -74,3 +74,33 @@ jobs:
       - name: Browser journey and community isolation
         if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 e2e
+      - name: Compare Chromium download times
+        if: steps.hygiene.outputs.plan_only != 'true'
+        shell: bash
+        run: |
+          for mode in full shell shell full; do
+            flags=()
+            if [[ "$mode" == shell ]]; then
+              flags+=(--only-shell)
+            fi
+            export PLAYWRIGHT_BROWSERS_PATH
+            PLAYWRIGHT_BROWSERS_PATH="$(mktemp -d "$RUNNER_TEMP/playwright-benchmark.XXXXXXXX")"
+            start=$SECONDS
+            npx --yes pnpm@12.26.0 exec playwright install "${flags[@]}" chromium
+            printf 'PLAYWRIGHT_BENCHMARK install=%s seconds=%s\n' "$mode" "$((SECONDS - start))"
+          done
+      - name: Compare Playwright worker counts
+        if: steps.hygiene.outputs.plan_only != 'true'
+        shell: bash
+        run: |
+          failures=0
+          for workers in 1 2 2 1 1 2; do
+            start=$SECONDS
+            status=0
+            npx --yes pnpm@12.26.0 e2e --workers="$workers" --reporter=line || status=$?
+            printf 'PLAYWRIGHT_BENCHMARK workers=%s seconds=%s exit=%s\n' "$workers" "$((SECONDS - start))" "$status"
+            if [[ "$status" != 0 ]]; then
+              failures=$((failures + 1))
+            fi
+          done
+          exit "$failures"
