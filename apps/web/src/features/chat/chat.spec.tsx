@@ -34,6 +34,8 @@ const firstMessage: ChatMessage = {
     meetup: null,
     reactions: [],
     reactionRevision: 0,
+    pinned: false,
+    pinRevision: 0,
 };
 
 const meetup: SharedMeetup = {
@@ -53,6 +55,40 @@ const initial: ChatPage = {
   unreadCount: 1,
   viewerMembershipId: "c622cd3a-0ef1-46fa-afae-10ca8f16b79a",
 };
+
+it("keeps the newer pin state when an older message projection arrives", () => {
+  const pinned = { ...firstMessage, pinned: true, pinRevision: 2 };
+  const delayed = { ...firstMessage, body: "Edited welcome", version: 2, pinned: false, pinRevision: 1 };
+  expect(mergeMessages([pinned], [delayed])[0]).toMatchObject({
+    body: "Edited welcome", version: 2, pinned: true, pinRevision: 2,
+  });
+});
+
+it("clears visible pins when the selected feed stream closes after access is revoked", async () => {
+  const stream = new EventTarget();
+  vi.stubGlobal("EventSource", class {
+    close() {}
+    addEventListener(...args: Parameters<EventTarget["addEventListener"]>) { stream.addEventListener(...args); }
+  });
+  let pinReads = 0;
+  vi.stubGlobal("fetch", vi.fn((input: string) => {
+    if (input.endsWith("/pins")) {
+      pinReads++;
+      return Promise.resolve(pinReads !== 2
+        ? Response.json({ items: [{ ...firstMessage, pinned: true, pinRevision: 1 }], nextCursor: null, changeCursor: 1 })
+        : Response.json({ code: "NOT_FOUND" }, { status: 404 }));
+    }
+    return Promise.resolve(Response.json({ changes: [], nextCursor: 7, capturedCursor: 7, hasMore: false, feedHead: 4, resetRequired: false }));
+  }));
+  await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community" initial={initial} contextMessageId={undefined} />)));
+  expect(container.querySelector(".chat-pin-preview")?.textContent).toBe(firstMessage.body);
+  await act(() => { stream.dispatchEvent(new Event("error")); return new Promise((resolve) => setTimeout(resolve, 550)); });
+  expect(pinReads).toBe(2);
+  expect(container.querySelector(".chat-pin-preview")).toBeNull();
+  await act(() => { button("Retry pinned messages").click(); return Promise.resolve(); });
+  expect(pinReads).toBe(3);
+  expect(container.querySelector(".chat-pin-preview")?.textContent).toBe(firstMessage.body);
+});
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -99,9 +135,15 @@ function captureWakeups() {
   return () => { stream.dispatchEvent(new Event("wakeup")); };
 }
 
+function withPins(handler: (input: string, init?: RequestInit) => Promise<Response>) {
+  return (input: string, init?: RequestInit) => input.endsWith("/pins")
+    ? Promise.resolve(Response.json({ items: [], nextCursor: null, changeCursor: 0 }))
+    : handler(input, init);
+}
+
 it("keeps the composer stable and preserves a newer draft while an earlier send finishes", async () => {
   const outgoing = Promise.withResolvers<Response>();
-  vi.stubGlobal("fetch", vi.fn(() => outgoing.promise));
+  vi.stubGlobal("fetch", withPins(vi.fn(() => outgoing.promise)));
   await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community" initial={initial} contextMessageId={undefined} />)));
   expect(container.querySelector("h1")?.textContent).toBe("Chat");
   expect(container.textContent).toContain("Posting as North in Sunday Table");
@@ -119,12 +161,12 @@ it("keeps the composer stable and preserves a newer draft while an earlier send 
 it("retries the original Meetup share while preserving a later draft and attachment", async () => {
   const first = Promise.withResolvers<Response>();
   const requests: Array<RequestInit | undefined> = [];
-  vi.stubGlobal("fetch", vi.fn((_input: string | URL | Request, init?: RequestInit) => {
+  vi.stubGlobal("fetch", withPins(vi.fn((_input: string | URL | Request, init?: RequestInit) => {
     requests.push(init);
     return requests.length === 1 ? first.promise : Promise.resolve(Response.json({
       ...firstMessage, body: null, meetup, isOwn: true,
     }));
-  }));
+  })));
   const render = (key: string) => act(() => Promise.resolve(root.render(
     <ChatPageView key={key} community={community} feed="community" initial={initial} contextMessageId={undefined} />,
   )));
@@ -148,11 +190,11 @@ it("renders accessible actions, safe tombstones, and an isolated permalink conte
     ...initial,
     items: [{ ...firstMessage, body: null, removed: true, quote: { messageId: firstMessage.id, version: 2, body: null, edited: false, unavailable: true } }],
   };
-  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ sequence: 4 }))));
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({ sequence: 4 })))));
   await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community" initial={removed} contextMessageId={firstMessage.id} />)));
   expect(container.textContent).toContain("Message removed");
   expect(container.textContent).toContain("Original message unavailable");
-  expect(container.querySelector("summary")?.textContent).toBe("Actions");
+  expect(container.querySelector(".chat-actions summary")?.textContent).toBe("Actions");
   expect(container.textContent).toContain("Return to chat");
   expect(container.querySelector('[data-testid="chat-context"]')).not.toBeNull();
 });
@@ -167,7 +209,7 @@ it("keeps the snapshot change cursor while loading older history", async () => {
     changeCursor: 99,
     }));
   });
-  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("fetch", withPins(fetcher));
   await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community" initial={initial} contextMessageId={undefined} />)));
   await interact(() => button("Load earlier messages").click());
   expect(container.textContent).toContain("Earlier");
@@ -179,7 +221,7 @@ it("applies missed removals to retained history when a newer loader snapshot omi
   const wakeup = captureWakeups();
   const earlier = { ...firstMessage, sequence: 2, id: "81fe190d-e535-4559-b24c-caa0d6a9cad3", body: null, meetup };
   const removed = { ...earlier, version: 2, meetup: null, removed: true };
-  vi.stubGlobal("fetch", vi.fn((input: string) => {
+  vi.stubGlobal("fetch", withPins(vi.fn((input: string) => {
     if (input.includes("beforeSequence=4")) {
       return Promise.resolve(Response.json({ ...initial, items: [earlier], hasOlder: false }));
     }
@@ -188,7 +230,7 @@ it("applies missed removals to retained history when a newer loader snapshot omi
     return Promise.resolve(Response.json({
       changes, nextCursor: 8, capturedCursor: 8, hasMore: false, feedHead: 4, resetRequired: false,
     }));
-  }));
+  })));
   const render = (page: ChatPage) => act(() => Promise.resolve(root.render(
     <ChatPageView community={community} feed="community" initial={page} contextMessageId={undefined} />,
   )));
@@ -227,12 +269,12 @@ it("lets an announcement reader retry the same reaction request", async () => {
   const guest: Community = { ...community, membership: { displayName: "Guest", role: "member" } };
   const announcement: ChatMessage = { ...firstMessage, feed: "announcements" };
   const requests: Array<RequestInit | undefined> = [];
-  vi.stubGlobal("fetch", vi.fn((_input: string | URL | Request, init?: RequestInit) => {
+  vi.stubGlobal("fetch", withPins(vi.fn((_input: string | URL | Request, init?: RequestInit) => {
     requests.push(init);
     return requests.length === 1 ? Promise.reject(new TypeError("Lost response")) : Promise.resolve(Response.json({
       ...announcement, reactionRevision: 1, reactions: [{ emoji: "like", count: 1, isOwn: true }],
     }));
-  }));
+  })));
   await act(() => Promise.resolve(root.render(<ChatPageView community={guest} feed="announcements"
     initial={{ ...initial, items: [announcement] }} contextMessageId={undefined} />)));
   await interact(() => button("Add reaction").click());
@@ -249,17 +291,17 @@ it.each([false, true])("preserves focus when a live reaction removal precedes th
   const reacted: ChatMessage = { ...firstMessage, reactionRevision: 1, reactions: [{ emoji: "love", count: 1, isOwn: true }] };
   const removed = { ...reacted, reactionRevision: 2, reactions: [] };
   const write = Promise.withResolvers<Response>();
-  vi.stubGlobal("fetch", vi.fn((input: string) => {
+  vi.stubGlobal("fetch", withPins(vi.fn((input: string) => {
     if (input.endsWith("/reactions")) return write.promise;
     return Promise.resolve(Response.json({
       changes: [{ cursor: 8, kind: "reaction-updated", message: removed }],
       nextCursor: 8, capturedCursor: 8, hasMore: false, feedHead: 4, resetRequired: false,
     }));
-  }));
+  })));
   await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community"
     initial={{ ...initial, items: [reacted] }} contextMessageId={undefined} />)));
   const chip = container.querySelector<HTMLButtonElement>('button[aria-label="Love, 1 reaction"]');
-  const summary = container.querySelector("summary");
+  const summary = container.querySelector(".chat-actions summary");
   const composer = container.querySelector("textarea");
   if (!chip || !summary || !composer) throw new Error("Missing reaction chip, actions, or composer");
   await interact(() => { chip.focus(); chip.click(); });
@@ -298,11 +340,11 @@ it("requires an announcement owner to reply or edit", async () => {
 it("keeps a stale edit draft until the member reviews the fresh version", async () => {
   const own = { ...firstMessage, isOwn: true };
   const requests: string[] = [];
-  vi.stubGlobal("fetch", vi.fn((_input: string | URL | Request, init?: RequestInit) => {
+  vi.stubGlobal("fetch", withPins(vi.fn((_input: string | URL | Request, init?: RequestInit) => {
     requests.push(typeof init?.body === "string" ? init.body : "");
     if (requests.length === 1) return Promise.resolve(Response.json({ code: "CHAT_VERSION_CONFLICT" }, { status: 409 }));
     return Promise.resolve(Response.json({ ...own, version: 3, body: "My draft", edited: true }));
-  }));
+  })));
   await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community" initial={{ ...initial, items: [own] }} contextMessageId={undefined} />)));
   await interact(() => button("Edit").click());
   const editor = container.querySelector(".chat-inline-form textarea");
@@ -326,7 +368,7 @@ it("keeps a stale edit draft until the member reviews the fresh version", async 
 
 it("unblocks a remounted feed when its pending send settles", async () => {
   const outgoing = Promise.withResolvers<Response>();
-  vi.stubGlobal("fetch", vi.fn(() => outgoing.promise));
+  vi.stubGlobal("fetch", withPins(vi.fn(() => outgoing.promise)));
   await act(() => Promise.resolve(root.render(<ChatPageView key="community" community={community} feed="community" initial={initial} contextMessageId={undefined} />)));
   await interact(() => write("First message"));
   await interact(() => button("Send").click());

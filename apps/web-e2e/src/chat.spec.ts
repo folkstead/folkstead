@@ -60,6 +60,88 @@ async function openActions(page: Page, body: string) {
   return row;
 }
 
+test("Chat navigation and search fit phone and desktop viewports", async ({ page }) => {
+  await signUp(page, "chat-layout-owner@example.test");
+  await createCommunity(page, "Chat Layout Garden", "Layout owner");
+  await openChat(page);
+
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 710 });
+    const feeds = page.getByRole("navigation", { name: "Chat feeds" });
+    await expect(feeds.getByRole("link")).toHaveCount(3);
+    await expect(feeds.getByRole("link").first()).toBeVisible();
+    const boxes = () => feeds.evaluate((nav) => {
+      const bounds = nav.getBoundingClientRect();
+      return [...nav.querySelectorAll("a")].map((link) => {
+        const box = link.getBoundingClientRect();
+        return { height: box.height, left: box.left - bounds.left, right: box.right - bounds.right };
+      });
+    });
+    await expect.poll(async () => {
+      const current = await boxes();
+      return current.length === 3 && current.every((box) => box.height >= 44 && box.left >= 0 && box.right <= 1);
+    }).toBe(true);
+    await expect.poll(() => feeds.getByRole("link", { name: "Announcements" }).evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    })).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(async () => {
+      const send = await page.getByRole("button", { name: "Send", exact: true }).boundingBox();
+      const mobileNav = await page.getByRole("navigation", { name: "Community mobile" }).boundingBox();
+      if (!send || !mobileNav) throw new Error("Expected composer and mobile navigation");
+      return send.y + send.height - mobileNav.y;
+    }).toBeLessThanOrEqual(0);
+
+    await feeds.getByRole("link", { name: "Search Messages" }).click();
+    const card = page.locator(".chat-search-panel");
+    const input = page.getByLabel("Search messages");
+    const [cardBox, inputBox] = await Promise.all([card.boundingBox(), input.boundingBox()]);
+    if (!cardBox || !inputBox) throw new Error("Expected search card and input");
+    expect(inputBox.x - cardBox.x).toBeGreaterThanOrEqual(13);
+    expect(cardBox.x + cardBox.width - inputBox.x - inputBox.width).toBeGreaterThanOrEqual(13);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await feeds.getByRole("link", { name: "Community Chat" }).click();
+  }
+
+  await page.setViewportSize({ width: 320, height: 844 });
+  const longMessage = "A long note for neighbors:\n" + "https://example.test/" + "very-long-unbroken-path/".repeat(6);
+  await send(page, longMessage);
+  const row = await openActions(page, longMessage);
+  await row.getByRole("button", { name: "Pin message" }).click();
+  await expect(page.locator(".chat-pin-preview")).toBeVisible();
+  await page.locator(".chat-pins summary").click();
+  await expect(page.locator(".chat-pin-preview")).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const composer = await page.getByRole("button", { name: "Send", exact: true }).boundingBox();
+  const bottomNav = await page.getByRole("navigation", { name: "Community mobile" }).boundingBox();
+  if (!composer || !bottomNav) throw new Error("Expected composer above mobile navigation");
+  expect(composer.y + composer.height).toBeLessThanOrEqual(bottomNav.y);
+
+  await page.getByRole("navigation", { name: "Chat feeds" }).getByRole("link", { name: "Search Messages" }).click();
+  await page.getByLabel("Search messages").fill("long note");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const resultLink = page.getByRole("region", { name: "Search results" }).getByRole("link", { name: "View in conversation" });
+  await expect(resultLink).toBeVisible();
+  await resultLink.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect.poll(async () => {
+    const [resultBox, navBox] = await Promise.all([resultLink.boundingBox(), page.getByRole("navigation", { name: "Community mobile" }).boundingBox()]);
+    if (!resultBox || !navBox) throw new Error("Expected result link above mobile navigation");
+    return resultBox.y + resultBox.height - navBox.y;
+  }).toBeLessThanOrEqual(0);
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const card = await page.locator(".chat-search-panel").boundingBox();
+  const input = await page.getByLabel("Search messages").boundingBox();
+  if (!card || !input) throw new Error("Expected desktop search card and input");
+  expect(input.x - card.x).toBeGreaterThanOrEqual(19);
+  expect(input.width).toBeGreaterThanOrEqual(card.width * 0.6);
+});
+
 test("members share a Meetup and see live status and reaction changes", async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const context = await browser.newContext({ timezoneId: "Asia/Tokyo" });
@@ -323,4 +405,78 @@ test("a lost send response retries once while reconnect catch-up preserves the r
   } finally {
     await memberContext.close();
   }
+});
+
+test("search opens both feeds in context and pins update for another member", async ({ page, browser }) => {
+  test.setTimeout(75_000);
+  const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const member = await memberContext.newPage();
+    const name = "Finding Chat Garden";
+    const email = "chat-finding-member@example.test";
+    await signUp(page, "chat-finding-owner@example.test");
+    await createCommunity(page, name, "Search owner");
+    const invitation = await invite(page, email);
+    await signUp(member, email, new URL(invitation).pathname);
+    await join(member, name, "Search member");
+    await openChat(page);
+    await openChat(member);
+    await send(page, "The library key is in the blue box.");
+    await page.getByRole("link", { name: "Announcements", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
+    await send(page, "Library hours begin at noon.");
+
+    await member.getByRole("link", { name: "Search Messages" }).click();
+    await expect(member.getByRole("heading", { name: "Search Messages" })).toBeVisible();
+    await member.getByLabel("Search messages").fill("library");
+    await member.getByRole("button", { name: "Search", exact: true }).press("Enter");
+    const results = member.getByRole("region", { name: "Search results" });
+    await expect(results.getByRole("article")).toHaveCount(2);
+    await expect(results).toContainText("Community Chat");
+    await expect(results).toContainText("Announcements");
+    await results.getByRole("article").filter({ hasText: "Library hours" }).getByRole("link", { name: "View in conversation" }).click();
+    await expect(member.getByTestId("chat-context")).toBeVisible();
+    await expect(message(member, "Library hours begin at noon.")).toBeVisible();
+    await expect(member.getByLabel("Message", { exact: true })).toHaveCount(0);
+    await member.getByRole("link", { name: "Return to chat" }).click();
+    await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
+
+    const ownerRow = await openActions(page, "Library hours begin at noon.");
+    await ownerRow.getByRole("button", { name: "Pin message" }).click();
+    await expect(ownerRow.getByRole("button", { name: "Unpin message" })).toBeVisible();
+    const memberPins = member.locator(".chat-pins");
+    await expect(memberPins.getByText("Pinned Messages", { exact: true })).toBeVisible();
+    await memberPins.locator("summary").press("Enter");
+    await expect(memberPins.getByText("Library hours begin at noon.")).toBeVisible();
+    await expect(memberPins.getByRole("link", { name: "View in conversation" })).toBeVisible();
+    await expect(member.getByRole("button", { name: "Pin message" })).toHaveCount(0);
+    await member.getByRole("link", { name: "Community Chat", exact: true }).click();
+    await expect(member.getByRole("button", { name: "Send", exact: true })).toBeInViewport();
+    await member.getByRole("link", { name: "Announcements", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
+
+    await ownerRow.getByRole("button", { name: "Unpin message" }).click();
+    await member.locator(".chat-pins summary").press("Enter");
+    await expect(memberPins.getByText("No pinned messages yet.")).toBeVisible();
+    await ownerRow.getByRole("button", { name: "Pin message" }).click();
+    await expect(memberPins.getByText("Library hours begin at noon.")).toBeVisible();
+    await member.getByRole("link", { name: "Search Messages" }).click();
+    await expect(member.getByRole("heading", { name: "Search Messages" })).toBeVisible();
+    await member.getByLabel("Search messages").fill("library");
+    await member.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(member.getByRole("region", { name: "Search results" }).getByRole("article")).toHaveCount(2);
+    await ownerRow.getByRole("button", { name: "Remove" }).click();
+    await ownerRow.getByRole("button", { name: "Remove message" }).click();
+    await expect(member.getByRole("region", { name: "Search results" }).getByRole("article")).toHaveCount(1);
+    await member.getByRole("link", { name: "Announcements", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
+    await member.locator(".chat-pins summary").press("Enter");
+    await expect(member.locator(".chat-pins").getByText("No pinned messages yet.")).toBeVisible();
+    await member.getByRole("link", { name: "Search Messages" }).click();
+    await expect(member.getByRole("heading", { name: "Search Messages" })).toBeVisible();
+    await member.getByLabel("Search messages").fill("not-present-anywhere");
+    await member.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(member.getByText("No messages found.")).toBeVisible();
+    await expect(member.getByRole("navigation", { name: "Community mobile" })).toBeVisible();
+  } finally { await memberContext.close(); }
 });

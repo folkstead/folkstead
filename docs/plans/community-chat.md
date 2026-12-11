@@ -1,7 +1,7 @@
 # Community Chat implementation plan
 
-Status: Slice 1 merged in PR #18. Slice 2 implemented, pending review.
-Member reporting is deferred. Slices 3–4 remain proposed.
+Status: Slice 1 merged in PR #18. Slice 2 merged in PR #25. Slice 3 implemented,
+pending review. Member reporting is deferred. Slice 4 remains proposed.
 
 [Planning index](../plans.md) · [Meetups and Chat roadmap](meetups-and-chat.md) ·
 [Account boundaries](accounts-and-owner-access.md) ·
@@ -216,11 +216,37 @@ open feed, including at phone width.
 
 ## Slice 3 — Finding messages and keeping key information visible
 
-- Add scoped text search across the two shared feeds with bounded, paginated
-  results that open in context. Exclude removed content and report evidence.
-  Let owners pin useful messages within a feed and clear those pins when the
-  source is removed. Prove edits, removals, and membership changes are reflected
-  in results and that same-login memberships see only their current community.
+Virtue Crew at `59f08a4f1139973cdc8a1db63acb170598594282` has a labeled
+member search with keyboard focus and an empty state, keyboard-accessible
+message actions, and a jump to the source of a quoted message. Its Chat client
+and server have no equivalent message-body search or message pins. Folkstead
+uses a dedicated results page with server-side search across the current
+community's shared feeds, links that open the message in context, and a
+per-feed pin list so the timeline and composer stay available on phones.
+[Search and results](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L538-L561)
+· [Message actions and source navigation](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L2249-L2284)
+· [Phone-width feed layout](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/styles.css#L2142-L2158)
+
+- Members can search current message text, including Meetup captions, across
+  Community Chat and Announcements. Results show the feed and an excerpt and
+  open in context through the existing message links. Search matches literal
+  substrings and folds ASCII case. Results are paginated
+  in a stable newest-first order. The server checks active membership and
+  excludes removed messages, quoted text, and report evidence.
+- The search URL keeps the submitted query and page addressable. Search and
+  pins read a bounded page and its change watermark from one snapshot. The
+  client refreshes that page when the corresponding feed changes and drops
+  results when access ends or the member switches communities.
+- Owners can pin and unpin messages through message actions. Active members
+  can open the feed's pinned messages and jump to their source. Removal clears
+  the pin in the same write. Pin updates reuse the durable feed change cursor
+  and preserve text edit state, timeline order, and unread positions. A pin
+  has its own revision, and retries of accepted owner writes return the
+  current message without replaying the earlier pin state.
+- Verify both feeds, literal search and pagination, edits and removals, revoked
+  memberships, same-login community isolation, owner-only writes, and pin
+  removal in an already open feed. At phone width, use the keyboard to open
+  search, follow a result, and access pinned messages and the composer.
 
 ## Slice 4 — Community-local direct messages
 

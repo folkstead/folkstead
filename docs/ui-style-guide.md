@@ -17,6 +17,8 @@
   In a reschedule notice, pair each start time with its time zone and duration
   under **Previously** and **Now**. A cancellation can fit in a compact row
   with its title and status. Use prose for additional context or an instruction.
+- Keep content and control positions stable during background refreshes.
+  Show an empty state after a successful load returns no items.
 
 ## Visual Review
 
@@ -35,6 +37,9 @@ Keep page content and keyboard focus clear of the bar. Put secondary
 destinations behind More, with the same role-based visibility as on desktop.
 See the [reference decision](plans/reference-findings.md#mobile-community-navigation)
 for the Virtue Crew source and Folkstead's destination choices.
+
+Keep short sets of destinations within a section visible at phone width. Allow
+their labels to wrap while preserving readable text and usable touch targets.
 
 ## Capitalization
 
