@@ -16,13 +16,12 @@ const firstMeeting = "20000000-0000-4000-8000-000000000002";
 const soberDate = "20000000-0000-4000-8000-000000000003";
 const anniversary = "20000000-0000-4000-8000-000000000004";
 const initial: ProfileDateSettings = {
-  enabled: true,
   revision: 7,
   fields: [
-    { id: birthday, name: "Birthday", helpText: "", format: "month-day", archived: false },
-    { id: firstMeeting, name: "First meeting", helpText: "", format: "full-date", archived: false },
-    { id: soberDate, name: "Sober date", helpText: "", format: "full-date", archived: false },
-    { id: anniversary, name: "Anniversary", helpText: "", format: "month-day", archived: false },
+    { id: birthday, name: "Birthday", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
+    { id: firstMeeting, name: "First meeting", helpText: "", format: "full-date", archived: false, sharing: "member-chooses" },
+    { id: soberDate, name: "Sober date", helpText: "", format: "full-date", archived: false, sharing: "only-me" },
+    { id: anniversary, name: "Anniversary", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
   ],
   layout: {
     fieldIds: [birthday],
@@ -87,7 +86,8 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     expect(button(field, "Edit Anniversary").getAttribute("aria-disabled")).toBe("true");
     expect(button(field, "Move Anniversary down").disabled).toBe(true);
     expect(button(container, "Save changes").disabled).toBe(true);
-    const addFormat = container.querySelector("select");
+    const addFormat = Array.from(inspector.querySelectorAll("select"))
+      .find((select) => select.labels?.[0]?.textContent === "Date format");
     if (!addFormat) throw new Error("Missing format for new date");
     act(() => {
       addFormat.value = "full-date";
@@ -106,7 +106,7 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     const body = requests[0]?.body;
     if (typeof body !== "string") throw new Error("Missing settings update");
     expect(updateProfileDateSettingsSchema.parse(JSON.parse(body))).toEqual({
-      enabled: true, expectedRevision: 7, fields: initial.fields,
+      expectedRevision: 7, fields: initial.fields,
       layout: { fieldIds: [birthday, anniversary, firstMeeting, soberDate], sections: [] },
     });
     expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/draft is still here/);

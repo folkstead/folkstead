@@ -293,7 +293,6 @@ export const chatModerationAction = sqliteTable("chat_moderation_action", {
 
 export const profileDateSettings = sqliteTable("profile_date_settings", {
   communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),
-  enabled: integer("enabled", { mode: "boolean" }).notNull(),
   revision: integer("revision").notNull(),
 });
 
@@ -316,6 +315,7 @@ export const profileDateField = sqliteTable("profile_date_field", {
   helpText: text("help_text").notNull(),
   format: text("format", { enum: ["month-day", "full-date"] }).notNull(),
   archived: integer("archived", { mode: "boolean" }).notNull(),
+  sharing: text("sharing", { enum: ["only-me", "member-chooses"] }).notNull().default("member-chooses"),
   position: integer("position").notNull(),
 }, (table) => [
   unique("profile_date_field_community_id").on(table.communityId, table.id),

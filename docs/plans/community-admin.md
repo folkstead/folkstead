@@ -2,8 +2,9 @@
 
 **Status**
 
-Slice 1 was tested and merged in PR #12 at `863e6c9`. Slice 2 is implemented,
-pending review. Slices 3–9 are proposed.
+Slice 1 was tested and merged in PR #12 at `863e6c9`. Slice 2 merged in PR #21
+at `a4862fe`. Slice 7 is implemented, pending review, and supersedes Slice 3.
+Slices 4–6 and 8–9 are proposed.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -14,14 +15,13 @@ reviewed and tested on its own once its prerequisites are in place.
 
 ## Roadmap
 
-Start with **Suspend and Restore Member Access** for the next Admin thread.
 The slices below keep their original numbers so plans and handoffs can link to
 them. Use each slice’s prerequisites to determine when it can start.
 
 | Area | Slices | Dependencies |
 | --- | --- | --- |
 | Member Access and Ownership | [2. Suspend and Restore Member Access](#slice-2--suspend-and-restore-member-access), [4. Ownership Transfer](#slice-4--ownership-transfer) | Start with member access. Ownership transfer has its own lifecycle design. |
-| Profile Field Privacy | [3. Private Only Profile Dates](#slice-3--private-only-profile-dates), [7. Per-Field Sharing Controls](#slice-7--per-field-sharing-controls), [8. Share With Selected Members](#slice-8--share-with-selected-members), [9. Community-Visible Fields](#slice-9--community-visible-fields) | Slice 3 sets the community-wide limit for Slice 7. Slices 8 and 9 build on Slice 7. Slice 9 also needs an eligible field. |
+| Profile Field Privacy | [7. Per-Field Sharing Controls](#slice-7--per-field-sharing-controls), [8. Share With Selected Members](#slice-8--share-with-selected-members), [9. Community-Visible Fields](#slice-9--community-visible-fields) | Start with Slice 7. Slices 8 and 9 build on it. Slice 9 also needs an eligible field. |
 | Appearance | [5. Personal Dark Mode](#slice-5--personal-dark-mode), [6. Community Dark Themes and Preview](#slice-6--community-dark-themes-and-preview) | Personal Dark Mode can start independently of the access and privacy work. Community Dark Themes builds on it. |
 
 ## Slice 1 · Admin Settings
@@ -39,10 +39,8 @@ settings, preserve drafts on failed saves, and guard against stale writes.
 Authorize administration against active owner membership in that community.
 
 [Profile Dates](profile-fields.md) are private by default. Each member chooses
-which dates to share with members of that community. Disabling the feature
-hides affected dates and resets sharing. Turning it on again requires fresh
-member consent before a date is visible to others. The privacy summary points
-owners to the existing control.
+which eligible dates to share with members of that community. The privacy
+summary points owners to the [individual field policies](#slice-7--per-field-sharing-controls).
 
 ### Acceptance
 
@@ -64,7 +62,7 @@ owners to the existing control.
 
 ## Slice 2 · Suspend and Restore Member Access
 
-**Status** Implemented, pending review.
+**Status** Merged in PR #21.
 
 **Prerequisites** The Admin baseline, the [member directory](members-directory.md),
 and the sharing decision below.
@@ -84,7 +82,7 @@ and email verification requirements. Invitations cannot bypass suspension.
 Suspension preserves the affected member's Profile Dates sharing choices. The
 suspended member loses community access and their shared profile is hidden.
 Restoring that same membership makes the member's existing sharing choices
-effective again without requiring them to repeat their privacy setup.
+effective again if the affected fields still allow them.
 This preserves consent the member already gave; it does not grant a new audience
 or change the Profile Dates API contract.
 
@@ -94,20 +92,11 @@ reuses the same profile with the member's saved sharing choices intact.
 
 ## Slice 3 · Private Only Profile Dates
 
-**Status** Proposed for the Profile Field Privacy area.
+**Status** Superseded by [Slice 7](#slice-7--per-field-sharing-controls).
 
-**Prerequisites** Existing [Profile Dates](profile-fields.md) settings and
-member consent.
-
-Offer **Off**, **Private Only**, and **Member-Controlled Sharing** in **Profile
-Fields**. In **Private Only**, members can continue editing their own dates.
-Entering this mode clears existing sharing choices. Enabling sharing again
-requires each member to opt in to share each date. **Privacy & Access**
-summarizes the selected mode and links to the control.
-
-Verify that existing shared dates disappear immediately in **Private Only**,
-members can still edit their own dates, and sharing stays off until each member
-opts in again. Changes apply only to the selected community.
+The original proposal applied one privacy mode to every date field in a
+community. The approved replacement uses each field’s own sharing policy and
+retires the original Profile Dates enable switch.
 
 ## Slice 4 · Ownership Transfer
 
@@ -164,10 +153,9 @@ their own mode, and other communities retain their selected palettes.
 
 ## Slice 7 · Per-Field Sharing Controls
 
-**Status** Proposed.
+**Status** Implemented, pending review in PR #26.
 
-**Prerequisites** The [Profile Fields](profile-fields.md) baseline and the
-community-wide policy from [Slice 3](#slice-3--private-only-profile-dates).
+**Prerequisites** The [Profile Fields](profile-fields.md) baseline.
 
 Add a sharing policy to each field in **Admin → Profile Fields**. Owners
 choose which audiences a field offers. Members choose the audience for their
@@ -175,25 +163,33 @@ own value from the options the field allows.
 
 | Field policy | Audience choices for the member |
 | --- | --- |
-| Private Only | **Only Me** |
-| Member Chooses | **Only Me** or **Community Members**. Every new value starts at **Only Me**. |
+| Only Me | **Only Me** |
+| Only Me or Community Members | **Only Me** or **Community Members**. Every new or edited value starts at **Only Me**. |
 
-**Community Members** means active members of that community. Owners see
+**Community Members** means signed-in, active members of that community. Owners see
 shared profile values under the same rules as other members. The admin editor
 shows the field policy without revealing member values.
 
-Keep **Member Chooses** for existing fields so this slice preserves existing
-choices. The community-wide setting limits every field. **Off** keeps Profile
-Dates unavailable, and **Private Only** limits every date to **Only Me**.
-When a new restriction takes effect, hide affected shares and clear the
-disallowed choices in the same operation. Loosening a policy requires fresh
-member consent before any value becomes more widely visible. Sharing a date
-does not grant consent to reminders, celebrations, or announcements.
+Retire the community-wide Profile Dates switch. Owners archive and restore
+individual fields. Existing enabled communities keep their fields, values, and
+sharing choices. Previously disabled communities start with those fields archived
+and their dates private. Owners can restore needed fields individually, and
+members can view or delete their own archived values.
+
+When an owner restricts an individual field, hide its shared values and clear
+its saved sharing choices in the same transaction. Members can still edit their
+own values in that field. Loosening its policy requires a fresh opt-in. Sharing
+a date leaves reminder, celebration, and announcement consent separate.
+
+Virtue Crew’s [per-contact audience control and visibility preview](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L513-L546)
+show a separate audience for each value. Folkstead applies that pattern to
+community-defined date fields. Recipient selection follows in Slice 8.
 
 Verify that different fields in one community can offer different options,
 stale edits cannot bypass a restriction, and tightening then loosening a
 policy never republishes affected values. Cover owner access, unrelated
-accounts, and independent policies in a second community.
+accounts, and independent policies in a second community. Verify legacy
+disabled dates stay archived and private until individually restored and shared.
 
 ## Slice 8 · Share With Selected Members
 
@@ -204,7 +200,7 @@ accounts, and independent policies in a second community.
 Let an owner enable **Selected Members** for a field. The person entering
 the value picks the recipients from the active members of that same community.
 **Only Me** remains available. **Community Members** is available when the
-field permits it. A community-wide **Private Only** setting still applies.
+field permits it.
 
 Recipients should be visible to the person who shared the value, who can
 remove them at any time. Keep the recipient list private to the member who
@@ -224,8 +220,6 @@ Group-wide and role-based audiences need a separate design.
 
 **Prerequisites** Per-field sharing policies and an approved, low-sensitivity
 field type and use case. Profile Dates remain member-controlled or private.
-Decide which community-wide privacy limits apply to the new field type before
-adding it. Those limits still apply to an eligible field.
 
 Consider **Community Visible** for a field that serves a clear purpose on
 shared profiles, such as an optional volunteer-interest field. Label the

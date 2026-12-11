@@ -78,6 +78,13 @@
       "when": 1796969761891,
       "tag": "0010_chat_meetups_and_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796972543205,
+      "tag": "0011_profile_date_field_sharing",
+      "breakpoints": true
     }
   ]
 }

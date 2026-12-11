@@ -98,14 +98,12 @@ test("owners manage community settings without publishing drafts or changing com
 
   await page.getByRole("link", { name: "Back to Admin", exact: true }).click();
   await main.getByRole("link", { name: "Privacy & Access", exact: true }).click();
-  await expect(page.getByText("Profile Dates are off.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/members can choose to share individual dates when the field allows it/i)).toBeVisible();
   await main.getByRole("link", { name: "Profile Fields", exact: true }).click();
-  await page.getByRole("checkbox", { name: "Enable Profile Dates", exact: true }).check();
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(page.getByText("Profile Dates settings saved.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add date", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Back to Admin", exact: true }).click();
   await main.getByRole("link", { name: "Privacy & Access", exact: true }).click();
-  await expect(page.getByText("Profile Dates are on.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/archiving a field clears its existing sharing choices/i)).toBeVisible();
   await main.getByRole("link", { name: "Members & Invitations", exact: true }).click();
   await page.getByLabel("Member’s email address", { exact: true }).fill("new-neighbor@example.test");
   await page.getByRole("button", { name: "Generate invite", exact: true }).click();

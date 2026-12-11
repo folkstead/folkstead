@@ -8,7 +8,7 @@ const adminSections = [
   { title: "Appearance", to: "/c/$slug/admin/appearance", description: "Preview and choose a color theme for your community." },
   { title: "Privacy & Access", to: "/c/$slug/admin/privacy-and-access", description: "See who can join and what members can share." },
   { title: "Members & Invitations", to: "/c/$slug/admin/members-and-invitations", description: "Manage member access, invite people to join, and review outstanding invitations." },
-  { title: "Profile Fields", to: "/c/$slug/admin/profile-fields", description: "Choose which dates members can add to their profiles and how they’re organized." },
+  { title: "Profile Fields", to: "/c/$slug/admin/profile-fields", description: "Choose which dates members can add, organize them, and set the sharing options for each field." },
 ] as const;
 
 export function CommunityAdminPage({ community }: { community: Community }) {
@@ -30,7 +30,7 @@ export function AdminSection({ slug, children }: { slug: string; children: React
   </>;
 }
 
-export function PrivacyAndAccessPage({ slug, datesEnabled }: { slug: string; datesEnabled: boolean }) {
+export function PrivacyAndAccessPage({ slug }: { slug: string }) {
   return <>
     <Intro title="Privacy & Access" />
     <div className="stack">
@@ -42,14 +42,13 @@ export function PrivacyAndAccessPage({ slug, datesEnabled }: { slug: string; dat
       <section className="panel stack-tight">
         <h2>Community Visibility</h2>
         <p>Only active members can see community content and member profiles.</p>
-        <p>Suspending a membership blocks that person’s access and hides their shared profile. Restoring the membership resumes their saved Profile Dates sharing choices.</p>
+        <p>Suspending a membership blocks that person’s access and hides their shared profile. Restoring access resumes any sharing choices that are still saved and permitted.</p>
         <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Manage Member Access</Link></p>
       </section>
       <section className="panel stack-tight">
         <h2>Profile Dates</h2>
-        <p className="hint">Profile Dates are {datesEnabled ? "on" : "off"}.</p>
-        <p>Dates are private by default, including from community owners. Members choose whether to share each date within this community.</p>
-        <p>Turning off Profile Dates clears existing sharing choices and keeps saved dates private. If you turn the feature on again, members can choose to share their dates again.</p>
+        <p>Dates are private by default, including from community owners. Members can choose to share individual dates when the field allows it.</p>
+        <p>Saving Only Me or archiving a field clears its existing sharing choices and keeps saved dates private. If you allow sharing again, members can choose to share that date again.</p>
         <p><Link to="/c/$slug/admin/profile-fields" params={{ slug }}>Profile Fields</Link></p>
       </section>
     </div>

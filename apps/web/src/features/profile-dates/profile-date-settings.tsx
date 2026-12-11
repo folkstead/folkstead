@@ -1,7 +1,9 @@
 import { Fragment, useContext, useId, useLayoutEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
-import { profileDateFormatSchema, profileDateSettingsSchema, updateProfileDateSettingsSchema } from "../../../../../libs/contracts/src/profile-dates";
+import {
+  profileDateFormatSchema, profileDateSettingsSchema, profileDateSharingSchema, updateProfileDateSettingsSchema,
+} from "../../../../../libs/contracts/src/profile-dates";
 import type { ProfileDateSettings } from "../../../../../libs/contracts/src/profile-dates";
 import { Button, Field } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
@@ -13,7 +15,7 @@ import { DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, da
 import type { DatePlacement } from "./profile-date-drag";
 import { dateFormatLabels, MoveControls, MoveFieldTo, SettingsPreview } from "./profile-date-settings-controls";
 
-const emptyField: Omit<DateField, "id" | "archived"> = { name: "", helpText: "", format: "month-day" };
+const emptyField: Omit<DateField, "id" | "archived"> = { name: "", helpText: "", format: "month-day", sharing: "member-chooses" };
 type Selection = { kind: "field" | "group"; id: string };
 type PendingField = { field: typeof emptyField; placement: DatePlacement; launcher: string };
 
@@ -101,7 +103,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     setDraft((current) => ({ ...current, layout: update(current.layout) }));
   }
 
-  function changeField(id: string, update: Partial<Pick<DateField, "name" | "helpText">>) {
+  function changeField(id: string, update: Partial<Pick<DateField, "name" | "helpText" | "sharing">>) {
     setDraft((current) => ({ ...current, fields: current.fields.map((field) => field.id === id ? { ...field, ...update } : field) }));
   }
 
@@ -188,7 +190,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         if (isCurrent()) {
           resetSettings(latest);
           announce("Latest Profile Dates settings loaded.");
-          focus("enabled");
+          focus("add-date");
         }
       } catch (error) {
         if (isCurrent() && settingsAccessDenied(error)) setUnavailable(true);
@@ -204,12 +206,9 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     const parsed = updateProfileDateSettingsSchema.safeParse({ ...settings, expectedRevision: revision });
     if (!parsed.success) {
       setValidateNames(true);
-      action.setStatus({ message: draft.enabled
-        ? "Enter a name for each date, section, and subsection."
-        : "Turn on Profile Dates to finish naming dates and sections before saving.", fields: {} });
+      action.setStatus({ message: "Enter a name for each date, section, and subsection.", fields: {} });
       const unnamed = draft.fields.find(({ name }) => !name.trim());
-      if (!draft.enabled) focus("enabled");
-      else if (unnamed) {
+      if (unnamed) {
         inspect("field", unnamed.id);
       } else {
         const unnamedGroup = layout.sections.flatMap((section) => [section, ...section.subsections])
@@ -329,6 +328,20 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           if (newField) setNewField({ ...newField, field: { ...field, helpText } });
           else if (selectedField) changeField(selectedField.id, { helpText });
         } }} />
+      <Field as="select" label="Sharing options" hint="Saving Only Me clears existing sharing choices for this field."
+        controlProps={{
+          value: field.sharing,
+          onChange: (event) => {
+            const sharing = profileDateSharingSchema.safeParse(event.target.value);
+            if (!sharing.success) return;
+            if (newField) setNewField({ ...newField, field: { ...field, sharing: sharing.data } });
+            else if (selectedField) changeField(selectedField.id, { sharing: sharing.data });
+          },
+          children: <>
+            <option value="only-me">Only Me</option>
+            <option value="member-chooses">Only Me or Community Members</option>
+          </>,
+        }} />
       {newField ? <>
         <Field as="select" label="Date format" hint="Format is fixed when you add the field." controlProps={{
           value: field.format, onChange: (event) => {
@@ -393,14 +406,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     <Intro title="Profile Fields">Choose the dates members of {community.name} can add to their profiles.</Intro>
     <form className="stack" onSubmit={save} aria-busy={action.pending} noValidate>
       <fieldset className="form-stack min-w-0" disabled={action.pending}>
-        <div className="panel stack-tight">
-          <label className="check" htmlFor={prefix + "enabled"}>
-            <input id={prefix + "enabled"} type="checkbox" checked={draft.enabled} disabled={!!newField} aria-describedby={prefix + "enabled-help"}
-              onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} /> Enable Profile Dates
-          </label>
-          <p id={prefix + "enabled-help"} className="hint">When turned off, fields and saved dates are kept, and members will need to share any dates again after re-enabling.</p>
-        </div>
-        {draft.enabled && <DateDragCanvas onDrop={dropField} onDragStart={motion.stop} announce={announce}>
+        <DateDragCanvas onDrop={dropField} onDragStart={motion.stop} announce={announce}>
           <div className="layout date-settings-layout">
             <section ref={motion.scope} className="panel date-structure" aria-labelledby={prefix + "structure"}>
               <header className="row spread date-structure-header">
@@ -454,7 +460,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
               <SettingsPreview layout={layout} definitions={definitions} />
             </div>
           </div>
-        </DateDragCanvas>}
+        </DateDragCanvas>
       </fieldset>
       <p className="sr-only" role="status">{announcement}</p>
       {conflict && <div className="stack-tight">
