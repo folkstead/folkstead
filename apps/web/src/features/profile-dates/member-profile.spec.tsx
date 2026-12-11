@@ -15,14 +15,14 @@ const birthdayId = "10000000-0000-4000-8000-000000000003";
 const sectionId = "10000000-0000-4000-8000-000000000004";
 const subsectionId = "10000000-0000-4000-8000-000000000005";
 const birthday = { id: birthdayId, name: "Birthday", format: "month-day" as const, value: "01-01" };
-const birthdayField = { ...birthday, helpText: "", shared: true, version: 1 };
+const birthdayField = { ...birthday, helpText: "", shared: true, version: 1, sharing: "member-chooses" as const };
 const groupedLayout = {
   fieldIds: [],
   sections: [{ id: sectionId, name: "Celebrations", fieldIds: [],
     subsections: [{ id: subsectionId, name: "Personal dates", fieldIds: [birthdayId] }] }],
 };
 const selfProfile = {
-  enabled: true, revision: 1, membershipId, displayName: "Rae", fields: [birthdayField],
+  revision: 1, membershipId, displayName: "Rae", fields: [birthdayField],
   layout: groupedLayout, inactiveEntries: [],
 };
 
@@ -84,13 +84,13 @@ it("keeps a leap-day draft after a conflict and asks for fresh sharing consent b
   act(() => root.render(<ProfileDateEditor community={community} initial={selfProfile} />));
   expect(container.querySelector("h2")?.textContent).toBe("Celebrations");
   expect(container.querySelector("h3")?.textContent).toBe("Personal dates");
-  const sharing = container.querySelector<HTMLInputElement>('input[type="checkbox"]');
-  expect(sharing?.checked).toBe(true);
+  const sharing = select("Who can see Birthday?");
+  expect(sharing.value).toBe("community");
   choose(select("Birthday month"), "02");
   choose(select("Birthday day"), "29");
-  expect(sharing?.checked).toBe(false);
-  act(() => sharing?.click());
-  expect(sharing?.checked).toBe(true);
+  expect(sharing.value).toBe("only-me");
+  choose(sharing, "community");
+  expect(sharing.value).toBe("community");
 
   await click("Save Birthday");
   expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/refresh/i);
@@ -103,7 +103,7 @@ it("keeps a leap-day draft after a conflict and asks for fresh sharing consent b
   act(() => button("Use latest version with my draft").click());
   expect(select("Birthday month").value).toBe("02");
   expect(select("Birthday day").value).toBe("29");
-  expect(sharing?.checked).toBe(false);
+  expect(sharing.value).toBe("only-me");
 
   await click("Save Birthday");
   expect(requests).toEqual([
@@ -112,8 +112,8 @@ it("keeps a leap-day draft after a conflict and asks for fresh sharing consent b
   ]);
 });
 
-it("deletes a member's saved date with the feature disabled and refreshes the list", async () => {
-  const inactive = { ...selfProfile, enabled: false, fields: [], layout: { fieldIds: [], sections: [] },
+it("deletes a member's saved date from an archived field and refreshes the list", async () => {
+  const inactive = { ...selfProfile, fields: [], layout: { fieldIds: [], sections: [] },
     inactiveEntries: [{ ...birthday, helpText: "", version: 2 }] };
   const remove = vi.fn<typeof fetch>((_path, init) => Promise.resolve(init?.method === "DELETE"
     ? new Response(null, { status: 204 })

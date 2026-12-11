@@ -9,6 +9,11 @@
 **Goal:** A community owner can offer and arrange several Profile Dates, and
 members can record and share each date independently within that community.
 
+[Community Admin Slice 7](community-admin.md#slice-7--per-field-sharing-controls)
+replaces the original Profile Dates enable switch with individual field
+availability and sharing policies. The original implementation tasks below
+document the baseline before that change.
+
 **Architecture:** Add Profile Dates as a built-in, community-scoped feature.
 Use typed date definitions, stable section and field IDs, and member-owned entries.
 Expose separate responses for settings, self-editing, and viewing a shared profile.
@@ -49,7 +54,7 @@ from platform login and recovery credentials.
 | Label | Visible name shown in admin settings and on member profiles |
 | Help text | Optional caption or description shown next to the input |
 | Required | Whether members must supply a value. Sharing is a separate choice |
-| Sharing policy | The owner sets permitted audiences and the member chooses an audience for their value. See the proposed [per-field privacy slices](community-admin.md#slice-7--per-field-sharing-controls). |
+| Sharing policy | The owner sets permitted audiences and the member chooses an audience for their value. See the [per-field privacy slices](community-admin.md#slice-7--per-field-sharing-controls). |
 | Placement | Optional section and subsection plus display order |
 | Status | Active or archived |
 

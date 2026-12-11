@@ -450,13 +450,9 @@ const communityAppearance = createRoute({
 const privacyAndAccess = createRoute({
   getParentRoute: () => communityAdmin,
   path: "/privacy-and-access",
-  loader: ({ context, abortController }) => api(
-    communityPath(context.community.id) + "/profile-dates/settings", profileDateSettingsSchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
   component: function Privacy() {
     const { slug } = privacyAndAccess.useRouteContext().community;
-    const { enabled } = privacyAndAccess.useLoaderData();
-    return <AdminSection slug={slug}><PrivacyAndAccessPage slug={slug} datesEnabled={enabled} /></AdminSection>;
+    return <AdminSection slug={slug}><PrivacyAndAccessPage slug={slug} /></AdminSection>;
   },
 });
 

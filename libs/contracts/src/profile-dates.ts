@@ -2,6 +2,7 @@ import { z } from "zod";
 import { displayNameSchema } from "./community.js";
 
 export const profileDateFormatSchema = z.enum(["month-day", "full-date"]);
+export const profileDateSharingSchema = z.enum(["only-me", "member-chooses"]);
 const stableIdSchema = z.uuid().toLowerCase();
 const nameSchema = z.string().trim().min(1).max(60);
 const revisionSchema = z.number().int().nonnegative();
@@ -12,6 +13,7 @@ const profileDateFieldSchema = z.strictObject({
   helpText: z.string().trim().max(300).default(""),
   format: profileDateFormatSchema,
   archived: z.boolean(),
+  sharing: profileDateSharingSchema,
 });
 
 const subsectionSchema = z.strictObject({
@@ -27,7 +29,6 @@ const layoutSchema = z.strictObject({
 });
 
 export const profileDateSettingsSchema = z.strictObject({
-  enabled: z.boolean(),
   revision: revisionSchema,
   fields: z.array(profileDateFieldSchema),
   layout: layoutSchema,
@@ -46,15 +47,16 @@ export function isProfileDateValue(format: ProfileDateFormat, value: string) {
   return (format === "month-day" ? monthDaySchema : fullDateSchema).safeParse(value).success;
 }
 
-const memberFieldSchema = profileDateFieldSchema.omit({ archived: true });
+const memberFieldSchema = profileDateFieldSchema.omit({ archived: true, sharing: true });
 const savedEntrySchema = memberFieldSchema.extend({ value: dateValueSchema, version: revisionSchema });
 
 export const selfProfileDatesSchema = z.strictObject({
-  enabled: z.boolean(),
   revision: revisionSchema,
   membershipId: stableIdSchema,
   displayName: displayNameSchema,
-  fields: z.array(savedEntrySchema.extend({ value: dateValueSchema.nullable(), shared: z.boolean() })),
+  fields: z.array(savedEntrySchema.extend({
+    value: dateValueSchema.nullable(), shared: z.boolean(), sharing: profileDateSharingSchema,
+  })),
   layout: layoutSchema,
   inactiveEntries: z.array(savedEntrySchema),
 });

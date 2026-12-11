@@ -16,13 +16,12 @@ const firstMeeting = "20000000-0000-4000-8000-000000000002";
 const soberDate = "20000000-0000-4000-8000-000000000003";
 const anniversary = "20000000-0000-4000-8000-000000000004";
 const initial: ProfileDateSettings = {
-  enabled: true,
   revision: 7,
   fields: [
-    { id: birthday, name: "Birthday", helpText: "", format: "month-day", archived: false },
-    { id: firstMeeting, name: "First meeting", helpText: "", format: "full-date", archived: false },
-    { id: soberDate, name: "Sober date", helpText: "", format: "full-date", archived: false },
-    { id: anniversary, name: "Anniversary", helpText: "", format: "month-day", archived: false },
+    { id: birthday, name: "Birthday", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
+    { id: firstMeeting, name: "First meeting", helpText: "", format: "full-date", archived: false, sharing: "member-chooses" },
+    { id: soberDate, name: "Sober date", helpText: "", format: "full-date", archived: false, sharing: "only-me" },
+    { id: anniversary, name: "Anniversary", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
   ],
   layout: {
     fieldIds: [birthday],
@@ -62,7 +61,20 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     expect(toolbox).not.toBeNull();
     const inspector = container.querySelector('[aria-label="Property Inspector"]');
     if (!inspector) throw new Error("Missing Property Inspector");
+    const preview = container.querySelector('[aria-label="Sample Member View"]');
+    if (!preview) throw new Error("Missing Sample Member View");
+    const save = button(container, "Save changes");
     expect(previewOrder()).toEqual(["Birthday", "First meeting", "Anniversary", "Sober date"]);
+    expect(button(container, "Edit Birthday").textContent).toContain("Month and day · Member chooses");
+    expect(button(container, "Edit Sober date").textContent).toContain("Full date · Only Me");
+    expect(Array.from(preview.querySelectorAll("dd"), (item) => item.textContent)).toEqual([
+      "Month and day · Only Me or Community Members",
+      "Full date · Only Me or Community Members",
+      "Month and day · Only Me or Community Members",
+      "Full date · Only Me",
+    ]);
+    expect(inspector.compareDocumentPosition(save)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(save.compareDocumentPosition(preview)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     const field = container.querySelector('[aria-label="Anniversary"]');
     if (!field) throw new Error("Missing Anniversary field");
     const moveUp = button(field, "Move Anniversary up");
@@ -87,7 +99,8 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     expect(button(field, "Edit Anniversary").getAttribute("aria-disabled")).toBe("true");
     expect(button(field, "Move Anniversary down").disabled).toBe(true);
     expect(button(container, "Save changes").disabled).toBe(true);
-    const addFormat = container.querySelector("select");
+    const addFormat = Array.from(inspector.querySelectorAll("select"))
+      .find((select) => select.labels?.[0]?.textContent === "Date format");
     if (!addFormat) throw new Error("Missing format for new date");
     act(() => {
       addFormat.value = "full-date";
@@ -106,7 +119,7 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     const body = requests[0]?.body;
     if (typeof body !== "string") throw new Error("Missing settings update");
     expect(updateProfileDateSettingsSchema.parse(JSON.parse(body))).toEqual({
-      enabled: true, expectedRevision: 7, fields: initial.fields,
+      expectedRevision: 7, fields: initial.fields,
       layout: { fieldIds: [birthday, anniversary, firstMeeting, soberDate], sections: [] },
     });
     expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/draft is still here/);
