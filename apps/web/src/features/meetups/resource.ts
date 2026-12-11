@@ -89,7 +89,7 @@ export function useMeetupResource<T>(initial: T, path: string, schema: z.ZodType
   };
 }
 
-export function useMeetupWrite(onDenied?: () => Promise<void>) {
+export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => Promise<void>) {
   const router = useRouter();
   const operation = useCreateOperation();
   const action = useAction();
@@ -124,7 +124,10 @@ export function useMeetupWrite(onDenied?: () => Promise<void>) {
           }
           if (error instanceof ApiError && error.code === "MEETUP_STALE") {
             setConflict(true);
-            action.setStatus({ message: "This meetup has changed. Refresh and review the latest details before trying again.", fields: {} });
+            action.setStatus({ message: onStale
+              ? "This meetup has changed. Review the latest details before trying again."
+              : "This meetup has changed. Refresh and review the latest details before trying again.", fields: {} });
+            await onStale?.();
             return;
           }
           if (error instanceof ApiError && error.code === "MEETUP_ACTION_UNAVAILABLE") {
