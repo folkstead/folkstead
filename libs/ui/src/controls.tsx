@@ -131,3 +131,24 @@ export function Notice({ asChild, tone = "info", className = "", ...props }: Not
   const Component = asChild ? Slot : "div";
   return <Component className={`notice ${className}`.trim()} data-tone={tone} {...props} />;
 }
+
+interface SegmentedProps<Value extends string> {
+  label: string;
+  value: Value;
+  options: readonly { value: Value; label: string }[];
+  onChange: (value: Value) => void;
+  disabled?: boolean | undefined;
+}
+
+/** A switch between views of the same content. The current choice is pressed, not primary-filled. */
+export function Segmented<Value extends string>({ label, value, options, onChange, disabled }: SegmentedProps<Value>) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button key={option.value} type="button" aria-pressed={option.value === value} disabled={disabled} onClick={() => onChange(option.value)}>
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}

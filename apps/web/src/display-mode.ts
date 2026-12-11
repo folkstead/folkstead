@@ -22,10 +22,15 @@ function readSaved(): DisplayMode {
 
 const preference = hookstate<DisplayMode>(readSaved());
 
+export type ResolvedDisplayMode = "light" | "dark";
+const resolved = hookstate<ResolvedDisplayMode>(document.documentElement.dataset.mode === "dark" ? "dark" : "light");
+
 function applyMode() {
   const mode = preference.get();
   const dark = mode === "dark" || (mode === "system" && window.matchMedia(darkQuery).matches);
-  document.documentElement.dataset.mode = dark ? "dark" : "light";
+  const value: ResolvedDisplayMode = dark ? "dark" : "light";
+  document.documentElement.dataset.mode = value;
+  resolved.set(value);
 }
 
 /** Applies the browser's display mode and keeps System in step with the device and other tabs. */
@@ -52,4 +57,9 @@ export function setDisplayMode(mode: DisplayMode) {
 
 export function useDisplayMode() {
   return useHookstate(preference).get();
+}
+
+/** The mode the page is rendered in right now, after resolving System. */
+export function useResolvedDisplayMode() {
+  return useHookstate(resolved).get();
 }

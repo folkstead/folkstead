@@ -39,15 +39,26 @@ Use tokens by role. Do not write literal colors in feature styles.
 | `ring` | Keyboard focus |
 
 - A community's saved palette (Grove, Clay, or Ink) sets `primary`,
-  `secondary`, and `ring` inside that community. Neutrals are shared. The
-  platform header and signed-out pages use Grove.
-- In dark mode all communities share one palette until
-  [community dark themes](plans/community-admin.md) ship.
+  `primary-foreground`, `secondary`, and `ring` inside that community. Each
+  palette has a light and a dark version. Neutrals are shared within a mode.
+  The platform header and signed-out pages use Grove.
+- The viewer's display mode chooses the version and the owner chooses the
+  palette. `data-mode` on the page sets the mode and `data-theme` on a
+  community surface sets the palette. Do not branch on either in a feature
+  style; use the tokens.
+- A dark version is a light tint of the palette's hue with dark text on
+  filled controls. Keep the three dark accents at a similar lightness so no
+  community looks louder than another.
+- To show a palette in a mode other than the viewer's, as a preview does, put
+  `data-mode` and `data-theme` on the same element and give that element its
+  own `background` and `color`. Keep the control that switches it outside the
+  element, in the page's mode.
 - Hover and pressed states of neutral controls use `muted`. Reserve
   `secondary` for the current or selected item.
 - Text meets 4.5:1 against its surface. Large text, control boundaries, and
-  the focus ring meet 3:1. When a token changes, check every palette in both
-  modes; the display-mode browser journey enforces these pairs.
+  the focus ring meet 3:1. When a token changes, check all six palette and mode
+  combinations; the community-themes and display-mode browser journeys enforce
+  these pairs.
 - Pair status color with text, and never use color as the only signal.
 
 ## Typography
@@ -142,6 +153,17 @@ need the same thing.
 - **Panels and rows.** Use `.panel` for groups and divided rows for lists.
   A row has a title, one line of supporting text or meta, and at most one
   trailing action or status. Use `.item-rows` for a list of linked rows.
+- **Settings lists.** Link a set of settings sections as divided rows: title,
+  one-line description, trailing chevron. The link's accessible name is the
+  title and the description is its accessible description.
+- **People rows.** Start with the avatar and name, then one supporting line.
+  Put the status chip and then the action at the end. A destructive action
+  uses `danger` and confirms in an inset under its own row.
+- **Previews.** A preview is a labelled sample, not a working control. Keep
+  sample controls out of the tab order and hidden from assistive technology,
+  and give the sample a one-sentence text alternative. A preview never
+  changes saved settings or the viewer's preferences, and it says so when
+  that could be in doubt.
 - **Badges.** Use a chip for a short status or count, always with text.
   Neutral by default; use the accent, success, or danger tone only when the
   status needs it. Show unread items with an accent dot or count beside the
@@ -156,7 +178,8 @@ need the same thing.
   `quiet` buttons. Do not nest notices.
 - **View switches and tabs.** Use underlined tabs for destinations and a
   segmented switch for views of the same list. The current view is not
-  primary-filled.
+  primary-filled. Use `Segmented` for a switch that changes a view in place;
+  the current choice is marked with `aria-pressed`.
 - **Avatars and marks.** People are circles. Communities are rounded squares.
   Fall back to the first letter of the name.
 - **Empty states.** Use `EmptyState` with a title that names what is missing,
@@ -228,8 +251,8 @@ At phone width, check for horizontal scrolling and make sure controls can
 scroll clear of fixed navigation. At desktop width, check that related labels,
 values, and actions still read together. At both sizes, verify that you can
 identify the item, understand its status, and find the next action at a glance.
-Review light and dark modes, and each community palette when a change touches
-color.
+Review light and dark modes, and all six palette and mode combinations when a
+change touches color. Admin → Appearance shows each one.
 
 ## Community Navigation
 

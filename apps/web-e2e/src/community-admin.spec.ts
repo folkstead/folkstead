@@ -18,6 +18,7 @@ test("owners manage community settings without publishing drafts or changing com
   const frame = page.locator(".community-view");
   const preview = main.getByRole("complementary");
   await expect(frame).toHaveAttribute("data-theme", "clay");
+  await expect(preview).toHaveAttribute("data-mode", "light");
   await page.getByRole("radio", { name: "Grove", exact: true }).check();
   await expect(preview).toHaveCSS("border-top-color", "rgb(56, 86, 60)");
   await expect(frame.getByRole("link", { name: "Admin", exact: true })).toHaveCSS("color", "rgb(121, 70, 53)");

@@ -2,7 +2,7 @@ import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { Button, Chip, EmptyState, Field, Notice, PageHeader, Toast, UnreadCount } from "../../../libs/ui/src/controls";
+import { Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Toast, UnreadCount } from "../../../libs/ui/src/controls";
 
 function render(element: ReactElement) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -151,6 +151,36 @@ it("renders a Notice as an info block by default and merges onto a child with as
     expect(article?.classList.contains("notice")).toBe(true);
     expect(article?.classList.contains("x")).toBe(true);
     expect(article?.getAttribute("data-tone")).toBe("danger");
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("renders a Segmented switch as a labelled group of pressed-state buttons", () => {
+  const onChange = vi.fn();
+  const options = [{ value: "active", label: "Active" }, { value: "suspended", label: "Suspended" }] as const;
+  const view = render(<Segmented label="Member access views" value="active" options={options} onChange={onChange} />);
+  try {
+    const group = view.container.querySelector("div.segmented");
+    expect(group?.getAttribute("role")).toBe("group");
+    expect(group?.getAttribute("aria-label")).toBe("Member access views");
+    const buttons = Array.from(view.container.querySelectorAll("button"));
+    expect(buttons.map((button) => button.textContent)).toEqual(["Active", "Suspended"]);
+    expect(buttons.map((button) => button.type)).toEqual(["button", "button"]);
+    expect(buttons.map((button) => button.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    act(() => buttons[1]?.click());
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith("suspended");
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("disables every Segmented button when the switch is disabled", () => {
+  const options = [{ value: "a", label: "A" }, { value: "b", label: "B" }] as const;
+  const view = render(<Segmented label="Views" value="a" options={options} onChange={() => undefined} disabled />);
+  try {
+    expect(Array.from(view.container.querySelectorAll("button")).every((button) => button.disabled)).toBe(true);
   } finally {
     view.cleanup();
   }

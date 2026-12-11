@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
+import { useId } from "react";
 import type { ReactNode } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { PageHeader } from "../../../../../libs/ui/src/controls";
-
 
 const adminSections = [
   { title: "Community Details", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
@@ -12,41 +12,52 @@ const adminSections = [
   { title: "Profile Fields", to: "/c/$slug/admin/profile-fields", description: "Choose which dates members can add, organize them, and set the sharing options for each field." },
 ] as const;
 
+function ChevronIcon({ direction = "forward" }: { direction?: "forward" | "back" }) {
+  return <svg className={direction === "back" ? "chevron-back" : undefined} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>;
+}
+
 export function CommunityAdminPage({ community }: { community: Community }) {
+  const id = useId();
   return <>
-    <PageHeader title="Admin">Manage settings for {community.name}.</PageHeader>
-    <div className="stack">
-      {adminSections.map(({ title, to, description }) => <section key={to} className="panel">
-        <h2><Link to={to} params={{ slug: community.slug }}>{title}</Link></h2>
-        <p className="hint">{description}</p>
-      </section>)}
-    </div>
+    <PageHeader eyebrow={community.name} title="Admin">Manage this community’s settings.</PageHeader>
+    <nav className="panel admin-sections" aria-label="Admin sections">
+      <ul className="item-rows">
+        {adminSections.map(({ title, to, description }, index) => <li key={to}>
+          <Link to={to} params={{ slug: community.slug }} aria-labelledby={id + "-title-" + index} aria-describedby={id + "-description-" + index}>
+            <span className="item-title" id={id + "-title-" + index}>{title}</span>
+            <span className="hint" id={id + "-description-" + index}>{description}</span>
+            <ChevronIcon />
+          </Link>
+        </li>)}
+      </ul>
+    </nav>
   </>;
 }
 
 export function AdminSection({ slug, children }: { slug: string; children: ReactNode }) {
   return <>
-    <Link className="back-link" to="/c/$slug/admin" params={{ slug }}>Back to Admin</Link>
+    <Link className="back-link admin-back" to="/c/$slug/admin" params={{ slug }}><ChevronIcon direction="back" />Back to Admin</Link>
     {children}
   </>;
 }
 
-export function PrivacyAndAccessPage({ slug }: { slug: string }) {
+export function PrivacyAndAccessPage({ community }: { community: Community }) {
+  const { slug } = community;
   return <>
-    <PageHeader title="Privacy & Access" />
+    <PageHeader eyebrow={community.name} title="Privacy & Access" />
     <div className="stack">
-      <section className="panel stack-tight">
+      <section className="panel admin-prose">
         <h2>Joining the Community</h2>
         <p>Membership is invite-only. People with a valid invitation and a verified email address matching the invitation can read the community name, purpose, and guidelines before they join.</p>
         <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Members &amp; Invitations</Link></p>
       </section>
-      <section className="panel stack-tight">
+      <section className="panel admin-prose">
         <h2>Community Visibility</h2>
         <p>Only active members can see community content and member profiles.</p>
         <p>Suspending a membership blocks that person’s access and hides their shared profile. Restoring access resumes any sharing choices that are still saved and permitted.</p>
         <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Manage Member Access</Link></p>
       </section>
-      <section className="panel stack-tight">
+      <section className="panel admin-prose">
         <h2>Profile Dates</h2>
         <p>Dates are private by default, including from community owners. Members can choose to share individual dates when the field allows it.</p>
         <p>Saving Only Me or archiving a field clears its existing sharing choices and keeps saved dates private. If you allow sharing again, members can choose to share that date again.</p>

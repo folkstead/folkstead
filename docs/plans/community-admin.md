@@ -4,7 +4,7 @@
 
 Slice 1 was tested and merged in PR #12 at `c8575d0`. Slice 2 merged in PR #21
 at `1544cc8`. Slice 7 merged in PR #26 and supersedes Slice 3. Slice 5 merged
-in PR #35. Slices 4, 6, and 8–9 are proposed.
+in PR #35. Slice 6 merged in PR #51. Slices 4 and 8–9 are proposed.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -149,22 +149,72 @@ tokens. Saved community palettes are untouched and return in light mode. The
 `display-mode` browser journeys cover System tracking, persistence before the
 app loads, fallback when storage is blocked, sign-out, and readable contrast
 and focus for both modes.
+[Slice 6](#slice-6--community-dark-themes-and-preview) later replaced the
+shared dark accents with a dark version of each community palette.
 
 ## Slice 6 · Community Dark Themes and Preview
 
-**Status** Proposed after Slice 5.
+**Status** Merged in PR #51. The dark Grove, Clay, and Ink variants were
+design-approved with computed contrast and in-app prototypes.
 
-**Prerequisites** Personal Dark Mode and design approval for the dark Grove,
-Clay, and Ink variants.
+**Prerequisites** Personal Dark Mode.
 
-Extend the community palettes with a dark variant for each. Apply the selected
-community palette in the viewer's mode. In **Admin → Appearance**, let owners
-preview the chosen palette in **Light** and **Dark** before saving the palette.
+Each community palette has a light and a dark version. The viewer's display
+mode chooses the version; the owner chooses the palette. In **Admin →
+Appearance**, owners preview the chosen palette in **Light** and **Dark**
+before saving. The preview starts in the owner's own mode, changes only the
+sample, and is not saved. No API or data change: a community still stores
+`grove`, `clay`, or `ink`.
 
-Verify contrast and keyboard focus across all six combinations. The preview
-leaves the surrounding page and the viewer's preference in their current mode.
-After saving, another viewer of the same community sees the new palette in
-their own mode, and other communities retain their selected palettes.
+| Token | Grove dark | Clay dark | Ink dark |
+| --- | --- | --- | --- |
+| `primary` | `#9fcca3` | `#e4a78c` | `#a8c3e4` |
+| `primary-foreground` | `#132316` | `#2c150c` | `#111e30` |
+| `secondary` | `#27332a` | `#382a23` | `#252f3d` |
+| `ring` | `#8fc596` | `#dc9878` | `#93b4dc` |
+
+Neutrals are shared within each mode. The platform shell and signed-out pages
+use Grove in both modes, so they did not change. Dark Grove is the former
+shared dark accent set.
+
+**Implementation** `data-mode` (on the page, or on a preview) selects neutrals
+and `data-theme` selects the palette; the rules live in
+`libs/ui/src/tokens.css`. A preview puts both attributes on one element and
+paints its own background and text color. `light-dark()` was not used: the
+build lowers it to values that resolve where a token is declared, which would
+not flip inside a nested preview.
+
+**Reference** Virtue Crew at
+[`59f08a4`](https://github.com/octadecimal/virtue-crew/tree/59f08a4f1139973cdc8a1db63acb170598594282)
+is dark only with one fixed palette
+([base styles](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/styles.css#L5-L11),
+[palette](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/tailwind.config.ts#L7-L20))
+and has no theme, appearance, or display-mode setting; its
+[Admin sections](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/admin.tsx#L58-L67)
+were checked along with `ui.tsx`, `main.tsx`, `profile.tsx`, `setup.tsx`, and
+`index.html`. Carried forward: its dark recipe of near-black neutrals, a
+lighter card, a light accent tint, and dark text on filled controls; and, for
+Members & Invitations, a
+[labelled group of pressed-state filter buttons](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/admin.tsx#L674-L677)
+and [member rows with an avatar and a status pill](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/admin.tsx#L690-L703).
+Different on purpose: three palettes in two versions with a viewer-chosen
+mode; a segmented switch instead of a filled filter button; one action shown
+in the row instead of a disclosure; confirmation in place instead of a dialog.
+The palette preview has no reference equivalent.
+
+**Verification** The `community-themes` browser journeys check text contrast
+and keyboard focus in all six palette and mode combinations, on the preview
+and on the saved community; that the preview leaves the page, the header
+control, the stored preference, and the community frame unchanged and is not
+saved; that after a save another member sees the new palette in their own
+mode after reloading; and that another community and the platform shell keep
+theirs. The `display-mode` journey checks that neutrals are shared and the
+shell stays on Grove.
+
+The same PR applied the [visual foundation](visual-foundation.md) to the
+Admin screens: the landing page lists sections as linked rows, Member Access
+uses a segmented switch and member rows, and confirmations use the shared
+toast.
 
 ## Slice 7 · Per-Field Sharing Controls
 

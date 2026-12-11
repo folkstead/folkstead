@@ -3,6 +3,7 @@ import { Accessibility } from "@dnd-kit/dom";
 import { DragDropProvider, DragOverlay, PointerSensor, useDraggable, useDroppable } from "@dnd-kit/react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { PlusIcon } from "./profile-date-settings-controls";
 
 export const dateTemplate = "date-template";
 
@@ -54,10 +55,11 @@ export function useDateCanvasMotion() {
       const landed = id === previous.droppedId;
       const offset = landed ? -8 : before - row.getBoundingClientRect().top;
       if (Math.abs(offset) < 1) continue;
+      // 180ms matches --duration-base.
       const animation = row.animate([
         { transform: `translateY(${offset}px)`, ...(landed ? { boxShadow: "inset 0 0 0 1px var(--ring)" } : {}) },
         { transform: "translateY(0)", ...(landed ? { boxShadow: "inset 0 0 0 1px transparent" } : {}) },
-      ], { duration: 175, easing: "ease-out" });
+      ], { duration: 180, easing: "ease-out" });
       animation.id = rowMotion;
     }
   });
@@ -152,7 +154,7 @@ export function DateAddMenu({ name, id, disabled, onAdd }: { name: string; id: s
   }}>
     <button type="button" ref={launcher} id={id} className="date-icon-button" aria-label={label} title={label}
       aria-expanded={open && !disabled} aria-controls={open && !disabled ? popupId : undefined} disabled={disabled} onClick={() => setOpen(!open)}>
-      <span aria-hidden="true">+</span>
+      <PlusIcon />
     </button>
     {open && !disabled && <div className="date-add-menu-popup" id={popupId}>
       <button type="button" className="date-text-button" ref={option} onClick={() => { setOpen(false); onAdd(); }}>Date</button>
