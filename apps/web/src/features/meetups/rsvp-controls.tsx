@@ -21,7 +21,7 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
   denyAccess: () => Promise<void>;
 }) {
   const [draft, setDraft] = useState<MeetupRsvp>();
-  const action = useMeetupWrite(denyAccess);
+  const action = useMeetupWrite(denyAccess, refresh);
   const notice = useContext(NoticeContext);
   const latest = rsvpDraft(meetup);
   const current = draft ?? latest;
