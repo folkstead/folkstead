@@ -73,6 +73,7 @@ export function CommunityFrame({ community }: { community: Community }) {
         <Link to="/c/$slug/welcome" params={params} activeOptions={{ exact: true }}>Welcome</Link>
         <Link to="/c/$slug/meetups" params={params}>Meetups</Link>
         <Link to="/c/$slug/conversations" params={params}>Conversations</Link>
+        <Link to="/c/$slug/members" params={params}>Members</Link>
         <Link to="/c/$slug/profile" params={params}>Profile</Link>
         {community.membership.role === "owner" && <>
           <Link to="/c/$slug/invitations" params={params}>Invitations</Link>
