@@ -7,10 +7,11 @@ import { MembershipGuard } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { MeetupsController } from "./meetups.controller.js";
+import { MeetupDashboardController } from "./meetup-dashboard.controller.js";
 import { MeetupsService } from "./meetups.service.js";
 
 @Module({
-  controllers: [MeetupsController],
+  controllers: [MeetupsController, MeetupDashboardController],
   providers: [SessionGuard, MembershipGuard, MeetupsService],
 })
 export class MeetupsModule {
