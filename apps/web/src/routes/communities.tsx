@@ -105,10 +105,7 @@ export function CommunityFrame({ community }: { community: Community }) {
         <Link to="/c/$slug/conversations" params={params}>Conversations</Link>
         <Link to="/c/$slug/members" params={params}>Members</Link>
         <Link to="/c/$slug/profile" params={params}>Profile</Link>
-        {community.membership.role === "owner" && <>
-          <Link to="/c/$slug/invitations" params={params}>Invitations</Link>
-          <Link to="/c/$slug/admin" params={params}>Admin</Link>
-        </>}
+        {community.membership.role === "owner" && <Link to="/c/$slug/admin" params={params}>Admin</Link>}
       </nav>
       <nav className="community-mobile-nav" aria-label="Community mobile">
         <Link to="/c/$slug/welcome" params={params} activeOptions={{ exact: true }}>
@@ -137,10 +134,7 @@ export function CommunityFrame({ community }: { community: Community }) {
             <Link to="/c/$slug/conversations" params={params} onClick={closeMore}>Conversations</Link>
             <Link to="/c/$slug/members" params={params} onClick={closeMore}>Members</Link>
             <Link to="/c/$slug/profile" params={params} onClick={closeMore}>Profile</Link>
-            {community.membership.role === "owner" && <>
-              <Link to="/c/$slug/invitations" params={params} onClick={closeMore}>Invitations</Link>
-              <Link to="/c/$slug/admin" params={params} onClick={closeMore}>Admin</Link>
-            </>}
+            {community.membership.role === "owner" && <Link to="/c/$slug/admin" params={params} onClick={closeMore}>Admin</Link>}
           </div>}
         </div>
       </nav>
