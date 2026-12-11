@@ -179,7 +179,7 @@ main { padding-top: 16px; }
 .chat-message + .chat-message { border-top: 1px solid var(--border); }
 .chat-message[data-grouped] { border-top: 0; padding-top: 0; }
 .chat-message[data-highlighted] { margin-inline: -10px; padding-inline: 10px; border-radius: var(--radius-md); background: var(--secondary); }
-.chat-message-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); margin: 0; }
+.chat-message-meta { padding-right: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); margin: 0; }
 .chat-message-meta .avatar { width: 28px; height: 28px; font-size: .75rem; }
 .chat-message > .reading-text { margin: 0; }
 .chat-message > .chat-card, .chat-message > .chat-quote { margin-block: var(--space-1); }
@@ -189,11 +189,19 @@ main { padding-top: 16px; }
 
 /* Reaction chips and the Actions disclosure share one line; the open menu takes the next line. */
 .chat-message-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); }
-.chat-actions summary { display: flex; align-items: center; width: max-content; min-height: 44px; margin-block: -4px; margin-inline-start: calc(-1 * var(--space-2)); padding-inline: var(--space-2); border-radius: var(--radius-md); list-style: none; cursor: pointer; color: var(--muted-foreground); font-size: .8125rem; font-weight: 600; }
+.chat-message { position: relative; }
+.chat-actions > summary { position: absolute; top: var(--space-1); right: calc(-1 * var(--space-2)); display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-md); list-style: none; cursor: pointer; color: var(--muted-foreground); }
+.chat-actions-label { position: absolute; inset: 0; overflow: hidden; color: transparent; font-size: 1px; }
+.chat-actions-icon { pointer-events: none; }
+.chat-actions > summary:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .chat-message:not(:hover):not(:focus-within) > .chat-message-footer > .chat-actions:not([open]) > summary { opacity: 0; }
+}
 .chat-actions summary::-webkit-details-marker { display: none; }
 .chat-actions summary:hover { background: var(--muted); color: var(--foreground); }
 .chat-actions[open] { flex-basis: 100%; }
-.chat-actions[open] > summary { margin-bottom: var(--space-1); color: var(--foreground); }
+.chat-actions[open] > summary { color: var(--foreground); }
+.chat-actions[open] { padding-top: var(--space-1); }
 .chat-actions .button, .chat-replying .button, .chat-status .button { min-height: 44px; }
 .chat-inline-form { margin-top: 4px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); }
 .chat-outbound { opacity: .8; }

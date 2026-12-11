@@ -645,3 +645,21 @@ it("offers exactly one primary action in the Chat view", async () => {
   await renderChat([firstMessage], { hasNewer: true, hasOlder: true });
   expect([...container.querySelectorAll(".button--primary")].map((item) => item.textContent)).toEqual(["Send"]);
 });
+
+it("clears a pending choice when the attachment already in the draft is shared again", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  stageChatMeetup(community.id, meetup);
+  await renderChat();
+  stageChatThread(community.id, topic);
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView key="choice" community={community} feed="community" initial={initial} contextMessageId={undefined} />,
+  )));
+  expect(composerButton("Send").disabled).toBe(true);
+  stageChatMeetup(community.id, meetup);
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView key="same" community={community} feed="community" initial={initial} contextMessageId={undefined} />,
+  )));
+  expect(container.querySelector('.chat-composer [role="group"]')).toBeNull();
+  expect(container.querySelector(".chat-composer .chat-card-kind")?.textContent).toBe("Meetup");
+  expect(composerButton("Send").disabled).toBe(false);
+});

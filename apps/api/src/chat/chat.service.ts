@@ -463,7 +463,6 @@ export class ChatService {
     const threadAttachment = !row.removedAt && row.feed === "community" ? db.select({ threadId: chatMessageThread.threadId })
       .from(chatMessageThread).where(and(eq(chatMessageThread.communityId, row.communityId), eq(chatMessageThread.feed, row.feed),
         eq(chatMessageThread.messageId, row.id))).get() : undefined;
-    const quoteFallback = quoteRow && !quoteRow.removedAt ? this.attachmentQuote(db, quoteRow) : chatMeetupQuote;
     const reactions = row.removedAt ? [] : db.select({
       emoji: chatReaction.emoji, count: count(),
       isOwn: sql`max(case when ${chatReaction.memberId} = ${member.id} then 1 else 0 end)`.mapWith(Boolean),
@@ -484,7 +483,7 @@ export class ChatService {
       quote: row.removedAt ? null : row.quoteMessageId ? {
         messageId: row.quoteMessageId,
         version: quoteRow?.version ?? 1,
-        body: !quoteRow || quoteRow.removedAt ? null : quoteRow.body?.slice(0, chatQuoteExcerptLength) ?? quoteFallback,
+        body: !quoteRow || quoteRow.removedAt ? null : quoteRow.body?.slice(0, chatQuoteExcerptLength) ?? this.attachmentQuote(db, quoteRow),
         edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt,
         unavailable: !quoteRow || quoteRow.removedAt !== null,
       } : null,

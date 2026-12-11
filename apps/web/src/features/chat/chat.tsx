@@ -242,7 +242,10 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
       {chatEmojiSchema.options.map((emoji) => visibleReactions.some((reaction) => reaction.emoji === emoji) && reactionButton(emoji, true))}
     </div>}
     <details className="chat-actions">
-      <summary ref={actionsTrigger}>Actions</summary>
+      <summary ref={actionsTrigger}>
+        <svg className="chat-actions-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+        <span className="chat-actions-label">Actions</span>
+      </summary>
       <div className="row">
         {canPost && !message.removed && <Button variant="quiet" onClick={onReply}>Reply</Button>}
         {!message.removed && <Button variant="quiet" aria-expanded={showReactions} onClick={() => setShowReactions(!showReactions)}>Add reaction</Button>}
@@ -425,7 +428,9 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   const [draft, setDraft] = useState(() => chatDraft(key));
   const [attachment, setAttachment] = useState(() => chatAttachment(key));
   const [incoming, setIncoming] = useState(() => chatAttachment(key) ? chatIncoming(key) : undefined);
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncementText] = useState("");
+  // A repeated message gets an invisible suffix so assistive technology announces it again.
+  const setAnnouncement = (text: string) => setAnnouncementText((previous) => previous === text ? text + "\u200b" : text);
   const [reply, setReplyState] = useState<ChatMessage | undefined>(() => chatReply(key));
   const [outbound, setOutboundState] = useState(() => chatOutbound(key));
   const [olderPending, setOlderPending] = useState(false);
@@ -515,7 +520,9 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     const current = chatAttachment(key);
     if (!current || sameAttachment(current, arrived)) {
       saveChatAttachment(key, arrived);
+      saveChatIncoming(key, undefined);
       setAttachment(arrived);
+      setIncoming(undefined);
       setAnnouncement(kindLabel(arrived) + " attached: " + attachmentTitle(arrived) + ".");
       document.getElementById(composerId)?.focus();
     } else {

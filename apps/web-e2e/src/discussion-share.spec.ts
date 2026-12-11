@@ -164,6 +164,16 @@ test("a second attachment asks which one to keep and leaves the caption alone", 
     if (!field || !send || !navBox) throw new Error("Expected the composer and fixed mobile navigation");
     expect(field.y + field.height).toBeLessThanOrEqual(navBox.y);
     expect(send.y + send.height).toBeLessThanOrEqual(navBox.y);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect(prompt).toBeVisible();
+    await expect(prompt.getByRole("button", { name: /^Keep Meetup/ })).toBeVisible();
+    await expect(prompt.getByRole("button", { name: /^Keep discussion/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    const sendButton = page.getByRole("button", { name: "Send", exact: true });
+    await sendButton.scrollIntoViewIfNeeded();
+    const [small, bar] = await Promise.all([sendButton.boundingBox(), nav.boundingBox()]);
+    if (!small || !bar) throw new Error("Expected Send and the fixed mobile navigation");
+    expect(small.y + small.height).toBeLessThanOrEqual(bar.y);
     await page.setViewportSize({ width: 1280, height: 800 });
 
     await prompt.getByRole("button", { name: /^Keep discussion/ }).click();
