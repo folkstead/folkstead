@@ -9,6 +9,10 @@ export function activeCommunityMember() {
   return and(eq(membership.status, "active"), eq(user.emailVerified, true), eq(user.status, "active"));
 }
 
+export function activeCommunityAccount(accountId: string) {
+  return and(eq(membership.accountId, accountId), activeCommunityMember());
+}
+
 export function missingCommunity() {
   return new NotFoundException({ code: "COMMUNITY_NOT_FOUND" });
 }
@@ -39,9 +43,6 @@ export class MembershipGuard {
       .innerJoin(community, eq(membership.communityId, community.id))
       .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
       .innerJoin(user, eq(user.id, membership.accountId))
-      .where(and(
-        eq(membership.accountId, accountId), activeCommunityMember(),
-        condition,
-      ));
+      .where(and(activeCommunityAccount(accountId), condition));
   }
 }

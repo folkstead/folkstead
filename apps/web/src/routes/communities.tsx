@@ -48,7 +48,10 @@ export function CommunitiesPage({ communities }: { communities: Community[] }) {
     <>
       <div className="row spread">
         <Intro title="Your Communities">Choose where you’d like to spend time today.</Intro>
-        <Button asChild><Link to="/communities/new">Create a community</Link></Button>
+        <div className="row">
+          <Button asChild variant="secondary"><Link to="/communities/dashboard">Communities Dashboard</Link></Button>
+          <Button asChild><Link to="/communities/new">Create a community</Link></Button>
+        </div>
       </div>
       {communities.length ? (
         <ul className="community-list">
