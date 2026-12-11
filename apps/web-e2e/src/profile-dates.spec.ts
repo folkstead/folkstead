@@ -1,0 +1,167 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { createCommunity, invite, join, signIn, signUp } from "./fixtures.js";
+
+async function addDate(page: Page, name: string, format: "month-day" | "full-date") {
+  await page.getByRole("button", { name: "Add date", exact: true }).click();
+  const editor = page.locator("section").filter({ has: page.getByRole("heading", { name: "Add date field", exact: true }) });
+  await editor.getByLabel("Field name", { exact: true }).fill(name);
+  await editor.getByLabel("Date format", { exact: true }).selectOption(format);
+  await editor.getByRole("button", { name: "Add field", exact: true }).click();
+}
+
+async function moveDate(page: Page, name: string, destination: string) {
+  const row = page.getByRole("listitem", { name, exact: true });
+  await row.getByLabel("Move to", { exact: true }).selectOption({ label: destination });
+  await row.getByRole("button", { name: "Move", exact: true }).press("Enter");
+  await expect(page.getByRole("button", { name: "Edit " + name, exact: true })).toBeFocused();
+}
+
+async function saveSettings(page: Page) {
+  const [response] = await Promise.all([
+    page.waitForResponse((request) => request.request().method() === "PUT" && request.url().endsWith("/profile-dates/settings")),
+    page.getByRole("button", { name: "Save changes", exact: true }).click(),
+  ]);
+  expect(response.status()).toBe(200);
+  await expect(page.getByText("Profile Dates settings saved.", { exact: true })).toBeVisible();
+}
+
+test("owners arrange profile dates and members share them independently within each community", async ({ page, browser }) => {
+  const memberContext = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
+  try {
+    const member = await memberContext.newPage();
+    const ownerEmail = "dates-owner@example.test";
+    const memberEmail = "dates-member@example.test";
+    await signUp(page, ownerEmail);
+    await createCommunity(page, "North Dates", "North owner");
+    const invitation = await invite(page, memberEmail);
+    const settingsLink = page.getByRole("link", { name: "Profile Dates", exact: true });
+    await expect(settingsLink).toBeVisible();
+    await settingsLink.click();
+    const settingsPath = new URL(page.url()).pathname;
+    const enable = page.getByRole("checkbox", { name: "Enable Profile Dates", exact: true });
+    await expect(enable).not.toBeChecked();
+    await enable.check();
+    await addDate(page, "Birthday", "month-day");
+    await addDate(page, "Sober Date", "full-date");
+
+    const preview = page.getByRole("complementary", { name: "Sample member view", exact: true });
+    const previewFields = preview.getByText(/^(Birthday|Sober Date)$/);
+    await expect(previewFields).toHaveText(["Birthday", "Sober Date"]);
+    await page.getByRole("listitem", { name: "Sober Date", exact: true }).getByRole("button", { name: "Move up", exact: true }).press("Enter");
+    await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toBeFocused();
+    await expect(page.getByRole("status").filter({ hasText: "Sober Date moved to position 1." })).toBeAttached();
+    await expect(previewFields).toHaveText(["Sober Date", "Birthday"]);
+
+    await page.getByRole("button", { name: "Add section", exact: true }).click();
+    const sectionName = page.getByLabel("Section name", { exact: true });
+    await expect(sectionName).toBeFocused();
+    await sectionName.fill("Milestones");
+    await page.getByRole("button", { name: "Add subsection", exact: true }).click();
+    const subsectionName = page.getByLabel("Subsection name", { exact: true });
+    await expect(subsectionName).toBeFocused();
+    await subsectionName.fill("Recovery");
+    await moveDate(page, "Birthday", "Milestones");
+    await moveDate(page, "Sober Date", "Milestones / Recovery");
+    await expect(preview.getByRole("heading", { name: "Recovery", exact: true })).toBeVisible();
+    await saveSettings(page);
+
+    await signUp(member, memberEmail, new URL(invitation).pathname);
+    await join(member, "North Dates", "North member");
+    await expect(member.getByRole("link", { name: "Profile Dates", exact: true })).toHaveCount(0);
+    await member.goto(settingsPath);
+    await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    await member.goto("/communities");
+    await member.getByRole("link", { name: "North Dates", exact: true }).click();
+    await member.getByRole("link", { name: "Profile", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "Milestones", level: 2 })).toBeVisible();
+    await expect(member.getByRole("heading", { name: "Recovery", level: 3 })).toBeVisible();
+    const northProfile = new URL(member.url()).pathname;
+    const birthdayMonth = member.getByLabel("Birthday month", { exact: true });
+    const birthdayDay = member.getByLabel("Birthday day", { exact: true });
+    const soberForm = member.getByRole("form", { name: "Sober Date", exact: true });
+    const soberDate = soberForm.getByLabel("Sober Date", { exact: true });
+    const birthdaySharing = member.getByRole("form", { name: "Birthday", exact: true })
+      .getByRole("checkbox", { name: "Members of this community", exact: true });
+    const soberSharing = soberForm.getByRole("checkbox", { name: "Members of this community", exact: true });
+    await birthdayMonth.selectOption("02");
+    await birthdayDay.selectOption("29");
+    await expect(birthdaySharing).not.toBeChecked();
+    await birthdaySharing.check();
+    await member.getByRole("button", { name: "Save Birthday", exact: true }).click();
+    await expect(member.getByText("Birthday saved.", { exact: true })).toBeVisible();
+    await soberDate.fill("2020-03-06");
+    await expect(soberSharing).not.toBeChecked();
+    await member.getByRole("button", { name: "Save Sober Date", exact: true }).click();
+    await expect(member.getByText("Sober Date saved.", { exact: true })).toBeVisible();
+    await member.getByRole("button", { name: "Copy profile link", exact: true }).click();
+    await expect(member.getByText("Profile link copied.", { exact: true })).toBeVisible();
+    const sharedLink = new URL(await member.evaluate(() => navigator.clipboard.readText()));
+    expect(sharedLink.pathname).toMatch(/^\/c\/[^/]+\/members\/[a-f\d-]+$/);
+    expect(sharedLink.search).toBe("");
+    await page.goto(sharedLink.pathname);
+    await expect(page.getByRole("heading", { name: "North member", exact: true })).toBeVisible();
+    await expect(page.getByText("February 29", { exact: true })).toBeVisible();
+    await expect(page.getByText("Sober Date", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Recovery", exact: true })).toHaveCount(0);
+
+    await settingsLink.click();
+    await enable.uncheck();
+    await saveSettings(page);
+    await page.goto(sharedLink.pathname);
+    await expect(page.getByText("No Profile Dates are shared with this community.", { exact: true })).toBeVisible();
+    await expect(page.getByText("February 29", { exact: true })).toHaveCount(0);
+    await member.reload();
+    await expect(member.getByRole("heading", { name: "Manage saved dates", exact: true })).toBeVisible();
+    await expect(member.getByText("February 29", { exact: true })).toBeVisible();
+
+    await settingsLink.click();
+    await enable.check();
+    await saveSettings(page);
+    await member.reload();
+    await expect(birthdayMonth).toHaveValue("02");
+    await expect(birthdayDay).toHaveValue("29");
+    await expect(birthdaySharing).not.toBeChecked();
+    await expect(soberDate).toHaveValue("2020-03-06");
+    await page.goto(sharedLink.pathname);
+    await expect(page.getByText("No Profile Dates are shared with this community.", { exact: true })).toBeVisible();
+
+    await page.getByRole("link", { name: "Your communities", exact: true }).click();
+    await createCommunity(page, "South Dates", "South owner");
+    await member.goto(await invite(page, memberEmail));
+    await join(member, "South Dates", "South member");
+    await member.getByRole("link", { name: "Profile", exact: true }).click();
+    await expect(member.getByText("Profile Dates are turned off in this community.", { exact: true })).toBeVisible();
+    await expect(birthdayMonth).toHaveCount(0);
+    const sharedMembership = sharedLink.pathname.split("/").at(-1);
+    const wrongCommunityProfile = new URL(member.url()).pathname.replace(/\/profile$/, "/members/" + sharedMembership);
+    await member.goto(wrongCommunityProfile);
+    await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    await member.goto(northProfile);
+    await expect(birthdayMonth).toHaveValue("02");
+
+    await page.goto(settingsPath);
+    await page.getByRole("button", { name: "Archive Birthday", exact: true }).click();
+    await saveSettings(page);
+    await member.reload();
+    await expect(member.getByRole("heading", { name: "Manage saved dates", exact: true })).toBeVisible();
+    await member.getByRole("button", { name: "Delete Birthday", exact: true }).click();
+    await expect(member.getByText("Birthday deleted.", { exact: true })).toBeVisible();
+    await expect(member.getByRole("heading", { name: "Manage saved dates", exact: true })).toBeHidden();
+    await page.getByRole("button", { name: "Restore Birthday", exact: true }).click();
+    await saveSettings(page);
+    await member.reload();
+    await expect(birthdayMonth).toHaveValue("");
+    await expect(birthdayDay).toHaveValue("");
+
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(page).toHaveURL(/\/sign-in/);
+    await page.goto(sharedLink.pathname);
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    expect(new URL(page.url()).searchParams.get("next")).toBe(sharedLink.pathname);
+    await signIn(page, ownerEmail);
+    await expect(page.getByRole("heading", { name: "North member", exact: true })).toBeVisible();
+  } finally {
+    await memberContext.close();
+  }
+});
