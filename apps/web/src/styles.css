@@ -86,6 +86,7 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 
 .display-mode { display: inline-flex; align-items: center; }
 .display-mode select { min-height: 44px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--foreground); font-size: .875rem; }
+.display-mode-icon { display: none; }
 
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .spread { justify-content: space-between; }
@@ -353,6 +354,10 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
   html:has(.community-mobile-nav) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .shell:has(.community-mobile-nav) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .community-nav { display: none; }
+  .display-mode { position: relative; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted-foreground); }
+  .display-mode:has(select:focus-visible) { outline: 3px solid var(--ring); outline-offset: 3px; }
+  .display-mode select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+  .display-mode-icon { display: block; }
   .community-mobile-nav { position: fixed; z-index: 2; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--border); background: color-mix(in srgb, var(--card) 94%, transparent); box-shadow: 0 -4px 18px rgb(37 43 36 / 8%); }
   .community-mobile-nav > a, .community-mobile-more > button { overflow-wrap: normal; }
 }

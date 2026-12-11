@@ -183,3 +183,24 @@ test("Dark mode covers signed-out and community pages with a shared palette and 
   await expect(displayMode(page)).toHaveValue("dark");
   await expect.poll(() => colorScheme(page)).toBe("dark");
 });
+
+test("Display mode stays compact, operable, and focus-visible at phone width", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/sign-in");
+  const control = displayMode(page);
+  const wrapper = page.locator(".display-mode");
+  const box = await wrapper.boundingBox();
+  if (!box) throw new Error("Expected the display mode control to be present");
+  expect(box.width).toBeLessThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+
+  await control.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(control).toBeFocused();
+  expect(await wrapper.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe("none");
+
+  await control.selectOption({ label: "Dark" });
+  await expect.poll(() => colorScheme(page)).toBe("dark");
+});
