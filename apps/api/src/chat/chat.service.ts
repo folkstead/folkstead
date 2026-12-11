@@ -5,7 +5,7 @@ import type { SQL } from "drizzle-orm";
 import type {
   ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, CreateChatMessage, EditChatMessage, RemoveChatMessage, SetChatReaction,
 } from "../../../../libs/contracts/src/chat.js";
-import type { DashboardAnnouncements } from "../../../../libs/contracts/src/communities-dashboard.js";
+import type { DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { activeCommunityAccount, activeCommunityMember } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
@@ -74,8 +74,7 @@ export class ChatService {
     )).get()?.changeHead ?? 0;
   }
 
-  unreadAnnouncements(accountId: string): DashboardAnnouncements {
-    const feed = "announcements";
+  unreadCommunities(accountId: string, feed: ChatFeed): DashboardUnreadCommunities {
     const unread = this.db.select({ id: chatMessage.id }).from(chatMessage).where(unreadMessages(
       membership.communityId, feed, membership.id, sql<number>`coalesce(${chatReadPosition.sequence}, 0)`,
     ));
