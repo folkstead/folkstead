@@ -1,10 +1,10 @@
 import { Slot } from "@radix-ui/react-slot";
 import { useId } from "react";
-import type { ComponentProps, ComponentPropsWithoutRef } from "react";
+import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
 
 interface ButtonProps extends ComponentProps<"button"> {
   asChild?: boolean;
-  variant?: "primary" | "secondary";
+  variant?: "primary" | "secondary" | "quiet" | "danger";
 }
 
 export function Button({ asChild, variant = "primary", className = "", ...props }: ButtonProps) {
@@ -18,6 +18,10 @@ export function Input({ className = "", ...props }: ComponentProps<"input">) {
 
 export function Textarea({ className = "", ...props }: ComponentProps<"textarea">) {
   return <textarea className={`input textarea ${className}`} {...props} />;
+}
+
+export function Select({ className = "", ...props }: ComponentProps<"select">) {
+  return <select className={`input ${className}`} {...props} />;
 }
 
 type FieldProps = {
@@ -41,10 +45,10 @@ export function Field(props: FieldProps) {
     "aria-invalid": errorId ? true : props.controlProps["aria-invalid"],
   };
   return (
-    <div style={{ display: "grid", gap: 6 }}>
+    <div className="field">
       <label htmlFor={id}>{props.label}</label>
       {props.as === "textarea" && <Textarea {...props.controlProps} {...accessibility} />}
-      {props.as === "select" && <select {...props.controlProps} {...accessibility} className={`input ${props.controlProps.className ?? ""}`} />}
+      {props.as === "select" && <Select {...props.controlProps} {...accessibility} />}
       {(!props.as || props.as === "input") && <Input {...props.controlProps} {...accessibility} />}
       {hintId && <span id={hintId} className="hint">{props.hint}</span>}
       {errorId && <span id={errorId} className="error" role="alert">{props.error}</span>}
@@ -54,4 +58,51 @@ export function Field(props: FieldProps) {
 
 export function SaveNotice({ children }: Pick<ComponentProps<"p">, "children">) {
   return <p className="save-notice" role="status">{children}</p>;
+}
+
+/** Shell-level save confirmation: floats above the page and never intercepts input. */
+export function Toast({ children }: Pick<ComponentProps<"p">, "children">) {
+  return <p className="toast" role="status">{children}</p>;
+}
+
+interface PageHeaderProps {
+  eyebrow?: string | undefined;
+  title: string;
+  children?: ReactNode;
+  actions?: ReactNode;
+}
+
+export function PageHeader({ eyebrow, title, children, actions }: PageHeaderProps) {
+  const intro = (
+    <section className="intro">
+      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+      <h1 tabIndex={-1}>{title}</h1>
+      {children && <p className="reading-text">{children}</p>}
+    </section>
+  );
+  if (!actions) return intro;
+  return (
+    <div className="page-header">
+      {intro}
+      <div className="page-header-actions">{actions}</div>
+    </div>
+  );
+}
+
+interface EmptyStateProps {
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+  headingLevel?: 2 | 3;
+}
+
+export function EmptyState({ title, children, action, headingLevel = 2 }: EmptyStateProps) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
+  return (
+    <section className="empty">
+      <Heading>{title}</Heading>
+      {children && <p className="hint">{children}</p>}
+      {action}
+    </section>
+  );
 }

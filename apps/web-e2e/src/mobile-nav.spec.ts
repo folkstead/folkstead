@@ -20,6 +20,17 @@ test("mobile community navigation stays reachable and reserves content space", a
   });
   expect(geometry.bottom).toBe(geometry.viewport);
 
+  // The shell toast floats, never intercepts a tap, and clears the bottom bar. Check its styles, not its text,
+  // so this does not race the timer that clears the message.
+  const toast = await page.locator(".toast").evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { position: style.position, pointerEvents: style.pointerEvents, bottom: Number.parseFloat(style.bottom) };
+  });
+  const barHeight = await nav.evaluate((element) => element.getBoundingClientRect().height);
+  expect(toast.position).toBe("fixed");
+  expect(toast.pointerEvents).toBe("none");
+  expect(toast.bottom).toBeGreaterThanOrEqual(barHeight);
+
   await home.press("Enter");
   await expect(page).toHaveURL(/\/c\/mobile-garden\/home$/);
   await expect(home).toHaveAttribute("aria-current", "page");

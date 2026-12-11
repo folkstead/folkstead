@@ -3,9 +3,9 @@ import type { FormEvent, MouseEvent } from "react";
 import { chatSearchPageSchema } from "../../../../../libs/contracts/src/chat";
 import type { ChatFeed, ChatMessage } from "../../../../../libs/contracts/src/chat";
 import type { Community } from "../../../../../libs/contracts/src/community";
-import { Button, Field } from "../../../../../libs/ui/src/controls";
+import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
-import { Intro } from "../../routes/communities";
+
 import "./chat.css";
 
 function link(event: MouseEvent<HTMLAnchorElement>, navigate: (url: string) => void) {
@@ -123,7 +123,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
   }
 
   return <section className="chat-page chat-search-page">
-    <Intro title="Search Messages" />
+    <PageHeader title="Search Messages" />
     <div className="chat-workspace">
       <nav className="chat-feeds" aria-label="Chat feeds">
         <a href={`/c/${encodeURIComponent(community.slug)}/chat`} onClick={(event) => link(event, navigate)}>Community Chat</a>

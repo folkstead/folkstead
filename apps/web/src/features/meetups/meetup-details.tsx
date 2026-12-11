@@ -3,8 +3,8 @@ import { useContext, useEffect, useId, useState } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedMeetupSchema } from "../../../../../libs/contracts/src/meetup";
 import type { MeetupDetail } from "../../../../../libs/contracts/src/meetup";
-import { Button } from "../../../../../libs/ui/src/controls";
-import { Intro } from "../../routes/communities";
+import { Button, PageHeader } from "../../../../../libs/ui/src/controls";
+
 import { NoticeContext } from "../../state";
 import { stageChatMeetup } from "../chat/draft-store";
 import { formatMeetupCalendar } from "./meetup-calendar";
@@ -73,12 +73,12 @@ export function MeetupDetails({ community, initial }: { community: Community; in
     });
   }
 
-  if (unavailable) return <Intro title="This page is unavailable." />;
+  if (unavailable) return <PageHeader title="This page is unavailable." />;
   return (
     <>
       <Link className="back-link" to="/c/$slug/meetups" params={{ slug: community.slug }} search={{ view: "upcoming" }}>Back to meetups</Link>
       <div className="row spread meetup-header">
-        <Intro title={meetup.title} />
+        <PageHeader title={meetup.title} />
         <Button variant="secondary" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>
       </div>
       {refreshError && <p className="error" role="alert">{refreshError}</p>}

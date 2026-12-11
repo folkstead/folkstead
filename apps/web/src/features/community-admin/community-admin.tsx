@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
-import { Intro } from "../../routes/communities";
+import { PageHeader } from "../../../../../libs/ui/src/controls";
+
 
 const adminSections = [
   { title: "Community Details", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
@@ -13,7 +14,7 @@ const adminSections = [
 
 export function CommunityAdminPage({ community }: { community: Community }) {
   return <>
-    <Intro title="Admin">Manage settings for {community.name}.</Intro>
+    <PageHeader title="Admin">Manage settings for {community.name}.</PageHeader>
     <div className="stack">
       {adminSections.map(({ title, to, description }) => <section key={to} className="panel">
         <h2><Link to={to} params={{ slug: community.slug }}>{title}</Link></h2>
@@ -32,7 +33,7 @@ export function AdminSection({ slug, children }: { slug: string; children: React
 
 export function PrivacyAndAccessPage({ slug }: { slug: string }) {
   return <>
-    <Intro title="Privacy & Access" />
+    <PageHeader title="Privacy & Access" />
     <div className="stack">
       <section className="panel stack-tight">
         <h2>Joining the Community</h2>

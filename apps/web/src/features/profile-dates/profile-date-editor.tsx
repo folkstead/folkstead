@@ -2,9 +2,9 @@ import { useContext, useState } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { isProfileDateValue, selfProfileDatesSchema } from "../../../../../libs/contracts/src/profile-dates";
 import type { SelfProfileDates } from "../../../../../libs/contracts/src/profile-dates";
-import { Button, Field } from "../../../../../libs/ui/src/controls";
+import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { api, apiAction, ApiError, communityPath, jsonPost } from "../../api";
-import { Intro } from "../../routes/communities";
+
 import { NoticeContext, useAction } from "../../state";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 
@@ -234,9 +234,9 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
     </form>;
   }
 
-  if (unavailable) return <Intro title="This page is unavailable." />;
+  if (unavailable) return <PageHeader title="This page is unavailable." />;
   return <>
-    <Intro title="Edit Profile">{profile.displayName} in {community.name}</Intro>
+    <PageHeader title="Edit Profile">{profile.displayName} in {community.name}</PageHeader>
     <div className="stack">
       <div className="row">
         <Button type="button" variant="secondary" onClick={() => void copyLink()}>Copy profile link</Button>

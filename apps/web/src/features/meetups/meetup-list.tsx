@@ -3,9 +3,9 @@ import { useRef } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { meetupPageSchema } from "../../../../../libs/contracts/src/meetup";
 import type { MeetupListSummary } from "../../../../../libs/contracts/src/meetup";
-import { Button } from "../../../../../libs/ui/src/controls";
+import { Button, PageHeader } from "../../../../../libs/ui/src/controls";
 import { api } from "../../api";
-import { Intro } from "../../routes/communities";
+
 import { useAction, useOlderPages } from "../../state";
 import { MeetupNoticeCard } from "./meetup-change-notice";
 import { answerLabels, MeetupStatus, MeetupTime } from "./meetup-time";
@@ -35,11 +35,11 @@ export function MeetupList({ community, initial, view }: { community: Community;
   const changeNotices = view === "upcoming" ? resource.data.changeNotices : [];
   const priorityIds = new Set([...(nextConfirmed ? [nextConfirmed.id] : []), ...needsReply.map(({ id }) => id)]);
   const chronological = page.items.filter(({ id }) => !priorityIds.has(id));
-  if (resource.unavailable) return <Intro title="This page is unavailable." />;
+  if (resource.unavailable) return <PageHeader title="This page is unavailable." />;
   return (
     <>
       <div className="row spread meetup-header meetup-list-heading">
-        <Intro title="Meetups">{community.name}</Intro>
+        <PageHeader title="Meetups">{community.name}</PageHeader>
         <Button asChild className="meetup-propose"><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>
       </div>
       <div className="stack">

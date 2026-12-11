@@ -1,19 +1,9 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Community } from "../../../../libs/contracts/src/community";
-import { Button } from "../../../../libs/ui/src/controls";
+import { Button, EmptyState, PageHeader } from "../../../../libs/ui/src/controls";
 import { communityPath } from "../api";
 import { enterChatCommunity } from "../features/chat/draft-store";
-
-export function Intro({ label, title, children }: { label?: string; title: string; children?: ReactNode }) {
-  return (
-    <section className="intro">
-      {label && <p className="eyebrow">{label}</p>}
-      <h1 tabIndex={-1}>{title}</h1>
-      {children && <p className="reading-text">{children}</p>}
-    </section>
-  );
-}
 
 export function CommunityMark({ name, logo }: { name: string; logo?: string | undefined }) {
   return logo
@@ -46,13 +36,10 @@ export function communityLogo(community: Community) {
 export function CommunitiesPage({ communities }: { communities: Community[] }) {
   return (
     <>
-      <div className="row spread">
-        <Intro title="Your Communities">Choose where you’d like to spend time today.</Intro>
-        <div className="row">
-          <Button asChild variant="secondary"><Link to="/communities/dashboard">Communities Dashboard</Link></Button>
-          <Button asChild><Link to="/communities/new">Create a community</Link></Button>
-        </div>
-      </div>
+      <PageHeader title="Your Communities" actions={<>
+        <Button asChild variant="secondary"><Link to="/communities/dashboard">Communities Dashboard</Link></Button>
+        <Button asChild><Link to="/communities/new">Create a community</Link></Button>
+      </>}>Choose where you’d like to spend time today.</PageHeader>
       {communities.length ? (
         <ul className="community-list">
           {communities.map((community) => (
@@ -66,7 +53,7 @@ export function CommunitiesPage({ communities }: { communities: Community[] }) {
             </li>
           ))}
         </ul>
-      ) : <section className="empty"><h2>No communities yet</h2><p className="hint">Create a community or follow an invitation from someone you know.</p></section>}
+      ) : <EmptyState title="No communities yet">Create a community or follow an invitation from someone you know.</EmptyState>}
     </>
   );
 }

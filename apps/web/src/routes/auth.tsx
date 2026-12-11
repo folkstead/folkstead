@@ -26,7 +26,7 @@ export function SignOut({ next, label = "Sign out" }: { next?: string; label?: s
   const setNotice = useContext(NoticeContext);
   return (
     <div className="signout">
-      <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(async () => {
+      <Button type="button" variant="quiet" disabled={pending} onClick={() => void run(async () => {
         const result = await auth.signOut();
         if (result.error) throw new Error("Sign-out failed");
         setNotice("");

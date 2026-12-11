@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { Button } from "../../../../libs/ui/src/controls";
+import { Button, PageHeader } from "../../../../libs/ui/src/controls";
 import { api } from "../api";
 import { useAction } from "../state";
-import { Intro } from "./communities";
+
 
 const inboxSchema = z.object({
   messages: z.array(z.object({ to: z.string(), subject: z.string(), text: z.string() })),
@@ -33,7 +33,7 @@ export function DevInboxPage() {
   return (
     <>
       <div className="row spread">
-        <Intro title="Local test inbox">Open the email sent to the address you used in this test.</Intro>
+        <PageHeader title="Local test inbox">Open the email sent to the address you used in this test.</PageHeader>
         <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>Refresh inbox</Button>
       </div>
       {status.message && <p className="error" role="alert">{status.message}</p>}

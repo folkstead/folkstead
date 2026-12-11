@@ -5,8 +5,8 @@ import { z } from "zod";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupTimeOptions, updateMeetupSchema } from "../../../../../libs/contracts/src/meetup";
 import type { CreateMeetup, MeetupDetail } from "../../../../../libs/contracts/src/meetup";
-import { Button, Field } from "../../../../../libs/ui/src/controls";
-import { Intro } from "../../routes/communities";
+import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
+
 import { NoticeContext } from "../../state";
 import { localZone, MeetupStatus, MeetupTime, modeLabels, wallTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
@@ -54,7 +54,7 @@ function offsetLabel(minutes: number) {
 
 export function EditMeetup({ community, initial }: { community: Community; initial: MeetupDetail }) {
   const resource = useMeetupResource(initial, meetupPath(community.id, initial.id), meetupDetailSchema);
-  if (resource.unavailable) return <Intro title="This page is unavailable." />;
+  if (resource.unavailable) return <PageHeader title="This page is unavailable." />;
   return <MeetupForm community={community} latest={resource.data} refresh={resource.refresh}
     refreshing={resource.refreshing} refreshError={resource.refreshError} denyAccess={resource.denyAccess} />;
 }
@@ -159,9 +159,9 @@ export function MeetupForm({ community, latest, refresh, refreshing = false, ref
         ? <Link className="back-link" to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: latest.id }}>Back to meetup</Link>
         : <Link className="back-link" to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }}>Back to meetups</Link>}
       <div className="row spread meetup-header">
-        <Intro title={editing ? "Edit meetup" : "Propose a meetup"}>
+        <PageHeader title={editing ? "Edit meetup" : "Propose a meetup"}>
           Meetup details are visible to members of {community.name}.
-        </Intro>
+        </PageHeader>
         {refresh && <Button variant="secondary" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>}
       </div>
       {refreshError && <p role="alert" className="error">{refreshError}</p>}

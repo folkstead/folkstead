@@ -1,9 +1,9 @@
 import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
-import { Button } from "../../../../libs/ui/src/controls";
+import { Button, PageHeader } from "../../../../libs/ui/src/controls";
 import { api, apiAction } from "../api";
 import { NoticeContext, useAction } from "../state";
-import { Intro } from "./communities";
+
 
 const statusSchema = z.object({ seeded: z.boolean() });
 
@@ -34,7 +34,7 @@ export function DevDemoPage() {
     });
   }
   return <section className="panel form-stack" aria-busy={pending}>
-    <Intro title="Local demo">Explore two example communities with separate member profiles.</Intro>
+    <PageHeader title="Local demo">Explore two example communities with separate member profiles.</PageHeader>
     <p>This .folkstead-demo sandbox belongs only to this checkout. It is separate from ordinary local data and other worktrees.</p>
     {status.message && <p className="error" role="alert">{status.message}</p>}
     {!loaded && <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>Retry loading demo</Button>}

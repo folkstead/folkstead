@@ -4,9 +4,9 @@ import { chatChangesSchema, chatEmojiSchema, chatMeetupQuote, chatMessageSchema,
 import type { ChatEmoji, ChatFeed, ChatMessage, ChatPage, SetChatReaction } from "../../../../../libs/contracts/src/chat";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
-import { Button, Field } from "../../../../../libs/ui/src/controls";
+import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
-import { Intro } from "../../routes/communities";
+
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
 import { chatAttachment, chatDraft, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, saveChatAttachment, saveChatDraft, saveChatOutbound, saveChatReply, subscribeChatAttempt, takeChatMeetup } from "./draft-store";
 import type { ChatSendAttempt } from "./draft-store";
@@ -772,7 +772,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   const title = feed === "community" ? "Community Chat" : "Announcements";
   const replySource = reply && (known.current.get(reply.id) ?? reply);
   return <section className="chat-page" data-change-cursor={cursor}>
-    <Intro title="Chat" />
+    <PageHeader title="Chat" />
     <div className="chat-workspace">
       <nav className="chat-feeds" aria-label="Chat feeds">
         <a href={feedUrl(community.slug, "community")} onClick={clientLink(navigate)} aria-current={feed === "community" ? "page" : undefined}>Community Chat</a>
