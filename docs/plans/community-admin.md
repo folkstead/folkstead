@@ -4,7 +4,7 @@
 
 Slice 1 was tested and merged in PR #12 at `863e6c9`. Slices 2–4 are
 proposed in the order below. Slices 5–6 are Appearance follow-ups that can
-start after Slice 1.
+start after Slice 1. Slices 7–9 extend Profile Fields privacy.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -146,3 +146,78 @@ Verify contrast and keyboard focus across all six combinations. The preview
 leaves the surrounding page and the viewer's preference in their current mode.
 After saving, another viewer of the same community sees the new palette in
 their own mode, and other communities retain their selected palettes.
+
+## Slice 7 · Per-Field Sharing Controls
+
+**Status** Proposed.
+
+**Prerequisites** The [Profile Fields](profile-fields.md) baseline and the
+community-wide policy from [Slice 3](#slice-3--private-only-profile-dates).
+
+Add a sharing policy to each field in **Admin → Profile Fields**. Owners
+choose which audiences a field offers. Members choose the audience for their
+own value from the options the field allows.
+
+| Field policy | Audience choices for the member |
+| --- | --- |
+| Private Only | **Only Me** |
+| Member Chooses | **Only Me** or **Community Members**. Every new value starts at **Only Me**. |
+
+**Community Members** means active members of that community. Owners see
+shared profile values under the same rules as other members. The admin editor
+shows the field policy without revealing member values.
+
+Keep **Member Chooses** for existing fields so this slice preserves existing
+choices. The community-wide setting limits every field. **Off** keeps Profile
+Dates unavailable, and **Private Only** limits every date to **Only Me**.
+When a new restriction takes effect, hide affected shares and clear the
+disallowed choices in the same operation. Loosening a policy requires fresh
+member consent before any value becomes more widely visible. Sharing a date
+does not grant consent to reminders, celebrations, or announcements.
+
+Verify that different fields in one community can offer different options,
+stale edits cannot bypass a restriction, and tightening then loosening a
+policy never republishes affected values. Cover owner access, unrelated
+accounts, and independent policies in a second community.
+
+## Slice 8 · Share With Selected Members
+
+**Status** Proposed after Slice 7.
+
+**Prerequisites** Per-field sharing policies and the [member directory](members-directory.md).
+
+Let an owner enable **Selected Members** for a field. The person entering
+the value picks the recipients from the active members of that same community.
+**Only Me** remains available. **Community Members** is available when the
+field permits it. A community-wide **Private Only** setting still applies.
+
+Recipients should be visible to the person who shared the value, who can
+remove them at any time. Keep the recipient list private to the member who
+shared the value. Use community membership identities and limit each grant to
+that field. A profile link confers no access by itself. A removed recipient loses access immediately.
+A recipient who leaves or loses access must be selected again after returning.
+
+Verify that only selected, currently active members can read the value, and
+that editing a recipient list takes effect on direct profile reads. Cover
+inactive and cross-community identities and the loss of sharing permission.
+Group-wide and role-based audiences need a separate design.
+
+## Slice 9 · Community-Visible Fields
+
+**Status** Proposed and conditional on an eligible field.
+
+**Prerequisites** Per-field sharing policies and an approved, low-sensitivity
+field type and use case. Profile Dates remain member-controlled or private.
+
+Consider **Community Visible** for a field that serves a clear purpose on
+shared profiles, such as an optional volunteer-interest field. Label the
+audience before a member enters or edits the value. Saving a value for
+display requires clear confirmation of that audience. Members can leave an
+optional field blank. Whether a field is required is a separate decision from
+who may see it.
+
+Offer this policy only when creating an eligible field. Existing private
+fields and stored values retain their previous visibility. Verify that eligible
+fields show the audience before save, reopening a draft requires explicit
+confirmation before publication, and settings and profile requests protect
+unshared values from other members, owners, and outsiders.

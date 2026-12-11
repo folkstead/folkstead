@@ -15,7 +15,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | Document | Status | Read when |
 | --- | --- | --- |
 | [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
-| [Community Admin](plans/community-admin.md) | Slice 1 merged; Slices 2–6 proposed | Planning member access, private dates, ownership transfer, or dark mode and themes |
+| [Community Admin](plans/community-admin.md) | Slice 1 merged; Slices 2–9 proposed | Planning member access, field privacy, ownership transfer, or appearance |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities implemented, pending review; later slices proposed | Reviewing Upcoming priorities or starting the next Meetup follow-up |
