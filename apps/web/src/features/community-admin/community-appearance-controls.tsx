@@ -1,0 +1,40 @@
+import { communityThemeSchema, expectedCommunityLogoVersionHeader } from "../../../../../libs/contracts/src/community";
+import type { Community } from "../../../../../libs/contracts/src/community";
+import { apiAction, communityPath } from "../../api";
+
+const themes = { grove: "Grove", clay: "Clay", ink: "Ink" };
+export const logoTypes = ["image/png", "image/jpeg", "image/webp"];
+export const logoHint = "PNG, JPEG, or WebP. Up to 2 MB.";
+export const invalidLogo = "Choose a PNG, JPEG, or WebP image up to 2 MB.";
+
+export function validLogo(image: File) {
+  return logoTypes.includes(image.type) && image.size > 0 && image.size <= 2 * 1024 * 1024;
+}
+
+export function uploadCommunityLogo(id: string, file: File, expectedVersion?: string) {
+  const headers = new Headers({ "Content-Type": file.type });
+  if (expectedVersion !== undefined) headers.set(expectedCommunityLogoVersionHeader, expectedVersion);
+  return apiAction(communityPath(id) + "/logo", {
+    method: "PUT",
+    headers,
+    body: file,
+  });
+}
+
+export function ThemePicker({ value, disabled, onChange }: {
+  value: Community["theme"];
+  disabled: boolean;
+  onChange: (theme: Community["theme"]) => void;
+}) {
+  return <fieldset className="theme-field" disabled={disabled}>
+    <legend>Community theme</legend>
+    <div className="theme-list">
+      {communityThemeSchema.options.map((theme) => (
+        <label key={theme} data-theme={theme}>
+          <input type="radio" name="theme" value={theme} checked={value === theme} onChange={() => onChange(theme)} />
+          <span>{themes[theme]}</span>
+        </label>
+      ))}
+    </div>
+  </fieldset>;
+}

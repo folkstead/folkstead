@@ -1,15 +1,42 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
-import { and, eq } from "drizzle-orm";
-import type { Community, CreateCommunity } from "../../../../libs/contracts/src/community.js";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import type { Community, CommunityDetails, CreateCommunity, UpdateCommunityAppearance, UpdateCommunityDetails } from "../../../../libs/contracts/src/community.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { community, membership } from "../db/schema.js";
+import { communityLogoVersion } from "./logo.service.js";
 import { MembershipGuard } from "./membership.guard.js";
 
-function project(row: { community: typeof community.$inferSelect; membership: typeof membership.$inferSelect; logo?: { communityId: string } | null }): Community {
+function project(row: { community: typeof community.$inferSelect; membership: typeof membership.$inferSelect; logo?: { storageKey: string } | null }): Community {
   const { id, slug, name, purpose, guidelines, theme } = row.community;
-  return { id, slug, name, purpose, guidelines, theme, hasLogo: Boolean(row.logo), membership: { displayName: row.membership.displayName, role: row.membership.role } };
+  const logoVersion = row.logo ? communityLogoVersion(row.logo.storageKey) : undefined;
+  return { id, slug, name, purpose, guidelines, theme, hasLogo: Boolean(row.logo), logoVersion, membership: { displayName: row.membership.displayName, role: row.membership.role } };
+}
+
+function sameDetails(left: CommunityDetails, right: CommunityDetails) {
+  return left.name === right.name && left.purpose === right.purpose && left.guidelines === right.guidelines;
+}
+
+function settingsConflict() {
+  return new ConflictException({ code: "COMMUNITY_SETTINGS_CONFLICT" });
+}
+
+function createFingerprint({ name, purpose, guidelines, theme, displayName }: CreateCommunity) {
+  return createHash("sha256").update(JSON.stringify([name, purpose, guidelines, theme, displayName])).digest("hex");
+}
+
+type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+
+function preserveLegacyCreateRequest(tx: Transaction, current: typeof community.$inferSelect) {
+  // Existing operation keys still refer to the settings before the first edit.
+  const creator = tx.select({ id: membership.id, displayName: membership.displayName }).from(membership).where(and(
+    eq(membership.communityId, current.id), isNotNull(membership.createOperationKey), isNull(membership.createRequestFingerprint),
+  )).get();
+  if (creator) {
+    tx.update(membership).set({ createRequestFingerprint: createFingerprint({ ...current, displayName: creator.displayName }) })
+      .where(eq(membership.id, creator.id)).run();
+  }
 }
 
 @Injectable()
@@ -21,6 +48,7 @@ export class CommunitiesService {
 
   create(accountId: string, operationKey: string, input: CreateCommunity): Community {
     const id = randomUUID();
+    const fingerprint = createFingerprint(input);
     const base = input.name.normalize("NFKD").replace(/\p{Mark}/gu, "").toLowerCase()
       .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "community";
     const createdAt = new Date();
@@ -35,13 +63,12 @@ export class CommunitiesService {
     };
 
     return this.db.transaction((tx) => {
-      const original = tx.select({ communityId: membership.communityId }).from(membership).where(and(
+      const original = tx.select({ communityId: membership.communityId, fingerprint: membership.createRequestFingerprint }).from(membership).where(and(
         eq(membership.accountId, accountId), eq(membership.createOperationKey, operationKey),
       )).get();
       if (original) {
         const result = project(this.memberships.require(accountId, original.communityId, "owner"));
-        if (result.name !== input.name || result.purpose !== input.purpose || result.guidelines !== input.guidelines
-          || result.theme !== input.theme || result.membership.displayName !== input.displayName) {
+        if ((original.fingerprint ?? createFingerprint({ ...result, displayName: result.membership.displayName })) !== fingerprint) {
           throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
         }
         return result;
@@ -54,6 +81,7 @@ export class CommunitiesService {
         communityId: created.id,
         accountId,
         createOperationKey: operationKey,
+        createRequestFingerprint: fingerprint,
         displayName: input.displayName,
         role: "owner",
         createdAt,
@@ -68,5 +96,27 @@ export class CommunitiesService {
 
   summary(accountId: string, slug: string): Community {
     return project(this.memberships.requireBySlug(accountId, slug));
+  }
+
+  updateDetails(accountId: string, id: string, { expected, ...details }: UpdateCommunityDetails): Community {
+    return this.db.transaction((tx) => {
+      const access = this.memberships.require(accountId, id, "owner");
+      if (sameDetails(access.community, details)) return project(access);
+      if (!sameDetails(access.community, expected)) throw settingsConflict();
+      preserveLegacyCreateRequest(tx, access.community);
+      const updated = tx.update(community).set(details).where(eq(community.id, id)).returning().get();
+      return project({ ...access, community: updated });
+    }, { behavior: "immediate" });
+  }
+
+  updateAppearance(accountId: string, id: string, { theme, expectedTheme }: UpdateCommunityAppearance): Community {
+    return this.db.transaction((tx) => {
+      const access = this.memberships.require(accountId, id, "owner");
+      if (access.community.theme === theme) return project(access);
+      if (access.community.theme !== expectedTheme) throw settingsConflict();
+      preserveLegacyCreateRequest(tx, access.community);
+      const updated = tx.update(community).set({ theme }).where(eq(community.id, id)).returning().get();
+      return project({ ...access, community: updated });
+    }, { behavior: "immediate" });
   }
 }

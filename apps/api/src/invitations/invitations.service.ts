@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { BadGatewayException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
-import type { Invitation } from "../../../../libs/contracts/src/invitation.js";
+import type { AcceptInvitation, Invitation } from "../../../../libs/contracts/src/invitation.js";
 import { CommunitiesService } from "../communities/communities.service.js";
 import { MembershipGuard } from "../communities/membership.guard.js";
 import { APP_CONFIG } from "../config.js";
@@ -153,13 +153,14 @@ export class InvitationsService {
     return { name, purpose, guidelines };
   }
 
-  accept(accountId: string, email: string, token: string, displayName: string) {
+  accept(accountId: string, email: string, token: string, { displayName, guidelines }: AcceptInvitation) {
     const slug = this.db.transaction((tx) => {
       const link = validInvitation(tx, token, email);
       const existing = tx.select({ id: membership.id }).from(membership).where(and(
         eq(membership.communityId, link.communityId), eq(membership.accountId, accountId),
       )).get();
       if (existing) throw new ConflictException({ code: "ALREADY_MEMBER" });
+      if (link.guidelines !== guidelines) throw new ConflictException({ code: "INVITATION_GUIDELINES_CHANGED" });
       const now = new Date();
       tx.insert(membership).values({
         id: randomUUID(),

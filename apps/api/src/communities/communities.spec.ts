@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitiesSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
-import { community, membership } from "../db/schema.js";
+import { community, membership, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
 
@@ -105,4 +105,80 @@ it("returns the original community on concurrent/repeated creation and scopes op
   if (!first) throw new Error("Expected original community");
   app.db.update(membership).set({ status: "revoked" }).where(eq(membership.communityId, first.id)).run();
   expect((await request()).status).toBe(404);
+});
+
+it("updates community details and appearance independently, keeping the original slug", async () => {
+  const created = communitySchema.parse(await (await create({ ...draft, name: "Original Settings" })).json());
+  const path = "/api/communities/" + created.id + "/settings/";
+  const expected = { name: created.name, purpose: created.purpose, guidelines: created.guidelines };
+  const updated = { name: "Updated Settings", purpose: "Welcome new neighbors.", guidelines: "Respect privacy." };
+  const [details, appearance] = await Promise.all([
+    app.request(path + "details", { method: "PATCH", cookie: ownerCookie, json: { ...updated, expected } }),
+    app.request(path + "appearance", { method: "PATCH", cookie: ownerCookie, json: { theme: "ink", expectedTheme: "grove" } }),
+  ]);
+  expect([details.status, appearance.status]).toEqual([200, 200]);
+  const saved = await app.request("/api/communities/" + created.slug, { cookie: ownerCookie });
+  expect(communitySchema.parse(await saved.json())).toMatchObject({ ...updated, slug: created.slug, theme: "ink" });
+  const invalid = await app.request(path + "details", { method: "PATCH", cookie: ownerCookie, json: { ...updated, name: " ", expected: updated } });
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toHaveProperty("fieldErrors.name");
+  expect((await app.request(path + "appearance", { method: "PATCH", cookie: ownerCookie, json: { theme: "yellow", expectedTheme: "ink" } })).status).toBe(400);
+});
+
+it.each([{ kind: "new", legacy: false }, { kind: "legacy", legacy: true }])("matches $kind creation retries against the original request after settings are edited", async ({ kind, legacy }) => {
+  const operationKey = randomUUID();
+  const original = { ...draft, name: kind + " Settings Replay" };
+  const request = (json: object) => app.request("/api/communities", { cookie: ownerCookie, json, headers: { "idempotency-key": operationKey } });
+  const created = communitySchema.parse(await (await request(original)).json());
+  if (legacy) app.db.update(membership).set({ createRequestFingerprint: null }).where(eq(membership.communityId, created.id)).run();
+  const path = "/api/communities/" + created.id + "/settings/";
+  const expected = { name: original.name, purpose: original.purpose, guidelines: original.guidelines };
+  const updatedName = "Edited Settings Replay";
+  expect((await app.request(path + "details", { method: "PATCH", cookie: ownerCookie, json: { ...expected, name: updatedName, expected } })).status).toBe(200);
+  expect((await app.request(path + "appearance", { method: "PATCH", cookie: ownerCookie, json: { theme: "ink", expectedTheme: "grove" } })).status).toBe(200);
+  const replay = await request(original);
+  expect(replay.status).toBe(201);
+  expect(communitySchema.parse(await replay.json())).toMatchObject({ id: created.id, slug: created.slug, name: updatedName, theme: "ink" });
+  const changed = await request({ ...original, name: updatedName, theme: "ink" });
+  expect(changed.status).toBe(409);
+  expect(await changed.json()).toHaveProperty("code", "CREATE_OPERATION_CONFLICT");
+});
+
+it("allows a settings retry and rejects a competing draft based on stale community values", async () => {
+  const created = communitySchema.parse(await (await create({ ...draft, name: "Concurrent Settings" })).json());
+  const path = "/api/communities/" + created.id + "/settings/";
+  const appearance = (theme: string) => app.request(path + "appearance", { method: "PATCH", cookie: ownerCookie, json: { theme, expectedTheme: "grove" } });
+  const writes = await Promise.all([appearance("ink"), appearance("clay")]);
+  expect(writes.map(({ status }) => status).sort()).toEqual([200, 409]);
+  const winner = writes.find(({ status }) => status === 200);
+  if (!winner) throw new Error("Expected one appearance update to succeed");
+  const saved = communitySchema.parse(await winner.json());
+  expect((await appearance(saved.theme)).status).toBe(200);
+  const expected = { name: created.name, purpose: created.purpose, guidelines: created.guidelines };
+  const details = (name: string) => app.request(path + "details", { method: "PATCH", cookie: ownerCookie, json: { ...expected, name, expected } });
+  expect((await details("Current Name")).status).toBe(200);
+  const stale = await details("Competing Name");
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toHaveProperty("code", "COMMUNITY_SETTINGS_CONFLICT");
+  expect((await details("Current Name")).status).toBe(200);
+});
+
+it("restricts community settings writes to the active owner of that community", async () => {
+  const created = communitySchema.parse(await (await create({ ...draft, name: "Restricted Settings" })).json());
+  const foreign = communitySchema.parse(await (await create({ ...draft, name: "Foreign Settings" }, outsiderCookie)).json());
+  const path = "/api/communities/" + created.id + "/settings/";
+  const appearance = { method: "PATCH", json: { theme: "ink", expectedTheme: "grove" } };
+  expect((await app.request(path + "appearance", appearance)).status).toBe(401);
+  expect((await app.request(path + "appearance", { ...appearance, cookie: outsiderCookie })).status).toBe(404);
+  expect((await app.request("/api/communities/" + foreign.id + "/settings/appearance", { ...appearance, cookie: ownerCookie })).status).toBe(404);
+  const otherAccount = app.db.select().from(user).where(eq(user.email, "outsider@example.test")).get();
+  if (!otherAccount) throw new Error("Expected a member account");
+  app.db.insert(membership).values({ id: randomUUID(), communityId: created.id, accountId: otherAccount.id,
+    role: "member", displayName: "Visitor", createdAt: new Date() }).run();
+  expect((await app.request(path + "appearance", { ...appearance, cookie: outsiderCookie })).status).toBe(404);
+  const expected = { name: created.name, purpose: created.purpose, guidelines: created.guidelines };
+  const details = { method: "PATCH", json: { ...expected, name: "Unauthorized Name", expected } };
+  expect((await app.request(path + "details", { ...details, cookie: outsiderCookie })).status).toBe(404);
+  app.db.update(membership).set({ status: "suspended" }).where(eq(membership.communityId, created.id)).run();
+  expect((await app.request(path + "details", { ...details, cookie: ownerCookie })).status).toBe(404);
 });
