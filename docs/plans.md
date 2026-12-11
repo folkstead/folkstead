@@ -21,7 +21,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities and calendar download merged; change notices implemented, pending review | Reviewing Meetup change notices or starting the next Meetup follow-up |
 | [Community Chat](plans/community-chat.md) | Slice 1 merged; Slice 2 implemented, pending review; reporting deferred | Reviewing Meetup sharing and reactions, or planning history access, search, and direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–2 merged; Slice 3 implemented, pending review | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
-| [Community Dashboard](plans/community-dashboard.md) | Proposed | Planning Home, Meetup priorities, and catch-up within one community |
+| [Community Dashboard](plans/community-dashboard.md) | Slice 1 implemented, pending review; Slices 2–4 proposed | Reviewing Home and Meetup priorities or planning catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
 | [Monetization](plans/monetization.md) | Proposed | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |

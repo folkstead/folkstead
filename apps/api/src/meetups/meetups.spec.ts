@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { meetupDetailSchema, meetupPageSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
+import { meetupDetailSchema, meetupPageSchema, meetupPrioritiesSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { meetup, meetupChangeNotice, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
@@ -399,7 +399,11 @@ it("projects private current replies and full-community upcoming priorities inde
   const proposals = Array.from({ length: 23 }, (_, index) => ({
     ...row, id: randomUUID(), createOperationKey: randomUUID(), startAt: new Date(future + index * 60_000),
   }));
-  const confirmed = { ...row, id: randomUUID(), createOperationKey: randomUUID(), startAt: new Date(future + 30 * 60_000), status: "confirmed" as const };
+  const confirmed = {
+    ...row, id: "00000000-0000-4000-8000-000000000001", createOperationKey: randomUUID(),
+    startAt: new Date(future + 30 * 60_000), status: "confirmed" as const,
+  };
+  const tiedConfirmed = { ...confirmed, id: "00000000-0000-4000-8000-000000000002", createOperationKey: randomUUID() };
   const ongoing = { ...row, id: randomUUID(), createOperationKey: randomUUID(), startAt: new Date(Date.now() - 60_000) };
   const excluded = [
     ongoing,
@@ -408,7 +412,7 @@ it("projects private current replies and full-community upcoming priorities inde
     { ...row, id: randomUUID(), createOperationKey: randomUUID(), startAt: new Date(future - 120_000), organizerId: memberId },
     { ...confirmed, id: randomUUID(), createOperationKey: randomUUID(), startAt: new Date(Date.now() - 60_000) },
   ];
-  app.db.insert(meetup).values([...proposals, confirmed, ...excluded]).run();
+  app.db.insert(meetup).values([...proposals, tiedConfirmed, confirmed, ...excluded]).run();
   async function list(cookie = participant, query = "") {
     const response = await app.request(scopedPath + query, { cookie });
     expect(response.status).toBe(200);
@@ -426,6 +430,14 @@ it("projects private current replies and full-community upcoming priorities inde
   expect(first.items.map(({ id }) => id)).not.toContain(confirmed.id);
   expect(first.items.map(({ id }) => id)).toContain(ongoing.id);
   expect(first.needsReply.map(({ id }) => id)).toEqual(proposals.slice(0, 3).map(({ id }) => id));
+  async function priorities() {
+    const result = await app.request(scopedPath + "/priorities", { cookie: participant });
+    expect(result.status).toBe(200);
+    return meetupPrioritiesSchema.parse(await result.json());
+  }
+  const initialPriorities = await priorities();
+  expect(initialPriorities.nextConfirmed?.id).toBe(confirmed.id);
+  expect(initialPriorities.needsReply.map(({ id }) => id)).toEqual(first.needsReply.map(({ id }) => id));
   const target = first.needsReply[0];
   if (!target || !first.nextCursor) throw new Error("Missing priority or cursor");
   const next = await list(participant, "?cursor=" + first.nextCursor);
@@ -437,12 +449,14 @@ it("projects private current replies and full-community upcoming priorities inde
     const current = await list();
     expect(current.items.find(({ id }) => id === target.id)?.ownAnswer).toBe(answer);
     expect(current.needsReply.some(({ id }) => id === target.id)).toBe(answer === null);
+    expect((await priorities()).needsReply.some(({ id }) => id === target.id)).toBe(answer === null);
     expect((await list(owner)).items.find(({ id }) => id === target.id)?.ownAnswer).toBeNull();
   }
   expect((await send("PUT", scopedPath + "/" + target.id + "/rsvp", { ...reply, answer: "no", expectedRsvpVersion: 4 }, participant)).status).toBe(200);
   const current = await details(scopedPath + "/" + target.id);
   expect((await send("PATCH", scopedPath + "/" + target.id, { ...schedule, localStart: target.startAt.slice(0, 16), planningZone: "UTC", utcOffsetMinutes: 0, durationMinutes: 90, expectedVersion: current.version })).status).toBe(200);
   expect((await list()).needsReply.map(({ id }) => id)).toContain(target.id);
+  expect((await priorities()).needsReply.map(({ id }) => id)).toContain(target.id);
   expect((await list()).items.find(({ id }) => id === target.id)?.ownAnswer).toBeNull();
   app.db.update(meetup).set({ startAt: new Date(Date.now() - 120 * 60_000) }).where(eq(meetup.id, confirmed.id)).run();
   app.db.insert(meetupRsvp).values({ communityId: scopedId, meetupId: confirmed.id, memberId, proposalRevision: 1, answer: "no", version: 1, shareAttendance: false }).run();

@@ -1,0 +1,176 @@
+import { Link, useRouter } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import type { z } from "zod";
+import type { Community } from "../../../../libs/contracts/src/community";
+import { meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup";
+import { Button } from "../../../../libs/ui/src/controls";
+import { api } from "../api";
+import { meetupAccessDenied, meetupPath } from "../features/meetups/resource";
+import { CommunityMark, communityLogo } from "./communities";
+
+type Priorities = z.infer<typeof meetupPrioritiesSchema>;
+type PrioritiesLoad = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; data: Priorities };
+
+function StartTime({ startAt }: { startAt: string }) {
+  const format = new Intl.DateTimeFormat(undefined, {
+    weekday: "short", month: "short", day: "numeric", year: "numeric",
+    hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  });
+  return <time dateTime={startAt}>{format.format(new Date(startAt))}</time>;
+}
+
+export function CommunityHomePage({ community, email }: { community: Community; email: string }) {
+  const router = useRouter();
+  const [load, setLoad] = useState<PrioritiesLoad>({ status: "loading" });
+  const [retry, setRetry] = useState<{ recheckAccess: boolean }>();
+  const { id, slug } = community;
+  const { role } = community.membership;
+  const params = { slug };
+
+  useEffect(() => {
+    const pathname = router.latestLocation.pathname;
+    let request: AbortController | undefined;
+    let focused = document.hasFocus() && document.visibilityState === "visible";
+
+    async function checkAccess(signal: AbortSignal) {
+      setLoad({ status: "checking-access" });
+      const isCurrent = () => !signal.aborted && router.latestLocation.pathname === pathname;
+      try {
+        await router.invalidate({ sync: true });
+        if (!isCurrent()) return false;
+        const { matches } = router.state;
+        const match = matches.find((item) => item.routeId === "/secure/c/$slug/home");
+        if (match && matches.every((item) => item.status === "success")) {
+          return match.context.email === email && match.context.community.id === id && match.context.community.membership.role === role;
+        }
+      } catch {
+        // Keep private content hidden if revalidation fails before the router can report it.
+      }
+      if (isCurrent()) setLoad({ status: "access-error" });
+      return false;
+    }
+
+    async function read(recheck: boolean) {
+      request?.abort();
+      const controller = new AbortController();
+      const { signal } = controller;
+      request = controller;
+      const isCurrent = () => !signal.aborted && router.latestLocation.pathname === pathname;
+      if (recheck) {
+        if (!await checkAccess(signal)) return;
+        setLoad({ status: "loading" });
+      }
+      try {
+        const data = await api(meetupPath(id) + "/priorities", meetupPrioritiesSchema, { signal, cache: "no-store" });
+        if (isCurrent()) setLoad({ status: "ready", data });
+      } catch (error) {
+        if (!isCurrent()) return;
+        if (meetupAccessDenied(error)) {
+          if (await checkAccess(signal)) setLoad({ status: "error" });
+        } else {
+          setLoad({ status: "error" });
+        }
+      }
+    }
+    function onFocus() {
+      if (focused || document.visibilityState !== "visible") return;
+      focused = true;
+      void read(true);
+    }
+    function onBlur() {
+      focused = false;
+      request?.abort();
+      setLoad({ status: "checking-access" });
+    }
+    function onVisibilityChange() {
+      if (document.visibilityState === "hidden") onBlur();
+      else if (document.hasFocus()) onFocus();
+    }
+    if (document.visibilityState === "hidden") onBlur();
+    else void read(retry?.recheckAccess ?? false);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      request?.abort();
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [email, id, retry, role, router]);
+
+  if (load.status === "checking-access") return <p className="hint" role="status">Checking community access…</p>;
+  if (load.status === "access-error") return <div className="panel row">
+    <p className="error" role="alert">We couldn’t verify community access.</p>
+    <Button variant="secondary" onClick={() => setRetry({ recheckAccess: true })}>Try again</Button>
+  </div>;
+
+  const next = load.status === "ready" ? load.data.nextConfirmed : null;
+  return (
+    <>
+      <header className="intro row spread community-home-intro">
+        <div>
+          <div className="row">
+            <CommunityMark name={community.name} logo={communityLogo(community)} />
+            <div>
+              <p className="community-home-name">{community.name}</p>
+              <h1 tabIndex={-1}>Home</h1>
+            </div>
+          </div>
+          <p>Welcome, {community.membership.displayName}.</p>
+        </div>
+        <Link to="/c/$slug/meetups" params={params}>View all meetups</Link>
+      </header>
+      <div className="layout community-home">
+        <div className="stack">
+          <section className="panel community-home-next" aria-labelledby="community-home-next">
+            <h2 id="community-home-next">Next Meetup</h2>
+            {load.status === "loading" && <p className="hint" role="status">Loading meetups…</p>}
+            {(load.status === "error" || load.status === "retrying") && <div className="row">
+              <p className="error" role="alert">We couldn’t load meetup priorities.</p>
+              <Button variant="secondary" disabled={load.status === "retrying"} aria-busy={load.status === "retrying"} onClick={() => {
+                setLoad({ status: "retrying" });
+                setRetry({ recheckAccess: false });
+              }}>Try again</Button>
+            </div>}
+            {load.status === "ready" && (next ? <>
+              <p className="community-home-event-title">{next.title}</p>
+              <p className="hint"><StartTime startAt={next.startAt} /></p>
+              <Button asChild><Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: next.id }} aria-label={"View meetup, " + next.title}>View meetup</Link></Button>
+            </> : <>
+              <p className="hint">No upcoming meetups are confirmed.</p>
+              <Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>
+            </>)}
+          </section>
+          <section className="panel" aria-labelledby="community-home-replies">
+            <h2 id="community-home-replies">Needs Your Reply</h2>
+            {load.status === "ready" && (load.data.needsReply.length ? <ul className="community-home-replies">
+              {load.data.needsReply.map(({ id: meetupId, title, startAt }) => (
+                <li key={meetupId}>
+                  <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId }}>
+                    <span>{title}</span>
+                    <span className="hint"><StartTime startAt={startAt} /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul> : <p className="hint">No proposals need your reply.</p>)}
+          </section>
+        </div>
+        <aside className="panel stack community-home-about">
+          <section>
+            <h2>Our Purpose</h2>
+            <p className="reading-text">{community.purpose}</p>
+          </section>
+          <section>
+            <h2>Our Guidelines</h2>
+            <p className="reading-text">{community.guidelines}</p>
+          </section>
+          <div className="row">
+            <Button asChild variant="secondary"><Link to="/c/$slug/conversations" params={params}>Go to conversations</Link></Button>
+            {community.membership.role === "owner" && <Link to="/c/$slug/invitations" params={params}>Invite someone</Link>}
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}

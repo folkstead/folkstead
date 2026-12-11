@@ -32,7 +32,7 @@ import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
 import { InvitationsPage, requestInvitations } from "./routes/invitations";
 import { InvitationUnavailable, JoinPage } from "./routes/join";
-import { WelcomePage } from "./routes/welcome";
+import { CommunityHomePage } from "./routes/community-home";
 import { MembersPage } from "./routes/members";
 import { NoticeContext, useNotice } from "./state";
 
@@ -118,7 +118,7 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   if (typeof next !== "string") return {};
   const chatDestination = /^\/c\/[\w-]+\/chat(?:\/announcements)?(?:\?message=([a-fA-F\d-]+))?$/.exec(next);
   if (chatDestination && (chatDestination[1] === undefined || chatSearch({ message: chatDestination[1] }).message)) return { next };
-  return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
+  return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
     ? { next }
     : {};
 }
@@ -189,7 +189,7 @@ const secure = createRoute({
   id: "secure",
   beforeLoad: async ({ location, abortController }) => {
     try {
-      const { email } = await api("/api/session", sessionSchema, { signal: abortController.signal });
+      const { email } = await api("/api/session", sessionSchema, { signal: abortController.signal, cache: "no-store" });
       return { email };
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -236,7 +236,7 @@ const community = createRoute({
   getParentRoute: () => secure,
   path: "/c/$slug",
   beforeLoad: async ({ params, abortController }) => ({
-    community: await api(communityPath(params.slug), communitySchema, { signal: abortController.signal }).catch(routeResourceError),
+    community: await api(communityPath(params.slug), communitySchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError),
   }),
   component: function CurrentCommunity() {
     const current = community.useRouteContext().community;
@@ -244,12 +244,19 @@ const community = createRoute({
   },
 });
 
-const welcome = createRoute({
+const home = createRoute({
+  getParentRoute: () => community,
+  path: "/home",
+  component: function Home() {
+    const { community: current, email } = home.useRouteContext();
+    return <CommunityHomePage key={email + "/" + current.id + "/" + current.membership.role} community={current} email={email} />;
+  },
+});
+
+const legacyWelcome = createRoute({
   getParentRoute: () => community,
   path: "/welcome",
-  component: function Welcome() {
-    return <WelcomePage community={welcome.useRouteContext().community} />;
-  },
+  beforeLoad: ({ params }) => { redirect({ to: "/c/$slug/home", params, replace: true, throw: true }); },
 });
 
 const legacyInvitations = createRoute({
@@ -554,7 +561,7 @@ export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([communities, communitiesDashboard, createCommunity, community.addChildren([
-      welcome, legacyInvitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, chat, announcements, profile, members, memberProfile,
+      home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, chat, announcements, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings]), legacyProfileDateSettings,
     ])]),
     ...(import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true ? [createRoute({ getParentRoute: () => root, path: "/dev/demo", component: DevDemoPage })] : []),

@@ -101,6 +101,11 @@ export const sharedMeetupSchema = meetupSummarySchema.omit({ organizerDisplayNam
 export type SharedMeetup = z.infer<typeof sharedMeetupSchema>;
 
 export const meetupListSummarySchema = meetupSummarySchema.extend({ ownAnswer: meetupAnswerSchema.nullable() });
+const meetupPrioritySchema = z.strictObject({ id: z.uuid(), title: z.string(), startAt: z.iso.datetime() });
+export const meetupPrioritiesSchema = z.strictObject({
+  nextConfirmed: meetupPrioritySchema.nullable(),
+  needsReply: z.array(meetupPrioritySchema).max(3),
+});
 const noticeTimeSchema = z.strictObject({ startAt: z.iso.datetime(), planningZone: planningZoneSchema });
 const meetupChangeFieldSchema = z.enum(["start", "planning-zone", "duration", "participation", "location", "meeting-link"]);
 export const meetupNoticeChangeSchema = z.discriminatedUnion("kind", [

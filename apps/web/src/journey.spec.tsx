@@ -215,8 +215,110 @@ it("carries invitation links through sign-in and account creation", async () => 
   expect(new URL(signupLink?.getAttribute("href") ?? "", location.origin).searchParams.get("next")).toBe("/invitations/welcome-recipient");
 });
 
+it("redirects a saved Welcome link to Home and keeps orientation visible while priorities load", async () => {
+  const priorities = Promise.withResolvers<Response>();
+  mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    return priorities.promise;
+  });
+  const app = await visit("/c/sunday-table/welcome");
+  expect(app.state.location.pathname).toBe("/c/sunday-table/home");
+  expect(container.querySelector("h1")?.textContent).toBe("Home");
+  expect(container.textContent).toContain(first.membership.displayName);
+  expect(container.textContent).toContain(first.guidelines);
+  expect(container.textContent).toContain("Loading meetups");
+  await interact(() => priorities.resolve(Response.json({ nextConfirmed: null, needsReply: [] })));
+  expect(container.querySelector('a[href="/c/sunday-table/meetups/new"]')?.textContent).toBe("Propose a meetup");
+});
+
+it("aborts pending priorities when switching communities and retries in the active community", async () => {
+  const delayed = Promise.withResolvers<Response>();
+  const next = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", title: "Grove coffee", startAt: "2030-01-01T10:00:00Z" };
+  let firstRequest: RequestInit | undefined;
+  let groveAttempts = 0;
+  mockApi((path, options) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (path === "/api/communities/" + second.slug) return Response.json(second);
+    if (path === "/api/communities/" + first.id + "/meetups/priorities") {
+      firstRequest = options;
+      return delayed.promise;
+    }
+    return ++groveAttempts === 1
+      ? new Response(null, { status: 403 })
+      : Response.json({ nextConfirmed: next, needsReply: [] });
+  });
+  const app = await visit("/c/sunday-table/home");
+  expect(firstRequest?.cache).toBe("no-store");
+  await interact(() => { void app.navigate({ to: "/c/$slug/home", params: { slug: second.slug } }); });
+  expect(firstRequest?.signal?.aborted).toBe(true);
+  expect(container.textContent).toContain(second.membership.displayName);
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load meetup priorities");
+  await interact(() => button("Try again")?.click());
+  expect(container.querySelector('a[href="/c/morning-grove/meetups/' + next.id + '"]')).not.toBeNull();
+  await interact(() => delayed.resolve(Response.json({ nextConfirmed: { ...next, title: "Private table meetup" }, needsReply: [] })));
+  expect(container.textContent).toContain(next.title);
+  expect(container.textContent).not.toMatch(/Private table meetup|North at the table/);
+});
+
+it("hides the previous Home when the tab becomes hidden and verifies the foreground viewer", async () => {
+  const newSession = Promise.withResolvers<Response>();
+  let visibility: DocumentVisibilityState = "visible";
+  let accountChanged = false;
+  let sessionReads = 0;
+  const next = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", title: "North’s plans", startAt: "2030-01-01T10:00:00Z" };
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url === "/api/session") {
+      sessionReads++;
+      return accountChanged ? newSession.promise : Response.json({ email: "north@example.test" });
+    }
+    if (url === "/api/communities/" + first.slug) {
+      return Response.json(accountChanged ? { ...first, membership: { displayName: "South at the table", role: "member" } } : first);
+    }
+    return Response.json({ nextConfirmed: accountChanged ? null : next, needsReply: [] });
+  }));
+  await visit("/c/sunday-table/home");
+  expect(container.textContent).toContain(next.title);
+  await interact(() => {
+    visibility = "hidden";
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(container.textContent).not.toContain(next.title);
+  expect(container.textContent).not.toContain(first.membership.displayName);
+  accountChanged = true;
+  await interact(() => {
+    visibility = "visible";
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+  });
+  expect(sessionReads).toBe(2);
+  expect(container.textContent).not.toContain(first.membership.displayName);
+  await interact(() => newSession.resolve(Response.json({ email: "south@example.test" })));
+  expect(container.textContent).toContain("South at the table");
+  expect(container.textContent).not.toContain(next.title);
+  expect(container.textContent).not.toContain("Invite someone");
+});
+
+it("rechecks community access when a Home priorities request is denied", async () => {
+  const priorities = Promise.withResolvers<Response>();
+  let allowed = true;
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return allowed ? Response.json(first) : new Response(null, { status: 404 });
+    return priorities.promise;
+  });
+  await visit("/c/sunday-table/home");
+  expect(container.textContent).toContain(first.membership.displayName);
+  allowed = false;
+  await interact(() => priorities.resolve(new Response(null, { status: 404 })));
+  expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");
+  expect(container.textContent).not.toContain(first.membership.displayName);
+  expect(container.querySelector('nav[aria-label="Community"]')).toBeNull();
+});
+
 it.each([
   { path: "/c/private-community/welcome", allowedCommunity: false },
+  { path: "/c/private-community/home", allowedCommunity: false },
   { path: "/c/sunday-table/conversations/32fefb6c-9f10-4216-ad72-e182c2e36d02", allowedCommunity: true },
   { path: "/c/sunday-table/invitations", allowedCommunity: true },
 ])("renders $path as unavailable without a route error report", async ({ path, allowedCommunity }) => {

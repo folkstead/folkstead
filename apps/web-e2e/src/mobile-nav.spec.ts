@@ -9,7 +9,8 @@ test("mobile community navigation stays reachable and reserves content space", a
   const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
   const more = nav.getByRole("button", { name: "More", exact: true });
   await expect(nav).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Welcome", exact: true })).toBeVisible();
+  const home = nav.getByRole("link", { name: "Home", exact: true });
+  await expect(home).toBeVisible();
   await expect(nav.getByRole("link", { name: "Meetups", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Chat", exact: true })).toBeVisible();
 
@@ -18,6 +19,17 @@ test("mobile community navigation stays reachable and reserves content space", a
     return { bottom: box.bottom, viewport: window.innerHeight };
   });
   expect(geometry.bottom).toBe(geometry.viewport);
+
+  await home.press("Enter");
+  await expect(page).toHaveURL(/\/c\/mobile-garden\/home$/);
+  await expect(home).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Propose a meetup", exact: true })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const inviteBox = await page.getByRole("link", { name: "Invite someone", exact: true }).boundingBox();
+  const homeBarBox = await nav.boundingBox();
+  if (!inviteBox || !homeBarBox) throw new Error("Expected the navigation and Home actions to be visible.");
+  expect(inviteBox.y + inviteBox.height).toBeLessThanOrEqual(homeBarBox.y);
 
   await more.click();
   await expect(nav.getByRole("link", { name: "Members", exact: true })).toBeVisible();
