@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useRef } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { meetupPageSchema } from "../../../../../libs/contracts/src/meetup";
 import type { MeetupListSummary } from "../../../../../libs/contracts/src/meetup";
@@ -6,6 +7,7 @@ import { Button } from "../../../../../libs/ui/src/controls";
 import { api } from "../../api";
 import { Intro } from "../../routes/communities";
 import { useAction, useOlderPages } from "../../state";
+import { MeetupNoticeCard } from "./meetup-change-notice";
 import { answerLabels, MeetupStatus, MeetupTime } from "./meetup-time";
 import { meetupAccessDenied, meetupListPath, useMeetupResource } from "./resource";
 import type { MeetupPage, MeetupView } from "./resource";
@@ -26,9 +28,11 @@ export function MeetupList({ community, initial, view }: { community: Community;
   const resource = useMeetupResource(initial, meetupListPath(community.id, view), meetupPageSchema);
   const page = useOlderPages(resource.data);
   const more = useAction();
+  const upcomingTab = useRef<HTMLAnchorElement>(null);
   const params = { slug: community.slug };
   const nextConfirmed = view === "upcoming" ? resource.data.nextConfirmed : null;
   const needsReply = view === "upcoming" ? resource.data.needsReply : [];
+  const changeNotices = view === "upcoming" ? resource.data.changeNotices : [];
   const priorityIds = new Set([...(nextConfirmed ? [nextConfirmed.id] : []), ...needsReply.map(({ id }) => id)]);
   const chronological = page.items.filter(({ id }) => !priorityIds.has(id));
   if (resource.unavailable) return <Intro title="This page is unavailable." />;
@@ -41,13 +45,21 @@ export function MeetupList({ community, initial, view }: { community: Community;
       <div className="stack">
         <div className="row spread">
           <nav className="row meetup-views" aria-label="Meetup views">
-            <Link to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }} aria-current={view === "upcoming" ? "page" : undefined}>Upcoming</Link>
+            <Link ref={upcomingTab} to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }} aria-current={view === "upcoming" ? "page" : undefined}>Upcoming</Link>
             <Link to="/c/$slug/meetups" params={params} search={{ view: "past" }} aria-current={view === "past" ? "page" : undefined}>Past</Link>
           </nav>
           <Button variant="secondary" disabled={resource.refreshing} aria-busy={resource.refreshing} onClick={() => void resource.refresh()}>Refresh</Button>
         </div>
         {resource.refreshError && <p className="error" role="alert">{resource.refreshError}</p>}
         {page.reset && <p className="hint" role="status">Showing the latest meetups.</p>}
+        {changeNotices.length > 0 && <section className="stack" aria-labelledby="meetup-changes-heading">
+          <h2 id="meetup-changes-heading">Meetup Changes</h2>
+          {changeNotices.map((notice) => <MeetupNoticeCard key={`${notice.meetupId}:${notice.version}`} notice={notice} community={community}
+            stale={resource.refreshing || !!resource.refreshError} onDenied={resource.denyAccess} onDismissed={async (restoreFocus) => {
+              if (restoreFocus) upcomingTab.current?.focus({ preventScroll: true });
+              await resource.refresh();
+            }} />)}
+        </section>}
         {nextConfirmed && <section className="stack" aria-labelledby="next-confirmed-heading">
           <h2 id="next-confirmed-heading">Next Confirmed Meetup</h2>
           <MeetupCard meetup={nextConfirmed} slug={community.slug} />

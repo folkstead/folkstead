@@ -71,6 +71,13 @@
       "when": 1796968412645,
       "tag": "0009_member_access_revision",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796969782781,
+      "tag": "0010_meetup_change_notices",
+      "breakpoints": true
     }
   ]
 }
