@@ -21,6 +21,12 @@ export class InvitationsController {
     return this.invitations.issue(platformAccount(request).id, id, email);
   }
 
+  @Post("communities/:id/invitations/generate")
+  generate(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    const { email } = validation(issueInvitationSchema, body);
+    return this.invitations.generate(platformAccount(request).id, id, email);
+  }
+
   @Delete("communities/:id/invitations/:invitationId")
   @HttpCode(204)
   revoke(@Req() request: Request, @Param("id") id: string, @Param("invitationId") invitationId: string) {

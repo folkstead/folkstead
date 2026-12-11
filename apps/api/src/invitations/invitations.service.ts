@@ -81,6 +81,16 @@ function checkRecipient(db: Pick<AppDatabase, "select">, communityId: string, em
   if (pending) throw new ConflictException({ code: "INVITATION_ALREADY_PENDING" });
 }
 
+function createInvitation(db: AppDatabase, communityId: string, email: string, deliveryStatus: "pending" | "not_requested") {
+  const now = new Date();
+  const generated = freshInvitation(communityId, email, now);
+  const created = db.transaction((tx) => {
+    checkRecipient(tx, communityId, email, now);
+    return tx.insert(invitation).values({ ...generated.values, deliveryStatus }).returning().get();
+  }, { behavior: "immediate" });
+  return { created, token: generated.token };
+}
+
 @Injectable()
 export class InvitationsService {
   constructor(
@@ -99,13 +109,14 @@ export class InvitationsService {
 
   issue(accountId: string, communityId: string, email: string): Promise<Invitation> {
     this.memberships.require(accountId, communityId, "owner");
-    const now = new Date();
-    const { token, values } = freshInvitation(communityId, email, now);
-    const created = this.db.transaction((tx) => {
-      checkRecipient(tx, communityId, email, now);
-      return tx.insert(invitation).values(values).returning().get();
-    }, { behavior: "immediate" });
+    const { created, token } = createInvitation(this.db, communityId, email, "pending");
     return this.deliver(created, token);
+  }
+
+  generate(accountId: string, communityId: string, email: string) {
+    this.memberships.require(accountId, communityId, "owner");
+    const { created, token } = createInvitation(this.db, communityId, email, "not_requested");
+    return { invitation: project(created), url: new URL("/invitations/" + token, this.config.origin).href };
   }
 
   revoke(accountId: string, communityId: string, id: string) {
@@ -127,6 +138,7 @@ export class InvitationsService {
       if (!current) throw missing();
       if (current.acceptedAt) throw new ConflictException({ code: "INVITATION_ALREADY_ACCEPTED" });
       if (current.revokedAt) throw new ConflictException({ code: "INVITATION_ALREADY_REVOKED" });
+      if (current.deliveryStatus === "not_requested") throw new ConflictException({ code: "INVITATION_EMAIL_NOT_REQUESTED" });
       const now = new Date();
       checkRecipient(tx, communityId, current.email, now, current.id);
       const { token, values } = freshInvitation(communityId, current.email, now);

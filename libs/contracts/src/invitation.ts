@@ -14,11 +14,16 @@ export const invitationSchema = z.object({
   id: z.uuid(),
   email: z.email(),
   status: z.enum(["pending", "accepted", "revoked", "expired"]),
-  deliveryStatus: z.enum(["pending", "sent", "failed"]),
+  deliveryStatus: z.enum(["pending", "sent", "failed", "not_requested"]),
   expiresAt: z.iso.datetime(),
 });
 
 export const invitationsSchema = z.array(invitationSchema);
+
+export const generatedInvitationSchema = z.object({
+  invitation: invitationSchema,
+  url: z.url(),
+});
 
 export const invitationPreviewSchema = z.object({
   name: z.string(),
