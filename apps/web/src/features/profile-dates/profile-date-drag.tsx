@@ -98,7 +98,7 @@ export function DateDragCanvas({ children, onDrop, onDragStart, announce }: {
 
 export function DateToolbox({ id, disabled, onAdd }: { id: string; disabled: boolean; onAdd: () => void }) {
   const drag = useDraggable({ id: dateTemplate, disabled, data: { name: "Date" } });
-  return <section className="date-toolbox" aria-label="Widget toolbox">
+  return <section className="date-toolbox" aria-label="Widget Toolbox">
     <h3>Widgets</h3>
     <button type="button" id={id} className="date-toolbox-widget" ref={drag.ref} disabled={disabled}
       aria-label="Add date" data-dragging={drag.isDragging || undefined} onClick={onAdd}>

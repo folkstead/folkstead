@@ -16,7 +16,7 @@
 - Keep individual plans in `docs/plans/`, using descriptive filenames and an explicit status (for example proposed, approved, implemented, or superseded). Keep `docs/plans.md` a short table of contents with links, status, and when to read each plan; do not accumulate detailed plans there.
 - Preserve confirmed decisions and distinguish them from proposals. Update the relevant plan and index as decisions change; link shared context instead of duplicating it. Keep completed or superseded plans available without requiring them for unrelated work.
 - Use Waypoint workflows when available; they replace Superpowers. Use Astra for architecture, planning, visual design, and mockup revisions; route routine implementation and tests through the applicable worker policy.
-- Application implementation is approved for the [first community journey](docs/plans/first-community-journey.md) and [Meetups Slice 1](docs/plans/meetups-and-chat.md). Follow the approved stack and scope. Broader features, hosting, deployment, and license selection require separate authorization.
+- Application implementation is approved for the [first community journey](docs/plans/first-community-journey.md), [Meetups Slice 1](docs/plans/meetups-and-chat.md), and the first [Community Admin](docs/plans/community-admin.md) iteration. Follow the approved stack and scope. Broader features, hosting, deployment, and license selection require separate authorization.
 - Use an Nx monorepo and TypeScript for client and server application code once implementation is approved.
 - Write application code and tests in strict TypeScript (`.ts`, or `.tsx` for JSX). Require `strict`, `noUncheckedIndexedAccess`, and `exactOptionalPropertyTypes`; do not weaken compiler settings to make code pass.
 - Do not bypass proper types with explicit or implicit `any`, double assertions such as `as unknown as T`, unchecked casts/non-null assertions, suppression comments, or disabled lint rules. Use accurate types, narrowing, and runtime validation of `unknown` inputs at trust boundaries. Type assertions must reflect established evidence, not silence errors; negative type tests may use a documented `@ts-expect-error` only to verify an intentionally rejected case.
@@ -47,6 +47,7 @@
 
 ## Interaction and delivery
 
+- Follow the [UI style guide](docs/ui-style-guide.md) when writing or reviewing user-facing labels, headings, and copy.
 - Use the repo-local [fs-work-complete skill](.agents/skills/fs-work-complete/SKILL.md) when the user explicitly invokes `$fs-work-complete` to finish a tested PR, reconcile plans, and prepare any continuation prompt.
 - Use shared transient save-success confirmations; keep errors, retries, and persistent instructions inline.
 - Keep pending indicators inside existing controls or fixed slots. Preserve labels, dimensions, and content; disable actions that depend on fresh data.

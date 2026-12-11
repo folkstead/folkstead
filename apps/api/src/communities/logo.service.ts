@@ -1,10 +1,11 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { z } from "zod";
+import { noCommunityLogoVersion } from "../../../../libs/contracts/src/community.js";
 import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
 import { DATABASE } from "../db/database.js";
@@ -13,6 +14,10 @@ import { communityLogo } from "../db/schema.js";
 import { MembershipGuard } from "./membership.guard.js";
 
 export const logoMaxBytes = 2 * 1024 * 1024;
+
+export function communityLogoVersion(storageKey: string) {
+  return createHash("sha256").update(storageKey).digest("hex").slice(0, 16);
+}
 
 const imageTypes = new Map([["image/png", "png"], ["image/jpeg", "jpeg"], ["image/webp", "webp"]]);
 const maxDimension = 2048;
@@ -52,7 +57,7 @@ export class LogoService {
     this.directory = resolve(dirname(config.databasePath), "logos");
   }
 
-  async upload(accountId: string, communityId: string, data: unknown, mime: string | undefined) {
+  async upload(accountId: string, communityId: string, data: unknown, mime: string | undefined, expectedVersion?: string) {
     this.memberships.require(accountId, communityId, "owner");
     const encoded = await encode(data, mime);
     await mkdir(this.directory, { recursive: true });
@@ -62,9 +67,12 @@ export class LogoService {
     let previous: string | undefined;
     try {
       await writeFile(file, encoded, { flag: "wx" });
-      const access = this.memberships.require(accountId, communityId, "owner");
       previous = this.db.transaction((tx) => {
+        const access = this.memberships.require(accountId, communityId, "owner");
         const old = tx.select({ storageKey: communityLogo.storageKey }).from(communityLogo).where(where).get();
+        if (expectedVersion !== undefined && expectedVersion !== (old ? communityLogoVersion(old.storageKey) : noCommunityLogoVersion)) {
+          throw new ConflictException({ code: "COMMUNITY_LOGO_CONFLICT" });
+        }
         const { id: uploaderId } = access.membership;
         tx.insert(communityLogo).values({ communityId, storageKey, uploaderId }).onConflictDoUpdate({
           target: communityLogo.communityId, set: { storageKey, uploaderId },

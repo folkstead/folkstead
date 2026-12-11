@@ -46,7 +46,6 @@ export class InvitationsController {
   @Post("invitations/:token/accept")
   accept(@Req() request: Request, @Param("token") token: string, @Body() body: unknown) {
     const account = platformAccount(request);
-    const { displayName } = validation(acceptInvitationSchema, body);
-    return this.invitations.accept(account.id, account.email, token, displayName);
+    return this.invitations.accept(account.id, account.email, token, validation(acceptInvitationSchema, body));
   }
 }

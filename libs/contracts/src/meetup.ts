@@ -95,7 +95,11 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   canJoin: z.boolean(),
 });
 
-export const meetupPageSchema = z.object({ items: z.array(meetupSummarySchema), nextCursor: z.uuid().nullable() });
+export const meetupListSummarySchema = meetupSummarySchema.extend({ ownAnswer: meetupAnswerSchema.nullable() });
+export const meetupPageSchema = z.object({
+  items: z.array(meetupListSummarySchema), nextCursor: z.uuid().nullable(),
+  nextConfirmed: meetupListSummarySchema.nullable(), needsReply: z.array(meetupListSummarySchema).max(3),
+});
 export const meetupWriteResultSchema = z.object({ id: z.uuid() });
 
 export type CreateMeetup = z.infer<typeof createMeetupSchema>;
@@ -104,6 +108,7 @@ export type MeetupTransition = z.infer<typeof meetupTransitionSchema>;
 export type MeetupRsvp = z.infer<typeof meetupRsvpSchema>;
 export type MeetupListQuery = z.infer<typeof meetupListQuerySchema>;
 export type MeetupSummary = z.infer<typeof meetupSummarySchema>;
+export type MeetupListSummary = z.infer<typeof meetupListSummarySchema>;
 export type MeetupDetail = z.infer<typeof meetupDetailSchema>;
 
 export function meetupTimeOptions(localStart: string, planningZone: string) {

@@ -134,7 +134,7 @@ it("keeps the invitation destination when verification mail fails and signup nee
 it("offers the guided create flow from an empty communities list", async () => {
   mockApi(() => Response.json([]));
   await visit("/communities");
-  expect(container.querySelector("h1")?.textContent).toBe("Your communities");
+  expect(container.querySelector("h1")?.textContent).toBe("Your Communities");
   expect(container.querySelector('a[href="/communities/new"]')?.textContent ?? "").toMatch(/create a community/i);
 });
 
@@ -190,7 +190,7 @@ it("retries a failed logo separately from creating the community", async () => {
   await interact(() => button("Retry logo upload")?.click());
   expect(fetcher.mock.calls.filter(([path]) => path === "/api/communities")).toHaveLength(1);
   expect(uploads).toBe(2);
-  expect(container.querySelector("h1")?.textContent).toMatch(/starts with an invitation/i);
+  expect(container.querySelector("h1")?.textContent).toBe("Members & Invitations");
   expect(container.querySelector('img[src="/api/communities/' + first.id + '/logo"]')).not.toBeNull();
 });
 
@@ -469,7 +469,7 @@ it("loads meetup views from the URL", async () => {
   const base = "/api/communities/" + first.id + "/meetups";
   const fetcher = mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
-    if (url === base + "?view=past") return Response.json({ items: [], nextCursor: null });
+    if (url === base + "?view=past") return Response.json({ items: [], nextCursor: null, nextConfirmed: null, needsReply: [] });
     return new Response(null, { status: 404 });
   });
   await visit("/c/sunday-table/meetups?view=past");

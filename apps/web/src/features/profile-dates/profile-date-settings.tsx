@@ -53,7 +53,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     ...section.subsections.map((subsection) => ({ group: subsection, parent: section })),
   ]);
   const destinations = [
-    { id: mainList, name: "Main list", fieldIds: layout.fieldIds },
+    { id: mainList, name: "Main List", fieldIds: layout.fieldIds },
     ...layout.sections.flatMap((section) => [
       { id: section.id, name: section.name.trim() || "Untitled section", fieldIds: section.fieldIds },
       ...section.subsections.map((subsection) => ({
@@ -161,7 +161,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         : [...ids, field.id]),
     }));
     if (archived) setSelection(undefined);
-    announce(`${field.name} ${archived ? "archived" : "restored to Main list"}.`);
+    announce(`${field.name} ${archived ? "archived" : "restored to Main List"}.`);
     focus(field.id);
   }
 
@@ -313,7 +313,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     if (!field) return null;
     return <>
       <div className="stack-tight">
-        <h3>{newField ? "Add date field" : "Date field"}</h3>
+        <h3>{newField ? "Add Date Field" : "Date Field"}</h3>
         <p className="hint">{newField ? creationContainer?.name : fieldContainer?.name}</p>
       </div>
       <Field label="Field name" error={(newField ? invalidName : validateNames) && !field.name.trim() ? "Enter a field name." : undefined}
@@ -380,7 +380,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
             ? updateSection(current, parent.id, (item) => removeSubsection(item, group))
             : removeSection(current, section));
           setSelection(undefined);
-          announce(`${name} removed. Its dates moved to ${parent ? groupName(parent) : "Main list"}.`);
+          announce(`${name} removed. Its dates moved to ${parent ? groupName(parent) : "Main List"}.`);
           focus(parent?.id ?? mainList);
         }}>Remove {kind}</button>
         <button type="button" className="date-text-button" onClick={closeInspector}>Done</button>
@@ -390,7 +390,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   if (unavailable) return <Intro title="This page is unavailable." />;
   return <>
-    <Intro title="Profile fields">Choose the dates members of {community.name} can add to their profiles.</Intro>
+    <Intro title="Profile Fields">Choose the dates members of {community.name} can add to their profiles.</Intro>
     <form className="stack" onSubmit={save} aria-busy={action.pending} noValidate>
       <fieldset className="form-stack min-w-0" disabled={action.pending}>
         <div className="panel stack-tight">
@@ -404,7 +404,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           <div className="layout date-settings-layout">
             <section ref={motion.scope} className="panel date-structure" aria-labelledby={prefix + "structure"}>
               <header className="row spread date-structure-header">
-                <h2 id={prefix + "structure"}>Date fields and sections</h2>
+                <h2 id={prefix + "structure"}>Date Fields and Sections</h2>
                 <button type="button" className="date-text-button" disabled={dragDisabled} onClick={() => addGroup()}>Add section</button>
               </header>
               <DateToolbox id={prefix + "add-date"} disabled={dragDisabled} onAdd={() => startAdd({
@@ -412,8 +412,8 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
               }, "add-date")} />
               <section className="date-group" aria-labelledby={prefix + mainList}>
                 <div className="date-group-header">
-                  <h3 id={prefix + mainList} tabIndex={-1} className="date-main-heading">Main list</h3>
-                  <DateAddMenu name="Main list" id={prefix + "add:" + mainList} disabled={dragDisabled}
+                  <h3 id={prefix + mainList} tabIndex={-1} className="date-main-heading">Main List</h3>
+                  <DateAddMenu name="Main List" id={prefix + "add:" + mainList} disabled={dragDisabled}
                     onAdd={() => startAdd({ container: mainList, before: null }, "add:" + mainList)} />
                 </div>
                 {fields(layout.fieldIds, mainList)}

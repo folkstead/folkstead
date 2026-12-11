@@ -1,0 +1,183 @@
+import { useRouter } from "@tanstack/react-router";
+import { useContext, useState } from "react";
+import type { FormEvent } from "react";
+import { z } from "zod";
+import { communityDetailsSchema, communitySchema, noCommunityLogoVersion } from "../../../../../libs/contracts/src/community";
+import type { Community, CommunityDetails } from "../../../../../libs/contracts/src/community";
+import { Button, Field } from "../../../../../libs/ui/src/controls";
+import { ApiError, api, communityPath, jsonPost } from "../../api";
+import { CommunityMark, CommunityPreview, communityLogo, Intro } from "../../routes/communities";
+import { NoticeContext, useAction } from "../../state";
+import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "./community-appearance-controls";
+
+function useSettingsSave(path: string, savedMessage: string, discard: () => void) {
+  const router = useRouter();
+  const notice = useContext(NoticeContext);
+  const action = useAction();
+  const [conflict, setConflict] = useState(false);
+
+  function save(body: object) {
+    if (conflict) return;
+    void action.run(async (isCurrent) => {
+      try {
+        await api(path, communitySchema, { ...jsonPost(body), method: "PATCH" });
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.code !== "COMMUNITY_SETTINGS_CONFLICT") throw error;
+        if (isCurrent()) setConflict(true);
+        return;
+      }
+      if (!isCurrent()) return;
+      notice(savedMessage);
+      await router.invalidate();
+      if (isCurrent()) discard();
+    });
+  }
+
+  function reload() {
+    void action.run(async (isCurrent) => {
+      await router.invalidate();
+      if (!isCurrent()) return;
+      discard();
+      setConflict(false);
+    });
+  }
+
+  return { ...action, save, reload, conflict };
+}
+
+function SettingsSave({ pending, conflict, reload, status, changed }: ReturnType<typeof useSettingsSave> & { changed: boolean }) {
+  return <>
+    {status.message && <p className="error" role="alert">{status.message}</p>}
+    {conflict && <div className="stack-tight">
+      <p className="error" role="alert">These settings changed while you were editing. Reload to review the latest settings.</p>
+      <div><Button type="button" variant="secondary" disabled={pending} onClick={reload}>Discard draft and reload</Button></div>
+    </div>}
+    <div><Button type="submit" disabled={pending || conflict || !changed} aria-busy={pending}>Save changes</Button></div>
+  </>;
+}
+
+export function AppearancePage({ community }: { community: Community }) {
+  const [draft, setDraft] = useState<{ expectedTheme: Community["theme"]; theme: Community["theme"] }>();
+  const theme = draft?.theme ?? community.theme;
+  const action = useSettingsSave(communityPath(community.id) + "/settings/appearance", "Community appearance saved.", () => setDraft(undefined));
+  return <>
+    <Intro title="Appearance">Choose your community’s theme.</Intro>
+    <div className="layout">
+      <form className="panel form-stack" aria-busy={action.pending} onSubmit={(event) => {
+        event.preventDefault();
+        if (draft) action.save(draft);
+      }}>
+        <ThemePicker value={theme} disabled={action.pending} onChange={(selected) => {
+          setDraft({ expectedTheme: draft?.expectedTheme ?? community.theme, theme: selected });
+        }} />
+        <SettingsSave {...action} changed={!!draft && draft.theme !== draft.expectedTheme} />
+      </form>
+      <CommunityPreview name={community.name} purpose={community.purpose} theme={theme} logo={communityLogo(community)} />
+    </div>
+  </>;
+}
+
+export function CommunityDetailsPage({ community }: { community: Community }) {
+  const [draft, setDraft] = useState<{ expected: CommunityDetails; values: CommunityDetails }>();
+  const current = { name: community.name, purpose: community.purpose, guidelines: community.guidelines };
+  const details = draft?.values ?? current;
+  const action = useSettingsSave(communityPath(community.id) + "/settings/details", "Community details saved.", () => setDraft(undefined));
+
+  function update(field: keyof CommunityDetails, value: string) {
+    setDraft({ expected: draft?.expected ?? current, values: { ...details, [field]: value } });
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft) return;
+    const parsed = communityDetailsSchema.safeParse(details);
+    if (!parsed.success) {
+      action.setStatus({ message: "Complete the highlighted fields.", fields: z.flattenError(parsed.error).fieldErrors });
+      return;
+    }
+    action.save({ ...parsed.data, expected: draft.expected });
+  }
+
+  const changed = !!draft && (details.name !== draft.expected.name || details.purpose !== draft.expected.purpose || details.guidelines !== draft.expected.guidelines);
+  return <>
+    <Intro title="Community Details" />
+    <div className="layout">
+      <form className="panel form-stack" aria-label="Community Details" aria-busy={action.pending} onSubmit={save}>
+        <Field label="Community name" hint="Changing the name keeps your existing community link." error={action.status.fields.name?.[0]}
+          controlProps={{ name: "name", value: details.name, disabled: action.pending, required: true, maxLength: 70, onChange: (event) => update("name", event.target.value) }} />
+        <Field as="textarea" label="Community purpose" error={action.status.fields.purpose?.[0]}
+          controlProps={{ name: "purpose", value: details.purpose, disabled: action.pending, required: true, maxLength: 300, onChange: (event) => update("purpose", event.target.value) }} />
+        <Field as="textarea" label="Community guidelines" hint="New members will read and accept these before joining." error={action.status.fields.guidelines?.[0]}
+          controlProps={{ name: "guidelines", value: details.guidelines, disabled: action.pending, required: true, maxLength: 1_000, onChange: (event) => update("guidelines", event.target.value) }} />
+        <SettingsSave {...action} changed={changed} />
+      </form>
+      <CommunityLogoForm community={community} />
+    </div>
+  </>;
+}
+
+function CommunityLogoForm({ community }: { community: Community }) {
+  const router = useRouter();
+  const notice = useContext(NoticeContext);
+  const [selection, setSelection] = useState<{ file: File; expectedVersion: string }>();
+  const [fileError, setFileError] = useState("");
+  const [conflict, setConflict] = useState(false);
+  const { pending, run, status, setStatus } = useAction();
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selection || conflict) return;
+    const form = event.currentTarget;
+    void run(async (isCurrent) => {
+      try {
+        await uploadCommunityLogo(community.id, selection.file, selection.expectedVersion);
+      } catch (error) {
+        if (error instanceof ApiError && error.code === "COMMUNITY_LOGO_CONFLICT") {
+          if (isCurrent()) setConflict(true);
+          return;
+        }
+        if (error instanceof ApiError && (error.code === "INVALID_LOGO" || error.code === "LOGO_TOO_LARGE")) {
+          setFileError(error.code === "INVALID_LOGO" ? "Choose a valid still image up to 2048 × 2048 pixels." : invalidLogo);
+          setSelection(undefined);
+          return;
+        }
+        throw error;
+      }
+      if (!isCurrent()) return;
+      setSelection(undefined);
+      form.reset();
+      notice("Community logo saved.");
+      await router.invalidate();
+    });
+  }
+
+  function reload(form: HTMLFormElement | null) {
+    void run(async (isCurrent) => {
+      await router.invalidate();
+      if (!isCurrent()) return;
+      setSelection(undefined);
+      setConflict(false);
+      form?.reset();
+    });
+  }
+
+  return <form className="panel form-stack" aria-label="Community Logo" aria-busy={pending} onSubmit={save}>
+    <h2>Community Logo</h2>
+    {community.hasLogo ? <CommunityMark name={community.name} logo={communityLogo(community)} /> : <p className="hint">No logo has been added.</p>}
+    <Field label="Community logo" hint={logoHint} error={fileError || undefined} controlProps={{
+      type: "file", accept: logoTypes.join(","), disabled: pending || conflict, onChange: (event) => {
+        const selected = event.target.files?.[0];
+        const invalid = !!selected && !validLogo(selected);
+        setFileError(invalid ? invalidLogo : "");
+        setSelection(selected && !invalid ? { file: selected, expectedVersion: community.logoVersion ?? noCommunityLogoVersion } : undefined);
+        setStatus({ message: "", fields: {} });
+      },
+    }} />
+    {status.message && <p className="error" role="alert">{status.message}</p>}
+    {conflict && <div className="stack-tight">
+      <p className="error" role="alert">The community logo changed while you were editing. Reload to review the latest logo.</p>
+      <div><Button type="button" variant="secondary" disabled={pending} onClick={(event) => reload(event.currentTarget.form)}>Discard file and reload</Button></div>
+    </div>}
+    <div><Button type="submit" disabled={pending || conflict || !selection} aria-busy={pending}>Save logo</Button></div>
+  </form>;
+}
