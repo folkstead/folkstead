@@ -17,7 +17,7 @@
 }
 
 body { min-width: 320px; }
-.shell { margin-inline: auto; max-width: 960px; padding: 20px 20px 40px; }
+.shell { margin-inline: auto; max-width: 960px; padding: 20px max(20px, env(safe-area-inset-right)) 40px max(20px, env(safe-area-inset-left)); }
 .topbar, .panel, .preview { border-radius: var(--radius); padding: 20px; }
 .topbar, .panel { background: var(--card); }
 .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding-block: 14px; }
@@ -100,6 +100,32 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .community-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
 .community-nav a { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; padding-inline: 2px; border-bottom: 2px solid transparent; }
 .community-nav a[data-status="active"] { border-bottom-color: var(--primary); font-weight: 650; }
+.community-mobile-nav { display: none; }
+.community-mobile-more { position: relative; }
+.community-mobile-nav a, .community-mobile-nav button { color: var(--foreground); text-decoration: none; }
+.community-mobile-nav a, .community-mobile-nav button { display: flex; min-width: 0; min-height: 52px; align-items: center; justify-content: center; gap: 5px; border: 0; background: transparent; padding: 5px 4px; font: inherit; font-size: 11px; line-height: 1.1; text-align: center; }
+.community-mobile-nav > a, .community-mobile-more > button { width: 100%; flex-direction: column; }
+.community-mobile-nav a[data-status="active"], .community-mobile-nav button[data-status="active"] { color: var(--primary); font-weight: 700; }
+.community-mobile-nav > a[data-status="active"], .community-mobile-nav > .community-mobile-more > button[data-status="active"] { border-radius: 8px; background: var(--secondary); }
+.community-mobile-nav svg { flex: none; }
+.community-more-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: grid;
+  min-width: 156px;
+  max-height: calc(100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 3px;
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 8px 24px rgb(37 43 36 / 15%);
+}
+.community-more-menu a { min-height: 44px; justify-content: flex-start; padding-inline: 10px; font-size: .9rem; }
+.community-more-menu a:hover { background: var(--secondary); }
 .signout .button { font-size: .875rem; }
 .invitation-list { display: grid; gap: 14px; }
 .invitation-row { display: grid; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 14px; overflow-wrap: anywhere; }
@@ -254,7 +280,7 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 
 @media (max-width: 620px) {
   .layout, .community-list, .meetup-fields { grid-template-columns: minmax(0, 1fr); }
-  .shell { padding-inline: 14px; }
+  .shell { padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right)); }
   .chat-workspace { display: flex; flex-direction: column; gap: 12px; }
   .chat-feeds { flex: none; flex-direction: row; gap: 4px; border-bottom: 1px solid var(--border); }
   .chat-feeds a { border-radius: 0; padding-inline: 6px; border-bottom: 2px solid transparent; }
@@ -264,4 +290,12 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
   .chat-context, .chat-panel > .button { margin-inline: 14px; }
   .chat-timeline { padding-inline: 14px; }
   .chat-message-meta { align-items: flex-start; }
+}
+
+@media (max-width: 600px) {
+  html:has(.community-mobile-nav) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .shell:has(.community-mobile-nav) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .community-nav { display: none; }
+  .community-mobile-nav { position: fixed; z-index: 2; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--border); background: color-mix(in srgb, var(--card) 94%, transparent); box-shadow: 0 -4px 18px rgb(37 43 36 / 8%); }
+  .community-mobile-nav > a, .community-mobile-more > button { overflow-wrap: normal; }
 }
