@@ -1,7 +1,7 @@
 # Meetup Follow-ups Implementation Plan
 
-Status: Proposed implementation sequence. The user selected the time ballot for
-the roadmap. Each slice will get its own implementation thread and PR.
+Status: Upcoming Meetup priorities implemented, pending review. Later slices
+remain proposed. The user selected the time ballot for the roadmap.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
@@ -37,8 +37,8 @@ for it. The implementation thread can refine file-level tasks against its base.
 
 ## 1. Upcoming Meetup priorities
 
-In Upcoming, show the next future confirmed Meetup and a bounded **Needs your
-reply** section for future proposals the viewer can answer. Show the viewer’s
+In Upcoming, show the next future confirmed Meetup and a **Needs Your Reply**
+section with up to three future proposals the viewer can answer. Show the viewer’s
 own current answer on list cards where applicable. Keep chronological Upcoming
 and Past browsing available and keep RSVP submission on the detail page for
 participation mode and attendance-sharing choices.
