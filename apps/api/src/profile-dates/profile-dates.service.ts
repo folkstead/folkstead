@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, inArray, isNotNull, ne, notInArray, sql } from "drizzle-orm";
 import {
-  deleteProfileDateEntrySchema, isProfileDateValue, putProfileDateEntrySchema, updateProfileDateSettingsSchema,
+  allowsCommunityMembers, allowsSelectedMembers, deleteProfileDateEntrySchema, isProfileDateValue, putProfileDateEntrySchema, updateProfileDateSettingsSchema,
 } from "../../../../libs/contracts/src/profile-dates.js";
 import type {
   ProfileDateSettings, SelfProfileDates, SharedMemberProfile, UpdateProfileDateSettings,
@@ -9,10 +9,14 @@ import type {
 import { activeCommunityMember, MembershipGuard, missingCommunity } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { membership, profileDateEntry, profileDateField, profileDateSection, profileDateSettings, user } from "../db/schema.js";
+import {
+  membership, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, user,
+} from "../db/schema.js";
+import { clearFieldGrants, replaceGrants, requireAvailableRecipients } from "./profile-date-grants.js";
+import type { Transaction } from "./profile-date-grants.js";
 import { validation } from "../validation.js";
 
-type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+const nameCollator = new Intl.Collator(undefined, { sensitivity: "base" });
 type Layout = ProfileDateSettings["layout"];
 const emptyLayout: Layout = { fieldIds: [], sections: [] };
 
@@ -131,12 +135,14 @@ export class ProfileDatesService {
         eq(profileDateSection.communityId, communityId), notInArray(profileDateSection.id, sectionIds),
       )).run();
 
-      const privateIds = input.fields.filter((field) => field.archived || field.sharing === "only-me").map((field) => field.id);
+      const noCommunity = input.fields.filter((field) => field.archived || !allowsCommunityMembers(field.sharing)).map((field) => field.id);
       tx.update(profileDateEntry).set({ shared: false, version: sql`${profileDateEntry.version} + 1` })
         .where(and(
           eq(profileDateEntry.communityId, communityId), eq(profileDateEntry.shared, true),
-          inArray(profileDateEntry.fieldId, privateIds),
+          inArray(profileDateEntry.fieldId, noCommunity),
         )).run();
+      clearFieldGrants(tx, communityId, input.fields
+        .filter((field) => field.archived || !allowsSelectedMembers(field.sharing)).map((field) => field.id));
       return this.readSettings(tx, communityId);
     }, { behavior: "immediate" });
   }
@@ -149,6 +155,12 @@ export class ProfileDatesService {
         eq(profileDateEntry.communityId, communityId), eq(profileDateEntry.membershipId, actor.id),
       )).all();
       const byField = new Map(entries.map((entry) => [entry.fieldId, entry]));
+      const recipients = tx.select({
+        fieldId: profileDateGrant.fieldId, membershipId: membership.id, displayName: membership.displayName,
+      }).from(profileDateGrant).innerJoin(membership, and(
+        eq(membership.communityId, profileDateGrant.communityId), eq(membership.id, profileDateGrant.recipientId),
+      )).where(and(eq(profileDateGrant.communityId, communityId), eq(profileDateGrant.membershipId, actor.id))).all()
+        .sort((a, b) => nameCollator.compare(a.displayName, b.displayName) || a.membershipId.localeCompare(b.membershipId));
       const activeFields: SelfProfileDates["fields"] = [];
       const inactiveEntries: SelfProfileDates["inactiveEntries"] = [];
       for (const { archived, sharing, ...field } of fields) {
@@ -156,7 +168,11 @@ export class ProfileDatesService {
         if (!archived) {
           activeFields.push({
             ...field, sharing, value: entry?.value ?? null,
-            shared: sharing === "member-chooses" && (entry?.shared ?? false), version: entry?.version ?? 0,
+            shared: allowsCommunityMembers(sharing) && (entry?.shared ?? false), version: entry?.version ?? 0,
+            recipients: allowsSelectedMembers(sharing)
+              ? recipients.filter((recipient) => recipient.fieldId === field.id)
+                .map(({ membershipId, displayName }) => ({ membershipId, displayName }))
+              : [],
           });
         } else if (entry && entry.value !== null) {
           inactiveEntries.push({ ...field, value: entry.value, version: entry.version });
@@ -171,7 +187,7 @@ export class ProfileDatesService {
 
   shared(accountId: string, communityId: string, membershipId: string): SharedMemberProfile {
     return this.db.transaction((tx) => {
-      this.memberships.require(accountId, communityId);
+      const { membership: viewer } = this.memberships.require(accountId, communityId);
       const subject = tx.select({ displayName: membership.displayName }).from(membership)
         .innerJoin(user, eq(user.id, membership.accountId)).where(and(
           eq(membership.communityId, communityId), eq(membership.id, membershipId), activeCommunityMember(),
@@ -180,15 +196,26 @@ export class ProfileDatesService {
       const { layout } = this.readSettings(tx, communityId);
       const rows = tx.select({
         id: profileDateField.id, name: profileDateField.name, format: profileDateField.format, value: profileDateEntry.value,
+        shared: profileDateEntry.shared, sharing: profileDateField.sharing, granted: profileDateGrant.recipientId,
       }).from(profileDateEntry).innerJoin(profileDateField, and(
         eq(profileDateField.communityId, profileDateEntry.communityId), eq(profileDateField.id, profileDateEntry.fieldId),
+      )).leftJoin(profileDateGrant, and(
+        eq(profileDateGrant.communityId, profileDateEntry.communityId), eq(profileDateGrant.membershipId, profileDateEntry.membershipId),
+        eq(profileDateGrant.fieldId, profileDateEntry.fieldId), eq(profileDateGrant.recipientId, viewer.id),
       )).where(and(
         eq(profileDateEntry.communityId, communityId), eq(profileDateEntry.membershipId, membershipId),
-        eq(profileDateEntry.shared, true), eq(profileDateField.archived, false), isNotNull(profileDateEntry.value),
-        eq(profileDateField.sharing, "member-chooses"),
+        eq(profileDateField.archived, false), isNotNull(profileDateEntry.value),
       )).all();
-      const fields = rows.flatMap(({ value, ...field }) => value === null ? [] : [{ ...field, value }]);
-      return { ...subject, fields, layout: visibleLayout(layout, new Set(fields.map(({ id }) => id))) };
+      const fields: SharedMemberProfile["fields"] = [];
+      for (const { value, shared, sharing, granted, ...field } of rows) {
+        if (value === null) continue;
+        if (shared && allowsCommunityMembers(sharing)) fields.push({ ...field, value, audience: "community-members" });
+        else if (granted !== null && allowsSelectedMembers(sharing)) fields.push({ ...field, value, audience: "selected-members" });
+      }
+      return {
+        ...subject, isViewer: viewer.id === membershipId, fields,
+        layout: visibleLayout(layout, new Set(fields.map(({ id }) => id))),
+      };
     });
   }
 
@@ -202,7 +229,7 @@ export class ProfileDatesService {
       if (!field) throw missingCommunity();
       const input = action === "save"
         ? validation(putProfileDateEntrySchema, body)
-        : { ...validation(deleteProfileDateEntrySchema, body), value: null, shared: false };
+        : { ...validation(deleteProfileDateEntrySchema, body), value: null, shared: false, recipientIds: [] };
       const settings = tx.select({ revision: profileDateSettings.revision })
         .from(profileDateSettings).where(eq(profileDateSettings.communityId, communityId)).get();
       if (settings?.revision !== input.expectedRevision) throw entryStale();
@@ -217,13 +244,16 @@ export class ProfileDatesService {
         if (field.archived) {
           throw new ConflictException({ code: "PROFILE_DATE_ENTRY_UNAVAILABLE", message: "This date is no longer available to edit." });
         }
-        if (input.shared && field.sharing !== "member-chooses") {
+        if ((input.shared && !allowsCommunityMembers(field.sharing))
+          || (input.recipientIds.length > 0 && !allowsSelectedMembers(field.sharing))) {
           throw new ConflictException({ code: "PROFILE_DATE_SHARING_UNAVAILABLE", message: "This date can only be kept private." });
         }
         if (!isProfileDateValue(field.format, input.value)) {
           throw new BadRequestException({ code: "INVALID_INPUT", fieldErrors: { value: ["Use the format shown for this date."] } });
         }
       }
+      const recipientIds = [...new Set(input.recipientIds)];
+      requireAvailableRecipients(tx, communityId, actor.id, recipientIds);
       const values = {
         value: input.value,
         shared: input.shared,
@@ -233,6 +263,7 @@ export class ProfileDatesService {
       tx.insert(profileDateEntry).values({ ...scope, ...values }).onConflictDoUpdate({
         target: [profileDateEntry.communityId, profileDateEntry.membershipId, profileDateEntry.fieldId], set: values,
       }).run();
+      replaceGrants(tx, scope, recipientIds);
     }, { behavior: "immediate" });
   }
 

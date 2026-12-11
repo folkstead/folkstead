@@ -1,23 +1,44 @@
+import type { ReactNode } from "react";
 import type { SharedMemberProfile } from "../../../../../libs/contracts/src/profile-dates";
-import { PageHeader } from "../../../../../libs/ui/src/controls";
+import { Avatar, Chip, EmptyState, PageHeader } from "../../../../../libs/ui/src/controls";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 
-export function SharedProfile({ profile }: { profile: SharedMemberProfile }) {
+export function SharedProfile({ profile, communityName, actions }: {
+  profile: SharedMemberProfile;
+  communityName?: string;
+  actions?: ReactNode;
+}) {
   const dates = new Map(profile.fields.map((field) => [field.id, field]));
+  const selective = profile.fields.some(({ audience }) => audience === "selected-members");
   return <>
-    <PageHeader title={profile.displayName} />
+    <div className="profile-header">
+      <Avatar name={profile.displayName} size="lg" />
+      <div className="profile-header-body">
+        <PageHeader eyebrow={communityName} title={profile.displayName}
+          actions={profile.fields.length > 0 ? actions : undefined}>{profile.isViewer && profile.fields.length > 0
+          ? "This is what other members see. Dates you share with Selected Members appear only for the people you chose."
+          : undefined}</PageHeader>
+      </div>
+    </div>
     {profile.fields.length > 0 ? <div className="stack">
       <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.length > 0 && (
-        <dl className="stack">
+        <dl className="profile-facts">
           {ids.map((id) => {
             const field = dates.get(id);
-            return field && <div className="stack-tight" key={id}>
-              <dt className="reading-text font-semibold">{field.name}</dt>
-              <dd><ProfileDateValue format={field.format} value={field.value} /></dd>
+            return field && <div key={id}>
+              <dt className="hint">{field.name}</dt>
+              <dd><ProfileDateValue format={field.format} value={field.value} />
+                {field.audience === "selected-members" && <> <Chip tone="accent">Shared with selected members</Chip></>}
+              </dd>
             </div>;
           })}
         </dl>
       )} />
-    </div> : <p className="hint">No Profile Dates are shared with this community.</p>}
+      {selective && <p className="hint">{profile.displayName} chose who can see dates marked “Shared with selected members.”</p>}
+    </div> : profile.isViewer
+      ? <EmptyState title="Nothing shared with the community yet" action={actions}>
+        Dates you share with Community Members appear here. Dates you share with Selected Members appear only for the people you chose.
+      </EmptyState>
+      : <EmptyState title="Nothing shared with you yet">{profile.displayName} hasn’t shared any Profile Dates with you.</EmptyState>}
   </>;
 }

@@ -15,7 +15,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | Document | Status | Read when |
 | --- | --- | --- |
 | [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
-| [Community Admin](plans/community-admin.md) | Slices 1–2 and 5–7 merged; Slice 3 superseded; Slices 4 and 8–9 proposed | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
+| [Community Admin](plans/community-admin.md) | Slices 1–2 and 5–8 merged; Slice 3 superseded; Slices 4 and 9 proposed | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed; passkey spike passed; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
@@ -26,8 +26,8 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
 | [Monetization](plans/monetization.md) | Proposed | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
-| [Profile fields and Profile Dates](plans/profile-fields.md) | First slice and per-field sharing merged | Planning field types, community-defined dates, profile layout, and member sharing |
-| [Members directory](plans/members-directory.md) | Initial slice merged | Browsing a community’s members and opening their shared profiles |
+| [Profile fields and Profile Dates](plans/profile-fields.md) | First slice, per-field sharing, and Selected Members merged | Planning field types, community-defined dates, profile layout, and member sharing |
+| [Members directory](plans/members-directory.md) | Initial slice merged; presentation refreshed | Browsing a community’s members and opening their shared profiles |
 | [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model, lifecycle defaults, and optional profile copying direction confirmed; retention details open | Designing identity, permissions, onboarding, or account lifecycle |
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
@@ -44,7 +44,7 @@ screens it touches:
 3. [Community Dashboard](plans/community-dashboard.md) Slice 3, updates to your Meetups on Home. Merged in PR #49.
 4. [Discussions](plans/discussions.md) Slice 2, share a discussion in Community Chat. Merged in PR #50.
 5. [Community Admin](plans/community-admin.md) Slice 6, community dark themes and preview. Merged in PR #51.
-6. [Community Admin](plans/community-admin.md) Slice 8, share with selected members.
+6. [Community Admin](plans/community-admin.md) Slice 8, share with selected members. Merged in PR #52.
 7. A full aesthetics and UI/UX pass across the app.
 
 Deferred until their prerequisites exist: Community Dashboard Slice 4 (review

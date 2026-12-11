@@ -4,7 +4,7 @@
 > implementation worker owns each test and implementation cycle. The coordinator
 > owns integration, Git, the pull request, and CI.
 
-**Status:** First slice merged in PR #7. Per-field sharing followed in PR #26.
+**Status:** First slice merged in PR #7. Per-field sharing followed in PR #26, and Selected Members in PR #52.
 
 **Goal:** A community owner can offer and arrange several Profile Dates, and
 members can record and share each date independently within that community.
@@ -54,7 +54,7 @@ from platform login and recovery credentials.
 | Label | Visible name shown in admin settings and on member profiles |
 | Help text | Optional caption or description shown next to the input |
 | Required | Whether members must supply a value. Sharing is a separate choice |
-| Sharing policy | The owner sets permitted audiences and the member chooses an audience for their value. See the [per-field privacy slices](community-admin.md#slice-7--per-field-sharing-controls). |
+| Sharing policy | The owner sets permitted audiences and the member chooses one for their value, including specific members where the field allows it. See the [per-field privacy slices](community-admin.md#slice-7--per-field-sharing-controls). |
 | Placement | Optional section and subsection plus display order |
 | Status | Active or archived |
 
@@ -122,6 +122,10 @@ anniversary posts, and celebration consent for a separate design.
 
 ### Data and permission rules
 
+- A value shared with Selected Members has one grant per recipient, scoped to the
+  community, the sharing membership, and the field. Grants cascade with the entry
+  and with either membership. See
+  [Community Admin Slice 8](community-admin.md#slice-8--share-with-selected-members).
 - Represent full dates as calendar strings `YYYY-MM-DD` and month/day as `MM-DD`.
   Accept February 29 as a yearless date. Validate real calendar dates server-side.
   Keep values independent of time zones. Month/day inputs, requests, storage, and

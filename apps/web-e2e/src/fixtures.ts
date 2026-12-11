@@ -100,3 +100,20 @@ export async function post(page: Page, title: string, body: string) {
   await page.getByRole("link", { name: title, exact: true }).click();
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 }
+
+export async function fillDate(page: Page, name: string, format: "month-day" | "full-date") {
+  const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
+  await expect(editor.getByRole("heading", { name: "Add Date Field", exact: true })).toBeVisible();
+  await editor.getByLabel("Field name", { exact: true }).fill(name);
+  await editor.getByLabel("Date format", { exact: true }).selectOption(format);
+  await editor.getByRole("button", { name: "Add field", exact: true }).click();
+}
+
+export async function saveSettings(page: Page) {
+  const [response] = await Promise.all([
+    page.waitForResponse((request) => request.request().method() === "PUT" && request.url().endsWith("/profile-dates/settings")),
+    page.getByRole("button", { name: "Save changes", exact: true }).click(),
+  ]);
+  expect(response.status()).toBe(200);
+  await expect(page.getByText("Profile Dates settings saved.", { exact: true })).toBeVisible();
+}

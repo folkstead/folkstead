@@ -99,7 +99,7 @@ test("owners manage community settings without publishing drafts or changing com
 
   await page.getByRole("link", { name: "Back to Admin", exact: true }).click();
   await main.getByRole("link", { name: "Privacy & Access", exact: true }).click();
-  await expect(page.getByText(/members can choose to share individual dates when the field allows it/i)).toBeVisible();
+  await expect(page.getByText(/members can share an individual date with members they select or with all community members, when the field allows it/i)).toBeVisible();
   await main.getByRole("link", { name: "Profile Fields", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add date", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Back to Admin", exact: true }).click();

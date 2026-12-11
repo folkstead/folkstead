@@ -382,3 +382,44 @@ main { padding-top: 16px; }
   .community-mobile-nav > a, .community-mobile-more > button { overflow-wrap: normal; }
   .shell:has(.community-mobile-nav) > .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
+
+/* Members directory */
+.member-list { list-style: none; margin: 0; padding: 0; }
+.member-list > li + li { border-top: 1px solid var(--border); }
+.member-list > li > a { display: flex; align-items: center; gap: var(--space-3); min-height: 52px; padding: var(--space-2) var(--space-1); border-radius: var(--radius-md); text-decoration: none; color: var(--foreground); overflow-wrap: anywhere; }
+.member-list > li > a:hover { background: var(--muted); }
+.member-list .member-name { flex: 1; min-width: 0; font-weight: 600; }
+.member-list .member-you { color: var(--muted-foreground); font-weight: 400; }
+.member-list > li > a > svg { flex: none; color: var(--muted-foreground); }
+.member-list ~ .hint { margin-top: var(--space-3); }
+
+/* Shared profile */
+.profile-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); }
+.profile-header-body { flex: 1; min-width: min(100%, 16rem); }
+.profile-facts { margin: 0; }
+.profile-facts > div { padding-block: var(--space-3); }
+.profile-facts > div + div { border-top: 1px solid var(--border); }
+.profile-facts dt { font-weight: 600; }
+.profile-facts dd { margin: 0; overflow-wrap: anywhere; }
+@media (min-width: 480px) {
+  .profile-facts > div { display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: var(--space-4); align-items: baseline; }
+}
+
+/* Edit Profile */
+.profile-field { max-width: 34rem; padding-block: var(--space-4); border-top: 1px solid var(--border); }
+.panel > .profile-field:first-of-type, .panel > .stack > .profile-field:first-of-type, .panel > h2 + .profile-field { border-top: 0; }
+.inactive-date { padding-block: var(--space-3); }
+.recipient-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.recipient-pill { display: inline-flex; align-items: center; min-height: 44px; padding-inline-start: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--muted); font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+.recipient-pill > button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: var(--radius-full); color: var(--muted-foreground); font-size: 1.25rem; cursor: pointer; }
+.recipient-pill > button:not(:disabled):hover { background: var(--card); color: var(--foreground); }
+.member-picker { display: grid; gap: var(--space-3); min-width: 0; margin: 0; padding: var(--space-3); border: 0; border-radius: var(--radius-md); background: var(--muted); }
+.member-picker > legend { padding: 0; font-weight: 600; }
+.member-picker-list { min-height: 96px; max-height: min(264px, 45vh); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); }
+.member-picker-list > p, .member-picker-list > div { padding: var(--space-3); margin: 0; }
+.member-picker-list ul { list-style: none; margin: 0; padding: 0; }
+.member-picker-list li { display: flex; align-items: center; gap: var(--space-3); padding-inline-end: var(--space-3); }
+.member-picker-list li:hover { background: var(--muted); }
+.member-picker .member-option { display: flex; font-size: 1rem; font-weight: 400; flex: 1; min-width: 0; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-1) var(--space-3); cursor: pointer; overflow-wrap: anywhere; }
+.member-picker .member-option > input { width: 18px; height: 18px; flex: none; accent-color: var(--primary); }
+.member-picker .member-option > .avatar { width: 28px; height: 28px; font-size: .75rem; }

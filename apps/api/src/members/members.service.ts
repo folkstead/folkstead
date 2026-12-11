@@ -5,6 +5,7 @@ import { activeCommunityMember, MembershipGuard, missingCommunity } from "../com
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { membership, user } from "../db/schema.js";
+import { revokeReceivedGrants } from "../profile-dates/profile-date-grants.js";
 
 @Injectable()
 export class MembersService {
@@ -96,6 +97,7 @@ export class MembersService {
         eq(membership.status, target.status),
         eq(membership.accessVersion, target.accessVersion),
       )).run();
+      if (input.status === "suspended") revokeReceivedGrants(tx, communityId, membershipId);
       return {
         membershipId: target.membershipId,
         displayName: target.displayName,

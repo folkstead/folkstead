@@ -33,6 +33,8 @@ The signed-out page offers **Seed examples**, **Reset and reseed**, and
 are needed. Alex owns The Sunday Table and belongs to Trail Companions under a
 different display name, A. Rivers. Blair owns Trail Companions; Casey belongs
 only to The Sunday Table. Use another browser profile to compare members.
+A fresh seed or reset also adds nine directory-only members to The Sunday Table (with
+no login) so the Selected Members picker has people to search, two named Jo, and one long name.
 
 Both example communities include configured Profile Dates. As Alex or Blair,
 open the community you own and choose **Admin → Profile Fields** to explore the

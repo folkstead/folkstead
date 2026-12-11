@@ -7,6 +7,7 @@ import * as schema from "../db/schema.js";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { communitiesSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
+import { memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
 import { profileDateSettingsSchema } from "../../../../libs/contracts/src/profile-dates.js";
 import { community, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
@@ -32,7 +33,7 @@ async function dateSettings(testApp: TestApp, communityId: string, cookie: strin
 it("seeds verified examples once, preserves edits, and enters normal isolated memberships", async () => {
   expect((await app.request("/api/dev/demo")).status).toBe(200);
   expect((await app.request("/api/dev/demo/seed", { method: "POST" })).status).toBe(200);
-  expect(app.db.select().from(user).all()).toHaveLength(3);
+  expect(app.db.select().from(user).all()).toHaveLength(12);
   expect(app.db.select().from(user).all().every((row) => row.emailVerified && row.email.endsWith(".test"))).toBe(true);
   const alex = await enter("alex");
   const rows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: alex })).json());
@@ -43,6 +44,9 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   const first = rows.find((row) => row.membership.role === "owner");
   const second = rows.find((row) => row.membership.role === "member");
   if (!first || !second) throw new Error("Expected both communities");
+  const directory = memberDirectorySchema.parse(await (await app.request("/api/communities/" + first.id + "/members", { cookie: alex })).json());
+  expect(directory.members).toHaveLength(11);
+  expect(directory.members.filter(({ displayName }) => displayName === "Jo")).toHaveLength(2);
   const tableDates = await dateSettings(app, first.id, alex);
   expect(tableDates.fields.map(({ name, format }) => ({ name, format }))).toEqual([
     { name: "Birthday", format: "month-day" }, { name: "Joined the Table", format: "full-date" },
@@ -87,7 +91,7 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   expect((await app.request("/api/session", { cookie: alex })).status).toBe(401);
   expect((await app.request("/api/session", { cookie: extra })).status).toBe(401);
   expect(app.inbox.messages).toEqual([]);
-  expect(app.db.select().from(user).all()).toHaveLength(3);
+  expect(app.db.select().from(user).all()).toHaveLength(12);
   expect(app.db.select().from(community).all().some((row) => row.id === first.id)).toBe(false);
   expect((await app.request("/api/session", { cookie: await enter("alex") })).status).toBe(200);
 });
@@ -192,7 +196,7 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
     const draft = { name: "The Sunday Table", purpose: "My own community", guidelines: "My own rules", displayName: "Original owner", theme: "ink" };
     expect((await existing.request("/api/communities", { cookie, json: draft, headers: { "idempotency-key": randomUUID() } })).status).toBe(201);
     expect((await existing.request("/api/dev/demo/seed", { method: "POST" })).status).toBe(200);
-    expect(existing.db.select().from(user).all()).toHaveLength(4);
+    expect(existing.db.select().from(user).all()).toHaveLength(13);
     expect(existing.db.select().from(community).all()).toHaveLength(3);
     expect(existing.db.select().from(community).where(eq(community.slug, "the-sunday-table")).get()?.purpose).toBe("My own community");
     const entered = await existing.request("/api/dev/demo/enter/alex", { method: "POST" });
@@ -216,7 +220,7 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
       displayName: "Casey", role: "member", createdAt: new Date() }).run();
     existing.db.delete(schema.profileDateSettings).where(eq(schema.profileDateSettings.communityId, fixture.id)).run();
     expect((await existing.request("/api/dev/demo/seed", { method: "POST" })).status).toBe(200);
-    expect(existing.db.select().from(user).all()).toHaveLength(4);
+    expect(existing.db.select().from(user).all()).toHaveLength(13);
     expect((await dateSettings(existing, fixture.id, demoCookie)).fields.map(({ name }) => name))
       .toEqual(["Birthday", "Joined the Table"]);
     const unrelated = existing.db.select().from(community).where(eq(community.slug, "the-sunday-table")).get();

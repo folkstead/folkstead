@@ -2,7 +2,15 @@ import { z } from "zod";
 import { displayNameSchema } from "./community.js";
 
 export const profileDateFormatSchema = z.enum(["month-day", "full-date"]);
-export const profileDateSharingSchema = z.enum(["only-me", "member-chooses"]);
+export const profileDateSharingSchema = z.enum(["only-me", "selected-members", "member-chooses", "selected-or-community"]);
+export type ProfileDateSharing = z.infer<typeof profileDateSharingSchema>;
+export function allowsSelectedMembers(sharing: ProfileDateSharing) {
+  return sharing === "selected-members" || sharing === "selected-or-community";
+}
+export function allowsCommunityMembers(sharing: ProfileDateSharing) {
+  return sharing === "member-chooses" || sharing === "selected-or-community";
+}
+export const profileDateRecipientLimit = 200;
 const stableIdSchema = z.uuid().toLowerCase();
 const nameSchema = z.string().trim().min(1).max(60);
 const revisionSchema = z.number().int().nonnegative();
@@ -47,6 +55,8 @@ export function isProfileDateValue(format: ProfileDateFormat, value: string) {
   return (format === "month-day" ? monthDaySchema : fullDateSchema).safeParse(value).success;
 }
 
+const recipientSchema = z.strictObject({ membershipId: stableIdSchema, displayName: displayNameSchema });
+
 const memberFieldSchema = profileDateFieldSchema.omit({ archived: true, sharing: true });
 const savedEntrySchema = memberFieldSchema.extend({ value: dateValueSchema, version: revisionSchema });
 
@@ -56,6 +66,7 @@ export const selfProfileDatesSchema = z.strictObject({
   displayName: displayNameSchema,
   fields: z.array(savedEntrySchema.extend({
     value: dateValueSchema.nullable(), shared: z.boolean(), sharing: profileDateSharingSchema,
+    recipients: z.array(recipientSchema),
   })),
   layout: layoutSchema,
   inactiveEntries: z.array(savedEntrySchema),
@@ -63,7 +74,10 @@ export const selfProfileDatesSchema = z.strictObject({
 
 export const sharedMemberProfileSchema = z.strictObject({
   displayName: displayNameSchema,
-  fields: z.array(memberFieldSchema.omit({ helpText: true }).extend({ value: dateValueSchema })),
+  isViewer: z.boolean(),
+  fields: z.array(memberFieldSchema.omit({ helpText: true }).extend({
+    value: dateValueSchema, audience: z.enum(["selected-members", "community-members"]),
+  })),
   layout: layoutSchema,
 });
 
@@ -75,6 +89,9 @@ export const deleteProfileDateEntrySchema = z.strictObject({
 export const putProfileDateEntrySchema = deleteProfileDateEntrySchema.extend({
   value: dateValueSchema,
   shared: z.boolean().default(false),
+  recipientIds: z.array(stableIdSchema).max(profileDateRecipientLimit).default([]),
+}).refine((input) => !(input.shared && input.recipientIds.length > 0), {
+  path: ["recipientIds"], message: "Choose Community Members or selected members, not both.",
 });
 
 export type ProfileDateFormat = z.infer<typeof profileDateFormatSchema>;

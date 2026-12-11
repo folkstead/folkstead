@@ -1,16 +1,18 @@
 import { Slot } from "@radix-ui/react-slot";
-import { useId } from "react";
+import { forwardRef, useId } from "react";
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
 
-interface ButtonProps extends ComponentProps<"button"> {
+interface ButtonProps extends ComponentPropsWithoutRef<"button"> {
   asChild?: boolean;
   variant?: "primary" | "secondary" | "quiet" | "danger";
 }
 
-export function Button({ asChild, variant = "primary", className = "", ...props }: ButtonProps) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { asChild, variant = "primary", className = "", ...props }, ref,
+) {
   const Component = asChild ? Slot : "button";
-  return <Component className={`button button--${variant} ${className}`} {...props} />;
-}
+  return <Component ref={ref} className={`button button--${variant} ${className}`} {...props} />;
+});
 
 export function Input({ className = "", ...props }: ComponentProps<"input">) {
   return <input className={`input ${className}`} {...props} />;
@@ -119,6 +121,11 @@ interface ChipProps extends ComponentProps<"span"> {
 /** A short status or count. Neutral unless the status needs a tone; always pair color with text. */
 export function Chip({ tone, className = "", ...props }: ChipProps) {
   return <span className={`chip ${className}`.trim()} data-tone={tone} {...props} />;
+}
+
+/** Decorative initial for a member. The name is always shown beside it. */
+export function Avatar({ name, size }: { name: string; size?: "lg" }) {
+  return <span className={size === "lg" ? "avatar avatar--lg" : "avatar"} aria-hidden="true">{Array.from(name.trim())[0] ?? "?"}</span>;
 }
 
 interface NoticeProps extends ComponentProps<"div"> {

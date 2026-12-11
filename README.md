@@ -37,7 +37,7 @@ Every community is **independent**. Members sign in with one platform account, b
 | ✉️ **Discussions** | Titled topics with replies for questions, proposals, and decisions that need more than a chat message. |
 | 🏡 **Community Home** | Each community opens on its next Meetup, changes to the Meetups you replied to, the proposals waiting on your reply, unread Announcements and Chat, and its purpose and guidelines. |
 | 🧭 **Communities Dashboard** | See upcoming Meetups, replies you owe, and unread messages across all your communities at a glance. |
-| 🪪 **Independent profiles** | A separate name and profile in each community. Optional Profile Dates, such as birthdays and anniversaries, are private by default and shared only with consent. |
+| 🪪 **Independent profiles** | A separate name and profile in each community. Optional Profile Dates, such as birthdays and anniversaries, are private by default and shared only with consent, with everyone in the community or only the members you choose. |
 | 🛠️ **Community Admin** | Owners manage details, appearance, privacy and access, invitations, members, and profile fields. |
 | 🔒 **Isolation by design** | Data, uploads, and background work are scoped to a community. Signing in alone grants no community access. |
 | 📱 **Responsive** | A phone layout with bottom navigation, built on shared accessible controls and theme tokens. |

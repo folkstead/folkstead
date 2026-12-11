@@ -18,7 +18,9 @@ export const dateFormatLabels: Record<ProfileDateFormat, string> = {
 
 export const dateSharingLabels: Record<DateField["sharing"], string> = {
   "only-me": "Only Me",
-  "member-chooses": "Member chooses",
+  "selected-members": "Only Me or Selected Members",
+  "member-chooses": "Only Me or Community Members",
+  "selected-or-community": "Only Me, Selected Members, or Community Members",
 };
 
 export function MoveControls({ name, index, count, disabled, onMove }: {
@@ -60,7 +62,7 @@ export function SettingsPreview({ layout, definitions }: { layout: DateLayout; d
         return <div key={id}>
           <dt>{field.name.trim() || "Untitled date"}</dt>
           <dd className="hint">
-            {dateFormatLabels[field.format]} · {field.sharing === "only-me" ? "Only Me" : "Only Me or Community Members"}
+            {dateFormatLabels[field.format]} · {dateSharingLabels[field.sharing]}
             {field.helpText.trim() && <p>{field.helpText}</p>}
           </dd>
         </div>;

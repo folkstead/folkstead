@@ -65,7 +65,7 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     if (!preview) throw new Error("Missing Sample Member View");
     const save = button(container, "Save changes");
     expect(previewOrder()).toEqual(["Birthday", "First meeting", "Anniversary", "Sober date"]);
-    expect(button(container, "Edit Birthday").textContent).toContain("Month and day · Member chooses");
+    expect(button(container, "Edit Birthday").textContent).toContain("Month and day · Only Me or Community Members");
     expect(button(container, "Edit Sober date").textContent).toContain("Full date · Only Me");
     expect(Array.from(preview.querySelectorAll("dd"), (item) => item.textContent)).toEqual([
       "Month and day · Only Me or Community Members",
@@ -126,6 +126,48 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     expect(previewOrder()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
     await act(() => { button(container, "Discard draft and reload").click(); return Promise.resolve(); });
     expect(previewOrder()).toEqual(["Birthday", "First meeting", "Anniversary", "Sober date"]);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("offers four sharing policies and warns only when saving removes an audience the saved policy allowed", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const both = { ...initial, fields: initial.fields.map((field) => field.id === birthday
+    ? { ...field, sharing: "selected-or-community" as const } : field) };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<ProfileDateSettingsPage community={community} initial={both} />));
+    expect(Array.from(container.querySelectorAll('[aria-label="Sample Member View"] dd'), (node) => node.textContent)[0])
+      .toBe("Month and day · Only Me, Selected Members, or Community Members");
+    act(() => Array.from(container.querySelectorAll("button")).find((candidate) => candidate.getAttribute("aria-label") === "Edit Birthday")?.click());
+    const select = Array.from(container.querySelectorAll("select")).find((candidate) => candidate.labels?.[0]?.textContent === "Sharing options");
+    if (!select) throw new Error("Missing Sharing options");
+    expect(Array.from(select.options, (option) => option.textContent)).toEqual([
+      "Only Me", "Only Me or Selected Members", "Only Me or Community Members", "Only Me, Selected Members, or Community Members",
+    ]);
+    const hint = () => select.closest("div")?.textContent ?? "";
+    expect(hint()).toContain("Members can choose Only Me, pick specific members, or share with Community Members.");
+    expect(hint()).not.toContain("Saving this clears");
+    for (const [value, sentence] of [
+      ["member-chooses", "Saving this clears members’ Selected Members choices for this field."],
+      ["selected-members", "Saving this clears members’ Community Members choices for this field."],
+    ]) {
+      act(() => {
+        select.value = value ?? "";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(hint()).toContain(sentence);
+    }
+    act(() => {
+      select.value = "only-me";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(hint()).toContain("Saving Only Me clears existing sharing choices for this field.");
   } finally {
     act(() => root.unmount());
     container.remove();

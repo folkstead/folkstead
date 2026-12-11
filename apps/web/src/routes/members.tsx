@@ -1,21 +1,27 @@
 import { Link } from "@tanstack/react-router";
 import type { Community } from "../../../../libs/contracts/src/community";
 import type { MemberDirectory } from "../../../../libs/contracts/src/members";
-import { PageHeader } from "../../../../libs/ui/src/controls";
-import { CommunityMark } from "./communities";
+import { Avatar, PageHeader } from "../../../../libs/ui/src/controls";
 
 export function MembersPage({ community, directory }: { community: Community; directory: MemberDirectory }) {
+  const count = directory.members.length;
   return <>
-    <PageHeader title="Members">{directory.members.length} {directory.members.length === 1 ? "member" : "members"} in {community.name}. Shared profile details are visible only when a member chooses to share them.</PageHeader>
+    <PageHeader eyebrow={community.name} title="Members">
+      {count} {count === 1 ? "member" : "members"}. Shared profile details are visible only when a member chooses to share them.
+    </PageHeader>
     <section className="panel">
-      <ul className="community-list" aria-label="Members">
-        {directory.members.map((member) => <li className="row community-card" key={member.membershipId}>
-          <CommunityMark name={member.displayName} />
+      <ul className="member-list" aria-label="Members">
+        {directory.members.map((member) => <li key={member.membershipId}>
           <Link to="/c/$slug/members/$membershipId" params={{ slug: community.slug, membershipId: member.membershipId }}>
-            {member.displayName}{member.membershipId === directory.viewerMembershipId ? " (You)" : ""}
+            <Avatar name={member.displayName} />
+            <span className="member-name">{member.displayName}{member.membershipId === directory.viewerMembershipId
+              ? <span className="member-you"> (You)</span> : null}</span>
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
           </Link>
         </li>)}
       </ul>
+      {count === 1 && <p className="hint">You’re the only member so far.{community.membership.role === "owner" && <> <Link
+        to="/c/$slug/admin/members-and-invitations" params={{ slug: community.slug }}>Members &amp; Invitations</Link></>}</p>}
     </section>
   </>;
 }

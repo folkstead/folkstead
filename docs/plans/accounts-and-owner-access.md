@@ -70,7 +70,10 @@ deletion requests, backup retention and deletion after restore, and profile remo
 or attribution when someone only leaves a community. Also specify community closure,
 credential recovery, session revocation mechanics, and platform support powers.
 Resolve these details before implementing the affected flows; no retention duration
-or unrestricted support access is approved by the defaults above.
+or unrestricted support access is approved by the defaults above. Flows that end or
+pause access, including leaving a community and platform suspension, must withdraw
+Profile Dates shared with that membership through
+[Selected Members](community-admin.md#slice-8--share-with-selected-members).
 
 ## Superseded decision
 
