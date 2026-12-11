@@ -31,7 +31,9 @@ test("mobile community navigation stays reachable and reserves content space", a
   const skip = page.getByRole("link", { name: "Skip to content", exact: true });
   await expect(skip).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("main")).toBeFocused();
+  await expect(page.locator("main h1")).toBeFocused();
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement?.closest("nav")?.getAttribute("aria-label") ?? null)).toBeNull();
   await expect(page).toHaveURL(/\/c\/mobile-garden\/home$/);
 
   const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });

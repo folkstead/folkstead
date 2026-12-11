@@ -191,6 +191,25 @@ it("opens the account menu with the email and platform links, and closes it with
   expect(document.activeElement).toBe(trigger);
 });
 
+it("closes the account menu when a link is chosen and moves focus to the new page title", async () => {
+  mockApi(() => Response.json([first]));
+  await visit("/communities");
+  const trigger = element('button[aria-label="Account menu"]', HTMLButtonElement);
+  await interact(() => trigger.click());
+  const dashboard = element('#account-menu a[href="/communities/dashboard"]', HTMLAnchorElement);
+  dashboard.focus();
+  await interact(() => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    dashboard.click();
+  });
+  expect(container.querySelector("#account-menu")).toBeNull();
+  expect(container.querySelector("h1")?.textContent).toBe("Communities Dashboard");
+  expect(document.activeElement).toBe(container.querySelector("h1"));
+  await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
+  await interact(() => element('#account-menu a[href="/communities/dashboard"]', HTMLAnchorElement).click());
+  expect(container.querySelector("#account-menu")).toBeNull();
+});
+
 it("closes the account menu on an outside press and when focus leaves it", async () => {
   mockApi(() => Response.json([first]));
   await visit("/communities");

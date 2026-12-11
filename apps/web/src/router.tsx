@@ -72,6 +72,7 @@ function Shell() {
     // so a chosen tab keeps focus and a closed menu can return it to its button. Only a navigation the member
     // started counts: the first load, and a redirect during it, must leave the skip link as the first stop.
     let interacted = false;
+    let announceTimer = 0;
     const markInteracted = () => {
       interacted = true;
     };
@@ -81,12 +82,20 @@ function Shell() {
       if (!pathChanged || !interacted) return;
       const title = mainRef.current?.querySelector("h1");
       if (!title) return;
-      setAnnouncement(title.textContent ?? "");
-      if (document.activeElement === document.body) title.focus({ preventScroll: true });
+      if (document.activeElement === document.body) {
+        // Focus on the title is announced by the screen reader itself.
+        title.focus({ preventScroll: true });
+        return;
+      }
+      // Clear first so a repeated title is announced again.
+      const text = title.textContent ?? "";
+      setAnnouncement("");
+      announceTimer = window.setTimeout(() => setAnnouncement(text), 50);
     });
     return () => {
       document.removeEventListener("pointerdown", markInteracted, true);
       document.removeEventListener("keydown", markInteracted, true);
+      window.clearTimeout(announceTimer);
       unsubscribe();
     };
   }, [router]);
@@ -100,7 +109,8 @@ function Shell() {
       <div className="shell">
         <a className="skip-link" href="#main" onClick={(event) => {
           event.preventDefault();
-          mainRef.current?.focus();
+          // The page title, not <main>, so the next Tab reaches the page content and skips the community tabs.
+          (mainRef.current?.querySelector("h1") ?? mainRef.current)?.focus();
         }}>Skip to content</a>
         <header className="topbar">
           <Link to="/" className="brand">
@@ -113,7 +123,7 @@ function Shell() {
           <div className="topbar-actions">
             <DisplayModeControl />
             {email !== undefined ? <nav className="account-nav" aria-label="Account">
-              <Link to="/communities" className="account-nav-link">Your Communities</Link>
+              <Link to="/communities" className="account-nav-link" activeOptions={{ exact: true }}>Your Communities</Link>
               <DebugMenu />
               <AccountMenu email={email} />
             </nav> : <DebugMenu />}

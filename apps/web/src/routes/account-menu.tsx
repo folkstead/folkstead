@@ -7,6 +7,7 @@ export function AccountMenu({ email }: { email: string }) {
   const href = useRouterState({ select: (state) => state.location.href });
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
   const { pending, error, signOut } = useSignOut();
+  const close = () => setOpen(false);
   return (
     <div className="account-menu" ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
       <button
@@ -25,8 +26,8 @@ export function AccountMenu({ email }: { email: string }) {
       </button>
       {open && <div className="menu-popover" id="account-menu">
         <p className="account-identity"><span className="meta">Signed in as</span><span>{email}</span></p>
-        <Link to="/communities" className="account-menu-communities" activeOptions={{ exact: true }}>Your Communities</Link>
-        <Link to="/communities/dashboard">Communities Dashboard</Link>
+        <Link to="/communities" className="account-menu-communities" activeOptions={{ exact: true }} onClick={close}>Your Communities</Link>
+        <Link to="/communities/dashboard" onClick={close}>Communities Dashboard</Link>
         <hr />
         <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
         {error && <p className="error" role="alert">{error}</p>}

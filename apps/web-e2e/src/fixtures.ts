@@ -132,7 +132,9 @@ export async function signOut(page: Page) {
 /** Uses the header link where it is shown and the account menu on phones. */
 export async function goToYourCommunities(page: Page) {
   const inline = page.getByRole("banner").getByRole("link", { name: "Your Communities", exact: true });
-  if (await inline.isVisible()) await inline.click();
+  await page.getByRole("banner").getByRole("button", { name: "Account menu", exact: true }).waitFor();
+  const phone = await page.evaluate(() => window.matchMedia("(max-width: 620px)").matches);
+  if (!phone) await inline.click();
   else await (await openAccountMenu(page)).getByRole("link", { name: "Your Communities", exact: true }).click();
 }
 
