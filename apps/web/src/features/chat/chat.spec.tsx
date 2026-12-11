@@ -3,8 +3,9 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChatMessage, ChatPage } from "../../../../../libs/contracts/src/chat";
 import type { Community } from "../../../../../libs/contracts/src/community";
+import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
 import { ChatPageView, mergeMessages } from "./chat";
-import { clearChatDrafts } from "./draft-store";
+import { clearChatDrafts, stageChatMeetup } from "./draft-store";
 
 const community: Community = {
   id: "635e6d96-edfa-417a-976d-5e7df718e19f",
@@ -30,6 +31,15 @@ const firstMessage: ChatMessage = {
     edited: false,
     removed: false,
     quote: null,
+    meetup: null,
+    reactions: [],
+    reactionRevision: 0,
+};
+
+const meetup: SharedMeetup = {
+  id: "11ebc2cf-0cff-417b-94c8-394d56cae67e", title: "Garden Meetup", mode: "in-person",
+  status: "proposed", startAt: "2040-01-15T20:00:00.000Z", durationMinutes: 60,
+  planningZone: "America/New_York", version: 1,
 };
 
 const initial: ChatPage = {
@@ -80,6 +90,15 @@ function interact(action: () => void) {
   return act(() => { action(); return Promise.resolve(); });
 }
 
+function captureWakeups() {
+  const stream = new EventTarget();
+  vi.stubGlobal("EventSource", class {
+    close() {}
+    addEventListener(...args: Parameters<EventTarget["addEventListener"]>) { stream.addEventListener(...args); }
+  });
+  return () => { stream.dispatchEvent(new Event("wakeup")); };
+}
+
 it("keeps the composer stable and preserves a newer draft while an earlier send finishes", async () => {
   const outgoing = Promise.withResolvers<Response>();
   vi.stubGlobal("fetch", vi.fn(() => outgoing.promise));
@@ -95,6 +114,33 @@ it("keeps the composer stable and preserves a newer draft while an earlier send 
   await interact(() => outgoing.resolve(Response.json({ ...firstMessage, id: "a60f3249-b8c5-4c0b-a239-b1c87352fd29", body: "First message", isOwn: true })));
   expect(container.querySelector("textarea")?.value).toBe("Newer draft");
   expect(container.textContent).toContain("First message");
+});
+
+it("retries the original Meetup share while preserving a later draft and attachment", async () => {
+  const first = Promise.withResolvers<Response>();
+  const requests: Array<RequestInit | undefined> = [];
+  vi.stubGlobal("fetch", vi.fn((_input: string | URL | Request, init?: RequestInit) => {
+    requests.push(init);
+    return requests.length === 1 ? first.promise : Promise.resolve(Response.json({
+      ...firstMessage, body: null, meetup, isOwn: true,
+    }));
+  }));
+  const render = (key: string) => act(() => Promise.resolve(root.render(
+    <ChatPageView key={key} community={community} feed="community" initial={initial} contextMessageId={undefined} />,
+  )));
+  stageChatMeetup(community.id, meetup);
+  await render("first");
+  await interact(() => button("Send").click());
+  await interact(() => write("New draft"));
+  const later = { ...meetup, id: "0922a235-86a7-4b9f-8b69-bbd81dc6b17d", title: "Later Meetup" };
+  stageChatMeetup(community.id, later);
+  await render("second");
+  await interact(() => first.reject(new TypeError("Lost response")));
+  await interact(() => button("Retry").click());
+  expect(requests[0]?.body).toBe(JSON.stringify({ body: "", meetupId: meetup.id }));
+  expect(requests[1]).toEqual(requests[0]);
+  expect(container.querySelector(".chat-composer a")?.textContent).toBe(later.title);
+  expect(container.querySelector("textarea")?.value).toBe("New draft");
 });
 
 it("renders accessible actions, safe tombstones, and an isolated permalink context", async () => {
@@ -129,6 +175,33 @@ it("keeps the snapshot change cursor while loading older history", async () => {
   expect(fetcher.mock.calls[0]?.[0]).toContain("beforeSequence=4");
 });
 
+it("applies missed removals to retained history when a newer loader snapshot omits it", async () => {
+  const wakeup = captureWakeups();
+  const earlier = { ...firstMessage, sequence: 2, id: "81fe190d-e535-4559-b24c-caa0d6a9cad3", body: null, meetup };
+  const removed = { ...earlier, version: 2, meetup: null, removed: true };
+  vi.stubGlobal("fetch", vi.fn((input: string) => {
+    if (input.includes("beforeSequence=4")) {
+      return Promise.resolve(Response.json({ ...initial, items: [earlier], hasOlder: false }));
+    }
+    const after = Number(new URL(input, "http://localhost").searchParams.get("after"));
+    const changes = after < 8 ? [{ cursor: 8, kind: "removed", message: removed }] : [];
+    return Promise.resolve(Response.json({
+      changes, nextCursor: 8, capturedCursor: 8, hasMore: false, feedHead: 4, resetRequired: false,
+    }));
+  }));
+  const render = (page: ChatPage) => act(() => Promise.resolve(root.render(
+    <ChatPageView community={community} feed="community" initial={page} contextMessageId={undefined} />,
+  )));
+  await render(initial);
+  await interact(() => button("Load earlier messages").click());
+  expect(container.textContent).toContain(meetup.title);
+  await render({ ...initial, changeCursor: 8 });
+  await interact(wakeup);
+  expect(container.textContent).not.toContain(meetup.title);
+  expect(container.textContent).toContain("Message removed");
+  expect(container.textContent).toContain(firstMessage.body);
+});
+
 it("does not revive an older quote when equal message versions arrive out of order", () => {
   const reply: ChatMessage = {
     ...firstMessage,
@@ -138,6 +211,65 @@ it("does not revive an older quote when equal message versions arrive out of ord
   };
   const stale = { ...reply, quote: { messageId: firstMessage.id, version: 1, body: "Old quoted text", edited: false, unavailable: false } };
   expect(mergeMessages([reply], [stale])[0]?.quote).toEqual(reply.quote);
+});
+
+it("keeps Meetup and reaction versions independent of the text version and honors a tombstone", () => {
+  const chosen: ChatMessage = { ...firstMessage, version: 2, body: "Latest text", meetup,
+    reactionRevision: 2, reactions: [{ emoji: "love", count: 1, isOwn: true }] };
+  const laterCard: ChatMessage = { ...firstMessage, meetup: { ...meetup, status: "cancelled", version: 2 } };
+  const merged = mergeMessages([chosen], [laterCard]);
+  expect(merged[0]).toMatchObject({ body: chosen.body, reactions: chosen.reactions, meetup: laterCard.meetup });
+  const removed = { ...chosen, version: 3, body: null, meetup: null, reactions: [], removed: true };
+  expect(mergeMessages([removed], [laterCard, chosen])[0]).toMatchObject({ removed: true, body: null, meetup: null, reactions: [] });
+});
+
+it("lets an announcement reader retry the same reaction request", async () => {
+  const guest: Community = { ...community, membership: { displayName: "Guest", role: "member" } };
+  const announcement: ChatMessage = { ...firstMessage, feed: "announcements" };
+  const requests: Array<RequestInit | undefined> = [];
+  vi.stubGlobal("fetch", vi.fn((_input: string | URL | Request, init?: RequestInit) => {
+    requests.push(init);
+    return requests.length === 1 ? Promise.reject(new TypeError("Lost response")) : Promise.resolve(Response.json({
+      ...announcement, reactionRevision: 1, reactions: [{ emoji: "like", count: 1, isOwn: true }],
+    }));
+  }));
+  await act(() => Promise.resolve(root.render(<ChatPageView community={guest} feed="announcements"
+    initial={{ ...initial, items: [announcement] }} contextMessageId={undefined} />)));
+  await interact(() => button("Add reaction").click());
+  const like = () => container.querySelector<HTMLButtonElement>('button[aria-label="Like"]');
+  expect(like()?.getAttribute("aria-pressed")).toBe("false");
+  await interact(() => like()?.click());
+  await interact(() => button("Retry reaction").click());
+  expect(requests[1]?.body).toEqual(requests[0]?.body);
+  expect(container.querySelector('button[aria-label="Like, 1 reaction"]')?.getAttribute("aria-pressed")).toBe("true");
+});
+
+it.each([false, true])("preserves focus when a live reaction removal precedes the write response (focus moved: %s)", async (focusMoved) => {
+  const wakeup = captureWakeups();
+  const reacted: ChatMessage = { ...firstMessage, reactionRevision: 1, reactions: [{ emoji: "love", count: 1, isOwn: true }] };
+  const removed = { ...reacted, reactionRevision: 2, reactions: [] };
+  const write = Promise.withResolvers<Response>();
+  vi.stubGlobal("fetch", vi.fn((input: string) => {
+    if (input.endsWith("/reactions")) return write.promise;
+    return Promise.resolve(Response.json({
+      changes: [{ cursor: 8, kind: "reaction-updated", message: removed }],
+      nextCursor: 8, capturedCursor: 8, hasMore: false, feedHead: 4, resetRequired: false,
+    }));
+  }));
+  await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community"
+    initial={{ ...initial, items: [reacted] }} contextMessageId={undefined} />)));
+  const chip = container.querySelector<HTMLButtonElement>('button[aria-label="Love, 1 reaction"]');
+  const summary = container.querySelector("summary");
+  const composer = container.querySelector("textarea");
+  if (!chip || !summary || !composer) throw new Error("Missing reaction chip, actions, or composer");
+  await interact(() => { chip.focus(); chip.click(); });
+  expect(document.activeElement).toBe(chip);
+  await interact(wakeup);
+  expect([chip, summary]).toContain(document.activeElement);
+  if (focusMoved) await interact(() => composer.focus());
+  await interact(() => write.resolve(Response.json(removed)));
+  expect(container.querySelector('button[aria-label="Love, 1 reaction"]')).toBeNull();
+  expect(document.activeElement).toBe(focusMoved ? composer : summary);
 });
 
 it("keeps an off-window source removal when an older reply page arrives later", () => {

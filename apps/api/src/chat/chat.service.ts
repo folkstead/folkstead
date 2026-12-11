@@ -1,25 +1,22 @@
 import { createHash, randomUUID } from "node:crypto";
-import { EventEmitter } from "node:events";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, count, desc, eq, gt, isNull, lt, lte, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import type {
-  ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, CreateChatMessage, EditChatMessage, RemoveChatMessage,
+  ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, CreateChatMessage, EditChatMessage, RemoveChatMessage, SetChatReaction,
 } from "../../../../libs/contracts/src/chat.js";
 import { activeCommunityMember } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { chatQuoteExcerptLength } from "../../../../libs/contracts/src/chat.js";
+import { chatMeetupQuote, chatQuoteExcerptLength } from "../../../../libs/contracts/src/chat.js";
 import {
-  chatChange, chatFeedHead, chatMessage, chatModerationAction, chatMutation, chatReadPosition, membership, user,
+  chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatModerationAction, chatMutation, chatReaction, chatReadPosition, membership, user,
 } from "../db/schema.js";
+import { MeetupsService } from "../meetups/meetups.service.js";
+import { ChatFeedWakeups, recordChatChange } from "./feed-changes.js";
 
 type ReadDatabase = Pick<AppDatabase, "select">;
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 type Member = typeof membership.$inferSelect;
-
-function key(communityId: string, feed: ChatFeed) {
-  return `${communityId}:${feed}`;
-}
 
 function fingerprint(value: object) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -41,14 +38,14 @@ function requireMember(db: ReadDatabase, accountId: string, communityId: string)
 
 @Injectable()
 export class ChatService {
-  private readonly wakeups = new EventEmitter().setMaxListeners(0);
-
-  constructor(@Inject(DATABASE) private readonly db: AppDatabase) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(MeetupsService) private readonly meetups: MeetupsService,
+    @Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups,
+  ) {}
 
   subscribe(communityId: string, feed: ChatFeed, listener: () => void) {
-    const event = key(communityId, feed);
-    this.wakeups.on(event, listener);
-    return () => this.wakeups.off(event, listener);
+    return this.wakeups.subscribe(communityId, feed, listener);
   }
 
   access(accountId: string, communityId: string) {
@@ -107,7 +104,7 @@ export class ChatService {
       const first = rows.at(0)?.sequence;
       const last = rows.at(-1)?.sequence;
       return {
-        items: rows.map((row) => this.project(tx, member.id, row)),
+        items: rows.map((row) => this.project(tx, member, row)),
         hasOlder: first !== undefined && tx.select({ id: chatMessage.id }).from(chatMessage).where(and(
           eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lt(chatMessage.sequence, first),
         )).get() !== undefined,
@@ -135,7 +132,11 @@ export class ChatService {
       )).get();
       if (original) {
         if (original.createFingerprint !== requestFingerprint) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
-        return { member, row: original, changed: false };
+        return { message: this.project(tx, member, original), changed: false };
+      }
+      if (input.meetupId) {
+        if (feed !== "community") throw new BadRequestException({ code: "CHAT_MEETUP_NOT_ALLOWED" });
+        this.meetups.shared(tx, accountId, communityId, input.meetupId);
       }
       if (input.quoteMessageId) {
         const quote = tx.select().from(chatMessage).where(and(
@@ -149,21 +150,21 @@ export class ChatService {
       )).get();
       if (!current) throw new Error("Missing chat feed head");
       const nextSequence = current.messageHead + 1;
-      const nextChange = current.changeHead + 1;
-      tx.update(chatFeedHead).set({ messageHead: nextSequence, changeHead: nextChange }).where(and(
+      tx.update(chatFeedHead).set({ messageHead: nextSequence }).where(and(
         eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
       )).run();
       const now = new Date();
       const row = tx.insert(chatMessage).values({
         id: randomUUID(), communityId, feed, authorId: member.id, createOperationKey: operationKey,
-        createFingerprint: requestFingerprint, sequence: nextSequence, body: input.body,
+        createFingerprint: requestFingerprint, sequence: nextSequence, body: input.body || null,
         ...(input.quoteMessageId ? { quoteMessageId: input.quoteMessageId } : {}), createdAt: now, updatedAt: now,
       }).returning().get();
-      tx.insert(chatChange).values({ communityId, feed, cursor: nextChange, kind: "created", messageId: row.id, messageVersion: 1 }).run();
-      return { member, row, changed: true };
+      if (input.meetupId) tx.insert(chatMessageMeetup).values({ communityId, feed: "community", messageId: row.id, meetupId: input.meetupId }).run();
+      recordChatChange(tx, { communityId, feed, kind: "created", messageId: row.id, messageVersion: 1 });
+      return { message: this.project(tx, member, row), changed: true };
     }, { behavior: "immediate" });
-    if (result.changed) this.wakeups.emit(key(communityId, feed));
-    return this.project(this.db, result.member.id, result.row);
+    if (result.changed) this.wakeups.notify(communityId, feed);
+    return result.message;
   }
 
   edit(accountId: string, communityId: string, feed: ChatFeed, messageId: string, input: EditChatMessage): ChatMessage {
@@ -184,11 +185,29 @@ export class ChatService {
       const now = new Date();
       const updated = tx.update(chatMessage).set({ body: null, version: row.version + 1, updatedAt: now, removedAt: now })
         .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId))).returning().get();
+      if (feed === "community") tx.delete(chatMessageMeetup).where(and(
+        eq(chatMessageMeetup.communityId, communityId), eq(chatMessageMeetup.feed, feed), eq(chatMessageMeetup.messageId, messageId),
+      )).run();
+      tx.delete(chatReaction).where(and(eq(chatReaction.communityId, communityId), eq(chatReaction.feed, feed),
+        eq(chatReaction.messageId, messageId))).run();
       if (removesOther && input.reason) tx.insert(chatModerationAction).values({
         id: randomUUID(), communityId, feed, messageId, actorId: member.id, targetId: row.authorId,
         reason: input.reason, createdAt: now,
       }).run();
       return updated;
+    });
+  }
+
+  react(accountId: string, communityId: string, feed: ChatFeed, messageId: string, input: SetChatReaction): ChatMessage {
+    return this.mutate(accountId, communityId, feed, messageId, "reaction", input, (tx, member, row) => {
+      const { emoji, active } = input;
+      const result = active
+        ? tx.insert(chatReaction).values({ communityId, feed, messageId, memberId: member.id, emoji }).onConflictDoNothing().run()
+        : tx.delete(chatReaction).where(and(eq(chatReaction.communityId, communityId), eq(chatReaction.feed, feed),
+          eq(chatReaction.messageId, messageId), eq(chatReaction.memberId, member.id), eq(chatReaction.emoji, emoji))).run();
+      if (result.changes === 0) return row;
+      return tx.update(chatMessage).set({ reactionRevision: row.reactionRevision + 1 })
+        .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId))).returning().get();
     });
   }
 
@@ -218,7 +237,7 @@ export class ChatService {
             eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, change.messageId),
           )).get();
           if (!row) throw new Error("Missing changed chat message");
-          return { cursor: change.cursor, kind: change.kind, message: this.project(tx, member.id, row) };
+          return { cursor: change.cursor, kind: change.kind, message: this.project(tx, member, row) };
         }),
         nextCursor: page.at(-1)?.cursor ?? query.after,
         capturedCursor,
@@ -261,8 +280,8 @@ export class ChatService {
     communityId: string,
     feed: ChatFeed,
     messageId: string,
-    kind: "edit" | "remove",
-    input: EditChatMessage | RemoveChatMessage,
+    kind: "edit" | "remove" | "reaction",
+    input: EditChatMessage | RemoveChatMessage | SetChatReaction,
     apply: (tx: Transaction, member: Member, row: typeof chatMessage.$inferSelect) => typeof chatMessage.$inferSelect,
   ) {
     const requestFingerprint = fingerprint({ kind, ...input });
@@ -280,42 +299,46 @@ export class ChatService {
           eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId),
         )).get();
         if (!replay) throw missingMessage();
-        return { member, row: replay, changed: false };
+        return { message: this.project(tx, member, replay), changed: false };
       }
       const row = tx.select().from(chatMessage).where(and(
         eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId),
       )).get();
       if (!row) throw missingMessage();
-      if (row.version !== input.expectedVersion || row.removedAt) throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
+      if (kind === "reaction" && row.removedAt) throw missingMessage();
+      if (row.removedAt || ("expectedVersion" in input && row.version !== input.expectedVersion)) {
+        throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
+      }
       const updated = apply(tx, member, row);
-      const current = tx.select().from(chatFeedHead).where(and(
-        eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
-      )).get();
-      if (!current) throw new Error("Missing chat feed head");
-      const nextChange = current.changeHead + 1;
-      tx.update(chatFeedHead).set({ changeHead: nextChange }).where(and(
-        eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
-      )).run();
-      tx.insert(chatChange).values({
-        communityId, feed, cursor: nextChange, kind: kind === "edit" ? "edited" : "removed",
+      const changed = updated !== row;
+      if (changed) recordChatChange(tx, {
+        communityId, feed, kind: kind === "edit" ? "edited" : kind === "remove" ? "removed" : "reaction-updated",
         messageId, messageVersion: updated.version,
-      }).run();
+      });
       tx.insert(chatMutation).values({
         communityId, feed, memberId: member.id, messageId, operationKey: input.operationKey, kind, fingerprint: requestFingerprint,
       }).run();
-      return { member, row: updated, changed: true };
+      return { message: this.project(tx, member, updated), changed };
     }, { behavior: "immediate" });
-    if (result.changed) this.wakeups.emit(key(communityId, feed));
-    return this.project(this.db, result.member.id, result.row);
+    if (result.changed) this.wakeups.notify(communityId, feed);
+    return result.message;
   }
 
-  private project(db: ReadDatabase, memberId: string, row: typeof chatMessage.$inferSelect): ChatMessage {
+  private project(db: ReadDatabase, member: Member, row: typeof chatMessage.$inferSelect): ChatMessage {
     const author = db.select({ id: membership.id, displayName: membership.displayName }).from(membership).where(and(
       eq(membership.communityId, row.communityId), eq(membership.id, row.authorId),
     )).get() ?? null;
-    const quoteRow = row.quoteMessageId ? db.select().from(chatMessage).where(and(
+    const quoteRow = !row.removedAt && row.quoteMessageId ? db.select().from(chatMessage).where(and(
       eq(chatMessage.communityId, row.communityId), eq(chatMessage.feed, row.feed), eq(chatMessage.id, row.quoteMessageId),
     )).get() : undefined;
+    const attachment = !row.removedAt && row.feed === "community" ? db.select({ meetupId: chatMessageMeetup.meetupId })
+      .from(chatMessageMeetup).where(and(eq(chatMessageMeetup.communityId, row.communityId), eq(chatMessageMeetup.feed, row.feed),
+        eq(chatMessageMeetup.messageId, row.id))).get() : undefined;
+    const reactions = row.removedAt ? [] : db.select({
+      emoji: chatReaction.emoji, count: count(),
+      isOwn: sql`max(case when ${chatReaction.memberId} = ${member.id} then 1 else 0 end)`.mapWith(Boolean),
+    }).from(chatReaction).where(and(eq(chatReaction.communityId, row.communityId), eq(chatReaction.feed, row.feed),
+      eq(chatReaction.messageId, row.id))).groupBy(chatReaction.emoji).all();
     return {
       id: row.id,
       feed: row.feed,
@@ -325,16 +348,19 @@ export class ChatService {
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
       author,
-      isOwn: row.authorId === memberId,
+      isOwn: row.authorId === member.id,
       edited: row.version > 1 && !row.removedAt,
       removed: row.removedAt !== null,
       quote: row.removedAt ? null : row.quoteMessageId ? {
         messageId: row.quoteMessageId,
         version: quoteRow?.version ?? 1,
-        body: quoteRow?.body?.slice(0, chatQuoteExcerptLength) ?? null,
+        body: !quoteRow || quoteRow.removedAt ? null : quoteRow.body?.slice(0, chatQuoteExcerptLength) ?? chatMeetupQuote,
         edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt,
         unavailable: !quoteRow || quoteRow.removedAt !== null,
       } : null,
+      meetup: attachment ? this.meetups.shared(db, member.accountId, row.communityId, attachment.meetupId) : null,
+      reactionRevision: row.reactionRevision,
+      reactions,
     };
   }
 

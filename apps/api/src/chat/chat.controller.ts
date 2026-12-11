@@ -4,7 +4,7 @@ import type { Request, Response } from "express";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
 import {
   chatChangesQuerySchema, chatFeedSchema, chatMessagesQuerySchema, chatReadPositionSchema,
-  createChatMessageSchema, editChatMessageSchema, removeChatMessageSchema,
+  createChatMessageSchema, editChatMessageSchema, removeChatMessageSchema, setChatReactionSchema,
 } from "../../../../libs/contracts/src/chat.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
 import { AUTH } from "../auth/auth.js";
@@ -54,6 +54,11 @@ export class ChatController implements OnModuleDestroy {
   @Delete("messages/:messageId")
   remove(@Req() request: Request, @Param("id") id: string, @Param("feed") value: string, @Param("messageId") messageId: string, @Body() body: unknown) {
     return this.chat.remove(platformAccount(request).id, id, feed(value), messageId, validation(removeChatMessageSchema, body));
+  }
+
+  @Put("messages/:messageId/reactions")
+  reaction(@Req() request: Request, @Param("id") id: string, @Param("feed") value: string, @Param("messageId") messageId: string, @Body() body: unknown) {
+    return this.chat.react(platformAccount(request).id, id, feed(value), messageId, validation(setChatReactionSchema, body));
   }
 
   @Get("changes")

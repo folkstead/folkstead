@@ -95,6 +95,9 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   canJoin: z.boolean(),
 });
 
+export const sharedMeetupSchema = meetupSummarySchema.omit({ organizerDisplayName: true }).extend({ version: versionSchema });
+export type SharedMeetup = z.infer<typeof sharedMeetupSchema>;
+
 export const meetupListSummarySchema = meetupSummarySchema.extend({ ownAnswer: meetupAnswerSchema.nullable() });
 export const meetupPageSchema = z.object({
   items: z.array(meetupListSummarySchema), nextCursor: z.uuid().nullable(),

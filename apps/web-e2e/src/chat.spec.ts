@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { chatPageSchema } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
+import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { createCommunity, invite, join, signUp } from "./fixtures.js";
 
 function message(page: Page, body: string) {
@@ -57,6 +59,78 @@ async function openActions(page: Page, body: string) {
   }
   return row;
 }
+
+test("members share a Meetup and see live status and reaction changes", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const context = await browser.newContext({ timezoneId: "Asia/Tokyo" });
+  try {
+    const member = await context.newPage();
+    const email = "chat-meetup-reader@example.test";
+    const communityName = "Chat Meetup Garden";
+    const title = "Neighborhood garden planning and seed exchange";
+    await signUp(page, "chat-meetup-owner@example.test");
+    await createCommunity(page, communityName, "Garden owner");
+    const invitation = await invite(page, email);
+    await signUp(member, email, new URL(invitation).pathname);
+    await join(member, communityName, "Garden member");
+    await openChat(member);
+    const communities = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json());
+    const community = communities.find(({ name }) => name === communityName);
+    if (!community) throw new Error("Expected the Meetup sharing community");
+    const base = `/api/communities/${community.id}/meetups`;
+    const headers = () => ({ origin: new URL(page.url()).origin, "idempotency-key": randomUUID() });
+    const created = await page.request.post(base, { headers: headers(), data: {
+      title, localStart: "2040-01-15T15:00", planningZone: "America/New_York", utcOffsetMinutes: -300,
+      durationMinutes: 60, mode: "in-person", location: "Garden gate",
+    } });
+    expect(created.status()).toBe(201);
+    const { id } = meetupWriteResultSchema.parse(await created.json());
+    const meetupUrl = `/c/${community.slug}/meetups/${id}`;
+    await page.goto(meetupUrl);
+    const share = page.getByRole("button", { name: "Share in Community Chat", exact: true });
+    await share.click();
+    await expect(page.getByLabel("Message (optional)", { exact: true })).toBeFocused();
+    await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
+    const send = page.getByRole("button", { name: "Send", exact: true });
+    const mobileNav = page.getByRole("navigation", { name: "Community mobile" });
+    const [sendBox, navBox] = await Promise.all([send.boundingBox(), mobileNav.boundingBox()]);
+    if (!sendBox || !navBox) throw new Error("Expected Send and the fixed mobile navigation to be present");
+    expect(sendBox.y + sendBox.height).toBeLessThanOrEqual(navBox.y);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await page.getByRole("button", { name: "Remove attachment", exact: true }).click();
+    await expect(send).toBeDisabled();
+    await expect(member.getByRole("link", { name: title, exact: true })).toHaveCount(0);
+    await page.goto(meetupUrl);
+    await share.click();
+    await send.click();
+
+    const cardLink = member.getByRole("link", { name: title, exact: true });
+    const memberRow = member.getByRole("article").filter({ has: cardLink });
+    await expect(cardLink).toHaveAttribute("href", meetupUrl);
+    await expect(memberRow.getByText("(Asia/Tokyo)", { exact: true })).toBeVisible();
+    await expect(memberRow.getByText("Proposed", { exact: true })).toBeVisible();
+    await memberRow.getByText("Actions", { exact: true }).click();
+    await memberRow.getByRole("button", { name: "Add reaction", exact: true }).click();
+    await memberRow.getByRole("button", { name: "Celebrate", exact: true }).click();
+    const ownChip = memberRow.getByRole("button", { name: "Celebrate, 1 reaction" });
+    await expect(ownChip).toHaveAttribute("aria-pressed", "true");
+    const ownerRow = page.getByRole("article").filter({ has: page.getByRole("link", { name: title, exact: true }) });
+    const anotherChip = ownerRow.getByRole("button", { name: "Celebrate, 1 reaction" });
+    await expect(anotherChip).toHaveAttribute("aria-pressed", "false");
+    await ownChip.press("Enter");
+    await expect(memberRow.locator("summary")).toBeFocused();
+    await expect(anotherChip).toHaveCount(0);
+
+    expect((await page.request.post(base + "/" + id + "/confirm", { headers: headers(), data: { expectedVersion: 1 } })).status()).toBe(200);
+    await expect(memberRow.getByText("Confirmed", { exact: true })).toBeVisible();
+    expect((await page.request.post(base + "/" + id + "/cancel", { headers: headers(), data: { expectedVersion: 2 } })).status()).toBe(200);
+    await expect(memberRow.getByText("Cancelled", { exact: true })).toBeVisible();
+    await cardLink.click();
+    await expect(member.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
 
 test("members share live chat while announcements, history, moderation and links stay scoped", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
