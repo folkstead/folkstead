@@ -3,8 +3,8 @@
 **Status**
 
 Slice 1 was tested and merged in PR #12 at `863e6c9`. Slice 2 merged in PR #21
-at `a4862fe`. Slice 7 is implemented, pending review, and supersedes Slice 3.
-Slices 4–6 and 8–9 are proposed.
+at `a4862fe`. Slice 7 merged in PR #26 and supersedes Slice 3. Slice 5 is
+implemented, pending review. Slices 4, 6, and 8–9 are proposed.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -118,7 +118,8 @@ active owner. Ownership changes apply only to that community.
 
 ## Slice 5 · Personal Dark Mode
 
-**Status** Proposed and independent of Slices 2–4.
+**Status** Implemented, pending review. The proposed dark palette is part of
+that review.
 
 **Prerequisites** The shared application theme tokens and an approved dark
 baseline for shared controls.
@@ -135,6 +136,20 @@ Verify readable text, links, status indicators, and visible keyboard focus in
 both modes. Check forms, dialogs, notices, native controls, and logos. Exercise
 reloads, sign-out, system setting changes, and switching communities. Changing
 the display mode leaves saved community palettes intact.
+
+**Reference and implementation** Virtue Crew is dark-only: its
+[base styles](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/styles.css#L5-L11)
+set `color-scheme: dark` with no viewer setting, so there is no mode switch to
+carry forward. Folkstead keeps its light palettes and adds a viewer choice. A
+**Display mode** select in the header offers System, Light, and Dark on
+signed-in and signed-out pages. The choice is stored per browser under
+`folkstead.display-mode`. A small script in `index.html` applies it before
+first paint, and `display-mode.ts` follows device changes and changes made in
+other tabs. In dark mode, one shared palette replaces the base and community
+tokens. Saved community palettes are untouched and return in light mode. The
+`display-mode` browser journeys cover System tracking, persistence before the
+app loads, fallback when storage is blocked, sign-out, and readable contrast
+and focus for both modes.
 
 ## Slice 6 · Community Dark Themes and Preview
 
