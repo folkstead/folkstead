@@ -1,11 +1,11 @@
 import type { SharedMemberProfile } from "../../../../../libs/contracts/src/profile-dates";
-import { Intro } from "../../routes/communities";
+import { PageHeader } from "../../../../../libs/ui/src/controls";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 
 export function SharedProfile({ profile }: { profile: SharedMemberProfile }) {
   const dates = new Map(profile.fields.map((field) => [field.id, field]));
   return <>
-    <Intro title={profile.displayName} />
+    <PageHeader title={profile.displayName} />
     {profile.fields.length > 0 ? <div className="stack">
       <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.length > 0 && (
         <dl className="stack">

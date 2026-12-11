@@ -33,12 +33,13 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
 | [First community journey](plans/first-community-journey.md) | Implemented; tested and merged in PR #2; CI passed | Understanding the create/invite/join/conversation baseline |
 | [Discussions](plans/discussions.md) | Slice 1 merged; Slices 2–4 proposed | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
+| [Visual foundation](plans/visual-foundation.md) | Implemented | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
 | [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations and design decisions | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
 
 Current work, in order, each in its own PR with an aesthetics pass on the
 screens it touches:
 
-1. Visual foundation: expand the [UI style guide](ui-style-guide.md) and refine shared tokens and controls.
+1. [Visual foundation](plans/visual-foundation.md): expand the [UI style guide](ui-style-guide.md) and refine shared tokens and controls.
 2. [Community Dashboard](plans/community-dashboard.md) Slice 2, unread Announcements and Chat on Home.
 3. [Community Dashboard](plans/community-dashboard.md) Slice 3, updates to your Meetups on Home.
 4. [Discussions](plans/discussions.md) Slice 2, share a discussion in Community Chat.

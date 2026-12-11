@@ -15,7 +15,10 @@ function colorScheme(page: Page) {
 /** Resolves theme tokens to computed colors as seen from the given element. */
 async function tokens(target: Locator) {
   return target.evaluate((element) => {
-    const names = ["background", "foreground", "card", "muted-foreground", "primary", "primary-foreground", "secondary", "border", "destructive", "success", "ring"];
+    const names = [
+      "background", "foreground", "card", "field", "muted", "popover", "muted-foreground", "primary", "primary-foreground", "secondary",
+      "border", "border-strong", "destructive", "destructive-surface", "success", "success-surface", "ring",
+    ];
     const probe = document.createElement("span");
     element.append(probe);
     const result: Record<string, string> = {};
@@ -53,12 +56,17 @@ function expectReadable(colors: Record<string, string>, mode: "light" | "dark") 
     ["muted-foreground", "background"], ["muted-foreground", "card"],
     ["primary", "background"], ["primary", "card"], ["primary", "secondary"], ["primary-foreground", "primary"],
     ["destructive", "card"], ["destructive", "background"], ["success", "card"], ["success", "background"],
+    ["foreground", "muted"], ["foreground", "field"], ["muted-foreground", "muted"], ["primary", "muted"],
+    ["destructive", "destructive-surface"], ["success", "success-surface"],
   ];
   for (const [foreground, background] of text) {
     expect(contrast(colors[foreground], colors[background]), mode + " " + foreground + " on " + background).toBeGreaterThanOrEqual(4.5);
   }
-  for (const background of ["background", "card"]) {
+  for (const background of ["background", "card", "field"]) {
     expect(contrast(colors.ring, colors[background]), mode + " focus ring on " + background).toBeGreaterThanOrEqual(3);
+  }
+  for (const background of ["card", "field", "background"]) {
+    expect(contrast(colors["border-strong"], colors[background]), mode + " control border on " + background).toBeGreaterThanOrEqual(3);
   }
   const backgroundIsDark = luminance(rgb(colors.background)) < 0.2;
   expect(backgroundIsDark, mode + " background").toBe(mode === "dark");

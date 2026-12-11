@@ -1,0 +1,111 @@
+# Visual foundation
+
+Status: Implemented (Slice 1 of the aesthetics sequence in [the planning index](../plans.md)).
+
+Scope: design tokens, global base styles, shared controls in `libs/ui`, the app
+shell (header, account links, display mode, toast), and community navigation.
+No backend changes and no per-feature screen redesign. The rules live in the
+[UI style guide](../ui-style-guide.md); token values live in
+`libs/ui/src/tokens.css`, and shared control styles live in
+`libs/ui/src/controls.css`.
+
+## Direction: warm paper, community accent
+
+- Warm neutral canvas and near-white panels with a hairline edge and a very low
+  warm shadow.
+- The community palette (Grove, Clay, Ink) is the only color: primary action,
+  links, current navigation, the community mark, the eyebrow, and one featured
+  surface.
+- A system serif for `h1`, the brand, and mark initials (`--font-heading`;
+  point it at `var(--font-sans)` to revert). Weights are 400, 600, and 700.
+- Quiet chrome: a borderless header, text-only account controls, and navigation
+  with an accent current-page indicator.
+- Soft geometry, 10px controls and 16px panels, with 120ms and 180ms motion
+  that only runs when the member allows motion.
+
+## Decisions not taken in this slice
+
+- No account menu. Every browser journey reaches Sign out and Display mode in
+  the banner; a one-row phone header needs a deliberate test change (Slice 7).
+- No community name or mark in the community frame; pages already show it.
+  Each later slice applies the page-level eyebrow convention.
+- No toast dismiss control. The toast is non-interactive so it cannot block a
+  control (revisit in Slice 7).
+- No cascade layers. File order is the cascade contract: tokens, base and
+  shared controls, shell, features.
+
+## Checklist for later slices
+
+Each slice applies the guide to its screens, moves page actions into
+`PageHeader`, uses the eyebrow convention, replaces one-off classes with shared
+controls, and adds the shared control it is first to need.
+
+- Slice 2, Community Dashboard (unread on Home): `Badge` tones and unread
+  dot/count; Home as `PageHeader`; Next Meetup as the single featured panel;
+  divided rows instead of stacks of one-line panels; Your Communities cards.
+- Slice 3, Meetups and change notices: inline `Notice`; status chip tones;
+  list header actions and segmented switch; detail actions and `danger`
+  variant; fix the two-column form row; RSVP selected state.
+- Slice 4, Discussions and Chat: shared content preview; Chat header, message
+  rows, and composer; Discussions list first; move inline confirmations to the
+  toast.
+- Slice 5, community dark themes and Admin: split the dark block into shared
+  neutrals plus per-palette accents and update the display-mode expectation;
+  Appearance swatches; Admin index as divided rows; Members & Invitations rows.
+- Slice 6, Profile and Members: member picker; round avatars for people;
+  member profile layout and empty state; Edit Profile and Profile Fields
+  surfaces and motion tokens.
+- Slice 7, final pass: account menu decision, community identity in the frame,
+  toast dismissal, signed-out pages, `theme-color`, unified breakpoints, dead
+  CSS and the `--radius` alias, and a full sweep (320, 390, and 1280px; light
+  and dark; all palettes; keyboard; reduced motion; every state).
+
+## Reference record
+
+Virtue Crew, read-only, commit
+`129cfe19776d396367aba4bea42b42416d7152ee`.
+
+- [`client/src/styles.css` L5-L47](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L5-L47):
+  system-font base, focus ring with offset, no outline on router-focused
+  headings, accent `::selection`. Carried forward: the heading focus rule and
+  selection color. Different: Folkstead keeps a 3px ring and adds a serif page
+  title face.
+- [L56-L102](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L56-L102):
+  borderless top bar with a brand mark; underlined tabs with muted labels and an
+  accent current tab. Carried forward. Different: the header is not sticky, to
+  keep phone height for content.
+- [L211-L213](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L211-L213)
+  and [L1006-L1009](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L1006-L1009):
+  bordered card panels; quiet empty states. Carried forward. Different: light
+  palettes, a low shadow, and a dashed empty-state edge.
+- [L1024-L1027](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L1024-L1027)
+  and [L1111-L1113](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L1111-L1113):
+  44px semibold buttons; disabled by opacity with a not-allowed cursor. Carried
+  forward.
+- [L1244-L1252](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L1244-L1252),
+  [L2208-L2214](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L2208-L2214),
+  and [`client/src/ui.tsx` L162-L209](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/ui.tsx#L162-L209):
+  floating save toast above the phone tab bar, with dismissal and a timer paused
+  on hover and focus. Carried forward: floating placement and tab-bar clearance.
+  Different for now: no dismiss control, a fixed 4 second timer, non-interactive,
+  and centered.
+- [L2081-L2099](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L2081-L2099):
+  fixed bottom tab bar, muted semibold labels, accent current item. Carried
+  forward. Different: a translucent blurred surface and an icon pill for the
+  current item.
+
+## Verification
+
+Run lint, typecheck, unit tests, build, and the browser suite. Then inspect the
+seeded demo at 390px and 1280px, light and dark, including Clay:
+
+- Sign-in: serif title, white fields with visible edges, a filled "Sign in"
+  button that is not underlined.
+- Your Communities: a two-row phone header, buttons that wrap under the title,
+  cards with hairline edges.
+- A community Home at phone width: translucent blurred bottom bar, accent
+  current item with an icon pill, and the last action scrolls clear of the bar.
+- More opens above the bar; Escape closes it and returns focus to More.
+- Dark mode keeps the same structure, readable text, and a visible focus ring.
+- A confirmation appears as a toast above the bottom bar and never blocks a tap.
+- No horizontal scrolling at 320px.

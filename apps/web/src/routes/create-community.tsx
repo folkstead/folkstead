@@ -8,11 +8,11 @@ import {
   createCommunitySchema,
 } from "../../../../libs/contracts/src/community";
 import type { Community, CreateCommunity } from "../../../../libs/contracts/src/community";
-import { Button, Field } from "../../../../libs/ui/src/controls";
+import { Button, Field, PageHeader } from "../../../../libs/ui/src/controls";
 import { ApiError, api } from "../api";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "../features/community-admin/community-appearance-controls";
 import { useAction, useCreateOperation } from "../state";
-import { CommunityPreview, Intro } from "./communities";
+import { CommunityPreview } from "./communities";
 
 const detailsSchema = createCommunitySchema.pick({ name: true, purpose: true, displayName: true });
 
@@ -94,12 +94,12 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
   return (
     <>
       <div ref={heading}>
-        <Intro
-          label={created ? "Your community is ready" : "Create a community · " + stage + " of 2"}
+        <PageHeader
+          eyebrow={created ? "Your community is ready" : "Create a community · " + stage + " of 2"}
           title={created ? "Community logo" : stage === 1 ? "Create your community" : "Make it feel like your place."}
         >
           {created ? created.name : stage === 1 ? "Give your community a name and a reason to gather." : "A shared layout, with a personality that’s yours."}
-        </Intro>
+        </PageHeader>
       </div>
       <div className="layout">
         {created && file ? (

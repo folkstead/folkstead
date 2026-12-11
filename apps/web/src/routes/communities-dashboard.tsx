@@ -3,10 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ZodType } from "zod";
 import { communitiesDashboardSchema, dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard";
 import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard";
-import { Button } from "../../../../libs/ui/src/controls";
+import { Button, PageHeader } from "../../../../libs/ui/src/controls";
 import { ApiError, api, sessionSchema } from "../api";
 import { localZone } from "../features/meetups/meetup-time";
-import { Intro } from "./communities";
+
 
 type SectionLoad<T> = { status: "loading" | "error" | "retrying" } | { status: "ready"; data: T };
 const dashboardPath = "/api/me/communities/dashboard";
@@ -193,7 +193,7 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
   return (
     <>
       <div className="row spread dashboard-heading">
-        <Intro title="Communities Dashboard" />
+        <PageHeader title="Communities Dashboard" />
         <Button variant="secondary" disabled={meetups.status === "loading"} aria-busy={meetups.status === "loading"} onClick={() => void refresh()}>Refresh</Button>
       </div>
       {meetups.status === "loading" && <p className="hint" role="status">Loading dashboard…</p>}

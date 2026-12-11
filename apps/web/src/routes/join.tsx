@@ -5,16 +5,16 @@ import { z } from "zod";
 import { communitySchema } from "../../../../libs/contracts/src/community";
 import { acceptInvitationSchema, invitationPreviewSchema } from "../../../../libs/contracts/src/invitation";
 import type { InvitationPreview } from "../../../../libs/contracts/src/invitation";
-import { Button, Field } from "../../../../libs/ui/src/controls";
+import { Button, Field, PageHeader } from "../../../../libs/ui/src/controls";
 import { ApiError, api, jsonPost } from "../api";
 import { useAction } from "../state";
-import { CommunityPreview, Intro } from "./communities";
+import { CommunityPreview } from "./communities";
 import { SignOut } from "./auth";
 
 export function InvitationUnavailable({ token }: { token: string }) {
   return (
     <>
-      <Intro title="This invitation is unavailable." />
+      <PageHeader title="This invitation is unavailable." />
       <section className="panel form-stack">
         <p>This link may have expired or been sent to a different email address. Sign in with the verified email that received the invitation, or ask the sender for a new link.</p>
         <div className="row">
@@ -100,7 +100,7 @@ export function JoinPage({ token, preview, onJoined }: {
   const consentError = status.fields.guidelinesAccepted?.[0];
   return (
     <>
-      <Intro label="You’re invited" title={"A seat at " + current.name + "."}>{current.purpose}</Intro>
+      <PageHeader eyebrow="You’re invited" title={"A seat at " + current.name + "."}>{current.purpose}</PageHeader>
       <div className="layout">
         <form className="panel form-stack" onSubmit={join} aria-busy={pending}>
           <Field label="Your name here" hint="This profile is visible only within this community." error={nameError}

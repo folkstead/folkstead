@@ -5,9 +5,8 @@ import {
   profileDateFormatSchema, profileDateSettingsSchema, profileDateSharingSchema, updateProfileDateSettingsSchema,
 } from "../../../../../libs/contracts/src/profile-dates";
 import type { ProfileDateSettings } from "../../../../../libs/contracts/src/profile-dates";
-import { Button, Field } from "../../../../../libs/ui/src/controls";
+import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
-import { Intro } from "../../routes/communities";
 import { NoticeContext, useAction } from "../../state";
 import { mainList, moveBy, removeSection, removeSubsection, updateFieldOrder, updateSection, updateSubsection } from "./profile-date-layout";
 import type { DateField, DateLayout, DateSection, DateSubsection } from "./profile-date-layout";
@@ -401,9 +400,9 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     </>;
   }
 
-  if (unavailable) return <Intro title="This page is unavailable." />;
+  if (unavailable) return <PageHeader title="This page is unavailable." />;
   return <>
-    <Intro title="Profile Fields">Choose the dates members of {community.name} can add to their profiles.</Intro>
+    <PageHeader title="Profile Fields">Choose the dates members of {community.name} can add to their profiles.</PageHeader>
     <form className="stack" onSubmit={save} aria-busy={action.pending} noValidate>
       <fieldset className="form-stack min-w-0" disabled={action.pending}>
         <DateDragCanvas onDrop={dropField} onDragStart={motion.stop} announce={announce}>

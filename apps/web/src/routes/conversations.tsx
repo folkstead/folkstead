@@ -12,10 +12,10 @@ import {
   threadSchema,
 } from "../../../../libs/contracts/src/conversation";
 import type { Reply, Thread } from "../../../../libs/contracts/src/conversation";
-import { Button, Field, SaveNotice } from "../../../../libs/ui/src/controls";
+import { Button, Field, SaveNotice, PageHeader } from "../../../../libs/ui/src/controls";
 import { api, communityPath } from "../api";
 import { useAction, useCreateOperation, useNotice, useOlderPages } from "../state";
-import { CommunityMark, communityLogo, Intro } from "./communities";
+import { CommunityMark, communityLogo } from "./communities";
 
 export function threadsPath(communityId: string) {
   return communityPath(communityId) + "/threads";
@@ -87,7 +87,7 @@ export function ConversationsPage({ community, initial }: {
   const bodyError = status.fields.body?.[0];
   return (
     <>
-      <Intro label={community.name} title="Discussions">{community.purpose}</Intro>
+      <PageHeader eyebrow={community.name} title="Discussions">{community.purpose}</PageHeader>
       {page.items.length > 0 && <p className="hint discussion-shortcut"><a href="#recent-discussions">Browse discussions</a></p>}
       <div className="layout">
         <section className="stack" aria-busy={pending}>
@@ -168,7 +168,7 @@ export function ThreadPage({ community, thread, initial }: {
   return (
     <>
       <Link className="back-link" to="/c/$slug/conversations" params={{ slug: community.slug }}>All discussions</Link>
-      <Intro label={community.name} title={thread.title} />
+      <PageHeader eyebrow={community.name} title={thread.title} />
       <div className="layout">
         <section className="stack" aria-busy={pending}>
           <article className="panel post">

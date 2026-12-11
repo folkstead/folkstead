@@ -9,7 +9,7 @@ import { meetupDetailSchema, meetupPageSchema } from "../../../libs/contracts/sr
 import { chatPageSchema } from "../../../libs/contracts/src/chat";
 import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../libs/contracts/src/profile-dates";
 import { memberDirectorySchema } from "../../../libs/contracts/src/members";
-import { Button, SaveNotice } from "../../../libs/ui/src/controls";
+import { Button, PageHeader, SaveNotice, Toast } from "../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
 import { AdminSection, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
 import { MemberAccess, requestMemberAccess } from "./features/community-admin/member-access";
@@ -25,7 +25,7 @@ import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
 import { AuthPage, SignOut } from "./routes/auth";
-import { CommunitiesPage, CommunityFrame, Intro } from "./routes/communities";
+import { CommunitiesPage, CommunityFrame } from "./routes/communities";
 import { CommunitiesDashboardPage } from "./routes/communities-dashboard";
 import { ConversationsPage, ThreadPage, threadPath, threadsPath } from "./routes/conversations";
 import { CreateCommunityPage } from "./routes/create-community";
@@ -49,7 +49,13 @@ function Shell() {
     <NoticeContext.Provider value={setNotice}>
       <div className="shell">
         <header className="topbar">
-          <Link to="/" className="brand">folkstead</Link>
+          <Link to="/" className="brand">
+            <svg className="brand-mark" aria-hidden="true" viewBox="0 0 64 64" width="28" height="28">
+              <rect className="brand-mark-tile" width="64" height="64" rx="12" />
+              <path className="brand-mark-glyph" d="M39 15h-6a9 9 0 0 0-9 9v5h-5v6h5v14h7V35h8v-6h-8v-5a3 3 0 0 1 3-3h5z" />
+            </svg>
+            folkstead
+          </Link>
           <div className="topbar-actions">
             <DisplayModeControl />
             {signedIn ? <nav className="account-nav row" aria-label="Account">
@@ -60,7 +66,7 @@ function Shell() {
           </div>
         </header>
         <main><Outlet /></main>
-        <SaveNotice>{notice}</SaveNotice>
+        <Toast>{notice}</Toast>
       </div>
     </NoticeContext.Provider>
   );
@@ -155,7 +161,7 @@ function routeResourceError(error: unknown): never {
 function RouteUnavailable() {
   return (
     <section className="panel form-stack">
-      <Intro title="This page is unavailable." />
+      <PageHeader title="This page is unavailable." />
       <Link to="/communities">Your Communities</Link>
     </section>
   );
@@ -165,7 +171,7 @@ function RouteFailure({ reset }: ErrorComponentProps) {
   const router = useRouter();
   return (
     <section className="panel form-stack">
-      <Intro title="We couldn’t load this page." />
+      <PageHeader title="We couldn’t load this page." />
       <div className="row">
         <Button onClick={() => {
           reset();
@@ -494,7 +500,7 @@ const membersAndInvitations = createRoute({
     return <AdminSection slug={current.slug}>
       <div className="stack">
         <div className="row spread">
-          <Intro title="Members & Invitations">Invite people to {current.name} and manage member access.</Intro>
+          <PageHeader title="Members & Invitations">Invite people to {current.name} and manage member access.</PageHeader>
           <Button asChild variant="secondary">
             <Link to="/c/$slug/members" params={{ slug: current.slug }}>View member directory</Link>
           </Button>

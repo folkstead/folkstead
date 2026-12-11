@@ -97,3 +97,10 @@ Verify at phone width that the bar stays visible while scrolling, the last
 content can scroll clear of it, and selecting a destination updates the current
 state. Open More as an owner and as a member to check destination visibility.
 Check that the bar clears the home indicator on an iPhone.
+
+## Visual Foundation
+
+Virtue Crew revision `129cfe1` informed the shared tokens, shell, navigation,
+buttons, panels, and save toast. The commit-pinned line references, what was
+carried forward, and the intentional differences are recorded in the
+[visual foundation plan](visual-foundation.md#reference-record).

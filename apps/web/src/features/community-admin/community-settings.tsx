@@ -4,9 +4,9 @@ import type { FormEvent } from "react";
 import { z } from "zod";
 import { communityDetailsSchema, communitySchema, noCommunityLogoVersion } from "../../../../../libs/contracts/src/community";
 import type { Community, CommunityDetails } from "../../../../../libs/contracts/src/community";
-import { Button, Field } from "../../../../../libs/ui/src/controls";
+import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
-import { CommunityMark, CommunityPreview, communityLogo, Intro } from "../../routes/communities";
+import { CommunityMark, CommunityPreview, communityLogo } from "../../routes/communities";
 import { NoticeContext, useAction } from "../../state";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "./community-appearance-controls";
 
@@ -61,7 +61,7 @@ export function AppearancePage({ community }: { community: Community }) {
   const theme = draft?.theme ?? community.theme;
   const action = useSettingsSave(communityPath(community.id) + "/settings/appearance", "Community appearance saved.", () => setDraft(undefined));
   return <>
-    <Intro title="Appearance">Choose your community’s theme.</Intro>
+    <PageHeader title="Appearance">Choose your community’s theme.</PageHeader>
     <div className="layout">
       <form className="panel form-stack" aria-busy={action.pending} onSubmit={(event) => {
         event.preventDefault();
@@ -100,7 +100,7 @@ export function CommunityDetailsPage({ community }: { community: Community }) {
 
   const changed = !!draft && (details.name !== draft.expected.name || details.purpose !== draft.expected.purpose || details.guidelines !== draft.expected.guidelines);
   return <>
-    <Intro title="Community Details" />
+    <PageHeader title="Community Details" />
     <div className="layout">
       <form className="panel form-stack" aria-label="Community Details" aria-busy={action.pending} onSubmit={save}>
         <Field label="Community name" hint="Changing the name keeps your existing community link." error={action.status.fields.name?.[0]}

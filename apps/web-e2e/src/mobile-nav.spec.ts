@@ -20,6 +20,17 @@ test("mobile community navigation stays reachable and reserves content space", a
   });
   expect(geometry.bottom).toBe(geometry.viewport);
 
+  // The shell toast floats, never intercepts a tap, and clears the bottom bar. Check its styles, not its text,
+  // so this does not race the timer that clears the message.
+  const toast = await page.locator(".toast").evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { position: style.position, pointerEvents: style.pointerEvents, bottom: Number.parseFloat(style.bottom) };
+  });
+  const barHeight = await nav.evaluate((element) => element.getBoundingClientRect().height);
+  expect(toast.position).toBe("fixed");
+  expect(toast.pointerEvents).toBe("none");
+  expect(toast.bottom).toBeGreaterThanOrEqual(barHeight);
+
   await home.press("Enter");
   await expect(page).toHaveURL(/\/c\/mobile-garden\/home$/);
   await expect(home).toHaveAttribute("aria-current", "page");
@@ -86,6 +97,15 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(more).toBeFocused();
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(more).toHaveAttribute("data-status", "active");
+  // The current item must not be marked by colour alone.
+  await more.click();
+  const currentItem = await nav.getByRole("link", { name: "Profile", exact: true }).evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { weight: Number(style.fontWeight), background: style.backgroundColor };
+  });
+  expect(currentItem.weight).toBeGreaterThanOrEqual(700);
+  expect(currentItem.background).not.toBe("rgba(0, 0, 0, 0)");
+  await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 900, height: 640 });
   await expect(nav).toBeHidden();

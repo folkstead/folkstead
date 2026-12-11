@@ -1,5 +1,177 @@
 # UI Style Guide
 
+Folkstead should feel like a well-kept community room: warm, calm, and easy to
+read. Use this guide when designing, building, or reviewing anything a member
+sees. Token values live in `libs/ui/src/tokens.css` and shared controls live in
+`libs/ui`. Change a value there, not in a feature stylesheet.
+
+## Visual Language
+
+- Use warm neutral surfaces and let the community palette supply the only
+  color. Accent color belongs on the main action, links, the current
+  navigation item, the community mark, the eyebrow, and one featured surface.
+- Keep chrome quiet. Navigation and account controls use text and spacing, not
+  boxes. Content carries the emphasis.
+- Prefer one clear action to several equal ones. A view or panel has at most
+  one filled button.
+- Use soft geometry: rounded controls, rounder panels, pill chips. Use hairline
+  edges and the lowest elevation that separates a surface from the page.
+- Reach for a shared control or token first. Add a feature class only for
+  layout or content that no other feature has.
+
+## Color and Themes
+
+Use tokens by role. Do not write literal colors in feature styles.
+
+| Token | Role |
+| --- | --- |
+| `background` | Page canvas |
+| `card` | Panels and list containers |
+| `field` | Text inputs, selects, and text areas |
+| `muted` | Neutral hover, segmented tracks, chips, disabled fields |
+| `popover` | Menus and other floating surfaces |
+| `secondary` | Accent-tinted surface: featured panel, preview, current item |
+| `foreground`, `muted-foreground` | Text and supporting text |
+| `primary`, `primary-foreground` | Main action, links, current navigation, marks |
+| `border`, `border-strong` | Dividers and panel edges; boundaries of controls |
+| `destructive`, `destructive-surface` | Errors and destructive actions |
+| `success`, `success-surface` | Confirmations |
+| `ring` | Keyboard focus |
+
+- A community's saved palette (Grove, Clay, or Ink) sets `primary`,
+  `secondary`, and `ring` inside that community. Neutrals are shared. The
+  platform header and signed-out pages use Grove.
+- In dark mode all communities share one palette until
+  [community dark themes](plans/community-admin.md) ship.
+- Hover and pressed states of neutral controls use `muted`. Reserve
+  `secondary` for the current or selected item.
+- Text meets 4.5:1 against its surface. Large text, control boundaries, and
+  the focus ring meet 3:1. When a token changes, check every palette in both
+  modes; the display-mode browser journey enforces these pairs.
+- Pair status color with text, and never use color as the only signal.
+
+## Typography
+
+Use the system sans for interface text and the heading face for the brand,
+page titles, and mark initials only. Use weights 400, 600, and 700.
+
+| Role | Element or class | Size | Weight |
+| --- | --- | --- | --- |
+| Page title | `h1` | 1.75–2.125rem, heading face | 700 |
+| Section title | `h2` | 1.125rem | 700 |
+| Item title | `h3` | 1rem | 600 |
+| Body | `p` | 1rem, line height 1.55 | 400 |
+| Supporting text | `.hint` | 0.875rem, muted | 400 |
+| Meta, such as times and counts | `.meta` | 0.8125rem, muted | 400 |
+| Eyebrow | `.eyebrow` | 0.8125rem, accent | 600 |
+| Field label, button, tab | | 0.875–0.9375rem | 600 |
+
+- Use one `h1` per page, `h2` for sections, and `h3` for items in a list.
+  Follow the order; do not pick a level for its size.
+- Keep prose under about 65 characters per line.
+- Do not transform the case of names or content supplied by members or owners.
+- Keep text at 0.75rem or larger. Only bottom-bar labels may be smaller.
+- Text inputs use 1rem so phones do not zoom on focus.
+
+## Spacing and Layout
+
+- Use the 4px scale: 4, 8, 12, 16, 20, 24, 32, 40, 48 (`--space-1` to
+  `--space-12`).
+- Page content is one centered column up to `--content-max`, with 20px
+  gutters (14px on phones) that respect device safe areas.
+- Leave 24px between the page header and content, 16px between panels and
+  between fields, 6px between a label and its control, and 8px between
+  controls in a row. Panels pad 20px (16px on narrow phones).
+- Phones are 600px wide or less: the bottom bar replaces the tabs. Layouts
+  with two columns collapse to one at 620px. Design the phone layout first.
+- Interactive targets are at least 44px in both dimensions.
+- Let titles, names, and controls wrap. Nothing scrolls horizontally at 320px.
+
+## Surfaces and Elevation
+
+| Surface | Use | Treatment |
+| --- | --- | --- |
+| Canvas | The page | `background`, no edge |
+| Panel | A group read together | `card`, hairline edge, `--elevation-1`, 16px radius |
+| Featured panel | The one thing to notice, or a preview | `secondary`, accent top edge, no shadow |
+| Inset | A sub-group inside a panel | `muted` or `secondary`, 10px radius, no edge |
+| Floating | Menus and dialogs | `popover`, hairline edge, `--elevation-3` |
+| Toast | A brief save confirmation | Inverted `foreground` fill, no edge, `--elevation-3` |
+
+- Do not nest panels. Inside a panel, separate groups with a divider or an
+  inset.
+- Use at most one featured panel in a page region.
+- `--elevation-2` is for surfaces that stay put while content moves under
+  them, such as floating controls like the Chat jump button.
+- A list of similar items is one panel with divided rows, not a panel per
+  short item. Give an item its own panel when it has several lines or actions.
+
+## Motion
+
+- Use `--duration-fast` (120ms) for hover, press, and focus changes,
+  `--duration-base` (180ms) for menus, disclosures, and the toast, and
+  `--duration-slow` (280ms) for a large surface entering. Use
+  `--ease-standard`.
+- Animate color, opacity, and small transforms. Do not animate layout, and do
+  not move content during a background refresh.
+- Put every transition and animation inside
+  `@media (prefers-reduced-motion: no-preference)`. The interface must be
+  complete without motion.
+
+## Components
+
+Shared controls come from `libs/ui`. Extend a shared control when two features
+need the same thing.
+
+- **Buttons.** `primary` for the single main action. `secondary` for
+  supporting actions. `quiet` for refresh, dismiss, and toolbar actions.
+  `danger` for destructive actions and their confirmation. A link that
+  performs navigation but should look like a button uses `Button asChild`.
+  Give icon-only buttons an accessible name and a 44px target.
+- **Links.** Inline links are accent-colored and underlined. A title that
+  links to its item drops the underline until hover or focus.
+- **Fields.** Use `Field` so the label, hint, and error stay associated with
+  the control. Labels sit above controls. Put the hint under the control and
+  the error under the hint. Mark optional fields in the label.
+- **Page header.** Use `PageHeader`: an optional eyebrow, the page title, an
+  optional one-sentence description, and optional actions. On a community
+  page the eyebrow should be the community name; some pages still show the
+  name in the description until their slice adopts this. Put the page's main action in the
+  header actions; it wraps below the title on phones.
+- **Panels and rows.** Use `.panel` for groups and divided rows for lists.
+  A row has a title, one line of supporting text or meta, and at most one
+  trailing action or status.
+- **Badges.** Use a chip for a short status or count, always with text.
+  Neutral by default; use the accent, success, or danger tone only when the
+  status needs it. Show unread items with an accent dot or count beside the
+  title, plus text that says what is unread.
+- **View switches and tabs.** Use underlined tabs for destinations and a
+  segmented switch for views of the same list. The current view is not
+  primary-filled.
+- **Avatars and marks.** People are circles. Communities are rounded squares.
+  Fall back to the first letter of the name.
+- **Empty states.** Use `EmptyState` with a title that names what is missing,
+  one sentence on what to do next, and the action when the member can take it.
+- **Menus.** Open from the control that owns them, close on Escape and
+  outside press, and return focus to that control.
+
+## Feedback and States
+
+- Confirm a successful save with the shared toast. It is brief, never blocks
+  a control, and clears the bottom bar on phones. Keep errors, retries, and
+  persistent instructions inline, next to what they describe.
+- Show a field error under its field. Show a form or load error where the
+  result would have appeared, with a retry when retrying can help.
+- Keep pending indicators inside existing controls or fixed slots. Preserve
+  labels, dimensions, and content. Disable actions that depend on fresh data.
+- A disabled control keeps its label and size. Say why nearby when the reason
+  is not obvious.
+- Ask for confirmation before a destructive action, in place, naming what
+  will be affected.
+- Keyboard focus is always visible: a 3px ring in the `ring` color. Move
+  focus to the page title after navigation and back to the trigger when a
+  menu closes.
+
 ## Visual Hierarchy and Layout
 
 - Name the page for its destination. Use a short subtitle when members need
@@ -41,6 +213,8 @@ At phone width, check for horizontal scrolling and make sure controls can
 scroll clear of fixed navigation. At desktop width, check that related labels,
 values, and actions still read together. At both sizes, verify that you can
 identify the item, understand its status, and find the next action at a glance.
+Review light and dark modes, and each community palette when a change touches
+color.
 
 ## Community Navigation
 
@@ -53,6 +227,9 @@ for the Virtue Crew source and Folkstead's destination choices.
 
 Keep short sets of destinations within a section visible at phone width. Allow
 their labels to wrap while preserving readable text and usable touch targets.
+
+Mark the current destination with the accent color and an indicator that does
+not change the label's width.
 
 ## Capitalization
 

@@ -1,0 +1,100 @@
+/* Folkstead design tokens. Roles are documented in docs/ui-style-guide.md. */
+:root {
+  color-scheme: light;
+
+  /* Neutrals (shared by every community palette in light mode) */
+  --background: #f6f3ec;
+  --foreground: #27251f;
+  --card: #fffdf9;
+  --popover: #fffdf9;
+  --field: #ffffff;
+  --muted: #efebe1;
+  --muted-foreground: #5c574b;
+  --border: #e0d9ca;
+  --border-strong: #8d8775;
+  --primary-foreground: #ffffff;
+  --destructive: #a12a28;
+  --destructive-surface: #fbebe8;
+  --success: #285641;
+  --success-surface: #e4f0e6;
+
+  /* Type */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-heading: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", P052, ui-serif, Georgia, serif;
+
+  /* Space: n × 4px, matching Tailwind's spacing numbers */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
+  --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
+  --content-max: 60rem;
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+  --radius: var(--radius-lg); /* legacy alias used by existing feature CSS */
+
+  /* Elevation */
+  --shadow-color: 60 45 20;
+  --elevation-1: 0 1px 2px rgb(var(--shadow-color) / 6%);
+  --elevation-2: 0 1px 2px rgb(var(--shadow-color) / 6%), 0 3px 8px rgb(var(--shadow-color) / 5%);
+  --elevation-3: 0 2px 6px rgb(var(--shadow-color) / 8%), 0 10px 28px rgb(var(--shadow-color) / 14%);
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+  --ease-standard: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* Community palettes: accent tokens only. Saved --primary values are unchanged. */
+:root, [data-theme="grove"] { --primary: #38563c; --secondary: #e6eedf; --ring: #4c7251; }
+[data-theme="clay"]         { --primary: #794635; --secondary: #f4e4d8; --ring: #89503d; }
+[data-theme="ink"]          { --primary: #364961; --secondary: #e3eaf3; --ring: #46627b; }
+
+/* One shared dark palette; saved community palettes apply in light mode. */
+:root[data-mode="dark"], :root[data-mode="dark"] [data-theme] {
+  color-scheme: dark;
+  --background: #151713;
+  --foreground: #e9e7de;
+  --card: #1e211c;
+  --popover: #262a23;
+  --field: #171a15;
+  --muted: #262a23;
+  --muted-foreground: #adb0a2;
+  --border: #343a30;
+  --border-strong: #737a69;
+  --primary: #9fcca3;
+  --primary-foreground: #132316;
+  --secondary: #27332a;
+  --ring: #8fc596;
+  --destructive: #ff9a8f;
+  --destructive-surface: #3a1f1c;
+  --success: #8fd3ad;
+  --success-surface: #1c3226;
+  --shadow-color: 0 0 0;
+  --elevation-1: 0 1px 2px rgb(0 0 0 / 30%);
+  --elevation-2: 0 1px 2px rgb(0 0 0 / 30%), 0 3px 8px rgb(0 0 0 / 22%);
+  --elevation-3: 0 2px 6px rgb(0 0 0 / 35%), 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+/* Lets Tailwind utilities use the same colours (bg-card, text-muted-foreground, border-border …). */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-field: var(--field);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+}
