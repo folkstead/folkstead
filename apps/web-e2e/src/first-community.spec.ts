@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { createCommunity, invite, join, post, signUp } from "./fixtures.js";
+import { createCommunity, guidelines, invite, post, signUp } from "./fixtures.js";
 
 test("a verified owner invites a member who joins and persists a conversation", async ({ page, browser }) => {
   const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -23,9 +23,33 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await member.goto(invitation);
     await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
     await signUp(member, memberEmail, new URL(invitation).pathname);
-    await join(member, community, "Jamie");
+    await expect(member.getByRole("heading", { name: "A seat at " + community + "." })).toBeVisible();
+    await expect(member.getByText(guidelines, { exact: true })).toBeVisible();
+    const displayName = member.getByLabel(/Your name here/);
+    await displayName.fill("Jamie");
+    const consent = member.getByRole("checkbox", { name: "I agree to these community guidelines." });
+    const joinButton = member.getByRole("button", { name: "Join community" });
+    await consent.check();
+    const updatedGuidelines = "Ask before sharing someone’s story.";
+    const ownerSettings = await page.context().newPage();
+    try {
+      await ownerSettings.goto("/c/the-sunday-table/admin/community-details");
+      await ownerSettings.getByLabel("Community guidelines", { exact: true }).fill(updatedGuidelines);
+      await ownerSettings.getByRole("button", { name: "Save changes", exact: true }).click();
+      await expect(ownerSettings.getByText("Community details saved.", { exact: true })).toBeVisible();
+    } finally {
+      await ownerSettings.close();
+    }
+    await joinButton.click();
+    await expect(member.getByRole("alert")).toContainText(/guidelines changed/i);
+    await expect(member.getByText(updatedGuidelines, { exact: true })).toBeVisible();
+    await expect(displayName).toHaveValue("Jamie");
+    await expect(consent).not.toBeChecked();
+    await consent.check();
+    await joinButton.click();
+    await expect(member.getByRole("heading", { name: "Welcome, Jamie." })).toBeVisible();
     const header = member.getByRole("banner");
-    await expect(header.getByRole("link", { name: "Your communities", exact: true })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Your Communities", exact: true })).toBeVisible();
     await expect(header.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
     const debug = member.getByRole("button", { name: "Debug", exact: true });
     await expect(debug).toBeVisible();
@@ -58,7 +82,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
 
     await member.goto(invitation);
     await expect(member.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
-    await member.getByRole("link", { name: "Your communities", exact: true }).click();
+    await member.getByRole("link", { name: "Your Communities", exact: true }).click();
     await member.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
     await member.goto(detailsPath);

@@ -5,18 +5,16 @@ import type { FormEvent } from "react";
 import { z } from "zod";
 import {
   communitySchema,
-  communityThemeSchema,
   createCommunitySchema,
 } from "../../../../libs/contracts/src/community";
 import type { Community, CreateCommunity } from "../../../../libs/contracts/src/community";
 import { Button, Field } from "../../../../libs/ui/src/controls";
-import { ApiError, api, apiAction, communityPath } from "../api";
+import { ApiError, api } from "../api";
+import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "../features/community-admin/community-appearance-controls";
 import { useAction, useCreateOperation } from "../state";
 import { CommunityPreview, Intro } from "./communities";
 
 const detailsSchema = createCommunitySchema.pick({ name: true, purpose: true, displayName: true });
-const themes = { grove: "Grove", clay: "Clay", ink: "Ink" };
-const logoTypes = ["image/png", "image/jpeg", "image/webp"];
 
 export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
   const data = useHookstate<CreateCommunity>({ name: "", purpose: "", displayName: "", guidelines: "", theme: "grove" });
@@ -61,14 +59,6 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
     await navigate({ to: "/c/$slug/invitations", params: { slug: community.slug } });
   }
 
-  async function uploadLogo(community: Community, image: File) {
-    await apiAction(communityPath(community.id) + "/logo", {
-      method: "PUT",
-      headers: { "Content-Type": image.type },
-      body: image,
-    });
-  }
-
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (logoError || created) return;
@@ -89,7 +79,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
         focusStep.current = true;
         setCreated(community);
         try {
-          await uploadLogo(community, file);
+          await uploadCommunityLogo(community.id, file);
         } catch {
           setStatus({ message: "Your community is ready. We couldn't upload its logo.", fields: {} });
           return;
@@ -118,7 +108,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
             <div className="row spread">
               <Button variant="secondary" disabled={pending} onClick={() => void run(() => finish(created))}>Continue without logo</Button>
               <Button disabled={pending} onClick={() => void run(async (isCurrent) => {
-                await uploadLogo(created, file);
+                await uploadCommunityLogo(created.id, file);
                 if (isCurrent()) await finish(created);
               }, "We couldn't upload the logo. Please try again.")}>Retry logo upload</Button>
             </div>
@@ -137,11 +127,11 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
           </form>
         ) : (
           <form key="customize" className="panel form-stack" aria-busy={pending} onSubmit={create}>
-            <Field label="Community logo (optional)" hint="PNG, JPEG, or WebP. Up to 2 MB." error={logoError}
+            <Field label="Community logo (optional)" hint={logoHint} error={logoError}
               controlProps={{ type: "file", accept: logoTypes.join(","), disabled: pending, onChange: (event) => {
                 const image = event.target.files?.[0];
-                if (image && (!logoTypes.includes(image.type) || image.size > 2 * 1024 * 1024 || image.size === 0)) {
-                  setLogoError("Choose a PNG, JPEG, or WebP image up to 2 MB.");
+                if (image && !validLogo(image)) {
+                  setLogoError(invalidLogo);
                   return;
                 }
                 setLogoError("");
@@ -158,17 +148,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
                 setLogoError("");
               }}>Remove logo</Button>
             </div>}
-            <fieldset className="theme-field" disabled={pending}>
-              <legend>Community theme</legend>
-              <div className="theme-list">
-                {communityThemeSchema.options.map((theme) => (
-                  <label key={theme} data-theme={theme}>
-                    <input type="radio" name="theme" value={theme} checked={data.theme.get() === theme} onChange={() => data.theme.set(theme)} />
-                    <span>{themes[theme]}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <ThemePicker value={data.theme.get()} disabled={pending} onChange={(theme) => data.theme.set(theme)} />
             <Field as="textarea" label="Community guidelines" hint="New members will read and accept these before joining."
               error={fieldError("guidelines")} controlProps={{ name: "guidelines", value: data.guidelines.get(), onChange: (event) => data.guidelines.set(event.target.value), disabled: pending, required: true, maxLength: 1_000 }} />
             {status.message && <p className="error" role="alert">{status.message}</p>}

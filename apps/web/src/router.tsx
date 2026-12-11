@@ -10,6 +10,8 @@ import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileS
 import { memberDirectorySchema } from "../../../libs/contracts/src/members";
 import { Button, SaveNotice } from "../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
+import { AdminSection, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
+import { AppearancePage, CommunityDetailsPage } from "./features/community-admin/community-settings";
 import { MeetupDetails } from "./features/meetups/meetup-details";
 import { EditMeetup, MeetupForm } from "./features/meetups/meetup-form";
 import { MeetupList } from "./features/meetups/meetup-list";
@@ -18,7 +20,7 @@ import type { MeetupView } from "./features/meetups/resource";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
 import { AuthPage, SignOut } from "./routes/auth";
-import { CommunitiesPage, CommunityAdminPage, CommunityFrame, Intro } from "./routes/communities";
+import { CommunitiesPage, CommunityFrame, Intro } from "./routes/communities";
 import { ConversationsPage, ThreadPage, threadPath, threadsPath } from "./routes/conversations";
 import { CreateCommunityPage } from "./routes/create-community";
 import { DevDemoPage } from "./routes/dev-demo";
@@ -39,7 +41,7 @@ function Shell() {
           <Link to="/" className="brand">folkstead</Link>
           <div className="topbar-actions">
             {signedIn && <nav className="account-nav row" aria-label="Account">
-              <Link to="/communities">Your communities</Link>
+              <Link to="/communities">Your Communities</Link>
               <SignOut />
             </nav>}
             <DebugMenu />
@@ -104,7 +106,7 @@ function DebugMenu() {
 
 function nextSearch(search: Record<string, unknown>): { next?: string } {
   const next = search.next;
-  return typeof next === "string" && /^\/(?:communities(?:\/new)?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/profile-fields)?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
+  return typeof next === "string" && /^\/(?:communities(?:\/new)?|invitations\/[\w-]+|c\/[\w-]+\/(?:welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
     ? { next }
     : {};
 }
@@ -118,7 +120,7 @@ function RouteUnavailable() {
   return (
     <section className="panel form-stack">
       <Intro title="This page is unavailable." />
-      <Link to="/communities">Your communities</Link>
+      <Link to="/communities">Your Communities</Link>
     </section>
   );
 }
@@ -133,7 +135,7 @@ function RouteFailure({ reset }: ErrorComponentProps) {
           reset();
           void router.invalidate();
         }}>Try again</Button>
-        <Link to="/communities">Your communities</Link>
+        <Link to="/communities">Your Communities</Link>
       </div>
     </section>
   );
@@ -226,17 +228,12 @@ const welcome = createRoute({
   },
 });
 
-const invitations = createRoute({
+const legacyInvitations = createRoute({
   getParentRoute: () => community,
   path: "/invitations",
-  loader: async ({ context, abortController }) => {
-    const { sequence, response } = requestInvitations(
-      communityPath(context.community.id) + "/invitations", { signal: abortController.signal },
-    );
-    return { sequence, rows: await response.catch(routeResourceError) };
-  },
-  component: function Invitations() {
-    return <InvitationsPage key={invitations.useRouteContext().community.id} community={invitations.useRouteContext().community} initial={invitations.useLoaderData()} />;
+  beforeLoad: ({ context, params }) => {
+    requireCommunityOwner(context.community);
+    redirect({ to: "/c/$slug/admin/members-and-invitations", params, replace: true, throw: true });
   },
 });
 
@@ -333,6 +330,54 @@ const communityAdminHome = createRoute({
   },
 });
 
+const communityDetails = createRoute({
+  getParentRoute: () => communityAdmin,
+  path: "/community-details",
+  component: function Details() {
+    const current = communityDetails.useRouteContext().community;
+    return <AdminSection slug={current.slug}><CommunityDetailsPage community={current} /></AdminSection>;
+  },
+});
+
+const communityAppearance = createRoute({
+  getParentRoute: () => communityAdmin,
+  path: "/appearance",
+  component: function Appearance() {
+    const current = communityAppearance.useRouteContext().community;
+    return <AdminSection slug={current.slug}><AppearancePage community={current} /></AdminSection>;
+  },
+});
+
+const privacyAndAccess = createRoute({
+  getParentRoute: () => communityAdmin,
+  path: "/privacy-and-access",
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/profile-dates/settings", profileDateSettingsSchema, { signal: abortController.signal },
+  ).catch(routeResourceError),
+  component: function Privacy() {
+    const { slug } = privacyAndAccess.useRouteContext().community;
+    const { enabled } = privacyAndAccess.useLoaderData();
+    return <AdminSection slug={slug}><PrivacyAndAccessPage slug={slug} datesEnabled={enabled} /></AdminSection>;
+  },
+});
+
+const membersAndInvitations = createRoute({
+  getParentRoute: () => communityAdmin,
+  path: "/members-and-invitations",
+  loader: async ({ context, abortController }) => {
+    const { sequence, response } = requestInvitations(
+      communityPath(context.community.id) + "/invitations", { signal: abortController.signal },
+    );
+    return { sequence, rows: await response.catch(routeResourceError) };
+  },
+  component: function Invitations() {
+    const current = membersAndInvitations.useRouteContext().community;
+    return <AdminSection slug={current.slug}>
+      <InvitationsPage key={current.id} community={current} initial={membersAndInvitations.useLoaderData()} />
+    </AdminSection>;
+  },
+});
+
 const ProfileDateSettingsPage = lazyRouteComponent(
   () => import("./features/profile-dates/profile-date-settings"), "ProfileDateSettingsPage",
 );
@@ -346,12 +391,11 @@ const profileDateSettings = createRoute({
   component: function Settings() {
     const current = profileDateSettings.useRouteContext().community;
     const initial = profileDateSettings.useLoaderData();
-    return <>
-      <Link className="back-link" to="/c/$slug/admin" params={{ slug: current.slug }}>Back to Admin</Link>
+    return <AdminSection slug={current.slug}>
       <Suspense fallback={<p className="hint" role="status">Loading profile fields…</p>}>
         <ProfileDateSettingsPage community={current} initial={initial} />
       </Suspense>
-    </>;
+    </AdminSection>;
   },
 });
 
@@ -430,8 +474,8 @@ export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([communities, createCommunity, community.addChildren([
-      welcome, invitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, profile, members, memberProfile,
-      communityAdmin.addChildren([communityAdminHome, profileDateSettings]), legacyProfileDateSettings,
+      welcome, legacyInvitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, profile, members, memberProfile,
+      communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings]), legacyProfileDateSettings,
     ])]),
     ...(import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true ? [createRoute({ getParentRoute: () => root, path: "/dev/demo", component: DevDemoPage })] : []),
     ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => root, path: "/dev/inbox", component: DevInboxPage })] : []),

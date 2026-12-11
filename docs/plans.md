@@ -11,6 +11,7 @@ to implement. Contributor and delivery rules live in [AGENTS.md](../AGENTS.md).
 | Document | Status | Read when |
 | --- | --- | --- |
 | [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
+| [Community Admin](plans/community-admin.md) | First iteration implemented, pending review | Extending community settings, appearance, privacy, or invitation management |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities implemented, pending review; later slices proposed | Reviewing Upcoming priorities or starting the next Meetup follow-up |

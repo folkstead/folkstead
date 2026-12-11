@@ -4,7 +4,7 @@ import { createCommunity, invite, join, signIn, signUp } from "./fixtures.js";
 
 async function fillDate(page: Page, name: string, format: "month-day" | "full-date") {
   const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
-  await expect(editor.getByRole("heading", { name: "Add date field", exact: true })).toBeVisible();
+  await expect(editor.getByRole("heading", { name: "Add Date Field", exact: true })).toBeVisible();
   await editor.getByLabel("Field name", { exact: true }).fill(name);
   await editor.getByLabel("Date format", { exact: true }).selectOption(format);
   await editor.getByRole("button", { name: "Add field", exact: true }).click();
@@ -56,36 +56,36 @@ test("owners arrange profile dates and members share them independently within e
     const adminPath = new URL(page.url()).pathname;
     expect(adminPath).toBe("/c/north-dates/admin");
     await expect(page.getByRole("heading", { name: "Admin", level: 1 })).toBeVisible();
-    await page.getByRole("link", { name: "Profile fields", exact: true }).click();
+    await page.getByRole("link", { name: "Profile Fields", exact: true }).click();
     const settingsPath = adminPath + "/profile-fields";
     await expect(page).toHaveURL(new RegExp(`${settingsPath}$`));
-    await expect(page.getByRole("heading", { name: "Profile fields", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Profile Fields", level: 1 })).toBeVisible();
     const legacySettingsPath = "/c/north-dates/settings/profile-dates";
     await page.goto(legacySettingsPath);
     await expect(page).toHaveURL(new RegExp(`${settingsPath}$`));
     const enable = page.getByRole("checkbox", { name: "Enable Profile Dates", exact: true });
     await expect(enable).not.toBeChecked();
     await enable.check();
-    const toolbox = page.getByRole("region", { name: "Widget toolbox" });
+    const toolbox = page.getByRole("region", { name: "Widget Toolbox" });
     const inspector = page.getByRole("region", { name: "Property Inspector" });
-    const mainList = page.getByRole("region", { name: "Main list", exact: true });
+    const mainList = page.getByRole("region", { name: "Main List", exact: true });
     const mainEnd = mainList.locator("[data-date-drop-end]");
     const dateTool = toolbox.getByRole("button", { name: "Add date", exact: true });
     await dateTool.press("Enter");
     await expect(inspector.getByLabel("Field name", { exact: true })).toBeFocused();
     await fillDate(page, "Birthday", "month-day");
     await dragWidget(page, dateTool, mainEnd);
-    await expect(inspector.getByText("Main list", { exact: true })).toBeVisible();
+    await expect(inspector.getByText("Main List", { exact: true })).toBeVisible();
     await fillDate(page, "Sober Date", "full-date");
 
-    const preview = page.getByRole("complementary", { name: "Sample member view", exact: true });
+    const preview = page.getByRole("complementary", { name: "Sample Member View", exact: true });
     const previewFields = preview.getByText(/^(Birthday|Sober Date)$/);
     await expect(previewFields).toHaveText(["Birthday", "Sober Date"]);
     await page.getByRole("button", { name: "Move Sober Date up", exact: true }).press("Enter");
     await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toBeFocused();
     await expect(page.getByRole("status").filter({ hasText: "Sober Date moved to position 1." })).toBeAttached();
     await expect(previewFields).toHaveText(["Sober Date", "Birthday"]);
-    const canvas = page.getByRole("region", { name: "Date fields and sections", exact: true });
+    const canvas = page.getByRole("region", { name: "Date Fields and Sections", exact: true });
     await canvas.evaluate(async (element) => {
       await Promise.allSettled(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
       const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
@@ -115,7 +115,7 @@ test("owners arrange profile dates and members share them independently within e
     expect(await shiftedRow.evaluate((row) => row.getAnimations())).toHaveLength(0);
     await canvas.dispatchEvent("restore-animation");
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await dragWidget(page, birthdayHandle, page.getByRole("heading", { name: "Profile fields", level: 1 }), false);
+    await dragWidget(page, birthdayHandle, page.getByRole("heading", { name: "Profile Fields", level: 1 }), false);
     await expect(page.getByRole("status").filter({ hasText: "Drag ended. Layout unchanged." })).toBeAttached();
     await expect(previewFields).toHaveText(["Sober Date", "Birthday"]);
 
@@ -221,7 +221,7 @@ test("owners arrange profile dates and members share them independently within e
     await page.goto(sharedLink.pathname);
     await expect(page.getByText("No Profile Dates are shared with this community.", { exact: true })).toBeVisible();
 
-    await page.getByRole("link", { name: "Your communities", exact: true }).click();
+    await page.getByRole("link", { name: "Your Communities", exact: true }).click();
     await createCommunity(page, "South Dates", "South owner");
     await member.goto(await invite(page, memberEmail));
     await join(member, "South Dates", "South member");

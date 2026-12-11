@@ -8,8 +8,8 @@ Communities continue to use verified-email invitations for this slice. Email-fre
 
 ## Owner and recipient flow
 
-An active community owner can enter the intended recipient’s email on the
-Invitations page and choose **Generate invite** beside **Send invitation**. Use
+An active community owner can enter the intended recipient’s email in
+**Admin → Members & Invitations** and choose **Generate invite** beside **Send invitation**. Use
 the current email field and shared form controls. After generation, show a
 read-only, selectable invitation message with the join URL and a **Copy
 invitation** button. Show the intended recipient and expiry. Confirm copying
@@ -20,6 +20,8 @@ Generation sends no email or SMS.
 The intended recipient verifies their platform email and joins through the
 existing profile and guidelines flow. The invitation retains the existing
 seven-day expiry, one-use acceptance, owner revocation, and community scope.
+If the guidelines change during signup, the recipient reviews and accepts the
+current guidelines before joining. See [Community Admin](community-admin.md).
 Virtue Crew’s admin flow provides the precedent for copying both a link and a
 short message. Folkstead keeps recipient binding so forwarding a link does not
 grant another account access. Meetup page sharing and Community Chat are separate

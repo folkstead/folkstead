@@ -1,6 +1,6 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Req, StreamableFile, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { createCommunitySchema } from "../../../../libs/contracts/src/community.js";
+import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema } from "../../../../libs/contracts/src/community.js";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
 import { platformAccount, SessionGuard } from "../auth/session.guard.js";
 import { validation } from "../validation.js";
@@ -24,7 +24,8 @@ export class CommunitiesController {
   @Put("communities/:id/logo")
   @HttpCode(204)
   uploadLogo(@Req() request: Request, @Param("id") id: string, @Body() data: unknown) {
-    return this.logo.upload(platformAccount(request).id, id, data, request.get("content-type"));
+    const expected = validation(expectedCommunityLogoVersionSchema.optional(), request.get(expectedCommunityLogoVersionHeader));
+    return this.logo.upload(platformAccount(request).id, id, data, request.get("content-type"), expected);
   }
 
   @Get("me/communities")
@@ -36,6 +37,16 @@ export class CommunitiesController {
   create(@Req() request: Request, @Body() body: unknown) {
     const { operationKey } = validation(createOperationSchema, { operationKey: request.get(createOperationHeader) });
     return this.communities.create(platformAccount(request).id, operationKey, validation(createCommunitySchema, body));
+  }
+
+  @Patch("communities/:id/settings/details")
+  updateDetails(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.communities.updateDetails(platformAccount(request).id, id, validation(updateCommunityDetailsSchema, body));
+  }
+
+  @Patch("communities/:id/settings/appearance")
+  updateAppearance(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.communities.updateAppearance(platformAccount(request).id, id, validation(updateCommunityAppearanceSchema, body));
   }
 
   @Get("communities/:slug")

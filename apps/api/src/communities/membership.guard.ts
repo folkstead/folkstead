@@ -34,7 +34,7 @@ export class MembershipGuard {
   }
 
   private activeMemberships(accountId: string, condition?: SQL) {
-    return this.db.select({ community, membership, logo: { communityId: communityLogo.communityId } })
+    return this.db.select({ community, membership, logo: { storageKey: communityLogo.storageKey } })
       .from(membership)
       .innerJoin(community, eq(membership.communityId, community.id))
       .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
