@@ -10,6 +10,9 @@
   weight. Use shared controls and theme tokens. A border or tinted surface
   should mark a group that benefits from being read together. Pair status
   color with text, and give icon-only actions an accessible name.
+- When the same visible link label leads to different destinations, include
+  the destination in each accessible name. Start with the visible label so
+  members can still use it to identify and activate the link.
 - Put the save action with the controls it applies to, before any optional
   preview in the reading order. When a setting changes which choices another
   person will see, show those choices in the preview and label them distinctly

@@ -20,13 +20,14 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities and calendar download merged; change notices implemented, pending review | Reviewing Meetup change notices or starting the next Meetup follow-up |
 | [Community Chat](plans/community-chat.md) | Slice 1 merged; Slice 2 implemented, pending review; reporting deferred | Reviewing Meetup sharing and reactions, or planning history access, search, and direct messages |
-| [Communities Dashboard](plans/communities-dashboard.md) | Slice 1 merged; Slice 2 implemented, pending review; Slice 3 proposed | Reviewing Meetup priorities or unread Announcements across active memberships |
+| [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–2 merged; Slice 3 implemented, pending review | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community Dashboard](plans/community-dashboard.md) | Proposed | Planning Home, Meetup priorities, and catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
+| [Monetization](plans/monetization.md) | Proposed | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
 | [Profile fields and Profile Dates](plans/profile-fields.md) | First slice implemented, pending review | Planning field types, community-defined dates, profile layout, and member sharing |
 | [Members directory](plans/members-directory.md) | Initial slice implemented, pending review | Browsing a community’s members and opening their shared profiles |
-| [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model and lifecycle defaults confirmed; retention details open | Designing identity, permissions, onboarding, or account lifecycle |
+| [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model, lifecycle defaults, and optional profile copying direction confirmed; retention details open | Designing identity, permissions, onboarding, or account lifecycle |
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
 | [First community journey](plans/first-community-journey.md) | Implemented; tested and merged in PR #2; CI passed | Understanding the create/invite/join/conversation baseline |
