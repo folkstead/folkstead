@@ -4,7 +4,7 @@ import { createCommunity, invite, join, signIn, signUp } from "./fixtures.js";
 
 async function addDate(page: Page, name: string, format: "month-day" | "full-date") {
   await page.getByRole("button", { name: "Add date", exact: true }).click();
-  const editor = page.locator("section").filter({ has: page.getByRole("heading", { name: "Add date field", exact: true }) });
+  const editor = page.getByRole("region", { name: "Add date field", exact: true });
   await editor.getByLabel("Field name", { exact: true }).fill(name);
   await editor.getByLabel("Date format", { exact: true }).selectOption(format);
   await editor.getByRole("button", { name: "Add field", exact: true }).click();
@@ -12,6 +12,7 @@ async function addDate(page: Page, name: string, format: "month-day" | "full-dat
 
 async function moveDate(page: Page, name: string, destination: string) {
   const row = page.getByRole("listitem", { name, exact: true });
+  await row.getByRole("button", { name: "Edit " + name, exact: true }).click();
   await row.getByLabel("Move to", { exact: true }).selectOption({ label: destination });
   await row.getByRole("button", { name: "Move", exact: true }).press("Enter");
   await expect(page.getByRole("button", { name: "Edit " + name, exact: true })).toBeFocused();
@@ -35,10 +36,19 @@ test("owners arrange profile dates and members share them independently within e
     await signUp(page, ownerEmail);
     await createCommunity(page, "North Dates", "North owner");
     const invitation = await invite(page, memberEmail);
-    const settingsLink = page.getByRole("link", { name: "Profile Dates", exact: true });
-    await expect(settingsLink).toBeVisible();
-    await settingsLink.click();
-    const settingsPath = new URL(page.url()).pathname;
+    const adminLink = page.getByRole("link", { name: "Admin", exact: true });
+    await expect(adminLink).toBeVisible();
+    await adminLink.click();
+    const adminPath = new URL(page.url()).pathname;
+    expect(adminPath).toBe("/c/north-dates/admin");
+    await expect(page.getByRole("heading", { name: "Admin", level: 1 })).toBeVisible();
+    await page.getByRole("link", { name: "Profile fields", exact: true }).click();
+    const settingsPath = adminPath + "/profile-fields";
+    await expect(page).toHaveURL(new RegExp(`${settingsPath}$`));
+    await expect(page.getByRole("heading", { name: "Profile fields", level: 1 })).toBeVisible();
+    const legacySettingsPath = "/c/north-dates/settings/profile-dates";
+    await page.goto(legacySettingsPath);
+    await expect(page).toHaveURL(new RegExp(`${settingsPath}$`));
     const enable = page.getByRole("checkbox", { name: "Enable Profile Dates", exact: true });
     await expect(enable).not.toBeChecked();
     await enable.check();
@@ -48,7 +58,7 @@ test("owners arrange profile dates and members share them independently within e
     const preview = page.getByRole("complementary", { name: "Sample member view", exact: true });
     const previewFields = preview.getByText(/^(Birthday|Sober Date)$/);
     await expect(previewFields).toHaveText(["Birthday", "Sober Date"]);
-    await page.getByRole("listitem", { name: "Sober Date", exact: true }).getByRole("button", { name: "Move up", exact: true }).press("Enter");
+    await page.getByRole("button", { name: "Move Sober Date up", exact: true }).press("Enter");
     await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toBeFocused();
     await expect(page.getByRole("status").filter({ hasText: "Sober Date moved to position 1." })).toBeAttached();
     await expect(previewFields).toHaveText(["Sober Date", "Birthday"]);
@@ -57,6 +67,7 @@ test("owners arrange profile dates and members share them independently within e
     const sectionName = page.getByLabel("Section name", { exact: true });
     await expect(sectionName).toBeFocused();
     await sectionName.fill("Milestones");
+    await page.getByLabel("Actions for Milestones", { exact: true }).click();
     await page.getByRole("button", { name: "Add subsection", exact: true }).click();
     const subsectionName = page.getByLabel("Subsection name", { exact: true });
     await expect(subsectionName).toBeFocused();
@@ -68,9 +79,11 @@ test("owners arrange profile dates and members share them independently within e
 
     await signUp(member, memberEmail, new URL(invitation).pathname);
     await join(member, "North Dates", "North member");
-    await expect(member.getByRole("link", { name: "Profile Dates", exact: true })).toHaveCount(0);
-    await member.goto(settingsPath);
-    await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
+    for (const path of [adminPath, settingsPath, legacySettingsPath]) {
+      await member.goto(path);
+      await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    }
     await member.goto("/communities");
     await member.getByRole("link", { name: "North Dates", exact: true }).click();
     await member.getByRole("link", { name: "Profile", exact: true }).click();
@@ -105,7 +118,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(page.getByText("Sober Date", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Recovery", exact: true })).toHaveCount(0);
 
-    await settingsLink.click();
+    await page.goto(settingsPath);
     await enable.uncheck();
     await saveSettings(page);
     await page.goto(sharedLink.pathname);
@@ -115,7 +128,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member.getByRole("heading", { name: "Manage saved dates", exact: true })).toBeVisible();
     await expect(member.getByText("February 29", { exact: true })).toBeVisible();
 
-    await settingsLink.click();
+    await page.goto(settingsPath);
     await enable.check();
     await saveSettings(page);
     await member.reload();
@@ -141,6 +154,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(birthdayMonth).toHaveValue("02");
 
     await page.goto(settingsPath);
+    await page.getByRole("button", { name: "Edit Birthday", exact: true }).click();
     await page.getByRole("button", { name: "Archive Birthday", exact: true }).click();
     await saveSettings(page);
     await member.reload();
@@ -156,6 +170,11 @@ test("owners arrange profile dates and members share them independently within e
 
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(page).toHaveURL(/\/sign-in/);
+    for (const path of [adminPath, settingsPath]) {
+      await page.goto(path);
+      await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+      expect(new URL(page.url()).searchParams.get("next")).toBe(path);
+    }
     await page.goto(sharedLink.pathname);
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
     expect(new URL(page.url()).searchParams.get("next")).toBe(sharedLink.pathname);

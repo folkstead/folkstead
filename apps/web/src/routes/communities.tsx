@@ -76,10 +76,20 @@ export function CommunityFrame({ community }: { community: Community }) {
         <Link to="/c/$slug/profile" params={params}>Profile</Link>
         {community.membership.role === "owner" && <>
           <Link to="/c/$slug/invitations" params={params}>Invitations</Link>
-          <Link to="/c/$slug/settings/profile-dates" params={params}>Profile Dates</Link>
+          <Link to="/c/$slug/admin" params={params}>Admin</Link>
         </>}
       </nav>
       <Outlet key={community.id} />
     </div>
   );
+}
+
+export function CommunityAdminPage({ community }: { community: Community }) {
+  return <>
+    <Intro title="Admin">Manage settings for {community.name}.</Intro>
+    <section className="panel">
+      <h2><Link to="/c/$slug/admin/profile-fields" params={{ slug: community.slug }}>Profile fields</Link></h2>
+      <p className="hint">Choose which dates members can add to their profiles and how they’re organized.</p>
+    </section>
+  </>;
 }

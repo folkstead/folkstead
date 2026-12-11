@@ -9,7 +9,7 @@ import { Intro } from "../../routes/communities";
 import { NoticeContext, useAction } from "../../state";
 import { mainList, moveBy, removeSection, removeSubsection, updateFieldOrder, updateSection, updateSubsection } from "./profile-date-layout";
 import type { DateField, DateLayout, DateSection } from "./profile-date-layout";
-import { dateFormatLabels, MoveControls, MoveFieldTo, SettingsPreview } from "./profile-date-settings-controls";
+import { dateFormatLabels, GroupActions, MoveControls, MoveFieldTo, SettingsPreview } from "./profile-date-settings-controls";
 
 const emptyField: Omit<DateField, "id" | "archived"> = { name: "", helpText: "", format: "month-day" };
 
@@ -37,7 +37,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   const path = communityPath(community.id) + "/profile-dates/settings";
   const { layout } = draft;
   const definitions = new Map(draft.fields.map((field) => [field.id, field]));
-  const selected = selectedId ? definitions.get(selectedId) : undefined;
+  const archivedFields = draft.fields.filter(({ archived }) => archived);
   const destinations = [
     { id: mainList, name: "Main list" },
     ...layout.sections.flatMap((section) => [
@@ -50,7 +50,11 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   ];
 
   useLayoutEffect(() => {
-    if (focusTarget) document.getElementById(prefix + focusTarget.id)?.focus();
+    if (!focusTarget) return;
+    const target = document.getElementById(prefix + focusTarget.id);
+    const disclosure = target?.closest("details");
+    if (disclosure) disclosure.open = true;
+    target?.focus();
   }, [focusTarget, prefix]);
 
   function focus(id: string) {
@@ -180,32 +184,52 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   }
 
   function fields(ids: string[], container: string) {
-    return <ul className="stack-tight">
+    return <ul className="date-list">
       {ids.map((id, index) => {
         const field = definitions.get(id);
         if (!field) return null;
         const name = field.name.trim() || "Untitled date";
-        return <li key={id} className="stack-tight min-w-0 rounded-lg border border-[var(--border)] p-3" aria-label={name}>
-          <div className="row spread">
-            <Button type="button" variant="secondary" id={prefix + id} aria-pressed={id === selectedId} aria-label={`Edit ${name}`}
-              className="min-w-0 break-words" onClick={() => { setSelectedId(id); focus("edit-field"); }}>{name}</Button>
-            <span className="hint">{dateFormatLabels[field.format]}</span>
+        const editing = id === selectedId;
+        return <li key={id} aria-label={name}>
+          <div className="date-field-row" data-editing={editing || undefined}>
+            <button type="button" id={prefix + id} className="date-field-name" aria-expanded={editing} aria-label={`Edit ${name}`}
+              aria-controls={editing ? prefix + "date-editor" : undefined} aria-disabled={!!newField || undefined} onClick={() => {
+                if (newField) return;
+                setSelectedId(editing ? undefined : id);
+                if (!editing) focus("edit-field");
+              }}>
+              <span>{name}</span>
+              <span className="hint">{dateFormatLabels[field.format]}</span>
+            </button>
+            <MoveControls name={name} index={index} count={ids.length} onMove={(offset) => {
+              changeLayout((current) => updateFieldOrder(current, container, (order) => moveBy(order, index, offset)));
+              announce(`${name} moved to position ${index + offset + 1}.`);
+              focus(id);
+            }} />
           </div>
-          <MoveControls index={index} count={ids.length} onMove={(offset) => {
-            changeLayout((current) => updateFieldOrder(current, container, (order) => moveBy(order, index, offset)));
-            announce(`${name} moved to position ${index + offset + 1}.`);
-            focus(id);
-          }} />
-          <MoveFieldTo destinations={destinations.filter(({ id: target }) => target !== container)} onMove={(target) => {
-            changeLayout((current) => updateFieldOrder(
-              updateFieldOrder(current, container, (order) => order.filter((item) => item !== id)),
-              target, (order) => [...order, id],
-            ));
-            announce(`${name} moved to ${destinations.find(({ id: destination }) => destination === target)?.name}.`);
-            focus(id);
-          }} />
-          <div><Button type="button" variant="secondary" aria-label={`Archive ${name}`} disabled={!field.name.trim()}
-            onClick={() => changeArchiveStatus(field, container, true)}>Archive</Button></div>
+          {editing && <section id={prefix + "date-editor"} className="date-inline-editor form-stack" aria-labelledby={prefix + "edit-heading"}>
+            <div className="row spread">
+              <h4 id={prefix + "edit-heading"}>Edit date field</h4>
+              <button type="button" className="date-text-button" onClick={() => { setSelectedId(undefined); focus(id); }}>Done</button>
+            </div>
+            <Field label="Field name" error={validateNames && !field.name.trim() ? "Enter a field name." : undefined}
+              controlProps={{ id: prefix + "edit-field", value: field.name, maxLength: 60, required: true,
+                onChange: (event) => changeField(id, { name: event.target.value }) }} />
+            <Field as="textarea" label="Help text (optional)" controlProps={{ value: field.helpText, maxLength: 300,
+              onChange: (event) => changeField(id, { helpText: event.target.value }) }} />
+            <div className="date-field-actions">
+              <MoveFieldTo destinations={destinations.filter(({ id: target }) => target !== container)} onMove={(target) => {
+                changeLayout((current) => updateFieldOrder(
+                  updateFieldOrder(current, container, (order) => order.filter((item) => item !== id)),
+                  target, (order) => [...order, id],
+                ));
+                announce(`${name} moved to ${destinations.find(({ id: destination }) => destination === target)?.name}.`);
+                focus(id);
+              }} />
+              <button type="button" className="date-text-button date-remove" aria-label={`Archive ${name}`} disabled={!field.name.trim()}
+                onClick={() => changeArchiveStatus(field, container, true)}>Archive</button>
+            </div>
+          </section>}
         </li>;
       })}
     </ul>;
@@ -213,7 +237,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   if (unavailable) return <Intro title="This page is unavailable." />;
   return <>
-    <Intro title="Profile Dates">Choose the dates members of {community.name} can add to their profiles.</Intro>
+    <Intro title="Profile fields">Choose the dates members of {community.name} can add to their profiles.</Intro>
     <form className="stack" onSubmit={save} aria-busy={action.pending} noValidate>
       <fieldset className="form-stack min-w-0" disabled={action.pending}>
         <div className="panel stack-tight">
@@ -223,111 +247,102 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           </label>
           <p id={prefix + "enabled-help"} className="hint">When turned off, fields and saved dates are kept, and members will need to share any dates again after re-enabling.</p>
         </div>
-        {draft.enabled && <>
-          <div className="layout">
-            <div className="panel stack min-w-0" aria-label="Profile date fields">
-              <h2>Date fields and sections</h2>
-              <section className="stack-tight">
-                <h3 id={prefix + mainList} tabIndex={-1} className="font-semibold">Main list</h3>
-                {layout.fieldIds.length > 0 && fields(layout.fieldIds, mainList)}
-                <div className="row">
-                  <Button type="button" variant="secondary" id={prefix + "add-date"} disabled={!!newField} onClick={() => {
+        {draft.enabled && <div className="layout date-settings-layout">
+          <section className="panel date-structure" aria-labelledby={prefix + "structure"}>
+            <header className="row spread date-structure-header">
+              <h2 id={prefix + "structure"}>Date fields and sections</h2>
+              <div className="row">
+                  <Button type="button" variant="secondary" className="date-compact-button" id={prefix + "add-date"} disabled={!!newField} onClick={() => {
                     setSelectedId(undefined);
                     setNewField(emptyField);
                     setInvalidName(false);
                     focus("new-field");
                   }}>Add date</Button>
-                  <Button type="button" variant="secondary" onClick={() => addGroup()}>Add section</Button>
-                </div>
-              </section>
-              {layout.sections.map((section, index) => <section className="stack rounded-lg border border-[var(--border)] p-3"
-                aria-label={section.name.trim() || "Untitled section"} key={section.id}>
+                  <button type="button" className="date-text-button" onClick={() => addGroup()}>Add section</button>
+              </div>
+            </header>
+            {newField && <section className="date-inline-editor form-stack" aria-labelledby={prefix + "add-heading"}>
+              <h3 id={prefix + "add-heading"}>Add date field</h3>
+              <Field label="Field name" error={invalidName && !newField.name.trim() ? "Enter a field name." : undefined}
+                controlProps={{ id: prefix + "new-field", value: newField.name, maxLength: 60, required: true,
+                  onChange: (event) => setNewField({ ...newField, name: event.target.value }) }} />
+              <Field as="textarea" label="Help text (optional)" controlProps={{ value: newField.helpText, maxLength: 300,
+                onChange: (event) => setNewField({ ...newField, helpText: event.target.value }) }} />
+              <Field as="select" label="Date format" hint="Format is fixed when you add the field." controlProps={{
+                value: newField.format, onChange: (event) => {
+                  const format = profileDateFormatSchema.safeParse(event.target.value);
+                  if (format.success) setNewField({ ...newField, format: format.data });
+                },
+                children: profileDateFormatSchema.options.map((value) => <option value={value} key={value}>{dateFormatLabels[value]}</option>),
+              }} />
+              <div className="row">
+                <Button type="button" className="date-compact-button" onClick={addField}>Add field</Button>
+                <button type="button" className="date-text-button" onClick={() => { setNewField(undefined); focus("add-date"); }}>Cancel</button>
+              </div>
+            </section>}
+            <section className="date-group" aria-labelledby={prefix + mainList}>
+              <h3 id={prefix + mainList} tabIndex={-1}>Main list</h3>
+              {layout.fieldIds.length > 0 ? fields(layout.fieldIds, mainList) : <p className="hint">No dates in the main list.</p>}
+            </section>
+            {layout.sections.map((section, index) => <section className="date-group"
+              aria-label={section.name.trim() || "Untitled section"} key={section.id}>
+              <div className="date-group-header">
                 <Field label="Section name" error={validateNames && !section.name.trim() ? "Enter a section name." : undefined}
                   controlProps={{ id: prefix + section.id, value: section.name, maxLength: 60, required: true, onChange: (event) => {
                     const name = event.target.value;
                     changeLayout((current) => updateSection(current, section.id, (item) => ({ ...item, name })));
                   } }} />
-                <MoveControls index={index} count={layout.sections.length} onMove={(offset) => {
+                <MoveControls name={section.name.trim() || "Untitled section"} index={index} count={layout.sections.length} onMove={(offset) => {
                   changeLayout((current) => ({ ...current, sections: moveBy(current.sections, index, offset) }));
                   announce(`${section.name} moved to position ${index + offset + 1}.`);
                   focus(section.id);
                 }} />
-                {section.fieldIds.length > 0 && fields(section.fieldIds, section.id)}
-                {section.subsections.map((subsection, subIndex) => <section className="stack border-l border-[var(--border)] pl-3"
-                  aria-label={subsection.name.trim() || "Untitled subsection"} key={subsection.id}>
+                <GroupActions name={section.name.trim() || "Untitled section"} onAdd={() => addGroup(section)} onRemove={() => {
+                  changeLayout((current) => removeSection(current, section));
+                  announce(`${section.name} removed. Its dates moved to Main list.`);
+                  focus(mainList);
+                }} />
+              </div>
+              {section.fieldIds.length > 0 && fields(section.fieldIds, section.id)}
+              {section.subsections.map((subsection, subIndex) => <section className="date-subgroup"
+                aria-label={subsection.name.trim() || "Untitled subsection"} key={subsection.id}>
+                <div className="date-group-header">
                   <Field label="Subsection name" error={validateNames && !subsection.name.trim() ? "Enter a subsection name." : undefined}
                     controlProps={{ id: prefix + subsection.id, value: subsection.name, maxLength: 60, required: true, onChange: (event) => {
                       const name = event.target.value;
                       changeLayout((current) => updateSection(current, section.id,
                         (item) => updateSubsection(item, subsection.id, (sub) => ({ ...sub, name }))));
                     } }} />
-                  <MoveControls index={subIndex} count={section.subsections.length} onMove={(offset) => {
+                  <MoveControls name={subsection.name.trim() || "Untitled subsection"} index={subIndex} count={section.subsections.length} onMove={(offset) => {
                     changeLayout((current) => updateSection(current, section.id,
                       (item) => ({ ...item, subsections: moveBy(item.subsections, subIndex, offset) })));
                     announce(`${subsection.name} moved to position ${subIndex + offset + 1}.`);
                     focus(subsection.id);
                   }} />
-                  {subsection.fieldIds.length > 0 && fields(subsection.fieldIds, subsection.id)}
-                  <div><Button type="button" variant="secondary" aria-label={`Remove subsection ${subsection.name}`} onClick={() => {
+                  <GroupActions name={subsection.name.trim() || "Untitled subsection"} onRemove={() => {
                     changeLayout((current) => updateSection(current, section.id, (item) => removeSubsection(item, subsection)));
                     announce(`${subsection.name} removed. Its dates moved to ${section.name}.`);
                     focus(section.id);
-                  }}>Remove subsection</Button></div>
-                </section>)}
-                <div className="row">
-                  <Button type="button" variant="secondary" onClick={() => addGroup(section)}>Add subsection</Button>
-                  <Button type="button" variant="secondary" aria-label={`Remove section ${section.name}`} onClick={() => {
-                    changeLayout((current) => removeSection(current, section));
-                    announce(`${section.name} removed. Its dates moved to Main list.`);
-                    focus(mainList);
-                  }}>Remove section</Button>
+                  }} />
                 </div>
-              </section>)}
-              {draft.fields.some(({ archived }) => archived) && <section className="stack-tight">
-                <h3 className="font-semibold">Archived dates</h3>
+                {subsection.fieldIds.length > 0 && fields(subsection.fieldIds, subsection.id)}
+              </section>
+              )}
+            </section>)}
+            {archivedFields.length > 0 && <details className="date-archive">
+                <summary>{`Archived dates (${archivedFields.length})`}</summary>
                 <p className="hint">Restored dates return to the main list. Members can choose to share them again.</p>
-                <ul className="stack-tight">
-                  {draft.fields.filter(({ archived }) => archived).map((field) => <li className="row spread" key={field.id}>
-                    <span className="break-words">{field.name}</span>
-                    <Button type="button" variant="secondary" id={prefix + field.id} aria-label={`Restore ${field.name}`}
-                      onClick={() => changeArchiveStatus(field, mainList, false)}>Restore</Button>
+                <ul className="date-list">
+                  {archivedFields.map((field) => <li className="date-field-row" key={field.id}>
+                    <span>{field.name}</span>
+                    <button type="button" className="date-text-button" id={prefix + field.id} aria-label={`Restore ${field.name}`}
+                      onClick={() => changeArchiveStatus(field, mainList, false)}>Restore</button>
                   </li>)}
                 </ul>
-              </section>}
-            </div>
-            <div className="stack min-w-0">
-              {newField && <section className="panel form-stack">
-                <h2>Add date field</h2>
-                <Field label="Field name" error={invalidName && !newField.name.trim() ? "Enter a field name." : undefined}
-                  controlProps={{ id: prefix + "new-field", value: newField.name, maxLength: 60, required: true,
-                    onChange: (event) => setNewField({ ...newField, name: event.target.value }) }} />
-                <Field as="textarea" label="Help text (optional)" controlProps={{ value: newField.helpText, maxLength: 300,
-                  onChange: (event) => setNewField({ ...newField, helpText: event.target.value }) }} />
-                <Field as="select" label="Date format" hint="Format is fixed when you add the field." controlProps={{
-                  value: newField.format, onChange: (event) => {
-                    const format = profileDateFormatSchema.safeParse(event.target.value);
-                    if (format.success) setNewField({ ...newField, format: format.data });
-                  },
-                  children: profileDateFormatSchema.options.map((value) => <option value={value} key={value}>{dateFormatLabels[value]}</option>),
-                }} />
-                <div className="row">
-                  <Button type="button" onClick={addField}>Add field</Button>
-                  <Button type="button" variant="secondary" onClick={() => { setNewField(undefined); focus("add-date"); }}>Cancel</Button>
-                </div>
-              </section>}
-              {selected && !selected.archived && <section className="panel form-stack">
-                <h2>Edit date field</h2>
-                <Field label="Field name" error={validateNames && !selected.name.trim() ? "Enter a field name." : undefined}
-                  controlProps={{ id: prefix + "edit-field", value: selected.name, maxLength: 60, required: true,
-                    onChange: (event) => changeField(selected.id, { name: event.target.value }) }} />
-                <Field as="textarea" label="Help text (optional)" controlProps={{ value: selected.helpText, maxLength: 300,
-                  onChange: (event) => changeField(selected.id, { helpText: event.target.value }) }} />
-                <p className="hint">{dateFormatLabels[selected.format]} · Format fixed</p>
-              </section>}
-              <SettingsPreview layout={layout} definitions={definitions} />
-            </div>
-          </div>
-        </>}
+            </details>}
+          </section>
+          <SettingsPreview layout={layout} definitions={definitions} />
+        </div>}
       </fieldset>
       <p className="sr-only" role="status">{announcement}</p>
       {conflict && <div className="stack-tight">

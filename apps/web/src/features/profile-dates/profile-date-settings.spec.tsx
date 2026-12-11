@@ -61,11 +61,39 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     expect(previewOrder()).toEqual(["Birthday", "First meeting", "Anniversary", "Sober date"]);
     const field = container.querySelector('[aria-label="Anniversary"]');
     if (!field) throw new Error("Missing Anniversary field");
-    act(() => button(field, "Move up").click());
+    const moveUp = button(field, "Move Anniversary up");
+    expect(moveUp.title).toBe("Move Anniversary up");
+    expect(moveUp.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    expect(container.querySelector("select")).toBeNull();
+    expect(container.querySelector('[aria-label="Archive Anniversary"]')).toBeNull();
+    act(() => button(field, "Edit Anniversary").click());
+    expect(field.querySelector("select")).not.toBeNull();
+    expect(button(field, "Archive Anniversary").disabled).toBe(false);
+    expect(document.activeElement).toBe(field.querySelector("input"));
+    act(() => button(field, "Done").click());
+    expect(field.querySelector("select")).toBeNull();
+    expect(document.activeElement).toBe(button(field, "Edit Anniversary"));
+
+    act(() => button(container, "Add date").click());
+    expect(button(field, "Edit Anniversary").getAttribute("aria-disabled")).toBe("true");
+    const addFormat = container.querySelector("select");
+    if (!addFormat) throw new Error("Missing format for new date");
+    act(() => {
+      addFormat.value = "full-date";
+      addFormat.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    act(() => moveUp.click());
+    expect(container.querySelector("select")).toBe(addFormat);
+    expect(addFormat.value).toBe("full-date");
     expect(document.activeElement).toBe(button(field, "Edit Anniversary"));
     expect(container.querySelector('[role="status"]')?.textContent).toMatch(/Anniversary moved to position 1/);
     expect(previewOrder()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
+    act(() => button(container, "Cancel").click());
+    expect(document.activeElement).toBe(button(container, "Add date"));
 
+    const sectionActions = container.querySelector<HTMLElement>('summary[aria-label="Actions for Milestones"]');
+    if (!sectionActions) throw new Error("Missing section actions");
+    act(() => sectionActions.click());
     act(() => button(container, "Remove section Milestones").click());
     expect(previewOrder()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
     await act(() => { button(container, "Save changes").click(); return Promise.resolve(); });

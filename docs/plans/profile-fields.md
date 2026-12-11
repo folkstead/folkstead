@@ -63,7 +63,8 @@ anniversary posts, and celebration consent for a separate design.
 
 ### Community settings
 
-- Add **Profile Dates** under community settings for owners. It starts off for
+- Put **Profile fields** under the community's **Admin** page for owners. The
+  **Profile Dates** feature starts off for
   new and existing communities. Enable it to add multiple date fields. The settings
   page shows definitions and a sample member view. Member values and participation
   are outside the settings response.
@@ -182,10 +183,10 @@ continuing. Tasks run in order because later layers consume earlier contracts.
 
 - Add `apps/web/src/features/profile-dates/profile-date-settings.tsx`,
   `profile-date-editor.tsx`, and `shared-profile.tsx` in that feature directory.
-  Wire `/c/$slug/settings/profile-dates`, `/c/$slug/profile`, and
-  `/c/$slug/members/$membershipId` in `apps/web/src/router.tsx`. Update its safe
-  sign-in return paths and add the scoped navigation entries in
-  `apps/web/src/routes/communities.tsx`.
+  Wire `/c/$slug/admin`, `/c/$slug/admin/profile-fields`, `/c/$slug/profile`, and
+  `/c/$slug/members/$membershipId` in `apps/web/src/router.tsx`. Redirect the
+  earlier settings link to Profile fields for owners. Update the safe sign-in
+  return paths and scoped navigation entries in `apps/web/src/routes/communities.tsx`.
 - Build the admin field list and sample member preview using shared controls.
   Add the member's date input, per-field sharing, link copy, and inactive-entry
   deletion. Reuse inline errors, shared save notices, and fixed pending controls.
