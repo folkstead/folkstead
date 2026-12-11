@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, exists, gt, isNotNull, isNull, lt, lte, ne, 
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 import type {
-  ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, ChatPinsQuery, ChatSearchQuery, CreateChatMessage, EditChatMessage, RemoveChatMessage, SetChatPin, SetChatReaction,
+  ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, ChatPinsQuery, ChatSearchQuery, CreateChatMessage, EditChatMessage, RemoveChatMessage, SetChatPin, SetChatReaction, ChatUnreadSummary,
 } from "../../../../libs/contracts/src/chat.js";
 import type { DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { activeCommunityAccount, activeCommunityMember } from "../communities/membership.guard.js";
@@ -73,6 +73,12 @@ function requireMember(db: ReadDatabase, accountId: string, communityId: string)
   return row.membership;
 }
 
+function readSequence(db: ReadDatabase, communityId: string, feed: ChatFeed, memberId: string) {
+  return db.select({ sequence: chatReadPosition.sequence }).from(chatReadPosition).where(and(
+    eq(chatReadPosition.communityId, communityId), eq(chatReadPosition.feed, feed), eq(chatReadPosition.memberId, memberId),
+  )).get()?.sequence ?? 0;
+}
+
 @Injectable()
 export class ChatService {
   constructor(
@@ -112,16 +118,23 @@ export class ChatService {
       .orderBy(asc(sql`${community.name} collate nocase`), asc(community.slug)).all();
   }
 
+  unreadSummary(accountId: string, communityId: string): ChatUnreadSummary {
+    return this.db.transaction((tx) => {
+      const member = requireMember(tx, accountId, communityId);
+      const total = (feed: ChatFeed) => tx.select({ value: count() }).from(chatMessage)
+        .where(unreadMessages(communityId, feed, member.id, readSequence(tx, communityId, feed, member.id))).get()?.value ?? 0;
+      return { announcements: total("announcements"), community: total("community") };
+    });
+  }
+
   messages(accountId: string, communityId: string, feed: ChatFeed, query: ChatMessagesQuery) {
     return this.db.transaction((tx) => {
       const member = requireMember(tx, accountId, communityId);
       const head = tx.select().from(chatFeedHead).where(and(
         eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
       )).get() ?? { messageHead: 0, changeHead: 0 };
-      const readSequence = tx.select({ sequence: chatReadPosition.sequence }).from(chatReadPosition).where(and(
-        eq(chatReadPosition.communityId, communityId), eq(chatReadPosition.feed, feed), eq(chatReadPosition.memberId, member.id),
-      )).get()?.sequence ?? 0;
-      const unreadWhere = unreadMessages(communityId, feed, member.id, readSequence);
+      const readPosition = readSequence(tx, communityId, feed, member.id);
+      const unreadWhere = unreadMessages(communityId, feed, member.id, readPosition);
       const firstUnreadSequence = tx.select({ sequence: chatMessage.sequence }).from(chatMessage)
         .where(unreadWhere).orderBy(asc(chatMessage.sequence)).limit(1).get()?.sequence ?? null;
       const unreadCount = tx.select({ value: count() }).from(chatMessage).where(unreadWhere).get()?.value ?? 0;
@@ -164,7 +177,7 @@ export class ChatService {
         changeCursor: head.changeHead,
         feedHead: head.messageHead,
         viewerMembershipId: member.id,
-        readSequence,
+        readSequence: readPosition,
         firstUnreadSequence,
         unreadCount,
       };
@@ -354,9 +367,7 @@ export class ChatService {
 
   read(accountId: string, communityId: string, feed: ChatFeed) {
     const member = requireMember(this.db, accountId, communityId);
-    return { sequence: this.db.select({ sequence: chatReadPosition.sequence }).from(chatReadPosition).where(and(
-      eq(chatReadPosition.communityId, communityId), eq(chatReadPosition.feed, feed), eq(chatReadPosition.memberId, member.id),
-    )).get()?.sequence ?? 0 };
+    return { sequence: readSequence(this.db, communityId, feed, member.id) };
   }
 
   updateRead(accountId: string, communityId: string, feed: ChatFeed, sequence: number) {

@@ -176,3 +176,14 @@ export class ChatSearchController {
     return this.chat.search(platformAccount(request).id, id, validation(chatSearchQuerySchema, query));
   }
 }
+
+@Controller("api/communities/:id/chat")
+@UseGuards(SessionGuard)
+export class ChatUnreadController {
+  constructor(@Inject(ChatService) private readonly chat: ChatService) {}
+
+  @Get("unread")
+  unread(@Req() request: Request, @Param("id") id: string) {
+    return this.chat.unreadSummary(platformAccount(request).id, id);
+  }
+}

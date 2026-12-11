@@ -22,7 +22,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices merged | Reviewing Meetup change notices or starting the next Meetup follow-up |
 | [Community Chat](plans/community-chat.md) | Slices 1–3 merged; reporting deferred | Reviewing message search and pins, or planning history access and direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
-| [Community Dashboard](plans/community-dashboard.md) | Slice 1 merged; Slices 2–4 proposed | Reviewing Home and Meetup priorities or planning catch-up within one community |
+| [Community Dashboard](plans/community-dashboard.md) | Slices 1–2 merged; Slices 3–4 proposed | Reviewing Home, Meetup priorities, or unread Announcements and Chat on Home, or planning catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
 | [Monetization](plans/monetization.md) | Proposed | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
@@ -39,8 +39,8 @@ slice per implementation thread and leave the next slice for its own handoff.
 Current work, in order, each in its own PR with an aesthetics pass on the
 screens it touches:
 
-1. [Visual foundation](plans/visual-foundation.md): expand the [UI style guide](ui-style-guide.md) and refine shared tokens and controls.
-2. [Community Dashboard](plans/community-dashboard.md) Slice 2, unread Announcements and Chat on Home.
+1. [Visual foundation](plans/visual-foundation.md): expand the [UI style guide](ui-style-guide.md) and refine shared tokens and controls. Merged in PR #47.
+2. [Community Dashboard](plans/community-dashboard.md) Slice 2, unread Announcements and Chat on Home. Merged in PR #TBD.
 3. [Community Dashboard](plans/community-dashboard.md) Slice 3, updates to your Meetups on Home.
 4. [Discussions](plans/discussions.md) Slice 2, share a discussion in Community Chat.
 5. [Community Admin](plans/community-admin.md) Slice 6, community dark themes and preview.

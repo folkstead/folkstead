@@ -92,6 +92,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--secondary); color: var(--primary); font-size: .875rem; font-weight: 600; }
 .mark { display: grid; place-items: center; flex: none; width: 52px; height: 52px; object-fit: cover; border-radius: 14px; margin-bottom: 20px; background: var(--primary); color: var(--primary-foreground); font: 700 26px/1 var(--font-heading); }
 
+/* Divided rows: a list of linked items inside a panel. */
+.item-rows > li + li { border-top: 1px solid var(--border); }
+.item-rows > li > a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; column-gap: var(--space-3); min-height: 44px; padding-block: var(--space-2); text-decoration: none; overflow-wrap: anywhere; }
+.item-rows > li > a > * { grid-column: 1; }
+.item-rows > li > a > .unread-count { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.item-title { color: var(--primary); font-weight: 600; }
+.item-rows > li > a:hover .item-title, .item-rows > li > a:focus-visible .item-title { text-decoration: underline; }
+/* Decorative count beside a title; pair it with text that says what is unread. */
+.unread-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding-inline: 6px; border-radius: var(--radius-full); background: var(--primary); color: var(--primary-foreground); font: 600 .75rem/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+
 /* Save confirmations */
 .save-notice { min-height: 1.4em; font-size: .875rem; color: var(--success); }
 .panel .save-notice { margin-top: 8px; }

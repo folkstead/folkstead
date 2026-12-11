@@ -2,7 +2,7 @@ import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { Button, EmptyState, Field, PageHeader, Toast } from "../../../libs/ui/src/controls";
+import { Button, EmptyState, Field, PageHeader, Toast, UnreadCount } from "../../../libs/ui/src/controls";
 
 function render(element: ReactElement) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -110,6 +110,18 @@ it("renders a Toast as a status live region", () => {
     const toast = view.container.querySelector("p.toast");
     expect(toast?.getAttribute("role")).toBe("status");
     expect(toast?.textContent).toBe("Saved.");
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("renders UnreadCount as a decorative count", () => {
+  const view = render(<UnreadCount>99+</UnreadCount>);
+  try {
+    const count = view.container.querySelector("span.unread-count");
+    expect(view.container.children).toHaveLength(1);
+    expect(count?.getAttribute("aria-hidden")).toBe("true");
+    expect(count?.textContent).toBe("99+");
   } finally {
     view.cleanup();
   }

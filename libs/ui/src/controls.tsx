@@ -106,3 +106,8 @@ export function EmptyState({ title, children, action, headingLevel = 2 }: EmptyS
     </section>
   );
 }
+
+/** Decorative count beside a title. Pair it with text that says what is unread. */
+export function UnreadCount({ children }: { children: ReactNode }) {
+  return <span className="unread-count" aria-hidden="true">{children}</span>;
+}

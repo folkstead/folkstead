@@ -141,3 +141,10 @@ export type ChatChanges = z.infer<typeof chatChangesSchema>;
 
 export const chatReadPositionSchema = z.object({ sequence: sequenceSchema });
 export type ChatReadPosition = z.infer<typeof chatReadPositionSchema>;
+
+const unreadCountSchema = z.number().int().nonnegative();
+export const chatUnreadSummarySchema = z.strictObject({
+  announcements: unreadCountSchema,
+  community: unreadCountSchema,
+});
+export type ChatUnreadSummary = z.infer<typeof chatUnreadSummarySchema>;
