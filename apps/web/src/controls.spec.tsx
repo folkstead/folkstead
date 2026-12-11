@@ -2,7 +2,7 @@ import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { Avatar, Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Toast, UnreadCount } from "../../../libs/ui/src/controls";
+import { Avatar, BackLink, Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Toast, UnreadCount } from "../../../libs/ui/src/controls";
 
 function render(element: ReactElement) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -195,6 +195,34 @@ it("renders an Avatar as a decorative first initial, with a large size", () => {
     expect(small?.classList.contains("avatar--lg")).toBe(false);
     expect(large?.classList.contains("avatar--lg")).toBe(true);
     expect(blank?.textContent).toBe("?");
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("sets the document title from the page title, the eyebrow, and the product name", () => {
+  const view = render(<PageHeader eyebrow="Garden Club" title="Meetups" />);
+  try {
+    expect(document.title).toBe("Meetups \u00b7 Garden Club \u00b7 Folkstead");
+  } finally {
+    view.cleanup();
+  }
+  const sentence = render(<PageHeader title="This page is unavailable." />);
+  try {
+    expect(document.title).toBe("This page is unavailable \u00b7 Folkstead");
+  } finally {
+    sentence.cleanup();
+  }
+});
+
+it("renders a BackLink as one link with a decorative chevron before its label", () => {
+  const view = render(<BackLink><a href="/meetups">Back to Meetups</a></BackLink>);
+  try {
+    const link = view.container.querySelector("a.back-link");
+    expect(link?.getAttribute("href")).toBe("/meetups");
+    expect(link?.textContent).toBe("Back to Meetups");
+    expect(link?.firstElementChild?.matches('svg[aria-hidden="true"]')).toBe(true);
+    expect(view.container.querySelectorAll("a")).toHaveLength(1);
   } finally {
     view.cleanup();
   }

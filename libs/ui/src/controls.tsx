@@ -1,5 +1,5 @@
-import { Slot } from "@radix-ui/react-slot";
-import { forwardRef, useId } from "react";
+import { Slot, Slottable } from "@radix-ui/react-slot";
+import { forwardRef, useEffect, useId } from "react";
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
 
 interface ButtonProps extends ComponentPropsWithoutRef<"button"> {
@@ -74,7 +74,16 @@ interface PageHeaderProps {
   actions?: ReactNode;
 }
 
+/** The page title, plus the community eyebrow and the product name, as the browser's document title. */
+function documentTitle(title: string, eyebrow: string | undefined) {
+  return [title.replace(/\.$/, ""), eyebrow, "Folkstead"].filter(Boolean).join(" \u00b7 ");
+}
+
+/** Every routed page renders one PageHeader, which also names the page for the browser and assistive technology. */
 export function PageHeader({ eyebrow, title, children, actions }: PageHeaderProps) {
+  useEffect(() => {
+    document.title = documentTitle(title, eyebrow);
+  }, [title, eyebrow]);
   const intro = (
     <section className="intro">
       {eyebrow && <p className="eyebrow">{eyebrow}</p>}
@@ -89,6 +98,20 @@ export function PageHeader({ eyebrow, title, children, actions }: PageHeaderProp
       <div className="page-header-actions">{actions}</div>
     </div>
   );
+}
+
+export function ChevronIcon({ direction = "forward" }: { direction?: "forward" | "back" }) {
+  return (
+    <svg className="chevron" data-direction={direction} aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"
+      fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 3.5 10.5 8 6 12.5" />
+    </svg>
+  );
+}
+
+/** The way back to the parent page. Wraps one link: `<BackLink><Link to="…">Back to Meetups</Link></BackLink>`. */
+export function BackLink({ children }: { children: ReactNode }) {
+  return <Slot className="back-link"><ChevronIcon direction="back" /><Slottable>{children}</Slottable></Slot>;
 }
 
 interface EmptyStateProps {

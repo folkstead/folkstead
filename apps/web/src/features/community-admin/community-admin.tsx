@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
-import { PageHeader } from "../../../../../libs/ui/src/controls";
+import { BackLink, ChevronIcon, PageHeader } from "../../../../../libs/ui/src/controls";
 
 const adminSections = [
   { title: "Community Details", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
@@ -11,10 +11,6 @@ const adminSections = [
   { title: "Members & Invitations", to: "/c/$slug/admin/members-and-invitations", description: "Manage member access, invite people to join, and review outstanding invitations." },
   { title: "Profile Fields", to: "/c/$slug/admin/profile-fields", description: "Choose which dates members can add, organize them, and set the sharing options for each field." },
 ] as const;
-
-function ChevronIcon({ direction = "forward" }: { direction?: "forward" | "back" }) {
-  return <svg className={direction === "back" ? "chevron-back" : undefined} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>;
-}
 
 export function CommunityAdminPage({ community }: { community: Community }) {
   const id = useId();
@@ -36,7 +32,7 @@ export function CommunityAdminPage({ community }: { community: Community }) {
 
 export function AdminSection({ slug, children }: { slug: string; children: ReactNode }) {
   return <>
-    <Link className="back-link admin-back" to="/c/$slug/admin" params={{ slug }}><ChevronIcon direction="back" />Back to Admin</Link>
+    <BackLink><Link to="/c/$slug/admin" params={{ slug }}>Back to Admin</Link></BackLink>
     {children}
   </>;
 }

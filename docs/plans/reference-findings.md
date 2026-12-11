@@ -98,6 +98,27 @@ content can scroll clear of it, and selecting a destination updates the current
 state. Open More as an owner and as a member to check destination visibility.
 Check that the bar clears the home indicator on an iPhone.
 
+## Platform Header and Wayfinding
+
+Pinned commit: `59f08a4f1139973cdc8a1db63acb170598594282`. Line ranges were
+checked against that commit.
+
+| Behavior | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| Skip link "Skip to content" | [`client/src/main.tsx#L404`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L404), [`client/src/styles.css#L137-L139`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/styles.css#L137-L139) | Same label, first focus stop, hidden until focused | Moves focus without changing the URL hash, because the router owns the URL |
+| Focus `main` and scroll to top on every path change | [`client/src/main.tsx#L365-L368`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L365-L368) | The new page is always made known to assistive technology | Announce the title in a status region and move focus only when it was lost after a navigation the member started. Folkstead's tabs and More menu keep or return focus on purpose, and a journey covers it |
+| One-row header of brand and navigation; Sign out lives on Profile | [`client/src/main.tsx#L405-L412`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L405-L412), [`client/src/profile.tsx#L254-L264`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L254-L264) | One row at every width | Folkstead has a platform level above communities, so account actions sit in an account menu in the header, not on a community Profile |
+| Back link with an arrow, and a toolbar holding it | [`client/src/main.tsx#L545`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L545), [`client/src/styles.css#L172-L190`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/styles.css#L172-L190), [`client/src/meetups.tsx#L1067-L1068`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L1067-L1068) | Arrow, "Back to" plus destination, one row with the refresh | Chevron, supporting text color, and a 44px target, in a shared `BackLink` |
+| `theme-color` meta | [`client/index.html#L6`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/index.html#L6) | Present | Follows the viewer's display mode at runtime |
+| Save toast with a dismiss button, pause on hover and focus, 5 seconds | [`client/src/ui.tsx#L173-L195`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/ui.tsx#L173-L195) | A brief shared confirmation | No dismiss control and no interaction: Folkstead's toast sits above the phone bottom bar and must never take a tap |
+| Document titles per page | Checked `client/src/main.tsx` and `client/index.html`; not found | None | New in Folkstead |
+| Account menu | Checked `client/src/main.tsx` and `client/src/ui.tsx`; not found | None | New in Folkstead; follows the existing More and Debug disclosure pattern |
+| Multi-community list and dashboard | Not applicable; Virtue Crew has one crew | None | Folkstead design |
+
+Verify with the browser journeys for the account menu, skip link, page titles,
+navigation announcement, and back links, and with the phone-width preview steps
+in the pull request.
+
 ## Visual Foundation
 
 Virtue Crew revision `129cfe1` informed the shared tokens, shell, navigation,

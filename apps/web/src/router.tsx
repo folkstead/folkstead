@@ -1,4 +1,4 @@
-import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { Suspense, useContext, useEffect, useRef, useState } from "react";
 import { communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
@@ -9,7 +9,7 @@ import { meetupDetailSchema, meetupPageSchema } from "../../../libs/contracts/sr
 import { chatPageSchema } from "../../../libs/contracts/src/chat";
 import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../libs/contracts/src/profile-dates";
 import { memberDirectorySchema } from "../../../libs/contracts/src/members";
-import { Button, PageHeader, Toast } from "../../../libs/ui/src/controls";
+import { BackLink, Button, PageHeader, Toast } from "../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
 import { AdminSection, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
 import { MemberAccess, requestMemberAccess } from "./features/community-admin/member-access";
@@ -24,7 +24,8 @@ import { ChatSearchPage } from "./features/chat/chat-search";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
-import { AuthPage, SignOut } from "./routes/auth";
+import { AccountMenu } from "./routes/account-menu";
+import { AuthPage } from "./routes/auth";
 import { CommunitiesPage, CommunityFrame } from "./routes/communities";
 import { CommunitiesDashboardPage } from "./routes/communities-dashboard";
 import { ConversationsPage, ThreadPage, threadPath, threadsPath } from "./routes/conversations";
@@ -37,14 +38,58 @@ import { CommunityHomePage } from "./routes/community-home";
 import { MembersPage } from "./routes/members";
 import { NoticeContext, useNotice } from "./state";
 import { displayModes, isDisplayMode, setDisplayMode, useDisplayMode } from "./display-mode";
+import { useDisclosure } from "./menu";
+
+/** Shows a thin progress line when a navigation is still pending after a short delay. */
+function RouteProgress() {
+  const pending = useRouterState({ select: (state) => state.status === "pending" });
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!pending) {
+      setVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisible(true), 150);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
+  return visible ? <div className="route-progress" aria-hidden="true" /> : null;
+}
 
 function Shell() {
   const { notice, setNotice } = useNotice();
-  const signedIn = useRouterState({ select: (state) => state.matches.some((match) => match.routeId === secure.id && match.status === "success") });
+  const router = useRouter();
+  const email = useMatch({ from: secure.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.email : undefined });
+  const pending = useRouterState({ select: (state) => state.status === "pending" });
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const mainRef = useRef<HTMLElement>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const signedIn = email !== undefined;
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
   }, [pathname, signedIn]);
+  useEffect(() => {
+    // Tell assistive technology about the new page. Move focus only when the control that had it is gone,
+    // so a chosen tab keeps focus and a closed menu can return it to its button. Only a navigation the member
+    // started counts: the first load, and a redirect during it, must leave the skip link as the first stop.
+    let interacted = false;
+    const markInteracted = () => {
+      interacted = true;
+    };
+    document.addEventListener("pointerdown", markInteracted, true);
+    document.addEventListener("keydown", markInteracted, true);
+    const unsubscribe = router.subscribe("onRendered", ({ pathChanged }) => {
+      if (!pathChanged || !interacted) return;
+      const title = mainRef.current?.querySelector("h1");
+      if (!title) return;
+      setAnnouncement(title.textContent ?? "");
+      if (document.activeElement === document.body) title.focus({ preventScroll: true });
+    });
+    return () => {
+      document.removeEventListener("pointerdown", markInteracted, true);
+      document.removeEventListener("keydown", markInteracted, true);
+      unsubscribe();
+    };
+  }, [router]);
   const activeCommunity = /^\/c\/([^/]+)/.exec(pathname)?.[1];
   useEffect(() => {
     // A confirmation belongs to the community and session that produced it.
@@ -53,6 +98,10 @@ function Shell() {
   return (
     <NoticeContext.Provider value={setNotice}>
       <div className="shell">
+        <a className="skip-link" href="#main" onClick={(event) => {
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}>Skip to content</a>
         <header className="topbar">
           <Link to="/" className="brand">
             <svg className="brand-mark" aria-hidden="true" viewBox="0 0 64 64" width="28" height="28">
@@ -63,14 +112,16 @@ function Shell() {
           </Link>
           <div className="topbar-actions">
             <DisplayModeControl />
-            {signedIn ? <nav className="account-nav row" aria-label="Account">
-              <Link to="/communities">Your Communities</Link>
+            {email !== undefined ? <nav className="account-nav" aria-label="Account">
+              <Link to="/communities" className="account-nav-link">Your Communities</Link>
               <DebugMenu />
-              <SignOut />
+              <AccountMenu email={email} />
             </nav> : <DebugMenu />}
           </div>
         </header>
-        <main><Outlet /></main>
+        <RouteProgress />
+        <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}><Outlet /></main>
+        <p className="sr-only" role="status">{announcement}</p>
         <Toast>{notice}</Toast>
       </div>
     </NoticeContext.Provider>
@@ -96,32 +147,13 @@ function DisplayModeControl() {
 }
 
 function DebugMenu() {
-  const [open, setOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const pathname = useRouterState({ select: (state) => state.location.href });
+  const href = useRouterState({ select: (state) => state.location.href });
+  const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
   const hasDemo = import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true;
-
-  useEffect(() => setOpen(false), [pathname]);
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(event: PointerEvent) {
-      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [open]);
 
   if (!import.meta.env.DEV) return null;
   return (
-    <div className="debug-menu" ref={menuRef} onKeyDown={(event) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    }}>
+    <div className="debug-menu" ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
       <button
         type="button"
         className="debug-trigger"
@@ -137,7 +169,7 @@ function DebugMenu() {
           <path d="M12 12v6" />
         </svg>
       </button>
-      {open && <div className="debug-popover" id="debug-menu">
+      {open && <div className="menu-popover debug-popover" id="debug-menu">
         {hasDemo && <a href="/dev/demo" onClick={() => setOpen(false)}>Local demo</a>}
         <a href="/dev/inbox" target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>Local test inbox</a>
       </div>}
@@ -569,7 +601,7 @@ const memberProfile = createRoute({
   component: function MemberProfile() {
     const current = memberProfile.useRouteContext().community;
     const profile = memberProfile.useLoaderData();
-    return <><Link className="back-link" to="/c/$slug/members" params={{ slug: current.slug }}>Back to Members</Link>
+    return <><BackLink><Link to="/c/$slug/members" params={{ slug: current.slug }}>Back to Members</Link></BackLink>
       <SharedProfile profile={profile} communityName={current.name} actions={profile.isViewer
         ? <Button asChild variant="secondary"><Link to="/c/$slug/profile" params={{ slug: current.slug }}>Edit Profile</Link></Button> : undefined} /></>;
   },

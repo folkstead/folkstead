@@ -30,6 +30,9 @@ function applyMode() {
   const dark = mode === "dark" || (mode === "system" && window.matchMedia(darkQuery).matches);
   const value: ResolvedDisplayMode = dark ? "dark" : "light";
   document.documentElement.dataset.mode = value;
+  // Keep the browser's own chrome in step with the page. jsdom has no computed custom properties, so skip when empty.
+  const background = getComputedStyle(document.documentElement).getPropertyValue("--background").trim();
+  if (background) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", background);
   resolved.set(value);
 }
 

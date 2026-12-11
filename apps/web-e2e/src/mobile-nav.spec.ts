@@ -1,10 +1,38 @@
 import { expect, test } from "@playwright/test";
-import { createCommunity, signUp } from "./fixtures.js";
+import { createCommunity, goToYourCommunities, openAccountMenu, signUp } from "./fixtures.js";
 
 test("mobile community navigation stays reachable and reserves content space", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 500 });
   await signUp(page, "mobile-nav-owner@example.test");
   await createCommunity(page, "Mobile Garden", "Garden owner");
+  await expect(page).toHaveTitle("Members & Invitations · Mobile Garden · Folkstead");
+  await goToYourCommunities(page);
+  await expect(page).toHaveTitle("Your Communities · Folkstead");
+  await page.getByRole("main").getByRole("link", { name: "Mobile Garden", exact: true }).click();
+  await expect(page).toHaveTitle("Home · Mobile Garden · Folkstead");
+
+  // The account menu opens above the toast and the bottom bar, and the header never scrolls sideways.
+  const menu = await openAccountMenu(page);
+  const layers = await page.evaluate(() => {
+    const popover = document.querySelector("#account-menu");
+    const toast = document.querySelector(".toast");
+    if (!popover || !toast) throw new Error("Expected the menu and the toast");
+    return { popover: Number(getComputedStyle(popover).zIndex), toast: Number(getComputedStyle(toast).zIndex) };
+  });
+  expect(layers.popover).toBeGreaterThan(layers.toast);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
+  // The skip link is the first stop on a fresh page and moves focus into the content.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content", exact: true });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(page).toHaveURL(/\/c\/mobile-garden\/home$/);
 
   const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
   const more = nav.getByRole("button", { name: "More", exact: true });
@@ -36,11 +64,14 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(home).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Propose a meetup", exact: true })).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const inviteBox = await page.getByRole("link", { name: "Invite someone", exact: true }).boundingBox();
-  const homeBarBox = await nav.boundingBox();
-  if (!inviteBox || !homeBarBox) throw new Error("Expected the navigation and Home actions to be visible.");
-  expect(inviteBox.y + inviteBox.height).toBeLessThanOrEqual(homeBarBox.y);
+  // Home keeps loading below the fold, so scroll again until the last action sits clear of the bar.
+  await expect.poll(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const inviteBox = await page.getByRole("link", { name: "Invite someone", exact: true }).boundingBox();
+    const homeBarBox = await nav.boundingBox();
+    if (!inviteBox || !homeBarBox) throw new Error("Expected the navigation and Home actions to be visible.");
+    return inviteBox.y + inviteBox.height - homeBarBox.y;
+  }).toBeLessThanOrEqual(0);
 
   await more.click();
   await expect(nav.getByRole("link", { name: "Members", exact: true })).toBeVisible();
@@ -53,9 +84,22 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(nav.getByRole("link", { name: "Profile", exact: true })).toBeHidden();
   await expect(more).toBeFocused();
 
-  await nav.getByRole("link", { name: "Chat", exact: true }).click();
+  const chat = nav.getByRole("link", { name: "Chat", exact: true });
+  // A slow navigation shows the progress line and marks the content busy, then both clear.
+  await page.route("**/api/session", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  }, { times: 1 });
+  await chat.click();
+  await expect(page.locator(".route-progress")).toBeVisible();
+  await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "true");
+  await expect(page.locator(".route-progress")).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toHaveAttribute("aria-busy");
   await expect(page).toHaveURL(/\/c\/mobile-garden\/chat$/);
   await expect(page.getByRole("heading", { name: "Chat", exact: true })).toBeVisible();
+  // The new page is announced and the chosen tab keeps focus.
+  await expect(page.locator(".shell > p.sr-only[role=status]")).toHaveText("Chat");
+  await expect(chat).toBeFocused();
 
   await more.click();
   await nav.getByRole("link", { name: "Discussions", exact: true }).click();

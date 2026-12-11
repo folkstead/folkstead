@@ -45,7 +45,12 @@ screens it touches:
 4. [Discussions](plans/discussions.md) Slice 2, share a discussion in Community Chat. Merged in PR #50.
 5. [Community Admin](plans/community-admin.md) Slice 6, community dark themes and preview. Merged in PR #51.
 6. [Community Admin](plans/community-admin.md) Slice 8, share with selected members. Merged in PR #52.
-7. A full aesthetics and UI/UX pass across the app.
+7. A full aesthetics and UI/UX pass across the app, recorded in the
+   [visual foundation](plans/visual-foundation.md). 7a merged in PR #53; 7b in
+   progress.
+   1. Shell and wayfinding (7a): account menu, one-row header, page titles,
+      back links. Merged in PR #53.
+   2. Platform pages, copy, and shared controls (7b). In progress.
 
 Deferred until their prerequisites exist: Community Dashboard Slice 4 (review
 Home in use), Discussions Slices 3–4 (pilot), Community Admin Slices 4 and 9,

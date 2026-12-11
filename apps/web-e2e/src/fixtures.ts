@@ -117,3 +117,29 @@ export async function saveSettings(page: Page) {
   expect(response.status()).toBe(200);
   await expect(page.getByText("Profile Dates settings saved.", { exact: true })).toBeVisible();
 }
+
+/** Opens the header's account menu and returns it. */
+export async function openAccountMenu(page: Page) {
+  const trigger = page.getByRole("banner").getByRole("button", { name: "Account menu", exact: true });
+  if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
+  return page.locator("#account-menu");
+}
+
+export async function signOut(page: Page) {
+  await (await openAccountMenu(page)).getByRole("button", { name: "Sign out", exact: true }).click();
+}
+
+/** Uses the header link where it is shown and the account menu on phones. */
+export async function goToYourCommunities(page: Page) {
+  const inline = page.getByRole("banner").getByRole("link", { name: "Your Communities", exact: true });
+  if (await inline.isVisible()) await inline.click();
+  else await (await openAccountMenu(page)).getByRole("link", { name: "Your Communities", exact: true }).click();
+}
+
+/** The shared back link, which must be a full-size touch target. */
+export async function backLink(page: Page, name: string) {
+  const link = page.getByRole("main").getByRole("link", { name, exact: true });
+  await expect(link).toBeVisible();
+  expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  return link;
+}

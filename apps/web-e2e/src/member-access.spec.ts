@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createCommunity, invite, join, signIn, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, signIn, signOut, signUp } from "./fixtures.js";
 
 test("owners suspend and restore a member from Admin", async ({ page }) => {
   const ownerEmail = "member-access-owner@example.test";
@@ -7,11 +7,11 @@ test("owners suspend and restore a member from Admin", async ({ page }) => {
   await signUp(page, ownerEmail);
   await createCommunity(page, "Access Circle", "Owner");
   const invitation = await invite(page, memberEmail);
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await signUp(page, memberEmail, new URL(invitation).pathname);
   await join(page, "Access Circle", "Neighbor");
 
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await signIn(page, ownerEmail);
   await expect(page.getByRole("link", { name: "Your Communities", exact: true })).toBeVisible();
   await page.goto("/c/access-circle/admin/members-and-invitations");
@@ -25,14 +25,14 @@ test("owners suspend and restore a member from Admin", async ({ page }) => {
 
   await access.getByRole("button", { name: "Suspended", exact: true }).click();
   await expect(access.getByText("Neighbor", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await expect(page.getByRole("heading", { name: "Your people are here.", exact: true })).toBeVisible();
   await signIn(page, memberEmail);
   await expect(page.getByRole("link", { name: "Your Communities", exact: true })).toBeVisible();
   await page.goto("/c/access-circle/welcome");
   await expect(page.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await expect(page.getByRole("heading", { name: "Your people are here.", exact: true })).toBeVisible();
   await signIn(page, ownerEmail);
   await expect(page.getByRole("link", { name: "Your Communities", exact: true })).toBeVisible();
@@ -44,7 +44,7 @@ test("owners suspend and restore a member from Admin", async ({ page }) => {
   await suspended.getByRole("button", { name: "Confirm restoration", exact: true }).click();
   await expect(page.getByText("Neighbor’s access restored.", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await expect(page.getByRole("heading", { name: "Your people are here.", exact: true })).toBeVisible();
   await signIn(page, memberEmail);
   await expect(page.getByRole("link", { name: "Your Communities", exact: true })).toBeVisible();

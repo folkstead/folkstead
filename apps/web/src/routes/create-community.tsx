@@ -8,7 +8,7 @@ import {
   createCommunitySchema,
 } from "../../../../libs/contracts/src/community";
 import type { Community, CreateCommunity } from "../../../../libs/contracts/src/community";
-import { Button, Field, PageHeader } from "../../../../libs/ui/src/controls";
+import { BackLink, Button, Field, PageHeader } from "../../../../libs/ui/src/controls";
 import { ApiError, api } from "../api";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "../features/community-admin/community-appearance-controls";
 import { useAction, useCreateOperation } from "../state";
@@ -93,6 +93,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
 
   return (
     <>
+      {stage === 1 && !created && <BackLink><Link to="/communities">Back to Your Communities</Link></BackLink>}
       <div ref={heading}>
         <PageHeader
           eyebrow={created ? "Your community is ready" : "Create a community · " + stage + " of 2"}
@@ -121,7 +122,6 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
               error={fieldError("displayName")} controlProps={{ name: "displayName", value: data.displayName.get(), onChange: (event) => data.displayName.set(event.target.value), required: true, maxLength: 60 }} />
             {status.message && <p className="error" role="alert">{status.message}</p>}
             <div className="row spread">
-              <Link to="/communities">Back to your communities</Link>
               <Button type="submit">Continue</Button>
             </div>
           </form>

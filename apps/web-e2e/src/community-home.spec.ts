@@ -4,7 +4,7 @@ import { chatMessageSchema, chatReadPositionSchema } from "../../../libs/contrac
 import type { ChatFeed } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { memberAccessListSchema } from "../../../libs/contracts/src/members.js";
-import { createCommunity, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -39,7 +39,7 @@ test("Home shows this community's unread feeds, leaves read positions alone, and
     await signUp(page, "home-unread-owner@example.test");
     await createCommunity(page, "Home Unread Garden", "Garden owner");
     const gardenInvitation = await invite(page, memberEmail);
-    await page.getByRole("link", { name: "Your Communities", exact: true }).click();
+    await goToYourCommunities(page);
     await createCommunity(page, "Home Unread Orchard", "Orchard owner");
     const orchardInvitation = await invite(page, memberEmail);
     await signUp(member, memberEmail, new URL(gardenInvitation).pathname);

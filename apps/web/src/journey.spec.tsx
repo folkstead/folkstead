@@ -6,13 +6,14 @@ import type { MeetupChangeNotice, MeetupDetail, MeetupListSummary } from "../../
 import { setDisplayMode } from "./display-mode";
 import { router } from "./router";
 
-const { signup, verification } = vi.hoisted(() => ({
+const { signup, verification, signOutRequest } = vi.hoisted(() => ({
   signup: vi.fn<() => Promise<{ error: null }>>(),
   verification: vi.fn<() => Promise<{ error: { code: string } | null }>>(),
+  signOutRequest: vi.fn<() => Promise<{ error: { code: string } | null }>>(),
 }));
 
 vi.mock("./auth-client", () => ({
-  auth: { signUp: { email: signup }, sendVerificationEmail: verification },
+  auth: { signUp: { email: signup }, sendVerificationEmail: verification, signOut: signOutRequest },
 }));
 
 const container = document.createElement("div");
@@ -160,6 +161,68 @@ it("offers the guided create flow from an empty communities list", async () => {
   expect(container.querySelector('a[href="/communities/new"]')?.textContent ?? "").toMatch(/create a community/i);
 });
 
+it("names each page in the browser title", async () => {
+  mockApi(() => Response.json([first]));
+  await visit("/communities");
+  expect(document.title).toBe("Your Communities \u00b7 Folkstead");
+});
+
+it("opens the account menu with the email and platform links, and closes it with Escape", async () => {
+  mockApi(() => Response.json([first]));
+  await visit("/communities");
+  const trigger = element('button[aria-label="Account menu"]', HTMLButtonElement);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(container.querySelector("#account-menu")).toBeNull();
+  await interact(() => trigger.click());
+  const menu = element("#account-menu", HTMLElement);
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  expect(trigger.getAttribute("aria-controls")).toBe("account-menu");
+  expect(menu.querySelector(".account-identity")?.textContent).toBe("Signed in asnorth@example.test");
+  expect(Array.from(menu.querySelectorAll("a")).map((link) => link.textContent)).toEqual(["Your Communities", "Communities Dashboard"]);
+  expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe("Your Communities");
+  expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Sign out"]);
+  const dashboard = element('#account-menu a[href="/communities/dashboard"]', HTMLAnchorElement);
+  dashboard.focus();
+  await interact(() => {
+    dashboard.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(container.querySelector("#account-menu")).toBeNull();
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(trigger);
+});
+
+it("closes the account menu on an outside press and when focus leaves it", async () => {
+  mockApi(() => Response.json([first]));
+  await visit("/communities");
+  const trigger = element('button[aria-label="Account menu"]', HTMLButtonElement);
+  await interact(() => trigger.click());
+  await interact(() => {
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  });
+  expect(container.querySelector("#account-menu")).toBeNull();
+  await interact(() => trigger.click());
+  const signOutButton = element("#account-menu button", HTMLButtonElement);
+  signOutButton.focus();
+  await interact(() => signOutButton.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: document.body })));
+  expect(container.querySelector("#account-menu")).toBeNull();
+});
+
+it("keeps the Sign out label while pending and reports a failure inside the open menu", async () => {
+  mockApi(() => Response.json([first]));
+  const pending = Promise.withResolvers<{ error: { code: string } | null }>();
+  signOutRequest.mockReturnValueOnce(pending.promise);
+  await visit("/communities");
+  await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
+  const signOutButton = element("#account-menu button", HTMLButtonElement);
+  await interact(() => signOutButton.click());
+  expect(signOutButton.textContent).toBe("Sign out");
+  expect(signOutButton.disabled).toBe(true);
+  await interact(() => pending.resolve({ error: { code: "FAILED" } }));
+  expect(signOutRequest).toHaveBeenCalledTimes(1);
+  expect(signOutButton.disabled).toBe(false);
+  expect(container.querySelector("#account-menu")?.querySelector('[role="alert"]')?.textContent).toBe("We couldn't sign you out. Please try again.");
+});
+
 it("keeps a creation draft and blocks duplicate submissions while a request is pending", async () => {
   const response = Promise.withResolvers<Response>();
   const fetcher = mockApi((path) => {
@@ -220,6 +283,7 @@ it("offers the same generic invitation help for unavailable links, without commu
   mockApi(() => Response.json({ name: "Private community", email: "private@example.test" }, { status: 404 }));
   await visit("/invitations/expired-or-other-recipient");
   expect(container.querySelector("h1")?.textContent).toBe("This invitation is unavailable.");
+  expect(document.title).toBe("This invitation is unavailable \u00b7 Folkstead");
   expect(container.textContent).toMatch(/different email address/i);
   expect(container.textContent).not.toMatch(/Private community|private@example.test/);
   expect(button("Sign in with a different account")).toBeDefined();

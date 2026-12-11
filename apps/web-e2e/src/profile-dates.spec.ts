@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { createCommunity, fillDate, invite, join, saveSettings, signIn, signUp } from "./fixtures.js";
+import { backLink, createCommunity, fillDate, goToYourCommunities, invite, join, saveSettings, signIn, signOut, signUp } from "./fixtures.js";
 
 async function dragWidget(page: Page, source: Locator, target: Locator, expectDropTarget = true) {
   const from = await source.boundingBox();
@@ -151,7 +151,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member.getByRole("link", { name: "North owner", exact: true })).toBeVisible();
     await member.getByRole("link", { name: "North member (You)", exact: true }).click();
     await expect(member.getByRole("heading", { name: "North member", exact: true })).toBeVisible();
-    await member.getByRole("link", { name: "Back to Members", exact: true }).click();
+    await (await backLink(member, "Back to Members")).click();
     await expect(member.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
     await member.getByRole("link", { name: "Profile", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Milestones", level: 2 })).toBeVisible();
@@ -246,7 +246,7 @@ test("owners arrange profile dates and members share them independently within e
     await page.reload();
     await expect(page.getByText("February 28", { exact: true })).toBeVisible();
 
-    await page.getByRole("link", { name: "Your Communities", exact: true }).click();
+    await goToYourCommunities(page);
     await createCommunity(page, "South Dates", "South owner");
     await member.goto(await invite(page, memberEmail));
     await join(member, "South Dates", "South member");
@@ -282,7 +282,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(birthdayMonth).toHaveValue("");
     await expect(birthdayDay).toHaveValue("");
 
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await signOut(page);
     await expect(page).toHaveURL(/\/sign-in/);
     for (const path of [adminPath, settingsPath]) {
       await page.goto(path);
