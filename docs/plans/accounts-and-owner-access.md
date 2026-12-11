@@ -29,6 +29,25 @@ Status: Shared login, community identities, and lifecycle defaults confirmed; re
   administrator manages only their community. Shared login grants platform staff
   no automatic access to private community content.
 
+## Profile setup when joining another community
+
+Status: Agreed direction for a future onboarding improvement.
+
+- Keep a display name as the only required profile field when joining. Members
+  can start fresh and add optional details later.
+- Offer **Copy from another community** as a secondary action when the signed-in
+  member has an existing profile they can access. Let them select their own
+  profile and review, edit, or remove the copied values before saving.
+- Copy only the display name and, where supported, the profile photo and bio.
+  Keep custom answers, Profile Dates, and sharing preferences specific to the
+  community. Apply the destination community's defaults to the new profile.
+- Save the confirmed fields as an independent profile with no visible source or
+  source membership. Only the member can see the source in the picker. Later
+  edits apply to the profile being edited.
+- Verify that a member can start fresh or copy and edit their own profile, that
+  another member's profile cannot be used as a source, and that private fields
+  and source membership stay out of the destination profile.
+
 ## Confirmed lifecycle defaults
 
 - Leaving a community immediately revokes access to that community without affecting
