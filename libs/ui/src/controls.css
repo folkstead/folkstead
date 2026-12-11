@@ -134,9 +134,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 
 /* Linked card: the title link covers the whole card; other controls stay separately clickable. */
 .linked-card { position: relative; }
-.linked-card :is(h2, h3) > a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.linked-card :is(h2, h3) > a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-lg); }
 .linked-card :is(h2, h3) > a:focus-visible { outline: none; }
-.linked-card:has(:is(h2, h3) > a:focus-visible) { outline: 3px solid var(--ring); outline-offset: 3px; }
+.linked-card :is(h2, h3) > a:focus-visible::after { outline: 3px solid var(--ring); outline-offset: 3px; border-radius: var(--radius-lg); }
 .linked-card :is(a, button, summary, input, select, textarea):not(:is(h2, h3) > a) { position: relative; z-index: 1; }
 @media (hover: hover) and (pointer: fine) { .linked-card:hover { border-color: var(--border-strong); box-shadow: var(--elevation-2); } }
 .clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

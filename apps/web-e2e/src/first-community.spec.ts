@@ -28,6 +28,10 @@ test("a verified owner invites a member who joins and persists a conversation", 
     const ownerCard = page.locator("li.community-card").filter({ hasText: community });
     await expect(ownerCard.getByText("Owner", { exact: true })).toBeVisible();
     // The whole card is the target: its centre is not the title.
+    await ownerCard.getByRole("link", { name: community, exact: true }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    expect(await ownerCard.getByRole("link", { name: community, exact: true }).evaluate((link) => getComputedStyle(link, "::after").outlineStyle), "focused cards show the ring").toBe("solid");
     await ownerCard.click();
     await expect(page).toHaveURL(/\/c\/the-sunday-table\/home$/);
     await page.getByRole("link", { name: "Discussions", exact: true }).click();
