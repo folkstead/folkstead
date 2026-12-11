@@ -40,7 +40,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
 
     await page.goto(detailPath);
     await expect(page.getByRole("button", { name: "Confirm meetup", exact: true })).toHaveCount(0);
-    await page.getByRole("radio", { name: "Yes", exact: true }).check();
+    await page.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Yes", { exact: true }).click();
     await page.getByLabel("How will you join?", { exact: true }).selectOption("online");
     await expect(page.getByRole("checkbox", { name: "Share my attendance with this community", exact: true })).not.toBeChecked();
     await page.getByRole("checkbox", { name: "Share my attendance with this community", exact: true }).check();
@@ -61,7 +61,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(member.getByText("Proposed", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("radio", { name: "Yes", exact: true })).not.toBeChecked();
-    await page.getByRole("radio", { name: "Maybe", exact: true }).check();
+    await page.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Maybe", { exact: true }).click();
     await page.getByLabel("How will you join?", { exact: true }).selectOption("in-person");
     await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
     await expect(page.getByText("RSVP saved.", { exact: true })).toBeVisible();
