@@ -1,16 +1,19 @@
 import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, count, desc, eq, gt, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 import type {
   ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, ChatPinsQuery, ChatSearchQuery, CreateChatMessage, EditChatMessage, RemoveChatMessage, SetChatPin, SetChatReaction,
 } from "../../../../libs/contracts/src/chat.js";
-import { activeCommunityMember } from "../communities/membership.guard.js";
+import type { DashboardAnnouncements } from "../../../../libs/contracts/src/communities-dashboard.js";
+import { activeCommunityAccount, activeCommunityMember } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { chatMeetupQuote, chatQuoteExcerptLength } from "../../../../libs/contracts/src/chat.js";
 import {
-  chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatModerationAction, chatMutation, chatReaction, chatReadPosition, membership, user,
+  chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatModerationAction, chatMutation, chatReaction, chatReadPosition,
+  community, membership, user,
 } from "../db/schema.js";
 import { MeetupsService } from "../meetups/meetups.service.js";
 import { ChatFeedWakeups, recordChatChange } from "./feed-changes.js";
@@ -48,6 +51,18 @@ function encodePageCursor(value: PageCursor) {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
+function unreadMessages(
+  communityId: string | typeof membership.communityId,
+  feed: ChatFeed,
+  memberId: string | typeof membership.id,
+  readSequence: number | SQL<number>,
+) {
+  return and(
+    eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, readSequence),
+    ne(chatMessage.authorId, memberId), isNull(chatMessage.removedAt),
+  );
+}
+
 function requireMember(db: ReadDatabase, accountId: string, communityId: string): Member {
   const row = db.select({ membership }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(and(
     eq(membership.communityId, communityId),
@@ -81,6 +96,23 @@ export class ChatService {
     )).get()?.changeHead ?? 0;
   }
 
+  unreadAnnouncements(accountId: string): DashboardAnnouncements {
+    const feed = "announcements";
+    const unread = this.db.select({ id: chatMessage.id }).from(chatMessage).where(unreadMessages(
+      membership.communityId, feed, membership.id, sql<number>`coalesce(${chatReadPosition.sequence}, 0)`,
+    ));
+    return this.db.select({ communityName: community.name, communitySlug: community.slug }).from(membership)
+      .innerJoin(user, eq(user.id, membership.accountId))
+      .innerJoin(community, eq(community.id, membership.communityId))
+      .leftJoin(chatReadPosition, and(
+        eq(chatReadPosition.communityId, membership.communityId),
+        eq(chatReadPosition.feed, feed),
+        eq(chatReadPosition.memberId, membership.id),
+      ))
+      .where(and(activeCommunityAccount(accountId), exists(unread)))
+      .orderBy(asc(sql`${community.name} collate nocase`), asc(community.slug)).all();
+  }
+
   messages(accountId: string, communityId: string, feed: ChatFeed, query: ChatMessagesQuery) {
     return this.db.transaction((tx) => {
       const member = requireMember(tx, accountId, communityId);
@@ -90,10 +122,7 @@ export class ChatService {
       const readSequence = tx.select({ sequence: chatReadPosition.sequence }).from(chatReadPosition).where(and(
         eq(chatReadPosition.communityId, communityId), eq(chatReadPosition.feed, feed), eq(chatReadPosition.memberId, member.id),
       )).get()?.sequence ?? 0;
-      const unreadWhere = and(
-        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, readSequence),
-        ne(chatMessage.authorId, member.id), isNull(chatMessage.removedAt),
-      );
+      const unreadWhere = unreadMessages(communityId, feed, member.id, readSequence);
       const firstUnreadSequence = tx.select({ sequence: chatMessage.sequence }).from(chatMessage)
         .where(unreadWhere).orderBy(asc(chatMessage.sequence)).limit(1).get()?.sequence ?? null;
       const unreadCount = tx.select({ value: count() }).from(chatMessage).where(unreadWhere).get()?.value ?? 0;

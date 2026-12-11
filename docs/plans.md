@@ -20,7 +20,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities merged; calendar download implemented, pending review | Reviewing calendar download or starting the next Meetup follow-up |
 | [Community Chat](plans/community-chat.md) | Slices 1–2 merged; Slice 3 implemented, pending review; reporting deferred | Reviewing message search and pins, or planning history access and direct messages |
-| [Communities Dashboard](plans/communities-dashboard.md) | Slice 1 implemented, pending review; Slices 2–3 proposed | Reviewing Meetup priorities across active memberships or planning unread summaries |
+| [Communities Dashboard](plans/communities-dashboard.md) | Slice 1 merged; Slice 2 implemented, pending review; Slice 3 proposed | Reviewing Meetup priorities or unread Announcements across active memberships |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
 | [Profile fields and Profile Dates](plans/profile-fields.md) | First slice implemented, pending review | Planning field types, community-defined dates, profile layout, and member sharing |
