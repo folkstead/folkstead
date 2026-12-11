@@ -11,7 +11,7 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(nav).toBeVisible();
   await expect(nav.getByRole("link", { name: "Welcome", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Meetups", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Conversations", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Chat", exact: true })).toBeVisible();
 
   const geometry = await nav.evaluate((element) => {
     const box = element.getBoundingClientRect();
@@ -24,14 +24,21 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(nav.getByRole("link", { name: "Profile", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Invitations", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Admin", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Conversations", exact: true })).toBeVisible();
 
   await page.keyboard.press("Escape");
   await expect(nav.getByRole("link", { name: "Profile", exact: true })).toBeHidden();
   await expect(more).toBeFocused();
 
+  await nav.getByRole("link", { name: "Chat", exact: true }).click();
+  await expect(page).toHaveURL(/\/c\/mobile-garden\/chat$/);
+  await expect(page.getByRole("heading", { name: "Chat", exact: true })).toBeVisible();
+
+  await more.click();
   await nav.getByRole("link", { name: "Conversations", exact: true }).click();
   await expect(page).toHaveURL(/\/c\/mobile-garden\/conversations$/);
   await expect(page.getByRole("heading", { name: "Start a conversation" })).toBeVisible();
+  await more.click();
   await expect(nav.getByRole("link", { name: "Conversations", exact: true })).toHaveAttribute("aria-current", "page");
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const barBox = await nav.boundingBox();
@@ -41,7 +48,6 @@ test("mobile community navigation stays reachable and reserves content space", a
   expect(barBox.y + barBox.height).toBe(geometry.viewport);
   expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(barBox.y);
 
-  await more.click();
   await nav.getByRole("link", { name: "Admin", exact: true }).press("Tab");
   await expect(page.getByLabel("Topic", { exact: true })).toBeFocused();
   await expect(more).toHaveAttribute("aria-expanded", "false");

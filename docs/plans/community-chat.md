@@ -1,8 +1,7 @@
 # Community Chat implementation plan
 
-Status: Proposed. This document records the slice plan and recommended defaults
-for review. Implementation, publication, merge, and deployment require their
-applicable authorization.
+Status: Slice 1 implemented, pending review. Member reporting is deferred.
+Slices 2–4 remain proposed.
 
 [Planning index](../plans.md) · [Meetups and Chat roadmap](meetups-and-chat.md) ·
 [Account boundaries](accounts-and-owner-access.md) ·
@@ -30,22 +29,24 @@ Use the existing Nx, strict TypeScript, React/TanStack Router, NestJS, Drizzle,
 SQLite, Better Auth, and Zod stack. After implementation approval, use
 `waypoint:executing-plans` for the coupled tasks. One implementation worker owns
 each task's red/green cycle. The coordinator owns integration, Git, preview,
-PR, and CI. Planning is the current authorized scope.
+PR, and CI.
 
 ## Slice 1 — Community Chat and Announcements
 
 ### Member experience and permissions
 
 - Add **Chat** to community navigation. Keep **Community Chat** first and
-  **Announcements** in a fixed second position within Chat. Any active member
+  **Announcements** second in a feed list to the left of the conversation on
+  desktop and above it on mobile. Any active member
   can read both feeds and post in Community Chat. Only a current community
   owner can post or reply in Announcements. Owners can remove messages from
   either shared feed and cannot edit another member's text.
 - Show the community and posting display name near the composer. Use a labeled,
   multiline plain-text input with a 2,000-character limit and visible Send button.
   Enforce the same limit on the server. Preserve keyboard access
-  to message actions without requiring gestures. Keep the composer and controls
-  stable while sending, loading older history, or reconnecting. Show sending,
+  to message actions without requiring gestures. Give the timeline its own
+  scroll area and keep the composer in view when the viewport has room. Keep
+  controls stable while sending, loading older history, or reconnecting. Show sending,
   sent, and failed states. Preserve a failed send for retry and keep any later
   draft when an earlier send resolves. Drafts survive in-app feed switches in
   memory, keyed by membership and feed. Clear them on community switch or sign-out.
@@ -58,7 +59,7 @@ PR, and CI. Planning is the current authorized scope.
   until the member returns to the live timeline. Read position advances
   monotonically across devices. Removed messages and one's own sends do not
   count toward unread totals.
-- Proposed default: members can browse retained history from before they joined.
+- Members can browse retained history from before they joined.
   Explain this on invitation acceptance and initialize their unread positions at
   each feed's latest message in the transaction that creates the membership.
   A newly created community starts with empty feeds and a zero read baseline.
@@ -72,10 +73,11 @@ PR, and CI. Planning is the current authorized scope.
 - Members can edit or remove their own messages, subject to posting permission
   for edits. Display edited state. A stale edit conflicts and keeps the draft.
   Owner removal of another member's message requires a reason and records who
-  acted and when. Normal reads show only a removal placeholder. Preserve shared
-  history on departure and follow the account-deletion attribution rule.
+  acted and when. Keep owner removal audit entries to scoped actor, target,
+  reason, and time. Normal reads show only a removal placeholder. Preserve
+  shared history on departure and follow the account-deletion attribution rule.
 
-### Reporting and retention
+### Deferred member reporting and retention
 
 - Include a report action on another member's message. Before submission, show
   what will be shared with current owners, including the reported version, the
@@ -87,10 +89,11 @@ PR, and CI. Planning is the current authorized scope.
 - Store the reported text separately from the live message. Only the reporting
   and owner review flows may use report records. Removal clears the live text
   and quotes while preserving already-submitted evidence until its expiry.
-  Keep owner removal audit entries to scoped actor, target, reason, and time.
-  Exclude report evidence and moderation reasons from the timeline and live events.
-- Before authorizing this slice, confirm historical access and the report policy.
-  The proposed pilot policy is a 30-day evidence window from submission, with
+  Exclude report evidence from the timeline and live events. When reporting is
+  approved, test disclosure, duplicate and rate-limited reports, edit and removal
+  races, cross-community denial, expiry, and review access after role changes.
+- Before authorizing reporting, confirm the report policy. The proposed pilot
+  policy is a 30-day evidence window from submission, with
   expired evidence unavailable to reviewers and purged from active storage.
   Confirm backup handling, visibility for reports about an owner, and the
   process for personal-information removal before enabling reports for members.
@@ -100,9 +103,9 @@ PR, and CI. Planning is the current authorized scope.
 ### Data, routes, and live updates
 
 - Add an additive migration for messages, feed ordering and changes, private
-  read positions, reports, and moderation actions. Each row uses the stable
+  read positions, and moderation actions. Each row uses the stable
   community ID, with feed and membership identity wherever applicable. Use
-  composite foreign keys for authors, quote sources, report targets, and other
+  composite foreign keys for authors, quote sources, and other
   references. Keep database rows private and share Zod request and response
   contracts in `libs/contracts/src/chat.ts`. Serve only scoped display names
   and member references under the established profile access rules.
@@ -113,9 +116,7 @@ PR, and CI. Planning is the current authorized scope.
   `GET messages` provides the initial snapshot and older or around-target pages
   of up to 50 rows. `POST messages`, `PATCH messages/:id`, and
   `DELETE messages/:id` create, edit, and remove. Use `GET changes`, `GET/PUT read`,
-  and `GET events` for catch-up, private read state, and live wakeups. Owner review
-  of reports lives in the same
-  community-scoped Chat module.
+  and `GET events` for catch-up, private read state, and live wakeups.
 - Use the existing creation-operation key for sends. Scope it to community,
   feed, and author. Store a fingerprint of the original validated request so
   replay can reject a changed payload even after an edit or removal. Replay
@@ -165,8 +166,7 @@ implements the smallest change, reruns its focused check, and reviews the diff.
 | 1. Shared timeline and writes | `libs/contracts/src/chat.ts`, `apps/api/src/chat/`, module wiring in `apps/api/src/app.module.ts`, `apps/api/src/db/schema.ts`, additive `apps/api/migrations/`. Reuse session, membership, origin, and operation-key behavior. | `apps/api/src/chat/chat.spec.ts` proves two-feed permissions, foreign references and cursors, retry after lost response, stale edit conflict, removal and quote behavior, stable ordering and bounded target lookup. |
 | 2. Catch-up and private reads | Extend the Chat API and persistence from task 1. Reuse fresh session reads and membership authorization. Update `apps/api/src/invitations/invitations.service.ts` for initial read positions. | API and stream checks cover snapshot/write races, multi-page catch-up, missed edits/removals, repeat notices, stale cursors, multi-device monotonic reads, and logout, expiry, and revocation on open streams. |
 | 3. Shared-feed UI | `apps/web/src/features/chat/`, `apps/web/src/router.tsx`, `apps/web/src/routes/communities.tsx`, and `apps/web/src/routes/join.tsx`. Consume tasks 1–2 and use shared theme tokens and controls. | `apps/web/src/features/chat/chat.spec.tsx` covers drafts, stable pending controls, hidden or covered timeline, scroll anchoring, scoped switch, quote/link navigation, and accessible errors and actions. |
-| 4. Reports and owner review | Extend the Chat module and feature UI after the report policy is confirmed. Consume the message version and owner checks from task 1. | API and UI tests cover disclosure, duplicate/rate-limited reports, edit/remove races, cross-community denial, expiry, owner access loss, and evidence visibility after removal. |
-| 5. End-to-end verification | `apps/web-e2e/src/chat.spec.ts` and existing fixtures. Depends on tasks 1–4. | Two members exchange messages live, recover from a lost send response and disconnect, resume unread with scroll preserved, and exercise reporting and owner removal. The same login uses distinct profiles in two communities. An outsider or revoked member cannot read or receive live activity. |
+| 4. End-to-end verification | `apps/web-e2e/src/chat.spec.ts` and existing fixtures. Depends on tasks 1–3. | Two members exchange messages live, recover from a lost send response and disconnect, resume unread with scroll preserved, and exercise owner removal. The same login uses distinct profiles in two communities. An outsider or revoked member cannot read or receive live activity. |
 
 Use `pnpm exec vitest run --config apps/api/vitest.config.ts apps/api/src/chat/chat.spec.ts`
 and `pnpm exec vitest run --config apps/web/vite.config.ts apps/web/src/features/chat/chat.spec.tsx`
@@ -176,6 +176,17 @@ and required `CI` must pass on the current PR head. Start the isolated demo
 preview using the [repository instructions](../../README.md#local-demo) before
 PR/CI. Verify desktop, mobile, keyboard, and API behavior and keep the preview
 running for the user's hands-on check.
+
+## Planned follow-up — Community history access setting
+
+Add an owner-managed setting under **Admin → Privacy & Access** to control whether
+members can see retained messages from before they joined. Preserve Slice 1's
+visibility rule as the default for existing communities. Apply the selected rule
+on the server to both shared feeds, including timeline pages, message links,
+quoted excerpts, and live catch-up. Reflect the setting in the invitation preview
+and confirm what happens to existing memberships, cached messages, and open
+timelines when an owner changes it. Test tenant isolation and the visibility
+boundary on every read path.
 
 ## Slice 2 — Meetup links and reactions
 

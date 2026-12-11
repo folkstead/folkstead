@@ -15,11 +15,11 @@ slice per implementation thread and leave the next slice for its own handoff.
 | Document | Status | Read when |
 | --- | --- | --- |
 | [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
-| [Community Admin](plans/community-admin.md) | Slice 1 merged; Slices 2–9 proposed | Planning member access, field privacy, ownership transfer, or appearance |
+| [Community Admin](plans/community-admin.md) | Slice 1 merged; Slice 2 implemented, pending review; Slices 3–9 proposed | Planning member access, field privacy, ownership transfer, or appearance |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities merged; calendar download implemented, pending review | Reviewing calendar download or starting the next Meetup follow-up |
-| [Community Chat](plans/community-chat.md) | Proposed | Reviewing Chat and Announcements, Meetup sharing, search, and direct-message slices |
+| [Community Chat](plans/community-chat.md) | Slice 1 implemented, pending review; reporting deferred | Reviewing Chat and Announcements, the community history setting, Meetup sharing, search, and direct messages |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
 | [Profile fields and Profile Dates](plans/profile-fields.md) | First slice implemented, pending review | Planning field types, community-defined dates, profile layout, and member sharing |
@@ -30,7 +30,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [First community journey](plans/first-community-journey.md) | Implemented; tested and merged in PR #2; CI passed | Understanding the create/invite/join/conversation baseline |
 | [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations and design decisions | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
 
-Current work: review the first [Profile Dates slice](plans/profile-fields.md).
+Current work: review Community Admin Slice 2 and the first [Profile Dates slice](plans/profile-fields.md).
 Retention and operational account details remain launch prerequisites in [accounts](plans/accounts-and-owner-access.md).
 Creator access and initial versus future joining policies are confirmed in [product scope](plans/product-scope.md).
 Keep this index short; detailed decisions belong in their individual documents.

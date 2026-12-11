@@ -57,6 +57,20 @@
       "when": 1796963979021,
       "tag": "0007_community_create_request_fingerprint",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796965629267,
+      "tag": "0008_community_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796968412645,
+      "tag": "0009_member_access_revision",
+      "breakpoints": true
     }
   ]
 }

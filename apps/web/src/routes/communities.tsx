@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Community } from "../../../../libs/contracts/src/community";
 import { Button } from "../../../../libs/ui/src/controls";
 import { communityPath } from "../api";
+import { enterChatCommunity } from "../features/chat/draft-store";
 
 export function Intro({ label, title, children }: { label?: string; title: string; children?: ReactNode }) {
   return (
@@ -68,13 +69,14 @@ export function CommunitiesPage({ communities }: { communities: Community[] }) {
 }
 
 export function CommunityFrame({ community }: { community: Community }) {
+  enterChatCommunity(community.id);
   const params = { slug: community.slug };
   const { href, pathname } = useRouterState({ select: (state) => state.location });
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const section = pathname.split("/")[3] ?? "";
-  const secondaryActive = ["members", "profile", "invitations", "admin"].includes(section);
+  const secondaryActive = ["members", "profile", "invitations", "admin", "conversations"].includes(section);
 
   useEffect(() => setMoreOpen(false), [community.id, href]);
   useEffect(() => {
@@ -96,6 +98,7 @@ export function CommunityFrame({ community }: { community: Community }) {
       <nav className="community-nav" aria-label="Community">
         <Link to="/c/$slug/welcome" params={params} activeOptions={{ exact: true }}>Welcome</Link>
         <Link to="/c/$slug/meetups" params={params}>Meetups</Link>
+        <Link to="/c/$slug/chat" params={params}>Chat</Link>
         <Link to="/c/$slug/conversations" params={params}>Conversations</Link>
         <Link to="/c/$slug/members" params={params}>Members</Link>
         <Link to="/c/$slug/profile" params={params}>Profile</Link>
@@ -111,8 +114,8 @@ export function CommunityFrame({ community }: { community: Community }) {
         <Link to="/c/$slug/meetups" params={params}>
           <NavIcon name="calendar" /> <span>Meetups</span>
         </Link>
-        <Link to="/c/$slug/conversations" params={params}>
-          <NavIcon name="chat" /> <span>Conversations</span>
+        <Link to="/c/$slug/chat" params={params}>
+          <NavIcon name="chat" /> <span>Chat</span>
         </Link>
         <div
           className="community-mobile-more"
@@ -128,6 +131,7 @@ export function CommunityFrame({ community }: { community: Community }) {
             <NavIcon name="more" /> <span>More</span>
           </button>
           {moreOpen && <div className="community-more-menu" id="community-more-menu">
+            <Link to="/c/$slug/conversations" params={params} onClick={closeMore}>Conversations</Link>
             <Link to="/c/$slug/members" params={params} onClick={closeMore}>Members</Link>
             <Link to="/c/$slug/profile" params={params} onClick={closeMore}>Profile</Link>
             {community.membership.role === "owner" && <>

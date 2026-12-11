@@ -85,10 +85,11 @@ area. Folkstead carries those interaction patterns into its community shell.
 [Navigation implementation](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L416)
 · [Responsive styles](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/styles.css#L2067)
 
-Welcome, Meetups, and Conversations stay visible on phones. More contains
-Members and Profile, plus Invitations and Admin for owners, to keep labels
-legible at narrow widths. Links stay scoped to the current community. Desktop
-keeps its full community navigation.
+Welcome, Meetups, and Chat stay visible on phones. Chat gets a primary slot,
+as it does in Virtue Crew. More contains Conversations, Members, and Profile,
+plus Invitations and Admin for owners, to keep labels legible at narrow widths.
+Links stay scoped to the current community. Desktop keeps its full community
+navigation.
 
 Verify at phone width that the bar stays visible while scrolling, the last
 content can scroll clear of it, and selecting a destination updates the current

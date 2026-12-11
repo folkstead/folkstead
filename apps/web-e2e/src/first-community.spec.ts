@@ -72,6 +72,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
 
     const topic = "What should we bring?";
     const message = '<script>alert("plain text")</script>';
+    await member.getByRole("navigation", { name: "Community mobile" }).getByRole("button", { name: "More" }).click();
     await post(member, topic, message);
     await expect(member.getByText(message, { exact: true })).toBeVisible();
     await expect(member.getByText("Jamie", { exact: true })).toBeVisible();
