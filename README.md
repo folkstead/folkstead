@@ -6,7 +6,7 @@
 
 Each community has its own members, identity, Meetups, and conversations, all on one shared platform.
 
-[![CI](https://github.com/octadecimal/folkstead/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/octadecimal/folkstead/actions/workflows/ci.yml)
+[![CI](https://github.com/folkstead/folkstead/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/folkstead/folkstead/actions/workflows/ci.yml)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![NestJS](https://img.shields.io/badge/NestJS-12-E0234E?logo=nestjs&logoColor=white)

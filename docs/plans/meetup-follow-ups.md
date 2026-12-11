@@ -57,7 +57,7 @@ participation mode and attendance-sharing choices.
 
 ## 2. Calendar download
 
-Status: Merged in PR #19 at `1685f20`.
+Status: Merged in PR #19 at `a4ef268`.
 
 Add an `.ics` download to the detail page for an upcoming confirmed Meetup. Use
 the event title, start and end instants, a stable event identifier, and the
