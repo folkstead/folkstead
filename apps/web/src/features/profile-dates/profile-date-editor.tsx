@@ -286,7 +286,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
     </form>;
   }
 
-  if (unavailable) return <PageHeader title="This page is unavailable." />;
+  if (unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
   return <>
     <PageHeader eyebrow={community.name} title="Edit Profile" actions={<>
       <Button type="button" variant="secondary" onClick={() => void copyLink()}>Copy profile link</Button>
@@ -326,7 +326,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         })} />
       </> : <p className="hint">There are no Profile Dates available to edit.</p>}
       {profile.inactiveEntries.length > 0 && <section className="panel stack">
-        <h2>Manage saved dates</h2>
+        <h2>Manage Saved Dates</h2>
         <p className="hint">Only you can see these inactive dates.</p>
         <ul className="item-rows">
           {profile.inactiveEntries.map((field) => <li className="stack-tight inactive-date" key={field.id}>

@@ -121,7 +121,7 @@ it("deletes a member's saved date from an archived field and refreshes the list"
   vi.stubGlobal("fetch", remove);
   act(() => root.render(<ProfileDateEditor community={community} initial={inactive} />));
 
-  expect(container.textContent).toContain("Manage saved dates");
+  expect(container.textContent).toContain("Manage Saved Dates");
   expect(container.textContent).toContain("January 1");
   await click("Delete Birthday");
 

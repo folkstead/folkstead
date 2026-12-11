@@ -1,7 +1,7 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Community } from "../../../../libs/contracts/src/community";
-import { Button, EmptyState, PageHeader } from "../../../../libs/ui/src/controls";
+import { Button, ChevronIcon, Chip, EmptyState, PageHeader } from "../../../../libs/ui/src/controls";
 import { communityPath } from "../api";
 import { enterChatCommunity } from "../features/chat/draft-store";
 
@@ -34,26 +34,43 @@ export function communityLogo(community: Community) {
 }
 
 export function CommunitiesPage({ communities }: { communities: Community[] }) {
+  const id = useId();
+  const create = <Button asChild><Link to="/communities/new">Create a community</Link></Button>;
   return (
     <>
-      <PageHeader title="Your Communities" actions={<>
-        <Button asChild variant="secondary"><Link to="/communities/dashboard">Communities Dashboard</Link></Button>
-        <Button asChild><Link to="/communities/new">Create a community</Link></Button>
-      </>}>Choose where you’d like to spend time today.</PageHeader>
+      <PageHeader title="Your Communities" actions={communities.length ? create : undefined}>Choose where you’d like to spend time today.</PageHeader>
       {communities.length ? (
-        <ul className="community-list">
-          {communities.map((community) => (
-            <li className="panel community-card" data-theme={community.theme} key={community.id}>
-              <CommunityMark name={community.name} logo={communityLogo(community)} />
-              <div className="stack-tight">
-                <h2><Link to="/c/$slug/home" params={{ slug: community.slug }}>{community.name}</Link></h2>
-                <p className="reading-text">{community.purpose}</p>
-                <p className="hint">Your name here is {community.membership.displayName}.</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : <EmptyState title="No communities yet">Create a community or follow an invitation from someone you know.</EmptyState>}
+        <div className="stack">
+          <div className="panel settings-list">
+            <ul className="item-rows">
+              <li>
+                <Link to="/communities/dashboard" aria-labelledby={id + "-title"} aria-describedby={id + "-description"}>
+                  <span className="item-title" id={id + "-title"}>Communities Dashboard</span>
+                  <span className="hint" id={id + "-description"}>Upcoming meetups and unread messages across your communities.</span>
+                  <ChevronIcon />
+                </Link>
+              </li>
+            </ul>
+          </div>
+          <ul className="community-list">
+            {communities.map((community) => (
+              <li className="panel linked-card community-card" data-theme={community.theme} key={community.id}>
+                <CommunityMark name={community.name} logo={communityLogo(community)} />
+                <div className="stack-tight">
+                  <h2><Link to="/c/$slug/home" params={{ slug: community.slug }}>{community.name}</Link></h2>
+                  <p className="reading-text clamp-2">{community.purpose}</p>
+                  <p className="community-card-foot">
+                    {community.membership.role === "owner" && <Chip tone="accent">Owner</Chip>}
+                    <span className="hint">Your name here is {community.membership.displayName}.</span>
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <EmptyState title="No communities yet" action={create}>Create a community, or open an invitation link from someone you know.</EmptyState>
+      )}
     </>
   );
 }

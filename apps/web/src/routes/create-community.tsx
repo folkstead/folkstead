@@ -96,8 +96,8 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
       {stage === 1 && !created && <BackLink><Link to="/communities">Back to Your Communities</Link></BackLink>}
       <div ref={heading}>
         <PageHeader
-          eyebrow={created ? "Your community is ready" : "Create a community · " + stage + " of 2"}
-          title={created ? "Community logo" : stage === 1 ? "Create your community" : "Make it feel like your place."}
+          eyebrow={created ? "Your community is ready" : stage === 1 ? "Step 1 of 2" : "Create a Community · Step 2 of 2"}
+          title={created ? "Community Logo" : stage === 1 ? "Create a Community" : "Make it feel like your place."}
         >
           {created ? created.name : stage === 1 ? "Give your community a name and a reason to gather." : "A shared layout, with a personality that’s yours."}
         </PageHeader>

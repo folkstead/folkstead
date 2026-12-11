@@ -272,10 +272,10 @@ test("owners arrange profile dates and members share them independently within e
     await expect(page.getByText(/saved dates stay private when restored/i)).toBeVisible();
     await saveSettings(page);
     await member.reload();
-    await expect(member.getByRole("heading", { name: "Manage saved dates", exact: true })).toBeVisible();
+    await expect(member.getByRole("heading", { name: "Manage Saved Dates", exact: true })).toBeVisible();
     await member.getByRole("button", { name: "Delete Birthday", exact: true }).click();
     await expect(member.getByText("Birthday deleted.", { exact: true })).toBeVisible();
-    await expect(member.getByRole("heading", { name: "Manage saved dates", exact: true })).toBeHidden();
+    await expect(member.getByRole("heading", { name: "Manage Saved Dates", exact: true })).toBeHidden();
     await page.getByRole("button", { name: "Restore Birthday", exact: true }).click();
     await saveSettings(page);
     await member.reload();

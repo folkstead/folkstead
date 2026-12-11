@@ -16,6 +16,9 @@ async function downloadCalendar(page: Page) {
 }
 
 test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup", async ({ page, browser }) => {
+  // A long journey across a member, an outsider, and the owner. It takes well under the limit on a free machine but about 39s on a
+  // two-core runner with four workers (the same on master), so the default 45s limit left no margin.
+  test.setTimeout(120_000);
   const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, timezoneId: "Asia/Tokyo" });
   const outsiderContext = await browser.newContext();
   try {
@@ -175,7 +178,10 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(current).toContainText("America/Los_Angeles");
     await expect(current.locator("time")).toContainText(/2030.*GMT-7/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    const views = page.getByRole("navigation", { name: "Meetup views", exact: true });
+    await expect(views.getByRole("link", { name: "Upcoming", exact: true })).toHaveAttribute("aria-current", "page");
     await page.getByRole("link", { name: "Past", exact: true }).click();
+    await expect(views.getByRole("link", { name: "Past", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(changes).toHaveCount(0);
     await page.getByRole("link", { name: "Upcoming", exact: true }).click();
     await changes.getByRole("link", { name: "RSVP again", exact: true }).click();

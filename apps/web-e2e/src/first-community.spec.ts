@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { createCommunity, guidelines, invite, post, signIn, signOut, signUp } from "./fixtures.js";
+import { createCommunity, goToYourCommunities, guidelines, invite, post, signIn, signOut, signUp } from "./fixtures.js";
 
 test("a verified owner invites a member who joins and persists a conversation", async ({ page, browser }) => {
   const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -20,6 +20,20 @@ test("a verified owner invites a member who joins and persists a conversation", 
     const created = await page.request.get("/api/me/communities");
     expect(communitiesSchema.parse(await created.json()).filter(({ name }) => name === community)).toHaveLength(1);
     const invitation = await invite(page, memberEmail);
+    await goToYourCommunities(page);
+    const platform = page.getByRole("main");
+    await expect(platform.getByRole("link", { name: "Create a community", exact: true })).toHaveClass(/button--primary/);
+    await expect(platform.locator(".button--primary")).toHaveCount(1);
+    await expect(platform.getByRole("link", { name: "Communities Dashboard", exact: true })).toBeVisible();
+    const ownerCard = page.locator("li.community-card").filter({ hasText: community });
+    await expect(ownerCard.getByText("Owner", { exact: true })).toBeVisible();
+    // The whole card is the target: its centre is not the title.
+    await ownerCard.getByRole("link", { name: community, exact: true }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    expect(await ownerCard.getByRole("link", { name: community, exact: true }).evaluate((link) => getComputedStyle(link, "::after").outlineStyle), "focused cards show the ring").toBe("solid");
+    await ownerCard.click();
+    await expect(page).toHaveURL(/\/c\/the-sunday-table\/home$/);
     await page.getByRole("link", { name: "Discussions", exact: true }).click();
     await page.getByLabel("Topic", { exact: true }).fill("Keep this draft on refresh");
     await member.goto(invitation);
@@ -30,6 +44,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     const displayName = member.getByLabel(/Your name here/);
     await displayName.fill("Jamie");
     const consent = member.getByRole("checkbox", { name: "I agree to these community guidelines." });
+    expect((await member.locator("label.check-row").boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     const joinButton = member.getByRole("button", { name: "Join community" });
     await consent.check();
     const updatedGuidelines = "Ask before sharing someone’s story.";
@@ -80,6 +95,10 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(menu).toHaveCount(0);
     await member.goBack();
     await expect(member).toHaveURL(/\/home$/);
+    await goToYourCommunities(member);
+    await expect(member.locator("li.community-card").filter({ hasText: community }).getByText("Owner", { exact: true })).toHaveCount(0);
+    await member.goBack();
+    await expect(member).toHaveURL(/\/home$/);
     const debug = member.getByRole("button", { name: "Debug", exact: true });
     await expect(debug).toBeVisible();
     const topbarButtons = await header.locator(".topbar-actions").evaluate(element => {
@@ -95,11 +114,11 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(page.locator("#account-menu").getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
     await expect(page.locator("#account-menu").getByRole("link", { name: "Communities Dashboard", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(member.getByRole("link", { name: "Local test inbox", exact: true })).toHaveCount(0);
+    await expect(member.getByRole("link", { name: "Local Test Inbox", exact: true })).toHaveCount(0);
     await debug.click();
-    await expect(member.getByRole("link", { name: "Local test inbox", exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: "Local Test Inbox", exact: true })).toBeVisible();
     await member.keyboard.press("Escape");
-    await expect(member.getByRole("link", { name: "Local test inbox", exact: true })).toHaveCount(0);
+    await expect(member.getByRole("link", { name: "Local Test Inbox", exact: true })).toHaveCount(0);
     const communityNav = member.getByRole("navigation", { name: "Community mobile" });
     const more = communityNav.getByRole("button", { name: "More" });
     await more.click();

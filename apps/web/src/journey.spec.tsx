@@ -161,6 +161,90 @@ it("offers the guided create flow from an empty communities list", async () => {
   expect(container.querySelector('a[href="/communities/new"]')?.textContent ?? "").toMatch(/create a community/i);
 });
 
+it("shows one filled action, a Dashboard row, and an Owner chip on owned communities only", async () => {
+  mockApi(() => Response.json([first, { ...second, membership: { displayName: "North in the grove", role: "member" } }]));
+  await visit("/communities");
+  expect(container.querySelectorAll(".page-header-actions .button").length).toBe(1);
+  expect(container.querySelector(".page-header-actions .button--primary")?.textContent).toBe("Create a community");
+  const row = element("main .settings-list a", HTMLAnchorElement);
+  expect(row.getAttribute("href")).toBe("/communities/dashboard");
+  expect(document.getElementById(row.getAttribute("aria-labelledby") ?? "")?.textContent).toBe("Communities Dashboard");
+  expect(document.getElementById(row.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Upcoming meetups and unread messages across your communities.");
+  const cards = Array.from(container.querySelectorAll("li.community-card"));
+  expect(cards.map((card) => card.classList.contains("linked-card"))).toEqual([true, true]);
+  expect(cards.map((card) => card.querySelector(".chip")?.textContent ?? null)).toEqual(["Owner", null]);
+  expect(cards.map((card) => card.querySelectorAll("a").length)).toEqual([1, 1]);
+});
+
+it("explains the first-run state with the one Create a community action beside it", async () => {
+  mockApi(() => Response.json([]));
+  await visit("/communities");
+  expect(container.querySelector(".page-header-actions")).toBeNull();
+  expect(container.querySelector(".settings-list")).toBeNull();
+  expect(container.querySelector(".empty h2")?.textContent).toBe("No communities yet");
+  const links = Array.from(container.querySelectorAll("main a")).filter((link) => link.textContent === "Create a community");
+  expect(links).toHaveLength(1);
+  expect(links[0]?.closest(".empty")).not.toBeNull();
+});
+
+it("reports a blank community name in plain words", async () => {
+  mockApi(() => new Response(null, { status: 404 }));
+  await visit("/communities/new");
+  await interact(submit);
+  expect(container.querySelector("#create-name-error")?.textContent).toBe("Enter a community name.");
+  expect(container.querySelector("#create-name-error")?.textContent).not.toMatch(/too small|expected/i);
+});
+
+it("reports every Meetup problem on the first submit", async () => {
+  mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : new Response(null, { status: 404 }));
+  await visit("/c/sunday-table/meetups/new");
+  await interact(submit);
+  const messages = Array.from(container.querySelectorAll("form .error[role=alert]"), (error) => error.textContent);
+  expect(messages).toContain("Enter a title.");
+  expect(messages).toContain("Enter a date and time.");
+  expect(messages).toContain("Enter a physical location.");
+  expect(messages.join(" ")).not.toMatch(/too small|expected/i);
+});
+
+it("shows the status page as a page header with one way forward", async () => {
+  mockApi(() => new Response(null, { status: 404 }));
+  await visit("/not-a-page");
+  expect(container.querySelector("main h1")?.textContent).toBe("This page is unavailable.");
+  expect(container.querySelector("main .status-page .intro p")?.textContent).toBe("It may have been removed, or you may not have access to it.");
+  expect(container.querySelector("main .panel")).toBeNull();
+  expect(Array.from(container.querySelectorAll("main a")).filter((link) => link.textContent === "Your Communities")).toHaveLength(1);
+});
+
+it("states the password rule and uses Title Case titles on the signed-out pages", async () => {
+  mockApi(() => new Response(null, { status: 401 }));
+  await visit("/sign-up");
+  expect(container.querySelector("h1")?.textContent).toBe("Create Your Account");
+  expect(document.title).toBe("Create Your Account \u00b7 Folkstead");
+  expect(container.querySelector("#" + CSS.escape(element("[name=password]", HTMLInputElement).getAttribute("aria-describedby") ?? ""))?.textContent).toBe("Use at least 8 characters.");
+});
+
+it("names the password reset page for what it does", async () => {
+  mockApi(() => new Response(null, { status: 401 }));
+  await visit("/forgot-password");
+  expect(container.querySelector("h1")?.textContent).toBe("Reset Your Password");
+  expect(container.querySelector("main .intro p")?.textContent).toMatch(/send you a link/);
+});
+
+it("shows the dashboard as two grouped panels with four named sections", async () => {
+  mockApi((path) => {
+    if (path === "/api/me/communities/dashboard") return Response.json({ hasCommunities: true, upcoming: [], needsReply: [] });
+    if (path.startsWith("/api/me/communities/dashboard/")) return Response.json([]);
+    return new Response(null, { status: 404 });
+  });
+  await visit("/communities/dashboard");
+  expect(container.querySelector("main .intro p")?.textContent).toBe("What\u2019s coming up and what\u2019s new across your communities.");
+  const panels = Array.from(container.querySelectorAll("main .panel-groups"));
+  expect(panels.map((panel) => Array.from(panel.querySelectorAll("section h2"), (heading) => heading.textContent))).toEqual([
+    ["Upcoming Meetups", "Needs Your Reply"],
+    ["Unread Announcements", "Unread Community Chat"],
+  ]);
+});
+
 it("names each page in the browser title", async () => {
   mockApi(() => Response.json([first]));
   await visit("/communities");
@@ -771,11 +855,11 @@ it("shows failed invitation delivery and keeps the revoked link visible after re
   expect(container.querySelector('[role="alert"]')?.textContent ?? "").toMatch(/couldn't deliver/i);
   expect(element("[name=email]", HTMLInputElement).value).toBe(failed.email);
   expect(container.textContent).toContain("Delivery failed");
-  expect(container.querySelector(".invitation-status")?.getAttribute("data-tone")).toBe("danger");
+  expect(container.querySelector(".member-rows .chip")?.getAttribute("data-tone")).toBe("danger");
   expect(container.textContent).not.toContain("Invitation sent.");
   await interact(() => button("Retry delivery to " + failed.email)?.click());
   expect(container.textContent).toContain("Invitation sent.");
-  expect(Array.from(container.querySelectorAll(".invitation-status"), (element) => element.textContent)).toEqual(["Pending", "revoked"]);
+  expect(Array.from(container.querySelectorAll(".member-rows .chip"), (element) => element.textContent)).toEqual(["Pending", "Revoked"]);
 });
 
 it("generates and copies a manual invitation link", async () => {
@@ -850,7 +934,7 @@ it("hides a generated link when a revocation commits without a response", async 
   expect(button("Copy invitation")).toBeDefined();
   await interact(() => button("Revoke invitation for " + row.email)?.click());
   expect(button("Copy invitation")).toBeUndefined();
-  expect(container.querySelector(".invitation-status")?.textContent).toBe("revoked");
+  expect(container.querySelector(".member-rows .chip")?.textContent).toBe("Revoked");
 });
 
 it("clears conversation drafts and shows the matching display name after community switching", async () => {
@@ -881,7 +965,8 @@ it("presents the topic list as Discussions with community context and clear brow
   await visit("/c/sunday-table/conversations");
   expect(container.querySelector("h1")?.textContent).toBe("Discussions");
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
-  expect(container.textContent).toContain("Share food.");
+  expect(container.textContent).toContain("Ask a question, share an idea, or decide something together.");
+  expect(container.textContent).not.toContain("Share food.");
   expect(Array.from(container.querySelectorAll("h2"), (heading) => heading.textContent)).toEqual(["Recent Discussions", "Start a Discussion"]);
   expect(container.querySelector("article h3")?.textContent).toBe("Choosing a garden day");
   expect(container.querySelector("article h3 a")?.getAttribute("href")).toBe("/c/sunday-table/conversations/cf4da075-af79-4923-8ec8-8e91b53ea70b");
@@ -899,7 +984,7 @@ it("offers no browse or start links before the first discussion and shows the sh
   const links = (name: string) => Array.from(container.querySelectorAll("a")).filter((link) => link.textContent === name);
   expect(links("Start a discussion")).toHaveLength(0);
   expect(links("Browse discussions")).toHaveLength(0);
-  expect(container.querySelector(".empty h2")?.textContent).toBe("No Discussions Yet");
+  expect(container.querySelector(".empty h2")?.textContent).toBe("No discussions yet");
 });
 
 const topicRow = {
@@ -924,7 +1009,6 @@ it("confirms a posted discussion in the toast and moves focus to the list headin
   await interact(submit);
   expect(posts).toHaveLength(1);
   expect(element(".toast", HTMLElement).textContent).toBe("Discussion posted.");
-  expect(container.querySelector(".save-notice")).toBeNull();
   expect(container.querySelector("article h3")?.textContent).toBe(topicRow.title);
   expect(document.activeElement).toBe(element("#recent-discussions", HTMLElement));
 });
@@ -1105,6 +1189,11 @@ it("loads meetup views from the URL", async () => {
   await visit("/c/sunday-table/meetups?view=past");
   expect(container.querySelector("h1")?.textContent).toBe("Meetups");
   expect(container.querySelector('a[aria-current="page"][href$="view=past"]')?.textContent).toBe("Past");
+  const views = element('nav.segmented[aria-label="Meetup views"]', HTMLElement);
+  expect(Array.from(views.querySelectorAll("a"), (link) => link.textContent)).toEqual(["Upcoming", "Past"]);
+  expect(views.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  expect(container.querySelector(".empty h2")?.textContent).toBe("No past meetups");
+  expect(container.querySelector(".empty p")?.textContent).toBe("Meetups appear here after they end.");
   expect(fetcher.mock.calls.some(([url]) => url === base + "?view=past")).toBe(true);
 });
 
@@ -1574,7 +1663,6 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
   expect(container.querySelector(".confirm-inset")).toBeNull();
   expect(document.activeElement).toBe(suspend);
   await interact(() => suspend instanceof HTMLElement ? suspend.click() : undefined);
-  expect(container.querySelector(".save-notice")).toBeNull();
   await interact(() => button("Confirm suspension")?.click());
   expect(container.querySelector(".toast")?.textContent).toContain("Neighbor’s access suspended.");
   expect(document.activeElement).toBe(document.getElementById("member-access-heading"));

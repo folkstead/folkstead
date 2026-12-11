@@ -23,3 +23,14 @@ Its entries still contain only the membership ID and display name. The same
 endpoint supplies the member picker for
 [Selected Members](community-admin.md#slice-8--share-with-selected-members);
 showing roles in the directory needs its own decision.
+
+## Open questions
+
+These are product decisions, not polish. They are not decided or implemented.
+
+- Role on the Members directory. Your Communities shows a member their own
+  "Owner" role on a community card. Whether the directory should show each
+  member's role to other members is open.
+- Unique display names within a community. Two members can choose the same
+  name today, and the member picker offers a profile link to tell them apart.
+  Whether to require unique names is open.

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ZodType } from "zod";
 import { communitiesDashboardSchema, dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard";
 import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard";
-import { BackLink, Button, PageHeader } from "../../../../libs/ui/src/controls";
+import { BackLink, Button, EmptyState, PageHeader } from "../../../../libs/ui/src/controls";
 import { ApiError, api, sessionSchema } from "../api";
 import { localZone } from "../features/meetups/meetup-time";
 
@@ -22,15 +22,13 @@ function MeetupSection({ id, title, entries, empty }: {
     hour: "numeric", minute: "2-digit", timeZoneName: "short",
   });
   return (
-    <section className="panel stack-tight" aria-labelledby={id}>
+    <section className="stack-tight" aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
-      {entries.length ? <ul className="stack">
+      {entries.length ? <ul className="item-rows dashboard-rows">
         {entries.map(({ id, title, startAt, communityName, communitySlug }) => (
-          <li key={id} className="community-card">
-            <div className="stack-tight">
-              <Link to="/c/$slug/meetups/$meetupId" params={{ slug: communitySlug, meetupId: id }}>{title}</Link>
-              <p className="hint"><span>{communityName}</span> · <time dateTime={startAt}>{format.format(new Date(startAt))}</time></p>
-            </div>
+          <li key={id}>
+            <Link to="/c/$slug/meetups/$meetupId" params={{ slug: communitySlug, meetupId: id }}><span className="item-title">{title}</span></Link>
+            <p className="hint"><span>{communityName}</span> · <time dateTime={startAt}>{format.format(new Date(startAt))}</time></p>
           </li>
         ))}
       </ul> : <p className="hint">{empty}</p>}
@@ -47,18 +45,18 @@ function UnreadSection({ id, feedName, to, load, retry }: {
 }) {
   const subject = feedName.toLowerCase();
   return (
-    <section className="panel stack-tight" aria-labelledby={id}>
+    <section className="stack-tight" aria-labelledby={id}>
       <h2 id={id}>Unread {feedName}</h2>
       {load.status === "loading" && <p className="hint" role="status">Loading {subject}…</p>}
       {(load.status === "error" || load.status === "retrying") && <div className="row">
         <p className="error" role="alert">We couldn’t load unread {subject}.</p>
         <Button variant="secondary" disabled={load.status === "retrying"} aria-busy={load.status === "retrying"} onClick={retry}>Try again</Button>
       </div>}
-      {load.status === "ready" && (load.data.length ? <ul>
+      {load.status === "ready" && (load.data.length ? <ul className="item-rows dashboard-rows">
         {load.data.map(({ communityName, communitySlug }) => (
           <li key={communitySlug}>
-            <Link className="dashboard-feed-link" to={to} params={{ slug: communitySlug }} aria-label={`${communityName}, ${feedName}`}>
-              {communityName}
+            <Link to={to} params={{ slug: communitySlug }} aria-label={`${communityName}, ${feedName}`}>
+              <span className="item-title">{communityName}</span>
             </Link>
           </li>
         ))}
@@ -196,25 +194,30 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
         <BackLink><Link to="/communities">Back to Your Communities</Link></BackLink>
         <Button variant="quiet" disabled={meetups.status === "loading"} aria-busy={meetups.status === "loading"} onClick={() => void refresh()}>Refresh</Button>
       </div>
-      <PageHeader title="Communities Dashboard" />
-      {meetups.status === "loading" && <p className="hint" role="status">Loading dashboard…</p>}
-      {meetups.status === "ready" && !meetups.data.hasCommunities && <section className="empty">
-        <h2>No communities yet</h2>
-        <Link to="/communities">Your Communities</Link>
-      </section>}
+      <PageHeader title="Communities Dashboard">What’s coming up and what’s new across your communities.</PageHeader>
+      {meetups.status === "loading" && <div className="panel"><p className="hint" role="status">Loading dashboard…</p></div>}
+      {meetups.status === "ready" && !meetups.data.hasCommunities && (
+        <EmptyState title="No communities yet" action={<Button asChild variant="secondary"><Link to="/communities">Your Communities</Link></Button>}>
+          Join or create a community to see its meetups and messages here.
+        </EmptyState>
+      )}
       {(meetups.status === "error" || (meetups.status === "ready" && meetups.data.hasCommunities)) && <div className="stack">
-        {meetups.status === "error" && <div className="panel row">
-          <p className="error" role="alert">We couldn’t load meetups.</p>
-          <Button variant="secondary" onClick={() => void refresh()}>Try again</Button>
-        </div>}
-        {meetups.status === "ready" && <>
-          <MeetupSection id="upcoming-meetups" title="Upcoming Meetups" entries={meetups.data.upcoming} empty="No upcoming meetups." />
-          <MeetupSection id="needs-your-reply" title="Needs Your Reply" entries={meetups.data.needsReply} empty="No meetups need your reply." />
-        </>}
-        <UnreadSection id="unread-announcements" feedName="Announcements" to="/c/$slug/chat/announcements"
-          load={announcements} retry={() => void refresh("announcements")} />
-        <UnreadSection id="unread-community-chat" feedName="Community Chat" to="/c/$slug/chat"
-          load={chat} retry={() => void refresh("chat")} />
+        <div className="panel stack panel-groups">
+          {meetups.status === "error" && <div className="row">
+            <p className="error" role="alert">We couldn’t load meetups.</p>
+            <Button variant="secondary" onClick={() => void refresh()}>Try again</Button>
+          </div>}
+          {meetups.status === "ready" && <>
+            <MeetupSection id="upcoming-meetups" title="Upcoming Meetups" entries={meetups.data.upcoming} empty="No upcoming meetups." />
+            <MeetupSection id="needs-your-reply" title="Needs Your Reply" entries={meetups.data.needsReply} empty="No meetups need your reply." />
+          </>}
+        </div>
+        <div className="panel stack panel-groups">
+          <UnreadSection id="unread-announcements" feedName="Announcements" to="/c/$slug/chat/announcements"
+            load={announcements} retry={() => void refresh("announcements")} />
+          <UnreadSection id="unread-community-chat" feedName="Community Chat" to="/c/$slug/chat"
+            load={chat} retry={() => void refresh("chat")} />
+        </div>
       </div>}
     </>
   );

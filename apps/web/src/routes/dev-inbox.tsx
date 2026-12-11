@@ -33,7 +33,7 @@ export function DevInboxPage() {
   return (
     <>
       <div className="row spread">
-        <PageHeader title="Local test inbox">Open the email sent to the address you used in this test.</PageHeader>
+        <PageHeader title="Local Test Inbox">Open the email sent to the address you used in this test.</PageHeader>
         <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>Refresh inbox</Button>
       </div>
       {status.message && <p className="error" role="alert">{status.message}</p>}

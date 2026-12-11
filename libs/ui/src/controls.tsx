@@ -58,10 +58,6 @@ export function Field(props: FieldProps) {
   );
 }
 
-export function SaveNotice({ children }: Pick<ComponentProps<"p">, "children">) {
-  return <p className="save-notice" role="status">{children}</p>;
-}
-
 /** Shell-level save confirmation: floats above the page and never intercepts input. */
 export function Toast({ children }: Pick<ComponentProps<"p">, "children">) {
   return <p className="toast" role="status">{children}</p>;

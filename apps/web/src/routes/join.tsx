@@ -14,14 +14,16 @@ import { SignOut } from "./auth";
 export function InvitationUnavailable({ token }: { token: string }) {
   return (
     <>
-      <PageHeader title="This invitation is unavailable." />
-      <section className="panel form-stack">
-        <p>This link may have expired or been sent to a different email address. Sign in with the verified email that received the invitation, or ask the sender for a new link.</p>
-        <div className="row">
-          <SignOut next={"/invitations/" + encodeURIComponent(token)} label="Sign in with a different account" />
-          <Link to="/communities">Your Communities</Link>
+      <div className="status-page">
+        <PageHeader title="This invitation is unavailable.">It may have expired, been used, or been sent to a different email address.</PageHeader>
+        <div className="stack">
+          <p className="hint">Sign in with the verified email that received the invitation, or ask the sender for a new link.</p>
+          <div className="row">
+            <SignOut next={"/invitations/" + encodeURIComponent(token)} label="Sign in with a different account" variant="secondary" />
+            <Button asChild variant="secondary"><Link to="/communities">Your Communities</Link></Button>
+          </div>
         </div>
-      </section>
+      </div>
     </>
   );
 }
@@ -111,7 +113,7 @@ export function JoinPage({ token, preview, onJoined }: {
             {needsRefresh ? <p>The community guidelines changed. Load the latest guidelines before joining.</p> : <p className="reading-text">{current.guidelines}</p>}
           </section>
           <p className="hint">After joining, you can browse retained Community Chat and Announcements messages from before you joined. Your unread count starts when you join.</p>
-          <label className="check">
+          <label className="check check-row">
             <input type="checkbox" name="guidelinesAccepted" required checked={consent === current.guidelines} disabled={pending || needsRefresh}
               onChange={(event) => setConsent(event.target.checked ? current.guidelines : undefined)} aria-invalid={!!consentError} aria-describedby={consentError ? "join-consent-error" : undefined} />
             <span>I agree to these community guidelines.</span>

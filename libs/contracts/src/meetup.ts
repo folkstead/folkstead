@@ -12,7 +12,7 @@ const rsvpVersionSchema = z.int().nonnegative();
 const durationSchema = z.int().min(1).max(24 * 60);
 
 const meetupFields = z.object({
-  title: z.string().trim().min(1).max(120),
+  title: z.string().trim().min(1, "Enter a title.").max(120),
   description: z.string().trim().max(3_000).default(""),
   localStart: localStartSchema,
   planningZone: planningZoneSchema,
