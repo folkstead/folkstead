@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { chatMessageSchema, chatReadPositionSchema } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { memberAccessListSchema } from "../../../libs/contracts/src/members.js";
@@ -7,6 +8,7 @@ import { createCommunity, invite, join, signIn, signUp } from "./fixtures.js";
 
 const dashboardPath = "/communities/dashboard";
 const dashboardApi = "**/api/me/communities/dashboard";
+const announcementDashboardApi = dashboardApi + "/announcements";
 const schedule = { localStart: "2040-01-15T10:00", planningZone: "UTC", utcOffsetMinutes: 0,
   durationMinutes: 60, mode: "in-person", location: "Private garden gate" };
 
@@ -23,9 +25,27 @@ async function propose(page: Page, communityName: string, title: string) {
   return { id, path: `${communityPath}/meetups/${id}`, communityPath, slug: community.slug, headers };
 }
 
+async function holdNextMeetupResponse(page: Page) {
+  const release = Promise.withResolvers<void>();
+  const captured = Promise.withResolvers<void>();
+  const completed = Promise.withResolvers<void>();
+  await page.route(dashboardApi, async (route) => {
+    try {
+      const saved = await route.fetch();
+      expect(saved.ok()).toBe(true);
+      captured.resolve();
+      await release.promise;
+      if (!route.request().failure()) await route.fulfill({ response: saved });
+    } finally {
+      completed.resolve();
+    }
+  }, { times: 1 });
+  return { release: release.resolve, captured: captured.promise, completed: completed.promise };
+}
+
 test.use({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
 
-test("opens a private meetup overview, retries a failed refresh and discards an old session response", async ({ page }) => {
+test("opens the private dashboard, recovers from failed refreshes and discards an old session response", async ({ page }) => {
   await page.goto(dashboardPath);
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fcommunities%2Fdashboard$/);
   const owner = "dashboard-owner-browser@example.test";
@@ -51,7 +71,7 @@ test("opens a private meetup overview, retries a failed refresh and discards an 
   await page.route(dashboardApi, (route) => route.fulfill({ status: 500 }), { times: 1 });
   const refresh = page.getByRole("button", { name: "Refresh", exact: true });
   await refresh.click();
-  await expect(page.getByRole("alert")).toContainText("We couldn’t load the dashboard.");
+  await expect(page.getByRole("alert")).toContainText("We couldn’t load meetups.");
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   const link = upcoming.getByRole("link", { name: title, exact: true });
   await expect(upcoming.getByText(communityName, { exact: true })).toBeVisible();
@@ -70,33 +90,42 @@ test("opens a private meetup overview, retries a failed refresh and discards an 
   await expect(link).toHaveCount(0);
   expect(await page.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth)).toBe(true);
 
-  const delayed = Promise.withResolvers<void>();
-  const captured = Promise.withResolvers<void>();
-  const completed = Promise.withResolvers<void>();
-  await page.route(dashboardApi, async (route) => {
-    try {
-      const saved = await route.fetch();
-      expect(saved.ok()).toBe(true);
-      captured.resolve();
-      await delayed.promise;
-      await route.fulfill({ response: saved });
-    } finally {
-      completed.resolve();
-    }
+  const interrupted = await holdNextMeetupResponse(page);
+  await page.route(announcementDashboardApi, async (route) => {
+    await interrupted.captured;
+    await route.fulfill({ status: 401 });
   }, { times: 1 });
+  try {
+    const cancelled = page.waitForEvent("requestfailed", {
+      predicate: (request) => request.url().endsWith("/api/me/communities/dashboard"),
+      timeout: 5_000,
+    });
+    await refresh.click();
+    await cancelled;
+    await expect(refresh).toBeEnabled();
+    await expect(page).toHaveURL(dashboardPath);
+  } finally {
+    interrupted.release();
+    await interrupted.completed;
+  }
+  await expect(updatedLink).toHaveCount(0);
+  await refresh.click();
+  await expect(updatedLink).toBeVisible();
+
+  const oldSession = await holdNextMeetupResponse(page);
   const outsider = "dashboard-outsider-browser@example.test";
   try {
     await refresh.click();
-    await captured.promise;
+    await oldSession.captured;
     await expect(updatedLink).toHaveCount(0);
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
     await signUp(page, outsider, dashboardPath);
     await expect(page.getByRole("heading", { name: "No communities yet", exact: true })).toBeVisible();
   } finally {
-    delayed.resolve();
+    oldSession.release();
+    await oldSession.completed;
   }
-  await completed.promise;
   await expect(updatedLink).toHaveCount(0);
   await page.goto(`/c/${slug}/meetups/${id}`);
   await expect(page.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
@@ -106,7 +135,7 @@ test("opens a private meetup overview, retries a failed refresh and discards an 
   await expect(page).toHaveURL(/\/communities$/);
 });
 
-test("removes meetup links after membership suspension when a still-visible dashboard window regains focus", async ({ page, browser }) => {
+test("retries unread announcements independently, opens the unread feed, and removes links after suspension", async ({ page, browser }) => {
   const memberContext = await browser.newContext();
   try {
     const member = await memberContext.newPage();
@@ -118,10 +147,40 @@ test("removes meetup links after membership suspension when a still-visible dash
     const invitation = await invite(page, memberEmail);
     await signUp(member, memberEmail, new URL(invitation).pathname);
     await join(member, communityName, "Focus member");
-    const { communityPath, headers } = await propose(page, communityName, title);
+    const { communityPath, slug, headers } = await propose(page, communityName, title);
+    const feedPath = communityPath + "/chat/announcements";
+    async function announce(body: string) {
+      const posted = await page.request.post(feedPath + "/messages", { headers: headers(), data: { body } });
+      expect(posted.status()).toBe(201);
+      return chatMessageSchema.parse(await posted.json());
+    }
+    const announcement = await announce("The focus community has an update.");
+    const unavailable = (route: Route) => route.fulfill({ status: 503 });
+    await member.route(announcementDashboardApi, unavailable);
     await member.goto(dashboardPath);
     const link = member.getByRole("region", { name: "Needs Your Reply" }).getByRole("link", { name: title });
     await expect(link).toBeVisible();
+    const announcements = member.getByRole("region", { name: "Unread Announcements" });
+    await expect(announcements.getByRole("alert")).toBeVisible();
+    await member.unroute(announcementDashboardApi, unavailable);
+    const announcementLink = announcements.getByRole("link", { name: communityName, exact: true });
+    await member.route(dashboardApi, unavailable);
+    await announcements.getByRole("button", { name: "Try again", exact: true }).click();
+    await expect(announcementLink).toHaveAttribute("href", `/c/${slug}/chat/announcements`);
+    await expect(link).toBeVisible();
+    await member.unroute(dashboardApi, unavailable);
+
+    await announcementLink.press("Enter");
+    await expect(member).toHaveURL(new RegExp(`/c/${slug}/chat/announcements$`));
+    await expect(member.getByText("New messages", { exact: true })).toBeVisible();
+    await expect(member.getByText("The focus community has an update.", { exact: true })).toBeVisible();
+    await expect.poll(async () => chatReadPositionSchema.parse(await (await member.request.get(feedPath + "/read")).json()).sequence)
+      .toBe(announcement.sequence);
+    await member.goBack();
+    await expect(announcements.getByText("You’re caught up.", { exact: true })).toBeVisible();
+    await announce("Another unread update.");
+    await member.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect(announcementLink).toBeVisible();
 
     const response = await page.request.get(`${communityPath}/members/access`);
     const roster = memberAccessListSchema.parse(await response.json());
@@ -138,6 +197,7 @@ test("removes meetup links after membership suspension when a still-visible dash
     })).toBe("visible");
     await expect(member.getByRole("heading", { name: "No communities yet", exact: true })).toBeVisible();
     await expect(link).toHaveCount(0);
+    await expect(announcementLink).toHaveCount(0);
   } finally {
     await memberContext.close();
   }
