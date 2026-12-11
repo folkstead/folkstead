@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="96" viewBox="0 0 360 96" role="img" aria-labelledby="title">
+  <title id="title">Folkstead</title>
+  <style>
+    .mark { fill: #38563c; }
+    .roof { fill: none; stroke: #f5f5f1; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .door { fill: #f5f5f1; }
+    .word { fill: #252b24; font: 750 52px system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -1.5px; }
+    @media (prefers-color-scheme: dark) {
+      .mark { fill: #6f9a72; }
+      .roof { stroke: #10150f; }
+      .door { fill: #10150f; }
+      .word { fill: #eef2ea; }
+    }
+  </style>
+  <rect class="mark" x="4" y="8" width="80" height="80" rx="20"/>
+  <path class="roof" d="M22 50 L44 30 L66 50 M28 45 V70 H60 V45"/>
+  <rect class="door" x="39" y="55" width="10" height="15" rx="3"/>
+  <circle class="door" cx="44" cy="44" r="3.5"/>
+  <text class="word" x="104" y="66">folkstead</text>
+</svg>
