@@ -68,6 +68,25 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
   --ring: #46627b;
 }
 
+/* One shared dark palette; saved community palettes apply in light mode. */
+:root[data-mode="dark"], :root[data-mode="dark"] [data-theme] {
+  color-scheme: dark;
+  --background: #141814;
+  --foreground: #e6ebe3;
+  --card: #1e241e;
+  --muted-foreground: #a9b5a6;
+  --primary: #9fcca3;
+  --primary-foreground: #132316;
+  --secondary: #26302a;
+  --border: #3c4a3d;
+  --destructive: #ff9a8f;
+  --success: #8fd3ad;
+  --ring: #8fc596;
+}
+
+.display-mode { display: inline-flex; align-items: center; }
+.display-mode select { min-height: 44px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--foreground); font-size: .875rem; }
+
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .spread { justify-content: space-between; }
 .stack { display: grid; gap: 16px; }
@@ -111,7 +130,7 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .form-stack .check { display: flex; gap: 10px; align-items: start; }
 .check input { width: 18px; height: 18px; margin-top: 3px; flex: none; accent-color: var(--primary); }
 .empty { text-align: center; padding: 30px 16px; background: var(--card); border-radius: var(--radius); }
-.account-nav { gap: 10px; }
+.account-nav { gap: 10px; justify-content: flex-end; }
 .account-nav > a { min-height: 44px; display: inline-flex; align-items: center; }
 .community-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
 .community-nav a { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; padding-inline: 2px; border-bottom: 2px solid transparent; }

@@ -43,8 +43,8 @@ function luminance([red, green, blue]: Rgb) {
 }
 
 function contrast(first: string | undefined, second: string | undefined) {
-  const [lighter, darker] = [luminance(rgb(first)), luminance(rgb(second))].sort((a, b) => b - a);
-  return (lighter! + 0.05) / (darker! + 0.05);
+  const [one, two] = [luminance(rgb(first)), luminance(rgb(second))];
+  return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
 }
 
 function expectReadable(colors: Record<string, string>, mode: "light" | "dark") {
@@ -85,9 +85,10 @@ test("System follows the device until a choice is saved, and the saved choice ap
   await expect.poll(() => colorScheme(page)).toBe("dark");
 
   // Without the application bundle, only the document's own startup can apply the saved mode.
+  // The dev server injects styles from the bundle, so check the mode the stylesheet keys on.
   await page.route(/\/src\/main\.tsx/, (route) => route.abort());
   await page.reload();
-  await expect.poll(() => colorScheme(page)).toBe("dark");
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.mode)).toBe("dark");
   await page.unroute(/\/src\/main\.tsx/);
   await page.reload();
 

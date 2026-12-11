@@ -36,6 +36,7 @@ import { InvitationUnavailable, JoinPage } from "./routes/join";
 import { CommunityHomePage } from "./routes/community-home";
 import { MembersPage } from "./routes/members";
 import { NoticeContext, useNotice } from "./state";
+import { displayModes, isDisplayMode, setDisplayMode, useDisplayMode } from "./display-mode";
 
 function Shell() {
   const { notice, setNotice } = useNotice();
@@ -51,16 +52,34 @@ function Shell() {
           <Link to="/" className="brand">folkstead</Link>
           <div className="topbar-actions">
             {signedIn ? <nav className="account-nav row" aria-label="Account">
+              <DisplayModeControl />
               <Link to="/communities">Your Communities</Link>
               <DebugMenu />
               <SignOut />
-            </nav> : <DebugMenu />}
+            </nav> : <>
+              <DisplayModeControl />
+              <DebugMenu />
+            </>}
           </div>
         </header>
         <main><Outlet /></main>
         <SaveNotice>{notice}</SaveNotice>
       </div>
     </NoticeContext.Provider>
+  );
+}
+
+function DisplayModeControl() {
+  const mode = useDisplayMode();
+  return (
+    <label className="display-mode">
+      <span className="sr-only">Display mode</span>
+      <select value={mode} onChange={(event) => {
+        if (isDisplayMode(event.target.value)) setDisplayMode(event.target.value);
+      }}>
+        {Object.entries(displayModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </label>
   );
 }
 
