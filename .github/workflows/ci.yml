@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request supersedes its in-progress run. Merge queue and
+# protected-branch runs always finish.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   ci:
     name: CI
@@ -74,6 +80,7 @@ jobs:
       - name: Install locked dependencies
         if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 install --frozen-lockfile
+      # Chromium is installed by the e2e task itself, only when it is not cached.
       - name: Cache Playwright browsers
         if: steps.hygiene.outputs.plan_only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -81,9 +88,6 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-${{ runner.os }}-
-      - name: Install Chromium
-        if: steps.hygiene.outputs.plan_only != 'true'
-        run: npx --yes pnpm@12.26.0 exec playwright install --with-deps --only-shell chromium
       - name: Lint, type check, test, build, browser journey, and community isolation
         if: steps.hygiene.outputs.plan_only != 'true'
         # One invocation lets Nx schedule all targets in parallel; unchanged tasks are

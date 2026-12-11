@@ -22,7 +22,7 @@ export default defineConfig({
   testDir: "./src",
   outputDir: "../../test-results",
   fullyParallel: false,
-  workers: process.env.CI ? 2 : 1,
+  workers: process.env.CI ? 4 : 1,
   forbidOnly: Boolean(process.env.CI),
   timeout: 45_000,
   use: {
