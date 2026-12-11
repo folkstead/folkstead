@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatReadPositionSchema } from "../../../../libs/contracts/src/chat.js";
+import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatReadPositionSchema, chatSearchPageSchema } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
-import { chatChange, chatFeedHead, chatModerationAction, chatReadPosition, membership, session, user } from "../db/schema.js";
+import { chatChange, chatFeedHead, chatMessage, chatModerationAction, chatReadPosition, membership, session, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
 
@@ -79,6 +79,101 @@ it("serves the bounded community chat snapshot to an active member", async () =>
     unreadCount: 0,
   });
   expect(snapshot.viewerMembershipId).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+it("searches live text across feeds with stable scoped pages", async () => {
+  const first = await message((await send("Needle first")).response);
+  const second = await message((await send("needle announcement", owner, "announcements")).response);
+  const third = await message((await send("A NEEDLE later", member)).response);
+  const tiedAt = new Date("2026-01-01T00:00:00.000Z");
+  for (const id of [first.id, second.id, third.id]) app.db.update(chatMessage).set({ createdAt: tiedAt }).where(eq(chatMessage.id, id)).run();
+  const ordered = [first.id, second.id, third.id].sort().reverse();
+  const path = `/api/communities/${communityId}/chat/search?q=needle`;
+  const page = chatSearchPageSchema.parse(await (await app.request(path + "&limit=1", { cookie: member })).json());
+  expect(page.items.map(({ id }) => id)).toEqual([ordered[0]]);
+  expect(page.nextCursor).toEqual(expect.any(String));
+  const next = chatSearchPageSchema.parse(await (await app.request(path + `&limit=1&cursor=${page.nextCursor}`, { cookie: member })).json());
+  expect(next.items.map(({ id }) => id)).toEqual([ordered[1]]);
+  const last = chatSearchPageSchema.parse(await (await app.request(path + `&limit=1&cursor=${next.nextCursor}`, { cookie: member })).json());
+  expect(last.items.map(({ id }) => id)).toEqual([ordered[2]]);
+  expect(last.nextCursor).toBeNull();
+  expect(next.changeCursors.community).toBeGreaterThan(0);
+  expect(next.changeCursors.announcements).toBeGreaterThan(0);
+  expect((await app.request(`/api/communities/${communityId}/chat/search?q=other&cursor=${page.nextCursor}`, { cookie: member })).status).toBe(400);
+  expect((await app.request(`/api/communities/${secondCommunityId}/chat/search?q=needle&cursor=${page.nextCursor}`, { cookie: outsider })).status).toBe(400);
+  expect((await app.request(path, { cookie: outsider })).status).toBe(404);
+  expect((await app.request(`/api/communities/${communityId}/chat/search?q=%20%20`, { cookie: member })).status).toBe(400);
+  expect((await app.request(`/api/communities/${communityId}/chat/search?q=needle&cursor=bad`, { cookie: member })).status).toBe(400);
+  expect((await app.request(path + "&limit=51", { cookie: member })).status).toBe(400);
+  const literal = await message((await send("Literal %_ match")).response);
+  const literalPage = chatSearchPageSchema.parse(await (await app.request(`/api/communities/${communityId}/chat/search?q=%25_`, { cookie: member })).json());
+  expect(literalPage.items.map(({ id }) => id)).toEqual([literal.id]);
+  const memberAccount = app.db.select().from(user).where(eq(user.email, "chat-member@example.test")).get();
+  if (!memberAccount) throw new Error("Missing member account");
+  app.db.insert(membership).values({ id: randomUUID(), communityId: secondCommunityId, accountId: memberAccount.id,
+    displayName: "Second profile", role: "member", createdAt: new Date() }).run();
+  const other = await app.request(base("community", secondCommunityId) + "/messages", {
+    cookie: outsider, headers: { "idempotency-key": randomUUID() }, json: { body: "Needle in second community" },
+  });
+  const otherMessage = await message(other);
+  const otherPage = chatSearchPageSchema.parse(await (await app.request(`/api/communities/${secondCommunityId}/chat/search?q=needle`, { cookie: member })).json());
+  expect(otherPage.items.map(({ id }) => id)).toEqual([otherMessage.id]);
+  expect((await app.request(base() + `/messages/${first.id}`, { cookie: owner, method: "PATCH", json: { body: "No match", expectedVersion: 1, operationKey: randomUUID() } })).status).toBe(200);
+  expect((await app.request(base("announcements") + `/messages/${second.id}`, { cookie: owner, method: "DELETE", json: { expectedVersion: 1, operationKey: randomUUID() } })).status).toBe(200);
+  const current = chatSearchPageSchema.parse(await (await app.request(path, { cookie: member })).json());
+  expect(current.items.map(({ id }) => id)).toEqual([third.id]);
+  app.db.update(membership).set({ status: "suspended" }).where(eq(membership.id, memberId)).run();
+  try { expect((await app.request(path, { cookie: member })).status).toBe(404); }
+  finally { app.db.update(membership).set({ status: "active" }).where(eq(membership.id, memberId)).run(); }
+});
+
+it("keeps owner pins independent from edits and unread, with replay and removal cleanup", async () => {
+  const first = await message((await send("Pinned one")).response);
+  const second = await message((await send("Pinned two")).response);
+  const path = base() + `/messages/${first.id}/pin`;
+  const before = chatPageSchema.parse(await (await app.request(base() + "/messages", { cookie: member })).json());
+  const key = randomUUID();
+  const pin = (pinned: boolean, operationKey = randomUUID(), cookie = owner) => app.request(path, { cookie, method: "PUT", json: { pinned, operationKey } });
+  expect((await pin(true, randomUUID(), member)).status).toBe(404);
+  const made = await pin(true, key);
+  expect(made.status).toBe(200);
+  expect(chatMessageSchema.parse(await made.json())).toMatchObject({ pinned: true, pinRevision: 1, version: 1, edited: false });
+  const pinChanges = chatChangesSchema.parse(await (await app.request(base() + `/changes?after=${before.changeCursor}`, { cookie: member })).json());
+  expect(pinChanges.changes.map(({ kind }) => kind)).toEqual(["pin-updated"]);
+  expect((await pin(false, key)).status).toBe(409);
+  expect(chatMessageSchema.parse(await (await pin(true, key)).json())).toMatchObject({ pinned: true, pinRevision: 1 });
+  expect((await app.request(base("announcements") + `/messages/${first.id}/pin`, { cookie: owner, method: "PUT", json: { pinned: true, operationKey: randomUUID() } })).status).toBe(404);
+  const other = await app.request(base() + `/messages/${second.id}/pin`, { cookie: owner, method: "PUT", json: { pinned: true, operationKey: randomUUID() } });
+  expect(other.status).toBe(200);
+  const tiedAt = new Date("2026-01-01T00:00:00.000Z");
+  for (const id of [first.id, second.id]) app.db.update(chatMessage).set({ pinnedAt: tiedAt }).where(eq(chatMessage.id, id)).run();
+  const ordered = [first.id, second.id].sort().reverse();
+  const pins = chatPinsPageSchema.parse(await (await app.request(base() + "/pins?limit=1", { cookie: member })).json());
+  expect(pins.items.map(({ id }) => id)).toEqual([ordered[0]]);
+  const more = chatPinsPageSchema.parse(await (await app.request(base() + `/pins?limit=1&cursor=${pins.nextCursor}`, { cookie: member })).json());
+  expect(more.items.map(({ id }) => id)).toEqual([ordered[1]]);
+  expect((await app.request(base("announcements") + `/pins?cursor=${pins.nextCursor}`, { cookie: member })).status).toBe(400);
+  expect((await app.request(base("community", secondCommunityId) + `/messages/${first.id}/pin`, { cookie: outsider, method: "PUT", json: { pinned: true, operationKey: randomUUID() } })).status).toBe(404);
+  const after = chatPageSchema.parse(await (await app.request(base() + "/messages", { cookie: member })).json());
+  expect(after).toMatchObject({ feedHead: before.feedHead, readSequence: before.readSequence, unreadCount: before.unreadCount });
+  expect(after.changeCursor).toBe(before.changeCursor + 2);
+  const ownerMembership = app.db.select().from(membership).where(and(eq(membership.communityId, communityId), eq(membership.role, "owner"))).get();
+  if (!ownerMembership) throw new Error("Missing owner membership");
+  app.db.update(membership).set({ role: "member" }).where(eq(membership.id, ownerMembership.id)).run();
+  try { expect((await pin(true, key)).status).toBe(404); }
+  finally { app.db.update(membership).set({ role: "owner" }).where(eq(membership.id, ownerMembership.id)).run(); }
+  expect((await pin(false)).status).toBe(200);
+  expect(chatMessageSchema.parse(await (await pin(true, key)).json())).toMatchObject({ pinned: false, pinRevision: 2 });
+  expect((await pin(true)).status).toBe(200);
+  const edited = await app.request(base() + `/messages/${first.id}`, { cookie: owner, method: "PATCH", json: { body: "Edited pin", expectedVersion: 1, operationKey: randomUUID() } });
+  expect(edited.status).toBe(200);
+  expect(chatMessageSchema.parse(await edited.json())).toMatchObject({ version: 2, pinned: true, pinRevision: 3 });
+  expect((await app.request(base() + `/messages/${first.id}`, { cookie: owner, method: "DELETE", json: { expectedVersion: 2, operationKey: randomUUID() } })).status).toBe(200);
+  expect(chatPinsPageSchema.parse(await (await app.request(base() + "/pins", { cookie: member })).json()).items.map(({ id }) => id)).toEqual([second.id]);
+  expect(chatMessageSchema.parse(await (await pin(true, key)).json())).toMatchObject({ removed: true, pinned: false, version: 3 });
+  app.db.update(membership).set({ status: "suspended" }).where(eq(membership.id, memberId)).run();
+  try { expect((await app.request(base() + "/pins", { cookie: member })).status).toBe(404); }
+  finally { app.db.update(membership).set({ status: "active" }).where(eq(membership.id, memberId)).run(); }
 });
 
 it("shares only a scoped Meetup and catches up its current card through removal", async () => {
