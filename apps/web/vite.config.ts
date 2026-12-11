@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwind from "@tailwindcss/vite";
@@ -17,15 +18,48 @@ const backendPort = process.env.FOLKSTEAD_API_PORT ?? "3001";
 
 const changelogId = "virtual:folkstead-changelog";
 
-/** Serves the release history, read from git when the app is built or served, as `virtual:folkstead-changelog`. */
+/**
+ * Reads the release history from git. It reaches the app two ways: as `virtual:folkstead-changelog`, the history the
+ * app was built from, and as `/changelog.json`, which a running app polls to learn about newer releases.
+ */
 function changelog(): Plugin {
+  const read = () => JSON.stringify(releaseHistory(undefined, { cwd: repositoryRoot, ...(pullRequest === undefined ? {} : { prNumber: pullRequest }) }));
+  let built: string | undefined;
+  // Reading the history takes seconds and blocks the dev server, so serve it again until a commit changes it.
+  let served: { head: string; body: string } | undefined;
+  const currentHead = () => execFileSync("git", ["rev-parse", "HEAD"], { cwd: repositoryRoot, encoding: "utf8" }).trim();
   return {
     name: "folkstead-changelog",
+    buildStart() {
+      built = undefined;
+    },
     resolveId: (source) => source === changelogId ? "\0" + changelogId : undefined,
     load(id) {
       if (id !== "\0" + changelogId) return undefined;
-      const releases = releaseHistory(undefined, { cwd: repositoryRoot, ...(pullRequest === undefined ? {} : { prNumber: pullRequest }) });
-      return "export default " + JSON.stringify(releases) + ";";
+      built ??= read();
+      return "export default " + built + ";";
+    },
+    generateBundle() {
+      built ??= read();
+      this.emitFile({ type: "asset", fileName: "changelog.json", source: built + "\n" });
+    },
+    configureServer(server) {
+      server.middlewares.use("/changelog.json", (request, response, next) => {
+        if (request.method !== "GET") {
+          next();
+          return;
+        }
+        try {
+          const head = currentHead();
+          if (served?.head !== head) served = { head, body: read() };
+          const { body } = served;
+          response.setHeader("content-type", "application/json");
+          response.setHeader("cache-control", "no-store");
+          response.end(body);
+        } catch (error) {
+          next(error);
+        }
+      });
     },
   };
 }
@@ -44,5 +78,5 @@ export default defineConfig({
     strictPort: true,
     proxy: { "/api": "http://127.0.0.1:" + backendPort },
   },
-  test: { include: ["src/**/*.spec.ts?(x)"], environment: "jsdom" },
+  test: { include: ["src/**/*.spec.ts?(x)"], environment: "jsdom", setupFiles: ["src/test-setup.ts"] },
 });

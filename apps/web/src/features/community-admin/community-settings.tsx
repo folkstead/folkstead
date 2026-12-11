@@ -64,7 +64,7 @@ export function AppearancePage({ community }: { community: Community }) {
   return <>
     <PageHeader eyebrow={community.name} title="Appearance">Choose your community’s theme.</PageHeader>
     <div className="layout">
-      <form className="panel form-stack" aria-busy={action.pending} onSubmit={(event) => {
+      <form className="panel form-stack" aria-busy={action.pending} data-release-editing={(!!draft && draft.theme !== draft.expectedTheme) || action.pending || undefined} onSubmit={(event) => {
         event.preventDefault();
         if (draft) action.save(draft);
       }}>
@@ -104,7 +104,7 @@ export function CommunityDetailsPage({ community }: { community: Community }) {
   return <>
     <PageHeader eyebrow={community.name} title="Community Details" />
     <div className="layout">
-      <form className="panel form-stack" aria-label="Community Details" aria-busy={action.pending} onSubmit={save}>
+      <form className="panel form-stack" aria-label="Community Details" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={save}>
         <Field label="Community name" hint="Changing the name keeps your existing community link." error={action.status.fields.name?.[0]}
           controlProps={{ name: "name", value: details.name, disabled: action.pending, required: true, maxLength: 70, onChange: (event) => update("name", event.target.value) }} />
         <Field as="textarea" label="Community purpose" error={action.status.fields.purpose?.[0]}
@@ -163,7 +163,7 @@ function CommunityLogoForm({ community }: { community: Community }) {
     });
   }
 
-  return <form className="panel form-stack" aria-label="Community Logo" aria-busy={pending} onSubmit={save}>
+  return <form className="panel form-stack" aria-label="Community Logo" aria-busy={pending} data-release-editing={!!selection || pending || undefined} onSubmit={save}>
     <h2>Community Logo</h2>
     <div className="logo-current">
       <CommunityMark name={community.name} logo={communityLogo(community)} />

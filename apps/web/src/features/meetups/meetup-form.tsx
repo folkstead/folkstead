@@ -79,6 +79,7 @@ export function MeetupForm({ community, latest, refresh, refreshing = false, ref
   const canReschedule = latest?.canReschedule ?? true;
   const scheduleEdit = canReschedule && scheduleChanged(draft, base.draft);
   const disabled = !canEdit || !!saved || action.pending;
+  const unsaved = !saved && (action.pending || scheduleChanged(draft, base.draft) || draft.title !== base.draft.title || draft.description !== base.draft.description);
   const timeOptions = useMemo(() =>
     meetupTimeOptions(draft.localStart, draft.planningZone.trim()), [draft.localStart, draft.planningZone]);
   const selectedOffset = timeOptions.length === 1 ? timeOptions[0]?.utcOffsetMinutes : draft.utcOffsetMinutes ?? undefined;
@@ -178,7 +179,7 @@ export function MeetupForm({ community, latest, refresh, refreshing = false, ref
         {stale && canEdit && !action.uncertain && <div><Button variant="secondary" disabled={refreshing || action.pending}
           onClick={() => review(latest)}>Use latest version with my changes</Button></div>}
       </section>}
-      <form className="panel form-stack meetup-form" onSubmit={submit} aria-busy={action.pending} noValidate>
+      <form className="panel form-stack meetup-form" onSubmit={submit} aria-busy={action.pending} data-release-editing={unsaved || undefined} noValidate>
         <fieldset className="form-stack meetup-fieldset" disabled={action.uncertain}>
         <Field label="Title" error={fieldError("title")} controlProps={{ name: "title", value: draft.title, maxLength: 120,
           required: true, disabled, onChange: (event) => change("title", event.target.value) }} />

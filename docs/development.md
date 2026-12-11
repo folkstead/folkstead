@@ -84,6 +84,8 @@ PR builds compute the version from GitHub's test merge. CI passes it to the web 
 
 The web build also reads the changelog from git history: one release per version, newest first, with its date, its commit subjects, and a link to its PR (or its commit when it landed without one). The header shows the version beside the Folkstead name, for everyone, signed in or not; choosing it opens the changelog in a dialog. The commit subjects are public, because the repository is. Run `node tools/app-version.ts --changelog <file>` to write the same history as JSON locally; add `--pr <number>` (what `FOLKSTEAD_PR_NUMBER` does in the web build) to name the newest release's pull request.
 
+A release build also publishes the history as `/changelog.json` (the dev server serves it fresh from git). A running release build checks it on load, every three minutes, and when the window regains focus or becomes visible. When a release newer than the one loaded exists, it offers "A new version is available" with what changed, and `OK, refresh` reloads the current URL. The prompt never interrupts a modal dialog or a form marked `data-release-editing` (unsaved input or a save in progress); mark any new form that holds a draft the same way. Escape dismisses it for that version only. `-dev` builds never prompt.
+
 CI rejects commit subjects and PR titles that are not Conventional Commits. In the merge queue it also checks the subject of each commit that will land on master.
 
 ## Checks

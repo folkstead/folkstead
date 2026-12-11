@@ -191,7 +191,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
       <div className="layout">
         <section className="panel form-stack" aria-busy={pending}>
           <h2>Invite People</h2>
-          <form className="form-stack" onSubmit={issue}>
+          <form className="form-stack" data-release-editing={email !== "" || pending || undefined} onSubmit={issue}>
             <Field label="Member’s email address" error={emailError} controlProps={{ name: "email", type: "email", autoComplete: "off", maxLength: 254, required: true, value: email, disabled: pending || stale, onChange: (event) => { setEmail(event.target.value); setUnconfirmedEmail(undefined); } }} />
             <div className="row"><Button type="submit" disabled={pending || stale}>Send invitation</Button><Button type="button" variant="secondary" disabled={pending || stale} onClick={() => void run(generate)}>Generate invite</Button></div>
           </form>

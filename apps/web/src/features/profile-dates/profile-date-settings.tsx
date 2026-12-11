@@ -419,7 +419,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   if (unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
   return <>
     <PageHeader eyebrow={community.name} title="Profile Fields">Choose the dates members of {community.name} can add to their profiles.</PageHeader>
-    <form className="stack" onSubmit={save} aria-busy={action.pending} noValidate>
+    <form className="stack" onSubmit={save} aria-busy={action.pending} data-release-editing={draft !== lastSaved || !!newField || action.pending || undefined} noValidate>
       <fieldset className="form-stack min-w-0" disabled={action.pending}>
         <DateDragCanvas onDrop={dropField} onDragStart={motion.stop} announce={announce}>
           <div className="layout date-settings-layout">

@@ -141,7 +141,7 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
     <>
       <PageHeader title={signupComplete ? "Check Your Email" : titles[mode]}>{signupComplete ? undefined : descriptions[mode]}</PageHeader>
       <div className="auth-layout">
-        <form className="panel form-stack" onSubmit={submit} aria-busy={pending}>
+        <form className="panel form-stack" onSubmit={submit} aria-busy={pending} data-release-editing={pending || undefined}>
           {!invalidReset && !signupComplete && <>
             {mode === "signup" && <Field label="Name" controlProps={{ name: "name", autoComplete: "name", maxLength: 80, disabled: pending, required: true }} />}
             {emailField && <Field label="Email address" controlProps={{ type: "email", name: "email", autoComplete: "email", disabled: pending, required: true }} />}

@@ -24,7 +24,7 @@ import { ChatSearchPage } from "./features/chat/chat-search";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
-import { HeaderChangelog } from "./changelog";
+import { HeaderChangelog, ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
 import { AuthPage } from "./routes/auth";
 import { CommunitiesPage, CommunityFrame } from "./routes/communities";
@@ -137,6 +137,7 @@ function Shell() {
         <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}><Outlet /></main>
         <p className="sr-only" role="status">{announcement}</p>
         <Toast>{notice}</Toast>
+        <ReleaseUpdate version={import.meta.env.VITE_FOLKSTEAD_APP_VERSION} />
       </div>
     </NoticeContext.Provider>
   );

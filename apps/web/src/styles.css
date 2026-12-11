@@ -14,6 +14,10 @@ main:focus { outline: none; }
 .changelog-dialog { position: fixed; inset: 0; margin: auto; width: calc(100% - 2rem); max-width: 360px; max-height: min(72dvh, 600px); padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); box-shadow: var(--elevation-3); }
 .changelog-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .changelog-dialog::backdrop { background: rgb(0 0 0 / 70%); }
+.changelog-dialog.release-update-dialog[open] { grid-template-rows: auto minmax(0, 1fr) auto; }
+.release-update-heading { display: grid; gap: var(--space-1); padding: 16px 20px 8px; }
+.release-update-heading h2, .release-update-heading p { margin: 0; }
+.release-update-actions { display: flex; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid var(--border); }
 .changelog-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 4px 8px 4px 20px; }
 .changelog-heading h2 { margin: 0; }
 .changelog-close { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--muted-foreground); cursor: pointer; touch-action: manipulation; }
@@ -25,7 +29,10 @@ main:focus { outline: none; }
 .changelog-release h3 { margin: 0; font-size: 1rem; }
 .changelog-release p { margin: 0; }
 .changelog-release ul { margin: var(--space-1) 0 0; padding-inline-start: 1.25rem; list-style: disc; font-size: .875rem; }
-@media (width < 760px) { .changelog-dialog { width: 88vw; height: 86dvh; max-width: none; max-height: none; } }
+@media (width < 760px) {
+  .changelog-dialog { width: 88vw; height: 86dvh; max-width: none; max-height: none; }
+  .changelog-dialog.release-update-dialog { height: auto; max-height: 86dvh; }
+}
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--foreground); text-decoration: none; font-family: var(--font-heading); font-size: 1.3125rem; font-weight: 700; letter-spacing: -.01em; }
 .brand-mark { flex: none; }
 .brand-mark-tile { fill: var(--primary); }

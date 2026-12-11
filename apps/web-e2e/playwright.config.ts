@@ -42,7 +42,8 @@ export default defineConfig({
     {
       command: "vite --config apps/web-e2e/vite.config.ts",
       cwd: root,
-      env,
+      // A release version, so the update prompt is active; the tests supply the releases it compares with.
+      env: { ...env, FOLKSTEAD_APP_VERSION: "1.0.0" },
       url: origin + "/sign-in",
       reuseExistingServer: false,
       timeout: 30_000,
