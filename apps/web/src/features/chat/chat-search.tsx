@@ -138,7 +138,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
         <div className="chat-search-results" role="region" aria-label="Search results" aria-busy={loading}>
           {loading && items.length === 0 && <p role="status">Searching messages…</p>}
           {error && <div className="row"><p className="error" role="alert">{error}</p><Button variant="secondary" onClick={() => setRefresh((value) => value + 1)}>Retry search</Button></div>}
-          {!loading && !error && q && items.length === 0 && <p>No messages found.</p>}
+          {!loading && !error && q && items.length === 0 && <p className="hint">No messages found.</p>}
           {!error && items.map((item) => <article className="chat-search-result" key={item.id}>
             <p><strong>{item.feed === "community" ? "Community Chat" : "Announcements"}</strong></p>
             <p className="meta">{item.author?.displayName ?? "Former member"} · <time dateTime={item.createdAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt))}</time></p>

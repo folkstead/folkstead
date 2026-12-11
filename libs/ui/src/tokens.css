@@ -24,7 +24,6 @@
   --radius-md: 10px;
   --radius-lg: 16px;
   --radius-full: 999px;
-  --radius: var(--radius-lg); /* legacy alias used by existing feature CSS */
 
   /* Motion */
   --duration-fast: 120ms;
@@ -40,6 +39,7 @@
   --foreground: #27251f;
   --card: #fffdf9;
   --popover: #fffdf9;
+  --raised: #fffdf9;
   --field: #ffffff;
   --muted: #efebe1;
   --muted-foreground: #5c574b;
@@ -62,6 +62,7 @@
   --foreground: #e9e7de;
   --card: #1e211c;
   --popover: #262a23;
+  --raised: #343a30;
   --field: #171a15;
   --muted: #262a23;
   --muted-foreground: #adb0a2;
@@ -109,6 +110,7 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-popover: var(--popover);
+  --color-raised: var(--raised);
   --color-field: var(--field);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);

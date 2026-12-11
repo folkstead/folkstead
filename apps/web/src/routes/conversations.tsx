@@ -87,7 +87,7 @@ export function ConversationsPage({ community, initial }: {
   return (
     <>
       <PageHeader eyebrow={community.name} title="Discussions" actions={hasTopics
-        ? <Button asChild variant="secondary"><a href="#start-discussion">Start a discussion</a></Button> : undefined}>{community.purpose}</PageHeader>
+        ? <Button asChild variant="secondary"><a href="#start-discussion">Start a discussion</a></Button> : undefined}>Ask a question, share an idea, or decide something together.</PageHeader>
       <div className="layout">
         {hasTopics ? <section className="panel discussion-list" aria-labelledby="recent-discussions" aria-busy={more.pending}>
           <h2 className="anchor-target" id="recent-discussions" tabIndex={-1}>Recent Discussions</h2>
@@ -110,7 +110,7 @@ export function ConversationsPage({ community, initial }: {
             page.append(next);
           })}>Load more discussions</Button></div>}
         </section> : (
-          <EmptyState title="No Discussions Yet">Start a discussion to ask a question, share an idea, or make a decision together.</EmptyState>
+          <EmptyState title="No discussions yet">Start one below.</EmptyState>
         )}
         <section className="panel" aria-busy={pending}>
           <div className="discussion-form-heading">

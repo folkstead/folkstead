@@ -141,7 +141,7 @@ export function RecipientPicker({ fieldName, communitySlug, selected, directory,
                 <Avatar name={member.displayName} />
                 <span>{member.displayName}</span>
               </label>
-              {(nameCounts.get(member.displayName) ?? 0) > 1 && <a className="small" target="_blank" rel="noopener"
+              {(nameCounts.get(member.displayName) ?? 0) > 1 && <a target="_blank" rel="noopener"
                 href={"/c/" + encodeURIComponent(communitySlug) + "/members/" + encodeURIComponent(member.membershipId)}
                 aria-label={"View profile for " + member.displayName + " (opens in a new tab)"}>View profile</a>}
             </li>;

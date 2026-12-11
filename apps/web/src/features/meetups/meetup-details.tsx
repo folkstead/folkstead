@@ -72,7 +72,7 @@ export function MeetupDetails({ community, initial }: { community: Community; in
     });
   }
 
-  if (unavailable) return <PageHeader title="This page is unavailable." />;
+  if (unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
   return (
     <>
       <div className="page-toolbar">

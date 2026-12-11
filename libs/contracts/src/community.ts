@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const displayNameSchema = z.string().trim().min(1).max(60);
+export const displayNameSchema = z.string().trim().min(1, "Enter a name.").max(60);
 export const communityThemeSchema = z.enum(["grove", "clay", "ink"]);
 export const communityRoleSchema = z.enum(["owner", "member"]);
 const communityLogoVersionSchema = z.string().regex(/^[a-f0-9]{16}$/);
@@ -9,10 +9,10 @@ export const noCommunityLogoVersion = "none";
 export const expectedCommunityLogoVersionSchema = z.union([communityLogoVersionSchema, z.literal(noCommunityLogoVersion)]);
 
 export const createCommunitySchema = z.object({
-  name: z.string().trim().min(1).max(70),
-  purpose: z.string().trim().min(1).max(300),
+  name: z.string().trim().min(1, "Enter a community name.").max(70),
+  purpose: z.string().trim().min(1, "Say what brings you together.").max(300),
   displayName: displayNameSchema,
-  guidelines: z.string().trim().min(1).max(1_000),
+  guidelines: z.string().trim().min(1, "Enter community guidelines.").max(1_000),
   theme: communityThemeSchema,
 }).strict();
 

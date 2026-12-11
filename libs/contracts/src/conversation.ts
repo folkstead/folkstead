@@ -1,12 +1,12 @@
 import { z } from "zod";
 
 export const createThreadSchema = z.object({
-  title: z.string().trim().min(1).max(120),
-  body: z.string().trim().min(1).max(3_000),
+  title: z.string().trim().min(1, "Enter a topic.").max(120),
+  body: z.string().trim().min(1, "Enter a message.").max(3_000),
 }).strict();
 
 export const createReplySchema = z.object({
-  body: z.string().trim().min(1).max(1_000),
+  body: z.string().trim().min(1, "Enter a reply.").max(1_000),
 }).strict();
 
 export const cursorQuerySchema = z.object({ cursor: z.uuid().optional() }).strict();

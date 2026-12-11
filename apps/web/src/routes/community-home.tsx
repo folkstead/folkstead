@@ -156,7 +156,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
           </section>
           {load.status === "ready" && <MeetupUpdates community={community} notices={load.data.changeNotices} focusFallback={nextHeading}
             onChanged={() => setRetry({ recheckAccess: false })} onDenied={() => setRetry({ recheckAccess: true })} />}
-          <div className="panel stack community-home-groups">
+          <div className="panel stack panel-groups">
             <section aria-labelledby="community-home-replies">
               <h2 id="community-home-replies">Needs Your Reply</h2>
               {load.status === "loading" && <p className="hint">Checking…</p>}
@@ -175,7 +175,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
             <UnreadFeeds communityId={id} slug={slug} />
           </div>
         </div>
-        <aside className="panel stack community-home-about">
+        <aside className="panel stack panel-groups">
           <section>
             <h2>Our Purpose</h2>
             <p className="reading-text">{community.purpose}</p>

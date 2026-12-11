@@ -20,7 +20,12 @@ function tone(invitation: Invitation) {
 }
 
 function label(invitation: Invitation) {
-  if (invitation.status !== "pending") return invitation.status;
+  switch (invitation.status) {
+    case "accepted": return "Accepted";
+    case "revoked": return "Revoked";
+    case "expired": return "Expired";
+    case "pending": break;
+  }
   if (invitation.deliveryStatus === "failed") return "Delivery failed";
   if (invitation.deliveryStatus === "not_requested") return "Link generated";
   if (invitation.deliveryStatus === "pending") return "Sending";
@@ -203,10 +208,10 @@ export function InvitationsPage({ community, initial, setNotice }: {
                   <div className="member-row">
                     <div className="member-row-identity"><div className="stack-tight">
                       <strong>{invitation.email}</strong>
-                      {invitation.status === "pending" && <span className="hint">Expires {new Date(invitation.expiresAt).toLocaleDateString()}</span>}
+                      {invitation.status === "pending" && <span className="hint">Expires {new Date(invitation.expiresAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</span>}
                     </div></div>
                     <div className="member-row-actions">
-                      <Chip className="invitation-status" tone={tone(invitation)}>{label(invitation)}</Chip>
+                      <Chip tone={tone(invitation)}>{label(invitation)}</Chip>
                       {invitation.status === "pending" && <>
                         {invitation.deliveryStatus === "failed" && <Button type="button" variant="secondary" disabled={pending || stale} onClick={() => retry(invitation)}>Retry delivery<span className="sr-only"> to {invitation.email}</span></Button>}
                         <Button type="button" variant="danger" disabled={pending || stale} onClick={() => revoke(invitation)}>Revoke<span className="sr-only"> invitation for {invitation.email}</span></Button>

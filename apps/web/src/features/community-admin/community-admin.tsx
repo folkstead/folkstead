@@ -16,7 +16,7 @@ export function CommunityAdminPage({ community }: { community: Community }) {
   const id = useId();
   return <>
     <PageHeader eyebrow={community.name} title="Admin">Manage this community’s settings.</PageHeader>
-    <nav className="panel admin-sections" aria-label="Admin sections">
+    <nav className="panel settings-list" aria-label="Admin sections">
       <ul className="item-rows">
         {adminSections.map(({ title, to, description }, index) => <li key={to}>
           <Link to={to} params={{ slug: community.slug }} aria-labelledby={id + "-title-" + index} aria-describedby={id + "-description-" + index}>

@@ -1,6 +1,6 @@
 # Visual foundation
 
-Status: Implemented (Slice 1 of the aesthetics sequence in [the planning index](../plans.md)).
+Status: Complete. All seven slices of the aesthetics sequence are implemented (see the checklist below and [the planning index](../plans.md)); 7b merged in PR #54.
 
 Scope: design tokens, global base styles, shared controls in `libs/ui`, the app
 shell (header, account links, display mode, toast), and community navigation.
@@ -73,7 +73,7 @@ controls, and adds the shared control it is first to need.
   #53): one-row header with an account menu; skip link; a browser title on
   every page; the new title announced after navigation, with focus moved only
   when it was lost; a route progress bar; `BackLink` and `.page-toolbar`;
-  `theme-color`; one phone breakpoint at 620px. 7b, screens (pending): Your
+  `theme-color`; one phone breakpoint at 620px. 7b, screens (done in PR #54): Your
   Communities as linked cards with a single header action; the Communities
   Dashboard as two grouped panels; signed-out and status pages on the shared
   page header; one `.segmented` style for buttons and links with a `raised`

@@ -30,6 +30,7 @@ Use tokens by role. Do not write literal colors in feature styles.
 | `field` | Text inputs, selects, and text areas |
 | `muted` | Neutral hover, segmented tracks, chips, disabled fields |
 | `popover` | Menus and other floating surfaces |
+| `raised` | The current choice in a segmented switch, lifted above its `muted` track |
 | `secondary` | Accent-tinted surface: featured panel, preview, current item |
 | `foreground`, `muted-foreground` | Text and supporting text |
 | `primary`, `primary-foreground` | Main action, links, current navigation, marks |
@@ -120,7 +121,8 @@ page titles, and mark initials only. Use weights 400, 600, and 700.
   inset.
 - Use at most one featured panel in a page region.
 - `--elevation-2` is for surfaces that stay put while content moves under
-  them, such as floating controls like the Chat jump button.
+  them, such as the Chat jump button, and for the hover state of a linked
+  card.
 - A list of similar items is one panel with divided rows, not a panel per
   short item. Give an item its own panel when it has several lines or actions.
 
@@ -166,13 +168,22 @@ need the same thing.
   a community page the eyebrow is the community name. `PageHeader` also sets
   the browser's page title to the title, the eyebrow, and Folkstead. Put the
   page's main action in the header actions; it wraps below the title on
-  phones.
+  phones. A header has at most one action; link to secondary destinations
+  from the content.
 - **Panels and rows.** Use `.panel` for groups and divided rows for lists.
   A row has a title, one line of supporting text or meta, and at most one
-  trailing action or status. Use `.item-rows` for a list of linked rows.
-- **Settings lists.** Link a set of settings sections as divided rows: title,
-  one-line description, trailing chevron. The link's accessible name is the
-  title and the description is its accessible description.
+  trailing action or status. Use `.item-rows` for a list of linked rows. To
+  hold several short sections in one panel, use `.panel-groups`: each
+  section keeps its own heading and a divider separates them.
+- **Linked cards.** When a card's title links to the item, add `linked-card`
+  so the whole card is the target. The title stays the only link for
+  assistive technology. Keyboard focus rings the card, and hover raises it
+  one elevation step. Other controls inside the card stay separately
+  clickable.
+- **Settings lists.** Link a set of sections or destinations as divided rows
+  with `.settings-list`: title, one-line description, trailing chevron. The
+  link's accessible name is the title and the description is its accessible
+  description.
 - **People rows.** Start with the avatar and name, then one supporting line.
   Put the status chip and then the action at the end. A destructive action
   uses `danger` and confirms in an inset under its own row.
@@ -194,9 +205,11 @@ need the same thing.
   the item title as the link to its source. In an info notice use links and
   `quiet` buttons. Do not nest notices.
 - **View switches and tabs.** Use underlined tabs for destinations and a
-  segmented switch for views of the same list. The current view is not
-  primary-filled. Use `Segmented` for a switch that changes a view in place;
-  the current choice is marked with `aria-pressed`.
+  segmented switch for views of the same list. The current view is raised,
+  not primary-filled. Use `Segmented` for a switch that changes a view in
+  place; the current choice is marked with `aria-pressed`. When each view has
+  its own URL, use links inside `nav.segmented` and mark the current one with
+  `aria-current="page"`.
 - **Avatars and marks.** People are circles. Communities are rounded squares.
   Fall back to the first letter of the name. Use the large avatar beside a
   profile title.
@@ -205,8 +218,10 @@ need the same thing.
   outside the list, with a way to remove each person, and say how many are
   selected. Add search when the list is long. When two people share a name,
   offer a link to each profile.
-- **Empty states.** Use `EmptyState` with a title that names what is missing,
-  one sentence on what to do next, and the action when the member can take it.
+- **Empty states.** Use `EmptyState` with a sentence-case title that names
+  what is missing, one sentence on what to do next, and the action when the
+  member can take it. When the empty state carries the page's main action,
+  leave it out of the header.
 - **Menus.** Open from the control that owns them. Close on Escape, outside
   press, focus leaving the menu, and navigation, and return focus to the
   control on Escape. A menu of links and buttons is a disclosure: use
@@ -220,8 +235,10 @@ need the same thing.
   It has no dismiss control and is never the only place a fact appears. Keep
   errors, retries, and persistent instructions inline, next to what they
   describe.
-- Show a field error under its field. Show a form or load error where the
-  result would have appeared, with a retry when retrying can help.
+- Show a field error under its field, in words a member would use: say what
+  to enter, such as "Enter a community name." Report every problem in a form
+  on the same submit. Show a form or load error where the result would have
+  appeared, with a retry when retrying can help.
 - Keep pending indicators inside existing controls or fixed slots. Preserve
   labels, dimensions, and content. Disable actions that depend on fresh data.
   A navigation that takes longer than a moment shows the route progress bar.
@@ -229,6 +246,9 @@ need the same thing.
   is not obvious.
 - Ask for confirmation before a destructive action, in place, naming what
   will be affected.
+- When a page cannot be shown, use the page header for a sentence headline
+  and one sentence of explanation, then one way forward. Do not say whether
+  the page exists.
 - Keyboard focus is always visible: a 3px ring in the `ring` color. A skip
   link is the first stop on every page. After navigation, announce the new
   page title to assistive technology and leave focus where it is. If the
@@ -277,14 +297,18 @@ sentence without the title.
 
 ## Visual Review
 
-Inspect the rendered page at phone and desktop widths with realistic content.
+Inspect the rendered page at 320, 390, and 1280px with realistic content.
 Include a long title and any dates, status labels, or actions that can wrap.
-At phone width, check for horizontal scrolling and make sure controls can
+At phone widths, check for horizontal scrolling and make sure controls can
 scroll clear of fixed navigation. At desktop width, check that related labels,
-values, and actions still read together. At both sizes, verify that you can
+values, and actions still read together. At every size, verify that you can
 identify the item, understand its status, and find the next action at a glance.
 Review light and dark modes, and all six palette and mode combinations when a
 change touches color. Admin → Appearance shows each one.
+
+Check each state, not only the loaded page: empty, loading, load failure,
+validation errors, and a first-run account with no communities. Walk the page
+with the keyboard from the skip link, and once with reduced motion turned on.
 
 ## Platform Header
 
@@ -321,15 +345,25 @@ Capitalize the first and last words, nouns, pronouns, verbs, adjectives, and
 adverbs. Lowercase articles, coordinating conjunctions, and short prepositions
 unless they start or end the title. Preserve official product and feature
 names. Use the same wording and capitalization wherever a destination appears,
-including its navigation label and heading.
+including its navigation label, its heading, and a back link that points to it.
+
+A page title is either a name or a sentence. A name is the destination or
+task, in Title Case with no period: Meetups, Create a Community, Reset Your
+Password. A sentence headline speaks to the member, in sentence case with its
+period: a greeting ("Your people are here."), an invitation ("A seat at The
+Sunday Table."), or a status ("This page is unavailable."). Do not mix the
+two forms in one title.
 
 | UI element | Examples |
 | --- | --- |
-| Page titles, navigation items, tabs, and section titles | Community Details, Members & Invitations, Privacy & Access, Profile Fields |
-| Field labels, action buttons, help text, and messages | Community name, Save changes, Membership is invitation-only. |
+| Page titles that name a place or task, navigation items, tabs, and section titles | Community Details, Members & Invitations, Create Your Account, Manage Saved Dates |
+| Sentence headlines | Your people are here. This invitation is unavailable. |
+| Back links | Back to Meetups, Back to Your Communities |
+| Empty-state titles, status chips, field labels, action buttons, help text, and messages | No discussions yet, Link generated, Community name, Save changes, Membership is invitation-only. |
 
 Use sentence case for ordinary labels, actions, descriptions, and messages.
-Preserve names and wording supplied by members and owners.
+Write status text out in the interface; do not capitalize a stored value with
+CSS. Preserve names and wording supplied by members and owners.
 
 In code review, check new or renamed UI strings against these rules wherever
 they render, including accessible names for navigation and settings sections.

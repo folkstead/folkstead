@@ -13,7 +13,7 @@ import type { MeetupPage, MeetupView } from "./resource";
 
 function MeetupCard({ meetup, slug, featured = false }: { meetup: MeetupListSummary; slug: string; featured?: boolean }) {
   return (
-    <article className={featured ? "panel meetup-card meetup-next" : "panel meetup-card"}>
+    <article className={featured ? "panel linked-card meetup-card meetup-next" : "panel linked-card meetup-card"}>
       <div className="meetup-card-heading">
         <h3><Link to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: meetup.id }}>{meetup.title}</Link></h3>
         <MeetupStatus meetup={meetup} />
@@ -36,14 +36,14 @@ export function MeetupList({ community, initial, view }: { community: Community;
   const changeNotices = view === "upcoming" ? resource.data.changeNotices : [];
   const priorityIds = new Set([...(nextConfirmed ? [nextConfirmed.id] : []), ...needsReply.map(({ id }) => id)]);
   const chronological = page.items.filter(({ id }) => !priorityIds.has(id));
-  if (resource.unavailable) return <PageHeader title="This page is unavailable." />;
+  if (resource.unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
   return (
     <>
       <PageHeader eyebrow={community.name} title="Meetups"
         actions={<Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>} />
       <div className="stack">
         <div className="row spread meetup-toolbar">
-          <nav className="row meetup-views" aria-label="Meetup views">
+          <nav className="segmented" aria-label="Meetup views">
             <Link ref={upcomingTab} to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }} aria-current={view === "upcoming" ? "page" : undefined}>Upcoming</Link>
             <Link to="/c/$slug/meetups" params={params} search={{ view: "past" }} aria-current={view === "past" ? "page" : undefined}>Past</Link>
           </nav>
@@ -74,7 +74,7 @@ export function MeetupList({ community, initial, view }: { community: Community;
         </section>}
         {!page.items.length && !priorityIds.size
           ? <EmptyState title={view === "upcoming" ? "No upcoming meetups" : "No past meetups"}>
-            {view === "upcoming" ? "Propose a time to get together with your community." : undefined}
+            {view === "upcoming" ? "Propose a time to get together with your community." : "Meetups appear here after they end."}
           </EmptyState> : null}
         {page.nextCursor && <div>
           <Button variant="secondary" disabled={more.pending || resource.refreshing} aria-busy={more.pending} onClick={() => {

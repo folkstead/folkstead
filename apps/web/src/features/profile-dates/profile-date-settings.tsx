@@ -416,7 +416,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     </>;
   }
 
-  if (unavailable) return <PageHeader title="This page is unavailable." />;
+  if (unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
   return <>
     <PageHeader eyebrow={community.name} title="Profile Fields">Choose the dates members of {community.name} can add to their profiles.</PageHeader>
     <form className="stack" onSubmit={save} aria-busy={action.pending} noValidate>

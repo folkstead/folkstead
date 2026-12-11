@@ -175,7 +175,10 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(current).toContainText("America/Los_Angeles");
     await expect(current.locator("time")).toContainText(/2030.*GMT-7/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    const views = page.getByRole("navigation", { name: "Meetup views", exact: true });
+    await expect(views.getByRole("link", { name: "Upcoming", exact: true })).toHaveAttribute("aria-current", "page");
     await page.getByRole("link", { name: "Past", exact: true }).click();
+    await expect(views.getByRole("link", { name: "Past", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(changes).toHaveCount(0);
     await page.getByRole("link", { name: "Upcoming", exact: true }).click();
     await changes.getByRole("link", { name: "RSVP again", exact: true }).click();

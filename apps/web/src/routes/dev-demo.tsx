@@ -34,7 +34,7 @@ export function DevDemoPage() {
     });
   }
   return <section className="panel form-stack" aria-busy={pending}>
-    <PageHeader title="Local demo">Explore two example communities with separate member profiles.</PageHeader>
+    <PageHeader title="Local Demo">Explore two example communities with separate member profiles.</PageHeader>
     <p>This .folkstead-demo sandbox belongs only to this checkout. It is separate from ordinary local data and other worktrees.</p>
     {status.message && <p className="error" role="alert">{status.message}</p>}
     {!loaded && <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>Retry loading demo</Button>}

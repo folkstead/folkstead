@@ -12,7 +12,7 @@ export function allowsCommunityMembers(sharing: ProfileDateSharing) {
 }
 export const profileDateRecipientLimit = 200;
 const stableIdSchema = z.uuid().toLowerCase();
-const nameSchema = z.string().trim().min(1).max(60);
+const nameSchema = z.string().trim().min(1, "Enter a name.").max(60);
 const revisionSchema = z.number().int().nonnegative();
 
 const profileDateFieldSchema = z.strictObject({

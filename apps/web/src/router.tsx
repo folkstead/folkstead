@@ -180,8 +180,8 @@ function DebugMenu() {
         </svg>
       </button>
       {open && <div className="menu-popover debug-popover" id="debug-menu">
-        {hasDemo && <a href="/dev/demo" onClick={() => setOpen(false)}>Local demo</a>}
-        <a href="/dev/inbox" target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>Local test inbox</a>
+        {hasDemo && <a href="/dev/demo" onClick={() => setOpen(false)}>Local Demo</a>}
+        <a href="/dev/inbox" target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>Local Test Inbox</a>
       </div>}
     </div>
   );
@@ -207,26 +207,26 @@ function routeResourceError(error: unknown): never {
 
 function RouteUnavailable() {
   return (
-    <section className="panel form-stack">
-      <PageHeader title="This page is unavailable." />
-      <Link to="/communities">Your Communities</Link>
-    </section>
+    <div className="status-page">
+      <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>
+      <div><Button asChild variant="secondary"><Link to="/communities">Your Communities</Link></Button></div>
+    </div>
   );
 }
 
 function RouteFailure({ reset }: ErrorComponentProps) {
   const router = useRouter();
   return (
-    <section className="panel form-stack">
-      <PageHeader title="We couldn’t load this page." />
+    <div className="status-page">
+      <PageHeader title="We couldn’t load this page.">Check your connection and try again.</PageHeader>
       <div className="row">
         <Button onClick={() => {
           reset();
           void router.invalidate();
         }}>Try again</Button>
-        <Link to="/communities">Your Communities</Link>
+        <Button asChild variant="secondary"><Link to="/communities">Your Communities</Link></Button>
       </div>
-    </section>
+    </div>
   );
 }
 

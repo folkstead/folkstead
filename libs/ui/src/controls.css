@@ -21,7 +21,7 @@ h2 a:hover, h3 a:hover, h2 a:focus-visible, h3 a:focus-visible { text-decoration
 ::selection { background: var(--primary); color: var(--primary-foreground); }
 
 /* Text roles */
-.hint, .small { font-size: .875rem; }
+.hint { font-size: .875rem; }
 .hint, .meta { color: var(--muted-foreground); }
 .meta { font-size: .8125rem; }
 .eyebrow { color: var(--primary); font-size: .8125rem; font-weight: 600; }
@@ -92,6 +92,8 @@ h2 a:hover, h3 a:hover, h2 a:focus-visible, h3 a:focus-visible { text-decoration
 select.input { appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 19px) calc(50% + 1px), calc(100% - 14px) calc(50% + 1px); background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .check input { width: 18px; height: 18px; margin-top: 3px; flex: none; }
+.check-row { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding-block: 10px; }
+.check-row input { width: 20px; height: 20px; margin-top: 0; }
 
 /* Chips, avatars, marks */
 .chip { display: inline-block; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--muted); color: var(--foreground); font: 600 .75rem/1.2 var(--font-sans); }
@@ -119,18 +121,36 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 /* Decorative count beside a title; pair it with text that says what is unread. */
 .unread-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding-inline: 6px; border-radius: var(--radius-full); background: var(--primary); color: var(--primary-foreground); font: 600 .75rem/1 var(--font-sans); font-variant-numeric: tabular-nums; }
 
-/* Save confirmations */
-.save-notice { min-height: 1.4em; font-size: .875rem; color: var(--success); }
-.panel .save-notice { margin-top: 8px; }
+/* Settings list: linked sections or destinations as divided rows with a trailing chevron. */
+.settings-list { padding-block: 4px; }
+.settings-list .item-rows > li > a { padding: 14px 4px; border-radius: var(--radius-sm); }
+.settings-list .item-rows > li > a > svg { grid-column: 2; align-self: center; grid-row: 1 / span 2; width: 16px; height: 16px; color: var(--muted-foreground); }
+.settings-list a:hover { background: var(--muted); }
+.settings-list a:hover > svg { color: var(--foreground); }
+.settings-list .hint { margin-top: 2px; }
+
+/* Panel groups: several short sections in one panel, divided by a rule. */
+.panel-groups > * + * { border-top: 1px solid var(--border); padding-top: var(--space-4); }
+
+/* Linked card: the title link covers the whole card; other controls stay separately clickable. */
+.linked-card { position: relative; }
+.linked-card :is(h2, h3) > a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.linked-card :is(h2, h3) > a:focus-visible { outline: none; }
+.linked-card:has(:is(h2, h3) > a:focus-visible) { outline: 3px solid var(--ring); outline-offset: 3px; }
+.linked-card :is(a, button, summary, input, select, textarea):not(:is(h2, h3) > a) { position: relative; z-index: 1; }
+@media (hover: hover) and (pointer: fine) { .linked-card:hover { border-color: var(--border-strong); box-shadow: var(--elevation-2); } }
+.clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* Toast: the shared save confirmation. */
 .toast { position: fixed; z-index: 5; left: 50%; bottom: 24px; display: inline-flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 10px 16px; border-radius: var(--radius-full); background: var(--foreground); color: var(--background); font: 600 .875rem/1.3 var(--font-sans); box-shadow: var(--elevation-3); pointer-events: none; transform: translateX(-50%); }
 .toast::before { content: ""; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--toast-check) center / contain no-repeat; mask: var(--toast-check) center / contain no-repeat; --toast-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8'/%3E%3C/svg%3E"); }
 .toast:empty { opacity: 0; transform: translate(-50%, 8px); padding: 0; background: none; box-shadow: none; }
 .toast:empty::before { content: none; }
 
 .segmented { display: inline-flex; justify-self: start; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; background: var(--muted); }
-.segmented > button { display: inline-flex; border: 1px solid transparent; align-items: center; justify-content: center; min-height: 44px; padding-inline: 14px; border-radius: 9px; color: var(--muted-foreground); font: 600 .875rem/1.2 var(--font-sans); cursor: pointer; }
-.segmented > button:not(:disabled):hover { color: var(--foreground); }
-.segmented > button[aria-pressed="true"] { background: var(--card); color: var(--foreground); box-shadow: var(--elevation-1); border-color: var(--border-strong); }
+.segmented > :is(button, a) { display: inline-flex; border: 1px solid transparent; align-items: center; justify-content: center; min-height: 44px; padding-inline: 14px; border-radius: 9px; color: var(--muted-foreground); font: 600 .875rem/1.2 var(--font-sans); text-decoration: none; cursor: pointer; }
+.segmented > :is(button, a):not(:disabled):hover { color: var(--foreground); }
+.segmented > :is([aria-pressed="true"], [aria-current="page"]) { background: var(--raised); color: var(--foreground); box-shadow: var(--elevation-1); border-color: var(--border-strong); }
 .segmented > button:disabled { opacity: .5; cursor: not-allowed; }
 
 @media (max-width: 440px) {
@@ -139,7 +159,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 
 /* Motion: nothing animates outside this block. */
 @media (prefers-reduced-motion: no-preference) {
-  .button, .input, .segmented > button, .community-nav a, .account-nav-link, .account-trigger, .menu-popover :is(a, button), .display-mode select, .community-mobile-nav a, .community-mobile-nav button, .community-mobile-nav svg {
+  .button, .input, .segmented > :is(button, a), .linked-card, .community-nav a, .account-nav-link, .account-trigger, .menu-popover :is(a, button), .display-mode select, .community-mobile-nav a, .community-mobile-nav button, .community-mobile-nav svg {
     transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
   }
   .button:not(:disabled):active { transform: translateY(1px); }

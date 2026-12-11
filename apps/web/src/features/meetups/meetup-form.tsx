@@ -53,7 +53,7 @@ function offsetLabel(minutes: number) {
 
 export function EditMeetup({ community, initial }: { community: Community; initial: MeetupDetail }) {
   const resource = useMeetupResource(initial, meetupPath(community.id, initial.id), meetupDetailSchema);
-  if (resource.unavailable) return <PageHeader title="This page is unavailable." />;
+  if (resource.unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
   return <MeetupForm community={community} latest={resource.data} refresh={resource.refresh}
     refreshing={resource.refreshing} refreshError={resource.refreshError} denyAccess={resource.denyAccess} />;
 }
@@ -123,26 +123,25 @@ export function MeetupForm({ community, latest, refresh, refreshing = false, ref
     if (disabled || stale || action.conflict) return;
     const schedule = canReschedule ? draft : base.draft;
     const offset = canReschedule ? selectedOffset : base.draft.utcOffsetMinutes;
-    if (offset === undefined || offset === null) {
-      const fields: Record<string, string[]> = !validZone(draft.planningZone.trim())
+    const timeFields: Record<string, string[]> = offset !== undefined && offset !== null ? {}
+      : !validZone(draft.planningZone.trim())
         ? { planningZone: ["Enter a valid IANA time zone, such as America/Los_Angeles."] }
         : timeOptions.length > 1
           ? { utcOffsetMinutes: ["Choose which occurrence of this time you mean."] }
           : { localStart: [draft.localStart ? "This time does not exist in the planning zone." : "Enter a date and time."] };
-      action.setStatus({ message: "Check the highlighted fields.", fields });
-      return;
-    }
+    // Check the time and every other field together, so one submit reports every problem.
     const input = {
       ...schedule, title: draft.title, description: draft.description,
-      durationMinutes: Number(schedule.durationMinutes), utcOffsetMinutes: offset,
+      durationMinutes: Number(schedule.durationMinutes), utcOffsetMinutes: offset ?? 0,
       location: schedule.mode === "online" ? "" : schedule.location,
       meetingUrl: schedule.mode === "in-person" ? "" : schedule.meetingUrl,
     };
     const result = editing
       ? updateMeetupSchema.safeParse({ ...input, expectedVersion: base.version })
       : createMeetupSchema.safeParse(input);
-    if (!result.success) {
-      action.setStatus({ message: "Check the highlighted fields.", fields: z.flattenError(result.error).fieldErrors });
+    if (!result.success || Object.keys(timeFields).length) {
+      const schemaFields: Record<string, string[]> = result.success ? {} : z.flattenError(result.error).fieldErrors;
+      action.setStatus({ message: "Check the highlighted fields.", fields: { ...schemaFields, ...timeFields } });
       return;
     }
     void action.write(meetupPath(community.id, latest?.id), editing ? "PATCH" : "POST", result.data, async (id) => {
@@ -166,7 +165,7 @@ export function MeetupForm({ community, latest, refresh, refreshing = false, ref
       {refreshError && <p role="alert" className="error meetup-page-error">{refreshError}</p>}
       {!canEdit && <p role="status" className="hint">This meetup can no longer be edited. Your draft is still here.</p>}
       {latest && (stale || action.conflict) && <section className="panel stack-tight meetup-review" aria-label="Latest meetup details">
-        <h2>Review the latest meetup</h2>
+        <h2>Review the Latest Meetup</h2>
         <MeetupStatus meetup={latest} />
         <p className="reading-text">{latest.title}</p>
         {latest.description && <p className="reading-text hint">{latest.description}</p>}

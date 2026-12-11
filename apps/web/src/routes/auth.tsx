@@ -1,7 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Field, PageHeader } from "../../../../libs/ui/src/controls";
+import { Button, Field, Notice, PageHeader } from "../../../../libs/ui/src/controls";
 import { auth } from "../auth-client";
 import { formText, NoticeContext, useAction } from "../state";
 
@@ -9,9 +9,16 @@ type Mode = "signin" | "signup" | "recover" | "reset";
 
 const titles = {
   signin: "Your people are here.",
-  signup: "Create your Folkstead account",
-  recover: "Reset your password",
-  reset: "Choose a new password",
+  signup: "Create Your Account",
+  recover: "Reset Your Password",
+  reset: "Choose a New Password",
+};
+
+const descriptions: Record<Mode, string | undefined> = {
+  signin: "Sign in once. Choose how you show up in each community.",
+  signup: "One account for every community you join. You choose a separate name in each.",
+  recover: "Enter your email address and we’ll send you a link to choose a new password.",
+  reset: undefined,
 };
 
 interface AuthPageProps {
@@ -38,11 +45,11 @@ export function useSignOut(next?: string) {
   };
 }
 
-export function SignOut({ next, label = "Sign out" }: { next?: string; label?: string }) {
+export function SignOut({ next, label = "Sign out", variant = "quiet" }: { next?: string; label?: string; variant?: "quiet" | "secondary" }) {
   const { pending, error, signOut } = useSignOut(next);
   return (
     <div className="stack-tight">
-      <Button type="button" variant="quiet" disabled={pending} onClick={signOut}>{label}</Button>
+      <Button type="button" variant={variant} disabled={pending} onClick={signOut}>{label}</Button>
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
@@ -132,13 +139,13 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
 
   return (
     <>
-      <PageHeader title={titles[mode]}>{mode === "signin" ? "Sign in once. Choose how you show up in each community." : undefined}</PageHeader>
-      <div className="layout">
+      <PageHeader title={signupComplete ? "Check Your Email" : titles[mode]}>{signupComplete ? undefined : descriptions[mode]}</PageHeader>
+      <div className="auth-layout">
         <form className="panel form-stack" onSubmit={submit} aria-busy={pending}>
           {!invalidReset && !signupComplete && <>
             {mode === "signup" && <Field label="Name" controlProps={{ name: "name", autoComplete: "name", maxLength: 80, disabled: pending, required: true }} />}
             {emailField && <Field label="Email address" controlProps={{ type: "email", name: "email", autoComplete: "email", disabled: pending, required: true }} />}
-            {passwordField && <Field label="Password" controlProps={{
+            {passwordField && <Field label="Password" hint={mode === "signin" ? undefined : "Use at least 8 characters."} controlProps={{
               type: "password",
               name: "password",
               autoComplete: mode === "signin" ? "current-password" : "new-password",
@@ -150,7 +157,7 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
             <Button type="submit" disabled={pending}>{action}</Button>
           </>}
           {(invalidReset || status.message) && <p className="error" role="alert">{invalidReset ? "This reset link is invalid or expired. Request a new one." : status.message}</p>}
-          {notice && <p role="status">{notice}</p>}
+          {notice && <Notice role="status">{notice}</Notice>}
           {unverifiedEmail && (
             <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(async () => {
               setNotice("");
@@ -164,7 +171,7 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
           </div>
         </form>
         {mode === "signin" && <aside className="preview">
-          <h2>A community of your own</h2>
+          <h2>A Community of Your Own</h2>
           <p>Bring people together around something that matters to you.</p>
           <p>Anyone with a Folkstead account can create a community. You decide whom to invite.</p>
         </aside>}
