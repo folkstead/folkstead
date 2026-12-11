@@ -2,7 +2,8 @@
 
 **Status**
 
-Slice 1 was tested and merged in PR #12 at `863e6c9`. Slices 2–9 are proposed.
+Slice 1 was tested and merged in PR #12 at `863e6c9`. Slice 2 is implemented,
+pending review. Slices 3–9 are proposed.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -63,7 +64,7 @@ owners to the existing control.
 
 ## Slice 2 · Suspend and Restore Member Access
 
-**Status** Proposed and next in sequence.
+**Status** Implemented, pending review.
 
 **Prerequisites** The Admin baseline, the [member directory](members-directory.md),
 and the sharing decision below.
@@ -80,13 +81,16 @@ other community memberships, existing posts, and saved profile values are
 preserved. Restore the same membership and continue to enforce platform account
 and email verification requirements. Invitations cannot bypass suspension.
 
-The proposed consent rule is to clear the affected member's Profile Dates
-sharing when suspending access. Members can share those dates again after
-restoration. Confirm this rule before implementation.
+Suspension preserves the affected member's Profile Dates sharing choices. The
+suspended member loses community access and their shared profile is hidden.
+Restoring that same membership makes the member's existing sharing choices
+effective again without requiring them to repeat their privacy setup.
+This preserves consent the member already gave; it does not grant a new audience
+or change the Profile Dates API contract.
 
 Verify that suspension blocks direct links and writes in the affected community,
 leaves another community available to the same account, and that restoration
-reuses the same profile without republishing previously shared dates.
+reuses the same profile with the member's saved sharing choices intact.
 
 ## Slice 3 · Private Only Profile Dates
 

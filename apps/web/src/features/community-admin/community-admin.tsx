@@ -7,7 +7,7 @@ const adminSections = [
   { title: "Community Details", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
   { title: "Appearance", to: "/c/$slug/admin/appearance", description: "Preview and choose a color theme for your community." },
   { title: "Privacy & Access", to: "/c/$slug/admin/privacy-and-access", description: "See who can join and what members can share." },
-  { title: "Members & Invitations", to: "/c/$slug/admin/members-and-invitations", description: "Invite people to join and manage outstanding invitations." },
+  { title: "Members & Invitations", to: "/c/$slug/admin/members-and-invitations", description: "Manage member access, invite people to join, and review outstanding invitations." },
   { title: "Profile Fields", to: "/c/$slug/admin/profile-fields", description: "Choose which dates members can add to their profiles and how they’re organized." },
 ] as const;
 
@@ -42,6 +42,8 @@ export function PrivacyAndAccessPage({ slug, datesEnabled }: { slug: string; dat
       <section className="panel stack-tight">
         <h2>Community Visibility</h2>
         <p>Only active members can see community content and member profiles.</p>
+        <p>Suspending a membership blocks that person’s access and hides their shared profile. Restoring the membership resumes their saved Profile Dates sharing choices.</p>
+        <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Manage Member Access</Link></p>
       </section>
       <section className="panel stack-tight">
         <h2>Profile Dates</h2>

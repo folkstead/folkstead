@@ -12,6 +12,7 @@ import { memberDirectorySchema } from "../../../libs/contracts/src/members";
 import { Button, SaveNotice } from "../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
 import { AdminSection, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
+import { MemberAccess, requestMemberAccess } from "./features/community-admin/member-access";
 import { AppearancePage, CommunityDetailsPage } from "./features/community-admin/community-settings";
 import { MeetupDetails } from "./features/meetups/meetup-details";
 import { EditMeetup, MeetupForm } from "./features/meetups/meetup-form";
@@ -417,15 +418,29 @@ const membersAndInvitations = createRoute({
   getParentRoute: () => communityAdmin,
   path: "/members-and-invitations",
   loader: async ({ context, abortController }) => {
+    const memberAccess = requestMemberAccess(context.community.id, { signal: abortController.signal });
     const { sequence, response } = requestInvitations(
       communityPath(context.community.id) + "/invitations", { signal: abortController.signal },
     );
-    return { sequence, rows: await response.catch(routeResourceError) };
+    const [access, rows] = await Promise.all([memberAccess, response]).catch(routeResourceError);
+    return { access, invitations: { sequence, rows } };
   },
   component: function Invitations() {
     const current = membersAndInvitations.useRouteContext().community;
+    const initial = membersAndInvitations.useLoaderData();
+    const { notice, setNotice } = useNotice();
     return <AdminSection slug={current.slug}>
-      <InvitationsPage key={current.id} community={current} initial={membersAndInvitations.useLoaderData()} />
+      <div className="stack">
+        <div className="row spread">
+          <Intro title="Members & Invitations">Invite people to {current.name} and manage member access.</Intro>
+          <Button asChild variant="secondary">
+            <Link to="/c/$slug/members" params={{ slug: current.slug }}>View member directory</Link>
+          </Button>
+        </div>
+        <MemberAccess key={current.id + "-access"} community={current} initial={initial.access} setNotice={setNotice} />
+        <InvitationsPage key={current.id + "-invitations"} community={current} initial={initial.invitations} setNotice={setNotice} />
+        <SaveNotice>{notice}</SaveNotice>
+      </div>
     </AdminSection>;
   },
 });
