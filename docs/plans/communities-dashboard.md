@@ -1,6 +1,6 @@
 # Communities Dashboard
 
-Status: Slice 1 merged in PR #24. Slice 2 implemented, pending review. Slice 3 remains proposed.
+Status: Slice 1 merged in PR #24. Slice 2 merged in PR #27. Slice 3 implemented, pending review.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [First community journey](first-community-journey.md) ·
@@ -26,9 +26,8 @@ eligibility rules. The first slice needs no additional follow settings.
 | [2. Unread Announcements](#slice-2--unread-announcements) | See which communities have new Announcements and open the relevant feed | Dashboard Slice 1 and Community Chat Slice 1 |
 | [3. Unread Community Chat](#slice-3--unread-community-chat) | See which communities have unread Chat activity and pick up where you left off | Dashboard Slice 2 and Community Chat Slice 1 |
 
-Deliver and review one slice at a time. Start with Meetups, then add
-Announcements. Review whether a Chat summary would help members catch up
-before approving Slice 3.
+Deliver and review one slice at a time. Meetups shipped first, followed by
+Announcements. Slice 3 was approved for implementation after Slice 2 merged.
 
 ## Slice 1 — Meetup overview
 
@@ -128,6 +127,16 @@ member catches up in either feed. Verify that opening a community from the
 dashboard resumes the correct feed, that dashboard visits leave Chat unread
 state alone, and that revoked memberships and account changes clear affected
 results.
+
+Virtue Crew's [Chat summary](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L544-L552)
+uses separate feed read positions and excludes the member's own posts and
+removed messages. Its [Crew Chat link](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L444-L449)
+opens the normal route and the [feed restores the unread divider](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L898-L908).
+Folkstead checks active memberships across communities and displays only
+community names and links to keep messages inside the authorized feed. On a
+phone-width viewport, open a Chat link and check that the feed resumes at the
+unread divider. Return to the dashboard and check that only the feed you read
+has cleared.
 
 ## Out of scope
 

@@ -5,14 +5,14 @@ import type { PlatformAuth } from "../auth/auth.js";
 import { SessionGuard } from "../auth/session.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { AnnouncementDashboardController } from "./announcement-dashboard.controller.js";
+import { ChatDashboardController } from "./chat-dashboard.controller.js";
 import { ChatFeedWakeupsModule } from "./feed-changes.js";
 import { ChatController } from "./chat.controller.js";
 import { ChatService } from "./chat.service.js";
 
 @Module({
   imports: [ChatFeedWakeupsModule],
-  controllers: [ChatController, AnnouncementDashboardController],
+  controllers: [ChatController, ChatDashboardController],
   providers: [SessionGuard, ChatService],
 })
 export class ChatModule {
