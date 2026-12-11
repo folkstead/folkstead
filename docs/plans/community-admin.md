@@ -169,7 +169,7 @@ their own mode, and other communities retain their selected palettes.
 
 ## Slice 7 · Per-Field Sharing Controls
 
-**Status** Implemented, pending review in PR #26.
+**Status** Merged in PR #26.
 
 **Prerequisites** The [Profile Fields](profile-fields.md) baseline.
 
