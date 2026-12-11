@@ -1,7 +1,7 @@
 # Community Chat implementation plan
 
-Status: Slice 1 merged in PR #18. Slice 2 merged in PR #25. Slice 3 implemented,
-pending review. Member reporting is deferred. Slice 4 remains proposed.
+Status: Slice 1 merged in PR #18. Slice 2 merged in PR #25. Slice 3 merged in
+PR #28. Member reporting is deferred. Slice 4 remains proposed.
 
 [Planning index](../plans.md) · [Meetups and Chat roadmap](meetups-and-chat.md) ·
 [Account boundaries](accounts-and-owner-access.md) ·

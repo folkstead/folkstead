@@ -1,6 +1,6 @@
 # Community Dashboard
 
-Status: Slice 1 implemented, pending review. Slices 2–4 remain proposed.
+Status: Slice 1 merged in PR #34. Slices 2–4 remain proposed.
 
 [Planning index](../plans.md) · [Communities Dashboard](communities-dashboard.md) ·
 [First community journey](first-community-journey.md) ·

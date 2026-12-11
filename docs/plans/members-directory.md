@@ -1,6 +1,6 @@
 # Members directory
 
-Status: Initial slice implemented, pending review.
+Status: Initial slice merged in PR #9.
 
 **Members** in community navigation lists active members alphabetically by their
 display names in that community. The list includes a count and labels the viewer

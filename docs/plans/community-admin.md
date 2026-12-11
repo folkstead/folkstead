@@ -3,8 +3,8 @@
 **Status**
 
 Slice 1 was tested and merged in PR #12 at `c8575d0`. Slice 2 merged in PR #21
-at `1544cc8`. Slice 7 merged in PR #26 and supersedes Slice 3. Slice 5 is
-implemented, pending review. Slices 4, 6, and 8–9 are proposed.
+at `1544cc8`. Slice 7 merged in PR #26 and supersedes Slice 3. Slice 5 merged
+in PR #35. Slices 4, 6, and 8–9 are proposed.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -118,8 +118,7 @@ active owner. Ownership changes apply only to that community.
 
 ## Slice 5 · Personal Dark Mode
 
-**Status** Implemented, pending review. The proposed dark palette is part of
-that review.
+**Status** Merged in PR #35 with the shared dark palette.
 
 **Prerequisites** The shared application theme tokens and an approved dark
 baseline for shared controls.
