@@ -57,17 +57,21 @@ controls, and adds the shared control it is first to need.
   label; Chat header, grouped message rows, reaction pills, floating status, and
   auto-growing composer; Discussions list first as divided rows; confirmations
   moved to the toast.
-- Slice 5, community dark themes and Admin: split the dark block into shared
-  neutrals plus per-palette accents and update the display-mode expectation;
-  Appearance swatches; Admin index as divided rows; Members & Invitations rows.
+- Slice 5, community dark themes and Admin (done): dark Grove, Clay, and Ink as
+  per-palette accents on shared dark neutrals, with nested mode scopes for
+  previews; the shared `Segmented` switch; Appearance swatches and Light/Dark
+  preview; the Admin landing as linked rows; Members & Invitations rows, chips,
+  and toast confirmations; Profile Fields hovers, menu surface, and motion
+  tokens.
 - Slice 6, Profile and Members: member picker; round avatars for people;
-  member profile layout and empty state; Edit Profile and Profile Fields
+  member profile layout and empty state; Edit Profile
   surfaces and motion tokens.
 - Slice 7, final pass: account menu decision, community identity in the frame,
   toast dismissal, signed-out pages, `theme-color`, unified breakpoints, dead
   CSS and the `--radius` alias, and a full sweep (320, 390, and 1280px; light
   and dark; all palettes; keyboard; reduced motion; every state), plus Your
-  Communities cards and Communities Dashboard rows.
+  Communities cards and Communities Dashboard rows; one shared back link with a
+  44px target; a clearer pressed state for the segmented switch in dark mode.
 
 ## Reference record
 

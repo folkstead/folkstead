@@ -15,7 +15,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | Document | Status | Read when |
 | --- | --- | --- |
 | [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
-| [Community Admin](plans/community-admin.md) | Slices 1–2, 5, and 7 merged; Slice 3 superseded; Slices 4, 6, and 8–9 proposed | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
+| [Community Admin](plans/community-admin.md) | Slices 1–2 and 5–7 merged; Slice 3 superseded; Slices 4 and 8–9 proposed | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed; passkey spike passed; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
@@ -43,7 +43,7 @@ screens it touches:
 2. [Community Dashboard](plans/community-dashboard.md) Slice 2, unread Announcements and Chat on Home. Merged in PR #48.
 3. [Community Dashboard](plans/community-dashboard.md) Slice 3, updates to your Meetups on Home. Merged in PR #49.
 4. [Discussions](plans/discussions.md) Slice 2, share a discussion in Community Chat. Merged in PR #50.
-5. [Community Admin](plans/community-admin.md) Slice 6, community dark themes and preview.
+5. [Community Admin](plans/community-admin.md) Slice 6, community dark themes and preview. Merged in PR #51.
 6. [Community Admin](plans/community-admin.md) Slice 8, share with selected members.
 7. A full aesthetics and UI/UX pass across the app.
 

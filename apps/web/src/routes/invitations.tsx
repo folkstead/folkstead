@@ -8,10 +8,16 @@ import {
 } from "../../../../libs/contracts/src/invitation";
 import type { Invitation } from "../../../../libs/contracts/src/invitation";
 import type { Community } from "../../../../libs/contracts/src/community";
-import { Button, Field } from "../../../../libs/ui/src/controls";
+import { Button, Chip, Field } from "../../../../libs/ui/src/controls";
 import { ApiError, api, apiAction, communityPath, jsonPost } from "../api";
 import { useAction } from "../state";
 import { CommunityPreview, communityLogo } from "./communities";
+
+function tone(invitation: Invitation) {
+  if (invitation.status === "accepted") return "success";
+  if (invitation.status === "pending" && invitation.deliveryStatus === "failed") return "danger";
+  return undefined;
+}
 
 function label(invitation: Invitation) {
   if (invitation.status !== "pending") return invitation.status;
@@ -185,19 +191,27 @@ export function InvitationsPage({ community, initial, setNotice }: {
           </form>
           {message && <div className="form-stack" aria-live="polite">
             <Field as="textarea" label="Invitation message" controlProps={{ readOnly: true, value: message, rows: 5 }} />
-            <div className="row"><Button type="button" variant="secondary" onClick={() => void copy()}>Copy invitation</Button><Button type="button" variant="secondary" onClick={() => setGenerated(undefined)}>Dismiss</Button></div>
+            <div className="row"><Button type="button" variant="secondary" onClick={() => void copy()}>Copy invitation</Button><Button type="button" variant="quiet" onClick={() => setGenerated(undefined)}>Dismiss</Button></div>
           </div>}
           <hr className="rule" />
           <h2>Invitations</h2>
           {invitations.length ? (
-            <ul className="invitation-list">
+            <ul className="item-rows member-rows">
               {invitations.map((invitation) => (
-                <li key={invitation.id} className="invitation-row">
-                  <div className="row spread"><span>{invitation.email}</span><span className="chip invitation-status">{label(invitation)}</span></div>
-                  {invitation.status === "pending" && <div className="row">
-                    {invitation.deliveryStatus === "failed" && <Button type="button" variant="secondary" disabled={pending || stale} onClick={() => retry(invitation)}>Retry delivery<span className="sr-only"> to {invitation.email}</span></Button>}
-                    <Button type="button" variant="secondary" disabled={pending || stale} onClick={() => revoke(invitation)}>Revoke<span className="sr-only"> invitation for {invitation.email}</span></Button>
-                  </div>}
+                <li key={invitation.id}>
+                  <div className="member-row">
+                    <div className="member-row-identity"><div className="stack-tight">
+                      <strong>{invitation.email}</strong>
+                      {invitation.status === "pending" && <span className="hint">Expires {new Date(invitation.expiresAt).toLocaleDateString()}</span>}
+                    </div></div>
+                    <div className="member-row-actions">
+                      <Chip className="invitation-status" tone={tone(invitation)}>{label(invitation)}</Chip>
+                      {invitation.status === "pending" && <>
+                        {invitation.deliveryStatus === "failed" && <Button type="button" variant="secondary" disabled={pending || stale} onClick={() => retry(invitation)}>Retry delivery<span className="sr-only"> to {invitation.email}</span></Button>}
+                        <Button type="button" variant="danger" disabled={pending || stale} onClick={() => revoke(invitation)}>Revoke<span className="sr-only"> invitation for {invitation.email}</span></Button>
+                      </>}
+                    </div>
+                  </div>
                 </li>
               ))}
             </ul>

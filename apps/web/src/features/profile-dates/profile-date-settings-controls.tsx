@@ -3,6 +3,14 @@ import { Button, Field } from "../../../../../libs/ui/src/controls";
 import type { ProfileDateFormat } from "../../../../../libs/contracts/src/profile-dates";
 import type { DateField, DateLayout } from "./profile-date-layout";
 
+function GlyphIcon({ path }: { path: string }) {
+  return <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
+}
+
+export function PlusIcon() {
+  return <GlyphIcon path="M8 3v10M3 8h10" />;
+}
+
 export const dateFormatLabels: Record<ProfileDateFormat, string> = {
   "month-day": "Month and day",
   "full-date": "Full date",
@@ -20,9 +28,9 @@ export function MoveControls({ name, index, count, disabled, onMove }: {
   const down = `Move ${name} down`;
   return <div className="date-move-controls">
     <button type="button" className="date-icon-button" title={up} aria-label={up}
-      disabled={disabled || index === 0} onClick={() => onMove(-1)}><span aria-hidden="true">↑</span></button>
+      disabled={disabled || index === 0} onClick={() => onMove(-1)}><GlyphIcon path="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></button>
     <button type="button" className="date-icon-button" title={down} aria-label={down}
-      disabled={disabled || index === count - 1} onClick={() => onMove(1)}><span aria-hidden="true">↓</span></button>
+      disabled={disabled || index === count - 1} onClick={() => onMove(1)}><GlyphIcon path="M8 3v10M3.5 8.5 8 13l4.5-4.5" /></button>
   </div>;
 }
 
@@ -60,7 +68,7 @@ export function SettingsPreview({ layout, definitions }: { layout: DateLayout; d
     </dl>;
   }
 
-  return <aside className="date-preview" aria-label="Sample Member View">
+  return <aside className="preview date-preview" aria-label="Sample Member View">
     <h2>Sample Member View</h2>
     <p className="hint">Dates are optional and private by default.</p>
     {layout.fieldIds.length > 0 && dates(layout.fieldIds)}

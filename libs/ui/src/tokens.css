@@ -1,23 +1,15 @@
 /* Folkstead design tokens. Roles are documented in docs/ui-style-guide.md. */
+
+/*
+ * Mode and palette are two independent attributes:
+ *   data-mode="light|dark"       neutrals, elevation, color-scheme. On <html> it is the viewer's
+ *                                display mode (apps/web/src/display-mode.ts). On any other element
+ *                                it starts a nested scope, such as the Admin > Appearance preview.
+ *   data-theme="grove|clay|ink"  the four accent tokens of one community palette.
+ * A nested mode scope must carry data-theme on the same element and set its own background and
+ * color. data-theme on a descendant of a nested scope is not supported.
+ */
 :root {
-  color-scheme: light;
-
-  /* Neutrals (shared by every community palette in light mode) */
-  --background: #f6f3ec;
-  --foreground: #27251f;
-  --card: #fffdf9;
-  --popover: #fffdf9;
-  --field: #ffffff;
-  --muted: #efebe1;
-  --muted-foreground: #5c574b;
-  --border: #e0d9ca;
-  --border-strong: #8d8775;
-  --primary-foreground: #ffffff;
-  --destructive: #a12a28;
-  --destructive-surface: #fbebe8;
-  --success: #285641;
-  --success-surface: #e4f0e6;
-
   /* Type */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --font-heading: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", P052, ui-serif, Georgia, serif;
@@ -34,12 +26,6 @@
   --radius-full: 999px;
   --radius: var(--radius-lg); /* legacy alias used by existing feature CSS */
 
-  /* Elevation */
-  --shadow-color: 60 45 20;
-  --elevation-1: 0 1px 2px rgb(var(--shadow-color) / 6%);
-  --elevation-2: 0 1px 2px rgb(var(--shadow-color) / 6%), 0 3px 8px rgb(var(--shadow-color) / 5%);
-  --elevation-3: 0 2px 6px rgb(var(--shadow-color) / 8%), 0 10px 28px rgb(var(--shadow-color) / 14%);
-
   /* Motion */
   --duration-fast: 120ms;
   --duration-base: 180ms;
@@ -47,13 +33,30 @@
   --ease-standard: cubic-bezier(.2, .8, .2, 1);
 }
 
-/* Community palettes: accent tokens only. Saved --primary values are unchanged. */
-:root, [data-theme="grove"] { --primary: #38563c; --secondary: #e6eedf; --ring: #4c7251; }
-[data-theme="clay"]         { --primary: #794635; --secondary: #f4e4d8; --ring: #89503d; }
-[data-theme="ink"]          { --primary: #364961; --secondary: #e3eaf3; --ring: #46627b; }
+/* Light neutrals, shared by every palette. */
+:root, [data-mode="light"] {
+  color-scheme: light;
+  --background: #f6f3ec;
+  --foreground: #27251f;
+  --card: #fffdf9;
+  --popover: #fffdf9;
+  --field: #ffffff;
+  --muted: #efebe1;
+  --muted-foreground: #5c574b;
+  --border: #e0d9ca;
+  --border-strong: #8d8775;
+  --destructive: #a12a28;
+  --destructive-surface: #fbebe8;
+  --success: #285641;
+  --success-surface: #e4f0e6;
+  --shadow-color: 60 45 20;
+  --elevation-1: 0 1px 2px rgb(var(--shadow-color) / 6%);
+  --elevation-2: 0 1px 2px rgb(var(--shadow-color) / 6%), 0 3px 8px rgb(var(--shadow-color) / 5%);
+  --elevation-3: 0 2px 6px rgb(var(--shadow-color) / 8%), 0 10px 28px rgb(var(--shadow-color) / 14%);
+}
 
-/* One shared dark palette; saved community palettes apply in light mode. */
-:root[data-mode="dark"], :root[data-mode="dark"] [data-theme] {
+/* Dark neutrals, shared by every palette. */
+[data-mode="dark"] {
   color-scheme: dark;
   --background: #151713;
   --foreground: #e9e7de;
@@ -64,10 +67,6 @@
   --muted-foreground: #adb0a2;
   --border: #343a30;
   --border-strong: #737a69;
-  --primary: #9fcca3;
-  --primary-foreground: #132316;
-  --secondary: #27332a;
-  --ring: #8fc596;
   --destructive: #ff9a8f;
   --destructive-surface: #3a1f1c;
   --success: #8fd3ad;
@@ -76,6 +75,32 @@
   --elevation-1: 0 1px 2px rgb(0 0 0 / 30%);
   --elevation-2: 0 1px 2px rgb(0 0 0 / 30%), 0 3px 8px rgb(0 0 0 / 22%);
   --elevation-3: 0 2px 6px rgb(0 0 0 / 35%), 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+/*
+ * Community palettes, light. The platform shell and signed-out pages use Grove.
+ * The last selector in each list keeps a light preview scope light inside a dark page:
+ * it must outrank the two-attribute dark selectors below. Saved light values are unchanged.
+ */
+:root, [data-theme="grove"], [data-mode] [data-theme="grove"][data-mode="light"] {
+  --primary: #38563c; --primary-foreground: #ffffff; --secondary: #e6eedf; --ring: #4c7251;
+}
+[data-theme="clay"], [data-mode] [data-theme="clay"][data-mode="light"] {
+  --primary: #794635; --primary-foreground: #ffffff; --secondary: #f4e4d8; --ring: #89503d;
+}
+[data-theme="ink"], [data-mode] [data-theme="ink"][data-mode="light"] {
+  --primary: #364961; --primary-foreground: #ffffff; --secondary: #e3eaf3; --ring: #46627b;
+}
+
+/* Community palettes, dark: inside a dark page, or on a dark preview scope. */
+[data-mode="dark"], [data-mode="dark"] [data-theme="grove"], [data-theme="grove"][data-mode="dark"] {
+  --primary: #9fcca3; --primary-foreground: #132316; --secondary: #27332a; --ring: #8fc596;
+}
+[data-mode="dark"] [data-theme="clay"], [data-theme="clay"][data-mode="dark"] {
+  --primary: #e4a78c; --primary-foreground: #2c150c; --secondary: #382a23; --ring: #dc9878;
+}
+[data-mode="dark"] [data-theme="ink"], [data-theme="ink"][data-mode="dark"] {
+  --primary: #a8c3e4; --primary-foreground: #111e30; --secondary: #252f3d; --ring: #93b4dc;
 }
 
 /* Lets Tailwind utilities use the same colours (bg-card, text-muted-foreground, border-border …). */

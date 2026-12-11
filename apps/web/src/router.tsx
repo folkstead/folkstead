@@ -9,7 +9,7 @@ import { meetupDetailSchema, meetupPageSchema } from "../../../libs/contracts/sr
 import { chatPageSchema } from "../../../libs/contracts/src/chat";
 import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../libs/contracts/src/profile-dates";
 import { memberDirectorySchema } from "../../../libs/contracts/src/members";
-import { Button, PageHeader, SaveNotice, Toast } from "../../../libs/ui/src/controls";
+import { Button, PageHeader, Toast } from "../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
 import { AdminSection, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
 import { MemberAccess, requestMemberAccess } from "./features/community-admin/member-access";
@@ -477,8 +477,8 @@ const privacyAndAccess = createRoute({
   getParentRoute: () => communityAdmin,
   path: "/privacy-and-access",
   component: function Privacy() {
-    const { slug } = privacyAndAccess.useRouteContext().community;
-    return <AdminSection slug={slug}><PrivacyAndAccessPage slug={slug} /></AdminSection>;
+    const current = privacyAndAccess.useRouteContext().community;
+    return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} /></AdminSection>;
   },
 });
 
@@ -496,18 +496,16 @@ const membersAndInvitations = createRoute({
   component: function Invitations() {
     const current = membersAndInvitations.useRouteContext().community;
     const initial = membersAndInvitations.useLoaderData();
-    const { notice, setNotice } = useNotice();
+    const setNotice = useContext(NoticeContext);
     return <AdminSection slug={current.slug}>
+      <PageHeader eyebrow={current.name} title="Members & Invitations" actions={
+        <Button asChild variant="secondary">
+          <Link to="/c/$slug/members" params={{ slug: current.slug }}>View member directory</Link>
+        </Button>
+      }>Invite people and manage member access.</PageHeader>
       <div className="stack">
-        <div className="row spread">
-          <PageHeader title="Members & Invitations">Invite people to {current.name} and manage member access.</PageHeader>
-          <Button asChild variant="secondary">
-            <Link to="/c/$slug/members" params={{ slug: current.slug }}>View member directory</Link>
-          </Button>
-        </div>
         <MemberAccess key={current.id + "-access"} community={current} initial={initial.access} setNotice={setNotice} />
         <InvitationsPage key={current.id + "-invitations"} community={current} initial={initial.invitations} setNotice={setNotice} />
-        <SaveNotice>{notice}</SaveNotice>
       </div>
     </AdminSection>;
   },

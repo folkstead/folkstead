@@ -6,8 +6,9 @@ import { communityDetailsSchema, communitySchema, noCommunityLogoVersion } from 
 import type { Community, CommunityDetails } from "../../../../../libs/contracts/src/community";
 import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
-import { CommunityMark, CommunityPreview, communityLogo } from "../../routes/communities";
+import { CommunityMark, communityLogo } from "../../routes/communities";
 import { NoticeContext, useAction } from "../../state";
+import { AppearancePreview } from "./appearance-preview";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "./community-appearance-controls";
 
 function useSettingsSave(path: string, savedMessage: string, discard: () => void) {
@@ -61,7 +62,7 @@ export function AppearancePage({ community }: { community: Community }) {
   const theme = draft?.theme ?? community.theme;
   const action = useSettingsSave(communityPath(community.id) + "/settings/appearance", "Community appearance saved.", () => setDraft(undefined));
   return <>
-    <PageHeader title="Appearance">Choose your community’s theme.</PageHeader>
+    <PageHeader eyebrow={community.name} title="Appearance">Choose your community’s theme.</PageHeader>
     <div className="layout">
       <form className="panel form-stack" aria-busy={action.pending} onSubmit={(event) => {
         event.preventDefault();
@@ -70,9 +71,10 @@ export function AppearancePage({ community }: { community: Community }) {
         <ThemePicker value={theme} disabled={action.pending} onChange={(selected) => {
           setDraft({ expectedTheme: draft?.expectedTheme ?? community.theme, theme: selected });
         }} />
+        <p className="hint">Each theme has a light and a dark version. Members see the one that matches their own display mode.</p>
         <SettingsSave {...action} changed={!!draft && draft.theme !== draft.expectedTheme} />
       </form>
-      <CommunityPreview name={community.name} purpose={community.purpose} theme={theme} logo={communityLogo(community)} />
+      <AppearancePreview community={community} theme={theme} />
     </div>
   </>;
 }
@@ -100,7 +102,7 @@ export function CommunityDetailsPage({ community }: { community: Community }) {
 
   const changed = !!draft && (details.name !== draft.expected.name || details.purpose !== draft.expected.purpose || details.guidelines !== draft.expected.guidelines);
   return <>
-    <PageHeader title="Community Details" />
+    <PageHeader eyebrow={community.name} title="Community Details" />
     <div className="layout">
       <form className="panel form-stack" aria-label="Community Details" aria-busy={action.pending} onSubmit={save}>
         <Field label="Community name" hint="Changing the name keeps your existing community link." error={action.status.fields.name?.[0]}
@@ -163,7 +165,10 @@ function CommunityLogoForm({ community }: { community: Community }) {
 
   return <form className="panel form-stack" aria-label="Community Logo" aria-busy={pending} onSubmit={save}>
     <h2>Community Logo</h2>
-    {community.hasLogo ? <CommunityMark name={community.name} logo={communityLogo(community)} /> : <p className="hint">No logo has been added.</p>}
+    <div className="logo-current">
+      <CommunityMark name={community.name} logo={communityLogo(community)} />
+      <p className="hint">{community.hasLogo ? "Current logo" : "No logo has been added."}</p>
+    </div>
     <Field label="Community logo" hint={logoHint} error={fileError || undefined} controlProps={{
       type: "file", accept: logoTypes.join(","), disabled: pending || conflict, onChange: (event) => {
         const selected = event.target.files?.[0];

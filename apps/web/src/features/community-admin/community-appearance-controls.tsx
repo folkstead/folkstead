@@ -2,7 +2,7 @@ import { communityThemeSchema, expectedCommunityLogoVersionHeader } from "../../
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { apiAction, communityPath } from "../../api";
 
-const themes = { grove: "Grove", clay: "Clay", ink: "Ink" };
+export const themeNames = { grove: "Grove", clay: "Clay", ink: "Ink" };
 export const logoTypes = ["image/png", "image/jpeg", "image/webp"];
 export const logoHint = "PNG, JPEG, or WebP. Up to 2 MB.";
 export const invalidLogo = "Choose a PNG, JPEG, or WebP image up to 2 MB.";
@@ -32,7 +32,13 @@ export function ThemePicker({ value, disabled, onChange }: {
       {communityThemeSchema.options.map((theme) => (
         <label key={theme} data-theme={theme}>
           <input type="radio" name="theme" value={theme} checked={value === theme} onChange={() => onChange(theme)} />
-          <span>{themes[theme]}</span>
+          <span className="theme-option">
+            <span className="theme-swatch" aria-hidden="true">
+              <span data-mode="light" data-theme={theme} />
+              <span data-mode="dark" data-theme={theme} />
+            </span>
+            {themeNames[theme]}
+          </span>
         </label>
       ))}
     </div>

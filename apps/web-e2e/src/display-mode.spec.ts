@@ -1,77 +1,10 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { createCommunity, signIn, signUp } from "./fixtures.js";
-
-type Rgb = [number, number, number];
-
-function displayMode(page: Page) {
-  return page.getByRole("banner").getByRole("combobox", { name: "Display mode", exact: true });
-}
+import { accentTokens, contrast, displayMode, expectReadable, luminance, rgb, tokens, withoutAccents } from "./theme.js";
 
 function colorScheme(page: Page) {
   return page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
-}
-
-/** Resolves theme tokens to computed colors as seen from the given element. */
-async function tokens(target: Locator) {
-  return target.evaluate((element) => {
-    const names = [
-      "background", "foreground", "card", "field", "muted", "popover", "muted-foreground", "primary", "primary-foreground", "secondary",
-      "border", "border-strong", "destructive", "destructive-surface", "success", "success-surface", "ring",
-    ];
-    const probe = document.createElement("span");
-    element.append(probe);
-    const result: Record<string, string> = {};
-    for (const name of names) {
-      probe.style.color = "var(--" + name + ")";
-      result[name] = getComputedStyle(probe).color;
-    }
-    probe.remove();
-    return result;
-  });
-}
-
-function rgb(value: string | undefined): Rgb {
-  const match = /^rgba?\((\d+), (\d+), (\d+)/.exec(value ?? "");
-  if (!match) throw new Error("Expected a computed rgb color, received " + String(value));
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
-}
-
-function luminance([red, green, blue]: Rgb) {
-  const channel = (value: number) => {
-    const scaled = value / 255;
-    return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue);
-}
-
-function contrast(first: string | undefined, second: string | undefined) {
-  const [one, two] = [luminance(rgb(first)), luminance(rgb(second))];
-  return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
-}
-
-function expectReadable(colors: Record<string, string>, mode: "light" | "dark") {
-  const text: [string, string][] = [
-    ["foreground", "background"], ["foreground", "card"], ["foreground", "secondary"],
-    ["muted-foreground", "background"], ["muted-foreground", "card"],
-    ["primary", "background"], ["primary", "card"], ["primary", "secondary"], ["primary-foreground", "primary"],
-    ["destructive", "card"], ["destructive", "background"], ["success", "card"], ["success", "background"],
-    ["foreground", "muted"], ["foreground", "field"], ["muted-foreground", "muted"], ["primary", "muted"],
-    ["destructive", "destructive-surface"], ["success", "success-surface"],
-    ["muted-foreground", "secondary"], ["foreground", "destructive-surface"], ["muted-foreground", "destructive-surface"],
-    ["primary", "destructive-surface"],
-  ];
-  for (const [foreground, background] of text) {
-    expect(contrast(colors[foreground], colors[background]), mode + " " + foreground + " on " + background).toBeGreaterThanOrEqual(4.5);
-  }
-  for (const background of ["background", "card", "field"]) {
-    expect(contrast(colors.ring, colors[background]), mode + " focus ring on " + background).toBeGreaterThanOrEqual(3);
-  }
-  for (const background of ["card", "field", "background"]) {
-    expect(contrast(colors["border-strong"], colors[background]), mode + " control border on " + background).toBeGreaterThanOrEqual(3);
-  }
-  const backgroundIsDark = luminance(rgb(colors.background)) < 0.2;
-  expect(backgroundIsDark, mode + " background").toBe(mode === "dark");
 }
 
 test("System follows the device until a choice is saved, and the saved choice applies before the app loads", async ({ page }) => {
@@ -131,7 +64,7 @@ test("Display mode falls back to System when browser storage is unavailable", as
   await expect.poll(() => colorScheme(page)).toBe("dark");
 });
 
-test("Dark mode covers signed-out and community pages with a shared palette and keeps saved community palettes", async ({ page }) => {
+test("Dark mode covers signed-out and community pages, keeps the shell on Grove, and gives each community its own dark palette", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await signUp(page, "display-mode-owner@example.test");
   await createCommunity(page, "Lantern Kitchen", "Kitchen host");
@@ -152,7 +85,12 @@ test("Dark mode covers signed-out and community pages with a shared palette and 
   const darkCommunity = await tokens(community);
   expectReadable(darkShell, "dark");
   expectReadable(darkCommunity, "dark");
-  expect(darkCommunity, "communities share the dark palette").toEqual(darkShell);
+  expect(withoutAccents(darkCommunity), "neutrals are shared in dark mode").toEqual(withoutAccents(darkShell));
+  expect(withoutAccents(lightCommunity), "neutrals are shared in light mode").toEqual(withoutAccents(lightShell));
+  expect(darkShell.primary, "the shell uses dark Grove").toBe("rgb(159, 204, 163)");
+  expect(darkCommunity.primary, "the saved Clay palette applies in dark mode").toBe("rgb(228, 167, 140)");
+  expect(darkCommunity.primary, "dark Clay is its own variant").not.toBe(lightCommunity.primary);
+  for (const name of accentTokens) expect(darkCommunity[name], "dark Clay " + name).not.toBe(darkShell[name]);
 
   const pageBackground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(luminance(rgb(pageBackground)) < 0.2 || pageBackground === "rgba(0, 0, 0, 0)").toBe(true);
