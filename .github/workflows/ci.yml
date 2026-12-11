@@ -70,7 +70,7 @@ jobs:
         run: npx --yes pnpm@12.26.0 build
       - name: Install Chromium
         if: steps.hygiene.outputs.plan_only != 'true'
-        run: npx --yes pnpm@12.26.0 exec playwright install --with-deps chromium
+        run: npx --yes pnpm@12.26.0 exec playwright install --with-deps --only-shell chromium
       - name: Browser journey and community isolation
         if: steps.hygiene.outputs.plan_only != 'true'
         run: npx --yes pnpm@12.26.0 e2e
