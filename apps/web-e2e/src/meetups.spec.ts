@@ -16,6 +16,9 @@ async function downloadCalendar(page: Page) {
 }
 
 test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup", async ({ page, browser }) => {
+  // A long journey across a member, an outsider, and the owner. It takes well under the limit on a free machine but about 39s on a
+  // two-core runner with four workers (the same on master), so the default 45s limit left no margin.
+  test.setTimeout(120_000);
   const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, timezoneId: "Asia/Tokyo" });
   const outsiderContext = await browser.newContext();
   try {
