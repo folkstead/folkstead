@@ -18,7 +18,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Community Admin](plans/community-admin.md) | Slice 1 merged; Slice 2 implemented, pending review; Slices 3–9 proposed | Planning member access, field privacy, ownership transfer, or appearance |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
-| [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities implemented, pending review; later slices proposed | Reviewing Upcoming priorities or starting the next Meetup follow-up |
+| [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities merged; calendar download implemented, pending review | Reviewing calendar download or starting the next Meetup follow-up |
 | [Community Chat](plans/community-chat.md) | Proposed | Reviewing Chat and Announcements, Meetup sharing, search, and direct-message slices |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
