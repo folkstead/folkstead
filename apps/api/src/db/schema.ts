@@ -66,6 +66,7 @@ export const membership = sqliteTable("membership", {
   createOperationKey: text("create_operation_key"),
   createRequestFingerprint: text("create_request_fingerprint"),
   status: text("status", { enum: ["active", "suspended", "revoked"] }).notNull().default("active"),
+  accessVersion: integer("access_version").notNull().default(0),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 }, (table) => [
   unique("membership_account").on(table.communityId, table.accountId),
