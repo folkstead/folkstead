@@ -26,6 +26,8 @@ export function CommunityHomePage({ community, email }: { community: Community; 
   const [load, setLoad] = useState<PrioritiesLoad>({ status: "loading" });
   const [retry, setRetry] = useState<{ recheckAccess: boolean }>();
   const nextHeading = useRef<HTMLHeadingElement>(null);
+  const [refreshError, setRefreshError] = useState(false);
+  const loaded = useRef(false);
   const { id, slug } = community;
   const { role } = community.membership;
   const params = { slug };
@@ -65,11 +67,16 @@ export function CommunityHomePage({ community, email }: { community: Community; 
       }
       try {
         const data = await api(meetupPath(id) + "/priorities", meetupPrioritiesSchema, { signal, cache: "no-store" });
-        if (isCurrent()) setLoad({ status: "ready", data });
+        if (isCurrent()) {
+          setRefreshError(false);
+          setLoad({ status: "ready", data });
+        }
       } catch (error) {
         if (!isCurrent()) return;
         if (meetupAccessDenied(error)) {
           if (await checkAccess(signal)) setLoad({ status: "error" });
+        } else if (loaded.current && !recheck) {
+          setRefreshError(true);
         } else {
           setLoad({ status: "error" });
         }
@@ -102,6 +109,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
     };
   }, [email, id, retry, role, router]);
 
+  loaded.current = load.status === "ready";
   if (load.status === "checking-access") return <p className="hint" role="status">Checking community access…</p>;
   if (load.status === "access-error") return <div className="panel row">
     <p className="error" role="alert">We couldn’t verify community access.</p>
@@ -117,6 +125,13 @@ export function CommunityHomePage({ community, email }: { community: Community; 
       </div>
       <div className="layout community-home">
         <div className="stack">
+          {refreshError && <div className="row">
+            <p className="error" role="alert">We couldn’t refresh your meetups.</p>
+            <Button variant="quiet" onClick={() => {
+              setRefreshError(false);
+              setRetry({ recheckAccess: false });
+            }}>Try again</Button>
+          </div>}
           <section className="panel community-home-next" aria-labelledby="community-home-next">
             <h2 id="community-home-next" tabIndex={-1} ref={nextHeading}>Next Meetup</h2>
             {load.status === "loading" && <p className="hint" role="status">Loading meetups…</p>}
@@ -140,7 +155,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
             </div>
           </section>
           {load.status === "ready" && <MeetupUpdates community={community} notices={load.data.changeNotices} focusFallback={nextHeading}
-            onChanged={() => setRetry({ recheckAccess: false })} />}
+            onChanged={() => setRetry({ recheckAccess: false })} onDenied={() => setRetry({ recheckAccess: true })} />}
           <div className="panel stack community-home-groups">
             <section aria-labelledby="community-home-replies">
               <h2 id="community-home-replies">Needs Your Reply</h2>

@@ -618,6 +618,29 @@ it("renders the same notice on Home and on Upcoming", async () => {
   expect(list.getAttribute("data-tone")).toBe(homeTone);
 });
 
+it("keeps Home content, focus, and a retry when a background re-read fails after a dismissal", async () => {
+  let reads = 0;
+  mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (path === dismissPath(rescheduled)) return new Response(null, { status: 204 });
+    if (path !== prioritiesPath) return new Response(null, { status: 404 });
+    reads++;
+    if (reads === 2) return new Response(null, { status: 500 });
+    return Response.json(priorities([rescheduled, cancelled]));
+  });
+  await visit("/c/sunday-table/home");
+  updateButton(rescheduled).focus();
+  await interact(() => updateButton(rescheduled).click());
+  const section = element(updatesSection, HTMLElement);
+  expect(section.querySelectorAll("article")).toHaveLength(1);
+  expect(document.activeElement).toBe(section.querySelector("h2"));
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("couldn’t refresh your meetups");
+  expect(container.textContent).not.toContain("couldn’t load meetup priorities");
+  await interact(() => button("Try again")?.click());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(reads).toBe(3);
+});
+
 it.each([
   { path: "/c/private-community/welcome", allowedCommunity: false },
   { path: "/c/private-community/home", allowedCommunity: false },

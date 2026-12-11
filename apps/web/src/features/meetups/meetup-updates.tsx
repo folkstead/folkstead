@@ -1,4 +1,4 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
@@ -9,13 +9,13 @@ const homeLimit = 3;
 const noticeKey = ({ meetupId, version }: MeetupChangeNotice) => `${meetupId}:${version}`;
 
 /** Home's view of the member's Meetup change notices: the same cards, dismissal, and expiry as Upcoming Meetups. */
-export function MeetupUpdates({ community, notices, focusFallback, onChanged }: {
+export function MeetupUpdates({ community, notices, focusFallback, onChanged, onDenied }: {
   community: Community;
   notices: MeetupChangeNotice[];
   focusFallback: RefObject<HTMLElement | null>;
   onChanged: () => void;
+  onDenied: () => void;
 }) {
-  const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
   const restoreFocus = useRef(false);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
@@ -34,7 +34,10 @@ export function MeetupUpdates({ community, notices, focusFallback, onChanged }: 
       </div>
       {current.slice(0, homeLimit).map((notice) => (
         <MeetupNoticeCard key={noticeKey(notice)} notice={notice} community={community} stale={false}
-          onDenied={() => router.invalidate()} onDismissed={(restore) => {
+          onDenied={() => {
+            onDenied();
+            return Promise.resolve();
+          }} onDismissed={(restore) => {
             restoreFocus.current = restore;
             setDismissed((keys) => new Set(keys).add(noticeKey(notice)));
             onChanged();
