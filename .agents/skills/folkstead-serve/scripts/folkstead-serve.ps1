@@ -133,8 +133,8 @@ function Start-Preview {
     FOLKSTEAD_WEB_PORT = "$WebPort"
     FOLKSTEAD_API_PORT = "$ApiPort"
     FOLKSTEAD_ORIGIN = $webUrl
-    FOLKSTEAD_DATA_DIR = Join-Path $Runtime 'data'
-    FOLKSTEAD_DEMO = '0'
+    FOLKSTEAD_DATA_DIR = $null
+    FOLKSTEAD_DEMO = '1'
     BETTER_AUTH_SECRET = (Get-Content -Raw -LiteralPath $secretPath).Trim()
     TSX_TSCONFIG_PATH = Join-Path $Worktree 'apps/api/tsconfig.json'
   }

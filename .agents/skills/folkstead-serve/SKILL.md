@@ -34,12 +34,18 @@ asks the supervisor to close its own processes and waits for it to finish.
 Leave unrelated listeners running if a port is occupied. The preview survives
 the launch shell closing and runs until stopped or Windows shuts down.
 
+Open **Debug → Local demo**, then use **Seed examples** to create the sample
+communities and personas. Demo data lives in this checkout's ignored
+`.folkstead-demo` directory. **Reset and reseed** clears all data in that demo
+sandbox before recreating the examples. Ordinary local data lives separately.
+Use the exact `http://127.0.0.1:3232` address for these actions. Requests from
+`http://localhost:3232` fail the API's origin check.
+
 The supervisor fetches about every 60 seconds and fast-forwards only a clean,
 detached checkout. On a new revision it installs frozen dependencies, starts the
 API, then starts Vite. Vite hot-reloads frontend edits and reconnects open tabs
 after a restart. See `master-preview.log` in the runtime directory for the
 served revision and sync errors.
 
-Return the verified [preview URL](http://127.0.0.1:3232) and its lifetime. Use a
-separate browser profile when also running another Folkstead preview on
-`127.0.0.1` because ports share local browser cookies.
+Return the verified [local demo URL](http://127.0.0.1:3232/dev/demo) and the
+preview's lifetime.
