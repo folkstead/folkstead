@@ -1,6 +1,6 @@
 # First journey review fixes
 
-Status: Implemented, user-tested and approved, and merged in [PR #2](https://github.com/octadecimal/folkstead/pull/2) at `c7fac4bf0fa06be0db35b224315f911a1772de44`; required CI passed. Subsequent features require their own scope and merge approval.
+Status: Implemented, user-tested and approved, and merged in [PR #2](https://github.com/folkstead/folkstead/pull/2) at `d6d17850608c38f3cc2d60c44d7ed1db9630ed1c`; required CI passed. Subsequent features require their own scope and merge approval.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
 

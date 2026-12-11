@@ -1,6 +1,6 @@
 # Meetups and Chat
 
-Status: R1 Slice 1 merged in PR #3 at `0593a30`. See the [Meetup follow-up plan](meetup-follow-ups.md) for subsequent slices.
+Status: R1 Slice 1 merged in PR #3 at `ecb4a2b`. See the [Meetup follow-up plan](meetup-follow-ups.md) for subsequent slices.
 
 [Index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [Reference findings](reference-findings.md) · [Product scope](product-scope.md) ·
@@ -8,7 +8,7 @@ Status: R1 Slice 1 merged in PR #3 at `0593a30`. See the [Meetup follow-up plan]
 
 ## Baseline and options
 
-PR #2 merged as `c7fac4bf0fa06be0db35b224315f911a1772de44` after user testing and
+PR #2 merged as `d6d17850608c38f3cc2d60c44d7ed1db9630ed1c` after user testing and
 approval. GitHub reports its required CI successful. The first-journey verification
 record is 25 API tests, 17 UI tests, and two browser journeys; these were not rerun
 for this planning-only inspection.

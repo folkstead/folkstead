@@ -1,8 +1,8 @@
 # Planning index
 
 Folkstead's first community journey and review fixes were tested, approved, and
-merged in PR #2 at `c7fac4b`, with passing CI. The first Meetup slice merged in
-PR #3 at `0593a30`. See the follow-up plans for subsequent Meetup and Chat slices.
+merged in PR #2 at `d6d1785`, with passing CI. The first Meetup slice merged in
+PR #3 at `ecb4a2b`. See the follow-up plans for subsequent Meetup and Chat slices.
 
 Read this index first, then only the documents relevant to the current task and
 their explicit dependencies. Proposals are not accepted decisions or permission

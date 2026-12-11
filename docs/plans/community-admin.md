@@ -2,8 +2,8 @@
 
 **Status**
 
-Slice 1 was tested and merged in PR #12 at `863e6c9`. Slice 2 merged in PR #21
-at `a4862fe`. Slice 7 merged in PR #26 and supersedes Slice 3. Slice 5 is
+Slice 1 was tested and merged in PR #12 at `c8575d0`. Slice 2 merged in PR #21
+at `1544cc8`. Slice 7 merged in PR #26 and supersedes Slice 3. Slice 5 is
 implemented, pending review. Slices 4, 6, and 8–9 are proposed.
 
 The owner-only Admin landing page groups settings for the selected community.

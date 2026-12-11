@@ -4,7 +4,7 @@
 > Edit-only workers implement and test; the coordinator owns review, integration,
 > commits, PRs, and CI.
 
-**Status:** Implemented, user-tested and approved, and merged in [PR #2](https://github.com/octadecimal/folkstead/pull/2) at `c7fac4bf0fa06be0db35b224315f911a1772de44`; required CI passed. Visual direction R1 approved. This approval does not cover subsequent feature work or deployment.
+**Status:** Implemented, user-tested and approved, and merged in [PR #2](https://github.com/folkstead/folkstead/pull/2) at `d6d17850608c38f3cc2d60c44d7ed1db9630ed1c`; required CI passed. Visual direction R1 approved. This approval does not cover subsequent feature work or deployment.
 **Goal:** A person creates a community, invites another person, and they join with
 a community-specific profile and participate in a persisted conversation.
 **Architecture:** One Nx workspace, a React browser client, and a NestJS API with
