@@ -100,7 +100,7 @@ it("lets owners suspend and restore ordinary members without losing profile shar
     displayName: "Zoe elsewhere", role: "member", createdAt: new Date(),
   }).run();
   const fieldId = randomUUID();
-  app.db.insert(profileDateSettings).values({ communityId: firstCommunityId, enabled: true, revision: 1 }).run();
+  app.db.insert(profileDateSettings).values({ communityId: firstCommunityId, revision: 1 }).run();
   app.db.insert(profileDateField).values({
     id: fieldId, communityId: firstCommunityId, sectionId: null, name: "Birthday", helpText: "",
     format: "month-day", archived: false, position: 0,

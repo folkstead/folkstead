@@ -85,7 +85,7 @@ export function MemberAccess({ community, initial, setNotice }: {
     <section className="panel form-stack" aria-labelledby="member-access-heading" aria-busy={pending}>
       <div className="stack-tight">
         <h2 id="member-access-heading">Member Access</h2>
-        <p className="hint">Suspend access without removing a member’s profile, posts, or saved sharing choices. Restoring access resumes their previous sharing choices.</p>
+        <p className="hint">Suspension keeps the member’s profile, posts, and saved sharing choices. Restoring access resumes any sharing choices that are still saved and permitted.</p>
       </div>
       <div className="row" aria-label="Member access views">
         <Button type="button" variant={filter === "active" ? "primary" : "secondary"} aria-pressed={filter === "active"} disabled={pending} onClick={() => { setFilter("active"); setConfirmation(undefined); }}>Active</Button>

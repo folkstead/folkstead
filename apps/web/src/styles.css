@@ -244,6 +244,7 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .date-toolbox-widget:not(:disabled), .date-drag-handle { cursor: grab; touch-action: none; }
 .date-toolbox-widget:disabled { opacity: .55; }
 .date-drag-preview { pointer-events: none; }
+.date-drag-preview:empty { display: none; }
 .date-toolbox-widget[data-dragging], .date-widget-source[data-dragging] { opacity: .45; }
 .date-group, .date-archive { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
 .date-group h3, .date-group h4 { font-size: .95rem; font-weight: 650; }
@@ -272,7 +273,7 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .date-add-menu { position: relative; }
 .date-add-menu-popup { position: absolute; z-index: 2; inset-inline-end: 0; min-width: 7rem; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
 .date-add-menu-popup button { width: 100%; text-align: start; }
-.date-field-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; text-align: start; font-weight: 650; min-height: 44px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.date-field-name { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; text-align: start; font-weight: 650; min-height: 44px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
 .date-field-name .hint { font-weight: 400; font-size: .8rem; }
 .date-field-name[aria-disabled="true"], .date-group-name[aria-disabled="true"] { cursor: default; }
 .date-field-name[aria-disabled="true"] > :first-child { color: var(--muted-foreground); }
@@ -313,7 +314,6 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 
 @media (max-width: 440px) {
   .date-structure, .date-preview, .date-inspector { padding: 14px; }
-  .date-field-name { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 
 @media (max-width: 620px) {

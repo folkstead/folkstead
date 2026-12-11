@@ -13,6 +13,10 @@
 - When the same visible link label leads to different destinations, include
   the destination in each accessible name. Start with the visible label so
   members can still use it to identify and activate the link.
+- Put the save action with the controls it applies to, before any optional
+  preview in the reading order. When a setting changes which choices another
+  person will see, show those choices in the preview and label them distinctly
+  from that person’s saved selection.
 - Put values people need to compare next to each other in the reading order.
   In a reschedule notice, pair each start time with its time zone and duration
   under **Previously** and **Now**. A cancellation can fit in a compact row
