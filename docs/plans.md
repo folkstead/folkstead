@@ -24,9 +24,10 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Community Dashboard](plans/community-dashboard.md) | Proposed | Planning Home, Meetup priorities, and catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
+| [Monetization](plans/monetization.md) | Proposed | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
 | [Profile fields and Profile Dates](plans/profile-fields.md) | First slice implemented, pending review | Planning field types, community-defined dates, profile layout, and member sharing |
 | [Members directory](plans/members-directory.md) | Initial slice implemented, pending review | Browsing a community’s members and opening their shared profiles |
-| [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model and lifecycle defaults confirmed; retention details open | Designing identity, permissions, onboarding, or account lifecycle |
+| [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model, lifecycle defaults, and optional profile copying direction confirmed; retention details open | Designing identity, permissions, onboarding, or account lifecycle |
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
 | [First community journey](plans/first-community-journey.md) | Implemented; tested and merged in PR #2; CI passed | Understanding the create/invite/join/conversation baseline |
