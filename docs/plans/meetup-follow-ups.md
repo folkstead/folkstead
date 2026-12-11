@@ -1,8 +1,8 @@
 # Meetup Follow-ups Implementation Plan
 
-Status: Upcoming Meetup priorities merged in PR #15. Calendar download
-implemented, pending review. Later slices remain proposed. The user selected the
-time ballot for the roadmap.
+Status: Upcoming Meetup priorities and calendar download merged in PRs #15 and
+#19. Meetup change notices are implemented, pending review. Later slices remain
+proposed. The user selected the time ballot for the roadmap.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
@@ -57,7 +57,7 @@ participation mode and attendance-sharing choices.
 
 ## 2. Calendar download
 
-Status: Implemented, pending review.
+Status: Merged in PR #19 at `1685f20`.
 
 Add an `.ics` download to the detail page for an upcoming confirmed Meetup. Use
 the event title, start and end instants, a stable event identifier, and the
@@ -75,6 +75,8 @@ and members need to update or remove it if the plan changes.
   Meetups and the file links back to the correct community.
 
 ## 3. Meetup change notices
+
+Status: Implemented, pending review.
 
 Show members who answered Yes or Maybe before a material update what changed
 and whether a fresh reply is needed. Show cancellation even when the Meetup no

@@ -145,13 +145,17 @@ it("resets created domain data, removes old logos, and rejects old invitation to
       answer: "yes", participationMode: "in-person", shareAttendance: true, proposalRevision: 1, expectedRsvpVersion: 0,
     },
   })).status).toBe(200);
+  expect((await app.request(base + "/meetups/" + meetup.id + "/cancel", {
+    cookie, headers: { "idempotency-key": randomUUID() }, json: { expectedVersion: 1 },
+  })).status).toBe(200);
+  expect(app.db.select().from(schema.meetupChangeNotice).all()).toHaveLength(1);
   const orphan = randomUUID() + ".webp";
   await writeFile(join(app.directory, "logos", orphan), "orphaned upload");
   await writeFile(join(app.directory, "logos", "keep.txt"), "unrelated local file");
   expect(await readdir(join(app.directory, "logos"))).toHaveLength(3);
   expect((await app.request("/api/dev/demo/reset", { method: "POST" })).status).toBe(200);
   expect(await readdir(join(app.directory, "logos"))).toEqual(["keep.txt"]);
-  for (const table of [schema.reply, schema.thread, schema.invitation, schema.communityLogo, schema.meetupRsvp, schema.meetupMutation, schema.meetup]) {
+  for (const table of [schema.reply, schema.thread, schema.invitation, schema.communityLogo, schema.meetupChangeNotice, schema.meetupRsvp, schema.meetupMutation, schema.meetup]) {
     expect(app.db.select().from(table).all()).toEqual([]);
   }
   const next = await enter("alex");
