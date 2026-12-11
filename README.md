@@ -1,79 +1,152 @@
-# Folkstead
+<div align="center">
 
-A platform for independent online and in-person communities. The first working slice covers creating a community, inviting a member, and starting a conversation. See the [planning index](docs/plans.md) for scope and [contributor instructions](AGENTS.md) for delivery requirements.
+<img src="docs/assets/readme/logo.svg" alt="Folkstead" width="320">
 
-Community members can also propose one-off Meetups, RSVP, and confirm the time when they are the organizer. Meetups support in-person, online, and hybrid participation.
+### A home for independent communities, online and in person.
 
-## Run locally
+Each community has its own members, identity, Meetups, and conversations, all on one shared platform.
 
-Use Node.js 24.19.0 and pnpm 12.26.0. From the repository root:
+[![CI](https://github.com/octadecimal/folkstead/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/octadecimal/folkstead/actions/workflows/ci.yml)
+![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![NestJS](https://img.shields.io/badge/NestJS-12-E0234E?logo=nestjs&logoColor=white)
+![Nx](https://img.shields.io/badge/Nx-monorepo-143055?logo=nx&logoColor=white)
+![Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright&logoColor=white)
+![Status](https://img.shields.io/badge/status-pre--release-38563c)
+
+[Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Architecture](#architecture) · [Roadmap](#roadmap) · [Development guide](docs/development.md)
+
+<br>
+
+<img src="docs/assets/readme/meetup.png" alt="A confirmed hybrid Meetup with its date, location, meeting link, and attendance list" width="860">
+
+</div>
+
+## Why Folkstead?
+
+Most community tools force a choice: a chat server for online groups or an events site for in-person ones. Folkstead treats both as equal. A supper club, a hiking group, or a study circle gets one place to plan Meetups, talk, and get to know each other.
+
+Every community is **independent**. Members sign in with one platform account, but each community has its own display name, profile, role, and content. Nothing links your identity in one community to your identity in another.
+
+## Features
+
+| | |
+| --- | --- |
+| 🗓️ **Meetups** | Propose in-person, online, or hybrid Meetups, collect RSVPs, and confirm the time. Times show in each member's time zone, members can download a calendar file, and changes ask members to reply again. |
+| 💬 **Chat** | Community Chat and Announcements, with replies, reactions, message search, pinned messages, Meetup sharing, and retries for messages that fail to send. |
+| ✉️ **Discussions** | Titled topics with replies for questions, proposals, and decisions that need more than a chat message. |
+| 🧭 **Dashboards** | See upcoming Meetups, replies you owe, and unread messages across all your communities at a glance. |
+| 🪪 **Independent profiles** | A separate name and profile in each community. Optional Profile Dates, such as birthdays and anniversaries, are private by default and shared only with consent. |
+| 🛠️ **Community Admin** | Owners manage details, appearance, privacy and access, invitations, members, and profile fields. |
+| 🔒 **Isolation by design** | Data, uploads, and background work are scoped to a community. Signing in alone grants no community access. |
+| 📱 **Responsive** | A phone layout with bottom navigation, built on shared accessible controls and theme tokens. |
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/readme/communities.png" alt="Your Communities, listing two communities with a different display name in each"></td>
+    <td width="50%"><img src="docs/assets/readme/dashboard.png" alt="The Communities Dashboard showing an upcoming Meetup and unread activity"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Your Communities</b>: one account, a separate name in each community</sub></td>
+    <td align="center"><sub><b>Communities Dashboard</b>: what needs you, everywhere</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/assets/readme/chat.png" alt="Community Chat with a conversation about an upcoming Meetup"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub><b>Community Chat</b>: with Announcements, search, and pinned messages</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/assets/readme/phone-meetup.png" alt="A Meetup on a phone with bottom navigation" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/assets/readme/phone-chat.png" alt="Community Chat on a phone with bottom navigation" width="260">
+</p>
+<p align="center"><sub>Phone layouts keep the main community destinations in reach.</sub></p>
+
+## Quick start
+
+You need **Node.js 24.19.0**. pnpm runs through `npx`, so you don't need to install it.
 
 ```sh
 npx --yes pnpm@12.26.0 install --frozen-lockfile
-npx --yes pnpm@12.26.0 dev
-```
-
-Open [Folkstead](http://127.0.0.1:5173), create an account with a test address such as `owner@example.test`, and open the [local test inbox](http://127.0.0.1:5173/dev/inbox) to verify it. Use a second browser profile or private window to sign up as the invited member. Verification, invitation, and recovery messages go to this stack's loopback inbox in development. The inbox is held in memory for the lifetime of the API process and is available to anyone who can use that local stack. Use test data.
-
-Open **Meetups** after joining a community. Propose a meetup with a future date and planning time zone. In the other browser profile, reply to the proposal. Back in the organizer profile, confirm it and check that the reply still counts. Changing the time or joining details asks members to reply again.
-
-The browser port defaults to 5173 and the API port defaults to 3001. Set `FOLKSTEAD_WEB_PORT`, `FOLKSTEAD_API_PORT`, and `FOLKSTEAD_DATA_DIR` in the launch shell to use an isolated stack. The [environment example](.env.example) lists the settings read from the process environment. Stop only this stack with Ctrl+C in the terminal where you started it.
-
-SQLite and logo files persist under `.folkstead/` by default. The API applies committed migrations on startup. To generate a migration after updating the Drizzle schema, run `npx --yes pnpm@12.26.0 db:generate --name describe_change` and review the generated SQL and metadata. Treat the configured data directory as private operator data.
-
-## Local demo
-
-```sh
 npx --yes pnpm@12.26.0 dev:demo
 ```
 
-Open the **Demo preview** URL printed in the terminal, ending in `/dev/demo`.
-The signed-out page offers **Seed examples**, **Reset and reseed**, and
-**Enter as Alex**, **Enter as Blair**, or **Enter as Casey**. No login details
-are needed. Alex owns The Sunday Table and belongs to Trail Companions under a
-different display name, A. Rivers. Blair owns Trail Companions; Casey belongs
-only to The Sunday Table. Use another browser profile to compare members.
+Open the **Demo preview** URL printed in the terminal and choose **Seed examples**. Then enter as **Alex**, **Blair**, or **Casey** to explore two example communities from different members' points of view. No sign-up is needed. Use a second browser profile to see both sides of an RSVP or a chat.
 
-Both example communities include configured Profile Dates. As Alex or Blair,
-open the community you own and choose **Admin → Profile Fields** to explore the
-sample layout. Members can enter their own dates from **Profile**.
+To run the ordinary development stack with sign-up, email verification, and a local test inbox, see the [development guide](docs/development.md).
 
-Seeding is repeatable and keeps edits. Reset is immediate: it removes **every
-user and community in this checkout's demo sandbox**, including newly created
-ones, sessions, invitations, conversations, Meetups, uploaded logos, and inbox
-messages, then creates fresh examples. Other worktrees, ordinary `.folkstead/`
-data, and production data are separate. The demo uses verified `.test` accounts;
-the ordinary signup and password rules still apply to accounts you create.
+## Architecture
 
-Demo SQLite, logos, and the process ownership lock live in this checkout's
-ignored `.folkstead-demo/` directory. Each checkout uses a distinct auth cookie
-name and preferred loopback port pair. A sandbox ownership marker prevents demo
-mode from claiming populated ordinary storage, and ordinary mode refuses marked
-demo storage. These ports are stable across restarts
-when available; occupied ports fall back to free ports, so always check the
-printed URL. Browser and API binds are strict. Leave `FOLKSTEAD_DATA_DIR` unset:
-demo mode rejects directory overrides, linked storage paths, and production
-mode. Only one demo API can own a checkout's sandbox at a time; its operating
-system lock is released even after an abrupt stop. API mutations require the
-exact browser origin. The demo page is excluded from production builds and demo
-API endpoints are absent in ordinary development and production.
+Folkstead is a **modular monolith** in an Nx monorepo. The React client and the NestJS API are both organized by feature and share validated Zod contracts, not database rows.
 
-Keep the launch terminal running while using the preview. Ctrl+C stops this demo
-stack. Restart the command to reload API changes; Vite updates browser changes.
-Persistent demo data survives restarts. Entering a different persona reloads the
-browser to clear the previous persona's client state. A reset invalidates every
-old demo session; enter again from `/dev/demo` afterward.
-## Checks
-
-```sh
-npx --yes pnpm@12.26.0 lint
-npx --yes pnpm@12.26.0 typecheck
-npx --yes pnpm@12.26.0 test
-npx --yes pnpm@12.26.0 build
-npx --yes pnpm@12.26.0 exec playwright install chromium
-npx --yes pnpm@12.26.0 e2e
+```mermaid
+flowchart LR
+  subgraph web["apps/web (React + Vite)"]
+    R[TanStack Router] --> F[Feature modules]
+    F --> H[Hookstate client state]
+  end
+  subgraph api["apps/api (NestJS)"]
+    C[Thin controllers] --> S[Feature services<br/>business rules + community scope]
+    S --> D[(SQLite via Drizzle)]
+  end
+  K["libs/contracts<br/>(shared Zod schemas)"]
+  U["libs/ui<br/>(shared accessible controls)"]
+  F -- "HTTP + JSON" --> C
+  K -.-> F
+  K -.-> C
+  U -.-> F
 ```
 
-The browser suite starts and stops a test API and Vite server, and deletes its temporary SQLite and logo data on exit. It uses ports 5273 and 3273, configurable with `FOLKSTEAD_E2E_WEB_PORT` and `FOLKSTEAD_E2E_API_PORT`. Failed test traces in `test-results/` can contain test account or invitation data.
+| Layer | Technology |
+| --- | --- |
+| Client | React 18, TanStack Router, Hookstate, Tailwind CSS 4, Vite |
+| Server | NestJS 12, Better Auth, Drizzle ORM, SQLite, Nodemailer |
+| Contracts | Zod 4 schemas shared by client and server |
+| Tooling | Nx, pnpm, TypeScript 6, ESLint with type-aware rules |
+| Testing | Vitest, jsdom, Playwright |
 
-The build places browser assets in `dist/web` and the API entry point in `dist/api/apps/api/src/main.js`. Run that entry point from the repository root so it can find the committed migrations and browser build. Production mode requires an HTTPS origin, an explicit auth secret, and TLS SMTP settings supplied through the environment. External launch remains a separate stage.
+```text
+apps/
+  api/        NestJS API: auth, communities, chat, meetups, members, invitations, …
+  web/        React client: routes and feature modules
+  web-e2e/    Playwright browser journeys, including community isolation
+libs/
+  contracts/  Zod API contracts shared across the stack
+  ui/         Shared accessible controls
+docs/         Engineering principles, UI style guide, and feature plans
+```
+
+## Engineering standards
+
+- **Strict TypeScript everywhere.** `strict`, `noUncheckedIndexedAccess`, and `exactOptionalPropertyTypes` are on. No `any`, no unchecked casts, and no suppression comments. Untrusted input is validated at every trust boundary.
+- **Every change goes through CI.** Lint, type checking, unit tests, a production build, and Playwright browser journeys must all pass before a pull request can merge. `master` is protected with no bypass.
+- **Isolation is tested.** The browser suite checks that members of one community can't see another community's data.
+- **Built to handle failure.** Drafts are kept, duplicate submissions are prevented, retries are safe, and competing writes go through transactions and constraints.
+- **Accessible by default.** Shared controls provide keyboard focus, accessible names, and status text that doesn't rely on color alone.
+
+Read more in the [engineering principles](docs/engineering-principles.md) and [UI style guide](docs/ui-style-guide.md).
+
+## Roadmap
+
+Folkstead is in active pre-release development. Each feature is planned as a series of small slices that are reviewed and merged one at a time.
+
+- [x] Create a community, invite members, and start Discussions
+- [x] Meetups with RSVPs, confirmation, calendar download, and change notices
+- [x] Community Chat with Announcements, search, and pinned messages
+- [x] Communities Dashboard across every membership
+- [x] Community Admin, profile fields, and Profile Dates
+- [x] Members directory with shared profiles
+- [ ] A Home dashboard inside each community
+- [ ] Sharing Discussions in Chat, message history access, and direct messages
+- [ ] Hosting and public launch
+
+The [planning index](docs/plans.md) tracks each plan and its status.
+
+## Contributing
+
+Contributor and delivery rules are in [AGENTS.md](AGENTS.md). In short: work on a feature branch, use [Conventional Commits](https://www.conventionalcommits.org/), open a pull request, and wait for CI to pass. The [development guide](docs/development.md) covers local setup, the demo sandbox, and the full set of checks.
