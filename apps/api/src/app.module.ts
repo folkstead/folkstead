@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { demoAdmission } from "./demo/admission.js";
+import { mountDemo } from "./demo/demo.js";
 import { Controller, Get, Module, Req, UseGuards } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
@@ -69,6 +71,7 @@ class AppModule {
 }
 
 export async function createApp(config: AppConfig, mail: MailService, inbox?: LocalInbox) {
+  if (config.demo && !config.local) throw new Error("Demo mode requires local development");
   const database = openDatabase(config.databasePath);
   const adapter = new ExpressAdapter();
   const server = adapter.getInstance<ReturnType<typeof express>>();
@@ -87,6 +90,10 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Lo
     next();
   });
 
+  const backgroundMail = new Set<Promise<unknown>>();
+  async function flushMail() { await Promise.allSettled(backgroundMail); }
+  const admission = config.demo ? demoAdmission(flushMail) : undefined;
+  if (admission) server.use("/api", admission.middleware);
   const rawLogo = express.raw({ type: () => true, limit: logoMaxBytes, inflate: false });
   server.put("/api/communities/:id/logo", (request, response, next) => {
     rawLogo(request, response, (error?: unknown) => {
@@ -99,11 +106,6 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Lo
       }
     });
   });
-
-  const backgroundMail = new Set<Promise<unknown>>();
-  async function flushMail() {
-    await Promise.allSettled(backgroundMail);
-  }
 
   try {
     const auth = createAuth(config, database.db, mail, (task) => {
@@ -121,6 +123,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Lo
       adapter,
       { logger: false, abortOnError: false },
     );
+    if (admission) app.useGlobalInterceptors(admission.interceptor);
     const publicAuth = new Set([
       "/sign-up/email", "/sign-in/email", "/sign-out",
       "/verify-email", "/send-verification-email", "/request-password-reset", "/reset-password",
@@ -136,7 +139,12 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Lo
       }
       next();
     });
-    server.all("/api/auth/{*path}", toNodeHandler(auth));
+    const authHandler = toNodeHandler(auth);
+    server.all("/api/auth/{*path}", async (request, response) => {
+      const end = admission?.begin(request);
+      try { await authHandler(request, response); } finally { end?.(); }
+    });
+    mountDemo(server, config, database.db, auth, inbox, admission?.begin);
     if (config.local && inbox) {
       server.get("/api/dev/inbox", (request, response) => {
         if (request.socket.remoteAddress !== "127.0.0.1" || request.get("sec-fetch-site") === "cross-site") {

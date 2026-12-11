@@ -22,7 +22,7 @@ export function createAuth(
     database: drizzleAdapter(db, { provider: "sqlite" }),
     trustedOrigins: [config.origin],
     logger: { disabled: true },
-    advanced: { useSecureCookies: !config.local, backgroundTasks: { handler: runInBackground } },
+    advanced: { ...(config.demo ? { cookiePrefix: config.demo.cookiePrefix } : {}), useSecureCookies: !config.local, backgroundTasks: { handler: runInBackground } },
     rateLimit: { enabled: !config.local },
     session: { cookieCache: { enabled: false } },
     user: { additionalFields: { status: { type: ["active", "suspended"], input: false, defaultValue: "active" } } },
