@@ -178,6 +178,21 @@ export const meetupMutation = sqliteTable("meetup_mutation", {
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
 
+export const meetupChangeNotice = sqliteTable("meetup_change_notice", {
+  communityId: text("community_id").notNull(),
+  meetupId: text("meetup_id").notNull(),
+  memberId: text("member_id").notNull(),
+  version: integer("version").notNull(),
+  change: text("change", { mode: "json" }).notNull(),
+  changedAt: integer("changed_at", { mode: "timestamp_ms" }).notNull(),
+  dismissedAt: integer("dismissed_at", { mode: "timestamp_ms" }),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.meetupId, table.memberId] }),
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+  index("meetup_change_notice_delivery").on(table.communityId, table.memberId, table.dismissedAt, table.changedAt),
+]);
+
 export const chatFeedHead = sqliteTable("chat_feed_head", {
   communityId: text("community_id").notNull().references(() => community.id, { onDelete: "cascade" }),
   feed: text("feed", { enum: ["community", "announcements"] }).notNull(),

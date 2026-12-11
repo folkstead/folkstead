@@ -1,21 +1,23 @@
 import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, count, desc, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { dashboardMeetupLimit } from "../../../../libs/contracts/src/communities-dashboard.js";
 import type { CommunitiesDashboard } from "../../../../libs/contracts/src/communities-dashboard.js";
-import { meetupTimeOptions } from "../../../../libs/contracts/src/meetup.js";
+import { meetupNoticeChangeSchema, meetupTimeOptions } from "../../../../libs/contracts/src/meetup.js";
 import type {
-  CreateMeetup, MeetupDetail, MeetupListQuery, MeetupRsvp, MeetupSummary, MeetupTransition, SharedMeetup, UpdateMeetup,
+  CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange,
+  MeetupRsvp, MeetupSummary, MeetupTransition, SharedMeetup, UpdateMeetup,
 } from "../../../../libs/contracts/src/meetup.js";
 import { ChatFeedWakeups, recordChatChange } from "../chat/feed-changes.js";
 import { activeCommunityAccount, activeCommunityMember, MembershipGuard } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { chatMessage, chatMessageMeetup, community, meetup, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
+import { chatMessage, chatMessageMeetup, community, meetup, meetupChangeNotice, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
 
 const pageSize = 20;
 const minute = 60_000;
+const noticeLifetime = 30 * 24 * 60 * minute;
 type MeetupRow = typeof meetup.$inferSelect;
 type MeetupMember = typeof membership.$inferSelect;
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
@@ -78,6 +80,31 @@ function schedule(input: CreateMeetup, choice: ReturnType<typeof timeChoice>) {
     location: input.location,
     meetingUrl: input.meetingUrl,
   };
+}
+
+function noticeTime({ startAt, planningZone }: Pick<MeetupRow, "startAt" | "planningZone">) {
+  return { startAt: startAt.toISOString(), planningZone };
+}
+
+function describeUpdate(row: MeetupRow, details: ReturnType<typeof schedule>): MeetupNoticeChange | undefined {
+  const fields: MeetupChangeField[] = [];
+  const moved = row.startAt.getTime() !== details.startAt.getTime();
+  const zoneChanged = row.planningZone !== details.planningZone;
+  const durationChanged = row.durationMinutes !== details.durationMinutes;
+  if (moved) fields.push("start");
+  if (zoneChanged) fields.push("planning-zone");
+  if (durationChanged) fields.push("duration");
+  if (row.mode !== details.mode) fields.push("participation");
+  if (row.location !== details.location) fields.push("location");
+  if (row.meetingUrl !== details.meetingUrl) fields.push("meeting-link");
+  if (fields.length) return {
+    kind: "updated", fields, previousTime: moved || zoneChanged ? noticeTime(row) : null,
+    ...(durationChanged ? { previousDurationMinutes: row.durationMinutes } : {}),
+  };
+}
+
+function unseenNotice(now: Date) {
+  return and(isNull(meetupChangeNotice.dismissedAt), gt(meetupChangeNotice.changedAt, new Date(now.getTime() - noticeLifetime)));
 }
 
 function permissions(row: MeetupRow, actor: MeetupMember, now: Date) {
@@ -157,6 +184,36 @@ export class MeetupsService {
         nextCursor: rows.length > pageSize ? page.at(-1)?.row.id ?? null : null,
         nextConfirmed: nextConfirmed ? project(nextConfirmed) : null,
         needsReply: needsReply.map(project),
+        changeNotices: past ? [] : this.listNotices(tx, actor, new Date(now)),
+      };
+    });
+  }
+
+  dismissNotice(accountId: string, communityId: string, meetupId: string, version: number) {
+    return this.db.transaction((tx) => {
+      const { membership: actor } = this.memberships.require(accountId, communityId);
+      tx.update(meetupChangeNotice).set({ dismissedAt: new Date() }).where(and(
+        eq(meetupChangeNotice.communityId, communityId), eq(meetupChangeNotice.meetupId, meetupId),
+        eq(meetupChangeNotice.memberId, actor.id), eq(meetupChangeNotice.version, version), isNull(meetupChangeNotice.dismissedAt),
+      )).run();
+    }, { behavior: "immediate" });
+  }
+
+  private listNotices(tx: Transaction, actor: MeetupMember, now: Date): MeetupChangeNotice[] {
+    const notices = tx.select({
+      row: meetup, changeData: meetupChangeNotice.change, version: meetupChangeNotice.version, ownAnswer: meetupRsvp.answer,
+    }).from(meetupChangeNotice).innerJoin(meetup, and(
+      eq(meetup.communityId, meetupChangeNotice.communityId), eq(meetup.id, meetupChangeNotice.meetupId),
+    )).leftJoin(meetupRsvp, currentReply(actor.id)).where(and(
+      eq(meetupChangeNotice.communityId, actor.communityId), eq(meetupChangeNotice.memberId, actor.id), unseenNotice(now),
+    )).orderBy(desc(meetupChangeNotice.changedAt), asc(meetupChangeNotice.meetupId)).all();
+    return notices.map(({ row, changeData, version, ownAnswer }) => {
+      const change = meetupNoticeChangeSchema.parse(changeData);
+      return {
+        meetupId: row.id, title: row.title, version, change,
+        currentTime: change.kind === "updated" && change.previousTime ? noticeTime(row) : null,
+        ...(change.kind === "updated" && change.previousDurationMinutes !== undefined ? { currentDurationMinutes: row.durationMinutes } : {}),
+        needsReply: change.kind === "updated" && ownAnswer === null && permissions(row, actor, now).canRsvp,
       };
     });
   }
@@ -296,12 +353,11 @@ export class MeetupsService {
         if (change.action === "edit") {
           if (!allowed.canEdit) throw unavailable();
           const details = schedule(change.input, choice);
-          const changedSchedule = details.startAt.getTime() !== row.startAt.getTime() || details.planningZone !== row.planningZone
-            || details.durationMinutes !== row.durationMinutes || details.mode !== row.mode
-            || details.location !== row.location || details.meetingUrl !== row.meetingUrl;
+          const changedSchedule = describeUpdate(row, details);
           if (changedSchedule) {
             if (!allowed.canReschedule) throw unavailable();
             if (details.startAt <= now) throw inputError("localStart", "Choose a future start time.");
+            this.recordNotices(tx, row, changedSchedule, version);
             tx.update(meetup).set({ ...details, ...version, proposalRevision: row.proposalRevision + 1, status: "proposed" }).where(rowScope).run();
           } else {
             tx.update(meetup).set({ title: details.title, description: details.description, ...version }).where(rowScope).run();
@@ -309,6 +365,7 @@ export class MeetupsService {
         } else {
           const canAct = change.action === "confirm" ? allowed.canConfirm : allowed.canCancel;
           if (!canAct) throw unavailable();
+          if (change.action === "cancel") this.recordNotices(tx, row, { kind: "cancelled" }, version);
           tx.update(meetup).set({ ...version, status: change.action === "confirm" ? "confirmed" : "cancelled" }).where(rowScope).run();
         }
       }
@@ -329,6 +386,27 @@ export class MeetupsService {
       recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...message });
     }
     return messages.length > 0;
+  }
+
+  private recordNotices(tx: Transaction, row: MeetupRow, change: MeetupNoticeChange, { version, updatedAt }: Pick<MeetupRow, "version" | "updatedAt">) {
+    // Preserve an unseen notice through suspension. MembershipGuard checks access at delivery and dismissal.
+    const recipients = tx.select({ memberId: membership.id }).from(membership)
+      .leftJoin(meetupRsvp, and(
+        eq(meetupRsvp.communityId, membership.communityId), eq(meetupRsvp.memberId, membership.id),
+        eq(meetupRsvp.meetupId, row.id), eq(meetupRsvp.proposalRevision, row.proposalRevision),
+      )).leftJoin(meetupChangeNotice, and(
+        eq(meetupChangeNotice.communityId, membership.communityId), eq(meetupChangeNotice.memberId, membership.id),
+        eq(meetupChangeNotice.meetupId, row.id), unseenNotice(updatedAt),
+      )).where(and(
+        eq(membership.communityId, row.communityId),
+        or(inArray(meetupRsvp.answer, ["yes", "maybe"]), isNotNull(meetupChangeNotice.memberId)),
+      )).all();
+    const values = { version, change, changedAt: updatedAt, dismissedAt: null };
+    for (const { memberId } of recipients) {
+      tx.insert(meetupChangeNotice).values({ ...values, communityId: row.communityId, meetupId: row.id, memberId })
+        .onConflictDoUpdate({ target: [meetupChangeNotice.communityId, meetupChangeNotice.meetupId, meetupChangeNotice.memberId], set: values })
+        .run();
+    }
   }
 
   private recordRsvp(tx: Transaction, row: MeetupRow, memberId: string, input: MeetupRsvp) {
