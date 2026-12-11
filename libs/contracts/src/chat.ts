@@ -1,0 +1,104 @@
+import { z } from "zod";
+
+export const chatFeedSchema = z.enum(["community", "announcements"]);
+export type ChatFeed = z.infer<typeof chatFeedSchema>;
+
+const sequenceSchema = z.number().int().nonnegative();
+const messageTextSchema = z.string().trim().min(1).max(2_000);
+export const chatQuoteExcerptLength = 280;
+
+export const chatQuoteSchema = z.object({
+  messageId: z.uuid(),
+  version: z.number().int().positive(),
+  body: z.string().max(chatQuoteExcerptLength).nullable(),
+  edited: z.boolean(),
+  unavailable: z.boolean(),
+});
+
+export const chatMessageSchema = z.object({
+  id: z.uuid(),
+  feed: chatFeedSchema,
+  sequence: sequenceSchema,
+  version: z.number().int().positive(),
+  body: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  author: z.object({ id: z.uuid(), displayName: z.string() }).nullable(),
+  isOwn: z.boolean(),
+  edited: z.boolean(),
+  removed: z.boolean(),
+  quote: chatQuoteSchema.nullable(),
+});
+export type ChatMessage = z.infer<typeof chatMessageSchema>;
+
+const optionalQuerySequence = z.string().regex(/^\d+$/).transform(Number).pipe(sequenceSchema).optional();
+export const chatMessagesQuerySchema = z.object({
+  beforeSequence: optionalQuerySequence,
+  afterSequence: optionalQuerySequence,
+  around: z.uuid().optional(),
+  limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(50)).default(50),
+}).check((context) => {
+  const value = context.value;
+  if ([value.beforeSequence, value.afterSequence, value.around].filter((item) => item !== undefined).length > 1) {
+    context.issues.push({ code: "custom", message: "Choose one timeline anchor", input: value });
+  }
+});
+export type ChatMessagesQuery = z.infer<typeof chatMessagesQuerySchema>;
+
+export const chatPageSchema = z.object({
+  items: z.array(chatMessageSchema),
+  hasOlder: z.boolean(),
+  hasNewer: z.boolean(),
+  changeCursor: sequenceSchema,
+  feedHead: sequenceSchema,
+  viewerMembershipId: z.uuid(),
+  readSequence: sequenceSchema,
+  firstUnreadSequence: sequenceSchema.nullable(),
+  unreadCount: sequenceSchema,
+});
+export type ChatPage = z.infer<typeof chatPageSchema>;
+
+export const createChatMessageSchema = z.object({
+  body: messageTextSchema,
+  quoteMessageId: z.uuid().optional(),
+});
+export type CreateChatMessage = z.infer<typeof createChatMessageSchema>;
+
+export const editChatMessageSchema = z.object({
+  body: messageTextSchema,
+  expectedVersion: z.number().int().positive(),
+  operationKey: z.uuid(),
+});
+export type EditChatMessage = z.infer<typeof editChatMessageSchema>;
+
+export const removeChatMessageSchema = z.object({
+  expectedVersion: z.number().int().positive(),
+  operationKey: z.uuid(),
+  reason: z.string().trim().min(1).max(500).optional(),
+});
+export type RemoveChatMessage = z.infer<typeof removeChatMessageSchema>;
+
+export const chatChangesQuerySchema = z.object({
+  after: z.string().regex(/^\d+$/).transform(Number).pipe(sequenceSchema).default(0),
+  through: optionalQuerySequence,
+  limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).default(100),
+});
+export type ChatChangesQuery = z.infer<typeof chatChangesQuerySchema>;
+
+export const chatChangeSchema = z.object({
+  cursor: z.number().int().positive(),
+  kind: z.enum(["created", "edited", "removed", "quote-updated"]),
+  message: chatMessageSchema,
+});
+export const chatChangesSchema = z.object({
+  changes: z.array(chatChangeSchema),
+  nextCursor: sequenceSchema,
+  capturedCursor: sequenceSchema,
+  hasMore: z.boolean(),
+  feedHead: sequenceSchema,
+  resetRequired: z.boolean(),
+});
+export type ChatChanges = z.infer<typeof chatChangesSchema>;
+
+export const chatReadPositionSchema = z.object({ sequence: sequenceSchema });
+export type ChatReadPosition = z.infer<typeof chatReadPositionSchema>;

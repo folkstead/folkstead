@@ -110,6 +110,7 @@ export function JoinPage({ token, preview, onJoined }: {
             <h2>Our Guidelines</h2>
             {needsRefresh ? <p>The community guidelines changed. Load the latest guidelines before joining.</p> : <p className="reading-text">{current.guidelines}</p>}
           </section>
+          <p className="hint">After joining, you can browse retained Community Chat and Announcements messages from before you joined. Your unread count starts when you join.</p>
           <label className="check">
             <input type="checkbox" name="guidelinesAccepted" required checked={consent === current.guidelines} disabled={pending || needsRefresh}
               onChange={(event) => setConsent(event.target.checked ? current.guidelines : undefined)} aria-invalid={!!consentError} aria-describedby={consentError ? "join-consent-error" : undefined} />

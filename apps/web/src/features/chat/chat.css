@@ -1,0 +1,15 @@
+.chat-unread-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--primary);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.chat-unread-divider::before,
+.chat-unread-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--primary);
+}
