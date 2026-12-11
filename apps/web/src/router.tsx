@@ -24,6 +24,7 @@ import { ChatSearchPage } from "./features/chat/chat-search";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
+import { HeaderChangelog, ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
 import { AuthPage } from "./routes/auth";
 import { CommunitiesPage, CommunityFrame } from "./routes/communities";
@@ -113,13 +114,16 @@ function Shell() {
           (mainRef.current?.querySelector("h1") ?? mainRef.current)?.focus();
         }}>Skip to content</a>
         <header className="topbar">
-          <Link to="/" className="brand">
-            <svg className="brand-mark" aria-hidden="true" viewBox="0 0 64 64" width="28" height="28">
-              <rect className="brand-mark-tile" width="64" height="64" rx="12" />
-              <path className="brand-mark-glyph" d="M39 15h-6a9 9 0 0 0-9 9v5h-5v6h5v14h7V35h8v-6h-8v-5a3 3 0 0 1 3-3h5z" />
-            </svg>
-            folkstead
-          </Link>
+          <div className="header-brand">
+            <Link to="/" className="brand">
+              <svg className="brand-mark" aria-hidden="true" viewBox="0 0 64 64" width="28" height="28">
+                <rect className="brand-mark-tile" width="64" height="64" rx="12" />
+                <path className="brand-mark-glyph" d="M39 15h-6a9 9 0 0 0-9 9v5h-5v6h5v14h7V35h8v-6h-8v-5a3 3 0 0 1 3-3h5z" />
+              </svg>
+              folkstead
+            </Link>
+            <HeaderChangelog />
+          </div>
           <div className="topbar-actions">
             <DisplayModeControl />
             {email !== undefined ? <nav className="account-nav" aria-label="Account">
@@ -133,6 +137,7 @@ function Shell() {
         <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}><Outlet /></main>
         <p className="sr-only" role="status">{announcement}</p>
         <Toast>{notice}</Toast>
+        <ReleaseUpdate version={import.meta.env.VITE_FOLKSTEAD_APP_VERSION} />
       </div>
     </NoticeContext.Provider>
   );

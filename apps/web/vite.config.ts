@@ -1,15 +1,78 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwind from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import type { Plugin } from "vitest/config";
+import { z } from "zod";
+import { releaseHistory } from "../../tools/app-version-history.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
+const rootPackage = z.object({ version: z.string() }).parse(JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")));
+// Unit tests always run as a development build, whatever release CI has stamped, so the update prompt stays out of them.
+const stamped = process.env.VITEST ? {} : process.env;
+const appVersion = stamped.FOLKSTEAD_APP_VERSION || `${rootPackage.version}-dev`;
+const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
+// Set by CI for a pull request build, whose newest release is GitHub's test merge.
+const pullRequest = z.coerce.number().int().positive().optional().parse(stamped.FOLKSTEAD_PR_NUMBER || undefined);
 const backendPort = process.env.FOLKSTEAD_API_PORT ?? "3001";
+
+const changelogId = "virtual:folkstead-changelog";
+
+/**
+ * Reads the release history from git. It reaches the app two ways: as `virtual:folkstead-changelog`, the history the
+ * app was built from, and as `/changelog.json`, which a running app polls to learn about newer releases.
+ */
+function changelog(): Plugin {
+  const read = () => JSON.stringify(releaseHistory(undefined, { cwd: repositoryRoot, ...(pullRequest === undefined ? {} : { prNumber: pullRequest }) }));
+  let built: string | undefined;
+  // Reading the history takes seconds and blocks the dev server, so serve it again until a commit changes it.
+  let served: { head: string; body: string } | undefined;
+  const currentHead = () => execFileSync("git", ["rev-parse", "HEAD"], { cwd: repositoryRoot, encoding: "utf8" }).trim();
+  return {
+    name: "folkstead-changelog",
+    buildStart() {
+      built = undefined;
+    },
+    resolveId: (source) => source === changelogId ? "\0" + changelogId : undefined,
+    load(id) {
+      if (id !== "\0" + changelogId) return undefined;
+      built ??= read();
+      return "export default " + built + ";";
+    },
+    generateBundle() {
+      built ??= read();
+      this.emitFile({ type: "asset", fileName: "changelog.json", source: built + "\n" });
+    },
+    configureServer(server) {
+      server.middlewares.use("/changelog.json", (request, response, next) => {
+        if (request.method !== "GET") {
+          next();
+          return;
+        }
+        try {
+          const head = currentHead();
+          if (served?.head !== head) served = { head, body: read() };
+          const { body } = served;
+          response.setHeader("content-type", "application/json");
+          response.setHeader("cache-control", "no-store");
+          response.end(body);
+        } catch (error) {
+          next(error);
+        }
+      });
+    },
+  };
+}
 
 export default defineConfig({
   root,
-  define: { "import.meta.env.VITE_FOLKSTEAD_DEMO": JSON.stringify(process.env.FOLKSTEAD_DEMO === "1") },
-  plugins: [react(), tailwind()],
+  define: {
+    "import.meta.env.VITE_FOLKSTEAD_DEMO": JSON.stringify(process.env.FOLKSTEAD_DEMO === "1"),
+    "import.meta.env.VITE_FOLKSTEAD_APP_VERSION": JSON.stringify(appVersion),
+  },
+  plugins: [react(), tailwind(), changelog()],
   build: { outDir: "../../dist/web", emptyOutDir: true },
   server: {
     host: "127.0.0.1",
@@ -17,5 +80,5 @@ export default defineConfig({
     strictPort: true,
     proxy: { "/api": "http://127.0.0.1:" + backendPort },
   },
-  test: { include: ["src/**/*.spec.ts?(x)"], environment: "jsdom" },
+  test: { include: ["src/**/*.spec.ts?(x)"], environment: "jsdom", setupFiles: ["src/test-setup.ts"] },
 });

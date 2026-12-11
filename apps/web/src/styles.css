@@ -8,6 +8,36 @@
 main:focus { outline: none; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; min-height: 56px; padding: 6px 0; }
 .topbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; margin-inline-start: auto; }
+.header-brand { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.header-version { min-height: 44px; padding-inline: 4px; border-radius: var(--radius-sm); color: var(--muted-foreground); font: 400 .6875rem/1 var(--font-sans); white-space: nowrap; cursor: pointer; }
+.header-version:hover, .header-version:focus-visible { color: var(--foreground); text-decoration: underline; }
+.changelog-dialog { position: fixed; inset: 0; margin: auto; width: min(88vw, 960px); height: 86dvh; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); box-shadow: var(--elevation-3); }
+.changelog-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.changelog-dialog::backdrop { background: rgb(0 0 0 / 70%); }
+/* fit-content: a fixed box with both insets set would otherwise stretch to its maximum height. */
+.changelog-dialog.release-update-dialog { height: fit-content; max-height: 86dvh; }
+.changelog-dialog.release-update-dialog[open] { grid-template-rows: auto minmax(0, 1fr) auto; }
+.release-update-heading { display: grid; gap: var(--space-1); padding: 16px 20px 8px; }
+.release-update-heading h2, .release-update-heading p { margin: 0; }
+.release-update-actions { display: flex; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid var(--border); }
+.changelog-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 4px 8px 4px 20px; }
+.changelog-heading h2 { margin: 0; }
+.changelog-close { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--muted-foreground); cursor: pointer; touch-action: manipulation; }
+.changelog-close:hover { background: var(--muted); color: var(--foreground); }
+.changelog-history { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 12px; }
+.changelog-history:focus-visible { outline-offset: -3px; }
+.changelog-history > .hint, .changelog-history > .row { margin-top: var(--space-2); }
+.changelog-release { display: grid; gap: var(--space-1); padding: 12px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.changelog-release h3 { margin: 0; font-size: 1rem; }
+.changelog-release p { margin: 0; }
+.changelog-release ul { margin: var(--space-1) 0 0; padding-inline-start: 1.25rem; list-style: disc; font-size: .875rem; }
+@media (min-width: 760px) {
+  .changelog-heading { padding: 8px 16px 8px 32px; }
+  .changelog-history { padding: 0 32px 24px; }
+  .changelog-release { padding-block: 16px; }
+  .release-update-heading { padding: 24px 32px 12px; }
+  .release-update-actions { padding: 16px 32px; }
+}
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--foreground); text-decoration: none; font-family: var(--font-heading); font-size: 1.3125rem; font-weight: 700; letter-spacing: -.01em; }
 .brand-mark { flex: none; }
 .brand-mark-tile { fill: var(--primary); }
@@ -151,6 +181,7 @@ main { padding-top: 16px; }
 .menu-popover a[aria-current="page"] { background: var(--secondary); color: var(--primary); }
 .menu-popover hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
 .menu-popover .error { padding-inline: 10px; }
+.account-version { margin: 4px 0 0; padding: 8px 10px 4px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: .75rem; }
 .account-identity { display: grid; gap: 2px; padding: 6px 10px 10px; margin: 0 0 4px; border-bottom: 1px solid var(--border); font-size: .875rem; overflow-wrap: anywhere; }
 .menu-popover .account-menu-communities { display: none; }
 .route-progress { position: fixed; z-index: 20; inset: 0 0 auto 0; height: 3px; background: var(--primary); transform-origin: left; transform: scaleX(.6); }

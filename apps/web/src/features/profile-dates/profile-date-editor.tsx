@@ -196,7 +196,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
     const unsavedAudience = !stale && Boolean(field.value)
       && (audience !== baseAudience || (audience === "selected" && !sameIds(draft.recipients, field.recipients)));
 
-    return <form key={field.id} aria-label={field.name} className="form-stack profile-field"
+    return <form key={field.id} aria-label={field.name} className="form-stack profile-field" data-release-editing={dirty || (action.pending && isCurrentField) || undefined}
       onSubmit={(event) => {
         event.preventDefault();
         if (blocked || !dirty || !complete) return;

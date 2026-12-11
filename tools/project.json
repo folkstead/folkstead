@@ -1,0 +1,10 @@
+{
+  "name": "tools",
+  "projectType": "library",
+  "sourceRoot": "tools",
+  "targets": {
+    "lint": { "command": "eslint tools" },
+    "typecheck": { "command": "tsc -p tools --noEmit" },
+    "test": { "command": "vitest run --config tools/vitest.config.ts" }
+  }
+}

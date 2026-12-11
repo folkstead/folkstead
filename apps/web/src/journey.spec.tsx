@@ -12,6 +12,18 @@ const { signup, verification, signOutRequest } = vi.hoisted(() => ({
   signOutRequest: vi.fn<() => Promise<{ error: { code: string } | null }>>(),
 }));
 
+const { changelogImport } = vi.hoisted(() => ({ changelogImport: { fail: true } }));
+
+vi.mock("virtual:folkstead-changelog", () => {
+  if (changelogImport.fail) throw new Error("The changelog chunk did not load.");
+  return {
+    default: [
+      { version: "0.1.0", date: "2025-02-03", changes: ["fix: second", "feat: first"], prNumber: 7 },
+      { version: "0.0.0", date: "2025-01-01", changes: ["Initial commit"], commitSha: "ad6d0133ef63235e1efee10df3711623ef905676" },
+    ],
+  };
+});
+
 vi.mock("./auth-client", () => ({
   auth: { signUp: { email: signup }, sendVerificationEmail: verification, signOut: signOutRequest },
 }));
@@ -265,6 +277,7 @@ it("opens the account menu with the email and platform links, and closes it with
   expect(Array.from(menu.querySelectorAll("a")).map((link) => link.textContent)).toEqual(["Your Communities", "Communities Dashboard"]);
   expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe("Your Communities");
   expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Sign out"]);
+  expect(menu.querySelector(".account-version")?.textContent).toMatch(/^Folkstead v\d+\.\d+\.\d+/);
   const dashboard = element('#account-menu a[href="/communities/dashboard"]', HTMLAnchorElement);
   dashboard.focus();
   await interact(() => {
@@ -272,6 +285,49 @@ it("opens the account menu with the email and platform links, and closes it with
   });
   expect(container.querySelector("#account-menu")).toBeNull();
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(trigger);
+});
+
+it("opens the changelog from the version beside the brand, retrying when it fails to load", async () => {
+  mockApi(() => Response.json([first]));
+  changelogImport.fail = true;
+  await visit("/communities");
+  const trigger = element("button.header-version", HTMLButtonElement);
+  expect(trigger.getAttribute("aria-label")).toBe(`Open changelog, version ${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`);
+  expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+  expect(trigger.textContent).toMatch(/^v\d+\.\d+\.\d+/);
+  expect(trigger.previousElementSibling?.classList.contains("brand")).toBe(true);
+  const dialog = element("dialog", HTMLDialogElement);
+  expect(dialog.open).toBe(false);
+  expect(dialog.querySelector("article")).toBeNull();
+  await interact(() => trigger.click());
+  expect(dialog.open).toBe(true);
+  expect(dialog.getAttribute("aria-labelledby")).toBe("header-changelog-title");
+  expect(dialog.querySelector("#header-changelog-title")?.textContent).toBe("Changelog");
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  expect(dialog.querySelector('section[aria-label="Release history"]')?.getAttribute("tabindex")).toBe("0");
+  await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toBe("We couldn\u2019t load the changelog."));
+  changelogImport.fail = false;
+  await interact(() => Array.from(dialog.querySelectorAll("button")).find((entry) => entry.textContent === "Try again")?.click());
+  await vi.waitFor(() => expect(dialog.querySelectorAll("article")).toHaveLength(2));
+  const [pull, root] = Array.from(dialog.querySelectorAll("article"));
+  expect(pull?.querySelector("h3")?.textContent).toBe("v0.1.0");
+  const pullLink = pull?.querySelector("a");
+  expect(pullLink?.textContent).toBe("PR #7 (opens in a new tab)");
+  expect(pullLink?.getAttribute("href")).toBe("https://github.com/folkstead/folkstead/pull/7");
+  expect(pullLink?.getAttribute("target")).toBe("_blank");
+  expect(pullLink?.getAttribute("rel")).toBe("noopener noreferrer");
+  expect(pull?.querySelector("time")?.getAttribute("datetime")).toBe("2025-02-03");
+  expect(pull?.querySelector("time")?.textContent).toBe("Feb 3, 2025");
+  expect(Array.from(pull?.querySelectorAll("li") ?? []).map((item) => item.textContent)).toEqual(["feat: first", "fix: second"]);
+  expect(root?.querySelector("h3")?.textContent).toBe("v0.0.0");
+  const commit = root?.querySelector("a");
+  expect(commit?.textContent).toBe("Commit ad6d013 (opens in a new tab)");
+  expect(commit?.getAttribute("href")).toBe("https://github.com/folkstead/folkstead/commit/ad6d0133ef63235e1efee10df3711623ef905676");
+  expect(Array.from(root?.querySelectorAll("li") ?? []).map((item) => item.textContent)).toEqual(["Initial commit"]);
+
+  await interact(() => element('button[aria-label="Close changelog"]', HTMLButtonElement).click());
+  expect(dialog.open).toBe(false);
   expect(document.activeElement).toBe(trigger);
 });
 
@@ -967,7 +1023,7 @@ it("presents the topic list as Discussions with community context and clear brow
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   expect(container.textContent).toContain("Ask a question, share an idea, or decide something together.");
   expect(container.textContent).not.toContain("Share food.");
-  expect(Array.from(container.querySelectorAll("h2"), (heading) => heading.textContent)).toEqual(["Recent Discussions", "Start a Discussion"]);
+  expect(Array.from(container.querySelectorAll("main h2"), (heading) => heading.textContent)).toEqual(["Recent Discussions", "Start a Discussion"]);
   expect(container.querySelector("article h3")?.textContent).toBe("Choosing a garden day");
   expect(container.querySelector("article h3 a")?.getAttribute("href")).toBe("/c/sunday-table/conversations/cf4da075-af79-4923-8ec8-8e91b53ea70b");
   const links = (name: string) => Array.from(container.querySelectorAll("a")).filter((link) => link.textContent === name);

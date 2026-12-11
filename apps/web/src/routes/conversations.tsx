@@ -117,7 +117,7 @@ export function ConversationsPage({ community, initial }: {
             <h2 className="anchor-target" id="start-discussion" tabIndex={-1}>Start a Discussion</h2>
             {hasTopics && <a href="#recent-discussions">Browse discussions</a>}
           </div>
-          <form className="form-stack" onSubmit={submit}>
+          <form className="form-stack" data-release-editing={Boolean(title || body) || pending || undefined} onSubmit={submit}>
             <Field label="Topic" error={titleError} controlProps={{ name: "title", value: title, onChange: (event) => setTitle(event.target.value), maxLength: 120, required: true, disabled: pending }} />
             <Field as="textarea" label="Your message" error={bodyError} controlProps={{ name: "body", value: body, onChange: (event) => setBody(event.target.value), maxLength: 3_000, required: true, disabled: pending }} />
             <div className="row spread">
@@ -202,7 +202,7 @@ export function ThreadPage({ community, thread, initial }: {
           const next = await api(path + "?cursor=" + page.nextCursor, replyPageSchema);
           page.append(next);
         })}>Load more replies</Button></div>}
-        <form className="form-stack reply-form" onSubmit={submit}>
+        <form className="form-stack reply-form" data-release-editing={body !== "" || pending || undefined} onSubmit={submit}>
           <Field as="textarea" label="Reply to this discussion" error={bodyError} controlProps={{ id: replyId, name: "body", value: body, onChange: (event) => setBody(event.target.value), maxLength: 1_000, required: true, disabled: pending }} />
           <div className="row spread">
             <p className="hint">Posting as {community.membership.displayName}</p>

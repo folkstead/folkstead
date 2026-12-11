@@ -31,6 +31,7 @@ export function AccountMenu({ email }: { email: string }) {
         <hr />
         <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
         {error && <p className="error" role="alert">{error}</p>}
+        <p className="meta account-version">Folkstead v{import.meta.env.VITE_FOLKSTEAD_APP_VERSION}</p>
       </div>}
     </div>
   );

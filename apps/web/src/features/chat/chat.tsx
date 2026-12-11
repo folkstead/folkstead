@@ -265,12 +265,12 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
     </div>}
     {pinError && <p className="error" role="alert">We couldn’t update the pin. Try again.</p>}
     {copyStatus && <p className={copyStatus === "Link copied." ? "hint" : "error"} role="status">{copyStatus}</p>}
-    {!message.removed && mode === "edit" && <form className="chat-inline-form form-stack" onSubmit={(event) => { event.preventDefault(); void mutate("edit"); }}>
+    {!message.removed && mode === "edit" && <form className="chat-inline-form form-stack" data-release-editing onSubmit={(event) => { event.preventDefault(); void mutate("edit"); }}>
       <Field as="textarea" label="Edit message" error={error || undefined} controlProps={{ value: body, onChange: (event) => setBody(event.target.value), maxLength: 2_000, required: true }} />
       {stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>}
       <div className="row"><Button type="submit" disabled={pending || stale}>Save changes</Button><Button type="button" variant="quiet" onClick={() => setMode("none")}>Cancel</Button></div>
     </form>}
-    {!message.removed && mode === "remove" && <form className="chat-inline-form form-stack" onSubmit={(event) => { event.preventDefault(); void mutate("remove"); }}>
+    {!message.removed && mode === "remove" && <form className="chat-inline-form form-stack" data-release-editing={reason.trim() !== "" || pending || undefined} onSubmit={(event) => { event.preventDefault(); void mutate("remove"); }}>
       {!message.isOwn && <Field label="Reason" error={error || undefined} controlProps={{ value: reason, onChange: (event) => setReason(event.target.value), maxLength: 500, required: true }} />}
       {message.isOwn && error && <p className="error" role="alert">{error}</p>}
       {stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>}
@@ -904,7 +904,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
         </div>
         </div>
         {hasNewer && !contextMessageId && <Button variant="secondary" className="chat-jump" data-testid="chat-jump" onClick={() => void loadNewer()}>Jump to new messages</Button>}
-        {canPost && !contextMessageId && <form className="chat-composer" onSubmit={(event) => void send(event)}>
+        {canPost && !contextMessageId && <form className="chat-composer" data-release-editing={Boolean(draft || attachment || incoming || outbound) || undefined} onSubmit={(event) => void send(event)}>
           {replySource && <div className="chat-replying"><p className="hint">Replying to {replySource.author?.displayName ?? "Former member"}: {replySource.removed ? "Original message unavailable" : replySource.body ?? attachmentQuote(replySource)}</p><Button type="button" variant="quiet" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}
           {attachment && incoming && <div className="chat-attachment-choice" role="group" aria-labelledby={promptId} tabIndex={-1} ref={choice}>
             <p id={promptId}>A message can have one attachment. Choose which to keep.</p>

@@ -64,7 +64,7 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
 
   if (!meetup.canRsvp && !draft) return null;
   return (
-    <form className="form-stack meetup-section" onSubmit={submit} aria-busy={action.pending} noValidate>
+    <form className="form-stack meetup-section" onSubmit={submit} aria-busy={action.pending} data-release-editing={!!draft || action.pending || undefined} noValidate>
       <fieldset className="theme-field" disabled={disabled}>
         <legend>Can you make it?</legend>
         <div className="theme-list meetup-rsvp-options">

@@ -104,7 +104,7 @@ export function JoinPage({ token, preview, onJoined }: {
     <>
       <PageHeader eyebrow="You’re invited" title={"A seat at " + current.name + "."}>{current.purpose}</PageHeader>
       <div className="layout">
-        <form className="panel form-stack" onSubmit={join} aria-busy={pending}>
+        <form className="panel form-stack" onSubmit={join} aria-busy={pending} data-release-editing={Boolean(displayName || consent) || pending || undefined}>
           <Field label="Your name here" hint="This profile is visible only within this community." error={nameError}
             controlProps={{ name: "displayName", value: displayName, onChange: (event) => setDisplayName(event.target.value), required: true, maxLength: 60, disabled: pending }} />
           <hr className="rule" />

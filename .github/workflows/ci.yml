@@ -60,6 +60,41 @@ jobs:
 
           echo "plan_only=$plan_only" >> "$GITHUB_OUTPUT"
 
+      - name: Check Conventional Commit subjects
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          QUEUE_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^[:space:]()]+\))?!?: [^[:space:]].*$'
+          status=0
+          check() {
+            if [[ ! "$2" =~ $pattern ]]; then
+              printf '%s "%s" must use type(scope)!: description (scope and ! are optional).\n' "$1" "$2"
+              status=1
+            fi
+          }
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              check "Pull request title" "$PR_TITLE"
+              while IFS=' ' read -r sha subject; do
+                [[ -n "$sha" ]] || continue
+                check "Commit $sha" "$subject"
+              done < <(git log --no-merges --format='%H %s' "$PR_BASE_SHA..$PR_HEAD_SHA")
+              ;;
+            merge_group)
+              while IFS=' ' read -r sha subject; do
+                [[ -n "$sha" ]] || continue
+                check "Merge queue commit $sha" "$subject"
+              done < <(git log --first-parent --format='%H %s' "$QUEUE_BASE_SHA..$QUEUE_HEAD_SHA")
+              ;;
+          esac
+          exit "$status"
+
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         if: steps.hygiene.outputs.plan_only != 'true'
         with:
@@ -88,6 +123,20 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-${{ runner.os }}-
+      - name: Compute app version
+        if: steps.hygiene.outputs.plan_only != 'true'
+        shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          version=$(node tools/app-version.ts)
+          echo "FOLKSTEAD_APP_VERSION=$version" >> "$GITHUB_ENV"
+          if [[ -n "$PR_NUMBER" ]]; then
+            # The newest release of a PR build is GitHub's test merge, which has no page of its own.
+            echo "FOLKSTEAD_PR_NUMBER=$PR_NUMBER" >> "$GITHUB_ENV"
+          fi
+          echo "App version: $version"
       - name: Lint, type check, test, build, browser journey, and community isolation
         if: steps.hygiene.outputs.plan_only != 'true'
         # One invocation lets Nx schedule all targets in parallel; unchanged tasks are
