@@ -1,0 +1,18 @@
+import { z } from "zod";
+import { meetupSummarySchema } from "./meetup.js";
+
+export const dashboardMeetupLimit = 5;
+
+const dashboardMeetupSchema = meetupSummarySchema.pick({ id: true, title: true, startAt: true }).extend({
+  communityName: z.string(),
+  communitySlug: z.string(),
+}).strict();
+
+export const communitiesDashboardSchema = z.strictObject({
+  hasCommunities: z.boolean(),
+  upcoming: z.array(dashboardMeetupSchema).max(dashboardMeetupLimit),
+  needsReply: z.array(dashboardMeetupSchema).max(dashboardMeetupLimit),
+});
+
+export type CommunitiesDashboard = z.infer<typeof communitiesDashboardSchema>;
+export type DashboardMeetup = z.infer<typeof dashboardMeetupSchema>;
