@@ -50,9 +50,15 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(member.getByRole("heading", { name: "Welcome, Jamie." })).toBeVisible();
     const header = member.getByRole("banner");
     await expect(header.getByRole("link", { name: "Your Communities", exact: true })).toBeVisible();
-    await expect(header.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    const signOut = header.getByRole("button", { name: "Sign out", exact: true });
+    await expect(signOut).toBeVisible();
     const debug = member.getByRole("button", { name: "Debug", exact: true });
     await expect(debug).toBeVisible();
+    const topbarButtons = await header.locator(".topbar-actions").evaluate(element => {
+      const buttons = [...element.querySelectorAll("button")].map(button => button.getAttribute("aria-label") ?? button.textContent?.trim());
+      return buttons;
+    });
+    expect(topbarButtons).toEqual(["Debug", "Sign out"]);
     await expect(member.getByRole("link", { name: "Local test inbox", exact: true })).toHaveCount(0);
     await debug.click();
     await expect(member.getByRole("link", { name: "Local test inbox", exact: true })).toBeVisible();

@@ -31,7 +31,7 @@ them. Use each slice’s prerequisites to determine when it can start.
 | Community Details | Edit name, purpose, and guidelines while keeping the existing community URL. Allow separate replacement of the community logo using the existing upload rules. |
 | Appearance | Preview Grove, Clay, or Ink and explicitly save the selected theme for this community. |
 | Privacy & Access | Explain invitation-only joining, what verified invitees can see, which content requires membership, and how Profile Dates sharing works. Link to the relevant owner controls. |
-| Members & Invitations | Bring the existing invitation controls into Admin and link to the [member directory](members-directory.md). Keep the existing invitation shortcut and URL working. |
+| Members & Invitations | Bring the existing invitation controls into Admin and link to the [member directory](members-directory.md). Keep the existing invitation URL and legacy redirects working; do not add a standalone navigation shortcut. |
 | Profile Fields | Keep the existing Profile Dates configuration and layout editor. |
 
 Save Community Details and Appearance separately. Initialize both from saved
@@ -54,8 +54,9 @@ owners to the existing control.
   owner saw when choosing the replacement.
 - Retrying the original community creation request still resolves to the same
   community after an owner edits its settings.
-- An owner can use the existing invitation actions from Admin or the existing
-  shortcut. Direct Admin links require active owner access even after sign-in.
+- An owner can use the invitation actions from Admin > Members & Invitations.
+  The existing invitation URL and legacy redirects remain usable, and direct
+  Admin links require active owner access even after sign-in.
 - If an owner changes the guidelines during an invitation signup, the recipient
   sees the updated guidelines and confirms them before joining. The invitation
   stays usable and the display name draft is preserved.
