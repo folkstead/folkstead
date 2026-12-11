@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import type { z } from "zod";
 import type { Community } from "../../../../libs/contracts/src/community";
 import { meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup";
-import { Button } from "../../../../libs/ui/src/controls";
+import { Button, PageHeader } from "../../../../libs/ui/src/controls";
 import { api } from "../api";
+import { UnreadFeeds } from "../features/chat/unread-feeds";
 import { meetupAccessDenied, meetupPath } from "../features/meetups/resource";
 import { CommunityMark, communityLogo } from "./communities";
 
@@ -108,19 +109,10 @@ export function CommunityHomePage({ community, email }: { community: Community; 
   const next = load.status === "ready" ? load.data.nextConfirmed : null;
   return (
     <>
-      <header className="intro row spread community-home-intro">
-        <div>
-          <div className="row">
-            <CommunityMark name={community.name} logo={communityLogo(community)} />
-            <div>
-              <p className="community-home-name">{community.name}</p>
-              <h1 tabIndex={-1}>Home</h1>
-            </div>
-          </div>
-          <p>Welcome, {community.membership.displayName}.</p>
-        </div>
-        <Link to="/c/$slug/meetups" params={params}>View all meetups</Link>
-      </header>
+      <div className="community-home-header">
+        <CommunityMark name={community.name} logo={communityLogo(community)} />
+        <PageHeader eyebrow={community.name} title="Home">Welcome, {community.membership.displayName}.</PageHeader>
+      </div>
       <div className="layout community-home">
         <div className="stack">
           <section className="panel community-home-next" aria-labelledby="community-home-next">
@@ -133,28 +125,36 @@ export function CommunityHomePage({ community, email }: { community: Community; 
                 setRetry({ recheckAccess: false });
               }}>Try again</Button>
             </div>}
-            {load.status === "ready" && (next ? <>
+            {load.status === "ready" && !next && <p className="hint">No upcoming meetups are confirmed.</p>}
+            {load.status === "ready" && next && <>
               <p className="community-home-event-title">{next.title}</p>
               <p className="hint"><StartTime startAt={next.startAt} /></p>
-              <Button asChild><Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: next.id }} aria-label={"View meetup, " + next.title}>View meetup</Link></Button>
-            </> : <>
-              <p className="hint">No upcoming meetups are confirmed.</p>
-              <Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>
-            </>)}
+            </>}
+            <div className="row community-home-actions">
+              {load.status === "ready" && (next
+                ? <Button asChild><Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: next.id }} aria-label={"View meetup, " + next.title}>View meetup</Link></Button>
+                : <Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>)}
+              <Button asChild variant="quiet"><Link to="/c/$slug/meetups" params={params}>View all meetups</Link></Button>
+            </div>
           </section>
-          <section className="panel" aria-labelledby="community-home-replies">
-            <h2 id="community-home-replies">Needs Your Reply</h2>
-            {load.status === "ready" && (load.data.needsReply.length ? <ul className="community-home-replies">
-              {load.data.needsReply.map(({ id: meetupId, title, startAt }) => (
-                <li key={meetupId}>
-                  <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId }}>
-                    <span>{title}</span>
-                    <span className="hint"><StartTime startAt={startAt} /></span>
-                  </Link>
-                </li>
-              ))}
-            </ul> : <p className="hint">No proposals need your reply.</p>)}
-          </section>
+          <div className="panel stack community-home-groups">
+            <section aria-labelledby="community-home-replies">
+              <h2 id="community-home-replies">Needs Your Reply</h2>
+              {load.status === "loading" && <p className="hint">Checking…</p>}
+              {(load.status === "error" || load.status === "retrying") && <p className="hint">Unavailable.</p>}
+              {load.status === "ready" && (load.data.needsReply.length ? <ul className="item-rows">
+                {load.data.needsReply.map(({ id: meetupId, title, startAt }) => (
+                  <li key={meetupId}>
+                    <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId }}>
+                      <span className="item-title">{title}</span>
+                      <span className="meta"><StartTime startAt={startAt} /></span>
+                    </Link>
+                  </li>
+                ))}
+              </ul> : <p className="hint">No proposals need your reply.</p>)}
+            </section>
+            <UnreadFeeds communityId={id} slug={slug} />
+          </div>
         </div>
         <aside className="panel stack community-home-about">
           <section>
@@ -167,7 +167,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
           </section>
           <div className="row">
             <Button asChild variant="secondary"><Link to="/c/$slug/conversations" params={params}>Go to Discussions</Link></Button>
-            {community.membership.role === "owner" && <Link to="/c/$slug/invitations" params={params}>Invite someone</Link>}
+            {community.membership.role === "owner" && <Button asChild variant="quiet"><Link to="/c/$slug/invitations" params={params}>Invite someone</Link></Button>}
           </div>
         </aside>
       </div>

@@ -25,17 +25,14 @@ main { padding-top: 16px; }
 .community-card { display: flex; align-items: flex-start; gap: 14px; overflow-wrap: anywhere; }
 .community-card h2 { margin-bottom: 0; }
 .community-card .mark { margin: 0; }
-.community-home-intro, .community-home { overflow-wrap: anywhere; }
-.community-home-intro .mark, .community-home-intro .community-home-name { margin: 0; }
-.community-home-name { color: var(--primary); font-size: .8125rem; font-weight: 600; }
-.community-home { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; }
+.community-home-header { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-6); overflow-wrap: anywhere; }
+.community-home-header .mark { margin: 0; }
+.community-home-header .intro { margin-bottom: 0; min-width: 0; }
+.community-home { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--space-4); overflow-wrap: anywhere; }
 .community-home-next { background: var(--secondary); border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent); border-top: 3px solid var(--primary); box-shadow: none; }
-.community-home-next .button { margin-top: 16px; }
-.community-home-event-title { font-size: 1.42rem; font-weight: 600; line-height: 1.25; margin: 12px 0 2px; }
-.community-home-replies li + li, .community-home-about > * + * { border-top: 1px solid var(--border); }
-.community-home-replies a { display: grid; min-height: 44px; align-content: center; padding-block: 8px; }
-.community-home-about > * + * { padding-top: 16px; }
-.community-home-intro > a, .community-home-about .row > a { display: inline-flex; align-items: center; min-height: 44px; }
+.community-home-event-title { font-size: 1.25rem; font-weight: 700; line-height: 1.3; margin: var(--space-2) 0 var(--space-1); }
+.community-home-actions { margin-top: var(--space-4); }
+.community-home-groups > * + *, .community-home-about > * + * { border-top: 1px solid var(--border); padding-top: var(--space-4); }
 .theme-field { min-width: 0; }
 .theme-field legend { font-weight: 600; font-size: .9rem; margin-bottom: 8px; }
 .theme-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

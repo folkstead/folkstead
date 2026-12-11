@@ -1,6 +1,6 @@
 # Community Dashboard
 
-Status: Slice 1 merged in PR #34. Slices 2–4 remain proposed.
+Status: Slice 1 merged in PR #34. Slice 2 merged in PR #48. Slices 3–4 remain proposed.
 
 [Planning index](../plans.md) · [Communities Dashboard](communities-dashboard.md) ·
 [First community journey](first-community-journey.md) ·
@@ -119,14 +119,70 @@ the bottom navigation.
 
 ## Slice 2 — Unread Announcements and Chat
 
-Add separate unread indicators linking to the current community's
-Announcements and Chat feeds. Reuse each feed's membership-scoped read
-position and normal unread-resume behavior. Home provides read-only summaries.
-Keep message bodies in the feeds. Verify that visiting Home leaves both
-positions alone, reading one feed updates only its indicator on return, and
-another community's activity never affects either indicator. Follow existing
-rules for the viewer's own posts and removed messages. If an unread summary
-fails, show its retry alongside the working Meetup content.
+Home shows **Announcements & Chat** under Needs Your Reply: one row for
+Announcements and one for Community Chat. Each row links to its feed in the
+current community and shows a count with text such as "3 unread messages", or
+"You’re caught up." Opening a feed uses its normal unread resume.
+
+Home reads one member-scoped summary,
+`GET /api/communities/:id/chat/unread`, which returns a count per feed and
+nothing else. It uses each feed's membership-scoped read position and the
+feed's own unread rule, so the member's posts and removed messages do not
+count, and the number matches the feed. The request never changes a read
+position. Message text stays in the feeds.
+
+The summary loads on entry, on return to Home, and when the tab regains
+focus, alongside the Meetup priorities. Each has its own inline retry, and
+retrying one leaves the other in place. Both feed links stay available when
+the summary fails. A denied summary rechecks community access through the
+existing unavailable-community flow.
+
+### Virtue Crew reference for Slice 2
+
+Commit `59f08a4f1139973cdc8a1db63acb170598594282`.
+
+- [For you](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/home.tsx#L140-L168)
+  groups the member's priorities in one panel, replies first, with an unread
+  row that links to Chat. Home [refreshes on focus](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/home.tsx#L118-L128).
+- The [unread summary](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L519-L555)
+  counts messages after the member's read cursor and leaves out their own
+  posts and removed messages.
+- The [unread badge](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L480-L504)
+  shows 99+ above 99 and gives assistive technology a text label. The
+  [feed opens at the unread divider](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L898-L908).
+
+Folkstead carries forward the read-cursor rule, the link to the feed and its
+unread resume, the capped count with a text label, the place under replies,
+and the refresh on focus. It differs on purpose:
+
+- Two rows, one per feed. Virtue Crew shows [one total](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L360-L362)
+  for all conversations. Each Folkstead feed has its own read position, and
+  reading one must clear only its own indicator.
+- Both rows stay visible when caught up, so the feed links and the layout
+  hold still.
+- The summary returns counts only. Virtue Crew's also carries the last
+  message text.
+- Home reads a snapshot. Virtue Crew's Home listens to the chat stream.
+- The summary is scoped to one community and the caller's membership there.
+
+### Verification for Slice 2
+
+- API: counts per feed; own posts and removed messages excluded; the feed's
+  `unreadCount` agrees; read positions are identical before and after the
+  request; one login in two communities gets independent results; suspended
+  and revoked memberships, a foreign community, and an unknown community all
+  return the same not-found response; signed-out and suspended accounts are
+  rejected.
+- Browser, at phone width: visiting and reloading Home leaves both read
+  positions unchanged; reading one feed clears only its row on return;
+  activity in another community changes neither row; a failed summary shows
+  its retry while Next Meetup and Needs Your Reply keep working, and the
+  retry does not reload them; a suspended membership loses Home while the
+  other community's Home still works.
+- Check the reading order on a phone (Next Meetup, Needs Your Reply,
+  Announcements & Chat, then purpose and guidelines), 44px rows, no
+  horizontal scrolling at 320px, and that the last action clears the bottom
+  navigation. Review light and dark, and each community palette.
 
 ## Slice 3 — Updates to Your Meetups
 
@@ -153,3 +209,12 @@ ideas, and dashboard customization are outside this draft.
 - Home takes the Welcome slot, and saved Welcome links redirect to it.
 - Next Meetup shows the earliest confirmed event in the community regardless of
   the viewer's RSVP. Needs Your Reply is specific to the viewing member.
+
+## Confirmed Slice 2 decisions
+
+- Home uses its own community-scoped summary with a count per feed. It does
+  not call the Communities Dashboard endpoints, which list other communities.
+- Announcements and Community Chat are separate rows with separate counts.
+  Counts above 99 show as 99+.
+- Unread indicators sit below Needs Your Reply, in the same panel.
+- Home does not show an unread badge on the Chat navigation item.

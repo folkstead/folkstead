@@ -40,9 +40,12 @@ Each slice applies the guide to its screens, moves page actions into
 `PageHeader`, uses the eyebrow convention, replaces one-off classes with shared
 controls, and adds the shared control it is first to need.
 
-- Slice 2, Community Dashboard (unread on Home): `Badge` tones and unread
-  dot/count; Home as `PageHeader`; Next Meetup as the single featured panel;
-  divided rows instead of stacks of one-line panels; Your Communities cards.
+- Slice 2, Community Dashboard (unread on Home): done on Home. `UnreadCount`
+  and `.item-rows`; Home as `PageHeader` with the community eyebrow and mark;
+  Next Meetup as the single featured panel; Needs Your Reply and
+  Announcements & Chat as divided rows in one panel. Chip tones moved to
+  Slice 3, where Meetup status chips first need them. Your Communities cards
+  and the Communities Dashboard's one-line panels moved to Slice 7.
 - Slice 3, Meetups and change notices: inline `Notice`; status chip tones;
   list header actions and segmented switch; detail actions and `danger`
   variant; fix the two-column form row; RSVP selected state.
@@ -58,7 +61,8 @@ controls, and adds the shared control it is first to need.
 - Slice 7, final pass: account menu decision, community identity in the frame,
   toast dismissal, signed-out pages, `theme-color`, unified breakpoints, dead
   CSS and the `--radius` alias, and a full sweep (320, 390, and 1280px; light
-  and dark; all palettes; keyboard; reduced motion; every state).
+  and dark; all palettes; keyboard; reduced motion; every state), plus Your
+  Communities cards and Communities Dashboard rows.
 
 ## Reference record
 

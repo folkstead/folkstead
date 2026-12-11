@@ -140,11 +140,12 @@ need the same thing.
   header actions; it wraps below the title on phones.
 - **Panels and rows.** Use `.panel` for groups and divided rows for lists.
   A row has a title, one line of supporting text or meta, and at most one
-  trailing action or status.
+  trailing action or status. Use `.item-rows` for a list of linked rows.
 - **Badges.** Use a chip for a short status or count, always with text.
   Neutral by default; use the accent, success, or danger tone only when the
   status needs it. Show unread items with an accent dot or count beside the
-  title, plus text that says what is unread.
+  title, plus text that says what is unread. Use `UnreadCount` for the
+  count and show 99+ above 99.
 - **View switches and tabs.** Use underlined tabs for destinations and a
   segmented switch for views of the same list. The current view is not
   primary-filled.
