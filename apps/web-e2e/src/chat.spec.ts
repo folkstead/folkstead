@@ -16,6 +16,33 @@ async function openChat(page: Page) {
   await expect(page.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
 }
 
+async function expectChatLayout(page: Page, feeds: "left" | "top") {
+  const feedList = page.getByRole("navigation", { name: "Chat feeds" });
+  const panel = page.getByRole("heading", { name: /^(Community Chat|Announcements)$/ }).locator("../..");
+  const messageField = page.getByLabel("Message", { exact: true });
+  const send = page.getByRole("button", { name: "Send", exact: true });
+
+  await expect(messageField).toBeInViewport({ ratio: 1 });
+  await expect(send).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+
+  const [feedBox, panelBox] = await Promise.all([feedList.boundingBox(), panel.boundingBox()]);
+  expect(feedBox).not.toBeNull();
+  expect(panelBox).not.toBeNull();
+  if (!feedBox || !panelBox) throw new Error("Expected chat layout geometry");
+
+  if (feeds === "left") {
+    expect(feedBox.x + feedBox.width).toBeLessThanOrEqual(panelBox.x);
+    expect(Math.abs(feedBox.y - panelBox.y)).toBeLessThanOrEqual(1);
+  } else {
+    expect(feedBox.y + feedBox.height).toBeLessThanOrEqual(panelBox.y);
+    for (const link of await feedList.getByRole("link").all()) {
+      const box = await link.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+}
+
 async function send(page: Page, body: string) {
   await page.getByLabel("Message", { exact: true }).fill(body);
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -32,6 +59,7 @@ async function openActions(page: Page, body: string) {
 }
 
 test("members share live chat while announcements, history, moderation and links stay scoped", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const outsiderContext = await browser.newContext();
   try {
@@ -49,6 +77,7 @@ test("members share live chat while announcements, history, moderation and links
     if (!community) throw new Error("Expected the chat community");
 
     await openChat(page);
+    await expectChatLayout(page, "left");
     await send(page, "The welcome table opens at nine.");
     const chatPath = new URL(page.url()).pathname;
 
@@ -64,6 +93,7 @@ test("members share live chat while announcements, history, moderation and links
     expect(joinedSnapshot.firstUnreadSequence).toBeNull();
     await openChat(member);
     await expect(message(member, "The welcome table opens at nine.")).toBeVisible();
+    await expectChatLayout(member, "top");
     await expect(member.getByText("New messages", { exact: true })).toHaveCount(0);
     await openChat(page);
 

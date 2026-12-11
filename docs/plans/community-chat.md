@@ -36,15 +36,17 @@ PR, and CI.
 ### Member experience and permissions
 
 - Add **Chat** to community navigation. Keep **Community Chat** first and
-  **Announcements** in a fixed second position within Chat. Any active member
+  **Announcements** second in a feed list to the left of the conversation on
+  desktop and above it on mobile. Any active member
   can read both feeds and post in Community Chat. Only a current community
   owner can post or reply in Announcements. Owners can remove messages from
   either shared feed and cannot edit another member's text.
 - Show the community and posting display name near the composer. Use a labeled,
   multiline plain-text input with a 2,000-character limit and visible Send button.
   Enforce the same limit on the server. Preserve keyboard access
-  to message actions without requiring gestures. Keep the composer and controls
-  stable while sending, loading older history, or reconnecting. Show sending,
+  to message actions without requiring gestures. Give the timeline its own
+  scroll area and keep the composer in view when the viewport has room. Keep
+  controls stable while sending, loading older history, or reconnecting. Show sending,
   sent, and failed states. Preserve a failed send for retry and keep any later
   draft when an earlier send resolves. Drafts survive in-app feed switches in
   memory, keyed by membership and feed. Clear them on community switch or sign-out.

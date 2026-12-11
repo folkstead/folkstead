@@ -557,50 +557,52 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   const canPost = feed === "community" || community.membership.role === "owner";
   const title = feed === "community" ? "Community Chat" : "Announcements";
   return <section className="chat-page" data-change-cursor={cursor}>
-    <Intro title="Chat">Keep up with {community.name}.</Intro>
-    <nav className="chat-feeds" aria-label="Chat feeds">
-      <a href={feedUrl(community.slug, "community")} onClick={clientLink(navigate)} aria-current={feed === "community" ? "page" : undefined}>Community Chat</a>
-      <a href={feedUrl(community.slug, "announcements")} onClick={clientLink(navigate)} aria-current={feed === "announcements" ? "page" : undefined}>Announcements</a>
-    </nav>
-    <div className="chat-panel panel">
-      <header className="chat-heading"><h2>{title}</h2><p className="hint">{feed === "community" ? "A shared conversation for every member." : "Updates from community owners."}</p></header>
-      {contextMessageId && <aside className="chat-context" data-testid="chat-context"><p className="hint">Viewing a linked message in context.</p><a href={feedUrl(community.slug, feed)} onClick={clientLink(navigate)}>Return to chat</a></aside>}
-      <div className="chat-status" data-testid="chat-status" aria-live="polite">
-        {olderPending && <span>Loading earlier messages…</span>}
-        {outbound?.status === "sending" && <span>Sending “{outbound.body}”…</span>}
-        {catchupError && <><span className="error">{catchupError}</span> <Button variant="secondary" onClick={() => void catchUp()}>Retry catch-up</Button></>}
+    <Intro title="Chat" />
+    <div className="chat-workspace">
+      <nav className="chat-feeds" aria-label="Chat feeds">
+        <a href={feedUrl(community.slug, "community")} onClick={clientLink(navigate)} aria-current={feed === "community" ? "page" : undefined}>Community Chat</a>
+        <a href={feedUrl(community.slug, "announcements")} onClick={clientLink(navigate)} aria-current={feed === "announcements" ? "page" : undefined}>Announcements</a>
+      </nav>
+      <div className="chat-panel panel">
+        <header className="chat-heading"><h2>{title}</h2></header>
+        {contextMessageId && <aside className="chat-context" data-testid="chat-context"><p className="hint">Viewing a linked message in context.</p><a href={feedUrl(community.slug, feed)} onClick={clientLink(navigate)}>Return to chat</a></aside>}
+        <div className="chat-status" data-testid="chat-status" aria-live="polite">
+          {olderPending && <span>Loading earlier messages…</span>}
+          {outbound?.status === "sending" && <span>Sending “{outbound.body}”…</span>}
+          {catchupError && <><span className="error">{catchupError}</span> <Button variant="secondary" onClick={() => void catchUp()}>Retry catch-up</Button></>}
+        </div>
+        {hasOlder && <Button variant="secondary" disabled={olderPending} onClick={() => void loadOlder()}>Load earlier messages</Button>}
+        <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending} onScroll={() => {
+          const node = timeline.current;
+          if (node) {
+            const away = node.scrollHeight - node.scrollTop - node.clientHeight > 24;
+            awayRef.current = away;
+            setAwayFromBottom(away);
+          }
+        }}>
+          {messages.length ? messages.map((message) => <Fragment key={message.id}>
+            {!contextMessageId && message.sequence === unreadStart.current && <p className="chat-unread-divider">New messages</p>}
+            <ChatMessageRow message={message} community={community} feed={feed} canPost={canPost} navigate={navigate}
+              highlighted={message.id === contextMessageId} onReply={() => setReply(message)}
+              onChanged={(changed) => { captureAnchor(); setMessages((current) => {
+                const next = safeMerge(current, [changed]);
+                messagesRef.current = next;
+                return next;
+              }); }} />
+          </Fragment>)
+            : <div className="empty"><h3>No messages yet</h3><p className="hint">Start the conversation when you’re ready.</p></div>}
+          {outbound && <article className="chat-message chat-outbound" aria-busy={outbound.status === "sending"}>
+            <p className="author">{community.membership.displayName}</p><p className="reading-text">{outbound.body}</p>
+            {outbound.status === "failed" && <div className="row"><p className="error">Failed to send</p><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="secondary" onClick={() => setOutbound(undefined)}>Discard</Button></div>}
+          </article>}
+        </div>
+        {hasNewer && !contextMessageId && <Button className="chat-jump" data-testid="chat-jump" onClick={() => void loadNewer()}>Jump to new messages</Button>}
+        {canPost && !contextMessageId && <form className="chat-composer" onSubmit={(event) => void send(event)}>
+          {reply && <div className="chat-replying"><p className="hint">Replying to {reply.author?.displayName ?? "Former member"}: {reply.removed ? "Original message unavailable" : reply.body}</p><Button type="button" variant="secondary" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}
+          <Field as="textarea" label="Message" controlProps={{ name: "message", value: draft, onChange: (event) => setDraft(event.target.value), maxLength: 2_000, required: true }} />
+          <div className="row spread"><p className="hint">Posting as {community.membership.displayName} in {community.name}</p><Button type="submit" disabled={!draft.trim() || !!outbound}>Send</Button></div>
+        </form>}
       </div>
-      {hasOlder && <Button variant="secondary" disabled={olderPending} onClick={() => void loadOlder()}>Load earlier messages</Button>}
-      <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending} onScroll={() => {
-        const node = timeline.current;
-        if (node) {
-          const away = node.scrollHeight - node.scrollTop - node.clientHeight > 24;
-          awayRef.current = away;
-          setAwayFromBottom(away);
-        }
-      }}>
-        {messages.length ? messages.map((message) => <Fragment key={message.id}>
-          {!contextMessageId && message.sequence === unreadStart.current && <p className="chat-unread-divider">New messages</p>}
-          <ChatMessageRow message={message} community={community} feed={feed} canPost={canPost} navigate={navigate}
-            highlighted={message.id === contextMessageId} onReply={() => setReply(message)}
-            onChanged={(changed) => { captureAnchor(); setMessages((current) => {
-              const next = safeMerge(current, [changed]);
-              messagesRef.current = next;
-              return next;
-            }); }} />
-        </Fragment>)
-          : <div className="empty"><h3>No messages yet</h3><p className="hint">Start the conversation when you’re ready.</p></div>}
-        {outbound && <article className="chat-message chat-outbound" aria-busy={outbound.status === "sending"}>
-          <p className="author">{community.membership.displayName}</p><p className="reading-text">{outbound.body}</p>
-          {outbound.status === "failed" && <div className="row"><p className="error">Failed to send</p><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="secondary" onClick={() => setOutbound(undefined)}>Discard</Button></div>}
-        </article>}
-      </div>
-      {hasNewer && !contextMessageId && <Button className="chat-jump" data-testid="chat-jump" onClick={() => void loadNewer()}>Jump to new messages</Button>}
-      {canPost && !contextMessageId && <form className="chat-composer" onSubmit={(event) => void send(event)}>
-        {reply && <div className="chat-replying"><p className="hint">Replying to {reply.author?.displayName ?? "Former member"}: {reply.removed ? "Original message unavailable" : reply.body}</p><Button type="button" variant="secondary" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}
-        <Field as="textarea" label="Message" controlProps={{ name: "message", value: draft, onChange: (event) => setDraft(event.target.value), maxLength: 2_000, required: true }} />
-        <div className="row spread"><p className="hint">Posting as {community.membership.displayName} in {community.name}</p><Button type="submit" disabled={!draft.trim() || !!outbound}>Send</Button></div>
-      </form>}
     </div>
   </section>;
 }
