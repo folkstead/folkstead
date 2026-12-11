@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "47d7d52f-8c03-474a-8606-f7b81e7a35cf",
+  "id": "cd7d7ae3-6348-4476-9edd-c9147ddb6900",
   "prevId": "b866df8e-ebff-4c33-bcd5-183482b1fbb6",
   "tables": {
     "account": {
@@ -361,6 +361,21 @@
           "autoincrement": false,
           "default": 0
         },
+        "pinned_at": {
+          "name": "pinned_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pin_revision": {
+          "name": "pin_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
         "body": {
           "name": "body",
           "type": "text",
@@ -423,6 +438,16 @@
             "community_id",
             "feed",
             "quote_message_id"
+          ],
+          "isUnique": false
+        },
+        "chat_message_pins": {
+          "name": "chat_message_pins",
+          "columns": [
+            "community_id",
+            "feed",
+            "pinned_at",
+            "id"
           ],
           "isUnique": false
         },
@@ -1987,14 +2012,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "sharing": {
-          "name": "sharing",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'member-chooses'"
-        },
         "position": {
           "name": "position",
           "type": "integer",
@@ -2137,6 +2154,13 @@
           "name": "community_id",
           "type": "text",
           "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "integer",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
