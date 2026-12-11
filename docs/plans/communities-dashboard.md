@@ -1,6 +1,6 @@
 # Communities Dashboard
 
-Status: Slice 1 merged in PR #24. Slice 2 merged in PR #27. Slice 3 implemented, pending review.
+Status: Slice 1 merged in PR #24. Slice 2 merged in PR #27. Slice 3 merged in PR #31.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [First community journey](first-community-journey.md) ·
