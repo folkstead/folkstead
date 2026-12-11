@@ -81,7 +81,7 @@ export const invitation = sqliteTable("invitation", {
   acceptedAt: integer("accepted_at", { mode: "timestamp_ms" }),
   revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-  deliveryStatus: text("delivery_status", { enum: ["pending", "sent", "failed"] }).notNull().default("pending"),
+  deliveryStatus: text("delivery_status", { enum: ["pending", "sent", "failed", "not_requested"] }).notNull().default("pending"),
 }, (table) => [index("invitation_community_email").on(table.communityId, table.email)]);
 
 export const thread = sqliteTable("thread", {
