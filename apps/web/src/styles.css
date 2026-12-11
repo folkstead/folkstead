@@ -131,7 +131,7 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .form-stack .check { display: flex; gap: 10px; align-items: start; }
 .check input { width: 18px; height: 18px; margin-top: 3px; flex: none; accent-color: var(--primary); }
 .empty { text-align: center; padding: 30px 16px; background: var(--card); border-radius: var(--radius); }
-.account-nav { gap: 10px; justify-content: flex-end; }
+.account-nav { gap: 10px; }
 .account-nav > a { min-height: 44px; display: inline-flex; align-items: center; }
 .community-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
 .community-nav a { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; padding-inline: 2px; border-bottom: 2px solid transparent; }
@@ -354,7 +354,10 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
   html:has(.community-mobile-nav) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .shell:has(.community-mobile-nav) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .community-nav { display: none; }
-  .display-mode { position: relative; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted-foreground); }
+  /* Keep the compact control on the brand row so the account links wrap as one row below it. */
+  .topbar-actions { display: contents; }
+  .account-nav { flex-basis: 100%; justify-content: flex-end; }
+  .display-mode { margin-inline-start: auto; position: relative; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted-foreground); }
   .display-mode:has(select:focus-visible) { outline: 3px solid var(--ring); outline-offset: 3px; }
   .display-mode select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
   .display-mode-icon { display: block; }

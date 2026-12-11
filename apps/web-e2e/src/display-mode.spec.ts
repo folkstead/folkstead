@@ -204,3 +204,23 @@ test("Display mode stays compact, operable, and focus-visible at phone width", a
   await control.selectOption({ label: "Dark" });
   await expect.poll(() => colorScheme(page)).toBe("dark");
 });
+
+test("the phone header keeps two rows with wide fonts", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUp(page, "display-mode-phone@example.test");
+  await expect(page.getByRole("heading", { name: "Your Communities", exact: true })).toBeVisible();
+  // Wide fallback fonts on some systems must not push the header onto a third row.
+  await page.addStyleTag({ content: "body { font-family: Verdana, 'DejaVu Sans', sans-serif; font-size: 105%; }" });
+  const header = page.getByRole("banner");
+  const top = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error("Expected a visible header item");
+    return Math.round(box.y);
+  };
+  const brandRow = await top(header.getByRole("link", { name: "folkstead", exact: true }));
+  expect(await top(page.locator(".display-mode"))).toBeLessThanOrEqual(brandRow + 8);
+  const account = header.getByRole("navigation", { name: "Account", exact: true });
+  const accountRow = await top(account.getByRole("link", { name: "Your Communities", exact: true }));
+  expect(accountRow).toBeGreaterThan(brandRow);
+  expect(await top(account.getByRole("button", { name: "Sign out", exact: true }))).toBe(accountRow);
+});

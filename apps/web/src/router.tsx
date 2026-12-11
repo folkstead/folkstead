@@ -51,15 +51,12 @@ function Shell() {
         <header className="topbar">
           <Link to="/" className="brand">folkstead</Link>
           <div className="topbar-actions">
+            <DisplayModeControl />
             {signedIn ? <nav className="account-nav row" aria-label="Account">
-              <DisplayModeControl />
               <Link to="/communities">Your Communities</Link>
               <DebugMenu />
               <SignOut />
-            </nav> : <>
-              <DisplayModeControl />
-              <DebugMenu />
-            </>}
+            </nav> : <DebugMenu />}
           </div>
         </header>
         <main><Outlet /></main>
