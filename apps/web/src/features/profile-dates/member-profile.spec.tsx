@@ -1,0 +1,179 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { Community } from "../../../../../libs/contracts/src/community";
+import { ProfileDateEditor } from "./profile-date-editor";
+import { SharedProfile } from "./shared-profile";
+
+const community: Community = {
+  id: "10000000-0000-4000-8000-000000000001", slug: "grove", name: "The Grove",
+  purpose: "A place to gather", guidelines: "Be kind", theme: "grove", hasLogo: false,
+  membership: { displayName: "Rae", role: "member" },
+};
+const membershipId = "10000000-0000-4000-8000-000000000002";
+const birthdayId = "10000000-0000-4000-8000-000000000003";
+const sectionId = "10000000-0000-4000-8000-000000000004";
+const subsectionId = "10000000-0000-4000-8000-000000000005";
+const birthday = { id: birthdayId, name: "Birthday", format: "month-day" as const, value: "01-01" };
+const birthdayField = { ...birthday, helpText: "", shared: true, version: 1 };
+const groupedLayout = {
+  fieldIds: [],
+  sections: [{ id: sectionId, name: "Celebrations", fieldIds: [],
+    subsections: [{ id: subsectionId, name: "Personal dates", fieldIds: [birthdayId] }] }],
+};
+const selfProfile = {
+  enabled: true, revision: 1, membershipId, displayName: "Rae", fields: [birthdayField],
+  layout: groupedLayout, inactiveEntries: [],
+};
+
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+function button(label: string) {
+  const control = [...container.querySelectorAll("button")].find((element) => element.textContent === label);
+  if (!control) throw new Error("Missing button " + label);
+  return control;
+}
+
+function select(label: string) {
+  const control = [...container.querySelectorAll("select")].find((element) => element.labels?.[0]?.textContent === label);
+  if (!control) throw new Error("Missing select " + label);
+  return control;
+}
+
+function choose(control: HTMLSelectElement, value: string) {
+  act(() => {
+    control.value = value;
+    control.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+function click(label: string) {
+  return act(() => {
+    button(label).click();
+    return Promise.resolve();
+  });
+}
+
+it("keeps a leap-day draft after a conflict and asks for fresh sharing consent before saving it", async () => {
+  const newVersion = { ...selfProfile, revision: 2, fields: [{ ...birthdayField, value: "01-02", version: 2 }] };
+  const requests: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((_path, init) => {
+    if (init?.method === "PUT") {
+      requests.push(JSON.parse(typeof init.body === "string" ? init.body : "{}"));
+      if (requests.length === 1) return Promise.resolve(Response.json({ code: "PROFILE_DATE_ENTRY_STALE" }, { status: 409 }));
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
+    return Promise.resolve(Response.json(requests.length === 1 ? newVersion : {
+      ...newVersion, fields: [{ ...birthdayField, value: "02-29", version: 3, shared: false }],
+    }));
+  }));
+  act(() => root.render(<ProfileDateEditor community={community} initial={selfProfile} />));
+  expect(container.querySelector("h2")?.textContent).toBe("Celebrations");
+  expect(container.querySelector("h3")?.textContent).toBe("Personal dates");
+  const sharing = container.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  expect(sharing?.checked).toBe(true);
+  choose(select("Birthday month"), "02");
+  choose(select("Birthday day"), "29");
+  expect(sharing?.checked).toBe(false);
+  act(() => sharing?.click());
+  expect(sharing?.checked).toBe(true);
+
+  await click("Save Birthday");
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/refresh/i);
+  expect(button("Save Birthday").disabled).toBe(true);
+  expect(select("Birthday day").value).toBe("29");
+
+  await click("Refresh");
+  expect(button("Save Birthday").disabled).toBe(true);
+  expect(container.textContent).toContain("January 2");
+  act(() => button("Use latest version with my draft").click());
+  expect(select("Birthday month").value).toBe("02");
+  expect(select("Birthday day").value).toBe("29");
+  expect(sharing?.checked).toBe(false);
+
+  await click("Save Birthday");
+  expect(requests).toEqual([
+    { expectedRevision: 1, expectedVersion: 1, value: "02-29", shared: true },
+    { expectedRevision: 2, expectedVersion: 2, value: "02-29", shared: false },
+  ]);
+});
+
+it("deletes a member's saved date with the feature disabled and refreshes the list", async () => {
+  const inactive = { ...selfProfile, enabled: false, fields: [], layout: { fieldIds: [], sections: [] },
+    inactiveEntries: [{ ...birthday, helpText: "", version: 2 }] };
+  const remove = vi.fn<typeof fetch>((_path, init) => Promise.resolve(init?.method === "DELETE"
+    ? new Response(null, { status: 204 })
+    : Response.json({ ...inactive, inactiveEntries: [] })));
+  vi.stubGlobal("fetch", remove);
+  act(() => root.render(<ProfileDateEditor community={community} initial={inactive} />));
+
+  expect(container.textContent).toContain("Manage saved dates");
+  expect(container.textContent).toContain("January 1");
+  await click("Delete Birthday");
+
+  expect(remove).toHaveBeenCalledWith("/api/communities/" + community.id + "/profile-dates/me/" + birthdayId, {
+    method: "DELETE", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expectedRevision: 1, expectedVersion: 2 }),
+  });
+  expect(container.textContent).not.toContain("January 1");
+});
+
+it("keeps the saved date read-only until a failed post-save refresh is retried", async () => {
+  let readCount = 0;
+  const fetcher = vi.fn<typeof fetch>((_path, init) => {
+    if (init?.method === "PUT") return Promise.resolve(new Response(null, { status: 204 }));
+    readCount += 1;
+    return Promise.resolve(readCount === 1 ? new Response(null, { status: 500 }) : Response.json({
+      ...selfProfile, fields: [{ ...birthdayField, value: "01-02", version: 2, shared: false }],
+    }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  act(() => root.render(<ProfileDateEditor community={community} initial={selfProfile} />));
+  choose(select("Birthday day"), "02");
+
+  await click("Save Birthday");
+  expect(button("Save Birthday").disabled).toBe(true);
+  expect(select("Birthday day").value).toBe("02");
+  expect(select("Birthday month").disabled).toBe(true);
+  expect(select("Birthday day").disabled).toBe(true);
+  expect(button("Refresh").disabled).toBe(false);
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/saved/i);
+
+  await click("Refresh");
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(select("Birthday month").disabled).toBe(false);
+  expect(select("Birthday day").disabled).toBe(false);
+  expect(select("Birthday day").value).toBe("02");
+  expect(button("Save Birthday").disabled).toBe(true);
+  expect(fetcher.mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["PUT", "GET", "GET"]);
+});
+
+it("shows a shared leap day inside its headings and keeps a name-only profile available", () => {
+  act(() => root.render(<SharedProfile profile={{
+    displayName: "Rae", fields: [{ ...birthday, value: "02-29" }], layout: groupedLayout,
+  }} />));
+  expect(container.querySelector("h1")?.textContent).toBe("Rae");
+  expect(container.querySelector("h2")?.textContent).toBe("Celebrations");
+  expect(container.querySelector("h3")?.textContent).toBe("Personal dates");
+  expect(container.querySelector("dd")?.textContent).toBe("February 29");
+
+  act(() => root.render(<SharedProfile profile={{
+    displayName: "Rae", fields: [], layout: { fieldIds: [], sections: [] },
+  }} />));
+  expect(container.querySelector("h1")?.textContent).toBe("Rae");
+  expect(container.querySelector("h2, h3, dd")).toBeNull();
+});

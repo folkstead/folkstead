@@ -1,0 +1,474 @@
+import { Fragment, useContext, useId, useLayoutEffect, useState } from "react";
+import type { FormEvent } from "react";
+import type { Community } from "../../../../../libs/contracts/src/community";
+import { profileDateFormatSchema, profileDateSettingsSchema, updateProfileDateSettingsSchema } from "../../../../../libs/contracts/src/profile-dates";
+import type { ProfileDateSettings } from "../../../../../libs/contracts/src/profile-dates";
+import { Button, Field } from "../../../../../libs/ui/src/controls";
+import { ApiError, api, communityPath, jsonPost } from "../../api";
+import { Intro } from "../../routes/communities";
+import { NoticeContext, useAction } from "../../state";
+import { mainList, moveBy, removeSection, removeSubsection, updateFieldOrder, updateSection, updateSubsection } from "./profile-date-layout";
+import type { DateField, DateLayout, DateSection, DateSubsection } from "./profile-date-layout";
+import { DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, dateTemplate, useDateCanvasMotion } from "./profile-date-drag";
+import type { DatePlacement } from "./profile-date-drag";
+import { dateFormatLabels, MoveControls, MoveFieldTo, SettingsPreview } from "./profile-date-settings-controls";
+
+const emptyField: Omit<DateField, "id" | "archived"> = { name: "", helpText: "", format: "month-day" };
+type Selection = { kind: "field" | "group"; id: string };
+type PendingField = { field: typeof emptyField; placement: DatePlacement; launcher: string };
+
+function insertBefore(ids: string[], id: string, before: string | null) {
+  const index = before === null ? -1 : ids.indexOf(before);
+  return index < 0 ? [...ids, id] : [...ids.slice(0, index), id, ...ids.slice(index)];
+}
+
+function settingsAccessDenied(error: unknown) {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404);
+}
+
+export function ProfileDateSettingsPage(props: { community: Community; initial: ProfileDateSettings }) {
+  return <SettingsForm key={props.community.id} {...props} />;
+}
+
+function SettingsForm({ community, initial }: { community: Community; initial: ProfileDateSettings }) {
+  const [draft, setDraft] = useState(initial);
+  const [selection, setSelection] = useState<Selection>();
+  const [newField, setNewField] = useState<PendingField>();
+  const [invalidName, setInvalidName] = useState(false);
+  const [validateNames, setValidateNames] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const [announcement, announce] = useState("");
+  const [focusTarget, setFocusTarget] = useState<{ id: string }>();
+  const prefix = useId();
+  const action = useAction();
+  const motion = useDateCanvasMotion();
+  const notice = useContext(NoticeContext);
+  const path = communityPath(community.id) + "/profile-dates/settings";
+  const { layout } = draft;
+  const definitions = new Map(draft.fields.map((field) => [field.id, field]));
+  const archivedFields = draft.fields.filter(({ archived }) => archived);
+  const groups = layout.sections.flatMap((section) => [
+    { group: section, parent: undefined },
+    ...section.subsections.map((subsection) => ({ group: subsection, parent: section })),
+  ]);
+  const destinations = [
+    { id: mainList, name: "Main list", fieldIds: layout.fieldIds },
+    ...layout.sections.flatMap((section) => [
+      { id: section.id, name: section.name.trim() || "Untitled section", fieldIds: section.fieldIds },
+      ...section.subsections.map((subsection) => ({
+        id: subsection.id,
+        name: `${section.name.trim() || "Untitled section"} / ${subsection.name.trim() || "Untitled subsection"}`,
+        fieldIds: subsection.fieldIds,
+      })),
+    ]),
+  ];
+  const selectedField = selection?.kind === "field" ? definitions.get(selection.id) : undefined;
+  const selectedGroup = selection?.kind === "group" ? groups.find(({ group }) => group.id === selection.id) : undefined;
+  const fieldContainer = selectedField && destinations.find(({ fieldIds }) => fieldIds.includes(selectedField.id));
+  const creationContainer = newField && destinations.find(({ id }) => id === newField.placement.container);
+  const dragDisabled = !!newField || action.pending;
+
+  useLayoutEffect(() => {
+    if (!focusTarget) return;
+    const target = document.getElementById(prefix + focusTarget.id);
+    const disclosure = target?.closest("details");
+    if (disclosure) disclosure.open = true;
+    target?.focus();
+  }, [focusTarget, prefix]);
+
+  function focus(id: string) {
+    setFocusTarget({ id });
+  }
+
+  function inspect(kind: Selection["kind"], id: string) {
+    if (newField) return;
+    setSelection({ kind, id });
+    focus("inspect-name");
+  }
+
+  function startAdd(placement: DatePlacement, launcher: string) {
+    if (dragDisabled) return;
+    motion.capture();
+    setNewField({ field: emptyField, placement, launcher });
+    setInvalidName(false);
+    announce(`Adding a date to ${destinations.find(({ id }) => id === placement.container)?.name}.`);
+    focus("inspect-name");
+  }
+
+  function changeLayout(update: (current: DateLayout) => DateLayout, droppedId?: string) {
+    motion.capture(droppedId);
+    setDraft((current) => ({ ...current, layout: update(current.layout) }));
+  }
+
+  function changeField(id: string, update: Partial<Pick<DateField, "name" | "helpText">>) {
+    setDraft((current) => ({ ...current, fields: current.fields.map((field) => field.id === id ? { ...field, ...update } : field) }));
+  }
+
+  function addField() {
+    if (!newField || !newField.field.name.trim()) {
+      setInvalidName(true);
+      focus("inspect-name");
+      return;
+    }
+    const { container, before } = newField.placement;
+    const field = { ...newField.field, id: crypto.randomUUID(), archived: false };
+    motion.capture();
+    setDraft((current) => ({
+      ...current,
+      fields: [...current.fields, field],
+      layout: updateFieldOrder(current.layout, container, (ids) => insertBefore(ids, field.id, before)),
+    }));
+    setNewField(undefined);
+    setSelection({ kind: "field", id: field.id });
+    announce(`${field.name} added to ${creationContainer?.name}.`);
+    focus(field.id);
+  }
+
+  function moveField(field: DateField, source: string, { container, before }: DatePlacement, dropped = false) {
+    const destination = destinations.find(({ id }) => id === container);
+    if (!destination || before === field.id || (before !== null && !destination.fieldIds.includes(before))) return;
+    const order = insertBefore(destination.fieldIds.filter((id) => id !== field.id), field.id, before);
+    if (source === container && order.every((id, index) => id === destination.fieldIds[index])) {
+      announce("Drag ended. Layout unchanged.");
+      return;
+    }
+    changeLayout((current) => updateFieldOrder(
+      updateFieldOrder(current, source, (ids) => ids.filter((id) => id !== field.id)),
+      container, () => order,
+    ), dropped ? field.id : undefined);
+    announce(`${field.name} moved to ${destination.name}, position ${order.indexOf(field.id) + 1}.`);
+    focus(field.id);
+  }
+
+  function dropField(source: string, placement: DatePlacement) {
+    if (dragDisabled) return;
+    if (source === dateTemplate) {
+      startAdd(placement, `add:${placement.container}`);
+      return;
+    }
+    const field = definitions.get(source);
+    const origin = destinations.find(({ fieldIds }) => fieldIds.includes(source));
+    if (field && origin) moveField(field, origin.id, placement, true);
+  }
+
+  function changeArchiveStatus(field: DateField, container: string, archived: boolean) {
+    setDraft((current) => ({
+      ...current,
+      fields: current.fields.map((item) => item.id === field.id ? { ...item, archived } : item),
+      layout: updateFieldOrder(current.layout, container, (ids) => archived
+        ? ids.filter((id) => id !== field.id)
+        : [...ids, field.id]),
+    }));
+    if (archived) setSelection(undefined);
+    announce(`${field.name} ${archived ? "archived" : "restored to Main list"}.`);
+    focus(field.id);
+  }
+
+  function addGroup(parent?: DateSection) {
+    const group = { id: crypto.randomUUID(), name: parent ? "New subsection" : "New section", fieldIds: [] };
+    changeLayout((current) => parent
+      ? updateSection(current, parent.id, (section) => ({ ...section, subsections: [...section.subsections, group] }))
+      : { ...current, sections: [...current.sections, { ...group, subsections: [] }] });
+    inspect("group", group.id);
+  }
+
+  function resetSettings(settings: ProfileDateSettings) {
+    setDraft(settings);
+    setNewField(undefined);
+    setSelection(undefined);
+    setValidateNames(false);
+    setConflict(false);
+  }
+
+  function reload() {
+    void action.run(async (isCurrent) => {
+      try {
+        const latest = await api(path, profileDateSettingsSchema);
+        if (isCurrent()) {
+          resetSettings(latest);
+          announce("Latest Profile Dates settings loaded.");
+          focus("enabled");
+        }
+      } catch (error) {
+        if (isCurrent() && settingsAccessDenied(error)) setUnavailable(true);
+        else throw error;
+      }
+    });
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (action.pending || conflict || newField) return;
+    const { revision, ...settings } = draft;
+    const parsed = updateProfileDateSettingsSchema.safeParse({ ...settings, expectedRevision: revision });
+    if (!parsed.success) {
+      setValidateNames(true);
+      action.setStatus({ message: draft.enabled
+        ? "Enter a name for each date, section, and subsection."
+        : "Turn on Profile Dates to finish naming dates and sections before saving.", fields: {} });
+      const unnamed = draft.fields.find(({ name }) => !name.trim());
+      if (!draft.enabled) focus("enabled");
+      else if (unnamed) {
+        inspect("field", unnamed.id);
+      } else {
+        const unnamedGroup = layout.sections.flatMap((section) => [section, ...section.subsections])
+          .find(({ name }) => !name.trim());
+        if (unnamedGroup) inspect("group", unnamedGroup.id);
+      }
+      return;
+    }
+    void action.run(async (isCurrent) => {
+      try {
+        const saved = await api(path, profileDateSettingsSchema, { ...jsonPost(parsed.data), method: "PUT" });
+        if (!isCurrent()) return;
+        setDraft(saved);
+        setValidateNames(false);
+        notice("Profile Dates settings saved.");
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) {
+          if (isCurrent()) {
+            setConflict(true);
+            focus("conflict");
+          }
+        } else if (settingsAccessDenied(error)) {
+          if (isCurrent()) setUnavailable(true);
+        } else throw error;
+        return;
+      }
+      try {
+        const latest = await api(path, profileDateSettingsSchema);
+        if (isCurrent()) setDraft(latest);
+      } catch (error) {
+        if (!isCurrent()) return;
+        if (settingsAccessDenied(error)) setUnavailable(true);
+        else action.setStatus({ message: "Settings were saved. The latest settings couldn't be loaded.", fields: {} });
+      }
+    });
+  }
+
+  function fields(ids: string[], container: string) {
+    const pendingBefore = newField?.placement.container === container ? newField.placement.before : undefined;
+    const pendingWidget = <li className="date-pending-widget" aria-label="Pending date widget">New date <span>Pending</span></li>;
+    return <>
+      {(ids.length > 0 || pendingBefore !== undefined) && <ul className="date-list">{ids.map((id, index) => {
+        const field = definitions.get(id);
+        if (!field) return null;
+        const fieldName = field.name.trim() || "Untitled date";
+        const selected = selection?.kind === "field" && selection.id === id && !newField;
+        return <Fragment key={id}>
+          {pendingBefore === id && pendingWidget}
+          <DateWidget id={id} name={fieldName} container={container} disabled={dragDisabled} selected={selected}>
+            <button type="button" id={prefix + id} className="date-field-name" aria-pressed={selected}
+              aria-label={`Edit ${fieldName}`} aria-controls={prefix + "inspector"} aria-disabled={!!newField || undefined}
+              onClick={() => inspect("field", id)}>
+              <span>{fieldName}</span>
+              <span className="hint">{dateFormatLabels[field.format]}</span>
+            </button>
+            <MoveControls name={fieldName} index={index} count={ids.length} disabled={dragDisabled} onMove={(offset) => {
+              changeLayout((current) => updateFieldOrder(current, container, (order) => moveBy(order, index, offset)));
+              announce(`${fieldName} moved to position ${index + offset + 1}.`);
+              focus(id);
+            }} />
+          </DateWidget>
+        </Fragment>;
+      })}{pendingBefore === null && pendingWidget}</ul>}
+      <DateEndTarget container={container} disabled={dragDisabled} />
+    </>;
+  }
+
+  function groupName(group: DateSubsection, parent?: DateSection) {
+    return group.name.trim() || (parent ? "Untitled subsection" : "Untitled section");
+  }
+
+  function groupHeader(group: DateSubsection, index: number, count: number, onMove: (offset: -1 | 1) => void, parent?: DateSection) {
+    const name = groupName(group, parent);
+    const kind = parent ? "subsection" : "section";
+    const Heading = parent ? "h4" : "h3";
+    return <div className="date-group-header">
+      <Heading>
+        <button type="button" className="date-group-name" id={prefix + group.id} aria-controls={prefix + "inspector"}
+          aria-label={`Edit ${kind} ${name}`} aria-pressed={selection?.kind === "group" && selection.id === group.id && !newField}
+          aria-disabled={!!newField || undefined} onClick={() => inspect("group", group.id)}>
+          {name}
+        </button>
+      </Heading>
+      <MoveControls name={name} index={index} count={count} disabled={dragDisabled} onMove={(offset) => {
+        onMove(offset);
+        announce(`${name} moved to position ${index + offset + 1}.`);
+        focus(group.id);
+      }} />
+      <DateAddMenu name={name} id={prefix + "add:" + group.id} disabled={dragDisabled}
+        onAdd={() => startAdd({ container: group.id, before: null }, "add:" + group.id)} />
+    </div>;
+  }
+
+  function closeInspector() {
+    if (selection) focus(selection.id);
+    setSelection(undefined);
+  }
+
+  function fieldInspector() {
+    const field = newField?.field ?? selectedField;
+    if (!field) return null;
+    return <>
+      <div className="stack-tight">
+        <h3>{newField ? "Add date field" : "Date field"}</h3>
+        <p className="hint">{newField ? creationContainer?.name : fieldContainer?.name}</p>
+      </div>
+      <Field label="Field name" error={(newField ? invalidName : validateNames) && !field.name.trim() ? "Enter a field name." : undefined}
+        controlProps={{ id: prefix + "inspect-name", value: field.name, maxLength: 60, required: true,
+          onChange: (event) => {
+            const name = event.target.value;
+            if (newField) setNewField({ ...newField, field: { ...field, name } });
+            else if (selectedField) changeField(selectedField.id, { name });
+          } }} />
+      <Field as="textarea" label="Help text (optional)" controlProps={{ value: field.helpText, maxLength: 300,
+        onChange: (event) => {
+          const helpText = event.target.value;
+          if (newField) setNewField({ ...newField, field: { ...field, helpText } });
+          else if (selectedField) changeField(selectedField.id, { helpText });
+        } }} />
+      {newField ? <>
+        <Field as="select" label="Date format" hint="Format is fixed when you add the field." controlProps={{
+          value: field.format, onChange: (event) => {
+            const format = profileDateFormatSchema.safeParse(event.target.value);
+            if (format.success) setNewField({ ...newField, field: { ...field, format: format.data } });
+          },
+          children: profileDateFormatSchema.options.map((value) => <option value={value} key={value}>{dateFormatLabels[value]}</option>),
+        }} />
+        <div className="row">
+          <Button type="button" className="date-compact-button" onClick={addField}>Add field</Button>
+          <button type="button" className="date-text-button" onClick={() => {
+            motion.capture();
+            setNewField(undefined);
+            focus(newField.launcher);
+          }}>Cancel</button>
+        </div>
+      </> : selectedField && fieldContainer && <>
+        <p className="hint">{dateFormatLabels[field.format]} · Format fixed</p>
+        <MoveFieldTo key={selectedField.id} destinations={destinations.filter(({ id }) => id !== fieldContainer.id)}
+          onMove={(container) => moveField(selectedField, fieldContainer.id, { container, before: null })} />
+        <div className="row spread">
+          <button type="button" className="date-text-button date-remove" aria-label={`Archive ${field.name.trim()}`}
+            disabled={!field.name.trim()} onClick={() => changeArchiveStatus(selectedField, fieldContainer.id, true)}>Archive</button>
+          <button type="button" className="date-text-button" onClick={closeInspector}>Done</button>
+        </div>
+      </>}
+    </>;
+  }
+
+  function groupInspector(group: DateSubsection, parent?: DateSection) {
+    const kind = parent ? "subsection" : "section";
+    const name = groupName(group, parent);
+    const label = parent ? "Subsection name" : "Section name";
+    const section = parent ?? layout.sections.find(({ id }) => id === group.id);
+    if (!section) return null;
+    return <>
+      <h3>{parent ? "Subsection" : "Section"}</h3>
+      <Field label={label} error={validateNames && !group.name.trim() ? `Enter a ${kind} name.` : undefined}
+        controlProps={{ id: prefix + "inspect-name", value: group.name, maxLength: 60, required: true, onChange: (event) => {
+          const name = event.target.value;
+          changeLayout((current) => updateSection(current, section.id, (item) => parent
+            ? updateSubsection(item, group.id, (subsection) => ({ ...subsection, name }))
+            : { ...item, name }));
+        } }} />
+      {!parent && <div><Button type="button" variant="secondary" className="date-compact-button" onClick={() => addGroup(section)}>Add subsection</Button></div>}
+      <div className="row spread">
+        <button type="button" className="date-text-button date-remove" aria-label={`Remove ${kind} ${name}`} onClick={() => {
+          changeLayout((current) => parent
+            ? updateSection(current, parent.id, (item) => removeSubsection(item, group))
+            : removeSection(current, section));
+          setSelection(undefined);
+          announce(`${name} removed. Its dates moved to ${parent ? groupName(parent) : "Main list"}.`);
+          focus(parent?.id ?? mainList);
+        }}>Remove {kind}</button>
+        <button type="button" className="date-text-button" onClick={closeInspector}>Done</button>
+      </div>
+    </>;
+  }
+
+  if (unavailable) return <Intro title="This page is unavailable." />;
+  return <>
+    <Intro title="Profile fields">Choose the dates members of {community.name} can add to their profiles.</Intro>
+    <form className="stack" onSubmit={save} aria-busy={action.pending} noValidate>
+      <fieldset className="form-stack min-w-0" disabled={action.pending}>
+        <div className="panel stack-tight">
+          <label className="check" htmlFor={prefix + "enabled"}>
+            <input id={prefix + "enabled"} type="checkbox" checked={draft.enabled} disabled={!!newField} aria-describedby={prefix + "enabled-help"}
+              onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} /> Enable Profile Dates
+          </label>
+          <p id={prefix + "enabled-help"} className="hint">When turned off, fields and saved dates are kept, and members will need to share any dates again after re-enabling.</p>
+        </div>
+        {draft.enabled && <DateDragCanvas onDrop={dropField} onDragStart={motion.stop} announce={announce}>
+          <div className="layout date-settings-layout">
+            <section ref={motion.scope} className="panel date-structure" aria-labelledby={prefix + "structure"}>
+              <header className="row spread date-structure-header">
+                <h2 id={prefix + "structure"}>Date fields and sections</h2>
+                <button type="button" className="date-text-button" disabled={dragDisabled} onClick={() => addGroup()}>Add section</button>
+              </header>
+              <DateToolbox id={prefix + "add-date"} disabled={dragDisabled} onAdd={() => startAdd({
+                container: selectedGroup?.group.id ?? fieldContainer?.id ?? mainList, before: null,
+              }, "add-date")} />
+              <section className="date-group" aria-labelledby={prefix + mainList}>
+                <div className="date-group-header">
+                  <h3 id={prefix + mainList} tabIndex={-1} className="date-main-heading">Main list</h3>
+                  <DateAddMenu name="Main list" id={prefix + "add:" + mainList} disabled={dragDisabled}
+                    onAdd={() => startAdd({ container: mainList, before: null }, "add:" + mainList)} />
+                </div>
+                {fields(layout.fieldIds, mainList)}
+              </section>
+              {layout.sections.map((section, index) => <section className="date-group" aria-label={groupName(section)} key={section.id}>
+                {groupHeader(section, index, layout.sections.length, (offset) => {
+                  changeLayout((current) => ({ ...current, sections: moveBy(current.sections, index, offset) }));
+                })}
+                {fields(section.fieldIds, section.id)}
+                {section.subsections.map((subsection, subIndex) => <section className="date-subgroup"
+                  aria-label={groupName(subsection, section)} key={subsection.id}>
+                  {groupHeader(subsection, subIndex, section.subsections.length, (offset) => {
+                    changeLayout((current) => updateSection(current, section.id,
+                      (item) => ({ ...item, subsections: moveBy(item.subsections, subIndex, offset) })));
+                  }, section)}
+                  {fields(subsection.fieldIds, subsection.id)}
+                </section>)}
+              </section>)}
+              {archivedFields.length > 0 && <details className="date-archive">
+                <summary>{`Archived dates (${archivedFields.length})`}</summary>
+                <p className="hint">Restored dates return to the main list. Members can choose to share them again.</p>
+                <ul className="date-list">
+                  {archivedFields.map((field) => <li className="date-archived-row" key={field.id}>
+                    <span>{field.name}</span>
+                    <button type="button" className="date-text-button" id={prefix + field.id} aria-label={`Restore ${field.name}`} disabled={dragDisabled}
+                      onClick={() => changeArchiveStatus(field, mainList, false)}>Restore</button>
+                  </li>)}
+                </ul>
+              </details>}
+            </section>
+            <div className="date-sidebar">
+              <section className="panel date-inspector form-stack" id={prefix + "inspector"} aria-label="Property Inspector">
+                <h2>Property Inspector</h2>
+                {newField || (selectedField && fieldContainer) ? fieldInspector()
+                  : selectedGroup ? groupInspector(selectedGroup.group, selectedGroup.parent)
+                  : <p className="hint">Select a date, section, or subsection to edit its properties.</p>}
+              </section>
+              <SettingsPreview layout={layout} definitions={definitions} />
+            </div>
+          </div>
+        </DateDragCanvas>}
+      </fieldset>
+      <p className="sr-only" role="status">{announcement}</p>
+      {conflict && <div className="stack-tight">
+        <p className="error" role="alert" tabIndex={-1} id={prefix + "conflict"}>
+          Profile Dates settings changed since you opened them. Your draft is still here.
+        </p>
+        <div><Button type="button" variant="secondary" disabled={action.pending} onClick={reload}>Discard draft and reload</Button></div>
+      </div>}
+      {action.status.message && <p className="error" role="alert">
+        {action.status.fields.fields?.[0] ?? action.status.fields.layout?.[0] ?? action.status.message}
+      </p>}
+      <div className="row">
+        <Button type="submit" disabled={action.pending || conflict || !!newField} aria-busy={action.pending}>Save changes</Button>
+      </div>
+    </form>
+  </>;
+}
