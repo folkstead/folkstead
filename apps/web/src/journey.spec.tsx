@@ -265,6 +265,7 @@ it("opens the account menu with the email and platform links, and closes it with
   expect(Array.from(menu.querySelectorAll("a")).map((link) => link.textContent)).toEqual(["Your Communities", "Communities Dashboard"]);
   expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe("Your Communities");
   expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Sign out"]);
+  expect(menu.querySelector(".account-version")?.textContent).toMatch(/^Folkstead v\d+\.\d+\.\d+/);
   const dashboard = element('#account-menu a[href="/communities/dashboard"]', HTMLAnchorElement);
   dashboard.focus();
   await interact(() => {

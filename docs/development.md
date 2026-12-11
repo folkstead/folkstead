@@ -66,6 +66,16 @@ Persistent demo data survives restarts. Entering a different persona reloads the
 browser to clear the previous persona's client state. A reset invalidates every
 old demo session; enter again from `/dev/demo` afterward.
 
+## App version
+
+The version starts at `1.0.0` on master commit `e1677952b14a7dcb7eda8843f60e1f02042558a9`. Each first-parent commit after it (a merge or squash commit) bumps the version once, using the strongest change among the non-merge commits it introduces. An exclamation mark before the subject colon, or a `BREAKING CHANGE` or `BREAKING-CHANGE` footer, bumps the major version. A `feat` subject bumps the minor version. Anything else bumps the patch version. Merge commit subjects are ignored.
+
+Master uses squash merges through the merge queue, so each landing commit counts once. Its subject (the PR title for a multi-commit PR, or the single commit's subject) and any `BREAKING CHANGE` footer decide the bump. Bullet lines in the squash body do not count.
+
+PR builds compute the version from GitHub's test merge and append `-pr.<number>`. CI passes it to the web build as `FOLKSTEAD_APP_VERSION`. Local builds show `1.0.0-dev`, from the root package version. The account menu shows the version at the bottom. Run `node tools/app-version.ts` to print the version for your checkout.
+
+CI rejects commit subjects and PR titles that are not Conventional Commits. In the merge queue it also checks the subject of each commit that will land on master.
+
 ## Checks
 
 ```sh
