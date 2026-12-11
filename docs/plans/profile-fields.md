@@ -4,7 +4,7 @@
 > implementation worker owns each test and implementation cycle. The coordinator
 > owns integration, Git, the pull request, and CI.
 
-**Status:** First slice implemented. Hands-on testing and merge approval pending.
+**Status:** First slice merged in PR #7. Per-field sharing followed in PR #26.
 
 **Goal:** A community owner can offer and arrange several Profile Dates, and
 members can record and share each date independently within that community.

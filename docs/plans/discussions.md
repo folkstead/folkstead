@@ -1,6 +1,6 @@
 # Discussions
 
-Status — Product direction agreed. Slice 1 implemented, pending review.
+Status — Product direction agreed. Slice 1 merged in PR #32.
 Slices 2–4 are proposed.
 
 [Planning index](../plans.md) · [Community Chat](community-chat.md) ·

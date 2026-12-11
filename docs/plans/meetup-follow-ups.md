@@ -1,7 +1,7 @@
 # Meetup Follow-ups Implementation Plan
 
 Status: Upcoming Meetup priorities and calendar download merged in PRs #15 and
-#19. Meetup change notices are implemented, pending review. Later slices remain
+#19. Meetup change notices merged in PR #23. Later slices remain
 proposed. The user selected the time ballot for the roadmap.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
@@ -76,7 +76,7 @@ and members need to update or remove it if the plan changes.
 
 ## 3. Meetup change notices
 
-Status: Implemented, pending review.
+Status: Merged in PR #23.
 
 Show members who answered Yes or Maybe before a material update what changed
 and whether a fresh reply is needed. Show cancellation even when the Meetup no
