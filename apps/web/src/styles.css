@@ -106,7 +106,7 @@ a { color: var(--primary); text-decoration: underline; text-underline-offset: .1
 .invitation-status { text-transform: capitalize; }
 .avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--secondary); color: var(--primary); }
 .post { display: grid; gap: 10px; overflow-wrap: anywhere; }
-.post h2 { margin: 6px 0 0; }
+.post h2, .meetup-card h3 { margin: 6px 0 0; }
 .author { font-weight: 600; }
 .meta { font-size: .75rem; }
 .reply { border-left: 2px solid var(--border); padding-left: 14px; }

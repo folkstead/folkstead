@@ -1,22 +1,23 @@
 import { Link } from "@tanstack/react-router";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { meetupPageSchema } from "../../../../../libs/contracts/src/meetup";
-import type { MeetupSummary } from "../../../../../libs/contracts/src/meetup";
+import type { MeetupListSummary } from "../../../../../libs/contracts/src/meetup";
 import { Button } from "../../../../../libs/ui/src/controls";
 import { api } from "../../api";
 import { Intro } from "../../routes/communities";
 import { useAction, useOlderPages } from "../../state";
-import { MeetupStatus, MeetupTime } from "./meetup-time";
+import { answerLabels, MeetupStatus, MeetupTime } from "./meetup-time";
 import { meetupAccessDenied, meetupListPath, useMeetupResource } from "./resource";
 import type { MeetupPage, MeetupView } from "./resource";
 
-function MeetupCard({ meetup, slug }: { meetup: MeetupSummary; slug: string }) {
+function MeetupCard({ meetup, slug }: { meetup: MeetupListSummary; slug: string }) {
   return (
     <article className="panel post meetup-card">
       <MeetupStatus meetup={meetup} />
-      <h2><Link to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: meetup.id }}>{meetup.title}</Link></h2>
+      <h3><Link to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: meetup.id }}>{meetup.title}</Link></h3>
       <MeetupTime meetup={meetup} />
       <p className="hint">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
+      {meetup.ownAnswer && <p className="hint">Your reply: {answerLabels[meetup.ownAnswer]}</p>}
     </article>
   );
 }
@@ -26,6 +27,10 @@ export function MeetupList({ community, initial, view }: { community: Community;
   const page = useOlderPages(resource.data);
   const more = useAction();
   const params = { slug: community.slug };
+  const nextConfirmed = view === "upcoming" ? resource.data.nextConfirmed : null;
+  const needsReply = view === "upcoming" ? resource.data.needsReply : [];
+  const priorityIds = new Set([...(nextConfirmed ? [nextConfirmed.id] : []), ...needsReply.map(({ id }) => id)]);
+  const chronological = page.items.filter(({ id }) => !priorityIds.has(id));
   if (resource.unavailable) return <Intro title="This page is unavailable." />;
   return (
     <>
@@ -43,11 +48,20 @@ export function MeetupList({ community, initial, view }: { community: Community;
         </div>
         {resource.refreshError && <p className="error" role="alert">{resource.refreshError}</p>}
         {page.reset && <p className="hint" role="status">Showing the latest meetups.</p>}
-        {page.items.length
-          ? page.items.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)
-          : <section className="empty"><h2>{view === "upcoming" ? "No upcoming meetups" : "No past meetups"}</h2>
+        {nextConfirmed && <section className="stack" aria-labelledby="next-confirmed-heading">
+          <h2 id="next-confirmed-heading">Next Confirmed Meetup</h2>
+          <MeetupCard meetup={nextConfirmed} slug={community.slug} />
+        </section>}
+        {needsReply.length > 0 && <section className="stack" aria-labelledby="needs-reply-heading">
+          <h2 id="needs-reply-heading">Needs Your Reply</h2>
+          {needsReply.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}
+        </section>}
+        {chronological.length > 0 && <h2>{view === "upcoming" ? "Upcoming Meetups" : "Past Meetups"}</h2>}
+        {chronological.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}
+        {!page.items.length && !priorityIds.size
+          ? <section className="empty"><h2>{view === "upcoming" ? "No upcoming meetups" : "No past meetups"}</h2>
             {view === "upcoming" && <p className="hint">Propose a time to get together with your community.</p>}
-          </section>}
+          </section> : null}
         {page.nextCursor && <div>
           <Button variant="secondary" disabled={more.pending || resource.refreshing} aria-busy={more.pending} onClick={() => {
             const cursor = page.nextCursor;
