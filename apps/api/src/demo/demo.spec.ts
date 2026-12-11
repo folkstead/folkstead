@@ -44,7 +44,7 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   const second = rows.find((row) => row.membership.role === "member");
   if (!first || !second) throw new Error("Expected both communities");
   const tableDates = await dateSettings(app, first.id, alex);
-  expect(tableDates.mode).toBe("member-controlled");
+  expect(tableDates.enabled).toBe(true);
   expect(tableDates.fields.map(({ name, format }) => ({ name, format }))).toEqual([
     { name: "Birthday", format: "month-day" }, { name: "Joined the Table", format: "full-date" },
   ]);
@@ -52,7 +52,7 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   const birthday = tableDates.fields.find(({ name }) => name === "Birthday");
   if (!birthday) throw new Error("Expected Birthday field");
   const editedDates = await app.request(`/api/communities/${first.id}/profile-dates/settings`, { method: "PUT", cookie: alex, json: {
-    mode: "off", expectedRevision: tableDates.revision,
+    enabled: false, expectedRevision: tableDates.revision,
     fields: tableDates.fields.map((field) => field.id === birthday.id ? { ...field, archived: true } : field),
     layout: { fieldIds: tableDates.layout.fieldIds.filter((id) => id !== birthday.id), sections: [] },
   } });
@@ -65,7 +65,7 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   expect((await app.request("/api/communities/" + second.slug, { cookie: casey })).status).toBe(404);
   const blair = await enter("blair");
   const trailDates = await dateSettings(app, second.id, blair);
-  expect(trailDates.mode).toBe("member-controlled");
+  expect(trailDates.enabled).toBe(true);
   const firstHike = trailDates.fields.find(({ name, format }) => name === "First Hike" && format === "full-date");
   const trailAnniversary = trailDates.fields.find(({ name, format }) => name === "Trail Anniversary" && format === "month-day");
   if (!firstHike || !trailAnniversary) throw new Error("Expected both trail dates");
@@ -160,7 +160,7 @@ it("resets created domain data, removes old logos, and rejects old invitation to
     .find((row) => row.membership.role === "owner");
   if (!fresh) throw new Error("Expected fresh owner community");
   const freshDates = await dateSettings(app, fresh.id, next);
-  expect(freshDates.mode).toBe("member-controlled");
+  expect(freshDates.enabled).toBe(true);
   expect(freshDates.fields.map(({ name }) => name)).toEqual(["Birthday", "Joined the Table"]);
   expect(freshDates.fields.some(({ id }) => id === birthday.id)).toBe(false);
   expect((await app.request("/api/invitations/" + token, { cookie: next })).status).toBe(404);
@@ -216,7 +216,7 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
       .toEqual(["Birthday", "Joined the Table"]);
     const unrelated = existing.db.select().from(community).where(eq(community.slug, "the-sunday-table")).get();
     if (!unrelated) throw new Error("Expected user's original community");
-    expect(await dateSettings(existing, unrelated.id, cookie)).toEqual({ mode: "off", revision: 0, fields: [], layout: { fieldIds: [], sections: [] } });
+    expect(await dateSettings(existing, unrelated.id, cookie)).toEqual({ enabled: false, revision: 0, fields: [], layout: { fieldIds: [], sections: [] } });
     expect(await dateSettings(existing, lookalike.id, demoCookie)).toEqual(await dateSettings(existing, unrelated.id, cookie));
   } finally { await existing.close(); }
 });

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { profileDateSettingsSchema, selfProfileDatesSchema } from "../../../../libs/contracts/src/profile-dates.js";
 import { openDatabase } from "../db/database.js";
-import { community, membership, profileDateEntry, profileDateField, profileDateSection, profileDateSettings, user } from "../db/schema.js";
+import { community, membership, profileDateEntry, profileDateSettings, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
 
@@ -76,14 +76,14 @@ async function memberDates(name: string) {
   const privateGroup = { id: randomUUID(), name: "Private heading", fieldIds: [milestone.id], subsections: [] };
   const layout = { fieldIds: [], sections: [visibleGroup, privateGroup] };
   const fields = [birthday, milestone];
-  async function settings(expectedRevision: number, mode = "member-controlled", archiveBirthday = false) {
+  async function settings(expectedRevision: number, enabled = true, archiveBirthday = false) {
     const response = await put({
-      expectedRevision, mode,
+      expectedRevision, enabled,
       fields: archiveBirthday ? [{ ...birthday, archived: true }, milestone] : fields,
       layout: archiveBirthday ? { fieldIds: [], sections: [privateGroup] } : layout,
     }, id);
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ revision: expectedRevision + 1, mode });
+    expect(await response.json()).toMatchObject({ revision: expectedRevision + 1, enabled });
   }
   return { id, membershipId, birthday, milestone, layout, visibleGroup, settings };
 }
@@ -97,7 +97,7 @@ it("member entries validate calendar dates and expose only explicitly shared dat
   const initial = await memberProfile(id);
   expect(initial.status).toBe(200);
   expect(await initial.json()).toEqual({
-    membershipId, displayName: "Community member", mode: "off", revision: 0, fields: [], layout: emptyLayout, inactiveEntries: [],
+    membershipId, displayName: "Community member", enabled: false, revision: 0, fields: [], layout: emptyLayout, inactiveEntries: [],
   });
   const emptyShared = { displayName: "Community member", fields: [], layout: emptyLayout };
   const initialShared = await sharedProfile(id, membershipId);
@@ -139,7 +139,7 @@ it("member entries stay private after restoration and reject stale edits and cle
   const original = { expectedRevision: 1, expectedVersion: 0, value: "03-01", shared: true };
   const competing = await Promise.all([mutateEntry(id, birthday.id, original), mutateEntry(id, birthday.id, original)]);
   expect(competing.map(({ status }) => status).sort()).toEqual([204, 409]);
-  await settings(1, "off");
+  await settings(1, false);
   expect(await (await sharedProfile(id, membershipId)).json()).toMatchObject({ fields: [], layout: emptyLayout });
   expect(await (await memberProfile(id)).json()).toMatchObject({
     fields: [], layout: emptyLayout, inactiveEntries: [{ id: birthday.id, value: "03-01", version: 2 }],
@@ -149,13 +149,13 @@ it("member entries stay private after restoration and reject stale edits and cle
   expect((await mutateEntry(id, birthday.id, { ...fresh, expectedRevision: 1 })).status).toBe(409);
   expect(await ownEntry(id, birthday.id)).toMatchObject({ value: "03-01", shared: false, version: 2 });
   expect((await mutateEntry(id, birthday.id, fresh)).status).toBe(204);
-  await settings(3, "member-controlled", true);
+  await settings(3, true, true);
   expect((await mutateEntry(id, birthday.id, { ...fresh, expectedRevision: 4, expectedVersion: 4 })).status).toBe(409);
   expect(await (await sharedProfile(id, membershipId)).json()).toMatchObject({ fields: [], layout: emptyLayout });
   await settings(4);
   expect((await mutateEntry(id, birthday.id, { ...fresh, expectedRevision: 3, expectedVersion: 4 })).status).toBe(409);
   expect(await (await sharedProfile(id, membershipId)).json()).toMatchObject({ fields: [], layout: emptyLayout });
-  await settings(5, "member-controlled", true);
+  await settings(5, true, true);
   const clear = { expectedRevision: 6, expectedVersion: 4 };
   expect((await mutateEntry(id, birthday.id, { ...clear, expectedRevision: 5 }, "DELETE")).status).toBe(409);
   expect((await mutateEntry(id, birthday.id, { ...clear, expectedVersion: 3 }, "DELETE")).status).toBe(409);
@@ -164,45 +164,6 @@ it("member entries stay private after restoration and reject stale edits and cle
   await settings(6);
   expect((await mutateEntry(id, birthday.id, { ...original, expectedRevision: 7 })).status).toBe(409);
   expect(await ownEntry(id, birthday.id)).toMatchObject({ value: null, shared: false, version: 5 });
-});
-
-it("private-only dates clear active and suspended sharing choices within one community", async () => {
-  const first = await memberDates("Private-only dates");
-  const second = await memberDates("Community with sharing");
-  await first.settings(0);
-  await second.settings(0);
-  const share = { expectedRevision: 1, expectedVersion: 0, value: "04-01", shared: true };
-  expect((await mutateEntry(first.id, first.birthday.id, share)).status).toBe(204);
-  expect((await mutateEntry(second.id, second.birthday.id, share)).status).toBe(204);
-  const organizer = app.db.select({ id: membership.id }).from(membership)
-    .where(eq(membership.communityId, first.id)).all().find(({ id }) => id !== first.membershipId);
-  if (!organizer) throw new Error("Missing organizer");
-  expect((await mutateEntry(first.id, first.birthday.id, share, "PUT", owner)).status).toBe(204);
-  expect(await (await sharedProfile(first.id, first.membershipId)).json()).toMatchObject({ fields: [{ value: "04-01" }] });
-
-  app.db.update(membership).set({ status: "suspended" }).where(eq(membership.id, first.membershipId)).run();
-  const settings = {
-    expectedRevision: 1, mode: "private-only", fields: [first.birthday, first.milestone], layout: first.layout,
-  };
-  expect((await put(settings, first.id)).status).toBe(200);
-  expect(await (await sharedProfile(first.id, organizer.id)).json()).toMatchObject({ fields: [], layout: emptyLayout });
-  expect(await (await sharedProfile(second.id, second.membershipId)).json()).toMatchObject({ fields: [{ value: "04-01" }] });
-
-  app.db.update(membership).set({ status: "active" }).where(eq(membership.id, first.membershipId)).run();
-  expect(await (await memberProfile(first.id)).json()).toMatchObject({ mode: "private-only", revision: 2, layout: first.layout });
-  expect(await ownEntry(first.id, first.birthday.id)).toMatchObject({ shared: false, value: "04-01", version: 2 });
-  const edit = { ...share, expectedRevision: 2, expectedVersion: 2, value: "05-01" };
-  expect((await mutateEntry(first.id, first.birthday.id, edit)).status).toBe(409);
-  expect((await mutateEntry(first.id, first.birthday.id, { ...edit, shared: false })).status).toBe(204);
-
-  expect((await put({ ...settings, expectedRevision: 2, mode: "member-controlled" }, first.id)).status).toBe(200);
-  expect(await (await sharedProfile(first.id, first.membershipId)).json()).toMatchObject({ fields: [], layout: emptyLayout });
-  expect(await (await sharedProfile(first.id, organizer.id)).json()).toMatchObject({ fields: [], layout: emptyLayout });
-  expect(await ownEntry(first.id, first.birthday.id)).toMatchObject({ shared: false, value: "05-01", version: 3 });
-  const optIn = { ...edit, expectedVersion: 3 };
-  expect((await mutateEntry(first.id, first.birthday.id, optIn)).status).toBe(409);
-  expect((await mutateEntry(first.id, first.birthday.id, { ...optIn, expectedRevision: 3 })).status).toBe(204);
-  expect(await (await sharedProfile(first.id, first.membershipId)).json()).toMatchObject({ fields: [{ value: "05-01" }] });
 });
 
 it("member entries stay scoped to the active membership and cascade when it is deleted", async () => {
@@ -232,7 +193,7 @@ it("member entries stay scoped to the active membership and cascade when it is d
   expect((await sharedProfile(first.id, organizer.id)).status).toBe(200);
   expect((await sharedProfile(first.id, organizer.id, member)).status).toBe(404);
 
-  await first.settings(1, "off", true);
+  await first.settings(1, false, true);
   const stored = () => app.db.select().from(profileDateEntry).where(eq(profileDateEntry.membershipId, first.membershipId)).all();
   expect(stored()).toMatchObject([{ value: "04-01", shared: false }]);
   app.db.delete(membership).where(eq(membership.id, first.membershipId)).run();
@@ -252,10 +213,10 @@ function put(json: object, id = communityId, cookie = owner) {
 it("owner settings start disabled and atomically preserve field identities when flattening and archiving", async () => {
   const initial = await app.request(settingsPath(), { cookie: owner });
   expect(initial.status).toBe(200);
-  expect(await initial.json()).toEqual({ mode: "off", revision: 0, fields: [], layout: emptyLayout });
+  expect(await initial.json()).toEqual({ enabled: false, revision: 0, fields: [], layout: emptyLayout });
   expect((await app.request(settingsPath())).status).toBe(401);
   expect((await app.request(settingsPath(), { cookie: member })).status).toBe(404);
-  expect((await put({ mode: "member-controlled", expectedRevision: 0, fields: [], layout: emptyLayout }, communityId, member)).status).toBe(404);
+  expect((await put({ enabled: true, expectedRevision: 0, fields: [], layout: emptyLayout }, communityId, member)).status).toBe(404);
 
   const birthday = { id: randomUUID(), name: "Birthday", format: "month-day", helpText: "", archived: false };
   const soberDate = { id: randomUUID(), name: "Sober Date", format: "full-date", helpText: "Optional", archived: false };
@@ -264,16 +225,15 @@ it("owner settings start disabled and atomically preserve field identities when 
   const inner = { id: randomUUID(), name: "Milestones", fieldIds: [firstMeeting.id] };
   const section = { id: randomUUID(), name: "About me", fieldIds: [soberDate.id], subsections: [inner] };
   const layout = { fieldIds: [birthday.id], sections: [section] };
-  const enable = { mode: "member-controlled", expectedRevision: 0, fields, layout };
+  const enable = { enabled: true, expectedRevision: 0, fields, layout };
   const concurrent = await Promise.all([put(enable), put(enable)]);
   expect(concurrent.map(({ status }) => status).sort()).toEqual([200, 409]);
   const first = concurrent.find(({ ok }) => ok);
-  expect(await first?.json()).toMatchObject({ mode: "member-controlled", revision: 1, layout });
+  expect(await first?.json()).toMatchObject({ enabled: true, revision: 1, layout });
   expect((await put(enable, otherCommunityId)).status).toBe(400);
   expect((await put({ ...enable, fields: [], layout: { ...emptyLayout, sections: [{ ...section, fieldIds: [], subsections: [] }] } }, otherCommunityId)).status).toBe(400);
 
   for (const invalid of [
-    { ...enable, mode: "public" },
     { ...enable, fields: [{ ...birthday, name: " " }, soberDate, firstMeeting] },
     { ...enable, fields: [{ ...birthday, helpText: "x".repeat(1_000) }, soberDate, firstMeeting] },
     { ...enable, fields: [{ ...birthday, format: "full-date" }, soberDate, firstMeeting] },
@@ -296,7 +256,7 @@ it("owner settings start disabled and atomically preserve field identities when 
     [[renamedBirthday, { ...soberDate, archived: true }, firstMeeting], archived],
     [renamed, flattened],
   ].entries()) {
-    const response = await put({ mode: "member-controlled", expectedRevision: index + 1, fields: nextFields, layout: nextLayout });
+    const response = await put({ enabled: true, expectedRevision: index + 1, fields: nextFields, layout: nextLayout });
     expect(response.status).toBe(200);
     const saved = profileDateSettingsSchema.parse(await response.json());
     expect(saved).toMatchObject({ revision: index + 2, layout: nextLayout });
@@ -305,13 +265,13 @@ it("owner settings start disabled and atomically preserve field identities when 
 
   const after = await app.request(settingsPath(), { cookie: owner });
   const persisted = profileDateSettingsSchema.parse(await after.json());
-  expect(persisted).toMatchObject({ mode: "member-controlled", revision: 5, layout: flattened });
+  expect(persisted).toMatchObject({ enabled: true, revision: 5, layout: flattened });
   expect(persisted.fields).toHaveLength(3);
   for (const field of [{ ...birthday, name: "Date of birth" }, soberDate, firstMeeting]) {
     expect(persisted.fields).toContainEqual(field);
   }
   expect(await (await app.request(settingsPath(otherCommunityId), { cookie: owner })).json()).toEqual({
-    mode: "off", revision: 0, fields: [], layout: emptyLayout,
+    enabled: false, revision: 0, fields: [], layout: emptyLayout,
   });
 });
 
@@ -341,64 +301,6 @@ it("owner settings migration preserves an existing community without creating a 
         slug: "older-community", name: "Older community",
       });
       expect(upgraded.db.select().from(profileDateSettings).all()).toEqual([]);
-    } finally {
-      upgraded.close();
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-it("privacy mode migration preserves legacy settings, layouts, and saved dates", () => {
-  const directory = mkdtempSync(join(tmpdir(), "folkstead-date-modes-"));
-  const path = join(directory, "before-date-modes.sqlite");
-  const enabledId = randomUUID();
-  const disabledId = randomUUID();
-  const accountId = randomUUID();
-  const membershipId = randomUUID();
-  const sectionId = randomUUID();
-  const fieldId = randomUUID();
-  try {
-    const sqlite = new Sqlite(path);
-    try {
-      sqlite.pragma("foreign_keys = ON");
-      sqlite.exec("CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)");
-      const record = sqlite.prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)");
-      const prior = readMigrationFiles({ migrationsFolder: "apps/api/migrations" }).slice(0, 10);
-      for (const migration of prior) {
-        for (const statement of migration.sql) sqlite.exec(statement);
-        record.run(migration.hash, migration.folderMillis);
-      }
-      const insertCommunity = sqlite.prepare(`INSERT INTO community (id, slug, name, purpose, guidelines, theme, created_at)
-        VALUES (?, ?, 'Older community', 'Spend time together', 'Be kind', 'grove', 0)`);
-      insertCommunity.run(enabledId, "older-sharing");
-      insertCommunity.run(disabledId, "older-disabled");
-      sqlite.prepare("INSERT INTO profile_date_settings (community_id, enabled, revision) VALUES (?, 1, 4), (?, 0, 7)")
-        .run(enabledId, disabledId);
-      sqlite.prepare("INSERT INTO user (id, name, email, created_at, updated_at) VALUES (?, 'Member', 'older@example.test', 0, 0)")
-        .run(accountId);
-      sqlite.prepare(`INSERT INTO membership (id, community_id, account_id, display_name, role, created_at)
-        VALUES (?, ?, ?, 'Member', 'member', 0)`).run(membershipId, enabledId, accountId);
-      sqlite.prepare("INSERT INTO profile_date_section (id, community_id, name, position) VALUES (?, ?, 'Dates', 0)")
-        .run(sectionId, enabledId);
-      sqlite.prepare(`INSERT INTO profile_date_field (id, community_id, section_id, name, help_text, format, archived, position)
-        VALUES (?, ?, ?, 'Birthday', '', 'month-day', 0, 0)`).run(fieldId, enabledId, sectionId);
-      sqlite.prepare(`INSERT INTO profile_date_entry (community_id, membership_id, field_id, value, shared, version)
-        VALUES (?, ?, ?, '06-01', 1, 3)`).run(enabledId, membershipId, fieldId);
-    } finally {
-      sqlite.close();
-    }
-    const upgraded = openDatabase(path);
-    try {
-      expect(upgraded.db.select().from(profileDateSettings).all()).toEqual(expect.arrayContaining([
-        { communityId: enabledId, mode: "member-controlled", revision: 4 },
-        { communityId: disabledId, mode: "off", revision: 7 },
-      ]));
-      expect(upgraded.db.select().from(profileDateSection).all()).toMatchObject([{ id: sectionId, communityId: enabledId }]);
-      expect(upgraded.db.select().from(profileDateField).all()).toMatchObject([{ id: fieldId, communityId: enabledId, sectionId }]);
-      expect(upgraded.db.select().from(profileDateEntry).all()).toEqual([
-        { communityId: enabledId, membershipId, fieldId, value: "06-01", shared: true, version: 3 },
-      ]);
     } finally {
       upgraded.close();
     }

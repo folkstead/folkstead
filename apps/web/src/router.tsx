@@ -422,8 +422,8 @@ const privacyAndAccess = createRoute({
   ).catch(routeResourceError),
   component: function Privacy() {
     const { slug } = privacyAndAccess.useRouteContext().community;
-    const { mode } = privacyAndAccess.useLoaderData();
-    return <AdminSection slug={slug}><PrivacyAndAccessPage slug={slug} dateMode={mode} /></AdminSection>;
+    const { enabled } = privacyAndAccess.useLoaderData();
+    return <AdminSection slug={slug}><PrivacyAndAccessPage slug={slug} datesEnabled={enabled} /></AdminSection>;
   },
 });
 

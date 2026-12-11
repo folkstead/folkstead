@@ -2,7 +2,6 @@ import { z } from "zod";
 import { displayNameSchema } from "./community.js";
 
 export const profileDateFormatSchema = z.enum(["month-day", "full-date"]);
-export const profileDateModeSchema = z.enum(["off", "private-only", "member-controlled"]);
 const stableIdSchema = z.uuid().toLowerCase();
 const nameSchema = z.string().trim().min(1).max(60);
 const revisionSchema = z.number().int().nonnegative();
@@ -28,7 +27,7 @@ const layoutSchema = z.strictObject({
 });
 
 export const profileDateSettingsSchema = z.strictObject({
-  mode: profileDateModeSchema,
+  enabled: z.boolean(),
   revision: revisionSchema,
   fields: z.array(profileDateFieldSchema),
   layout: layoutSchema,
@@ -51,7 +50,7 @@ const memberFieldSchema = profileDateFieldSchema.omit({ archived: true });
 const savedEntrySchema = memberFieldSchema.extend({ value: dateValueSchema, version: revisionSchema });
 
 export const selfProfileDatesSchema = z.strictObject({
-  mode: profileDateModeSchema,
+  enabled: z.boolean(),
   revision: revisionSchema,
   membershipId: stableIdSchema,
   displayName: displayNameSchema,
@@ -77,7 +76,6 @@ export const putProfileDateEntrySchema = deleteProfileDateEntrySchema.extend({
 });
 
 export type ProfileDateFormat = z.infer<typeof profileDateFormatSchema>;
-export type ProfileDateMode = z.infer<typeof profileDateModeSchema>;
 export type ProfileDateSettings = z.infer<typeof profileDateSettingsSchema>;
 export type UpdateProfileDateSettings = z.infer<typeof updateProfileDateSettingsSchema>;
 export type SelfProfileDates = z.infer<typeof selfProfileDatesSchema>;

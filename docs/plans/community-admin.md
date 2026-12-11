@@ -2,8 +2,8 @@
 
 **Status**
 
-Slice 1 was tested and merged in PR #12 at `863e6c9`. Slice 2 merged in PR #21
-at `a4862fe`. Slice 3 is implemented, pending review. Slices 4–9 are proposed.
+Slice 1 was tested and merged in PR #12 at `863e6c9`. Slice 2 is implemented,
+pending review. Slices 3–9 are proposed.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -14,6 +14,7 @@ reviewed and tested on its own once its prerequisites are in place.
 
 ## Roadmap
 
+Start with **Suspend and Restore Member Access** for the next Admin thread.
 The slices below keep their original numbers so plans and handoffs can link to
 them. Use each slice’s prerequisites to determine when it can start.
 
@@ -63,7 +64,7 @@ owners to the existing control.
 
 ## Slice 2 · Suspend and Restore Member Access
 
-**Status** Merged in PR #21.
+**Status** Implemented, pending review.
 
 **Prerequisites** The Admin baseline, the [member directory](members-directory.md),
 and the sharing decision below.
@@ -83,8 +84,7 @@ and email verification requirements. Invitations cannot bypass suspension.
 Suspension preserves the affected member's Profile Dates sharing choices. The
 suspended member loses community access and their shared profile is hidden.
 Restoring that same membership makes the member's existing sharing choices
-effective again without requiring them to repeat their privacy setup, provided
-the community’s Profile Dates settings still allow those choices.
+effective again without requiring them to repeat their privacy setup.
 This preserves consent the member already gave; it does not grant a new audience
 or change the Profile Dates API contract.
 
@@ -94,7 +94,7 @@ reuses the same profile with the member's saved sharing choices intact.
 
 ## Slice 3 · Private Only Profile Dates
 
-**Status** Implemented, pending review.
+**Status** Proposed for the Profile Field Privacy area.
 
 **Prerequisites** Existing [Profile Dates](profile-fields.md) settings and
 member consent.
@@ -107,15 +107,7 @@ summarizes the selected mode and links to the control.
 
 Verify that existing shared dates disappear immediately in **Private Only**,
 members can still edit their own dates, and sharing stays off until each member
-opts in again. Check a profile with an existing share in a second community to
-verify that its visibility is unchanged.
-
-Virtue Crew’s [profile editor](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L448-L463)
-pairs a member’s date with an explicit visibility choice and handles celebration
-consent separately. Its [Admin member actions](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/admin.tsx#L595-L603)
-offer date reminders. Folkstead keeps explicit consent for each date when sharing
-is available and adds an owner policy for community-defined dates. Celebration
-consent and reminders remain outside this slice.
+opts in again. Changes apply only to the selected community.
 
 ## Slice 4 · Ownership Transfer
 
