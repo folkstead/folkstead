@@ -8,6 +8,11 @@ export const dateFormatLabels: Record<ProfileDateFormat, string> = {
   "full-date": "Full date",
 };
 
+export const dateSharingLabels: Record<DateField["sharing"], string> = {
+  "only-me": "Only Me",
+  "member-chooses": "Member chooses",
+};
+
 export function MoveControls({ name, index, count, disabled, onMove }: {
   name: string; index: number; count: number; disabled: boolean; onMove: (offset: -1 | 1) => void;
 }) {
@@ -47,7 +52,7 @@ export function SettingsPreview({ layout, definitions }: { layout: DateLayout; d
         return <div key={id}>
           <dt>{field.name.trim() || "Untitled date"}</dt>
           <dd className="hint">
-            {dateFormatLabels[field.format]}
+            {dateFormatLabels[field.format]} · {field.sharing === "only-me" ? "Only Me" : "Only Me or Community Members"}
             {field.helpText.trim() && <p>{field.helpText}</p>}
           </dd>
         </div>;
@@ -57,7 +62,7 @@ export function SettingsPreview({ layout, definitions }: { layout: DateLayout; d
 
   return <aside className="date-preview" aria-label="Sample Member View">
     <h2>Sample Member View</h2>
-      <p className="hint">Dates are optional and private by default. Each field has its own sharing options.</p>
+    <p className="hint">Dates are optional and private by default.</p>
     {layout.fieldIds.length > 0 && dates(layout.fieldIds)}
     {layout.sections.map((section) => <section key={section.id}>
       <h3>{section.name.trim() || "Untitled section"}</h3>

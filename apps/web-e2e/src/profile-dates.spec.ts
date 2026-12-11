@@ -17,8 +17,11 @@ async function dragWidget(page: Page, source: Locator, target: Locator, expectDr
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 16 });
+  await expect(page.locator(".date-drag-preview")).toBeVisible();
+  await expect(page.locator(".date-drag-preview")).not.toBeEmpty();
   if (expectDropTarget) await expect(target).toHaveAttribute("data-drop-target", "true");
   await page.mouse.up();
+  await expect(page.locator(".date-drag-preview")).toBeHidden();
 }
 
 async function moveDate(page: Page, name: string, destination: string) {
@@ -65,6 +68,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(page).toHaveURL(new RegExp(`${settingsPath}$`));
     const toolbox = page.getByRole("region", { name: "Widget Toolbox" });
     const inspector = page.getByRole("region", { name: "Property Inspector" });
+    await expect(page.locator(".date-drag-preview")).toBeHidden();
     const mainList = page.getByRole("region", { name: "Main List", exact: true });
     const mainEnd = mainList.locator("[data-date-drop-end]");
     const dateTool = toolbox.getByRole("button", { name: "Add date", exact: true });
@@ -203,12 +207,31 @@ test("owners arrange profile dates and members share them independently within e
     await expect(page.getByText("Sober Date", { exact: true })).toBeVisible();
 
     await page.goto(settingsPath);
+    await page.setViewportSize({ width: 390, height: 844 });
     const sharingOptions = inspector.getByLabel("Sharing options", { exact: true });
-    await page.getByRole("button", { name: "Edit Birthday", exact: true }).click();
+    const editBirthday = page.getByRole("button", { name: "Edit Birthday", exact: true });
+    await editBirthday.press("Enter");
+    await expect(inspector.getByLabel("Field name", { exact: true })).toBeFocused();
     await expect(sharingOptions).toHaveValue("member-chooses");
+    await expect(sharingOptions.locator("option:checked")).toHaveText("Member chooses");
+    await expect(sharingOptions).toHaveAccessibleDescription("Members can choose Only Me or Community Members for this date.");
     await sharingOptions.selectOption({ label: "Only Me" });
-    await expect(inspector.getByText(/clears existing sharing choices for this field/i)).toBeVisible();
+    await expect(sharingOptions).toHaveAccessibleDescription("Saving Only Me clears existing sharing choices for this field.");
+    await expect(editBirthday).toContainText("Month and day · Only Me");
+    await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toContainText("Full date · Member chooses");
+    await expect(preview.getByText("Month and day · Only Me", { exact: true })).toBeVisible();
+    await expect(preview.getByText("Full date · Only Me or Community Members", { exact: true })).toBeVisible();
+    await inspector.getByRole("button", { name: "Done", exact: true }).press("Enter");
+    await expect(editBirthday).toBeFocused();
+    const inspectorBounds = await inspector.boundingBox();
+    const saveBounds = await page.getByRole("button", { name: "Save changes", exact: true }).boundingBox();
+    const previewBounds = await preview.boundingBox();
+    if (!inspectorBounds || !saveBounds || !previewBounds) throw new Error("The inspector, save button, and sample must be laid out.");
+    expect(saveBounds.y).toBeGreaterThanOrEqual(inspectorBounds.y + inspectorBounds.height);
+    expect(previewBounds.y).toBeGreaterThanOrEqual(saveBounds.y + saveBounds.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await saveSettings(page);
+    await page.setViewportSize({ width: 1280, height: 1200 });
     await page.goto(sharedLink.pathname);
     await expect(page.getByText("Sober Date", { exact: true })).toBeVisible();
     await expect(page.getByText("February 29", { exact: true })).toHaveCount(0);
@@ -223,7 +246,7 @@ test("owners arrange profile dates and members share them independently within e
 
     await page.goto(settingsPath);
     await page.getByRole("button", { name: "Edit Birthday", exact: true }).click();
-    await sharingOptions.selectOption({ label: "Only Me or Community Members" });
+    await sharingOptions.selectOption({ label: "Member chooses" });
     await saveSettings(page);
     await member.reload();
     await expect(birthdayMonth).toHaveValue("02");
@@ -261,6 +284,7 @@ test("owners arrange profile dates and members share them independently within e
     await page.goto(settingsPath);
     await page.getByRole("button", { name: "Edit Birthday", exact: true }).click();
     await page.getByRole("button", { name: "Archive Birthday", exact: true }).click();
+    await expect(page.getByText(/saved dates stay private when restored/i)).toBeVisible();
     await saveSettings(page);
     await member.reload();
     await expect(member.getByRole("heading", { name: "Manage saved dates", exact: true })).toBeVisible();

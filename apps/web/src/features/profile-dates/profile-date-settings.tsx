@@ -13,7 +13,7 @@ import { mainList, moveBy, removeSection, removeSubsection, updateFieldOrder, up
 import type { DateField, DateLayout, DateSection, DateSubsection } from "./profile-date-layout";
 import { DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, dateTemplate, useDateCanvasMotion } from "./profile-date-drag";
 import type { DatePlacement } from "./profile-date-drag";
-import { dateFormatLabels, MoveControls, MoveFieldTo, SettingsPreview } from "./profile-date-settings-controls";
+import { dateFormatLabels, dateSharingLabels, MoveControls, MoveFieldTo, SettingsPreview } from "./profile-date-settings-controls";
 
 const emptyField: Omit<DateField, "id" | "archived"> = { name: "", helpText: "", format: "month-day", sharing: "member-chooses" };
 type Selection = { kind: "field" | "group"; id: string };
@@ -260,9 +260,10 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           <DateWidget id={id} name={fieldName} container={container} disabled={dragDisabled} selected={selected}>
             <button type="button" id={prefix + id} className="date-field-name" aria-pressed={selected}
               aria-label={`Edit ${fieldName}`} aria-controls={prefix + "inspector"} aria-disabled={!!newField || undefined}
+              aria-describedby={prefix + "details:" + id}
               onClick={() => inspect("field", id)}>
               <span>{fieldName}</span>
-              <span className="hint">{dateFormatLabels[field.format]}</span>
+              <span className="hint" id={prefix + "details:" + id}>{dateFormatLabels[field.format]} · {dateSharingLabels[field.sharing]}</span>
             </button>
             <MoveControls name={fieldName} index={index} count={ids.length} disabled={dragDisabled} onMove={(offset) => {
               changeLayout((current) => updateFieldOrder(current, container, (order) => moveBy(order, index, offset)));
@@ -328,7 +329,9 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           if (newField) setNewField({ ...newField, field: { ...field, helpText } });
           else if (selectedField) changeField(selectedField.id, { helpText });
         } }} />
-      <Field as="select" label="Sharing options" hint="Saving Only Me clears existing sharing choices for this field."
+      <Field as="select" label="Sharing options" hint={field.sharing === "only-me"
+        ? "Saving Only Me clears existing sharing choices for this field."
+        : "Members can choose Only Me or Community Members for this date."}
         controlProps={{
           value: field.sharing,
           onChange: (event) => {
@@ -337,10 +340,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
             if (newField) setNewField({ ...newField, field: { ...field, sharing: sharing.data } });
             else if (selectedField) changeField(selectedField.id, { sharing: sharing.data });
           },
-          children: <>
-            <option value="only-me">Only Me</option>
-            <option value="member-chooses">Only Me or Community Members</option>
-          </>,
+          children: profileDateSharingSchema.options.map((value) => <option value={value} key={value}>{dateSharingLabels[value]}</option>),
         }} />
       {newField ? <>
         <Field as="select" label="Date format" hint="Format is fixed when you add the field." controlProps={{
@@ -440,7 +440,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
               </section>)}
               {archivedFields.length > 0 && <details className="date-archive">
                 <summary>{`Archived dates (${archivedFields.length})`}</summary>
-                <p className="hint">Restored dates return to the main list. Members can choose to share them again.</p>
+                <p className="hint">Restored dates return to the main list. Saved dates stay private when restored.</p>
                 <ul className="date-list">
                   {archivedFields.map((field) => <li className="date-archived-row" key={field.id}>
                     <span>{field.name}</span>
@@ -457,24 +457,26 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                   : selectedGroup ? groupInspector(selectedGroup.group, selectedGroup.parent)
                   : <p className="hint">Select a date, section, or subsection to edit its properties.</p>}
               </section>
+              <div className="stack-tight">
+                {conflict && <>
+                  <p className="error" role="alert" tabIndex={-1} id={prefix + "conflict"}>
+                    Profile Dates settings changed since you opened them. Your draft is still here.
+                  </p>
+                  <div><Button type="button" variant="secondary" disabled={action.pending} onClick={reload}>Discard draft and reload</Button></div>
+                </>}
+                {action.status.message && <p className="error" role="alert">
+                  {action.status.fields.fields?.[0] ?? action.status.fields.layout?.[0] ?? action.status.message}
+                </p>}
+                <div className="row">
+                  <Button type="submit" disabled={action.pending || conflict || !!newField} aria-busy={action.pending}>Save changes</Button>
+                </div>
+              </div>
               <SettingsPreview layout={layout} definitions={definitions} />
             </div>
           </div>
         </DateDragCanvas>
       </fieldset>
       <p className="sr-only" role="status">{announcement}</p>
-      {conflict && <div className="stack-tight">
-        <p className="error" role="alert" tabIndex={-1} id={prefix + "conflict"}>
-          Profile Dates settings changed since you opened them. Your draft is still here.
-        </p>
-        <div><Button type="button" variant="secondary" disabled={action.pending} onClick={reload}>Discard draft and reload</Button></div>
-      </div>}
-      {action.status.message && <p className="error" role="alert">
-        {action.status.fields.fields?.[0] ?? action.status.fields.layout?.[0] ?? action.status.message}
-      </p>}
-      <div className="row">
-        <Button type="submit" disabled={action.pending || conflict || !!newField} aria-busy={action.pending}>Save changes</Button>
-      </div>
     </form>
   </>;
 }

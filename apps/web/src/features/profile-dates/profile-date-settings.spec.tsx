@@ -61,7 +61,20 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     expect(toolbox).not.toBeNull();
     const inspector = container.querySelector('[aria-label="Property Inspector"]');
     if (!inspector) throw new Error("Missing Property Inspector");
+    const preview = container.querySelector('[aria-label="Sample Member View"]');
+    if (!preview) throw new Error("Missing Sample Member View");
+    const save = button(container, "Save changes");
     expect(previewOrder()).toEqual(["Birthday", "First meeting", "Anniversary", "Sober date"]);
+    expect(button(container, "Edit Birthday").textContent).toContain("Month and day · Member chooses");
+    expect(button(container, "Edit Sober date").textContent).toContain("Full date · Only Me");
+    expect(Array.from(preview.querySelectorAll("dd"), (item) => item.textContent)).toEqual([
+      "Month and day · Only Me or Community Members",
+      "Full date · Only Me or Community Members",
+      "Month and day · Only Me or Community Members",
+      "Full date · Only Me",
+    ]);
+    expect(inspector.compareDocumentPosition(save)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(save.compareDocumentPosition(preview)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     const field = container.querySelector('[aria-label="Anniversary"]');
     if (!field) throw new Error("Missing Anniversary field");
     const moveUp = button(field, "Move Anniversary up");
