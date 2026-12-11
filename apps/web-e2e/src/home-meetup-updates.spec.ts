@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupDetailSchema, meetupPrioritiesSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
 
 test.use({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
 
@@ -56,6 +56,9 @@ const updatesRegion = (page: Page) => page.getByRole("region", { name: "Updates 
 const noOverflow = (page: Page) => page.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth);
 
 test("Home shows a reschedule only to members who replied, and dismissal agrees with Meetups", async ({ page, browser }) => {
+  // Three accounts and two communities are set up before the first assertion. It takes about 12s on a free
+  // machine and 40s on a two-core runner with four workers, so the default 45s limit left no margin.
+  test.setTimeout(120_000);
   const eligibleContext = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
   const bystanderContext = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
   try {
@@ -66,7 +69,7 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await signUp(page, "updates-owner@example.test");
     await createCommunity(page, "Updates Garden", "Garden owner");
     const gardenInvitations = [await invite(page, eligibleEmail), await invite(page, bystanderEmail)];
-    await page.getByRole("link", { name: "Your Communities", exact: true }).click();
+    await goToYourCommunities(page);
     await createCommunity(page, "Updates Orchard", "Orchard owner");
     const orchardInvitation = await invite(page, eligibleEmail);
     await signUp(eligible, eligibleEmail, new URL(gardenInvitations[0] ?? "").pathname);

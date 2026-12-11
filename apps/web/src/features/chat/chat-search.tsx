@@ -122,7 +122,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
   }
 
   return <section className="chat-page chat-search-page">
-    <PageHeader title="Search Messages" />
+    <PageHeader eyebrow={community.name} title="Search Messages" />
     <div className="chat-workspace">
       <nav className="chat-feeds" aria-label="Chat feeds">
         <a href={`/c/${encodeURIComponent(community.slug)}/chat`} onClick={(event) => link(event, navigate)}>Community Chat</a>

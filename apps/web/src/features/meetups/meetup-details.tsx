@@ -3,7 +3,7 @@ import { useContext, useEffect, useId, useState } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedMeetupSchema } from "../../../../../libs/contracts/src/meetup";
 import type { MeetupDetail } from "../../../../../libs/contracts/src/meetup";
-import { Button, Notice, PageHeader } from "../../../../../libs/ui/src/controls";
+import { BackLink, Button, Notice, PageHeader } from "../../../../../libs/ui/src/controls";
 import { NoticeContext } from "../../state";
 import { stageChatMeetup } from "../chat/draft-store";
 import { formatMeetupCalendar } from "./meetup-calendar";
@@ -75,9 +75,11 @@ export function MeetupDetails({ community, initial }: { community: Community; in
   if (unavailable) return <PageHeader title="This page is unavailable." />;
   return (
     <>
-      <Link className="back-link" to="/c/$slug/meetups" params={{ slug: community.slug }} search={{ view: "upcoming" }}>Back to meetups</Link>
-      <PageHeader eyebrow={community.name} title={meetup.title}
-        actions={<Button variant="quiet" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>} />
+      <div className="page-toolbar">
+        <BackLink><Link to="/c/$slug/meetups" params={{ slug: community.slug }} search={{ view: "upcoming" }}>Back to Meetups</Link></BackLink>
+        <Button variant="quiet" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>
+      </div>
+      <PageHeader eyebrow={community.name} title={meetup.title} />
       {refreshError && <p className="error meetup-page-error" role="alert">{refreshError}</p>}
       <div className="layout">
         <section className="panel stack meetup-info" aria-label="Meetup details">

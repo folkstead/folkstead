@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupTimeOptions, updateMeetupSchema } from "../../../../../libs/contracts/src/meetup";
 import type { CreateMeetup, MeetupDetail } from "../../../../../libs/contracts/src/meetup";
-import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
+import { BackLink, Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { NoticeContext } from "../../state";
 import { localZone, MeetupStatus, MeetupTime, modeLabels, wallTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
@@ -154,11 +154,13 @@ export function MeetupForm({ community, latest, refresh, refreshing = false, ref
 
   return (
     <>
-      {latest
-        ? <Link className="back-link" to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: latest.id }}>Back to meetup</Link>
-        : <Link className="back-link" to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }}>Back to meetups</Link>}
-      <PageHeader eyebrow={community.name} title={editing ? "Edit Meetup" : "Propose a Meetup"}
-        actions={refresh && <Button variant="quiet" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>}>
+      <div className="page-toolbar">
+        <BackLink>{latest
+          ? <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: latest.id }}>Back to Meetup</Link>
+          : <Link to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }}>Back to Meetups</Link>}</BackLink>
+        {refresh && <Button variant="quiet" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>}
+      </div>
+      <PageHeader eyebrow={community.name} title={editing ? "Edit Meetup" : "Propose a Meetup"}>
         Meetup details are visible to members of {community.name}.
       </PageHeader>
       {refreshError && <p role="alert" className="error meetup-page-error">{refreshError}</p>}

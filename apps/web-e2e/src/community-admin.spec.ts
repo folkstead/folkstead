@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
-import { createCommunity, signIn, signUp } from "./fixtures.js";
+import { backLink, createCommunity, goToYourCommunities, signIn, signOut, signUp } from "./fixtures.js";
 
 test("owners manage community settings without publishing drafts or changing community links", async ({ page }) => {
   const email = "community-admin@example.test";
@@ -25,7 +25,7 @@ test("owners manage community settings without publishing drafts or changing com
   await page.getByRole("radio", { name: "Ink", exact: true }).check();
   await expect(preview).toHaveAttribute("data-theme", "ink");
   await expect(frame).toHaveAttribute("data-theme", "clay");
-  await page.getByRole("link", { name: "Back to Admin", exact: true }).click();
+  await (await backLink(page, "Back to Admin")).click();
   await main.getByRole("link", { name: "Appearance", exact: true }).click();
   await expect(page.getByRole("radio", { name: "Clay", exact: true })).toBeChecked();
   await page.getByRole("radio", { name: "Ink", exact: true }).check();
@@ -53,7 +53,7 @@ test("owners manage community settings without publishing drafts or changing com
     await otherTab.close();
   }
 
-  await page.getByRole("link", { name: "Back to Admin", exact: true }).click();
+  await (await backLink(page, "Back to Admin")).click();
   await main.getByRole("link", { name: "Community Details", exact: true }).click();
   await page.getByLabel("Community name", { exact: true }).fill("New Neighborhood Table");
   await page.getByLabel("Community purpose", { exact: true }).fill("Share meals and learn from each other.");
@@ -97,12 +97,12 @@ test("owners manage community settings without publishing drafts or changing com
   await expect(page.getByLabel("Community guidelines", { exact: true })).toHaveValue("Ask before sharing someone’s story.");
   await expect(page).toHaveURL(new RegExp(admin + "/community-details$"));
 
-  await page.getByRole("link", { name: "Back to Admin", exact: true }).click();
+  await (await backLink(page, "Back to Admin")).click();
   await main.getByRole("link", { name: "Privacy & Access", exact: true }).click();
   await expect(page.getByText(/members can share an individual date with members they select or with all community members, when the field allows it/i)).toBeVisible();
   await main.getByRole("link", { name: "Profile Fields", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add date", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Back to Admin", exact: true }).click();
+  await (await backLink(page, "Back to Admin")).click();
   await main.getByRole("link", { name: "Privacy & Access", exact: true }).click();
   await expect(page.getByText(/archiving a field clears its existing sharing choices/i)).toBeVisible();
   await main.getByRole("link", { name: "Members & Invitations", exact: true }).click();
@@ -121,7 +121,7 @@ test("owners manage community settings without publishing drafts or changing com
   await expect(roster.getByRole("link", { name: "Organizer (You)", exact: true })).toBeVisible();
   await expect(roster.getByRole("listitem")).toHaveCount(1);
 
-  await page.getByRole("link", { name: "Your Communities", exact: true }).click();
+  await goToYourCommunities(page);
   const card = main.getByRole("listitem").filter({ hasText: "New Neighborhood Table" });
   await expect(card).toHaveAttribute("data-theme", "ink");
   await expect(card).toContainText("Share meals and learn from each other.");
@@ -131,7 +131,7 @@ test("owners manage community settings without publishing drafts or changing com
   await expect(page.getByRole("radio", { name: "Clay", exact: true })).toBeChecked();
   await expect(page.locator(".community-view")).toHaveAttribute("data-theme", "clay");
 
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/sign-in/);
   for (const section of ["appearance", "privacy-and-access", "members-and-invitations", "community-details"]) {
     const path = admin + "/" + section;

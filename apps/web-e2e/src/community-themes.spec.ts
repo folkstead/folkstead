@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { createCommunity, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
 import { contrast, displayMode, expectReadable, tokens, withoutAccents } from "./theme.js";
 
 const lightInk = "rgb(54, 73, 97)";
@@ -68,7 +68,7 @@ test("a saved theme reaches each viewer in their own mode and stays in its commu
   await page.goto("/c/palette-room/home");
   await expect.poll(async () => (await tokens(page.locator(".community-view"))).primary).toBe(darkInk);
 
-  await page.getByRole("link", { name: "Your Communities", exact: true }).click();
+  await goToYourCommunities(page);
   const palette = page.locator("li.community-card").filter({ hasText: "Palette Room" });
   const otherCard = page.locator("li.community-card").filter({ hasText: "Other Room" });
   await expect(palette).toHaveAttribute("data-theme", "ink");

@@ -12,7 +12,7 @@ import {
   threadSchema,
 } from "../../../../libs/contracts/src/conversation";
 import type { Reply, Thread } from "../../../../libs/contracts/src/conversation";
-import { Avatar, Button, EmptyState, Field, PageHeader } from "../../../../libs/ui/src/controls";
+import { Avatar, BackLink, Button, EmptyState, Field, PageHeader } from "../../../../libs/ui/src/controls";
 import { api, communityPath } from "../api";
 import { stageChatThread } from "../features/chat/draft-store";
 import { NoticeContext, useAction, useCreateOperation, useOlderPages } from "../state";
@@ -174,7 +174,7 @@ export function ThreadPage({ community, thread, initial }: {
   const bodyError = status.fields.body?.[0];
   return (
     <div className="discussion-thread stack">
-      <Link className="back-link" to="/c/$slug/conversations" params={{ slug: community.slug }}>All discussions</Link>
+      <BackLink><Link to="/c/$slug/conversations" params={{ slug: community.slug }}>Back to Discussions</Link></BackLink>
       <PageHeader eyebrow={community.name} title={thread.title} />
       <article className="panel post">
         <Author post={thread} />

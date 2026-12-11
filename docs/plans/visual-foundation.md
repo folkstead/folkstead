@@ -25,12 +25,13 @@ No backend changes and no per-feature screen redesign. The rules live in the
 
 ## Decisions not taken in this slice
 
-- No account menu. Every browser journey reaches Sign out and Display mode in
-  the banner; a one-row phone header needs a deliberate test change (Slice 7).
+- No account menu in this slice. Added in Slice 7: the header is one row at
+  every width and Sign out moved into the account menu.
 - No community name or mark in the community frame; pages already show it.
   Each later slice applies the page-level eyebrow convention.
-- No toast dismiss control. The toast is non-interactive so it cannot block a
-  control (revisit in Slice 7).
+- No toast dismiss control. Confirmed in Slice 7 as the lasting decision: the
+  toast is non-interactive so it can never take a tap meant for a control. It
+  is one short sentence and never the only place a fact appears.
 - No cascade layers. File order is the cascade contract: tokens, base and
   shared controls, shell, features.
 
@@ -68,13 +69,21 @@ controls, and adds the shared control it is first to need.
   header, labelled facts, and empty states; Edit Profile header actions, field
   forms, recipient pills, and the member picker. Showing roles on Members and
   unique display names moved to Slice 7.
-- Slice 7, final pass: account menu decision, community identity in the frame,
-  toast dismissal, signed-out pages, `theme-color`, unified breakpoints, dead
-  CSS and the `--radius` alias, and a full sweep (320, 390, and 1280px; light
-  and dark; all palettes; keyboard; reduced motion; every state), plus Your
-  Communities cards and Communities Dashboard rows; one shared back link with a
-  44px target; a role on Members and a decision on unique display names; a
-  clearer pressed state for the segmented switch in dark mode.
+- Slice 7, final pass (done in two PRs). 7a, shell and wayfinding (done in PR
+  #53): one-row header with an account menu; skip link; a browser title on
+  every page; the new title announced after navigation, with focus moved only
+  when it was lost; a route progress bar; `BackLink` and `.page-toolbar`;
+  `theme-color`; one phone breakpoint at 620px. 7b, screens (pending): Your
+  Communities as linked cards with a single header action; the Communities
+  Dashboard as two grouped panels; signed-out and status pages on the shared
+  page header; one `.segmented` style for buttons and links with a `raised`
+  token; member-readable validation messages; the sentence-headline
+  capitalization rule; `SaveNotice`, the `--radius` alias, and unused classes
+  removed. Decided against: a community name in the frame (the eyebrow carries
+  it) and a toast dismiss control. Left open: a shared name for the Appearance
+  choice list (one feature uses it), role on the Members directory and unique
+  display names (product decisions, see the Members directory plan), and
+  converting the remaining off-scale spacing literals.
 
 ## Reference record
 

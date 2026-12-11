@@ -30,7 +30,13 @@ h2 a:hover, h3 a:hover, h2 a:focus-visible, h3 a:focus-visible { text-decoration
 .intro h1, .reading-text { overflow-wrap: anywhere; }
 .rule { border: 0; border-top: 1px solid var(--border); }
 .anchor-target { scroll-margin-top: 1rem; }
-.back-link { display: inline-block; margin-bottom: 12px; }
+.back-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: 0 0 4px -2px; color: var(--muted-foreground); font-size: .9375rem; font-weight: 600; text-decoration: none; }
+.back-link:hover { color: var(--foreground); text-decoration: underline; }
+.chevron { flex: none; width: 16px; height: 16px; }
+.chevron[data-direction="back"] { transform: scaleX(-1); }
+.page-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.page-toolbar .back-link { margin-bottom: 0; }
+.page-toolbar .button--quiet { margin-inline-end: -12px; }
 
 /* Layout helpers */
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -133,13 +139,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 
 /* Motion: nothing animates outside this block. */
 @media (prefers-reduced-motion: no-preference) {
-  .button, .input, .segmented > button, .community-nav a, .account-nav > a, .display-mode select, .community-mobile-nav a, .community-mobile-nav button, .community-mobile-nav svg {
+  .button, .input, .segmented > button, .community-nav a, .account-nav-link, .account-trigger, .menu-popover :is(a, button), .display-mode select, .community-mobile-nav a, .community-mobile-nav button, .community-mobile-nav svg {
     transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
   }
   .button:not(:disabled):active { transform: translateY(1px); }
   .toast { transition: opacity var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-standard); }
   .toast:empty { transition: none; }
-  .debug-popover, .community-more-menu, .date-add-menu-popup { animation: menu-enter var(--duration-base) var(--ease-standard); }
+  .menu-popover, .community-more-menu, .date-add-menu-popup { animation: menu-enter var(--duration-base) var(--ease-standard); }
 }
 
 @keyframes menu-enter {

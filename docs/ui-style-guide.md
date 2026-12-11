@@ -93,9 +93,15 @@ page titles, and mark initials only. Use weights 400, 600, and 700.
 - Leave 24px between the page header and content, 16px between panels and
   between fields, 6px between a label and its control, and 8px between
   controls in a row. Panels pad 20px (16px on narrow phones).
-- Phones are 600px wide or less: the bottom bar replaces the tabs. Layouts
-  with two columns collapse to one at 620px. Design the phone layout first.
-- Interactive targets are at least 44px in both dimensions.
+- Use two breakpoints. Phones are 620px wide or less: the bottom bar replaces
+  the tabs, the header shows icons only, and two columns become one. Narrow
+  phones are 440px or less: panels tighten and rows stack. A feature may add
+  its own breakpoint only for a layout no other page has, with a comment that
+  says why. Design the phone layout first.
+- A form reads best at 28rem or narrower. Do not stretch a short form to the
+  page width.
+- Interactive targets are at least 44px in both dimensions. A title that
+  links to its item meets this by making the whole card or row the target.
 - Let titles, names, and controls wrap. Nothing scrolls horizontally at 320px.
 
 ## Surfaces and Elevation
@@ -126,6 +132,8 @@ page titles, and mark initials only. Use weights 400, 600, and 700.
   `--ease-standard`.
 - Animate color, opacity, and small transforms. Do not animate layout, and do
   not move content during a background refresh.
+- Show the route progress bar only when a navigation takes longer than 150ms.
+  It is a fixed 3px accent line at the top edge and never moves content.
 - Put every transition and animation inside
   `@media (prefers-reduced-motion: no-preference)`. The interface must be
   complete without motion.
@@ -145,11 +153,20 @@ need the same thing.
 - **Fields.** Use `Field` so the label, hint, and error stay associated with
   the control. Labels sit above controls. Put the hint under the control and
   the error under the hint. Mark optional fields in the label.
-- **Page header.** Use `PageHeader`: an optional eyebrow, the page title, an
-  optional one-sentence description, and optional actions. On a community
-  page the eyebrow should be the community name; some pages still show the
-  name in the description until their slice adopts this. Put the page's main action in the
-  header actions; it wraps below the title on phones.
+- **Back link.** Use `BackLink` for the way back to a parent page: a chevron
+  and "Back to" plus the destination's name in Title Case, such as "Back to
+  Meetups". It sits above the page header, in supporting text color, with a
+  44px target. A page has at most one. Top-level destinations do not have
+  one.
+- **Page toolbar.** When a page has both a back link and a refresh, put them
+  on one row above the header with `.page-toolbar`: back link at the start,
+  the `quiet` Refresh at the end.
+- **Page header.** Use `PageHeader` on every page: an optional eyebrow, the
+  page title, an optional one-sentence description, and optional actions. On
+  a community page the eyebrow is the community name. `PageHeader` also sets
+  the browser's page title to the title, the eyebrow, and Folkstead. Put the
+  page's main action in the header actions; it wraps below the title on
+  phones.
 - **Panels and rows.** Use `.panel` for groups and divided rows for lists.
   A row has a title, one line of supporting text or meta, and at most one
   trailing action or status. Use `.item-rows` for a list of linked rows.
@@ -190,32 +207,41 @@ need the same thing.
   offer a link to each profile.
 - **Empty states.** Use `EmptyState` with a title that names what is missing,
   one sentence on what to do next, and the action when the member can take it.
-- **Menus.** Open from the control that owns them, close on Escape and
-  outside press, and return focus to that control.
+- **Menus.** Open from the control that owns them. Close on Escape, outside
+  press, focus leaving the menu, and navigation, and return focus to the
+  control on Escape. A menu of links and buttons is a disclosure: use
+  `aria-expanded` on the control and ordinary links inside, not menu roles.
+  Use `.menu-popover` for the surface. Mark the current page's link.
 
 ## Feedback and States
 
-- Confirm a successful save with the shared toast. It is brief, never blocks
-  a control, and clears the bottom bar on phones. Keep errors, retries, and
-  persistent instructions inline, next to what they describe.
+- Confirm a successful save with the shared toast. It is one short sentence,
+  never blocks a control, clears itself, and clears the bottom bar on phones.
+  It has no dismiss control and is never the only place a fact appears. Keep
+  errors, retries, and persistent instructions inline, next to what they
+  describe.
 - Show a field error under its field. Show a form or load error where the
   result would have appeared, with a retry when retrying can help.
 - Keep pending indicators inside existing controls or fixed slots. Preserve
   labels, dimensions, and content. Disable actions that depend on fresh data.
+  A navigation that takes longer than a moment shows the route progress bar.
 - A disabled control keeps its label and size. Say why nearby when the reason
   is not obvious.
 - Ask for confirmation before a destructive action, in place, naming what
   will be affected.
-- Keyboard focus is always visible: a 3px ring in the `ring` color. Move
-  focus to the page title after navigation and back to the trigger when a
-  menu closes.
+- Keyboard focus is always visible: a 3px ring in the `ring` color. A skip
+  link is the first stop on every page. After navigation, announce the new
+  page title to assistive technology and leave focus where it is. If the
+  control that had focus is gone, move focus to the page title. When a menu
+  closes with Escape, return focus to its control.
 
 ## Visual Hierarchy and Layout
 
-- Name the page for its destination. Use a short subtitle when members need
-  context, such as the community name. Make the item title easy to find and
-  give the next useful action the strongest emphasis. Keep refresh and
-  dismiss visually quiet with a usable touch target and visible keyboard focus.
+- Name the page for its destination. Put the community name in the eyebrow.
+  Use the description for what the member can do on the page, not for
+  content shown elsewhere. Make the item title easy to find and give the next
+  useful action the strongest emphasis. Keep refresh and dismiss visually
+  quiet with a usable touch target and visible keyboard focus.
 - Group related information with consistent alignment, spacing, and type
   weight. Use shared controls and theme tokens. A border or tinted surface
   should mark a group that benefits from being read together. Pair status
@@ -259,6 +285,19 @@ values, and actions still read together. At both sizes, verify that you can
 identify the item, understand its status, and find the next action at a glance.
 Review light and dark modes, and all six palette and mode combinations when a
 change touches color. Admin → Appearance shows each one.
+
+## Platform Header
+
+The header is one row at every width: the brand, the display mode control,
+and the account menu. Above phone width it also shows Your Communities as a
+link. The account menu shows who is signed in and holds Your Communities (on
+phones), the Communities Dashboard, and Sign out. Signed-out pages show the
+brand and display mode only.
+
+Keep the header free of community content. Inside a community, the eyebrow
+on each page names the community, and the tabs or bottom bar carry its
+navigation. See the [reference decision](plans/reference-findings.md#platform-header-and-wayfinding)
+for the Virtue Crew source and Folkstead's differences.
 
 ## Community Navigation
 

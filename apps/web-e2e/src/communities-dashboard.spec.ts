@@ -4,7 +4,7 @@ import { chatMessageSchema, chatReadPositionSchema } from "../../../libs/contrac
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { memberAccessListSchema } from "../../../libs/contracts/src/members.js";
-import { createCommunity, invite, join, signIn, signUp } from "./fixtures.js";
+import { backLink, createCommunity, goToYourCommunities, invite, join, signIn, signOut, signUp } from "./fixtures.js";
 
 const dashboardPath = "/communities/dashboard";
 const dashboardApi = "**/api/me/communities/dashboard";
@@ -57,9 +57,11 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await page.getByRole("main").getByRole("link", { name: "Your Communities", exact: true }).click();
   const communityName = "Dashboard Garden";
   await createCommunity(page, communityName, "Garden owner");
-  await page.getByRole("link", { name: "Your Communities", exact: true }).click();
+  await goToYourCommunities(page);
   const dashboard = page.getByRole("link", { name: "Communities Dashboard", exact: true });
   await dashboard.press("Enter");
+  await expect(page).toHaveTitle("Communities Dashboard · Folkstead");
+  await backLink(page, "Back to Your Communities");
   const upcoming = page.getByRole("region", { name: "Upcoming Meetups", exact: true });
   const needsReply = page.getByRole("region", { name: "Needs Your Reply", exact: true });
   await expect(upcoming.getByText("No upcoming meetups.", { exact: true })).toBeVisible();
@@ -119,7 +121,7 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
     await refresh.click();
     await oldSession.captured;
     await expect(updatedLink).toHaveCount(0);
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await signOut(page);
     await expect(page).toHaveURL(/\/sign-in$/);
     await signUp(page, outsider, dashboardPath);
     await expect(page.getByRole("heading", { name: "No communities yet", exact: true })).toBeVisible();
@@ -130,7 +132,7 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await expect(updatedLink).toHaveCount(0);
   await page.goto(`/c/${slug}/meetups/${id}`);
   await expect(page.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/sign-in$/);
   await signIn(page, outsider);
   await expect(page).toHaveURL(/\/communities$/);

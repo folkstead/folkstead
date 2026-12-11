@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ZodType } from "zod";
 import { communitiesDashboardSchema, dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard";
 import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard";
-import { Button, PageHeader } from "../../../../libs/ui/src/controls";
+import { BackLink, Button, PageHeader } from "../../../../libs/ui/src/controls";
 import { ApiError, api, sessionSchema } from "../api";
 import { localZone } from "../features/meetups/meetup-time";
 
@@ -192,10 +192,11 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
 
   return (
     <>
-      <div className="row spread dashboard-heading">
-        <PageHeader title="Communities Dashboard" />
-        <Button variant="secondary" disabled={meetups.status === "loading"} aria-busy={meetups.status === "loading"} onClick={() => void refresh()}>Refresh</Button>
+      <div className="page-toolbar">
+        <BackLink><Link to="/communities">Back to Your Communities</Link></BackLink>
+        <Button variant="quiet" disabled={meetups.status === "loading"} aria-busy={meetups.status === "loading"} onClick={() => void refresh()}>Refresh</Button>
       </div>
+      <PageHeader title="Communities Dashboard" />
       {meetups.status === "loading" && <p className="hint" role="status">Loading dashboard…</p>}
       {meetups.status === "ready" && !meetups.data.hasCommunities && <section className="empty">
         <h2>No communities yet</h2>

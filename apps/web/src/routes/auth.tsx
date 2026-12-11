@@ -1,7 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Field } from "../../../../libs/ui/src/controls";
+import { Button, Field, PageHeader } from "../../../../libs/ui/src/controls";
 import { auth } from "../auth-client";
 import { formText, NoticeContext, useAction } from "../state";
 
@@ -20,20 +20,30 @@ interface AuthPageProps {
   token?: string | undefined;
 }
 
-export function SignOut({ next, label = "Sign out" }: { next?: string; label?: string }) {
+/** Signs out of the platform and returns to Sign in, keeping `next` as the destination after the next sign-in. */
+export function useSignOut(next?: string) {
   const { pending, status, run } = useAction();
   const router = useRouter();
   const setNotice = useContext(NoticeContext);
+  return {
+    pending,
+    error: status.message,
+    signOut: () => void run(async () => {
+      const result = await auth.signOut();
+      if (result.error) throw new Error("Sign-out failed");
+      setNotice("");
+      router.clearCache();
+      await router.navigate({ to: "/sign-in", search: next ? { next } : {}, replace: true });
+    }, "We couldn't sign you out. Please try again."),
+  };
+}
+
+export function SignOut({ next, label = "Sign out" }: { next?: string; label?: string }) {
+  const { pending, error, signOut } = useSignOut(next);
   return (
-    <div className="signout">
-      <Button type="button" variant="quiet" disabled={pending} onClick={() => void run(async () => {
-        const result = await auth.signOut();
-        if (result.error) throw new Error("Sign-out failed");
-        setNotice("");
-        router.clearCache();
-        await router.navigate({ to: "/sign-in", search: next ? { next } : {}, replace: true });
-      }, "We couldn't sign you out. Please try again.")}>{label}</Button>
-      {status.message && <p className="error" role="alert">{status.message}</p>}
+    <div className="stack-tight">
+      <Button type="button" variant="quiet" disabled={pending} onClick={signOut}>{label}</Button>
+      {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
 }
@@ -122,10 +132,7 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
 
   return (
     <>
-      <section className="intro">
-        <h1>{titles[mode]}</h1>
-        {mode === "signin" && <p>Sign in once. Choose how you show up in each community.</p>}
-      </section>
+      <PageHeader title={titles[mode]}>{mode === "signin" ? "Sign in once. Choose how you show up in each community." : undefined}</PageHeader>
       <div className="layout">
         <form className="panel form-stack" onSubmit={submit} aria-busy={pending}>
           {!invalidReset && !signupComplete && <>

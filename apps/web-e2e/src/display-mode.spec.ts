@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { createCommunity, signIn, signUp } from "./fixtures.js";
+import { createCommunity, signIn, signOut, signUp } from "./fixtures.js";
 import { accentTokens, contrast, displayMode, expectReadable, luminance, rgb, tokens, withoutAccents } from "./theme.js";
 
 function colorScheme(page: Page) {
@@ -121,7 +121,7 @@ test("Dark mode covers signed-out and community pages, keeps the shell on Grove,
 
   // The choice belongs to this browser, so it survives signing out and back in.
   await displayMode(page).selectOption({ label: "Dark" });
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(displayMode(page)).toHaveValue("dark");
   await expect.poll(() => colorScheme(page)).toBe("dark");
@@ -153,11 +153,10 @@ test("Display mode stays compact, operable, and focus-visible at phone width", a
   await expect.poll(() => colorScheme(page)).toBe("dark");
 });
 
-test("the phone header keeps two rows with wide fonts", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("the phone header stays on one row with wide fonts", async ({ page }) => {
   await signUp(page, "display-mode-phone@example.test");
   await expect(page.getByRole("heading", { name: "Your Communities", exact: true })).toBeVisible();
-  // Wide fallback fonts on some systems must not push the header onto a third row.
+  // Wide fallback fonts on some systems must not push the header onto a second row.
   await page.addStyleTag({ content: "body { font-family: Verdana, 'DejaVu Sans', sans-serif; font-size: 105%; }" });
   const header = page.getByRole("banner");
   const top = async (locator: Locator) => {
@@ -165,10 +164,15 @@ test("the phone header keeps two rows with wide fonts", async ({ page }) => {
     if (!box) throw new Error("Expected a visible header item");
     return Math.round(box.y);
   };
-  const brandRow = await top(header.getByRole("link", { name: "folkstead", exact: true }));
-  expect(await top(page.locator(".display-mode"))).toBeLessThanOrEqual(brandRow + 8);
-  const account = header.getByRole("navigation", { name: "Account", exact: true });
-  const accountRow = await top(account.getByRole("link", { name: "Your Communities", exact: true }));
-  expect(accountRow).toBeGreaterThan(brandRow);
-  expect(await top(account.getByRole("button", { name: "Sign out", exact: true }))).toBe(accountRow);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const brandRow = await top(header.getByRole("link", { name: "folkstead", exact: true }));
+    expect(Math.abs(await top(page.locator(".display-mode")) - brandRow)).toBeLessThanOrEqual(8);
+    expect(Math.abs(await top(header.getByRole("button", { name: "Account menu", exact: true })) - brandRow)).toBeLessThanOrEqual(8);
+    expect((await header.boundingBox())?.height ?? 0).toBeLessThanOrEqual(60);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  await page.getByRole("button", { name: "Account menu", exact: true }).click();
+  await expect(page.locator("#account-menu")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
