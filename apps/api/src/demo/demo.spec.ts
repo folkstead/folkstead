@@ -7,7 +7,7 @@ import * as schema from "../db/schema.js";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { and, eq, is, sql } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
-import { communitiesSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
+import { communitiesSchema, communitySchema, communityThemeSchema } from "../../../../libs/contracts/src/community.js";
 import { memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
 import { profileDateSettingsSchema } from "../../../../libs/contracts/src/profile-dates.js";
 import { community, user } from "../db/schema.js";
@@ -55,6 +55,12 @@ async function dateSettings(testApp: TestApp, communityId: string, cookie: strin
   expect(response.status).toBe(200);
   return profileDateSettingsSchema.parse(await response.json());
 }
+
+it("gives each seeded community its own theme from the full palette pool", async () => {
+  expect((await app.request("/api/dev/demo/seed", { method: "POST" })).status).toBe(200);
+  const themes = app.db.select({ theme: community.theme }).from(community).all().map((row) => row.theme);
+  expect([...themes].sort()).toEqual([...communityThemeSchema.options].sort());
+});
 
 it("seeds verified examples once, preserves edits, and enters normal isolated memberships", async () => {
   expect((await app.request("/api/dev/demo")).status).toBe(200);
