@@ -62,7 +62,6 @@ const sectionSchema = subsectionSchema.extend({
 });
 
 const layoutSchema = z.strictObject({
-  fieldIds: z.array(stableIdSchema),
   sections: z.array(sectionSchema),
 });
 
@@ -74,7 +73,10 @@ export const profileDateSettingsSchema = z.strictObject({
 
 export const updateProfileDateSettingsSchema = profileDateSettingsSchema
   .omit({ revision: true })
-  .extend({ expectedRevision: revisionSchema });
+  .extend({
+    layout: z.strictObject({ sections: z.array(sectionSchema).min(1, "Add at least one section.") }),
+    expectedRevision: revisionSchema,
+  });
 
 const fullDateSchema = z.iso.date().refine((value) => !value.startsWith("0000-"));
 const monthDaySchema = z.string().regex(/^\d{2}-\d{2}$/)

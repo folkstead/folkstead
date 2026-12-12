@@ -76,7 +76,8 @@ async function memberDates(name: string) {
     { id: randomUUID(), name: "Celebrations", fieldIds: [birthday.id] },
   ] };
   const privateGroup = { id: randomUUID(), name: "Private heading", icon: null, fieldIds: [milestone.id], subsections: [] };
-  const layout = { fieldIds: [], sections: [visibleGroup, privateGroup] };
+  const layout = { sections: [visibleGroup, privateGroup] };
+  const archivedLayout = { sections: [{ id: randomUUID(), name: "Dates", icon: null, fieldIds: [], subsections: [] }] };
   const fields = [birthday, milestone];
   async function settings(expectedRevision: number, archive: "birthday" | "all" | "none" = "none") {
     const response = await put({
@@ -84,7 +85,7 @@ async function memberDates(name: string) {
       fields: fields.map((field) => ({
         ...field, archived: archive === "all" || (archive === "birthday" && field.id === birthday.id),
       })),
-      layout: archive === "all" ? emptyLayout : archive === "birthday" ? { fieldIds: [], sections: [privateGroup] } : layout,
+      layout: archive === "all" ? archivedLayout : archive === "birthday" ? { sections: [privateGroup] } : layout,
     }, id);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ revision: expectedRevision + 1 });
@@ -126,7 +127,7 @@ it("member entries validate calendar dates and expose only explicitly shared dat
   expect(await shared.json()).toEqual({
     displayName: "Community member", isViewer: false,
     fields: [{ id: birthday.id, name: "Birthday", type: "date", format: "month-day", value: "02-29", audience: "community-members" }],
-    layout: { fieldIds: [], sections: [visibleGroup] },
+    layout: { sections: [visibleGroup] },
   });
   const admin = await app.request(settingsPath(id), { cookie: owner });
   expect(JSON.stringify(await admin.json())).not.toMatch(/02-29|2096|membershipId/);
@@ -273,7 +274,7 @@ it("member entries stay scoped to the active membership and cascade when it is d
 afterAll(async () => app?.close());
 
 const settingsPath = (id = communityId) => "/api/communities/" + id + "/profile-dates/settings";
-const emptyLayout = { fieldIds: [], sections: [] };
+const emptyLayout = { sections: [] };
 
 function put(json: object, id = communityId, cookie = owner) {
   return app.request(settingsPath(id), { method: "PUT", cookie, json });
@@ -293,14 +294,18 @@ it("owner settings start empty and atomically preserve field identities when fla
   const fields = [birthday, soberDate, firstMeeting];
   const inner = { id: randomUUID(), name: "Milestones", fieldIds: [firstMeeting.id] };
   const section = { id: randomUUID(), name: "About me", fieldIds: [soberDate.id], subsections: [inner] };
-  const layout = { fieldIds: [birthday.id], sections: [section] };
+  const dates = { id: randomUUID(), name: "Dates", icon: null, fieldIds: [birthday.id], subsections: [] };
+  const layout = { sections: [dates, section] };
   const input = { expectedRevision: 0, fields, layout };
   const concurrent = await Promise.all([put(input), put(input)]);
   expect(concurrent.map(({ status }) => status).sort()).toEqual([200, 409]);
   const first = concurrent.find(({ ok }) => ok);
   expect(await first?.json()).toMatchObject({ revision: 1, layout });
   expect((await put(input, otherCommunityId)).status).toBe(400);
-  expect((await put({ ...input, fields: [], layout: { ...emptyLayout, sections: [{ ...section, fieldIds: [], subsections: [] }] } }, otherCommunityId)).status).toBe(400);
+  expect((await put({ ...input, fields: [], layout: { sections: [{ ...section, fieldIds: [], subsections: [] }] } }, otherCommunityId)).status).toBe(400);
+  // A layout needs a section, and every active date needs one.
+  expect((await put({ expectedRevision: 1, fields: [], layout: emptyLayout })).status).toBe(400);
+  expect((await put({ expectedRevision: 1, fields, layout: { sections: [{ ...dates, fieldIds: [birthday.id] }, { ...section, fieldIds: [], subsections: [] }] } })).status).toBe(400);
 
   for (const invalid of [
     { ...input, fields: [birthday, { ...soberDate, sharing: undefined }, firstMeeting] },
@@ -308,19 +313,20 @@ it("owner settings start empty and atomically preserve field identities when fla
     { ...input, fields: [{ ...birthday, name: " " }, soberDate, firstMeeting] },
     { ...input, fields: [{ ...birthday, helpText: "x".repeat(1_000) }, soberDate, firstMeeting] },
     { ...input, fields: [{ ...birthday, format: "full-date" }, soberDate, firstMeeting] },
-    { ...input, layout: { ...layout, fieldIds: [soberDate.id] } },
-    { ...input, layout: { ...layout, fieldIds: [randomUUID()] } },
+    { ...input, layout: { sections: [{ ...dates, fieldIds: [birthday.id, soberDate.id] }, section] } },
+    { ...input, layout: { sections: [{ ...dates, fieldIds: [randomUUID()] }, section] } },
     { ...input, layout: { ...layout, sections: [{ ...section, subsections: [{ ...inner, subsections: [inner] }] }] } },
-    { ...input, fields: [birthday, soberDate], layout: { fieldIds: [birthday.id, soberDate.id], sections: [] } },
+    { ...input, fields: [birthday, soberDate], layout: { sections: [] } },
   ]) {
     expect((await put({ ...invalid, expectedRevision: 1 })).status).toBe(400);
   }
 
   const renamedBirthday = { ...birthday, name: " Date of birth " };
   const renamed = [renamedBirthday, soberDate, firstMeeting];
-  const withoutSubsection = { ...layout, sections: [{ ...section, fieldIds: [soberDate.id, firstMeeting.id], subsections: [] }] };
-  const flattened = { fieldIds: [birthday.id, soberDate.id, firstMeeting.id], sections: [] };
-  const archived = { fieldIds: [birthday.id, firstMeeting.id], sections: [] };
+  const withoutSubsection = { sections: [dates, { ...section, fieldIds: [soberDate.id, firstMeeting.id], subsections: [] }] };
+  const emptied = { ...section, fieldIds: [], subsections: [] };
+  const flattened = { sections: [{ ...dates, fieldIds: [birthday.id, soberDate.id, firstMeeting.id] }, emptied] };
+  const archived = { sections: [{ ...dates, fieldIds: [birthday.id, firstMeeting.id] }, emptied] };
   for (const [index, [nextFields, nextLayout]] of [
     [renamed, withoutSubsection],
     [renamed, flattened],
@@ -351,7 +357,7 @@ it("section icons are saved per community and shown in settings, own profile, an
   const section = { id: randomUUID(), name: "Celebrations", fieldIds: [birthday.id], icon: "cake",
     subsections: [{ id: randomUUID(), name: "Family", fieldIds: [] }] };
   const unset = { id: randomUUID(), name: "Other dates", fieldIds: [], subsections: [] };
-  const input = { expectedRevision: 0, fields: [birthday], layout: { fieldIds: [], sections: [section, unset] } };
+  const input = { expectedRevision: 0, fields: [birthday], layout: { sections: [section, unset] } };
   const response = await put(input, id);
   expect(response.status).toBe(200);
   const saved = profileDateSettingsSchema.parse(await response.json());
@@ -367,9 +373,9 @@ it("section icons are saved per community and shown in settings, own profile, an
   const shared = sharedMemberProfileSchema.parse(await (await sharedProfile(id, membershipId)).json());
   expect(shared.layout.sections.map(({ name, icon }) => ({ name, icon }))).toEqual([{ name: "Celebrations", icon: "cake" }]);
 
-  const changed = await put({ ...input, expectedRevision: 1, layout: { fieldIds: [], sections: [{ ...section, icon: "heart" }, unset] } }, id);
+  const changed = await put({ ...input, expectedRevision: 1, layout: { sections: [{ ...section, icon: "heart" }, unset] } }, id);
   expect(profileDateSettingsSchema.parse(await changed.json()).layout.sections.map(({ icon }) => icon)).toEqual(["heart", null]);
-  const cleared = await put({ ...input, expectedRevision: 2, layout: { fieldIds: [], sections: [{ ...section, icon: null }, unset] } }, id);
+  const cleared = await put({ ...input, expectedRevision: 2, layout: { sections: [{ ...section, icon: null }, unset] } }, id);
   expect(profileDateSettingsSchema.parse(await cleared.json()).layout.sections.map(({ icon }) => icon)).toEqual([null, null]);
 
   const other = profileDateSettingsSchema.parse(await (await app.request(settingsPath(otherCommunityId), { cookie: owner })).json());
@@ -379,19 +385,19 @@ it("section icons are saved per community and shown in settings, own profile, an
 it("rejects unknown section icons and leaves saved icons unchanged", async () => {
   const id = await createCommunity("Invalid section icons");
   const section = { id: randomUUID(), name: "Celebrations", fieldIds: [], icon: "star", subsections: [] };
-  const input = { expectedRevision: 0, fields: [], layout: { fieldIds: [], sections: [section] } };
+  const input = { expectedRevision: 0, fields: [], layout: { sections: [section] } };
   expect((await put(input, id)).status).toBe(200);
   for (const icon of ["skull", "", 7, ["star"]]) {
-    const response = await put({ ...input, expectedRevision: 1, layout: { fieldIds: [], sections: [{ ...section, icon }] } }, id);
+    const response = await put({ ...input, expectedRevision: 1, layout: { sections: [{ ...section, icon }] } }, id);
     expect(response.status).toBe(400);
   }
   const subsection = { id: randomUUID(), name: "Kids", fieldIds: [], icon: "star" };
-  expect((await put({ ...input, expectedRevision: 1, layout: { fieldIds: [], sections: [{ ...section, subsections: [subsection] }] } }, id)).status).toBe(400);
+  expect((await put({ ...input, expectedRevision: 1, layout: { sections: [{ ...section, subsections: [subsection] }] } }, id)).status).toBe(400);
   const after = profileDateSettingsSchema.parse(await (await app.request(settingsPath(id), { cookie: owner })).json());
   expect(after).toMatchObject({ revision: 1, layout: { sections: [{ icon: "star" }] } });
   // Older clients that omit the icon leave a section without one.
   const withoutIcon = { id: section.id, name: section.name, fieldIds: section.fieldIds, subsections: section.subsections };
-  const legacy = await put({ ...input, expectedRevision: 1, layout: { fieldIds: [], sections: [withoutIcon] } }, id);
+  const legacy = await put({ ...input, expectedRevision: 1, layout: { sections: [withoutIcon] } }, id);
   expect(profileDateSettingsSchema.parse(await legacy.json()).layout.sections[0]?.icon).toBeNull();
 });
 
@@ -479,6 +485,65 @@ it("legacy field sharing preserves identifiers and archives dates from disabled 
         expect(upgraded.db.select().from(profileDateEntry).where(eq(profileDateEntry.membershipId, membershipId)).get())
           .toEqual({ communityId, membershipId, fieldId, value: "06-01", shared: enabled, version: enabled ? 3 : 4 });
       }
+    } finally {
+      upgraded.close();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it("the default section migration moves ungrouped active dates into a first Dates section", () => {
+  const directory = mkdtempSync(join(tmpdir(), "folkstead-default-section-"));
+  const path = join(directory, "before-default-section.sqlite");
+  const [ungrouped, grouped] = [randomUUID(), randomUUID()];
+  const existingSection = randomUUID();
+  const [late, early, archived, kept] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  try {
+    const sqlite = new Sqlite(path);
+    try {
+      sqlite.pragma("foreign_keys = ON");
+      sqlite.exec("CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)");
+      const record = sqlite.prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)");
+      const prior = readMigrationFiles({ migrationsFolder: "apps/api/migrations" }).slice(0, 21);
+      expect(prior).toHaveLength(21);
+      for (const migration of prior) {
+        for (const statement of migration.sql) sqlite.exec(statement);
+        record.run(migration.hash, migration.folderMillis);
+      }
+      for (const communityId of [ungrouped, grouped]) {
+        sqlite.prepare(`INSERT INTO community (id, slug, name, purpose, guidelines, theme, created_at)
+          VALUES (?, ?, 'Older community', 'Spend time together', 'Be kind', 'grove', 0)`).run(communityId, communityId);
+        sqlite.prepare("INSERT INTO profile_date_settings (community_id, revision) VALUES (?, 3)").run(communityId);
+      }
+      sqlite.prepare("INSERT INTO profile_date_section (id, community_id, name, position) VALUES (?, ?, 'About me', 0)")
+        .run(existingSection, ungrouped);
+      const insertField = sqlite.prepare(`INSERT INTO profile_date_field (id, community_id, section_id, name, help_text, format, archived, position)
+        VALUES (?, ?, ?, ?, '', 'month-day', ?, ?)`);
+      insertField.run(late, ungrouped, null, "Late", 0, 1);
+      insertField.run(early, ungrouped, null, "Early", 0, 0);
+      insertField.run(archived, ungrouped, null, "Archived", 1, 2);
+      insertField.run(kept, grouped, null, "Kept", 1, 0);
+    } finally {
+      sqlite.close();
+    }
+    const upgraded = openDatabase(path);
+    try {
+      const sections = upgraded.db.select().from(profileDateSection).where(eq(profileDateSection.communityId, ungrouped)).all()
+        .sort((a, b) => a.position - b.position);
+      expect(sections).toMatchObject([
+        { name: "Dates", icon: null, parentId: null, position: 0 }, { id: existingSection, name: "About me", position: 1 },
+      ]);
+      const datesId = sections[0]?.id ?? "";
+      expect(datesId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      const field = (id: string) => upgraded.db.select().from(profileDateField).where(eq(profileDateField.id, id)).get();
+      expect(field(late)).toMatchObject({ sectionId: datesId, position: 1 });
+      expect(field(early)).toMatchObject({ sectionId: datesId, position: 0 });
+      expect(field(archived)?.sectionId).toBeNull();
+      expect(field(kept)?.sectionId).toBeNull();
+      expect(upgraded.db.select().from(profileDateSection).where(eq(profileDateSection.communityId, grouped)).all()).toEqual([]);
+      const revision = (id: string) => upgraded.db.select().from(profileDateSettings).where(eq(profileDateSettings.communityId, id)).get()?.revision;
+      expect([revision(ungrouped), revision(grouped)]).toEqual([4, 3]);
     } finally {
       upgraded.close();
     }

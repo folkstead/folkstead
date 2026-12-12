@@ -60,6 +60,8 @@ interface SaveField { id: string; archived: unknown; [key: string]: unknown }
 
 async function scenario(name: string) {
   const communityId = await createCommunity(name);
+  const sectionId = randomUUID();
+  const layoutOf = (fieldIds: string[]) => ({ sections: [{ id: sectionId, name: "Dates", icon: null, fieldIds, subsections: [] }] });
   const put = (json: object) => app.request(settingsPath(communityId), { method: "PUT", cookie: owner, json });
   const read = async () => {
     const response = await app.request(settingsPath(communityId), { cookie: owner });
@@ -70,7 +72,7 @@ async function scenario(name: string) {
     const current = await read();
     const response = await put({
       expectedRevision: expectedRevision ?? current.revision, fields,
-      layout: { fieldIds: fields.filter(({ archived }) => archived === false).map(({ id }) => id), sections: [] },
+      layout: layoutOf(fields.filter(({ archived }) => archived === false).map(({ id }) => id)),
     });
     return response;
   }
@@ -95,7 +97,7 @@ async function scenario(name: string) {
     expect(response.status).toBe(200);
     return sharedMemberProfileSchema.parse(await response.json());
   }
-  return { communityId, put, read, save, join, write, me, profile, profilePath };
+  return { communityId, layoutOf, put, read, save, join, write, me, profile, profilePath };
 }
 
 it("choice settings add a field with ordered options and report each field's type", async () => {
@@ -106,7 +108,7 @@ it("choice settings add a field with ordered options and report each field's typ
   expect(response.status).toBe(200);
   const settings = profileDateSettingsSchema.parse(await response.json());
   expect(settings.fields).toEqual([date, choice]);
-  expect(settings.layout.fieldIds).toEqual([date.id, choice.id]);
+  expect(settings.layout.sections[0]?.fieldIds).toEqual([date.id, choice.id]);
   expect(app.db.select({ type: profileDateField.type, format: profileDateField.format }).from(profileDateField)
     .where(eq(profileDateField.id, choice.id)).get()).toEqual({ type: "choice", format: "multiple" });
 });
@@ -138,12 +140,12 @@ it("choice settings errors name fields rather than dates", async () => {
   const s = await scenario("Choice messages");
   const choice = choiceField();
   const errorOf = async (response: Response) => JSON.stringify(await response.json());
-  expect(await errorOf(await s.put({ expectedRevision: 0, fields: [choice, choice], layout: { fieldIds: [choice.id], sections: [] } })))
+  expect(await errorOf(await s.put({ expectedRevision: 0, fields: [choice, choice], layout: s.layoutOf([choice.id]) })))
     .toContain("Use a unique ID for each field.");
-  expect(await errorOf(await s.put({ expectedRevision: 0, fields: [choice], layout: { fieldIds: [], sections: [] } })))
+  expect(await errorOf(await s.put({ expectedRevision: 0, fields: [choice], layout: s.layoutOf([]) })))
     .toContain("Place each active field exactly once.");
   expect((await s.save([choice])).status).toBe(200);
-  expect(await errorOf(await s.put({ expectedRevision: 1, fields: [], layout: { fieldIds: [], sections: [] } })))
+  expect(await errorOf(await s.put({ expectedRevision: 1, fields: [], layout: s.layoutOf([]) })))
     .toContain("Archive saved fields instead of removing them.");
 });
 

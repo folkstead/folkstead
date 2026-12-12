@@ -19,7 +19,7 @@ export type DemoCommunity = {
   /** A member whose access is suspended, so Community Admin has someone to restore. */
   suspended?: string;
   mainDates: DateExample[];
-  /** A Community Visible Choice field, placed after the dates on the main list. */
+  /** A Community Visible Choice field, placed after the dates in the first section. */
   choice?: ChoiceExample;
   nestedDate?: { section: string; icon: typeof schema.profileDateSection.$inferInsert["icon"]; subsection: string; field: DateExample };
   content: CommunityContent;
@@ -551,15 +551,15 @@ export const communities: DemoCommunity[] = [
     members: rummikubMembers, mainDates: [birthday, joined], content: rummikub },
   { community: { slug: "mahjong-1", name: "Mahjong 1", purpose: "Thursday mahjong with rotating tables.", guidelines: "Respect each table and let every player finish a turn.", theme: "ink" },
     members: mahjong1Members, mainDates: [birthday, joined], content: mahjong1 },
-  { community: { slug: "mahjong-2", name: "Mahjong 2", purpose: "A smaller mahjong group that meets on weekends.", guidelines: "Arrive on time and bring a dessert when you can.", theme: "ink" },
+  { community: { slug: "mahjong-2", name: "Mahjong 2", purpose: "A smaller mahjong group that meets on weekends.", guidelines: "Arrive on time and bring a dessert when you can.", theme: "tide" },
     members: mahjong2Members, mainDates: [birthday, joined], content: mahjong2 },
-  { community: { slug: "samba-1", name: "Samba 1", purpose: "Rehearsals and parades for our first samba band.", guidelines: "Show up on time, look after each other, and keep the rhythm fun.", theme: "clay" },
+  { community: { slug: "samba-1", name: "Samba 1", purpose: "Rehearsals and parades for our first samba band.", guidelines: "Show up on time, look after each other, and keep the rhythm fun.", theme: "berry" },
     members: samba1Members, suspended: "Cheryl A", mainDates: [birthday, joined],
     nestedDate: { section: "Samba journey", icon: "star", subsection: "Milestones", field: { name: "First Parade", format: "full-date", sharing: "selected-or-community" } },
     content: samba1 },
-  { community: { slug: "samba-2", name: "Samba 2", purpose: "Our second samba band, rehearsing on Tuesday evenings.", guidelines: "Be on time, share instruments, and cheer each other on.", theme: "grove" },
+  { community: { slug: "samba-2", name: "Samba 2", purpose: "Our second samba band, rehearsing on Tuesday evenings.", guidelines: "Be on time, share instruments, and cheer each other on.", theme: "ochre" },
     members: samba2Members, mainDates: [birthday, joined], content: samba2 },
-  { community: { slug: "poker-night", name: "Poker Night", purpose: "A friendly game with a rotating host.", guidelines: "Keep stakes small and the mood light.", theme: "ink" },
+  { community: { slug: "poker-night", name: "Poker Night", purpose: "A friendly game with a rotating host.", guidelines: "Keep stakes small and the mood light.", theme: "slate" },
     members: pokerMembers, mainDates: [birthday, joined], content: poker },
   { community: { slug: "social-group-1", name: "Social Group 1", purpose: "Coffee, dinners, and day trips for neighbors.", guidelines: "Everyone is welcome and every plan is optional.", theme: "grove" },
     members: social1Members, mainDates: [birthday, joined], content: social1,
@@ -572,8 +572,8 @@ export const communities: DemoCommunity[] = [
         "Dylan H": { options: ["Can set up"], shared: false },
       },
     } },
-  { community: { slug: "social-group-2", name: "Social Group 2", purpose: "Brunches and movie nights.", guidelines: "Be welcoming and reply to plans so we can book.", theme: "grove" },
+  { community: { slug: "social-group-2", name: "Social Group 2", purpose: "Brunches and movie nights.", guidelines: "Be welcoming and reply to plans so we can book.", theme: "plum" },
     members: social2Members, mainDates: [birthday, joined], content: social2 },
-  { community: { slug: "social-group-3", name: "Social Group 3", purpose: "A small group for tea and crafts.", guidelines: "Keep it cozy and kind.", theme: "clay" },
+  { community: { slug: "social-group-3", name: "Social Group 3", purpose: "A small group for tea and crafts.", guidelines: "Keep it cozy and kind.", theme: "olive" },
     members: social3Members, mainDates: [birthday, joined], content: social3 },
 ];

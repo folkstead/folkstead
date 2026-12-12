@@ -33,7 +33,7 @@ it("names a blank profile date field in plain words", () => {
   const result = profileDateSettingsSchema.safeParse({
     revision: 0,
     fields: [{ id: "6769c75d-9da3-4f0f-a15c-75913abe7fd2", name: " ", helpText: "", type: "date", format: "month-day", archived: false, sharing: "only-me" }],
-    layout: { fieldIds: [], sections: [] },
+    layout: { sections: [] },
   });
   const text = JSON.stringify(result.error?.issues);
   expect(text).toContain("Enter a name.");
@@ -44,7 +44,7 @@ it("names bad choice options in plain words", () => {
   const field = (options: { id: string; label: string }[]) => profileDateSettingsSchema.safeParse({
     revision: 0,
     fields: [{ id: "6769c75d-9da3-4f0f-a15c-75913abe7fd3", type: "choice", name: "Interests", helpText: "", archived: false, sharing: "community-visible", options }],
-    layout: { fieldIds: [], sections: [] },
+    layout: { sections: [] },
   });
   const one = { id: "6769c75d-9da3-4f0f-a15c-75913abe7fd4", label: "Host" };
   const two = { id: "6769c75d-9da3-4f0f-a15c-75913abe7fd5", label: " host " };

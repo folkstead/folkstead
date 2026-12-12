@@ -39,7 +39,7 @@ Use tokens by role. Do not write literal colors in feature styles.
 | `success`, `success-surface` | Confirmations |
 | `ring` | Keyboard focus |
 
-- A community's saved palette (Grove, Clay, or Ink) sets `primary`,
+- A community's saved palette (Grove, Clay, Ink, Tide, Plum, Berry, Ochre, Olive, or Slate) sets `primary`,
   `primary-foreground`, `secondary`, and `ring` inside that community. Each
   palette has a light and a dark version. Neutrals are shared within a mode.
   The platform header and signed-out pages use Grove.
@@ -57,7 +57,7 @@ Use tokens by role. Do not write literal colors in feature styles.
 - Hover and pressed states of neutral controls use `muted`. Reserve
   `secondary` for the current or selected item.
 - Text meets 4.5:1 against its surface. Large text, control boundaries, and
-  the focus ring meet 3:1. When a token changes, check all six palette and mode
+  the focus ring meet 3:1. When a token changes, check all eighteen palette and mode
   combinations; the community-themes and display-mode browser journeys enforce
   these pairs.
 - Pair status color with text, and never use color as the only signal.
@@ -280,9 +280,12 @@ need the same thing.
   person will see, show those choices in the preview and label them distinctly
   from that person’s saved selection.
 - Put values people need to compare next to each other in the reading order.
-  In a reschedule notice, pair each start time with its time zone and duration
+  In a reschedule notice, pair each start time with its duration
   under **Previously** and **Now**. A cancellation can fit in a compact row
   with its title and status. Use prose for additional context or an instruction.
+- Show times in the member’s local time without a time zone label. Name zones
+  only to disambiguate a range that crosses a clock change; otherwise they
+  appear only in profile and scheduling settings.
 - Keep content and control positions stable during background refreshes.
   Show an empty state after a successful load returns no items.
 
@@ -309,7 +312,7 @@ At phone widths, check for horizontal scrolling and make sure controls can
 scroll clear of fixed navigation. At desktop width, check that related labels,
 values, and actions still read together. At every size, verify that you can
 identify the item, understand its status, and find the next action at a glance.
-Review light and dark modes, and all six palette and mode combinations when a
+Review light and dark modes, and all eighteen palette and mode combinations when a
 change touches color. Admin → Appearance shows each one.
 
 Check each state, not only the loaded page: empty, loading, load failure,

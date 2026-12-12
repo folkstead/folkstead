@@ -24,7 +24,7 @@ const choiceField = (extra: Partial<ChoiceEntry> = {}): ChoiceEntry => ({
 });
 const profile = (field: ChoiceEntry, revision = 1): SelfProfileDates => ({
   revision, membershipId: "10000000-0000-4000-8000-000000000002", displayName: "Rae", fields: [field],
-  layout: { fieldIds: [fieldId], sections: [] }, inactiveEntries: [],
+  layout: { sections: [{ id: "10000000-0000-4000-8000-000000000009", name: "Dates", icon: null, fieldIds: [fieldId], subsections: [] }] }, inactiveEntries: [],
 });
 
 let container: HTMLDivElement;
@@ -185,7 +185,7 @@ it("keeps the draft after a conflict and asks for confirmation again", async () 
 it("lists saved choices from an archived field and deletes them", async () => {
   const inactive: SelfProfileDates = {
     revision: 2, membershipId: "10000000-0000-4000-8000-000000000002", displayName: "Rae", fields: [],
-    layout: { fieldIds: [], sections: [] },
+    layout: { sections: [] },
     inactiveEntries: [{ id: fieldId, name: "Volunteer interests", helpText: "", type: "choice", choices: ["Can host", "Can set up"], version: 3 }],
   };
   let stored = inactive;

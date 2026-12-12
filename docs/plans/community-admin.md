@@ -31,7 +31,7 @@ them. Use each slice’s prerequisites to determine when it can start.
 | Section | First iteration |
 | --- | --- |
 | Community Details | Edit name, purpose, and guidelines while keeping the existing community URL. Allow separate replacement of the community logo using the existing upload rules. |
-| Appearance | Preview Grove, Clay, or Ink and explicitly save the selected theme for this community. |
+| Appearance | Preview one of nine palettes (Grove, Clay, Ink, Tide, Plum, Berry, Ochre, Olive, Slate) and explicitly save the selected theme for this community. |
 | Privacy & Access | Explain invitation-only joining, what verified invitees can see, which content requires membership, and how Profile Dates sharing works. Link to the relevant owner controls. |
 | Members & Invitations | Bring the existing invitation controls into Admin and link to the [member directory](members-directory.md). Keep the existing invitation URL and legacy redirects working; do not add a standalone navigation shortcut. |
 | Profile Fields | Keep the existing Profile Dates configuration and layout editor. |
@@ -253,6 +253,25 @@ mode after reloading; and that another community and the platform shell keep
 theirs. The `display-mode` journey checks that neutrals are shared and the
 shell stays on Grove.
 
+**Palette pool expanded** The pool later grew from three palettes to nine: Tide,
+Plum, Berry, Ochre, Olive, and Slate join Grove, Clay, and Ink, giving eighteen
+palette and mode combinations. A community stores one of the nine slugs; no
+migration was needed because the column has no check constraint. The new
+palettes were checked against the same contrast pairs as the originals.
+
+| Palette | Light primary / secondary / ring | Dark primary / secondary / ring |
+| --- | --- | --- |
+| Tide | `#1f5a5b` / `#dcefed` / `#2c6d6e` | `#8fd0cc` / `#21332f` / `#7cc6c1` |
+| Plum | `#5b3d6b` / `#efe4f3` / `#6e4b80` | `#cfaee0` / `#322839` / `#c29cd6` |
+| Berry | `#7a2f4d` / `#f6e1e8` / `#8c3a5b` | `#eba5bf` / `#3a2530` / `#e292b0` |
+| Ochre | `#6b4f12` / `#f5ebcf` / `#7d5d18` | `#e3c27a` / `#36301f` / `#d9b563` |
+| Olive | `#4f5a1e` / `#ecefd6` / `#5f6c26` | `#c3cf8a` / `#2e3220` / `#b5c374` |
+| Slate | `#45484f` / `#e7e8ea` / `#575b63` | `#c2c6cf` / `#2c2f33` / `#b1b6c1` |
+
+`primary-foreground` is white in every light palette; dark values are Tide
+`#0e2423`, Plum `#24142d`, Berry `#2e0f1c`, Ochre `#261b05`, Olive `#1c2108`,
+and Slate `#1a1c21`.
+
 The same PR applied the [visual foundation](visual-foundation.md) to the
 Admin screens: the landing page lists sections as linked rows, Member Access
 uses a segmented switch and member rows, and confirmations use the shared
@@ -314,8 +333,10 @@ value picks recipients from the active members of that community.
 | Only Me or Community Members | **Only Me** or **Community Members** |
 | Only Me, Selected Members, or Community Members | Any of the three |
 
-Existing fields keep their policy, so Selected Members appears only where an
-owner turns it on. Every new or edited value still starts at **Only Me**.
+Existing fields keep their policy. A field an owner adds starts with the most
+open policy, **Only Me, Selected Members, or Community Members**, and the owner
+can narrow it before or after adding. This only widens the choices offered;
+every new or edited value still starts at **Only Me**.
 
 ### Confirmed decisions
 

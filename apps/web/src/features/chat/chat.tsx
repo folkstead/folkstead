@@ -325,7 +325,7 @@ function ChatMeetupCard({ meetup, slug, navigate, id }: ChatCardProps & { meetup
   return <div className="chat-card" id={id}>
     <span className="chat-card-kind">Meetup</span>
     <a href={`/c/${encodeURIComponent(slug)}/meetups/${encodeURIComponent(meetup.id)}`} onClick={clientLink(navigate)}>{meetup.title}</a>
-    <MeetupTime meetup={meetup} showPlanningTime={false} />
+    <MeetupTime meetup={meetup} />
     <MeetupStatus meetup={meetup} />
   </div>;
 }

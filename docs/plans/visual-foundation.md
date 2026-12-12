@@ -13,7 +13,7 @@ No backend changes and no per-feature screen redesign. The rules live in the
 
 - Warm neutral canvas and near-white panels with a hairline edge and a very low
   warm shadow.
-- The community palette (Grove, Clay, Ink) is the only color: primary action,
+- The community palette (one of nine, from Grove to Slate) is the only color: primary action,
   links, current navigation, the community mark, the eyebrow, and one featured
   surface.
 - A system serif for `h1` and mark initials (`--font-heading`; point it at

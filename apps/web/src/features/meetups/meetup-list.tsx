@@ -10,7 +10,7 @@ import { api } from "../../api";
 import { useAction, useOlderPages } from "../../state";
 import { BallotSection, useBallotList } from "./ballot-section";
 import { MeetupNoticeCard } from "./meetup-change-notice";
-import { answerLabels, localZone, MeetupStatus, MeetupTime } from "./meetup-time";
+import { answerLabels, MeetupStatus, MeetupTime } from "./meetup-time";
 import { meetupAccessDenied, meetupListPath, useMeetupResource } from "./resource";
 import type { MeetupPage, MeetupView } from "./resource";
 
@@ -21,7 +21,7 @@ function MeetupCard({ meetup, slug, featured = false }: { meetup: MeetupListSumm
         <h3><Link to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: meetup.id }}>{meetup.title}</Link></h3>
         <MeetupStatus meetup={meetup} />
       </div>
-      <MeetupTime meetup={meetup} showPlanningTime={meetup.planningZone !== localZone()} />
+      <MeetupTime meetup={meetup} />
       <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
       {meetup.ownAnswer && <p><Chip tone="accent">Your reply: {answerLabels[meetup.ownAnswer]}</Chip></p>}
     </article>

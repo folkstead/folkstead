@@ -26,7 +26,7 @@ async function moveDate(page: Page, name: string, destination: string) {
 }
 
 test("owners arrange profile dates and members share them independently within each community", async ({ page, browser }) => {
-  // This journey covers two communities and two accounts, and runs past the default limit on slower machines.
+  // A long two-session, two-community journey: under CI load it can pass the default 45s budget.
   test.setTimeout(120_000);
   const memberContext = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   try {
@@ -54,14 +54,14 @@ test("owners arrange profile dates and members share them independently within e
     const toolbox = page.getByRole("region", { name: "Widget Toolbox" });
     const inspector = page.getByRole("region", { name: "Property Inspector" });
     await expect(page.locator(".date-drag-preview")).toBeHidden();
-    const mainList = page.getByRole("region", { name: "Main List", exact: true });
-    const mainEnd = mainList.locator("[data-date-drop-end]");
+    const datesSection = page.getByRole("region", { name: "Dates", exact: true });
+    const mainEnd = datesSection.locator(":scope > [data-date-drop-end]");
     const dateTool = toolbox.getByRole("button", { name: "Add date", exact: true });
     await dateTool.press("Enter");
     await expect(inspector.getByLabel("Field name", { exact: true })).toBeFocused();
     await fillDate(page, "Birthday", "month-day");
     await dragWidget(page, dateTool, mainEnd);
-    await expect(inspector.getByText("Main List", { exact: true })).toBeVisible();
+    await expect(inspector.getByText("Dates", { exact: true })).toBeVisible();
     await fillDate(page, "Sober Date", "full-date");
 
     const preview = page.getByRole("complementary", { name: "Sample Member View", exact: true });
@@ -203,15 +203,15 @@ test("owners arrange profile dates and members share them independently within e
     const editBirthday = page.getByRole("button", { name: "Edit Birthday", exact: true });
     await editBirthday.press("Enter");
     await expect(inspector.getByLabel("Field name", { exact: true })).toBeFocused();
-    await expect(sharingOptions).toHaveValue("member-chooses");
-    await expect(sharingOptions.locator("option:checked")).toHaveText("Only Me or Community Members");
-    await expect(sharingOptions).toHaveAccessibleDescription("Members can choose Only Me or Community Members for this date.");
+    await expect(sharingOptions).toHaveValue("selected-or-community");
+    await expect(sharingOptions.locator("option:checked")).toHaveText("Only Me, Selected Members, or Community Members");
+    await expect(sharingOptions).toHaveAccessibleDescription("Members can choose Only Me, pick specific members, or share with Community Members.");
     await sharingOptions.selectOption({ label: "Only Me" });
     await expect(sharingOptions).toHaveAccessibleDescription("Saving Only Me clears existing sharing choices for this field.");
     await expect(editBirthday).toContainText("Month and day · Only Me");
-    await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toContainText("Full date · Only Me or Community Members");
+    await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toContainText("Full date · Only Me, Selected Members, or Community Members");
     await expect(preview.getByText("Month and day · Only Me", { exact: true })).toBeVisible();
-    await expect(preview.getByText("Full date · Only Me or Community Members", { exact: true })).toBeVisible();
+    await expect(preview.getByText("Full date · Only Me, Selected Members, or Community Members", { exact: true })).toBeVisible();
     await inspector.getByRole("button", { name: "Done", exact: true }).press("Enter");
     await expect(editBirthday).toBeFocused();
     const inspectorBounds = await inspector.boundingBox();

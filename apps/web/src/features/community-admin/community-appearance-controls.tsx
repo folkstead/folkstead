@@ -2,7 +2,17 @@ import { communityThemeSchema, expectedCommunityLogoVersionHeader } from "../../
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { apiAction, communityPath } from "../../api";
 
-export const themeNames = { grove: "Grove", clay: "Clay", ink: "Ink" };
+export const themeNames = {
+  grove: "Grove",
+  clay: "Clay",
+  ink: "Ink",
+  tide: "Tide",
+  plum: "Plum",
+  berry: "Berry",
+  ochre: "Ochre",
+  olive: "Olive",
+  slate: "Slate",
+} satisfies Record<Community["theme"], string>;
 export const logoTypes = ["image/png", "image/jpeg", "image/webp"];
 export const logoHint = "PNG, JPEG, or WebP. Up to 2 MB.";
 export const invalidLogo = "Choose a PNG, JPEG, or WebP image up to 2 MB.";

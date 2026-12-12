@@ -18,30 +18,21 @@ export function wallTime(startAt: string, timeZone: string) {
 }
 
 export function timeRange(meetup: Pick<MeetupSummary, "startAt" | "durationMinutes">, timeZone: string) {
-  const format = new Intl.DateTimeFormat(undefined, {
-    timeZone, weekday: "short", month: "short", day: "numeric", year: "numeric",
-    hour: "numeric", minute: "2-digit", timeZoneName: "short",
-  });
+  const options: Intl.DateTimeFormatOptions = {
+    timeZone, weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
+  };
   const start = new Date(meetup.startAt);
   const end = new Date(start.getTime() + meetup.durationMinutes * 60_000);
   const offset = new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "longOffset" });
   const offsetAt = (date: Date) => offset.formatToParts(date).find((part) => part.type === "timeZoneName")?.value;
-  return offsetAt(start) === offsetAt(end) ? format.formatRange(start, end) : format.format(start) + " – " + format.format(end);
+  if (offsetAt(start) === offsetAt(end)) return new Intl.DateTimeFormat(undefined, options).formatRange(start, end);
+  // A range across a clock change names each endpoint's zone so the two times stay unambiguous.
+  const labelled = new Intl.DateTimeFormat(undefined, { ...options, timeZoneName: "short" });
+  return labelled.format(start) + " – " + labelled.format(end);
 }
 
-export function MeetupTime({ meetup, showPlanningTime = true }: {
-  meetup: Pick<MeetupSummary, "startAt" | "durationMinutes" | "planningZone">;
-  showPlanningTime?: boolean;
-}) {
-  const viewerZone = localZone();
-  return (
-    <div className="stack-tight">
-      <p><time dateTime={meetup.startAt}>{timeRange(meetup, viewerZone)}</time> <span className="meta">({viewerZone})</span></p>
-      {showPlanningTime && <p className="meta">Planning time in {meetup.planningZone}
-        {meetup.planningZone === viewerZone ? " is the same." : <> · {timeRange(meetup, meetup.planningZone)}</>}
-      </p>}
-    </div>
-  );
+export function MeetupTime({ meetup }: { meetup: Pick<MeetupSummary, "startAt" | "durationMinutes"> }) {
+  return <p><time dateTime={meetup.startAt}>{timeRange(meetup, localZone())}</time></p>;
 }
 
 export function meetupCompleted(meetup: Pick<MeetupSummary, "startAt" | "durationMinutes" | "status">) {

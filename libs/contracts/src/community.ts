@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 export const displayNameSchema = z.string().trim().min(1, "Enter a name.").max(60);
-export const communityThemeSchema = z.enum(["grove", "clay", "ink"]);
+export const communityThemes = ["grove", "clay", "ink", "tide", "plum", "berry", "ochre", "olive", "slate"] as const;
+export const communityThemeSchema = z.enum(communityThemes);
 export const communityRoleSchema = z.enum(["owner", "member"]);
 export const chatHistoryAccessSchema = z.enum(["all", "after-join"]);
 export const directMessagesModeSchema = z.enum(["on", "off"]);
