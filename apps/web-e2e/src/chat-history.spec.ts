@@ -68,7 +68,7 @@ test("an owner limits Chat history for new members while earlier members keep th
     await expect(page.getByRole("heading", { name: "Privacy & Access", exact: true })).toBeVisible();
     const everything = page.getByRole("radio", { name: "All messages", exact: true });
     const afterJoin = page.getByRole("radio", { name: "Only messages sent after they join", exact: true });
-    const save = page.getByRole("button", { name: "Save changes", exact: true });
+    const save = page.getByRole("form", { name: "Chat History" }).getByRole("button", { name: "Save changes", exact: true });
     await expect(page.getByRole("group", { name: "Chat history for new members" })).toBeVisible();
     await expect(everything).toBeChecked();
     await expect(save).toBeDisabled();

@@ -68,7 +68,7 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 710 });
     const feeds = page.getByRole("navigation", { name: "Chat feeds" });
-    await expect(feeds.getByRole("link")).toHaveCount(2);
+    await expect(feeds.getByRole("link")).toHaveCount(3);
     const search = page.getByRole("link", { name: "Search Messages" });
     await expect(search).toHaveCount(1);
     const searchBox = await search.boundingBox();
@@ -90,7 +90,7 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
     });
     await expect.poll(async () => {
       const current = await boxes();
-      return current.length === 2 && current.every((box) => box.height >= 44 && box.left >= 0 && box.right <= 1);
+      return current.length === 3 && current.every((box) => box.height >= 44 && box.left >= 0 && box.right <= 1);
     }).toBe(true);
     // The label stays on one line (it truncates before it wraps), so the tab never grows past its 44px row.
     await expect.poll(async () => (await feeds.getByRole("link", { name: "Announcements" }).boundingBox())?.height).toBeLessThanOrEqual(46);
@@ -121,6 +121,8 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
     expect(cardBox.x + cardBox.width - inputBox.x - inputBox.width).toBeGreaterThanOrEqual(13);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await feeds.getByRole("link", { name: "Community Chat" }).click();
+    // The search page's rail also has three links, so wait for the feed before counting tabs again.
+    await expect(page.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
   }
 
   await page.setViewportSize({ width: 320, height: 844 });

@@ -28,8 +28,16 @@ let staged: ChatDraftAttachment | undefined;
 let activeCommunity = "";
 let generation = 0;
 
+const resetListeners = new Set<() => void>();
+
+/** Lets other chat state (such as the direct-message inbox) clear itself when the community or the session changes. */
+export function onChatScopeReset(listener: () => void) {
+  resetListeners.add(listener);
+}
+
 export function enterChatCommunity(communityId: string | undefined) {
   if (activeCommunity && activeCommunity !== communityId) {
+    resetListeners.forEach((listener) => listener());
     drafts.clear();
     replies.clear();
     attachments.clear();
@@ -126,6 +134,7 @@ export function subscribeChatAttempt(key: string, listener: () => void) {
 }
 
 export function clearChatDrafts() {
+  resetListeners.forEach((listener) => listener());
   drafts.clear();
   replies.clear();
   attachments.clear();

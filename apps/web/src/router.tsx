@@ -1,13 +1,14 @@
 import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ErrorComponentProps, ParsedLocation } from "@tanstack/react-router";
 import { Suspense, useContext, useEffect, useRef, useState } from "react";
-import { chatHistorySettingSchema, communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
+import { chatHistorySettingSchema, communitiesSchema, communitySchema, directMessagesSettingSchema } from "../../../libs/contracts/src/community";
 import type { Community } from "../../../libs/contracts/src/community";
 import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation";
 import { replyPageSchema, threadDetailSchema, threadPageSchema } from "../../../libs/contracts/src/conversation";
 import { meetupDetailSchema, meetupPageSchema } from "../../../libs/contracts/src/meetup";
 import { meetupBallotDetailSchema, meetupBallotListSchema } from "../../../libs/contracts/src/meetup-ballot";
 import { chatPageSchema } from "../../../libs/contracts/src/chat";
+import { directConversationSchema, directMessagePageSchema } from "../../../libs/contracts/src/direct-message";
 import { chatReportDetailSchema, chatReportListSchema, chatReportMineSchema, chatReportSummarySchema, staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "../../../libs/contracts/src/chat-report";
 import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../libs/contracts/src/profile-dates";
 import { memberDirectorySchema } from "../../../libs/contracts/src/members";
@@ -27,6 +28,8 @@ import { meetupCompleted } from "./features/meetups/meetup-time";
 import { ballotPath, meetupListPath, meetupPath } from "./features/meetups/resource";
 import type { MeetupView } from "./features/meetups/resource";
 import { ChatPageView, chatPath } from "./features/chat/chat";
+import { DirectConversationPage, DirectMessagesPage, MessageMemberAction, NewMessagePage, directMessagesPath, directPage } from "./features/chat/direct-messages";
+import { useLiveDirectInbox } from "./features/chat/direct-inbox";
 import { MyReportsPage } from "./features/chat/chat-reports";
 import { ChatSearchPage } from "./features/chat/chat-search";
 import { clearChatDrafts } from "./features/chat/draft-store";
@@ -219,6 +222,12 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   if (typeof next !== "string") return {};
   const chatDestination = /^\/c\/[\w-]+\/chat(?:\/announcements)?(?:\?message=([a-fA-F\d-]+))?$/.exec(next);
   if (chatDestination && (chatDestination[1] === undefined || chatSearch({ message: chatDestination[1] }).message)) return { next };
+  const direct = /^\/c\/[\w-]+\/chat\/messages(?:\/(new)|\/([\w-]+)(?:\?message=([a-fA-F\d-]+))?)?$/.exec(next);
+  if (direct) {
+    const [, isNew, conversation, message] = direct;
+    if (!conversation) return { next };
+    return idSearch(conversation) && (message === undefined || chatSearch({ message }).message) && !isNew ? { next } : {};
+  }
   const meetAgain = /^\/c\/[\w-]+\/meetups\/new\?from=([\w-]+)$/.exec(next);
   if (meetAgain && idSearch(meetAgain[1])) return { next };
   const ballotLink = /^\/c\/[\w-]+\/meetups\/ballots\/([\w-]+)$/.exec(next);
@@ -332,7 +341,7 @@ const secure = createRoute({
       if (error instanceof ApiError && error.status === 401) {
         const query = new URLSearchParams(location.searchStr);
         const view = /^\/c\/[\w-]+\/meetups$/.test(location.pathname) && query.get("view");
-        const message = /^\/c\/[\w-]+\/chat(?:\/announcements)?$/.test(location.pathname) && chatSearch({ message: query.get("message") }).message;
+        const message = /^\/c\/[\w-]+\/chat(?:\/announcements|\/messages\/[\w-]+)?$/.test(location.pathname) && chatSearch({ message: query.get("message") }).message;
         const search = /^\/c\/[\w-]+\/chat\/search$/.test(location.pathname) && chatSearchQuery({ q: query.get("q") }).q;
         const from = /^\/c\/[\w-]+\/meetups\/new$/.test(location.pathname) && query.get("from");
         const next = location.pathname + (from && idSearch(from) ? "?from=" + from : view === "upcoming" || view === "past" ? "?view=" + view : message ? "?message=" + message : search ? "?q=" + encodeURIComponent(search) : "");
@@ -507,6 +516,7 @@ const chat = createRoute({
     const current = chat.useRouteContext().community;
     const message = chat.useSearch().message;
     const initial = chat.useLoaderData();
+    useLiveDirectInbox(current.id);
     return <ChatPageView key={initial.viewerMembershipId + ":community:" + (message ?? "live")} community={current} feed="community" initial={initial} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
   },
 });
@@ -525,7 +535,53 @@ const announcements = createRoute({
     const current = announcements.useRouteContext().community;
     const message = announcements.useSearch().message;
     const initial = announcements.useLoaderData();
+    useLiveDirectInbox(current.id);
     return <ChatPageView key={initial.viewerMembershipId + ":announcements:" + (message ?? "live")} community={current} feed="announcements" initial={initial} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
+  },
+});
+
+const directMessages = createRoute({
+  getParentRoute: () => community,
+  path: "/chat/messages",
+  component: function DirectMessages() {
+    const appRouter = useRouter();
+    return <DirectMessagesPage community={directMessages.useRouteContext().community} navigate={(url) => appRouter.history.push(url)} />;
+  },
+});
+
+const newDirectMessage = createRoute({
+  getParentRoute: () => community,
+  path: "/chat/messages/new",
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/members", memberDirectorySchema, { signal: abortController.signal, cache: "no-store" },
+  ).catch(routeResourceError),
+  component: function NewDirectMessage() {
+    const appRouter = useRouter();
+    return <NewMessagePage community={newDirectMessage.useRouteContext().community} directory={newDirectMessage.useLoaderData()} navigate={(url) => appRouter.history.push(url)} />;
+  },
+});
+
+const directConversation = createRoute({
+  getParentRoute: () => community,
+  path: "/chat/messages/$conversationId",
+  validateSearch: chatSearch,
+  loaderDeps: ({ search }) => ({ message: search.message }),
+  loader: async ({ context, deps, params, abortController }) => {
+    if (!idSearch(params.conversationId)) notFound({ throw: true });
+    const base = directMessagesPath(context.community.id) + "/" + encodeURIComponent(params.conversationId);
+    const [conversation, page] = await Promise.all([
+      api(base, directConversationSchema, { signal: abortController.signal, cache: "no-store" }),
+      api(base + "/messages" + (deps.message ? "?around=" + encodeURIComponent(deps.message) : ""), directMessagePageSchema, { signal: abortController.signal, cache: "no-store" }),
+    ]).catch(routeResourceError);
+    return { conversation, page: directPage(page, context.community, conversation) };
+  },
+  component: function DirectConversation() {
+    const appRouter = useRouter();
+    const current = directConversation.useRouteContext().community;
+    const message = directConversation.useSearch().message;
+    const initial = directConversation.useLoaderData();
+    return <DirectConversationPage key={initial.page.viewerMembershipId + ":direct:" + initial.conversation.id + ":" + (message ?? "live")} community={current}
+      initial={initial} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
   },
 });
 
@@ -664,13 +720,17 @@ const communityAppearance = createRoute({
 const privacyAndAccess = createRoute({
   getParentRoute: () => communityAdmin,
   path: "/privacy-and-access",
-  loader: ({ context, abortController }) => api(
-    communityPath(context.community.id) + "/settings/chat-history", chatHistorySettingSchema, { signal: abortController.signal, cache: "no-store" },
-  ).catch(routeResourceError),
+  loader: async ({ context, abortController }) => {
+    const [history, direct] = await Promise.all([
+      api(communityPath(context.community.id) + "/settings/chat-history", chatHistorySettingSchema, { signal: abortController.signal, cache: "no-store" }),
+      api(communityPath(context.community.id) + "/settings/direct-messages", directMessagesSettingSchema, { signal: abortController.signal, cache: "no-store" }),
+    ]).catch(routeResourceError);
+    return { chatHistory: history.chatHistory, directMessages: direct.directMessages };
+  },
   component: function Privacy() {
     const current = privacyAndAccess.useRouteContext().community;
-    const { chatHistory } = privacyAndAccess.useLoaderData();
-    return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} chatHistory={chatHistory} /></AdminSection>;
+    const { chatHistory, directMessages } = privacyAndAccess.useLoaderData();
+    return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} chatHistory={chatHistory} directMessages={directMessages} /></AdminSection>;
   },
 });
 
@@ -780,11 +840,14 @@ const memberProfile = createRoute({
     sharedMemberProfileSchema, { signal: abortController.signal },
   ).catch(routeResourceError),
   component: function MemberProfile() {
+    const appRouter = useRouter();
     const current = memberProfile.useRouteContext().community;
+    const { membershipId } = memberProfile.useParams();
     const profile = memberProfile.useLoaderData();
     return <><BackLink><Link to="/c/$slug/members" params={{ slug: current.slug }}>Back to Members</Link></BackLink>
       <SharedProfile profile={profile} communityName={current.name} actions={profile.isViewer
-        ? <Button asChild variant="secondary"><Link to="/c/$slug/profile" params={{ slug: current.slug }}>Edit Profile</Link></Button> : undefined} /></>;
+        ? <Button asChild variant="secondary"><Link to="/c/$slug/profile" params={{ slug: current.slug }}>Edit Profile</Link></Button>
+        : <MessageMemberAction community={current} membershipId={membershipId} navigate={(url) => appRouter.history.push(url)} />} /></>;
   },
 });
 
@@ -876,7 +939,7 @@ export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([communities, communitiesDashboard, createCommunity, community.addChildren([
-      home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, searchMessages, myReports, profile, members, memberProfile,
+      home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, directMessages, newDirectMessage, directConversation, searchMessages, myReports, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport]), legacyProfileDateSettings,
     ]), staffArea.addChildren([staffReports, staffReport])]),
     ...devRoutes(),

@@ -124,6 +124,7 @@ function mockApi(handler: Handler, unread?: Handler) {
     if (/^\/api\/communities\/[\w-]+\/members\/access$/.test(path)) {
       return Promise.resolve(Response.json({ members: [] }));
     }
+    if (/^\/api\/communities\/[\w-]+\/direct-messages\/summary$/.test(path)) return Promise.resolve(Response.json({ unread: 0 }));
     if (/^\/api\/communities\/[\w-]+\/chat\/unread$/.test(path)) {
       return Promise.resolve(unread ? unread(path, options) : Response.json({ announcements: 0, community: 0 }));
     }
@@ -609,7 +610,8 @@ it("shows separate unread counts that link to each feed", async () => {
     expect(document.getElementById(link.getAttribute("aria-labelledby") ?? "")?.textContent).toBe(name);
     expect(document.getElementById(link.getAttribute("aria-describedby") ?? "")?.textContent).toBe(status);
   }
-  expect(requests.map((request) => request.path)).toEqual([unreadPath(first)]);
+  // The Chat navigation badge reads the same summary, so Home and the navigation each ask once.
+  expect(requests.map((request) => request.path)).toEqual([unreadPath(first), unreadPath(first)]);
   expect(requests[0]?.options?.cache).toBe("no-store");
 });
 
@@ -633,7 +635,8 @@ it("retries a failed unread summary beside working Meetup content", async () => 
     return Response.json({ nextConfirmed: next, needsReply: [], changeNotices: [] });
   }, () => {
     summaryReads++;
-    return summaryReads === 1 ? new Response(null, { status: 500 }) : retry.promise;
+    // The navigation badge reads the summary first; both it and Home fail, then the retry waits.
+    return summaryReads <= 2 ? new Response(null, { status: 500 }) : retry.promise;
   });
   await visit("/c/sunday-table/home");
   const section = element(unreadSection, HTMLElement);
@@ -2024,6 +2027,7 @@ function mockAdmin(chatHistory: { value: string; patch?: (body: unknown) => Resp
   return mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base + "/invitations") return Response.json([]);
+    if (url === base + "/settings/direct-messages") return Response.json({ directMessages: "on" });
     if (url === base + "/settings/chat-history") {
       return options?.method === "PATCH" && chatHistory.patch ? chatHistory.patch(JSON.parse(typeof options.body === "string" ? options.body : "null")) : Response.json({ chatHistory: chatHistory.value });
     }
@@ -2139,7 +2143,7 @@ it("gives Admin pages a back link with a decorative chevron", async () => {
   expect(back?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   const headings = Array.from(container.querySelectorAll(".panel-heading"), (heading) => [heading.querySelector("h2")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
-  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Profile Fields", "calendar"]]);
+  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Direct Messages", "chat"], ["Profile Fields", "calendar"]]);
   expect(container.textContent).toContain("Choice fields, such as Volunteer interests, are Community Visible: a member\u2019s choices appear on their profile for Community Members only after they confirm, and they can save a draft first or leave the field blank.");
 });
 
@@ -3148,4 +3152,50 @@ it("returns to report pages after sign-in, and only to well-formed ones", async 
     const signupLink = container.querySelector('a[href^="/sign-up"]');
     expect(new URL(signupLink?.getAttribute("href") ?? "", location.origin).searchParams.get("next")).toBeNull();
   }
+});
+
+const directReport = { ...reportFixture, feed: "direct" };
+const directReportDetail = { ...directReport, liveMessage: null };
+
+it("labels a direct-message report in My Reports and offers no link to the message", async () => {
+  mockReports((path) => path === "/api/communities/" + first.id + "/chat/reports/mine" ? Response.json({ items: [
+    { id: reportId, feed: "direct", messageId: reportedMessageId, submittedAt: "2026-12-10T10:00:00.000Z", expiresAt: "2027-01-09T10:00:00.000Z", status: "open" },
+  ] }) : Response.json({}), member);
+  await visit("/c/sunday-table/chat/reports/mine");
+  const row = element(".report-rows > li", HTMLElement);
+  expect(row.querySelector("strong")?.textContent).toBe("Direct message");
+  expect(row.querySelector("a")).toBeNull();
+  expect(row.textContent).not.toContain("View message in Chat");
+  expect(row.querySelector(".chip")?.textContent).toBe("Open");
+});
+
+it("labels a direct-message report in the owner list and detail, with no live message and no removal outcome", async () => {
+  mockReports((path) => {
+    if (path === reportsBase) return Response.json({ items: [directReport], nextCursor: null });
+    if (path === reportsBase + "/" + reportId) return Response.json(directReportDetail);
+    return Response.json({});
+  });
+  await visit("/c/sunday-table/admin/reports");
+  expect(element(".report-rows > li", HTMLElement).textContent).toContain("Direct message");
+  expect(element(".report-rows > li", HTMLElement).textContent).not.toContain("Community Chat");
+  await visitAnother("/c/sunday-table/admin/reports/" + reportId);
+  expect(container.textContent).toContain("Direct message · Sent");
+  expect(container.textContent).toContain("To act, go to Members & Invitations");
+  expect(container.querySelector("blockquote")?.textContent).toBe("Be kind or leave");
+  expect(container.querySelector('a[href*="message="]')).toBeNull();
+  expect(container.textContent).not.toMatch(/View message in Chat|The message was removed|no longer available\./);
+  expect(Array.from(container.querySelectorAll('input[name="outcome"]'), (input) => input.parentElement?.textContent?.trim())).toEqual(["No action needed", "Member access changed"]);
+});
+
+it("labels a direct-message report for staff", async () => {
+  mockStaff(true, (path) => {
+    if (path === "/api/staff/chat-reports") return Response.json({ items: [{ ...staffReport, feed: "direct" }], nextCursor: null });
+    if (path === "/api/staff/chat-reports/" + reportId) return Response.json({ ...staffReport, feed: "direct" });
+    return Response.json({});
+  });
+  await visit("/staff/reports");
+  expect(element(".report-rows > li", HTMLElement).textContent).toContain("Sunday Table · Direct message");
+  await visitAnother("/staff/reports/" + reportId);
+  expect(container.textContent).toContain("Sunday Table · Direct message · Sent");
+  expect(container.querySelector('a[href*="/c/"]')).toBeNull();
 });
