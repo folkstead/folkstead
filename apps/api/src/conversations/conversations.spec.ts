@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { replyPageSchema, replySchema, threadDetailSchema, threadPageSchema, threadSchema } from "../../../../libs/contracts/src/conversation.js";
+import { replyPageSchema, replySchema, threadDetailSchema, threadListItemSchema, threadPageSchema, threadSchema } from "../../../../libs/contracts/src/conversation.js";
 import { communityLogo, membership, reply, thread, threadOutcome, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
@@ -12,6 +12,9 @@ let cookie: string;
 let outsider: string;
 let first: string;
 let second: string;
+let third: string;
+let fourth: string;
+let fifth: string;
 let member: string;
 let memberId: string;
 
@@ -32,6 +35,9 @@ beforeAll(async () => {
   }
   first = await create("First room", "First profile");
   second = await create("Second room", "Second profile");
+  third = await create("Third room", "Third profile");
+  fourth = await create("Fourth room", "Fourth profile");
+  fifth = await create("Fifth room", "Fifth profile");
   const account = app.db.select().from(user).where(eq(user.email, "member@example.test")).get();
   if (!account) throw new Error("Missing member account");
   memberId = randomUUID();
@@ -147,11 +153,115 @@ it("replays thread and reply creation and restricts operation keys to the curren
   expect(otherReply.id).not.toBe(original?.id);
 });
 
+async function addReply(communityId: string, threadId: string, body = "Reply text") {
+  const response = await app.request(path(communityId) + "/" + threadId + "/replies", { cookie, headers: { "idempotency-key": randomUUID() }, json: { body } });
+  expect(response.status).toBe(201);
+  return replySchema.parse(await response.json());
+}
+
 async function postReply(communityId: string, threadId: string, body: string, as = cookie) {
   const response = await app.request(path(communityId) + "/" + threadId + "/replies", { cookie: as, headers: { "idempotency-key": randomUUID() }, json: { body } });
   expect(response.status).toBe(201);
   return replySchema.parse(await response.json());
 }
+
+async function listThreads(communityId: string, cursor?: string) {
+  const response = await app.request(path(communityId) + (cursor ? "?cursor=" + cursor : ""), { cookie });
+  expect(response.status).toBe(200);
+  return threadPageSchema.parse(await response.json());
+}
+
+function seedThreads(communityId: string, count: number, createdAt: Date) {
+  const author = app.db.select().from(membership).where(eq(membership.communityId, communityId)).get();
+  if (!author) throw new Error("Missing test author");
+  const rows = Array.from({ length: count }, (_, index) => ({
+    id: randomUUID(), communityId, authorId: author.id, title: "Seeded " + index, body: "Text", createdAt,
+  }));
+  app.db.insert(thread).values(rows).run();
+  return { author, rows };
+}
+
+it("sorts by latest activity and reports reply counts immediately", async () => {
+  const older = await createThread(fourth, "Older topic");
+  const newer = await createThread(fourth, "Newer topic");
+  const before = await listThreads(fourth);
+  expect(before.items.map(({ id }) => id)).toEqual([newer.id, older.id]);
+  expect(before.items.map(({ replyCount }) => replyCount)).toEqual([0, 0]);
+  expect(before.items.every((item) => item.lastActivityAt === item.createdAt)).toBe(true);
+  const answer = await addReply(fourth, older.id);
+  const after = await listThreads(fourth);
+  expect(after.items.map(({ id }) => id)).toEqual([older.id, newer.id]);
+  expect(after.items[0]).toMatchObject({ replyCount: 1, lastActivityAt: answer.createdAt, createdAt: older.createdAt });
+  expect(after.items[1]).toMatchObject({ replyCount: 0, lastActivityAt: newer.createdAt });
+  expect(after.nextCursor).toBeNull();
+  const foreign = await createThread(first, "Foreign topic");
+  await addReply(first, foreign.id);
+  expect((await listThreads(fourth)).items.map(({ id }) => id)).toEqual([older.id, newer.id]);
+});
+
+it("pages equal timestamps without gaps or duplicates", async () => {
+  const now = new Date();
+  const { author, rows } = seedThreads(third, 25, now);
+  const withReplies = rows.slice(0, 5);
+  app.db.insert(reply).values(withReplies.map(({ id }) => ({ id: randomUUID(), communityId: third, authorId: author.id, threadId: id, body: "Reply", createdAt: now }))).run();
+  const page1 = await listThreads(third);
+  expect(page1.items).toHaveLength(20);
+  expect(page1.nextCursor).toMatch(/^\d+_[0-9a-f-]{36}$/);
+  const page2 = await listThreads(third, page1.nextCursor ?? "");
+  expect(page2.items).toHaveLength(5);
+  expect(page2.nextCursor).toBeNull();
+  const ids = [...page1.items, ...page2.items].map(({ id }) => id);
+  expect(new Set(ids).size).toBe(25);
+  expect(ids).toEqual(expect.arrayContaining(rows.map(({ id }) => id)));
+});
+
+it("keeps one snapshot while paging through later activity", async () => {
+  const now = new Date(Date.now() - 60_000);
+  const { rows } = seedThreads(fifth, 25, now);
+  const originalIds = new Set(app.db.select({ id: thread.id }).from(thread).where(eq(thread.communityId, fifth)).all().map(({ id }) => id));
+  const page1 = await listThreads(fifth);
+  expect(page1.items).toHaveLength(20);
+  const cursor = page1.nextCursor ?? "";
+  const seenId = page1.items[5]?.id ?? "";
+  const unseen = rows.find(({ id }) => !page1.items.some((item) => item.id === id));
+  if (!unseen) throw new Error("Missing unseen topic");
+  await addReply(fifth, unseen.id);
+  await addReply(fifth, seenId);
+  const fresh = await createThread(fifth, "Brand new topic");
+  const page2 = await listThreads(fifth, cursor);
+  const ids = [...page1.items, ...page2.items].map(({ id }) => id);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(new Set(ids)).toEqual(originalIds);
+  expect(ids).not.toContain(fresh.id);
+  expect(page2.items.every(({ replyCount }) => replyCount === 0)).toBe(true);
+  expect(page2.nextCursor).toBeNull();
+  const reloaded = await listThreads(fifth);
+  expect(reloaded.items.slice(0, 3).map(({ id }) => id)).toEqual(expect.arrayContaining([seenId, unseen.id, fresh.id]));
+  expect(reloaded.items.find(({ id }) => id === seenId)?.replyCount).toBe(1);
+});
+
+it("rejects malformed, bare, foreign, and newer list cursors", async () => {
+  const topic = await createThread(fourth, "Cursor topic");
+  const foreign = await createThread(third, "Foreign cursor topic");
+  const asOf = topic.createdAt ? Date.parse(topic.createdAt) : 0;
+  const bad = [topic.id, "abc", "12_not-a-uuid", "_" + topic.id, asOf + "_" + foreign.id, (asOf - 10_000) + "_" + topic.id];
+  for (const cursor of bad) {
+    const response = await app.request(path(fourth) + "?cursor=" + cursor, { cookie });
+    expect(response.status).toBe(400);
+  }
+  expect((await app.request(path(fourth) + "?cursor=" + asOf + "_" + topic.id, { cookie })).status).toBe(200);
+  expect(threadListItemSchema.safeParse(topic).success).toBe(false);
+});
+
+it("returns promptly when the newest activity is dated in the future", async () => {
+  const { rows } = seedThreads(fifth, 21, new Date(Date.now() + 3_600_000));
+  const started = Date.now();
+  const page1 = await listThreads(fifth);
+  expect(Date.now() - started).toBeLessThan(5_000);
+  expect(page1.items).toHaveLength(20);
+  expect(page1.nextCursor).not.toBeNull();
+  expect(rows.map(({ id }) => id)).toEqual(expect.arrayContaining(page1.items.map(({ id }) => id)));
+});
 
 function setOutcome(communityId: string, threadId: string, json: object, as = cookie) {
   return app.request(path(communityId) + "/" + threadId + "/outcome", { method: "PUT", cookie: as, json });

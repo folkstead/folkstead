@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useContext, useEffect, useId, useState } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { Community } from "../../../../libs/contracts/src/community";
@@ -16,7 +16,7 @@ import type { Reply, ThreadDetail } from "../../../../libs/contracts/src/convers
 import { Avatar, BackLink, Button, Chip, EmptyState, Field, PageHeader } from "../../../../libs/ui/src/controls";
 import { api, communityPath } from "../api";
 import { stageChatThread } from "../features/chat/draft-store";
-import { NoticeContext, useAction, useCreateOperation, useOlderPages } from "../state";
+import { NoticeContext, useAction, useCreateOperation, useOlderPages, useRefreshedResource } from "../state";
 
 export function threadsPath(communityId: string) {
   return communityPath(communityId) + "/threads";
@@ -47,13 +47,39 @@ export function ConversationsPage({ community, initial }: {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [posted, setPosted] = useState(false);
-  const page = useOlderPages(initial);
   const router = useRouter();
+  const path = threadsPath(community.id);
+  const [announcement, setAnnouncement] = useState("");
+  const refocus = useRef<string>();
+  const resource = useRefreshedResource(initial, path, threadPageSchema, {
+    failureMessage: "We couldn’t refresh discussions. Try again.",
+    onDenied: () => router.invalidate(),
+    keepEqual: true,
+    beforeApply({ changed, manual }) {
+      if (changed) {
+        const focused = document.activeElement;
+        refocus.current = focused instanceof HTMLElement ? focused.dataset["threadId"] : undefined;
+      }
+      setAnnouncement(changed ? "Discussions updated." : manual ? "No new activity." : "");
+    },
+  });
+  const { data: latest, refreshing, refreshError } = resource;
+  const page = useOlderPages(latest);
   const operation = useCreateOperation();
   const { pending, status, setStatus, run } = useAction();
   const more = useAction();
   const notice = useContext(NoticeContext);
-  const path = threadsPath(community.id);
+
+  // A refresh can reorder rows; keep a focused topic link on its topic, or fall back to the list heading.
+  useLayoutEffect(() => {
+    const id = refocus.current;
+    if (!id) return;
+    refocus.current = undefined;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused.isConnected && focused.dataset["threadId"] === id) return;
+    const link = Array.from(document.querySelectorAll<HTMLElement>("[data-thread-id]")).find((candidate) => candidate.dataset["threadId"] === id);
+    (link ?? document.getElementById("recent-discussions"))?.focus();
+  }, [latest]);
 
   useEffect(() => {
     if (!posted) return;
@@ -90,26 +116,39 @@ export function ConversationsPage({ community, initial }: {
       <PageHeader eyebrow={community.name} title="Discussions" actions={hasTopics
         ? <Button asChild variant="secondary"><a href="#start-discussion">Start a discussion</a></Button> : undefined}>Ask a question, share an idea, or decide something together.</PageHeader>
       <div className="layout">
-        {hasTopics ? <section className="panel discussion-list" aria-labelledby="recent-discussions" aria-busy={more.pending}>
-          <h2 className="anchor-target" id="recent-discussions" tabIndex={-1}>Recent Discussions</h2>
+        {hasTopics ? <section className="panel discussion-list" aria-labelledby="recent-discussions" aria-busy={more.pending || refreshing}>
+          <div className="discussion-list-heading">
+            <h2 className="anchor-target" id="recent-discussions" tabIndex={-1}>Recent Discussions</h2>
+            <Button variant="quiet" aria-busy={refreshing} aria-disabled={refreshing} onClick={() => {
+              if (refreshing) return;
+              setAnnouncement("");
+              void resource.refresh();
+            }}>Refresh</Button>
+          </div>
+          <p className="hint">Latest activity first.</p>
+          <p className="sr-only" role="status">{announcement}</p>
           <ul className="item-rows">
             {page.items.map((thread) => (
               <li key={thread.id}>
                 <article className="discussion-row">
                   <Avatar name={thread.authorDisplayName} />
-                  <h3><Link to="/c/$slug/conversations/$threadId" params={{ slug: community.slug, threadId: thread.id }}>{thread.title}</Link></h3>
-                  <p className="meta"><span className="author">{thread.authorDisplayName}</span> · <time dateTime={thread.createdAt}>{postedAt.format(new Date(thread.createdAt))}</time></p>
+                  <h3><Link to="/c/$slug/conversations/$threadId" params={{ slug: community.slug, threadId: thread.id }} data-thread-id={thread.id}>{thread.title}</Link></h3>
+                  <p className="meta"><span className="author">{thread.authorDisplayName}</span> · <span className="nowrap">{thread.replyCount === 0 ? "No replies yet" : thread.replyCount === 1 ? "1 reply" : thread.replyCount + " replies"}</span> · <span className="nowrap">{thread.replyCount === 0 ? "Started" : "Last reply"} <time dateTime={thread.lastActivityAt}>{postedAt.format(new Date(thread.lastActivityAt))}</time></span></p>
                   <p className="discussion-excerpt">{thread.body}</p>
                 </article>
               </li>
             ))}
           </ul>
           {more.status.message && <p className="error" role="alert">{more.status.message}</p>}
-          {page.reset && <p className="hint">Showing the latest discussions. Load older discussions again.</p>}
-          {page.nextCursor && <div><Button variant="secondary" disabled={more.pending} onClick={() => void more.run(async () => {
+          {refreshError && <p className="error" role="alert">{refreshError}</p>}
+          {page.reset && <p className="hint" role="status">Showing the latest discussions. Load older discussions again.</p>}
+          {page.nextCursor && <div><Button variant="secondary" aria-busy={refreshing || more.pending} aria-disabled={refreshing || more.pending} onClick={() => {
+            if (refreshing || more.pending) return;
+            void more.run(async () => {
             const next = await api(path + "?cursor=" + page.nextCursor, threadPageSchema);
             page.append(next);
-          })}>Load more discussions</Button></div>}
+            });
+          }}>Load more discussions</Button></div>}
         </section> : (
           <EmptyState title="No discussions yet">Start one below.</EmptyState>
         )}

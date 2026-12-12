@@ -2,7 +2,8 @@
 
 Status — Product direction agreed. Slice 1 merged in PR #32. Slice 2 merged in PR #50.
 On Dec 11, 2026, the user waived the pilot evidence gate for Slices 3–4 and
-authorized implementing them, each in its own PR. Slice 4 is implemented in PR #72.
+authorized implementing them, each in its own PR. Slice 3 is implemented in PR #77.
+Slice 4 is implemented in PR #72.
 
 [Planning index](../plans.md) · [Community Chat](community-chat.md) ·
 [First community journey](first-community-journey.md) ·
@@ -131,6 +132,39 @@ stable with a deterministic tie-breaker and the existing refresh/reset behavior
 when the list changes. Verify that a fresh reply moves the topic up after
 refresh, topics with no replies use their creation time, and paging across equal
 timestamps or changed activity does not silently omit topics or show duplicates.
+
+**Implemented** — The list orders topics by latest activity: the newest reply, or the topic's
+creation time when it has none, with the topic ID as the tie-breaker. Each row keeps the title
+first, then one meta line: the author, the reply count, and **Last reply** with its time, or
+**No replies yet** and **Started** with the creation time. The time shown is always the sort key.
+**Latest activity first.** sits under **Recent Discussions**, beside a quiet **Refresh**.
+
+Pages are a snapshot. The first page pins the time of its newest activity, and later pages count
+only topics and replies at or before it, so activity during paging never moves a topic across a
+page boundary. A topic that gains a reply, and any new topic, appear in their new place after a
+refresh. The list cursor is opaque. A cursor for a topic in another community, or one newer than
+the snapshot, is rejected. Activity is computed from the existing reply index; a stored
+last-activity column is deferred until the list needs it.
+
+**Refresh** and returning to the window reload the first page without remounting it, so a **Start
+a Discussion** draft survives. An unchanged result keeps loaded older pages. A changed one resets
+them with the existing hint and announces "Discussions updated." A manual refresh with no change
+announces "No new activity." **Refresh** and **Load more discussions** stay focusable while
+pending, and a focused topic link follows its topic when the list reorders. A failed refresh
+keeps the list and shows an inline error; lost access reloads the route. The refresh hook is
+shared with the Meetups list, whose behavior is unchanged.
+
+Reference: Virtue Crew has no discussion activity sort. Its Chat conversation list orders by
+latest message with an ID tie-break and returns the latest message time, and its Activity Ideas
+list refreshes when the window regains focus. Carried forward: latest-activity order with a
+deterministic tie-break, the activity time beside each item, and refresh on focus. Intentional
+differences: Folkstead paginates, so pages are pinned to a snapshot. Activity Ideas sorts by
+creation and loads all ideas at once. Folkstead also keeps pending list actions focusable instead
+of disabled, so keyboard focus stays put during a refresh. Verified by the conversations API
+tests, the web journey tests, and the discussion activity browser journey.
+[Chat conversations by latest activity](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L506-L554) ·
+[Activity Ideas order](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/activity-ideas.ts#L53) ·
+[Activity Ideas focus refresh](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/activity-ideas.tsx#L20-L33)
 
 ### Slice 4 — Make decisions easy to find in a topic
 

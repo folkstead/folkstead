@@ -1,6 +1,8 @@
+import { useRouter } from "@tanstack/react-router";
 import { createContext, useEffect, useRef, useState } from "react";
+import type { z } from "zod";
 import { createOperationHeader } from "../../../libs/contracts/src/create-operation";
-import { ApiError, jsonPost } from "./api";
+import { api, ApiError, jsonPost } from "./api";
 
 interface ActionStatus {
   message: string;
@@ -89,4 +91,88 @@ export function useOlderPages<T extends { id: string }>(first: CursorPage<T>) {
       setLoaded({ base: first, older: { ...next, items: [...(older?.items ?? []), ...next.items] } });
     },
   };
+}
+
+export function accessDenied(error: unknown) {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404);
+}
+
+interface RefreshOptions {
+  failureMessage: string;
+  // Replaces the default of marking the resource unavailable and revalidating the route.
+  onDenied?: () => Promise<void>;
+  // Keep the current object when a refresh returns identical JSON, so state keyed to it survives.
+  keepEqual?: boolean;
+  // Runs just before a refreshed snapshot is applied.
+  beforeApply?: (outcome: { changed: boolean; manual: boolean }) => void;
+}
+
+// Route data plus a refreshable snapshot, revalidated on request and whenever the window regains focus.
+export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodType<T>, options: RefreshOptions) {
+  const router = useRouter();
+  const [snapshot, setSnapshot] = useState<{ base: T; data: T }>();
+  const [unavailable, setUnavailable] = useState(false);
+  const seed = useRef(initial);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
+  const mounted = useRef(false);
+  const request = useRef<AbortController>();
+  const data = snapshot?.base === initial ? snapshot.data : initial;
+  const current = useRef(data);
+  current.current = data;
+  const settings = useRef(options);
+  settings.current = options;
+  useEffect(() => {
+    seed.current = initial;
+    mounted.current = true;
+    setUnavailable(false);
+    setRefreshing(false);
+    setRefreshError("");
+    return () => {
+      mounted.current = false;
+      request.current?.abort();
+    };
+  }, [initial, path]);
+
+  async function denyAccess() {
+    setUnavailable(true);
+    await router.invalidate();
+  }
+
+  async function run(manual: boolean) {
+    if (!mounted.current) return;
+    const base = seed.current;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const isCurrent = () => mounted.current && !controller.signal.aborted;
+    setRefreshing(true);
+    setRefreshError("");
+    try {
+      const fresh = await api(path, schema, { signal: controller.signal });
+      if (isCurrent()) {
+        const changed = JSON.stringify(fresh) !== JSON.stringify(current.current);
+        settings.current.beforeApply?.({ changed, manual });
+        setSnapshot({ base, data: settings.current.keepEqual && !changed ? current.current : fresh });
+      }
+    } catch (error) {
+      if (!isCurrent()) return;
+      if (accessDenied(error)) {
+        await (settings.current.onDenied ?? denyAccess)();
+      } else {
+        setRefreshError(settings.current.failureMessage);
+      }
+    } finally {
+      if (isCurrent()) setRefreshing(false);
+    }
+  }
+
+  const runRef = useRef(run);
+  useEffect(() => { runRef.current = run; });
+  useEffect(() => {
+    const onFocus = () => { void runRef.current(false); };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+  return { data, unavailable, refreshing, refreshError, refresh: () => run(true), denyAccess };
 }

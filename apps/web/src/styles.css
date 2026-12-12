@@ -151,14 +151,20 @@ main { padding-top: 16px; }
 .member-row-identity { display: flex; flex: 1 1 8rem; align-items: center; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
 .member-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
 .confirm-inset { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--muted); }
-.discussion-list > h2 { margin-bottom: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.discussion-list-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.discussion-list-heading h2 { margin-bottom: 0; }
+.discussion-list-heading .button { min-height: 44px; min-width: 44px; }
+.discussion-list > .hint:first-of-type { margin-top: 0; }
+.discussion-row .nowrap { white-space: nowrap; }
+.button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .discussion-row { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: var(--space-3); row-gap: 2px; padding-block: var(--space-3); overflow-wrap: anywhere; }
 .discussion-row > .avatar { grid-row: 1 / span 3; margin-top: 4px; }
 .discussion-row > :not(.avatar) { grid-column: 2; margin: 0; }
 .discussion-row h3 a { display: inline-flex; align-items: center; min-height: 44px; }
 .discussion-row .meta .author { color: var(--foreground); }
 .discussion-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted-foreground); font-size: .875rem; }
-.discussion-list > .hint, .discussion-list > div { margin-top: var(--space-3); }
+.discussion-list > .hint, .discussion-list > div:not(.discussion-list-heading) { margin-top: var(--space-3); }
 .discussion-form-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-2); }
 .discussion-form-heading h2 { margin-bottom: 0; }
 .discussion-form-heading a { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; }
