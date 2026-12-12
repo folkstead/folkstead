@@ -39,11 +39,11 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   const mary = await enter("mary-b");
   const rows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: mary })).json());
   expect(rows).toHaveLength(9);
-  expect(rows.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Rummycube", "Samba 2"]);
+  expect(rows.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Rummikub", "Samba 2"]);
   const dylanRows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: await enter("dylan-h") })).json());
   expect(dylanRows).toHaveLength(9);
   expect(dylanRows.every((row) => row.membership.role === "member" && row.membership.displayName === "Dylan H")).toBe(true);
-  const first = rows.find((row) => row.name === "Rummycube");
+  const first = rows.find((row) => row.name === "Rummikub");
   const second = rows.find((row) => row.name === "Samba 1");
   if (!first || !second) throw new Error("Expected both communities");
   const directory = memberDirectorySchema.parse(await (await app.request("/api/communities/" + first.id + "/members", { cookie: mary })).json());
@@ -209,12 +209,12 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
   try {
     await existing.register("mary-b@demo.example.test");
     const cookie = await existing.signIn("mary-b@demo.example.test");
-    const draft = { name: "Rummycube", purpose: "My own community", guidelines: "My own rules", displayName: "Original owner", theme: "ink" };
+    const draft = { name: "Rummikub", purpose: "My own community", guidelines: "My own rules", displayName: "Original owner", theme: "ink" };
     expect((await existing.request("/api/communities", { cookie, json: draft, headers: { "idempotency-key": randomUUID() } })).status).toBe(201);
     expect((await existing.request("/api/dev/demo/seed", { method: "POST" })).status).toBe(200);
     expect(existing.db.select().from(user).all()).toHaveLength(26);
     expect(existing.db.select().from(community).all()).toHaveLength(10);
-    expect(existing.db.select().from(community).where(eq(community.slug, "rummycube")).get()?.purpose).toBe("My own community");
+    expect(existing.db.select().from(community).where(eq(community.slug, "rummikub")).get()?.purpose).toBe("My own community");
     const entered = await existing.request("/api/dev/demo/enter/mary-b", { method: "POST" });
     expect(entered.status).toBe(200);
     const session = entered.headers.getSetCookie().find((value) => value.startsWith("folkstead-demo-test.session_token="));
@@ -223,13 +223,13 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
     const rows = communitiesSchema.parse(await (await existing.request("/api/me/communities", { cookie: demoCookie })).json());
     expect(rows).toHaveLength(9);
     expect(rows.some((row) => row.purpose === "My own community")).toBe(false);
-    const fixture = rows.find((row) => row.name === "Rummycube");
+    const fixture = rows.find((row) => row.name === "Rummikub");
     if (!fixture) throw new Error("Expected demo fixture community");
-    expect(fixture.slug).toBe("rummycube-" + fixture.id);
+    expect(fixture.slug).toBe("rummikub-" + fixture.id);
     const lookalike = communitySchema.parse(await (await existing.request("/api/communities", {
       cookie: demoCookie, json: draft, headers: { "idempotency-key": randomUUID() },
     })).json());
-    expect(lookalike.slug).toBe("rummycube-" + lookalike.id);
+    expect(lookalike.slug).toBe("rummikub-" + lookalike.id);
     const dylan = existing.db.select().from(schema.verification).where(eq(schema.verification.identifier, "demo:dylan-h")).get();
     if (!dylan) throw new Error("Expected Dylan fixture identity");
     existing.db.insert(schema.membership).values({ id: randomUUID(), communityId: lookalike.id, accountId: dylan.value,
@@ -239,7 +239,7 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
     expect(existing.db.select().from(user).all()).toHaveLength(26);
     expect((await dateSettings(existing, fixture.id, demoCookie)).fields.map(({ name }) => name))
       .toEqual(["Birthday", "Joined"]);
-    const unrelated = existing.db.select().from(community).where(eq(community.slug, "rummycube")).get();
+    const unrelated = existing.db.select().from(community).where(eq(community.slug, "rummikub")).get();
     if (!unrelated) throw new Error("Expected user's original community");
     expect(await dateSettings(existing, unrelated.id, cookie)).toEqual({ revision: 0, fields: [], layout: { fieldIds: [], sections: [] } });
     expect(await dateSettings(existing, lookalike.id, demoCookie)).toEqual(await dateSettings(existing, unrelated.id, cookie));
