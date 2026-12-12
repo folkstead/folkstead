@@ -38,9 +38,11 @@ it("links the install manifest and icons from the page", async () => {
 it("installs as a standalone app rather than a browser shortcut", () => {
   // Without standalone display Android Chrome adds a home-screen shortcut that opens in a browser tab.
   expect(manifest).toMatchObject({ id: "/", name: "Folkstead", start_url: "/", scope: "/", display: "standalone" });
-  // Match the light --background in libs/ui/src/tokens.css, which index.html also starts with.
-  expect(manifest.background_color).toBe("#f6f3ec");
+  // theme_color matches the light --background in libs/ui/src/tokens.css, which index.html also starts with.
   expect(manifest.theme_color).toBe("#f6f3ec");
+  // Android Chrome paints the system navigation bar of the installed app with background_color, so match the light --card
+  // of the mobile bottom nav above it.
+  expect(manifest.background_color).toBe("#fffdf9");
 });
 
 it("provides the icon sizes Android needs, including a maskable one", async () => {
