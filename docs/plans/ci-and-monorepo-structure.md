@@ -644,6 +644,36 @@ table uses a second run.
 - `web-e2e` lint and type check no longer rerun for app changes: they read
   only contracts declarations and the web Vite config.
 
+Feature moves:
+
+- **Profile Dates: implemented in [#175](https://github.com/folkstead/folkstead/pull/175).** `libs/profile-dates/{contracts,web,api}`
+  (`feature:profile-dates`, a leaf). Chat, Community Admin, the router, and
+  community home import `#profile-dates/web`; Members, the demo, and the app
+  schema import `#profile-dates/api` and `#profile-dates/contracts`. Notable:
+  - **Tailwind missed library utilities.** Tailwind detects classes only under
+    `apps/web`, so the move silently dropped `grid`, `gap-4`, `sm:grid-cols-2`,
+    and `min-w-0` from the build. `styles.css` now adds
+    `@source "../../../libs/*/web/src/**/*.{ts,tsx}"`, which covers later
+    features too; the built CSS is byte-identical to `master`. (The plain folder
+    form of `@source` matched nothing.) Usual Times uses no Tailwind utilities,
+    so the pilot was unaffected. Compare the built CSS in each feature PR.
+  - **Route context is untyped in a library.** `route.useRouteContext()` is
+    typed through the app's registered router, which a library cannot see, so
+    it returns `any`. The profile route selects the community with the parent's
+    declared context type (`CommunityParent["types"]["allContext"]`).
+    `useLoaderData` and loader `context` stay typed.
+  - Moved to `libs/platform/web`: `routing.ts` (parent route types and route
+    helpers) and `list-memory.ts`, with 16 app imports switched to
+    `#platform/web`; `ActionStatus` is now exported for declarations.
+  - The lazy Profile Fields page is exported from the library, so its chunk
+    split is unchanged.
+  - Three contract specs run in a new `profile-dates-contracts:test` target.
+    Three grants tests that suspend members through Members moved to
+    `apps/api/src/members/profile-date-access.spec.ts`; one other test now sets
+    membership status directly, as other feature specs do. No test was
+    dropped (104 API, 76 web). `openFeatureTestApp`'s `createCommunity` takes
+    an optional owner display name.
+
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.
 

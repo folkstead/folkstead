@@ -5,14 +5,13 @@ import type { Community } from "@folkstead/contracts/community";
 import { meetupPrioritiesSchema } from "@folkstead/contracts/meetup";
 import { Button, InlineError, PageHeader, Skeleton, SkeletonRegion, SkeletonRows, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
-import { accessDenied, api } from "#platform/web";
+import { accessDenied, api, rememberCount, skeletonCount } from "#platform/web";
 import { UnreadFeeds } from "../features/chat/unread-feeds";
-import { RequiredProfileCard } from "../features/profile-dates/required-profile";
+import { RequiredProfileCard } from "#profile-dates/web";
 import { formatMeetupStart } from "../features/meetups/meetup-time";
 import { MeetupUpdates } from "../features/meetups/meetup-updates";
 import { meetupPath } from "../features/meetups/resource";
 import { CommunityMark, communityLogo } from "./communities";
-import { rememberCount, skeletonCount } from "../list-memory";
 
 type Priorities = z.infer<typeof meetupPrioritiesSchema>;
 type PrioritiesLoad = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; data: Priorities };

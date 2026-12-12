@@ -1,5 +1,5 @@
 import type { UsualTimeSlot } from "#usual-times/contracts";
-import type { ProfileDateFormat, ProfileDateSharing } from "../../../../libs/contracts/src/profile-dates.js";
+import type { ProfileDateFormat, ProfileDateSharing } from "#profile-dates/contracts";
 import type * as schema from "../db/schema.js";
 import type * as platformSchema from "#platform/api/schema";
 import type { CommunityContent, DateSeed } from "./demo-content.js";

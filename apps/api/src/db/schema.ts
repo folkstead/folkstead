@@ -7,5 +7,8 @@ export * from "./schema/meetups.js";
 export * from "./schema/chat.js";
 export * from "./schema/direct-messages.js";
 export * from "./schema/staff.js";
-export * from "./schema/profile-dates.js";
 export { accountUsualTimes } from "#usual-times/api";
+export {
+  profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldChoice, profileFieldOption,
+  profileRequiredDismissal,
+} from "#profile-dates/api";

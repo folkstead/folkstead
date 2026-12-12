@@ -4,7 +4,7 @@ import type { z } from "zod";
 import { createOperationHeader } from "@folkstead/contracts/create-operation";
 import { api, ApiError, jsonPost } from "./api";
 
-interface ActionStatus {
+export interface ActionStatus {
   message: string;
   fields: Record<string, string[]>;
 }

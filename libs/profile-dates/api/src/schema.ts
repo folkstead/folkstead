@@ -1,0 +1,118 @@
+import { sql } from "drizzle-orm";
+import { sqliteTable, integer, text, index, unique, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
+import { profileSectionIcons } from "#profile-dates/contracts";
+import { community, membership } from "#platform/api/schema";
+
+export const profileDateSettings = sqliteTable("profile_date_settings", {
+  communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull(),
+});
+
+export const profileDateSection = sqliteTable("profile_date_section", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull().references(() => profileDateSettings.communityId, { onDelete: "cascade" }),
+  parentId: text("parent_id"),
+  name: text("name").notNull(),
+  icon: text("icon", { enum: profileSectionIcons }),
+  position: integer("position").notNull(),
+}, (table) => [
+  unique("profile_date_section_community_id").on(table.communityId, table.id),
+  foreignKey({ columns: [table.communityId, table.parentId], foreignColumns: [table.communityId, table.id] }),
+]);
+
+export const profileDateField = sqliteTable("profile_date_field", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull().references(() => profileDateSettings.communityId, { onDelete: "cascade" }),
+  sectionId: text("section_id"),
+  name: text("name").notNull(),
+  helpText: text("help_text").notNull(),
+  type: text("type", { enum: ["date", "choice", "text", "link", "phone", "email"] }).notNull().default("date"),
+  // The fixed-at-creation setting, which has no database constraint: a date stores "month-day" or "full-date",
+  // a choice "single" or "multiple", a text "short" or "multiline", a link "https", and a phone or email "none".
+  // Only choice, text, and link fields can be community-visible.
+  format: text("format", { enum: ["month-day", "full-date", "single", "multiple", "short", "multiline", "https", "none"] }).notNull(),
+  archived: integer("archived", { mode: "boolean" }).notNull(),
+  // Members missing a required value are nudged, never blocked.
+  required: integer("required", { mode: "boolean" }).notNull().default(false),
+  sharing: text("sharing", { enum: ["only-me", "selected-members", "member-chooses", "selected-or-community", "community-visible"] }).notNull().default("member-chooses"),
+  position: integer("position").notNull(),
+}, (table) => [
+  unique("profile_date_field_community_id").on(table.communityId, table.id),
+  foreignKey({ columns: [table.communityId, table.sectionId], foreignColumns: [profileDateSection.communityId, profileDateSection.id] }),
+]);
+
+export const profileDateEntry = sqliteTable("profile_date_entry", {
+  communityId: text("community_id").notNull(),
+  membershipId: text("membership_id").notNull(),
+  fieldId: text("field_id").notNull(),
+  value: text("value"),
+  shared: integer("shared", { mode: "boolean" }).notNull(),
+  version: integer("version").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.membershipId, table.fieldId] }),
+  foreignKey({ columns: [table.communityId, table.membershipId], foreignColumns: [membership.communityId, membership.id] })
+    .onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.fieldId], foreignColumns: [profileDateField.communityId, profileDateField.id] })
+    .onDelete("cascade"),
+  index("profile_date_entry_field").on(table.communityId, table.fieldId),
+]);
+
+/** The required fields a member was missing when they dismissed the Home card. */
+export const profileRequiredDismissal = sqliteTable("profile_required_dismissal", {
+  communityId: text("community_id").notNull(),
+  membershipId: text("membership_id").notNull(),
+  fieldId: text("field_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.membershipId, table.fieldId] }),
+  foreignKey({ columns: [table.communityId, table.membershipId], foreignColumns: [membership.communityId, membership.id] })
+    .onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.fieldId], foreignColumns: [profileDateField.communityId, profileDateField.id] })
+    .onDelete("cascade"),
+]);
+
+export const profileDateGrant = sqliteTable("profile_date_grant", {
+  communityId: text("community_id").notNull(),
+  membershipId: text("membership_id").notNull(),
+  fieldId: text("field_id").notNull(),
+  recipientId: text("recipient_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.membershipId, table.fieldId, table.recipientId] }),
+  foreignKey({
+    columns: [table.communityId, table.membershipId, table.fieldId],
+    foreignColumns: [profileDateEntry.communityId, profileDateEntry.membershipId, profileDateEntry.fieldId],
+  }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.recipientId], foreignColumns: [membership.communityId, membership.id] })
+    .onDelete("cascade"),
+  check("profile_date_grant_not_self", sql`${table.membershipId} <> ${table.recipientId}`),
+  index("profile_date_grant_recipient").on(table.communityId, table.recipientId),
+]);
+
+export const profileFieldOption = sqliteTable("profile_field_option", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  fieldId: text("field_id").notNull(),
+  label: text("label").notNull(),
+  position: integer("position").notNull(),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.fieldId], foreignColumns: [profileDateField.communityId, profileDateField.id] })
+    .onDelete("cascade"),
+  unique("profile_field_option_field_id").on(table.communityId, table.fieldId, table.id),
+]);
+
+export const profileFieldChoice = sqliteTable("profile_field_choice", {
+  communityId: text("community_id").notNull(),
+  membershipId: text("membership_id").notNull(),
+  fieldId: text("field_id").notNull(),
+  optionId: text("option_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.membershipId, table.fieldId, table.optionId] }),
+  foreignKey({
+    columns: [table.communityId, table.membershipId, table.fieldId],
+    foreignColumns: [profileDateEntry.communityId, profileDateEntry.membershipId, profileDateEntry.fieldId],
+  }).onDelete("cascade"),
+  foreignKey({
+    columns: [table.communityId, table.fieldId, table.optionId],
+    foreignColumns: [profileFieldOption.communityId, profileFieldOption.fieldId, profileFieldOption.id],
+  }).onDelete("cascade"),
+  index("profile_field_choice_option").on(table.communityId, table.fieldId, table.optionId),
+]);

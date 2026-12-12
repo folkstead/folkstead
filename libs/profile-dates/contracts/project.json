@@ -1,0 +1,14 @@
+{
+  "name": "profile-dates-contracts",
+  "projectType": "library",
+  "tags": ["layer:contracts", "feature:profile-dates"],
+  "sourceRoot": "libs/profile-dates/contracts/src",
+  "targets": {
+    "lint": { "command": "eslint libs/profile-dates/contracts" },
+    "typecheck": {
+      "command": "tsc -p libs/profile-dates/contracts && node tools/check-library-declarations.ts libs/profile-dates/contracts",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
+    "test": { "command": "vitest run --config libs/profile-dates/contracts/vitest.config.ts" }
+  }
+}

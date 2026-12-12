@@ -8,7 +8,7 @@ import { demoPersonas } from "../../../../libs/contracts/src/demo.js";
 import { memberAccessListSchema, memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
 import { meetupBallotListSchema } from "../../../../libs/contracts/src/meetup-ballot.js";
 import { meetupPageSchema, meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup.js";
-import { sharedMemberProfileSchema } from "../../../../libs/contracts/src/profile-dates.js";
+import { sharedMemberProfileSchema } from "#profile-dates/contracts";
 import * as schema from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import * as platformSchema from "#platform/api/schema";

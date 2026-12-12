@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Tailwind detects utilities only in this app; feature libraries are moved out of it, so their web source is listed here. */
+@source "../../../libs/*/web/src/**/*.{ts,tsx}";
 @import "../../../libs/ui/src/tokens.css";
 @import "../../../libs/ui/src/controls.css";
 
@@ -206,7 +208,7 @@ main { padding-top: 16px; }
 @import "./features/chat/chat-page.css";
 @import "./features/chat/direct-messages.css";
 
-@import "./features/profile-dates/profile-date-settings.css";
+@import "../../../libs/profile-dates/web/src/profile-date-settings.css";
 
 @media (max-width: 620px) {
   .layout, .auth-layout, .community-list, .meetup-fields { grid-template-columns: minmax(0, 1fr); }
@@ -281,7 +283,7 @@ main { padding-top: 16px; }
 
 @import "./routes/members.css";
 
-@import "./features/profile-dates/profile.css";
+@import "../../../libs/profile-dates/web/src/profile.css";
 
 @import "./features/chat/reports.css";
 .item-title .unread-count { margin-inline-start: var(--space-2); vertical-align: middle; }

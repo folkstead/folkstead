@@ -6,9 +6,8 @@ import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities 
 import { BackLink, Button, ChevronIcon, Chip, EmptyState, InlineError, PageHeader, Skeleton, SkeletonList, SkeletonRegion } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import type { IconName } from "@folkstead/ui/icons";
-import { api, ApiError, sessionSchema } from "#platform/web";
+import { api, ApiError, sessionSchema, rememberCount, skeletonCount } from "#platform/web";
 import { localZone } from "../features/meetups/meetup-time";
-import { rememberCount, skeletonCount } from "../list-memory";
 import { CommunityMark, communityLogo } from "./communities";
 import { groupByDay } from "./dashboard-days";
 

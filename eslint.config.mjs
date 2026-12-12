@@ -31,6 +31,7 @@ const layers = {
  * docs/plans/ci-and-monorepo-structure.md.
  */
 const features = {
+  "profile-dates": [],
   "usual-times": []
 };
 
