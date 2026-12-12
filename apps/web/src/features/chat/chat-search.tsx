@@ -9,6 +9,7 @@ import { api, communityPath } from "../../api";
 import { accessDenied } from "../../state";
 import { rememberCount, skeletonCount } from "../../list-memory";
 import { openEventStream } from "../../native";
+import { formatPostedAt } from "../../posted-at";
 import "./chat.css";
 
 function link(event: MouseEvent<HTMLAnchorElement>, navigate: (url: string) => void) {
@@ -154,7 +155,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
           {!loading && !error && q && items.length === 0 && <p className="hint">No messages found.</p>}
           {!error && items.map((item) => <article className="chat-search-result" key={item.id}>
             <p><strong>{item.feed === "community" ? "Community Chat" : "Announcements"}</strong></p>
-            <p className="meta">{item.author?.displayName ?? "Former member"} · <time dateTime={item.createdAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt))}</time></p>
+            <p className="meta">{item.author?.displayName ?? "Former member"} · <time dateTime={item.createdAt}>{formatPostedAt(item.createdAt)}</time></p>
             <p className="reading-text">{item.body ? excerpt(messagePlainText(item.body) || item.body, q) : item.photo ? chatPhotoQuote : ""}</p>
             <a href={contextUrl(community.slug, item)} onClick={(event) => link(event, navigate)}>View in conversation</a>
           </article>)}

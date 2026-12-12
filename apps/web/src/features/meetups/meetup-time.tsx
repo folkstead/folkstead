@@ -17,10 +17,17 @@ export function wallTime(startAt: string, timeZone: string) {
   return `${value("year")}-${value("month")}-${value("day")}T${value("hour")}:${value("minute")}`;
 }
 
+const startOptions: Intl.DateTimeFormatOptions = {
+  weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
+};
+
+/** A Meetup's start in the viewer's zone, with no zone name. */
+export function formatMeetupStart(startAt: string): string {
+  return new Intl.DateTimeFormat(undefined, { ...startOptions, timeZone: localZone() }).format(new Date(startAt));
+}
+
 export function timeRange(meetup: Pick<MeetupSummary, "startAt" | "durationMinutes">, timeZone: string) {
-  const options: Intl.DateTimeFormatOptions = {
-    timeZone, weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
-  };
+  const options: Intl.DateTimeFormatOptions = { ...startOptions, timeZone };
   const start = new Date(meetup.startAt);
   const end = new Date(start.getTime() + meetup.durationMinutes * 60_000);
   const offset = new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "longOffset" });

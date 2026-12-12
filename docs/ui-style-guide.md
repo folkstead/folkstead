@@ -335,6 +335,10 @@ need the same thing.
 - Show times in the member’s local time without a time zone label. Name zones
   only to disambiguate a range that crosses a clock change; otherwise they
   appear only in profile and scheduling settings.
+  Format when something was posted with `formatPostedAt` (`apps/web/src/posted-at.ts`)
+  and a Meetup’s start with `formatMeetupStart` (`features/meetups/meetup-time.tsx`);
+  neither shows a zone label. Times computed in a named zone, such as
+  `timeRange` and the Communities Dashboard agenda, keep their own rule.
 - Keep content and control positions stable during background refreshes.
   Show an empty state after a successful load returns no items.
 

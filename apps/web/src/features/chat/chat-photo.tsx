@@ -3,6 +3,7 @@ import type { MouseEvent, PointerEvent } from "react";
 import type { ChatMessage, ChatPhoto as StoredPhoto } from "@folkstead/contracts/chat";
 import { Button } from "@folkstead/ui/controls";
 import { urls } from "../../native";
+import { formatPostedAt } from "../../posted-at";
 
 const captionLabelLength = 120;
 
@@ -47,7 +48,7 @@ function PhotoViewer({ message, name, src, photo, onClose }: {
     <div className="chat-photo-bar">
       <p className="chat-photo-sender">
         <span>{name}</span>
-        <time dateTime={message.createdAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(message.createdAt))}</time>
+        <time dateTime={message.createdAt}>{formatPostedAt(message.createdAt)}</time>
       </p>
       <div className="chat-photo-actions">
         <Button asChild variant="quiet"><a href={src} download="photo.webp">Save</a></Button>

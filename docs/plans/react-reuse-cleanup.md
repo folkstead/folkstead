@@ -282,6 +282,13 @@ background refresh error, which stays polite in a live region.
 
 ## Slice 4: Date formats
 
+Status: implemented in #PR.
+
+**As implemented** `chat-photo.tsx` held a fourth copy of the posted-at
+format and now uses `formatPostedAt` too. The Communities Dashboard no longer
+has a Meetup start copy: since PR #141 its agenda shows only the hour and
+minute in a named zone under day headings, so it keeps its own format.
+
 **Add**
 
 - `formatPostedAt(value: string): string` in a new `apps/web/src/posted-at.ts`:
