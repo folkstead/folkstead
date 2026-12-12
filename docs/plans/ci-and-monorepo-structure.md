@@ -85,7 +85,7 @@ Step times from a successful `master` run at `ccebf01`:
 
 One PR per slice, each from fresh `master`. Slices 1–7 are independent of each
 other. Slices 3–6 touch files the [React reuse cleanup](react-reuse-cleanup.md)
-is still changing, so they start after that cleanup is complete.
+is still changing; see [Order](#order).
 
 ### Conflicts
 
@@ -247,12 +247,14 @@ results for the same commit instead of repeating them.
 
 ## Order
 
+No slice starts until the implementation threads in flight on Dec 12, 2026
+have finished, so this work does not conflict with them.
+
 1. Slice 1. It is documentation only and removes the most frequent conflict.
 2. Slice 7. It is the largest time saving and touches only the workflow.
-3. Slice 2's spike, alongside the React reuse cleanup.
-4. Slices 3–6 once the React reuse cleanup is complete.
-5. Slices 8 and 9, then the Slice 10 pilot and its decision.
-6. Slices 11–13 according to that decision.
+3. Slice 2's spike, then Slices 3–6.
+4. Slices 8 and 9, then the Slice 10 pilot and its decision.
+5. Slices 11–13 according to that decision.
 
 ## Decisions
 
@@ -261,7 +263,7 @@ Confirmed by the user on Dec 12, 2026.
 | Question | Decision |
 | --- | --- |
 | Merging | Authorized slices merge on green CI without a testing pause |
-| Order against the React reuse cleanup | Cleanup first; Slices 1, 2, and 7 may run alongside it |
+| When to start | After every implementation thread in flight on Dec 12, 2026, including the React reuse cleanup, has finished |
 | "Current work" list in the index | Deleted in Slice 1 |
 | Migration journal while Drizzle v1 is in beta | Renumber script on 0.x |
 | Browser journey shards | Four |
