@@ -15,7 +15,7 @@ Virtue Crew's data, even though the move itself comes last.
 
 ## Confirmed decisions
 
-Confirmed by the user on Dec 11, 2026 and recorded in the
+Confirmed by the user on Dec 11 and 12, 2026 and recorded in the
 [parity plan](virtue-crew-parity.md#confirmed-decisions).
 
 | Parity decision | Outcome |
@@ -30,6 +30,11 @@ Confirmed by the user on Dec 11, 2026 and recorded in the
 | 10 | Report evidence follows Folkstead's 30-day window |
 | 19 | Connection reminders are not carried |
 | 27 | The old Android app is decided when cutover is planned |
+| 31 | Folkstead gains Virtue Crew's three other reactions, so every reaction carries over |
+| 35 | A migrated account nobody claims stays locked for 90 days, then is deleted |
+| 36 | Posts by a member who declines or never claims are kept without their name; direct messages they sent are removed for them and kept for the other person |
+| 37 | Combining a migrated account with an existing one is not planned |
+| 38 | The activity log keeps 90 days |
 
 ## Principles
 
@@ -86,7 +91,7 @@ the parity row that must exist first.
 | Quoted replies, Markdown, mentions | Same | Needs C9, C11 |
 | `chat_photos` | Message photos | Needs C8 |
 | `chat_polls`, `chat_poll_votes` | Polls | Needs C10 |
-| `chat_reactions` | Reactions | Virtue Crew's reactions must be mapped to Folkstead's three, or Folkstead's set widened. Open question |
+| `chat_reactions` | Reactions | All six carry over once Folkstead has them. Needs C6 |
 | `chat_read_cursors`, `announcement_read_cursors` | Read positions | So nobody arrives to thousands of unread messages |
 | `chat_mutes`, `announcement_mutes` | Mutes | Needs C14 |
 | Shared Meetup, photo, and quick invite cards | Same | Needs C13 |
@@ -140,8 +145,9 @@ so the stored values cannot be copied as they are. The proposed approach:
 
 A Virtue Crew member may already have a Folkstead account. The import never
 joins two accounts by matching an email address, because Virtue Crew's emails
-were not verified. It creates a migrated account, and the member can later
-prove both and combine them. That later step is not designed here.
+were not verified. It creates a migrated account. Combining two accounts is not
+planned: every Virtue Crew member is expected to arrive through migration
+(decision 37). If a rehearsal finds members with both, raise it then.
 
 Usernames must be unique across Folkstead. The import reserves Virtue Crew's
 usernames, and any clash is settled before cutover.
@@ -150,12 +156,12 @@ usernames, and any clash is settled before cutover.
 
 A migrated account is locked on arrival. The first sign-in shows Folkstead's
 terms and privacy policy and nothing else. Accepting unlocks the account.
-Declining deletes the migrated account under the account deletion rules in the
-[accounts plan](accounts-and-owner-access.md). What that leaves behind in
-shared conversations follows those rules and is not decided here.
+Declining deletes the migrated account. An account nobody claims stays locked
+for 90 days and is then deleted the same way (decision 35).
 
-A member who never signs in stays locked. How long a locked account is kept
-before deletion is an open question.
+In both cases the member's posts in shared conversations stay, shown as from a
+former member. Direct messages they sent are removed for them and kept for the
+other person (decision 36).
 
 ## Identifiers and links
 
@@ -228,9 +234,5 @@ Source inspected, not run, and no Virtue Crew data was read.
 
 ## Open questions
 
-- How Virtue Crew's reactions map to Folkstead's three.
-- How long a locked, never-claimed migrated account is kept.
-- What a member who declines the terms leaves behind in shared conversations.
-- Whether the activity log keeps Virtue Crew's 90 days.
 - The design of recurring Meetups, which decides how series are imported.
 - The old Android app (decision 27).
