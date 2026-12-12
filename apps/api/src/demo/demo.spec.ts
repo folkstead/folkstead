@@ -58,6 +58,7 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
     { name: "Birthday", format: "month-day" }, { name: "Joined", format: "full-date" },
   ]);
   expect(tableDates.layout.sections).toMatchObject([{ name: "Dates", icon: null, fieldIds: tableDates.fields.map(({ id }) => id), subsections: [] }]);
+  expect(tableDates.fields.map(({ sharing }) => sharing)).toEqual(["selected-or-community", "selected-or-community"]);
   const birthday = tableDates.fields.find(({ name }) => name === "Birthday");
   if (!birthday) throw new Error("Expected Birthday field");
   const editedDates = await app.request(`/api/communities/${first.id}/profile-dates/settings`, { method: "PUT", cookie: mary, json: {

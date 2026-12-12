@@ -70,19 +70,19 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
         const datesSectionId = randomUUID();
         if (mainDates.length) tx.insert(schema.profileDateSection).values({ id: datesSectionId, communityId, name: "Dates", position: 0 }).run();
         const rows = mainDates.map((field, position) => ({
-          ...field, id: randomUUID(), communityId, sectionId: datesSectionId, helpText: "", archived: false, position,
+          ...field, id: randomUUID(), communityId, sectionId: datesSectionId, sharing: field.sharing ?? "selected-or-community", helpText: "", archived: false, position,
         }));
         if (rows.length) tx.insert(schema.profileDateField).values(rows).run();
-        for (const { name, id, format, sharing = "member-chooses" } of rows) seeded.set(name, { id, format, sharing });
+        for (const { name, id, format, sharing = "selected-or-community" } of rows) seeded.set(name, { id, format, sharing });
         if (nestedDate) {
           const sectionId = randomUUID();
           const subsectionId = randomUUID();
           tx.insert(schema.profileDateSection).values({ id: sectionId, communityId, name: nestedDate.section, icon: nestedDate.icon, position: rows.length ? 1 : 0 }).run();
           tx.insert(schema.profileDateSection).values({ id: subsectionId, communityId, parentId: sectionId, name: nestedDate.subsection, position: 0 }).run();
           const nestedId = randomUUID();
-          tx.insert(schema.profileDateField).values({ ...nestedDate.field, id: nestedId, communityId, sectionId: subsectionId,
+          tx.insert(schema.profileDateField).values({ ...nestedDate.field, id: nestedId, communityId, sectionId: subsectionId, sharing: nestedDate.field.sharing ?? "selected-or-community",
             helpText: "", archived: false, position: 0 }).run();
-          const { name, format, sharing = "member-chooses" } = nestedDate.field;
+          const { name, format, sharing = "selected-or-community" } = nestedDate.field;
           seeded.set(name, { id: nestedId, format, sharing });
         }
         return seeded;

@@ -342,3 +342,16 @@ it("moves a removed first section's dates to the next section and restores archi
     cleanup();
   }
 });
+
+it("starts a newly added date at the most open sharing policy", () => {
+  const { container, named, cleanup } = render(initial);
+  try {
+    act(() => named("Add date").click());
+    const select = Array.from(container.querySelectorAll("select")).find((candidate) => candidate.labels?.[0]?.textContent === "Sharing options");
+    if (!select) throw new Error("Missing Sharing options");
+    expect(select.value).toBe("selected-or-community");
+    expect(select.selectedOptions[0]?.textContent).toBe("Only Me, Selected Members, or Community Members");
+  } finally {
+    cleanup();
+  }
+});

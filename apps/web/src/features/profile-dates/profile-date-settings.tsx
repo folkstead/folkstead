@@ -14,7 +14,7 @@ import { DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, da
 import type { DatePlacement } from "./profile-date-drag";
 import { dateFormatLabels, dateSharingLabels, MoveControls, MoveFieldTo, SectionIconPicker, SettingsPreview } from "./profile-date-settings-controls";
 
-const emptyField: Omit<DateField, "id" | "archived"> = { name: "", helpText: "", format: "month-day", sharing: "member-chooses" };
+const emptyField: Omit<DateField, "id" | "archived"> = { name: "", helpText: "", format: "month-day", sharing: "selected-or-community" };
 type Selection = { kind: "field" | "group"; id: string };
 type PendingField = { field: typeof emptyField; placement: DatePlacement; launcher: string };
 
