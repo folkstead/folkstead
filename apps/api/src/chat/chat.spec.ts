@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatReadPositionSchema, chatSearchPageSchema } from "../../../../libs/contracts/src/chat.js";
+import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatReadPositionSchema, chatSearchPageSchema, setChatReactionSchema } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { chatChange, chatFeedHead, chatMessage, chatModerationAction, chatReadPosition, membership, session, user } from "../db/schema.js";
@@ -250,6 +250,28 @@ it("replays a desired reaction without undoing a later change, including for ann
     json: { expectedVersion: 1, operationKey: randomUUID() } })).status).toBe(200);
   expect(chatMessageSchema.parse(await (await react(true, latestKey)).json())).toMatchObject({ removed: true, reactions: [] });
   expect((await react(true)).status).toBe(404);
+});
+
+it("accepts exactly the six reactions and counts each new kind once per member", async () => {
+  const kinds = ["like", "love", "laugh", "celebrate", "surprised", "folded-hands"];
+  for (const emoji of kinds) expect(setChatReactionSchema.safeParse({ emoji, active: true, operationKey: randomUUID() }).success).toBe(true);
+  for (const emoji of ["wow", "👍", "folded_hands", ""]) expect(setChatReactionSchema.safeParse({ emoji, active: true, operationKey: randomUUID() }).success).toBe(false);
+  const target = await message((await send("React to me")).response);
+  const react = (emoji: string, active: boolean, cookie: string, id = communityId) =>
+    app.request(base("community", id) + `/messages/${target.id}/reactions`, { cookie, method: "PUT", json: { emoji, active, operationKey: randomUUID() } });
+  for (const emoji of ["laugh", "surprised", "folded-hands"]) {
+    expect(chatMessageSchema.parse(await (await react(emoji, true, member)).json()).reactions).toContainEqual({ emoji, count: 1, isOwn: true });
+    expect(chatMessageSchema.parse(await (await react(emoji, true, owner)).json()).reactions).toContainEqual({ emoji, count: 2, isOwn: true });
+    expect((await react(emoji, true, outsider)).status).toBe(404);
+    expect((await react(emoji, true, outsider, secondCommunityId)).status).toBe(404);
+  }
+  const both = chatMessageSchema.parse(await (await react("like", true, member)).json()).reactions;
+  expect(both.map(({ emoji }) => emoji).sort()).toEqual(["folded-hands", "laugh", "like", "surprised"]);
+  for (const emoji of ["laugh", "surprised", "folded-hands"]) {
+    expect(chatMessageSchema.parse(await (await react(emoji, false, member)).json()).reactions).toContainEqual({ emoji, count: 1, isOwn: false });
+    expect(chatMessageSchema.parse(await (await react(emoji, false, owner)).json()).reactions.some((item) => item.emoji === emoji)).toBe(false);
+  }
+  expect((await react("wow", true, member)).status).toBe(400);
 });
 
 it("enforces feed and community permissions and safely replays sends after a lost response", async () => {

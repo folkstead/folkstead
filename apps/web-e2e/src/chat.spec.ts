@@ -246,6 +246,10 @@ test("members share a Meetup and see live status and reaction changes", async ({
     await ownChip.press("Enter");
     await expect(memberRow.getByRole("button", { name: "Message actions", exact: true })).toBeFocused();
     await expect(anotherChip).toHaveCount(0);
+    const { sheet: laughSheet } = await openMessageActions(memberRow);
+    await laughSheet.getByRole("button", { name: "Laugh", exact: true }).click();
+    await expect(memberRow.getByRole("button", { name: "Laugh, 1 reaction" })).toHaveAttribute("aria-pressed", "true");
+    await expect(ownerRow.getByRole("button", { name: "Laugh, 1 reaction" })).toHaveAttribute("aria-pressed", "false");
 
     expect((await page.request.post(base + "/" + id + "/confirm", { headers: headers(), data: { expectedVersion: 1 } })).status()).toBe(200);
     await expect(memberRow.getByText("Confirmed", { exact: true })).toBeVisible();

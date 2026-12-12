@@ -14,8 +14,11 @@ export const actionsHintKey = "folkstead:chat-actions-hint";
 const reactionLabels = {
   like: { icon: "👍", label: "Like" },
   love: { icon: "❤️", label: "Love" },
+  laugh: { icon: "😂", label: "Laugh" },
   celebrate: { icon: "🎉", label: "Celebrate" },
-};
+  surprised: { icon: "😮", label: "Surprised" },
+  "folded-hands": { icon: "🙏", label: "Folded hands" },
+} satisfies Record<ChatEmoji, { icon: string; label: string }>;
 
 type Panel = "none" | "sheet" | "picker" | "remove" | "report" | "edit";
 

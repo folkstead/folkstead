@@ -185,6 +185,25 @@ it("replays sends by operation key, rejects a changed payload, and returns the t
   expect((await f.send("bob", id, "Twice", {}, key)).status).toBe(409);
 });
 
+it("adds and removes the new reaction kinds for the two participants only", async () => {
+  const id = await f.between("bob", "dave");
+  const sent = await f.message(await f.send("bob", id, "React to this"));
+  const react = (name: DirectName, emoji: string, active: boolean) =>
+    write(name, path(id, `/messages/${sent.id}/reactions`), "PUT", { emoji, active, operationKey: randomUUID() });
+  for (const emoji of ["laugh", "surprised", "folded-hands"]) {
+    expect(directMessageSchema.parse(await (await react("dave", emoji, true)).json()).reactions).toContainEqual({ emoji, count: 1, isOwn: true });
+    expect(directMessageSchema.parse(await (await react("bob", emoji, true)).json()).reactions).toContainEqual({ emoji, count: 2, isOwn: true });
+    expect((await react("carol", emoji, true)).status).toBe(404);
+  }
+  expect(directMessageSchema.parse(await (await react("dave", "like", true)).json()).reactions.map((item) => item.emoji).sort())
+    .toEqual(["folded-hands", "laugh", "like", "surprised"]);
+  for (const emoji of ["laugh", "surprised", "folded-hands"]) {
+    expect(directMessageSchema.parse(await (await react("dave", emoji, false)).json()).reactions).toContainEqual({ emoji, count: 1, isOwn: false });
+    expect(directMessageSchema.parse(await (await react("bob", emoji, false)).json()).reactions.some((item) => item.emoji === emoji)).toBe(false);
+  }
+  expect((await react("dave", "wow", true)).status).toBe(400);
+});
+
 it("replays edit, removal, and reaction retries by receipt", async () => {
   const id = await f.between("bob", "dave");
   const sent = await f.message(await f.send("bob", id, "Retry me"));

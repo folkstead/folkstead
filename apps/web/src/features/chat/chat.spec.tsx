@@ -1182,18 +1182,18 @@ describe("message bubbles and actions", () => {
   it("lists only the actions the viewer may take", async () => {
     await render([firstMessage, mine]);
     await openSheet(firstMessage);
-    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Celebrate", "Reply", "Copy link", "Report", "Pin message", "Remove"]);
+    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Reply", "Copy link", "Report", "Pin message", "Remove"]);
     await interact(() => button("Close").click());
     await openSheet(mine);
-    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Celebrate", "Reply", "Edit", "Copy link", "Pin message", "Remove"]);
+    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Reply", "Edit", "Copy link", "Pin message", "Remove"]);
     const member: Community = { ...community, membership: { displayName: "Guest", role: "member" } };
     await interact(() => button("Close").click());
     await render([{ ...firstMessage, feed: "announcements" }, { ...mine, feed: "announcements" }], { as: member, feed: "announcements" });
     await openSheet(firstMessage);
-    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Celebrate", "Copy link", "Report"]);
+    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Copy link", "Report"]);
     await interact(() => button("Close").click());
     await openSheet(mine);
-    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Celebrate", "Copy link", "Remove"]);
+    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Copy link", "Remove"]);
   });
 
   it("shows Unpin message for a pinned message and keeps the other actions out of the toolbar for a reader", async () => {
@@ -1313,6 +1313,33 @@ describe("message bubbles and actions", () => {
     expect(requests[0]?.method).toBe("PUT");
     expect(requests[0]?.body).toContain('"emoji":"love"');
     expect(container.querySelector('button[aria-label="Love, 1 reaction"]')?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("offers six reactions in order, sends Folded hands, and shows each kind as a named pill", async () => {
+    const requests: RequestInit[] = [];
+    vi.stubGlobal("fetch", withPins(vi.fn((_input: string, init?: RequestInit) => {
+      requests.push(init ?? {});
+      return Promise.resolve(Response.json({ ...firstMessage, reactionRevision: 1, reactions: [{ emoji: "folded-hands", count: 1, isOwn: true }] }));
+    })));
+    const names = ["Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands"];
+    await render([firstMessage]);
+    await interact(() => button("Add reaction").click());
+    expect([...container.querySelectorAll(".chat-reaction-picker .chat-reaction-option")].map((item) => item.getAttribute("aria-label"))).toEqual(names);
+    await interact(() => container.querySelector<HTMLButtonElement>(".chat-reaction-picker .chat-reaction-option[aria-label='Folded hands']")?.click());
+    await settle();
+    expect(requests[0]?.body).toContain('"emoji":"folded-hands"');
+    expect(requests[0]?.body).toContain('"active":true');
+    await openSheet(firstMessage);
+    expect([...sheet()?.querySelectorAll(".chat-reaction-option") ?? []].map((item) => item.getAttribute("aria-label"))).toEqual(names);
+    expect(container.querySelector('button[aria-label="Folded hands, 1 reaction"]')?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("renders laugh, surprised, and folded hands reactions as pills in order", async () => {
+    await render([{ ...firstMessage, reactionRevision: 3, reactions: [
+      { emoji: "folded-hands", count: 1, isOwn: false }, { emoji: "laugh", count: 2, isOwn: true }, { emoji: "surprised", count: 1, isOwn: false },
+    ] }]);
+    expect([...bubble(firstMessage).querySelectorAll(".chat-reaction")].map((item) => item.getAttribute("aria-label")))
+      .toEqual(["Laugh, 2 reactions", "Surprised, 1 reaction", "Folded hands, 1 reaction"]);
   });
 
   it("pins from the sheet with one operation key and surfaces a failure", async () => {

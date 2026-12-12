@@ -391,6 +391,12 @@ describe("a conversation", () => {
     expect(react?.path).toBe(conversationBase + "/messages/" + received.id + "/reactions");
     expect(react?.body).toMatchObject({ emoji: "like", active: true });
 
+    const sixSheet = await openSheet(row("Hello from River"));
+    expect([...sixSheet.querySelectorAll(".chat-reaction-option")].map((item) => item.getAttribute("aria-label")))
+      .toEqual(["Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands"]);
+    await interact(() => sheetButton(sixSheet, "Folded hands").click());
+    expect(calls.filter((call) => call.method === "PUT" && call.path.endsWith("/reactions"))[1]?.body).toMatchObject({ emoji: "folded-hands", active: true });
+
     const editSheet = await openSheet(row("Hi River"));
     await interact(() => sheetButton(editSheet, "Edit").click());
     await interact(() => write("textarea[maxlength='2000'][required]", "Edited hi"));
