@@ -20,7 +20,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed; passkey spike passed; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices merged | Reviewing Meetup change notices or starting the next Meetup follow-up |
-| [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout implemented; reporting deferred | Reviewing message search, pins, and the compact layout, or planning history access and direct messages |
+| [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout implemented; Slices 4–5 decided, not yet authorized | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community Dashboard](plans/community-dashboard.md) | Slices 1–3 merged; Slice 4 proposed | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
@@ -28,7 +28,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Monetization](plans/monetization.md) | Proposed | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
 | [Profile fields and Profile Dates](plans/profile-fields.md) | First slice, per-field sharing, and Selected Members merged | Planning field types, community-defined dates, profile layout, and member sharing |
 | [Members directory](plans/members-directory.md) | Initial slice merged; presentation refreshed | Browsing a community’s members and opening their shared profiles |
-| [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model, lifecycle defaults, and optional profile copying direction confirmed; retention details open | Designing identity, permissions, onboarding, or account lifecycle |
+| [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model, lifecycle defaults, report support access, and optional profile copying direction confirmed; retention details open | Designing identity, permissions, onboarding, or account lifecycle |
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Deployment](plans/deployment.md) | Approved; shared VM with Virtue Crew; public demo mode | Changing release packaging, the deploy job, the VM runbook, or backups, or leaving demo mode |
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
@@ -55,9 +55,14 @@ screens it touches:
       Dashboard, signed-out and status pages, one segmented control,
       validation copy. Merged in PR #54.
 
+Ready when authorized, in this order: [Community Chat](plans/community-chat.md)
+Slice 4 (member reporting), then Slice 5 (direct messages). Their policy
+decisions were confirmed on Dec 11, 2026. [Meetup follow-ups](plans/meetup-follow-ups.md)
+4 (Meet again) and 5 (time ballot) are also unblocked.
+
 Deferred until their prerequisites exist: Community Dashboard Slice 4 (review
 Home in use), Discussions Slices 3–4 (pilot), Community Admin Slices 4 and 9,
-Chat direct messages, and email-free sign-in integration (open policy decisions).
+and email-free sign-in integration (open policy decisions).
 Retention and operational account details remain launch prerequisites in [accounts](plans/accounts-and-owner-access.md).
 Creator access and initial versus future joining policies are confirmed in [product scope](plans/product-scope.md).
 Keep this index short; detailed decisions belong in their individual documents.

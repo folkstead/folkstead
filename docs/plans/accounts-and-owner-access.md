@@ -1,6 +1,6 @@
 # Accounts and owner access
 
-Status: Shared login, community identities, and lifecycle defaults confirmed; retention and operational details open.
+Status: Shared login, community identities, lifecycle defaults, and support access for reports confirmed; retention and operational details open.
 
 [Planning index](../plans.md)
 
@@ -63,14 +63,33 @@ Status: Agreed direction for a future onboarding improvement.
 - Community suspension blocks access only to that community. Platform suspension
   blocks the shared login and access everywhere. Neither automatically deletes data.
 
+## Confirmed support access for reports
+
+Confirmed on Dec 11, 2026. Platform staff review a member's report only when it
+concerns the community's only owner, because nobody else in that community can
+review it. Staff see that report alone: the reported message version, the
+reporter's community identity, the reason, and the community name. They cannot
+browse the community or read anything else in it. They can resolve the report
+and can act only through community or platform suspension. Evidence expires
+after 30 days. Each staff access is logged. This is the only approved support
+power over community content. See
+[Community Chat Slice 4](community-chat.md#slice-4--member-reporting).
+
+Direct messages follow the lifecycle defaults above. Leaving or suspension ends
+access, and the other participant keeps the history. After account deletion the
+other participant keeps the conversation with “Deleted member” attribution. See
+[Community Chat Slice 5](community-chat.md#slice-5--community-local-direct-messages).
+
 ## Details still to design
 
 Define handling of personal information within retained posts and attachments,
 deletion requests, backup retention and deletion after restore, and profile removal
 or attribution when someone only leaves a community. Also specify community closure,
-credential recovery, session revocation mechanics, and platform support powers.
+credential recovery, session revocation mechanics, and any platform support power
+beyond the report review above.
 Resolve these details before implementing the affected flows; no retention duration
-or unrestricted support access is approved by the defaults above. Flows that end or
+or unrestricted support access is approved by this plan. The 30-day report
+evidence window is the one confirmed duration. Flows that end or
 pause access, including leaving a community and platform suspension, must withdraw
 Profile Dates shared with that membership through
 [Selected Members](community-admin.md#slice-8--share-with-selected-members).
