@@ -1643,10 +1643,10 @@ it("ignores an invalid from value on the new meetup route", async () => {
   expect(element("[name=title]", HTMLInputElement).value).toBe("");
 });
 
-it("groups schedule and place fields", async () => {
+it("groups details, schedule, and place fields", async () => {
   mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : new Response(null, { status: 404 }));
   await visit("/c/sunday-table/meetups/new");
-  expect(Array.from(container.querySelectorAll("form h2"), (heading) => heading.textContent)).toEqual(["When", "Where"]);
+  expect(Array.from(container.querySelectorAll("form h2"), (heading) => heading.textContent)).toEqual(["What", "When", "Where"]);
   const row = (name: string) => element("[name=" + name + "]", HTMLElement).closest(".meetup-fields");
   expect(row("localStart")).not.toBeNull();
   expect(row("durationMinutes")).toBe(row("localStart"));
