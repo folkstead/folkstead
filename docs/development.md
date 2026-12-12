@@ -39,7 +39,7 @@ lived-in communities that share 25 people, each with the same name everywhere:
 
 | Community | Owner | Active members |
 | --- | --- | --- |
-| Rummycube | Mary B | 12 |
+| Rummikub | Mary B | 12 |
 | Mahjong 1 | Kyle G | 10 |
 | Mahjong 2 | Jan G | 8 |
 | Samba 1 | Kyle G | 18 (plus one suspended member to restore from **Admin**) |
