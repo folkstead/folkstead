@@ -2,7 +2,7 @@
 
 Status — Product direction agreed. Slice 1 merged in PR #32. Slice 2 merged in PR #50.
 On Dec 11, 2026, the user waived the pilot evidence gate for Slices 3–4 and
-authorized implementing them, each in its own PR.
+authorized implementing them, each in its own PR. Slice 4 is implemented in PR #72.
 
 [Planning index](../plans.md) · [Community Chat](community-chat.md) ·
 [First community journey](first-community-journey.md) ·
@@ -133,6 +133,8 @@ refresh, topics with no replies use their creation time, and paging across equal
 timestamps or changed activity does not silently omit topics or show duplicates.
 
 ### Slice 4 — Make decisions easy to find in a topic
+
+**Status** — Implemented in PR #72.
 
 **Prerequisite** — Originally gated on the pilot showing that members can find
 a topic but have trouble finding the result among its replies. The user waived
