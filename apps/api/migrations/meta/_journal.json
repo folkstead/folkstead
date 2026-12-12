@@ -183,6 +183,13 @@
       "when": 1797058696487,
       "tag": "0025_chat_activity_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1797066769601,
+      "tag": "0026_meetup_arrival_note",
+      "breakpoints": true
     }
   ]
 }

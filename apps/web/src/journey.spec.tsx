@@ -106,7 +106,7 @@ const second = {
 const rescheduled: MeetupChangeNotice = {
   meetupId: "32fefb6c-9f10-4216-ad72-e182c2e36d02", title: "Recipe exchange", version: 2, needsReply: true,
   change: {
-    kind: "updated", fields: ["start", "duration", "location"], previousDurationMinutes: 60,
+    kind: "updated", fields: ["start", "duration", "location", "arrival-note"], previousDurationMinutes: 60,
     previousTime: { startAt: "2030-06-15T17:00:00.000Z", planningZone: "America/Los_Angeles" },
   },
   currentTime: { startAt: "2030-06-16T17:00:00.000Z", planningZone: "America/Los_Angeles" }, currentDurationMinutes: 90,
@@ -772,7 +772,7 @@ it("shows updates to the member's meetups on Home", async () => {
   expect(rows[1]?.textContent).toContain("90 minutes");
   expect(updated?.textContent).not.toContain("America/Los_Angeles");
   expect(updated?.textContent).not.toMatch(/GMT|UTC/);
-  expect(updated?.textContent).toContain("Changed location.");
+  expect(updated?.textContent).toContain("Changed location and arrival note.");
   expect(Array.from(updated?.querySelectorAll("a") ?? []).find((link) => link.textContent?.startsWith("RSVP again"))?.getAttribute("href")).toBe(href);
   expect(removed?.getAttribute("data-tone")).toBe("danger");
   expect(removed?.textContent).toContain("Cancelled");
@@ -1500,7 +1500,7 @@ const viewerZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
 const meetupUrl = "/c/" + first.slug + "/meetups/" + meetupId;
 const meetupFixture: MeetupDetail = {
   id: meetupId, title: "Recipe exchange", description: "Bring a recipe.", location: "Library kitchen",
-  meetingUrl: "https://example.test/room", status: "proposed", mode: "hybrid",
+  meetingUrl: "https://example.test/room", arrivalNote: "", status: "proposed", mode: "hybrid",
   startAt: "2030-06-15T17:00:00.000Z", planningZone: "America/Los_Angeles", durationMinutes: 60,
   organizerDisplayName: "North at the table", version: 1, proposalRevision: 1,
   counts: { yes: 0, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: 1,
@@ -1837,6 +1837,49 @@ it("seeds a new proposal from a completed meetup without its date, place, or lin
   expect(post?.[1]?.body).toContain('"title":"Recipe exchange"');
   expect(post?.[1]?.body).toContain('"location":"Town hall"');
   expect(post?.[1]?.body).not.toContain("expectedVersion");
+});
+
+it("copies the arrival note when meeting again", async () => {
+  const fetcher = mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === meetupsBase && options?.method === "POST") return Response.json({ id: "9a1d7a1e-1f0b-4b6e-8f3a-6f1d1c2b3a4d" });
+    return url === meetupApi ? Response.json({ ...completedFixture, arrivalNote: "Long table by the window." }) : new Response(null, { status: 404 });
+  });
+  await visit("/c/" + first.slug + "/meetups/new?from=" + meetupId);
+  expect(element("[name=arrivalNote]", HTMLTextAreaElement).value).toBe("Long table by the window.");
+  await interact(() => {
+    write("[name=localStart]", "2030-07-01T18:00");
+    write("[name=location]", "Town hall");
+    write("[name=meetingUrl]", "https://example.test/new-room");
+  });
+  await interact(submit);
+  const post = fetcher.mock.calls.find(([url, options]) => url === meetupsBase && options?.method === "POST");
+  expect(post?.[1]?.body).toContain('"arrivalNote":"Long table by the window."');
+});
+
+it("edits the arrival note without asking for fresh replies and drops it for an online meetup", async () => {
+  const patches: Array<RequestInit["body"] | undefined> = [];
+  mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === meetupApi && options?.method === "PATCH") {
+      patches.push(options.body);
+      return Response.json({ id: meetupId });
+    }
+    return url === meetupApi ? Response.json({ ...meetupFixture, arrivalNote: "Front desk." }) : new Response(null, { status: 404 });
+  });
+  await visit(meetupUrl + "/edit");
+  const note = element("[name=arrivalNote]", HTMLTextAreaElement);
+  expect(note.value).toBe("Front desk.");
+  expect(container.querySelector("label[for='" + note.id + "']")?.textContent).toBe("Arrival note (optional)");
+  expect(note.maxLength).toBe(1_000);
+  await interact(() => write("[name=arrivalNote]", "Look for the green flag."));
+  expect(container.textContent).toContain("Members who replied will see that the arrival note changed. Their replies are kept.");
+  expect(container.textContent).not.toContain("will return the meetup to Proposed");
+  await interact(() => select("mode", "online"));
+  expect(container.querySelector("[name=arrivalNote]")).toBeNull();
+  await interact(submit);
+  expect(patches[0]).toContain('"mode":"online"');
+  expect(patches[0]).toContain('"arrivalNote":""');
 });
 
 it("requires a new meeting URL when meeting again from an online source", async () => {

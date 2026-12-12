@@ -98,8 +98,9 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
           {meetup.description && <p className="reading-text">{meetup.description}</p>}
           <div className="meetup-fact-icon"><Icon name="clock" size={16} /><MeetupTime meetup={meetup} /></div>
           <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
-          {(meetup.location || meetup.meetingUrl) && <dl className="meetup-facts">
+          {(meetup.location || meetup.meetingUrl || meetup.arrivalNote) && <dl className="meetup-facts">
             {meetup.location && <div><dt><Icon name="map-pin" size={16} />Location</dt><dd className="reading-text">{meetup.location}</dd></div>}
+            {meetup.arrivalNote && <div><dt><Icon name="compass" size={16} />Arrival note</dt><dd className="reading-text">{meetup.arrivalNote}</dd></div>}
             {meetup.meetingUrl && <div>
               <dt><Icon name="link" size={16} />Meeting URL</dt>
               <dd className="reading-text">{meetup.meetingUrl}</dd>

@@ -6,7 +6,7 @@ import { dashboardMeetupLimit } from "../../../../libs/contracts/src/communities
 import type { CommunitiesDashboard } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { meetupNoticeChangeSchema, meetupTimeOptions } from "../../../../libs/contracts/src/meetup.js";
 import type {
-  CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange,
+  CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange, MeetupUpdateChange,
   MeetupRsvp, MeetupSummary, MeetupTransition, SharedMeetup, UpdateMeetup,
 } from "../../../../libs/contracts/src/meetup.js";
 import { AttendanceNotices } from "../chat/attendance-notices.js";
@@ -82,6 +82,7 @@ function schedule(input: CreateMeetup, choice: ReturnType<typeof timeChoice>) {
     mode: input.mode,
     location: input.location,
     meetingUrl: input.meetingUrl,
+    arrivalNote: input.arrivalNote,
   };
 }
 
@@ -89,7 +90,7 @@ function noticeTime({ startAt, planningZone }: Pick<MeetupRow, "startAt" | "plan
   return { startAt: startAt.toISOString(), planningZone };
 }
 
-function describeUpdate(row: MeetupRow, details: ReturnType<typeof schedule>): MeetupNoticeChange | undefined {
+function describeUpdate(row: MeetupRow, details: ReturnType<typeof schedule>): MeetupUpdateChange | undefined {
   const fields: MeetupChangeField[] = [];
   const moved = row.startAt.getTime() !== details.startAt.getTime();
   const zoneChanged = row.planningZone !== details.planningZone;
@@ -100,6 +101,7 @@ function describeUpdate(row: MeetupRow, details: ReturnType<typeof schedule>): M
   if (row.mode !== details.mode) fields.push("participation");
   if (row.location !== details.location) fields.push("location");
   if (row.meetingUrl !== details.meetingUrl) fields.push("meeting-link");
+  if (row.arrivalNote !== details.arrivalNote) fields.push("arrival-note");
   if (fields.length) return {
     kind: "updated", fields, previousTime: moved || zoneChanged ? noticeTime(row) : null,
     ...(durationChanged ? { previousDurationMinutes: row.durationMinutes } : {}),
@@ -303,6 +305,7 @@ export class MeetupsService {
         description: row.description,
         location: row.location,
         meetingUrl: row.meetingUrl,
+        arrivalNote: row.arrivalNote,
         version: row.version,
         proposalRevision: row.proposalRevision,
         counts,
@@ -398,13 +401,19 @@ export class MeetupsService {
         if (change.action === "edit") {
           if (!allowed.canEdit) throw unavailable();
           const details = schedule(change.input, choice);
-          const changedSchedule = describeUpdate(row, details);
-          if (changedSchedule) {
+          const update = describeUpdate(row, details);
+          // An arrival note alone is a notice-only change: replies, status and attendance notices stay.
+          const needsFreshReplies = update?.fields.some((field) => field !== "arrival-note");
+          if (update) {
             if (!allowed.canReschedule) throw unavailable();
             if (details.startAt <= now) throw inputError("localStart", "Choose a future start time.");
-            this.recordNotices(tx, row, changedSchedule, version);
+            this.recordNotices(tx, row, update, version);
+          }
+          if (needsFreshReplies) {
             withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
             tx.update(meetup).set({ ...details, ...version, proposalRevision: row.proposalRevision + 1, status: "proposed" }).where(rowScope).run();
+          } else if (update) {
+            tx.update(meetup).set({ title: details.title, description: details.description, arrivalNote: details.arrivalNote, ...version }).where(rowScope).run();
           } else {
             tx.update(meetup).set({ title: details.title, description: details.description, ...version }).where(rowScope).run();
           }

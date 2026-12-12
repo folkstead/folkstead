@@ -154,6 +154,7 @@ export const meetup = sqliteTable("meetup", {
   mode: text("mode", { enum: ["in-person", "online", "hybrid"] }).notNull(),
   location: text("location").notNull(),
   meetingUrl: text("meeting_url").notNull(),
+  arrivalNote: text("arrival_note").notNull().default(""),
   status: text("status", { enum: ["proposed", "confirmed", "cancelled"] }).notNull().default("proposed"),
   version: integer("version").notNull().default(1),
   proposalRevision: integer("proposal_revision").notNull().default(1),

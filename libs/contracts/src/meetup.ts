@@ -10,6 +10,7 @@ const planningZoneSchema = z.string().trim().max(100).regex(/^[A-Za-z][A-Za-z0-9
 export const versionSchema = z.int().positive();
 export const rsvpVersionSchema = z.int().nonnegative();
 export const durationSchema = z.int().min(1).max(24 * 60);
+export const arrivalNoteMaxLength = 1_000;
 
 export const meetupFields = z.object({
   title: z.string().trim().min(1, "Enter a title.").max(120),
@@ -21,9 +22,13 @@ export const meetupFields = z.object({
   mode: meetupModeSchema,
   location: z.string().trim().max(300).default(""),
   meetingUrl: z.string().trim().max(2_048).default(""),
+  /** Plain text telling members how to find the group. In-person and hybrid Meetups only. */
+  arrivalNote: z.string().trim().max(arrivalNoteMaxLength).default(""),
 }).strict();
 
-function validateMeetupDetails(details: Pick<z.infer<typeof meetupFields>, "mode" | "location" | "meetingUrl">, ctx: z.RefinementCtx) {
+type JoinDetails = Pick<z.infer<typeof meetupFields>, "mode" | "location" | "meetingUrl"> & { arrivalNote?: string };
+
+function validateMeetupDetails(details: JoinDetails, ctx: z.RefinementCtx) {
   if (details.mode !== "online" && !details.location) {
     ctx.addIssue({ code: "custom", path: ["location"], message: "Enter a physical location." });
   }
@@ -35,6 +40,9 @@ function validateMeetupDetails(details: Pick<z.infer<typeof meetupFields>, "mode
   }
   if (details.mode === "online" && details.location) {
     ctx.addIssue({ code: "custom", path: ["location"], message: "Remove the physical location for an online meetup." });
+  }
+  if (details.mode === "online" && details.arrivalNote) {
+    ctx.addIssue({ code: "custom", path: ["arrivalNote"], message: "Remove the arrival note for an online meetup." });
   }
   if (details.mode === "in-person" && details.meetingUrl) {
     ctx.addIssue({ code: "custom", path: ["meetingUrl"], message: "Remove the meeting link for an in-person meetup." });
@@ -83,6 +91,7 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   description: z.string(),
   location: z.string(),
   meetingUrl: z.string(),
+  arrivalNote: z.string(),
   version: versionSchema,
   proposalRevision: versionSchema,
   counts: z.object({ yes: z.int().nonnegative(), maybe: z.int().nonnegative(), no: z.int().nonnegative() }),
@@ -105,7 +114,7 @@ export type SharedMeetup = z.infer<typeof sharedMeetupSchema>;
 export const meetupListSummarySchema = meetupSummarySchema.extend({ ownAnswer: meetupAnswerSchema.nullable() });
 const meetupPrioritySchema = z.strictObject({ id: z.uuid(), title: z.string(), startAt: z.iso.datetime() });
 const noticeTimeSchema = z.strictObject({ startAt: z.iso.datetime(), planningZone: planningZoneSchema });
-const meetupChangeFieldSchema = z.enum(["start", "planning-zone", "duration", "participation", "location", "meeting-link"]);
+const meetupChangeFieldSchema = z.enum(["start", "planning-zone", "duration", "participation", "location", "meeting-link", "arrival-note"]);
 export const meetupNoticeChangeSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("cancelled") }),
   z.strictObject({
@@ -139,6 +148,7 @@ export type MeetupListSummary = z.infer<typeof meetupListSummarySchema>;
 export type MeetupDetail = z.infer<typeof meetupDetailSchema>;
 export type MeetupChangeField = z.infer<typeof meetupChangeFieldSchema>;
 export type MeetupNoticeChange = z.infer<typeof meetupNoticeChangeSchema>;
+export type MeetupUpdateChange = Extract<MeetupNoticeChange, { kind: "updated" }>;
 export type MeetupChangeNotice = z.infer<typeof meetupChangeNoticeSchema>;
 
 export function meetupTimeOptions(localStart: string, planningZone: string) {

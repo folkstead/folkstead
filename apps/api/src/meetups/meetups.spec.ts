@@ -562,3 +562,50 @@ it("keeps notices private through dismissal, membership suspension, expiry and a
   expect((await response(outsider)).status).toBe(404);
   expect((await dismiss(outsider, 3)).status).toBe(404);
 });
+
+it("keeps an optional plain-text arrival note for in-person and hybrid meetups", async () => {
+  const note = "We are at the long table by the window.\n<b>Not bold</b>";
+  const url = await propose({ ...hybrid, arrivalNote: "  " + note + "  " });
+  const { id } = await details(url);
+  expect(await details(url, participant)).toMatchObject({ arrivalNote: note });
+  expect((await details(await propose())).arrivalNote).toBe("");
+  expect((await app.request(url, { cookie: outsider })).status).toBe(404);
+  expect((await app.request(path(secondId) + "/" + id, { cookie: participant })).status).toBe(404);
+
+  for (const invalid of [{ ...online, arrivalNote: "Find us online" }, { ...schedule, arrivalNote: "x".repeat(1_001) }, { ...schedule, arrivalNote: 7 }]) {
+    expect((await send("POST", path(), invalid)).status).toBe(400);
+  }
+  expect((await details(await propose({ ...schedule, arrivalNote: "x".repeat(1_000) }))).arrivalNote).toHaveLength(1_000);
+
+  // Editing the note tells members who replied, without asking them to RSVP again.
+  expect((await send("POST", url + "/confirm", { expectedVersion: 1 })).status).toBe(200);
+  expect((await send("PUT", url + "/rsvp", { ...reply, participationMode: "in-person" }, participant)).status).toBe(200);
+  const edited = { ...hybrid, arrivalNote: "Look for the green flag.", expectedVersion: 2 };
+  expect((await send("PATCH", url, edited, participant)).status).toBe(409);
+  expect((await send("PATCH", url, edited)).status).toBe(200);
+  expect(await details(url, participant)).toMatchObject({
+    arrivalNote: "Look for the green flag.", status: "confirmed", version: 3, proposalRevision: 1,
+    ownRsvp: { answer: "yes", participationMode: "in-person" },
+  });
+  const notices = async () => {
+    const response = await app.request(path(), { cookie: participant });
+    expect(response.status).toBe(200);
+    return meetupPageSchema.parse(await response.json()).changeNotices.filter((notice) => notice.meetupId === id);
+  };
+  expect(await notices()).toEqual([{
+    meetupId: id, title: hybrid.title, version: 3, needsReply: false, currentTime: null,
+    change: { kind: "updated", fields: ["arrival-note"], previousTime: null },
+  }]);
+  const stored = JSON.stringify(app.db.select({ change: meetupChangeNotice.change }).from(meetupChangeNotice).where(eq(meetupChangeNotice.meetupId, id)).all());
+  expect(stored).not.toContain("green flag");
+
+  // A schedule change that also edits the note names both and asks for a fresh reply.
+  expect((await send("PATCH", url, { ...hybrid, localStart: "2040-01-15T16:00", arrivalNote: "Back corner.", expectedVersion: 3 })).status).toBe(200);
+  expect(await notices()).toMatchObject([{ version: 4, needsReply: true, change: { fields: ["start", "arrival-note"] } }]);
+
+  // Switching to online requires removing the note, the same as the location.
+  expect((await send("PATCH", url, { ...online, arrivalNote: "Back corner.", expectedVersion: 4 })).status).toBe(400);
+  expect((await send("PATCH", url, { ...online, localStart: "2040-01-15T16:00", expectedVersion: 4 })).status).toBe(200);
+  expect(await details(url)).toMatchObject({ mode: "online", arrivalNote: "" });
+  expect(await notices()).toMatchObject([{ version: 5, change: { fields: ["participation", "location", "arrival-note"] } }]);
+});

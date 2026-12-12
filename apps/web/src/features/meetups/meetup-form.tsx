@@ -3,7 +3,7 @@ import { useContext, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { Community } from "@folkstead/contracts/community";
-import { createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupTimeOptions, updateMeetupSchema } from "@folkstead/contracts/meetup";
+import { arrivalNoteMaxLength, createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupTimeOptions, updateMeetupSchema } from "@folkstead/contracts/meetup";
 import type { CreateMeetup, MeetupDetail } from "@folkstead/contracts/meetup";
 import { BackLink, Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { NoticeContext } from "../../state";
@@ -21,12 +21,13 @@ function makeDraft(meetup?: MeetupDetail, source?: MeetupDetail): Draft {
   if (!meetup) return {
     title: source?.title ?? "", description: source?.description ?? "", localStart: "", planningZone: localZone(), utcOffsetMinutes: null,
     durationMinutes: String(source?.durationMinutes ?? 60), mode: source?.mode ?? "in-person", location: "", meetingUrl: "",
+    arrivalNote: source?.arrivalNote ?? "",
   };
-  const { title, description, planningZone, startAt, durationMinutes, mode, location, meetingUrl } = meetup;
+  const { title, description, planningZone, startAt, durationMinutes, mode, location, meetingUrl, arrivalNote } = meetup;
   const localStart = wallTime(startAt, planningZone);
   const utcOffsetMinutes = meetupTimeOptions(localStart, planningZone)
     .find((option) => Date.parse(option.startAt) === Date.parse(startAt))?.utcOffsetMinutes ?? null;
-  return { title, description, planningZone, localStart, utcOffsetMinutes, durationMinutes: String(durationMinutes), mode, location, meetingUrl };
+  return { title, description, planningZone, localStart, utcOffsetMinutes, durationMinutes: String(durationMinutes), mode, location, meetingUrl, arrivalNote };
 }
 
 function scheduleChanged(draft: Draft, base: Draft) {
@@ -35,6 +36,11 @@ function scheduleChanged(draft: Draft, base: Draft) {
     || Number(draft.durationMinutes) !== Number(base.durationMinutes)
     || draft.mode !== base.mode || (draft.mode !== "online" && draft.location.trim() !== base.location)
     || (draft.mode !== "in-person" && draft.meetingUrl.trim() !== base.meetingUrl);
+}
+
+/** The arrival note alone tells members who replied without asking them to reply again. */
+function arrivalNoteChanged(draft: Draft, base: Draft) {
+  return (draft.mode === "online" ? "" : draft.arrivalNote.trim()) !== base.arrivalNote;
 }
 
 export function EditMeetup({ community, initial }: { community: Community; initial: MeetupDetail }) {
@@ -67,8 +73,9 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
   const canEdit = latest?.canEdit ?? true;
   const canReschedule = latest?.canReschedule ?? true;
   const scheduleEdit = canReschedule && scheduleChanged(draft, base.draft);
+  const noteEdit = canReschedule && arrivalNoteChanged(draft, base.draft);
   const disabled = !canEdit || !!saved || action.pending;
-  const unsaved = !saved && (action.pending || scheduleChanged(draft, base.draft) || draft.title !== base.draft.title || draft.description !== base.draft.description);
+  const unsaved = !saved && (action.pending || scheduleChanged(draft, base.draft) || arrivalNoteChanged(draft, base.draft) || draft.title !== base.draft.title || draft.description !== base.draft.description);
   const timeOptions = useMemo(() =>
     meetupTimeOptions(draft.localStart, draft.planningZone.trim()), [draft.localStart, draft.planningZone]);
   const selectedOffset = resolvedOffset(timeOptions, draft.utcOffsetMinutes);
@@ -95,6 +102,7 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
       mode: canReschedule && modeChanged ? draft.mode : next.mode,
       location: canReschedule && draft.location.trim() !== original.location ? draft.location : next.location,
       meetingUrl: canReschedule && draft.meetingUrl.trim() !== original.meetingUrl ? draft.meetingUrl : next.meetingUrl,
+      arrivalNote: canReschedule && draft.arrivalNote.trim() !== original.arrivalNote ? draft.arrivalNote : next.arrivalNote,
       durationMinutes: canReschedule && draft.durationMinutes !== original.durationMinutes ? draft.durationMinutes : next.durationMinutes,
       title: draft.title !== original.title ? draft.title : next.title,
       description: draft.description !== original.description ? draft.description : next.description,
@@ -121,6 +129,7 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
       durationMinutes: Number(schedule.durationMinutes), utcOffsetMinutes: offset ?? 0,
       location: schedule.mode === "online" ? "" : schedule.location,
       meetingUrl: schedule.mode === "in-person" ? "" : schedule.meetingUrl,
+      arrivalNote: schedule.mode === "online" ? "" : schedule.arrivalNote,
     };
     const result = editing
       ? updateMeetupSchema.safeParse({ ...input, expectedVersion: base.version })
@@ -158,6 +167,7 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
         <MeetupTime meetup={latest} />
         {latest.location && <p className="reading-text">{latest.location}</p>}
         {latest.meetingUrl && <p className="reading-text">{latest.meetingUrl}</p>}
+        {latest.arrivalNote && <p className="reading-text">{latest.arrivalNote}</p>}
         <p className="hint">{stale
           ? "Review the latest details before applying your changes. Your draft is still below."
           : "Refresh to check for changes before trying again."}</p>
@@ -207,11 +217,16 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
               maxLength: 300, required: true, disabled, onChange: (event) => change("location", event.target.value) }} />}
             {draft.mode !== "in-person" && <Field label="Meeting URL" error={fieldError("meetingUrl")} controlProps={{ name: "meetingUrl", type: "url",
               value: draft.meetingUrl, maxLength: 2048, required: true, disabled, onChange: (event) => change("meetingUrl", event.target.value) }} />}
+            {draft.mode !== "online" && <Field as="textarea" label="Arrival note (optional)" error={fieldError("arrivalNote")}
+              hint="Tell members how to find the group, such as where you will sit. Everyone who can see this Meetup can read it."
+              controlProps={{ name: "arrivalNote", value: draft.arrivalNote, rows: 3, maxLength: arrivalNoteMaxLength, disabled,
+                onChange: (event) => change("arrivalNote", event.target.value) }} />}
           </section>
         </>}
-        {editing && canReschedule && <p className={scheduleEdit ? "notice" : "hint"} role="status">
+        {editing && canReschedule && <p className={scheduleEdit || noteEdit ? "notice" : "hint"} role="status">
           {scheduleEdit ? "Saving these schedule or joining changes will return the meetup to Proposed. Members will need to RSVP again."
-            : "Changes to the schedule or joining details require fresh replies. Title and description corrections preserve replies."}
+            : noteEdit ? "Members who replied will see that the arrival note changed. Their replies are kept."
+            : "Changes to the schedule or joining details require fresh replies. Title, description, and arrival note changes keep replies."}
         </p>}
         {editing && !canReschedule && <p className="hint">This edit is limited to the title and description.</p>}
         </fieldset>

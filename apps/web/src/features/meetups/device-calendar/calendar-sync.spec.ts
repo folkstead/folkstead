@@ -8,7 +8,7 @@ import { createLinkStore } from "./link-store";
 
 const meetupId = "0e7a4c1f-6a63-4f7e-9d0e-2b1d8a3c5f10";
 const detail: MeetupDetail = {
-  id: meetupId, title: "Recipe exchange", description: "", location: "", meetingUrl: "", status: "confirmed", mode: "in-person",
+  id: meetupId, title: "Recipe exchange", description: "", location: "", meetingUrl: "", arrivalNote: "", status: "confirmed", mode: "in-person",
   startAt: "2040-06-15T17:00:00.000Z", planningZone: "America/Los_Angeles", durationMinutes: 60, organizerDisplayName: null,
   version: 1, proposalRevision: 1, counts: { yes: 0, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: null,
   ownRsvp: { answer: null, participationMode: null, shareAttendance: false, version: 0 },

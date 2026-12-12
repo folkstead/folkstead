@@ -1,7 +1,7 @@
 # Meetup Follow-ups Implementation Plan
 
-Status: Slices 8 to 15, carried from Virtue Crew, were proposed on Dec 12,
-2026 and are not authorized. Upcoming Meetup priorities and calendar download merged in PRs #15 and
+Status: Slice 8, the arrival note, is implemented (PR #128). Slices 9 to 15,
+carried from Virtue Crew, were proposed on Dec 12, 2026 and are not authorized. Upcoming Meetup priorities and calendar download merged in PRs #15 and
 #19. Meetup change notices merged in PR #23. Meet again and the time ballot are implemented. Instant Upcoming and Past
 switching merged in PR #76. The optional cross-fade was tried and not kept.
 
@@ -34,7 +34,7 @@ PR. Hands-on testing and explicit merge approval apply separately to each PR.
 | 5 | [Time ballot](#5-time-ballot) | 1 for the Upcoming page. Coordinate proposal-form changes with 4 |
 | 6 | [Instant Upcoming and Past switching](#6-instant-upcoming-and-past-switching) | 1 and 5 for the Upcoming page. Merged in PR #76 |
 | 7 | [Upcoming and Past cross-fade](#7-upcoming-and-past-cross-fade) | 6. Optional. Tried in PR #80, then removed |
-| 8 | [Arrival note](#8-arrival-note) | Shipped Meetups. Proposed |
+| 8 | [Arrival note](#8-arrival-note) | Shipped Meetups. Implemented in PR #128 |
 | 9 | [Welcome buddies](#9-welcome-buddies) | 8. Proposed |
 | 10 | [Private feedback](#10-private-feedback) | Shipped Meetups. Proposed |
 | 11 | [Quick invites](#11-quick-invites) | Shipped Meetups. Proposed |
@@ -339,7 +339,8 @@ better than Slice 6 alone.
 
 ## Slices 8 to 15: carried from Virtue Crew
 
-Status: proposed on Dec 12, 2026. None is authorized for implementation.
+Status: proposed on Dec 12, 2026. Slice 8 was authorized on Dec 12, 2026 and
+is implemented. The others are not authorized for implementation.
 
 The user confirmed that these Virtue Crew features are carried into Folkstead
 ([parity decisions](virtue-crew-parity.md#confirmed-decisions) 2, 17, 18, 25,
@@ -370,7 +371,71 @@ Members who can see the Meetup read it on the details page.
 **Verify** The note saves, shows to members who can see the Meetup, is absent
 for online Meetups, and appears in the change summary when edited.
 
-Closes the first step of parity row M12.
+Closes the first step of parity row M12. The row stays Partial until
+[welcome buddies](#9-welcome-buddies).
+
+Status: Implemented in PR #128. Authorized on Dec 12, 2026.
+
+**Virtue Crew at `129cfe1`** The organizer's `welcome_note` is labelled "What to
+expect / how to find us", holds up to 1,000 characters, and shows on the
+details page to anyone who can open the Meetup, with line breaks kept. Editing
+it does not re-propose the Meetup; it refreshes the welcome-buddy details
+instead.
+[Limit](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-limits.ts#L2)
+· [Optional note](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L290-L292)
+· [Edit without re-proposing](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L1161-L1231)
+· [Form field](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L932-L935)
+· [Details panel](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L1116-L1119)
+
+**Kept** The 1,000-character plain-text limit, an optional note, display with
+line breaks to everyone who can see the Meetup, a hint to keep personal details
+out, and editing without asking for fresh replies.
+
+**Different, and why**
+
+- Folkstead calls it the **Arrival note** and shows it in the details list
+  beside the location. The label says what the note is for.
+- Online Meetups have no note. Virtue Crew keeps one on virtual Meetups.
+  Folkstead treats it like the location: the field shows only for in-person
+  and hybrid, the form clears it when the mode becomes online, and the API
+  rejects a note on an online Meetup ("Remove the arrival note for an online
+  meetup."). So switching to online clears the note, and that change appears
+  in the change notice.
+- Meet again copies the note (this plan's scope). Virtue Crew starts the copy
+  with an empty note.
+- Members who replied Yes or Maybe get a [change notice](#3-meetup-change-notices)
+  naming the arrival note. Virtue Crew only refreshes welcome-buddy details.
+
+**Implementation decisions**
+
+- `arrivalNote` joins the shared Meetup fields contract: trimmed, at most 1,000
+  characters, default empty. The detail response carries it. A new
+  `arrival_note` column defaults to an empty string (migration
+  `0026_meetup_arrival_note`). A Meetup made from a time ballot starts with no
+  note.
+- Reads use the existing community-scoped detail endpoint, so only active
+  members of that community can read the note.
+- A note edit is limited to the organizer of an open, upcoming Meetup, the same
+  check as other schedule and joining changes. An owner who is not the
+  organizer cannot change it.
+- A note-only edit records an `arrival-note` change notice for members who
+  replied Yes or Maybe and members with an unseen notice. It keeps the
+  Meetup's status, proposal revision, replies, and attendance notices, so the
+  notice says no new RSVP is needed. A note edit made with a schedule or
+  joining change names both, and fresh replies follow the schedule change. The
+  notice never stores the note's text. As with other changes, a later notice
+  for the same Meetup replaces an unseen earlier one.
+- The form names the field "Arrival note (optional)" and says when an edit will
+  tell members who replied.
+
+**How to verify** On a phone-width screen: propose an in-person Meetup with an
+arrival note; switch the mode to online and back and see the field hide and
+keep the draft; open the Meetup as another member and read the note under the
+location; reply Yes; edit the note as the organizer; as the member, see the
+Meetups notice "Changed arrival note." with "No new RSVP is needed.", and the
+Yes kept. An outsider gets the unavailable page. Covered by
+`apps/api/src/meetups/meetups.spec.ts`, `meetup-details.spec.tsx`,
+`journey.spec.tsx`, and `apps/web-e2e/src/meetup-arrival-note.spec.ts`.
 
 ## 9. Welcome buddies
 
