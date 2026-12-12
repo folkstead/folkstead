@@ -1,6 +1,6 @@
 import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ErrorComponentProps, ParsedLocation } from "@tanstack/react-router";
-import { Suspense, useContext, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { chatHistorySettingSchema, communitiesSchema, communitySchema, directMessagesSettingSchema } from "../../../libs/contracts/src/community";
 import type { Community } from "../../../libs/contracts/src/community";
 import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation";
@@ -14,6 +14,9 @@ import { selfUsualTimesSchema } from "../../../libs/contracts/src/usual-times";
 import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../libs/contracts/src/profile-dates";
 import { memberDirectorySchema } from "../../../libs/contracts/src/members";
 import { BackLink, Button, PageHeader, Spinner, Toast } from "../../../libs/ui/src/controls";
+import { Icon } from "../../../libs/ui/src/icons";
+import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "../../../libs/ui/src/page-title";
+import type { PageTitleHandoff, PageTitleStore } from "../../../libs/ui/src/page-title";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
 import { AdminSection, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
 import { CommunityReportPage, CommunityReportsPage } from "./features/community-admin/chat-reports-admin";
@@ -57,6 +60,8 @@ import { setDisplayMode, useDisplayMode } from "./display-mode";
 import { hostedBuild, hostedDemo, useHostedDemo } from "./hosted-demo";
 import { useDisclosure } from "./menu";
 import { launchSlug, rememberLastCommunity, rememberedCommunityId } from "./last-community";
+import { useMediaQuery } from "./media-query";
+import { useScrolled } from "./scroll-state";
 
 /** Shows a thin progress line when a navigation is still pending after a short delay. */
 function RouteProgress() {
@@ -83,6 +88,13 @@ function Shell() {
   const [announcement, setAnnouncement] = useState("");
   const currentCommunity = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community : undefined });
   const signedIn = email !== undefined;
+  const scrolled = useScrolled();
+  const [titleStore] = useState(createPageTitleStore);
+  // A chat page lays out its own header and scrolls inside itself, so it never hands its title to the bar.
+  const reportTitle = useCallback((handoff: PageTitleHandoff | undefined) => {
+    if (handoff && mainRef.current?.querySelector(".chat-page")) return;
+    titleStore.report(handoff);
+  }, [titleStore]);
   useCalendarSyncOnOpen(email);
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
@@ -126,44 +138,72 @@ function Shell() {
   }, [activeCommunity, signedIn, setNotice]);
   return (
     <NoticeContext.Provider value={setNotice}>
-      <div className="shell">
-        <a className="skip-link" href="#main" onClick={(event) => {
-          event.preventDefault();
-          // The page title, not <main>, so the next Tab reaches the page content and skips the community tabs.
-          (mainRef.current?.querySelector("h1") ?? mainRef.current)?.focus();
-        }}>Skip to content</a>
-        <header className="topbar">
-          <div className="header-brand">
-            <Link to="/communities" activeOptions={{ exact: true }} className="brand">
-              {/* The house from public/icons/folkstead.svg, drawn with theme tokens. */}
-              <svg className="brand-mark" aria-hidden="true" viewBox="0 0 80 80" width="28" height="28">
-                <rect className="brand-mark-tile" width="80" height="80" rx="20" />
-                <path className="brand-mark-roof" d="M18 42 L40 22 L62 42 M24 37 V62 H56 V37" />
-                <rect className="brand-mark-glyph" x="35" y="47" width="10" height="15" rx="3" />
-                <circle className="brand-mark-glyph" cx="40" cy="36" r="3.5" />
-              </svg>
-              <span className="brand-name">folkstead</span>
-            </Link>
-            {email !== undefined && <CommunitySwitcher email={email} current={currentCommunity} />}
-          </div>
-          <div className="topbar-actions">
-            {email !== undefined ? <nav className="account-nav" aria-label="Account">
+      <PageTitleContext.Provider value={reportTitle}>
+        <div className="shell" data-scrolled={scrolled ? "" : undefined}>
+          <a className="skip-link" href="#main" onClick={(event) => {
+            event.preventDefault();
+            // The page title, not <main>, so the next Tab reaches the page content and skips the community tabs.
+            (mainRef.current?.querySelector("h1") ?? mainRef.current)?.focus();
+          }}>Skip to content</a>
+          <TopBar email={email} current={currentCommunity} titles={titleStore} />
+          <RouteProgress />
+          <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}><Outlet /></main>
+          <p className="sr-only" role="status">{announcement}</p>
+          <Toast>{notice}</Toast>
+          <ReleaseUpdate version={import.meta.env.VITE_FOLKSTEAD_APP_VERSION} />
+        </div>
+      </PageTitleContext.Provider>
+    </NoticeContext.Provider>
+  );
+}
+
+/**
+ * The sticky top bar. Its slot keeps the bar's full height, so the bar can shrink on scroll without moving the page.
+ * On a phone, once the page title has scrolled under the bar the bar shows it, with the page's opted-in action.
+ */
+function TopBar({ email, current, titles }: { email: string | undefined; current: Community | undefined; titles: PageTitleStore }) {
+  const handoff = usePageTitleHandoff(titles);
+  const phone = useMediaQuery("(max-width: 620px)");
+  const shown = phone && handoff?.hidden ? handoff : undefined;
+  const action = shown?.action ? (
+    <button type="button" className="topbar-action" aria-label={shown.action.label} onClick={shown.action.activate}>
+      <Icon name="plus" size={18} />
+    </button>
+  ) : null;
+  return (
+    <div className="topbar-slot">
+      <header className="topbar" data-titled={shown ? "" : undefined}>
+        <div className="header-brand">
+          <Link to="/communities" activeOptions={{ exact: true }} className="brand">
+            {/* The house from public/icons/folkstead.svg, drawn with theme tokens. */}
+            <svg className="brand-mark" aria-hidden="true" viewBox="0 0 80 80" width="28" height="28">
+              <rect className="brand-mark-tile" width="80" height="80" rx="20" />
+              <path className="brand-mark-roof" d="M18 42 L40 22 L62 42 M24 37 V62 H56 V37" />
+              <rect className="brand-mark-glyph" x="35" y="47" width="10" height="15" rx="3" />
+              <circle className="brand-mark-glyph" cx="40" cy="36" r="3.5" />
+            </svg>
+            <span className="brand-name">folkstead</span>
+          </Link>
+          {/* The page's own heading stays the one page title; this copy is only a visual handoff. */}
+          {shown && <span className="topbar-title" aria-hidden="true">{shown.title}</span>}
+          {email !== undefined && <CommunitySwitcher email={email} current={current} />}
+        </div>
+        <div className="topbar-actions">
+          {email !== undefined ? <>
+            {action}
+            <nav className="account-nav" aria-label="Account">
               <DebugMenu />
               <DisplayModeControl />
               <AccountMenu email={email} />
-            </nav> : <>
-              <DebugMenu />
-              <DisplayModeControl />
-            </>}
-          </div>
-        </header>
-        <RouteProgress />
-        <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}><Outlet /></main>
-        <p className="sr-only" role="status">{announcement}</p>
-        <Toast>{notice}</Toast>
-        <ReleaseUpdate version={import.meta.env.VITE_FOLKSTEAD_APP_VERSION} />
-      </div>
-    </NoticeContext.Provider>
+            </nav>
+          </> : <>
+            {action}
+            <DebugMenu />
+            <DisplayModeControl />
+          </>}
+        </div>
+      </header>
+    </div>
   );
 }
 

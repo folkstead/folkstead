@@ -1,6 +1,8 @@
 import { Slot, Slottable } from "@radix-ui/react-slot";
-import { forwardRef, useEffect, useId } from "react";
+import { forwardRef, useContext, useEffect, useId, useRef } from "react";
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
+import { PageTitleContext, compactBarHeight } from "./page-title";
+import type { PageTitleHandoff } from "./page-title";
 
 type ButtonProps = ComponentPropsWithoutRef<"button"> & {
   variant?: "primary" | "secondary" | "quiet" | "danger";
@@ -173,6 +175,8 @@ interface PageHeaderProps {
   title: string;
   children?: ReactNode;
   actions?: ReactNode;
+  /** Opts in to showing the first action as an icon button in the phone bar once the title has scrolled under it. */
+  barAction?: "plus" | undefined;
 }
 
 /** The page title, plus the community eyebrow and the product name, as the browser's document title. */
@@ -181,14 +185,40 @@ function documentTitle(title: string, eyebrow: string | undefined) {
 }
 
 /** Every routed page renders one PageHeader, which also names the page for the browser and assistive technology. */
-export function PageHeader({ eyebrow, title, children, actions }: PageHeaderProps) {
+export function PageHeader({ eyebrow, title, children, actions, barAction }: PageHeaderProps) {
+  const report = useContext(PageTitleContext);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const offersAction = barAction !== undefined && Boolean(actions);
   useEffect(() => {
     document.title = documentTitle(title, eyebrow);
   }, [title, eyebrow]);
+  useEffect(() => {
+    const heading = titleRef.current;
+    if (!report || !heading || typeof IntersectionObserver === "undefined") return;
+    const firstAction = () => actionsRef.current?.querySelector<HTMLElement>("a, button");
+    const send = (hidden: boolean) => {
+      const label = offersAction ? firstAction()?.textContent?.trim() : undefined;
+      const handoff: PageTitleHandoff = { title, hidden };
+      if (label) handoff.action = { label, activate: () => firstAction()?.click() };
+      report(handoff);
+    };
+    send(false);
+    // The bar covers the top of the viewport, so the title counts as gone once it is entirely above that line.
+    const observer = new IntersectionObserver((entries) => {
+      const latest = entries[entries.length - 1];
+      if (latest) send(!latest.isIntersecting && latest.boundingClientRect.bottom <= compactBarHeight);
+    }, { rootMargin: `-${compactBarHeight}px 0px 0px 0px` });
+    observer.observe(heading);
+    return () => {
+      observer.disconnect();
+      report(undefined);
+    };
+  }, [report, title, offersAction]);
   const intro = (
     <section className="intro">
       {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      <h1 tabIndex={-1}>{title}</h1>
+      <h1 tabIndex={-1} ref={titleRef}>{title}</h1>
       {children && <p className="reading-text">{children}</p>}
     </section>
   );
@@ -196,7 +226,7 @@ export function PageHeader({ eyebrow, title, children, actions }: PageHeaderProp
   return (
     <div className="page-header">
       {intro}
-      <div className="page-header-actions">{actions}</div>
+      <div className="page-header-actions" ref={actionsRef}>{actions}</div>
     </div>
   );
 }

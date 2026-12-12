@@ -47,7 +47,7 @@ function MeetupsFrame({ community, view, upcomingTab, refresh, children }: {
   const params = { slug: community.slug };
   return (
     <>
-      <PageHeader eyebrow={community.name} title="Meetups"
+      <PageHeader eyebrow={community.name} title="Meetups" barAction="plus"
         actions={<Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>} />
       <div className="stack">
         <div><Button asChild variant="secondary"><Link to="/c/$slug/meetups/find-a-time" params={params}>Find a time</Link></Button></div>
