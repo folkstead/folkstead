@@ -1,7 +1,7 @@
 # Meetup Follow-ups Implementation Plan
 
 Status: Slice 8, the arrival note, is implemented (PR #128). Slice 10, private
-feedback, is implemented (PR #PRNUM). Slices 9 and 11 to 15,
+feedback, is implemented (PR #133). Slices 9 and 11 to 15,
 carried from Virtue Crew, were proposed on Dec 12, 2026 and are not authorized. Upcoming Meetup priorities and calendar download merged in PRs #15 and
 #19. Meetup change notices merged in PR #23. Meet again and the time ballot are implemented. Instant Upcoming and Past
 switching merged in PR #76. The optional cross-fade was tried and not kept.
@@ -481,7 +481,7 @@ the block rule; and that owners and admins cannot read it.
 
 Closes parity row M13.
 
-Status: Implemented in PR #PRNUM. Authorized on Dec 12, 2026.
+Status: Implemented in PR #133. Authorized on Dec 12, 2026.
 
 **Virtue Crew at `129cfe1`** A member with a current Yes or Maybe reply sends
 the organizer feedback once the confirmed Meetup ends, as two optional
