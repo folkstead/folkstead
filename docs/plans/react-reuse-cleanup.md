@@ -380,7 +380,7 @@ each into its own hook or part, rather than meeting a line limit.
 
 ## Slice 7: Profile Fields settings
 
-Status: implemented in #PR.
+Status: implemented in #158.
 
 **As implemented** `useSettingsDraft` takes `save(event, { blocked, onInvalid,
 focus })` and `reload(onLoaded)`: the form passes whether a new field is
