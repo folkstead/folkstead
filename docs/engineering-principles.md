@@ -15,6 +15,10 @@ features. Meetups and Chat each own their components, hooks, backend module, and
 tests. Create Nx libraries for real boundaries, not automatically for every folder.
 Avoid circular feature dependencies and miscellaneous utility collections.
 
+In the web app, feature code lives in `features/<name>`, named for what members
+see, together with its API path helpers; `routes/` holds route wrappers and the
+shell.
+
 Routes compose screens and load data. Controllers validate requests and call
 services. Components own presentation and interaction; backend services own
 business operations. Split distinct responsibilities when needed rather than

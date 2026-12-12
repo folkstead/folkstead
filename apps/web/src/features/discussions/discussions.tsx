@@ -15,20 +15,13 @@ import {
 import type { Reply, ThreadDetail } from "@folkstead/contracts/conversation";
 import { Avatar, BackLink, Button, Chip, EmptyState, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
-import { api, communityPath } from "../api";
-import { stageChatThread } from "../features/chat/draft-store";
-import { useMentionSuggestions } from "../features/chat/mention-suggestions";
-import { MessageText } from "../features/chat/message-text";
-import { formatPostedAt } from "../posted-at";
-import { NoticeContext, useAction, useCreateOperation, useOlderPages, useRefreshedResource } from "../state";
-
-export function threadsPath(communityId: string) {
-  return communityPath(communityId) + "/threads";
-}
-
-export function threadPath(communityId: string, threadId: string) {
-  return threadsPath(communityId) + "/" + encodeURIComponent(threadId);
-}
+import { api } from "../../api";
+import { stageChatThread } from "../chat/draft-store";
+import { useMentionSuggestions } from "../chat/mention-suggestions";
+import { MessageText } from "../chat/message-text";
+import { formatPostedAt } from "../../posted-at";
+import { NoticeContext, useAction, useCreateOperation, useOlderPages, useRefreshedResource } from "../../state";
+import { threadPath, threadsPath } from "./resource";
 
 function Author({ post, nameId }: { post: Reply; nameId?: string }) {
   return (

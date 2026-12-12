@@ -144,7 +144,7 @@ main { padding-top: 16px; }
 .member-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
 .confirm-inset { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--muted); }
 .button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
-@import "./routes/conversations.css";
+@import "./features/discussions/discussions.css";
 .author { font-weight: 600; overflow-wrap: anywhere; }
 .account-menu, .debug-menu { position: relative; }
 .debug-trigger { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: var(--radius-md); color: var(--muted-foreground); }
