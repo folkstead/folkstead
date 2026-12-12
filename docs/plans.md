@@ -19,7 +19,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed with two owner policies; passkey spike passed; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
-| [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices merged; Meet again and time ballot authorized | Reviewing Meetup change notices or starting the next Meetup follow-up |
+| [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices, and Meet again merged; time ballot authorized | Reviewing Meetup change notices or starting the next Meetup follow-up |
 | [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout implemented; Slices 4–5 decided and authorized | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community Dashboard](plans/community-dashboard.md) | Slices 1–3 merged; Slice 4 proposed | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
@@ -55,7 +55,7 @@ screens it touches:
       Dashboard, signed-out and status pages, one segmented control,
       validation copy. Merged in PR #54.
 
-8. [Meetup follow-ups](plans/meetup-follow-ups.md) 4, Meet again. Authorized on Dec 11, 2026.
+8. [Meetup follow-ups](plans/meetup-follow-ups.md) 4, Meet again. Implemented.
 9. [Meetup follow-ups](plans/meetup-follow-ups.md) 5, time ballot. Authorized on Dec 11, 2026, after Meet again.
 
 Decided and authorized on Dec 11, 2026, each in its own PR after the Meetup

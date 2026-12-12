@@ -329,6 +329,28 @@ it("retains cancelled and past records and lets owners cancel an ongoing meetup 
   expect(past.items).toEqual([expect.objectContaining({ id: old.id, status: "proposed" })]);
 });
 
+it("creates a fresh proposal after a completed meetup and leaves the completed one unchanged", async () => {
+  const sourceUrl = await propose(hybrid);
+  const source = await details(sourceUrl);
+  expect((await send("POST", sourceUrl + "/confirm", { expectedVersion: 1 })).status).toBe(200);
+  expect((await send("PUT", sourceUrl + "/rsvp", { ...reply, participationMode: "online" }, participant)).status).toBe(200);
+  app.db.update(meetup).set({ startAt: new Date(Date.now() - 120 * 60_000) }).where(eq(meetup.id, source.id)).run();
+  const before = await details(sourceUrl, participant);
+  expect(before).toMatchObject({ status: "confirmed", counts: { yes: 1, maybe: 0, no: 0 } });
+  const next = await details(await propose({
+    ...hybrid, title: before.title, description: before.description, durationMinutes: before.durationMinutes,
+    mode: before.mode, localStart: "2040-02-15T15:00", location: "New room",
+    meetingUrl: "https://meet.example.test/new-room",
+  }, participant));
+  expect(next).toMatchObject({
+    status: "proposed", version: 1, organizerDisplayName: "Local participant",
+    counts: { yes: 0, maybe: 0, no: 0 }, attendees: [], location: "New room", meetingUrl: "https://meet.example.test/new-room",
+  });
+  expect(next.id).not.toBe(source.id);
+  expect(await details(sourceUrl, participant)).toEqual(before);
+  expect((await app.request(path(secondId) + "/" + source.id, { cookie: owner })).status).toBe(404);
+});
+
 it("scopes detail, cursors and composite foreign keys regardless of actor membership elsewhere", async () => {
   const url = await propose();
   const local = await details(url);

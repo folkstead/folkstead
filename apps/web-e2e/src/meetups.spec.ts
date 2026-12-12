@@ -282,3 +282,104 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await outsiderContext.close();
   }
 });
+
+test("a member meets again from a completed meetup without copying its date, place, or link", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const memberContext = await browser.newContext();
+  try {
+    const member = await memberContext.newPage();
+    const communityName = "Meet Again Garden";
+    await signUp(page, "meet-again-owner@example.test");
+    await createCommunity(page, communityName, "Again owner");
+    const invitation = await invite(page, "meet-again-member@example.test");
+    await signUp(member, "meet-again-member@example.test", new URL(invitation).pathname);
+    await join(member, communityName, "Again member");
+    const communities = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json());
+    const community = communities.find(item => item.name === communityName);
+    if (!community) throw new Error("Expected the meet again community");
+    const apiPath = `/api/communities/${community.id}/meetups`;
+    const headers = () => ({ origin: new URL(page.url()).origin, "idempotency-key": randomUUID() });
+
+    // A member proposes it and, as organizer, confirms it after a reply; the browser clock then passes its end.
+    const proposed = await member.request.post(apiPath, {
+      headers: { origin: new URL(member.url()).origin, "idempotency-key": randomUUID() },
+      data: {
+        title: "Seed swap", description: "Bring seeds to share.", localStart: "2030-03-10T10:00", planningZone: "UTC", utcOffsetMinutes: 0,
+        durationMinutes: 90, mode: "hybrid", location: "Garden shed", meetingUrl: "https://example.test/seed-call",
+      },
+    });
+    expect(proposed.status()).toBe(201);
+    const { id } = meetupWriteResultSchema.parse(await proposed.json());
+    const sourcePath = `/c/${community.slug}/meetups/${id}`;
+    expect((await page.request.put(`${apiPath}/${id}/rsvp`, {
+      headers: headers(),
+      data: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: "online", shareAttendance: false },
+    })).status()).toBe(200);
+    expect((await member.request.post(`${apiPath}/${id}/confirm`, {
+      headers: { origin: new URL(member.url()).origin, "idempotency-key": randomUUID() }, data: { expectedVersion: 1 },
+    })).status()).toBe(200);
+    await page.goto(sourcePath);
+    await expect(page.getByText("Confirmed", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("link", { name: "Meet again", exact: true })).toHaveCount(0);
+
+    await page.clock.setFixedTime(new Date("2030-04-01T00:00:00Z"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(page.getByText("Completed", { exact: true })).toBeVisible();
+    const meetAgain = page.getByRole("link", { name: "Meet again", exact: true });
+    await expect(meetAgain).toBeVisible();
+    await expect(page.getByText("Start a new proposal with the same details and a new date.", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    const box = await meetAgain.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
+    await meetAgain.focus();
+    await page.keyboard.press("Enter");
+
+    await expect(page).toHaveURL(new RegExp(`/c/${community.slug}/meetups/new\\?from=${id}$`));
+    await expect(page.getByRole("heading", { name: "Propose a Meetup", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Seed swap");
+    await expect(page.getByLabel("Description", { exact: true })).toHaveValue("Bring seeds to share.");
+    await expect(page.getByLabel("Duration (minutes)", { exact: true })).toHaveValue("90");
+    await expect(page.getByLabel("Participation mode", { exact: true })).toHaveValue("hybrid");
+    await expect(page.getByLabel("Date and time", { exact: true })).toHaveValue("");
+    await expect(page.getByLabel("Location", { exact: true })).toHaveValue("");
+    await expect(page.getByLabel("Meeting URL", { exact: true })).toHaveValue("");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
+    await expect(page.getByText("Enter a date and time.", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Seed swap");
+    await page.getByLabel("Date and time", { exact: true }).fill("2031-05-10T10:00");
+    await page.getByLabel("Location", { exact: true }).fill("Greenhouse");
+    await page.getByLabel("Meeting URL", { exact: true }).fill("https://example.test/second-seed-call");
+    await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
+
+    await expect(page.getByRole("heading", { name: "Seed swap", exact: true })).toBeVisible();
+    await expect(page).not.toHaveURL(new RegExp(`${id}$`));
+    await expect(page.getByText("Proposed", { exact: true })).toBeVisible();
+    await expect(page.getByText("Organized by Again owner", { exact: true })).toBeVisible();
+    await expect(page.getByText("Greenhouse", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Meet again", exact: true })).toHaveCount(0);
+    for (const answer of ["Yes", "Maybe", "No"]) {
+      await expect(page.locator(".meetup-counts > div").filter({ hasText: answer }).locator("dd")).toHaveText("0");
+    }
+
+    await page.goto(sourcePath);
+    await expect(page.getByText("Completed", { exact: true })).toBeVisible();
+    await expect(page.getByText("Garden shed", { exact: true })).toBeVisible();
+    await expect(page.locator(".meetup-counts > div").filter({ hasText: "Yes" }).locator("dd")).toHaveText("1");
+
+    // Another community cannot use this meetup as a source.
+    await goToYourCommunities(page);
+    await createCommunity(page, "Meet Again Elsewhere", "Elsewhere owner");
+    const elsewhere = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json())
+      .find(item => item.name === "Meet Again Elsewhere");
+    if (!elsewhere) throw new Error("Expected the second community");
+    await page.goto(`/c/${elsewhere.slug}/meetups/new?from=${id}`);
+    await expect(page.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Title", { exact: true })).toHaveCount(0);
+    expect((await page.request.get(`/api/communities/${elsewhere.id}/meetups/${id}`)).status()).toBe(404);
+  } finally {
+    await memberContext.close();
+  }
+});

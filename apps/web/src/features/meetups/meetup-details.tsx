@@ -8,7 +8,7 @@ import { Icon } from "../../../../../libs/ui/src/icons";
 import { NoticeContext } from "../../state";
 import { stageChatMeetup } from "../chat/draft-store";
 import { formatMeetupCalendar } from "./meetup-calendar";
-import { answerLabels, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
+import { answerLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { RsvpControls } from "./rsvp-controls";
 
@@ -105,10 +105,13 @@ export function MeetupDetails({ community, initial }: { community: Community; in
                 stageChatMeetup(community.id, sharedMeetupSchema.parse(meetup));
                 void router.navigate({ to: "/c/$slug/chat", params: { slug: community.slug } });
               }}>Share in Community Chat</Button>
+              {meetupCompleted(meetup) && <Button asChild variant="secondary"><Link to="/c/$slug/meetups/new" params={{ slug: community.slug }}
+                search={{ from: meetup.id }}>Meet again</Link></Button>}
               {showCalendar && <Button type="button" variant="secondary" aria-describedby={calendarHint} disabled={calendarBlocked}
                 onClick={downloadCalendar}>Download calendar file</Button>}
             </div>
             {showCalendar && <p className="hint" id={calendarHint}>This is a copy. If the meetup changes, update or remove it in your calendar.</p>}
+            {meetupCompleted(meetup) && <p className="hint">Start a new proposal with the same details and a new date.</p>}
           </div>
           <p className="hint">Meetup details are visible to members of {community.name}.</p>
           {(meetup.canEdit || meetup.canConfirm || meetup.canCancel || cancelling || action.uncertain || action.conflict) && (
