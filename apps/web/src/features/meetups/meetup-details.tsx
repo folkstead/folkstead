@@ -10,12 +10,13 @@ import { NoticeContext } from "../../state";
 import { stageChatMeetup } from "../chat/draft-store";
 import { formatMeetupCalendar } from "./meetup-calendar";
 import { answerLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
+import { useDeviceCalendar } from "./device-calendar/use-device-calendar";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { RsvpControls } from "./rsvp-controls";
 
 type Transition = "confirm" | "cancel";
 
-export function MeetupDetails({ community, initial }: { community: Community; initial: MeetupDetail }) {
+export function MeetupDetails({ community, initial, account }: { community: Community; initial: MeetupDetail; account: string }) {
   const path = meetupPath(community.id, initial.id);
   const { data: meetup, unavailable, refresh, refreshing, refreshError, denyAccess } = useMeetupResource(initial, path, meetupDetailSchema);
   const [cancelling, setCancelling] = useState<{ version: number }>();
@@ -25,11 +26,16 @@ export function MeetupDetails({ community, initial }: { community: Community; in
   const router = useRouter();
   const calendarHint = useId();
   const [expiredStart, setExpiredStart] = useState<number>();
+  const phone = useDeviceCalendar(account, community, meetup, unavailable, refresh);
   const params = { slug: community.slug, meetupId: meetup.id };
   const writeBlocked = action.pending || refreshing || !!refreshError;
   const start = Date.parse(meetup.startAt);
-  // A blob download does nothing in the native WebView; a native calendar action replaces it there.
-  const showCalendar = !isNative && meetup.status === "confirmed" && expiredStart !== start && start > Date.now();
+  const upcoming = expiredStart !== start && start > Date.now();
+  // A blob download does nothing in the native WebView; adding to the phone's calendar replaces it there.
+  const showCalendar = !isNative && meetup.status === "confirmed" && upcoming;
+  const showPhoneAdd = isNative && !phone.linked && meetup.status === "confirmed" && upcoming;
+  const showPhoneLinked = isNative && phone.linked && meetup.status !== "cancelled" && upcoming;
+  const phoneAdding = phone.state === "adding";
   const calendarBlocked = writeBlocked || action.conflict || action.uncertain;
   const version = attempt?.version;
   const stale = version !== undefined && version !== meetup.version;
@@ -111,8 +117,24 @@ export function MeetupDetails({ community, initial }: { community: Community; in
                 search={{ from: meetup.id }}>Meet again</Link></Button>}
               {showCalendar && <Button type="button" variant="secondary" aria-describedby={calendarHint} disabled={calendarBlocked}
                 onClick={downloadCalendar}>Download calendar file</Button>}
+              {showPhoneAdd && <Button type="button" variant="secondary" ref={phone.addButton} aria-describedby={calendarHint} aria-busy={phoneAdding}
+                disabled={calendarBlocked || phoneAdding} onClick={phone.start}>Add to phone calendar</Button>}
             </div>
             {showCalendar && <p className="hint" id={calendarHint}>This is a copy. If the meetup changes, update or remove it in your calendar.</p>}
+            {showPhoneAdd && <p className="hint" id={calendarHint}>Adds this meetup to your phone’s calendar. Folkstead updates the event when you open the app.</p>}
+            {showPhoneAdd && phone.state === "explaining" && <Notice>
+              <p>Folkstead needs access to your calendar to add this meetup, and to update or remove the event if the meetup changes. It only changes events it added.</p>
+              <div className="row">
+                <Button type="button" variant="secondary" ref={phone.continueButton} disabled={calendarBlocked} onClick={phone.continueAdd}>Continue</Button>
+                <Button type="button" variant="secondary" onClick={phone.dismiss}>Not now</Button>
+              </div>
+            </Notice>}
+            {showPhoneAdd && phone.state === "denied" && <p role="alert" className="error">Folkstead can’t add this meetup without calendar access. Try again, or allow calendar access for Folkstead in your phone’s settings.</p>}
+            {showPhoneAdd && phone.state === "failed" && <p role="alert" className="error">We couldn’t add this meetup to your phone’s calendar. Try again.</p>}
+            {showPhoneLinked && <>
+              <p>In your phone’s calendar.</p>
+              <p className="hint">Folkstead updates the event when you open the app. If you delete it in your calendar, it won’t be added back.</p>
+            </>}
             {meetupCompleted(meetup) && <p className="hint">Start a new proposal with the same details and a new date.</p>}
           </div>
           <p className="hint">Meetup details are visible to members of {community.name}.</p>

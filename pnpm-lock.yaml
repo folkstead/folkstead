@@ -206,6 +206,9 @@ importers:
       '@dnd-kit/react':
         specifier: 0.5.3
         version: 0.5.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@ebarooni/capacitor-calendar':
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.1.1)
       '@hookstate/core':
         specifier: 4.3.2
         version: 4.3.2(react@18.3.1)
@@ -472,6 +475,11 @@ packages:
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
+
+  '@ebarooni/capacitor-calendar@9.0.0':
+    resolution: {integrity: sha512-QTtb4/TKq8UF4c8Gq2Ms4ClUCnza4wBI+dw2dgGslqTWcYlR2DcBxbtTpQGVnCH9CnmdMpctyl2NVGrcM5Qu9w==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
 
   '@emnapi/core@1.4.5':
     resolution: {integrity: sha512-XsLw1dEOpkSX/WucdqUhPWP7hDxSvZiY+fsUC14h+FtQ2Ifni4znbBt8punRX+Uj2JG/uDb8nEHVKvrVlvdZ5Q==}
@@ -3761,6 +3769,10 @@ snapshots:
       tslib: 2.9.1
 
   '@drizzle-team/brocli@0.10.2': {}
+
+  '@ebarooni/capacitor-calendar@9.0.0(@capacitor/core@9.1.1)':
+    dependencies:
+      '@capacitor/core': 9.1.1
 
   '@emnapi/core@1.4.5':
     dependencies:
