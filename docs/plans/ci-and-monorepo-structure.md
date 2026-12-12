@@ -229,7 +229,7 @@ file a Meetup slice edits.
 - Verify: same test names and count before and after; demo data is identical
   (`demo.spec.ts` passes unchanged).
 
-Status: implemented in #PR. As implemented: the journey specs are named
+Status: implemented in [#160](https://github.com/folkstead/folkstead/pull/160). As implemented: the journey specs are named
 `<area>.journey.spec.tsx` and sit beside the code they cover:
 `features/meetups/meetups` and `ballots`, `features/community-admin/community-admin`,
 `features/chat/chat-reports`, `features/usual-times/suggested-times`, and, for
