@@ -4,8 +4,9 @@
 
 Slice 1 was tested and merged in PR #12 at `c8575d0`. Slice 2 merged in PR #21
 at `1544cc8`. Slice 7 merged in PR #26 and supersedes Slice 3. Slice 5 merged
-in PR #35. Slice 6 merged in PR #51. Slice 8 merged in PR #52. Slices 4 and 9
-are proposed.
+in PR #35. Slice 6 merged in PR #51. Slice 8 merged in PR #52. The designs for Slices 4
+and 9 were confirmed on Dec 11, 2026. Slice 9 is authorized for
+implementation. Slice 4 is paused.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -105,10 +106,11 @@ retires the original Profile Dates enable switch.
 
 ## Slice 4 · Ownership Transfer
 
-**Status** Proposed for the Member Access and Ownership area.
+**Status** Design confirmed on Dec 11, 2026. Implementation is paused until
+the user resumes it.
 
 **Prerequisites** The [account lifecycle rules](accounts-and-owner-access.md)
-and an agreed transfer acceptance flow.
+and the confirmed acceptance flow below.
 
 Design a community-scoped transfer in which the recipient explicitly accepts
 before the current owner steps down. Keep at least one active owner throughout.
@@ -124,8 +126,35 @@ Confirmed on Dec 11, 2026: after the recipient accepts, the previous owner
 becomes a regular member and can then leave. Attribution after leaving, backup
 lifetime, and community closure are now recorded in the
 [account plan](accounts-and-owner-access.md#confirmed-retention-and-lifecycle-decisions).
-The acceptance flow itself, including who can be offered ownership, how long
-an offer lasts, and how it is cancelled, still needs design review.
+### Confirmed acceptance flow
+
+Confirmed on Dec 11, 2026:
+
+- **Who can be offered.** Only an active member of the same community. The
+  owner picks the recipient from that community's members. Offers never go to
+  an email address, an outside account, or a suspended member.
+- **One offer at a time.** A community has at most one pending offer. Making
+  a new offer requires cancelling the current one first.
+- **Expiry.** An offer expires 7 days after it is created. An expired offer
+  cannot be accepted, and the owner can make a new one.
+- **Cancel and decline.** The owner can cancel a pending offer at any time.
+  The recipient can decline it. Both end the offer immediately.
+- **Automatic cancellation.** The offer is cancelled if either person leaves
+  the community, or has their community or platform access suspended, before
+  acceptance.
+- **Access while pending.** The current owner keeps full owner access until the
+  recipient accepts. The recipient gains no owner access until then.
+- **Acceptance.** Acceptance makes the recipient the owner and the previous
+  owner a regular member in one transaction. Acceptance re-checks inside that
+  transaction that the offer is pending and unexpired and that both people are
+  still active. If two acceptances race, the community still ends up with
+  exactly one result.
+
+Additional checks: a member of another community cannot see or accept the
+offer; cancelled, declined, expired, and already-accepted offers are rejected;
+and a pending offer does not stop the owner from administering the community.
+Before implementation, preview the offer, pending, and accept/decline screens
+at phone and desktop widths.
 
 ## Slice 5 · Personal Dark Mode
 
@@ -366,10 +395,19 @@ Group-wide and role-based audiences need a separate design.
 
 ## Slice 9 · Community-Visible Fields
 
-**Status** Proposed and conditional on an eligible field.
+**Status** Eligible field confirmed and implementation authorized on Dec 11,
+2026.
 
 **Prerequisites** Per-field sharing policies and an approved, low-sensitivity
 field type and use case. Profile Dates remain member-controlled or private.
+
+**Eligible field** **Volunteer interests**, confirmed on Dec 11, 2026. It is an
+optional field where members pick from options the owner defines, for example
+*Can host*, *Can drive*, or *Can set up*. It uses the multiple-selection
+**Choice** type from [profile fields](profile-fields.md#field-baseline). Only the
+Date type exists today, so this slice first adds that Choice type, limited to
+the multiple selection Volunteer interests needs. Date fields never become
+eligible for **Community Visible**.
 
 Consider **Community Visible** for a field that serves a clear purpose on
 shared profiles, such as an optional volunteer-interest field. Label the

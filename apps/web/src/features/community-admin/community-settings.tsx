@@ -2,16 +2,18 @@ import { useRouter } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
-import { communityDetailsSchema, communitySchema, noCommunityLogoVersion } from "../../../../../libs/contracts/src/community";
-import type { Community, CommunityDetails } from "../../../../../libs/contracts/src/community";
+import type { ZodType } from "zod";
+import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSchema, communitySchema, noCommunityLogoVersion } from "../../../../../libs/contracts/src/community";
+import type { ChatHistoryAccess, Community, CommunityDetails } from "../../../../../libs/contracts/src/community";
 import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
+import { PanelHeading } from "../../../../../libs/ui/src/icons";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
 import { CommunityMark, communityLogo } from "../../routes/communities";
 import { NoticeContext, useAction } from "../../state";
 import { AppearancePreview } from "./appearance-preview";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "./community-appearance-controls";
 
-function useSettingsSave(path: string, savedMessage: string, discard: () => void) {
+function useSettingsSave(path: string, savedMessage: string, discard: () => void, response: ZodType = communitySchema) {
   const router = useRouter();
   const notice = useContext(NoticeContext);
   const action = useAction();
@@ -21,7 +23,7 @@ function useSettingsSave(path: string, savedMessage: string, discard: () => void
     if (conflict) return;
     void action.run(async (isCurrent) => {
       try {
-        await api(path, communitySchema, { ...jsonPost(body), method: "PATCH" });
+        await api(path, response, { ...jsonPost(body), method: "PATCH" });
       } catch (error) {
         if (!(error instanceof ApiError) || error.code !== "COMMUNITY_SETTINGS_CONFLICT") throw error;
         if (isCurrent()) setConflict(true);
@@ -77,6 +79,33 @@ export function AppearancePage({ community }: { community: Community }) {
       <AppearancePreview community={community} theme={theme} />
     </div>
   </>;
+}
+
+const chatHistoryOptions: Record<ChatHistoryAccess, string> = { all: "All messages", "after-join": "Only messages sent after they join" };
+
+export function ChatHistoryForm({ community, chatHistory }: { community: Community; chatHistory: ChatHistoryAccess }) {
+  const [draft, setDraft] = useState<{ expected: ChatHistoryAccess; value: ChatHistoryAccess }>();
+  const value = draft?.value ?? chatHistory;
+  const action = useSettingsSave(communityPath(community.id) + "/settings/chat-history", "Chat history setting saved.", () => setDraft(undefined), chatHistorySettingSchema);
+  const changed = !!draft && draft.value !== draft.expected;
+  return <form className="panel form-stack" aria-labelledby="chat-history-heading" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+    event.preventDefault();
+    if (draft && changed) action.save({ chatHistory: draft.value, expectedChatHistory: draft.expected });
+  }}>
+    <PanelHeading icon="chat"><h2 id="chat-history-heading">Chat History</h2></PanelHeading>
+    <fieldset className="theme-field" disabled={action.pending}>
+      <legend>Chat history for new members</legend>
+      <div className="stack-tight">
+        {chatHistoryAccessSchema.options.map((option) => <label key={option} className="check check-row">
+          <input type="radio" name="chatHistory" value={option} checked={value === option}
+            onChange={() => setDraft({ expected: draft?.expected ?? chatHistory, value: option })} />
+          <span>{chatHistoryOptions[option]}</span>
+        </label>)}
+      </div>
+    </fieldset>
+    <p className="hint">Changing this applies to people who join from now on. Current members keep the history they can already read.</p>
+    <SettingsSave {...action} changed={changed} />
+  </form>;
 }
 
 export function CommunityDetailsPage({ community }: { community: Community }) {

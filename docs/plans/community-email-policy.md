@@ -4,12 +4,19 @@ Status: The user confirmed that a community can let someone join without giving
 Folkstead any email address. The isolated Chromium spike verified the basic
 passkey account and backup flow. The migrated SQLite probe verified interrupted
 signup, single-use admission, and one initial credential per staged registration.
-Production integration remains proposed.
+Both were re-verified against current `master` on Dec 11, 2026; one finding
+changed and new gaps were found (see below). Production integration remains
+proposed, awaiting authorization.
 
-The spike and integration findings below date from Dec 6, 2026, against the
-code as of PR #3. Re-verify them against the current `master` before
-implementation. Copyable invitations for verified recipients have since merged
-in PR #5.
+The spike and integration findings below were first recorded on Dec 6, 2026,
+against PR #3, and **re-verified on Dec 11, 2026 against `master` at `1e2d1af`**
+(PR #65), then re-run at `20b8c1c` (PR #68) with the same results. The
+re-verification used Better Auth and `@better-auth/passkey`
+`1.7.29`, Node `24.19.0`, and headless Chromium `159.0.8154.6`. Because the
+original probes were never committed, they were rebuilt as throwaway code
+outside tracked paths, on `master`'s database opener, migrations, schema,
+Drizzle adapter, invitation service, and access guards. Copyable invitations
+for verified recipients merged in PR #5.
 
 [Planning index](../plans.md) · [Accounts and owner access](accounts-and-owner-access.md) · [Copyable invitations](copyable-community-invitations.md)
 
@@ -58,87 +65,131 @@ before editing production authentication.
 ## Compatibility spike
 
 Better Auth and its passkey package, both pinned to `1.7.29`, worked together
-with Node `24.19.0` and headless Chromium `158.0.8127.108` using simulated
-authenticators and disposable SQLite. A member signed up without entering an
-email, added a backup passkey, signed in with it from a fresh browser context,
-removed the original key, and revoked the old session. The same account later
-verified a real email without changing account IDs. A separate test checked
-existing email signup, verification, password sign-in, and password reset.
-Cancelling registration created no account or credential. Two browser contexts
-competing for one test invitation context produced one account and rejected
-the second attempt and subsequent replay.
+with Node `24.19.0` and headless Chromium using simulated (CDP virtual)
+authenticators and disposable SQLite. The Dec 11 re-run used `master`'s
+database opener, migrations, and Drizzle adapter, with `localhost` as the
+relying-party ID.
 
-Native passkey signup, sign-in, session, and backup registration options
-exposed Better Auth’s generated placeholder by default. The spike hid it on
-those routes using supported response hooks and verified that the session
-cookie and WebAuthn challenge still worked. Production needs an explicit boundary
-for all enabled auth responses and mail paths. A placeholder must never qualify
-as a real address. The spike retained an internal, non-deliverable
-`.placeholder.invalid` value in the auth database.
+**Still holds**
 
-The configured relying-party ID `127.0.0.1` was rejected by the passkey client.
-`localhost` worked for local HTTP while the listener was bound to loopback.
-All nine checks also passed using a locally mapped HTTPS test hostname and
-a self-signed certificate, including the Secure and HttpOnly cookie assertions.
-Use a consistent localhost origin for passkey preview and verify the actual
-production origin, relying-party configuration, and certificate before release.
+- A member signed up without entering an email, added a backup passkey on a
+  second authenticator, signed in with only that key from a fresh browser
+  context, removed the original key, and revoked the old session. The removed
+  key could no longer sign in. The session cookie is HttpOnly, and Secure over
+  HTTPS.
+- Existing email signup, the verification gate, password sign-in, and password
+  reset still work with the passkey plugin installed.
+- Cancelling registration creates no account or credential.
+- The relying-party ID `127.0.0.1` is rejected by the client
+  (`ERROR_INVALID_DOMAIN`); `localhost` works over HTTP. The core flow also
+  passed over HTTPS with a locally mapped test hostname and a self-signed
+  certificate, including the Secure cookie assertion. Verify the actual
+  production origin, relying-party configuration, and certificate before
+  release.
+- After a real email is verified, password reset on that address sets a
+  password on the same account, so a verified email also becomes a recovery
+  path. This was not recorded earlier.
+
+**Changed: verifying a real email.** The account ID stays the same, but
+Better Auth's `/change-email` with default settings no longer verifies the
+address. The emailed link replaces the stored address while `emailVerified`
+stays false, so a second verification mail is needed. The
+`updateEmailWithoutVerification` option verifies after one link, but stores the
+new unverified address as soon as it is requested. That conflicts with
+"Folkstead does not store unverified contact addresses" and could collide with
+that person's own later signup (not probed). Choose in implementation: a
+Folkstead-owned step that holds the pending address with its token and sets the
+address and verified flag together (not probed), or the two-mail path.
+
+**The placeholder.** Without a hook, four responses expose the generated
+`.placeholder.invalid` address: passkey registration verification with
+`createSession`, `get-session`, passkey authentication verification, and the
+backup registration options, where it becomes the display name an authenticator
+shows. An `after` response hook that scrubs it left no placeholder in any of 25
+captured responses, and the session cookie and WebAuthn challenge still worked.
+The hook covers only Better Auth routes. Folkstead's own `GET /api/session` and
+the web client also return or key on the account email (see the call sites
+below). Production needs an explicit boundary for all enabled auth responses
+and mail paths; the probe skipped verification and reset mail for placeholders.
+A placeholder must never qualify as a real address. The probe retained an
+internal, non-deliverable `.placeholder.invalid` value in the auth database.
+
+**Native app origins.** A page at `https://android.folkstead.app` calling the
+API at `https://folkstead.app` with relying-party ID `folkstead.app` could
+register, sign in, and read its session. A key created in either origin signed
+in from the other. The cross-origin session cookie was Secure, HttpOnly,
+SameSite=Lax, and host-only on the API host. Folkstead already lists native
+origins in Better Auth `trustedOrigins`, and the passkey plugin accepts a
+credential's origin when it is listed exactly, so this needs no extra server
+option. This simulated the origin in Chromium. Android WebView and Credential
+Manager passkey support was not tested, and the debug origin
+`http://localhost` cannot share keys with the production relying party.
+
+**Local development.** The default local origin `http://127.0.0.1:<port>` cannot
+register passkeys. Local previews, Vite, Playwright, and the demo launcher need
+a `localhost` origin.
 
 Remaining integration work includes the durable registration and invitation
 transaction, existing account and membership guards, a migration rehearsal on
 existing data, real-device passkey behavior, and the community-level browser
-journey. The spike used a separate auth server with Better Auth's SQLite
-adapter and an in-memory invitation context store. Verify atomic registration
-and retries using Folkstead’s Drizzle and better-sqlite3 adapter before
-enabling the flow.
+journey.
 
 ## Integration check
 
-The existing invitation and authentication suites passed all 12 tests against
-the merged application code. Those invitations bind to a verified email and
-already write the membership and acceptance timestamp in one synchronous
-SQLite transaction.
+The existing authentication and invitation suites passed all 15 tests, and the
+full API suite passed (27 files, 192 tests at `20b8c1c`). Those invitations bind to a
+verified email and write the membership and acceptance timestamp in one
+synchronous SQLite transaction. An injected failure after the membership insert
+rolled it back and left the invite pending, and a retry then succeeded. Two
+simultaneous acceptances produced one membership and one rejection.
 
 The pinned Better Auth passkey plugin can wrap registration in an asynchronous
-adapter transaction. Folkstead’s Drizzle and better-sqlite3 driver rejects that
-callback. A focused test verified that SQLite rolled back a write before the
-first await, but the asynchronous continuation could still run and write
-outside the transaction. Enabling the adapter’s transaction option is therefore
-insufficient for atomic signup.
+adapter transaction. Folkstead's Drizzle and better-sqlite3 driver still
+rejects that callback ("Transaction function cannot return a promise"), and
+passkey signup with the adapter's transaction option enabled fails. A focused
+test again showed SQLite rolling back a write before the first await while the
+asynchronous continuation committed outside the transaction. Enabling the
+transaction option is therefore insufficient for atomic signup. With it off,
+direct passkey signup is not atomic: an interrupted credential insert left an
+active account without a credential or session, and retrying the same
+enrollment failed.
 
-The probe used Folkstead’s database opener, migrations, invitation service,
-and access guards. An injected failure in the current recipient-bound
-invitation path rolled back the new membership and left the invite pending.
-Two simultaneous acceptance calls then produced one membership and one rejection.
+A temporary unbound-invite overlay, rebuilt on `master`, still holds. It
+reserved one inactive account per enrollment and kept the invite pending. The
+same operation could retry after the database reopened. A successful passkey
+assertion then activated the account, created its membership, and redeemed the
+invite in one synchronous transaction. An injected admission failure rolled
+back all three, and a retry succeeded. Two distinct enrollments competing for
+the same invite yielded one admission. Dropping the registration response after
+the credential committed still let the same passkey admit the same account after
+reopening the database.
 
-Direct passkey signup left an active account without a credential or session
-when the passkey insert was interrupted. Retrying immediately still failed.
-A temporary unbound-invite overlay instead reserved one inactive account per
-enrollment and kept the invite pending. The same operation could retry after
-the database reopened. A successful passkey assertion then activated the
-account, created its membership, and redeemed the invite in one synchronous
-transaction. An injected admission failure rolled back all three. Two distinct
-operations competing for the same invite yielded one admission. Dropping the
-registration response after the credential committed still let the same
-passkey admit the same account after reopening the database.
+Two requests for the same enrollment, forced to reach the credential insert
+together, were both accepted and stored both keys. With a SQLite trigger
+enforcing one initial credential per staged account, exactly one succeeded and
+one key persisted. The winning key signed in and admitted the account, and
+authenticated backup enrollment then added a second key.
 
-The existing access guards still require verified email. Update account and
-membership eligibility before an admitted email-free account can use Folkstead.
-A follow-up Chromium probe forced two requests for the same enrollment to reach
-the credential insert together. The original overlay accepted both requests
-and stored both keys. With a SQLite constraint enforcing one initial credential
-per staged account, one request succeeded and one key persisted. The winning key
-signed in and admitted the account, and authenticated backup enrollment then
-added a second key. A separate case in the same run recovered the exact account
-with its committed key after a lost response and database reopen.
+**New gap: a late duplicate.** The trigger applies only while the account is
+staged. An unauthenticated registration for the same enrollment that reached
+storage after activation was accepted as a second credential. Re-checking that
+the enrollment is still staged just before the insert rejected it (one
+credential stored). Production should resolve the enrollment and re-check its
+state in the same synchronous step as the write, reject unauthenticated
+registration once an account is active, and keep the trigger as a backstop.
+Verify this with the production adapter, because the probe relied on the check
+and insert running without an intervening I/O wait.
 
 Carry the constraint into the production integration design. Verify it with
 production migrations and guards, including a duplicate initial write that
-reaches storage after activation and legitimate backup enrollment after activation.
+reaches storage after activation and legitimate backup enrollment after
+activation. Also expire unfinished enrollments and limit enrollment creation,
+since each one reserves an inactive account (not probed).
 
 ## Authorization and policy changes
 
 Authenticate an active platform account independently of the configured email
-policy. Apply each community’s joining requirement at invitation preview and
+policy. Apply each community's joining requirement at invitation preview and
 acceptance. Authorize existing members through active account and membership
 status. The existing active membership predicate also feeds Meetup organizer
 and attendee queries. Update those paths so email-free members participate
@@ -151,15 +202,76 @@ bypass a stricter policy. Existing email-bound invitations retain their
 recipient binding. Adding a verified email to join another community can use
 the same platform account and must not expose other identities or memberships.
 
+### Call sites to change
+
+Checked against `master` at `1e2d1af`; PR #68 added no new sites. An admitted member whose account has no
+verified email got 401 from every route probed (session, Communities, both
+dashboards, members, and Meetups), disappeared from the members directory, and
+left their display name free for another invitee to take. All of the following assume email, or require it to be
+verified.
+
+API:
+
+- `auth/session.guard.ts`: `readPlatformSession` treats an unverified email as
+  inactive, and `PlatformAccount.email` is required. It feeds `SessionGuard`
+  on every controller (Communities, Invitations, Members, Profile Dates,
+  Conversations and Discussions, Meetups and ballots, Chat, and the Home and
+  Communities dashboards), the `/api/auth` gate, and the Chat events stream
+  re-check.
+- `app.module.ts`: the `/api/auth` gate returns 401 for any inactive session
+  outside its public list. For an email-free session that blocks passkey
+  listing, deletion, and backup registration, `list-sessions`, and
+  `change-email`; only sign-out passed. The pre-authentication passkey routes
+  also need to be public. `GET /api/session` returns the account email.
+- `communities/membership.guard.ts`: `activeCommunityMember` and
+  `activeCommunityAccount` require `user.emailVerified`. They feed
+  `MembershipGuard` (every community-scoped route, including Admin) and direct
+  queries in `chat/chat.service.ts` (access and unread), `communities/display-names.ts`
+  (name uniqueness), `meetups/meetups.service.ts` (lists, Home, organizer name,
+  attendee counts), `meetups/meetup-ballots.service.ts` (organizer and
+  selections), `members/members.service.ts` (directory and access list),
+  `profile-dates/profile-date-grants.ts`, and `profile-dates/profile-dates.service.ts`.
+- `members/members.service.ts`: reactivating a suspended member requires
+  `emailVerified`, so an email-free member could never be restored.
+- `invitations/invitations.controller.ts` and `invitations.service.ts`: preview
+  and acceptance pass the account email and match it to `invitation.email`
+  (required in the schema and `libs/contracts/src/invitation.ts`). Unbound links
+  need their own path. `checkRecipient` also compares `user.email`.
+- `auth/auth.ts` and `config.ts`: add the passkey plugin and table, a distinct
+  staged account state (the probe reused `suspended`, which sessions and reset
+  mail already refuse), the response hook, placeholder guards on verification
+  and reset mail, and a relying-party ID derived from `FOLKSTEAD_ORIGIN`.
+- `testing/test-app.ts`: the `register` helper assumes an email.
+
+Web and contracts:
+
+- `apps/web/src/api.ts` (`sessionSchema`), `router.tsx`, `routes/community-home.tsx`,
+  and `routes/communities-dashboard.tsx` use the email as the signed-in flag and
+  as the identity key that detects a changed account. `routes/account-menu.tsx`
+  shows it ("Signed in as"). Use the account ID and a safe label instead.
+- `routes/auth.tsx` offers only email and password. `auth-client.ts` has no
+  passkey client; in the native app it already points at the API origin with
+  credentials, which the passkey client reuses.
+- `routes/join.tsx`, `routes/invitations.tsx`, and the Admin copy in
+  `features/community-admin/community-admin.tsx` describe a verified matching
+  email.
+- Native: `FOLKSTEAD_NATIVE_ORIGINS` already reaches Better Auth
+  `trustedOrigins`, so the plugin accepts those origins (see the spike). Decide
+  separately whether the Android WebView can register passkeys at all.
+
+Unchanged: demo seeding (`demo/demo.ts`) creates verified email accounts.
+
 ## Implementation sequence
 
-1. **Prove the account path.** Use an isolated spike to verify email-free
-   credential registration, a fresh sign-in, recovery, optional verified email
-   enrollment on the same account, and compatibility with existing email
-   accounts. Carry forward the successful staged-registration probe and verify
-   its single-initial-credential constraint in the production design. Confirm
-   the locked auth plugin works on supported
-   browsers and with local and production origin rules.
+1. **Prove the account path.** The isolated spike was re-verified on Dec 11,
+   2026 (see above). Before building on it, decide the verified-email step
+   (a Folkstead-owned step or the two-mail path) and the staged-account state.
+   Then prove it with production migrations and the Drizzle adapter: the
+   staged-registration overlay, the single-initial-credential constraint with
+   the late-duplicate check, the placeholder boundary for every enabled
+   response and mail path, and `localhost` plus the production and native
+   origins. Test passkeys on a real Android device or confirm the WebView
+   cannot register them.
 2. **Apply the policy.** Add the owner setting and community authorization
    checks with a migration that preserves all existing accounts, invitations,
    and memberships. Cover owner permissions, policy changes, platform

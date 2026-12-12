@@ -19,6 +19,8 @@ export const replySchema = z.object({
 });
 
 export const threadSchema = replySchema.extend({ title: z.string() });
+export const setOutcomeSchema = z.object({ replyId: z.uuid().nullable() }).strict();
+export const threadDetailSchema = threadSchema.extend({ canSetOutcome: z.boolean(), outcome: replySchema.nullable() });
 export const threadListItemSchema = threadSchema.extend({
   replyCount: z.number().int().nonnegative(),
   lastActivityAt: z.iso.datetime(),
@@ -42,6 +44,8 @@ export type CreateThread = z.infer<typeof createThreadSchema>;
 export type CreateReply = z.infer<typeof createReplySchema>;
 export type Thread = z.infer<typeof threadSchema>;
 export type ThreadListItem = z.infer<typeof threadListItemSchema>;
+export type SetOutcome = z.infer<typeof setOutcomeSchema>;
+export type ThreadDetail = z.infer<typeof threadDetailSchema>;
 export type Reply = z.infer<typeof replySchema>;
 
 export const sharedThreadSchema = z.discriminatedUnion("available", [

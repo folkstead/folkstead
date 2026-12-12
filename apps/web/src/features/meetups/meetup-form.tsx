@@ -165,10 +165,13 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
       </section>}
       <form className="panel form-stack meetup-form" onSubmit={submit} aria-busy={action.pending} data-release-editing={unsaved || undefined} noValidate>
         <fieldset className="form-stack meetup-fieldset" disabled={action.uncertain}>
-        <Field label="Title" error={fieldError("title")} controlProps={{ name: "title", value: draft.title, maxLength: 120,
-          required: true, disabled, onChange: (event) => change("title", event.target.value) }} />
-        <Field as="textarea" label="Description" error={fieldError("description")} controlProps={{ name: "description",
-          value: draft.description, maxLength: 3_000, disabled, onChange: (event) => change("description", event.target.value) }} />
+        <section className="form-stack meetup-form-group" aria-labelledby="meetup-what-heading">
+          <h2 id="meetup-what-heading">What</h2>
+          <Field label="Title" error={fieldError("title")} controlProps={{ name: "title", value: draft.title, maxLength: 120,
+            required: true, disabled, onChange: (event) => change("title", event.target.value) }} />
+          <Field as="textarea" label="Description" error={fieldError("description")} controlProps={{ name: "description",
+            value: draft.description, maxLength: 3_000, disabled, onChange: (event) => change("description", event.target.value) }} />
+        </section>
         {canReschedule && <>
           <section className="form-stack meetup-form-group" aria-labelledby="meetup-when-heading">
             <h2 id="meetup-when-heading">When</h2>

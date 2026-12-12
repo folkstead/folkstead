@@ -30,6 +30,7 @@ vi.mock("./auth-client", () => ({
 }));
 
 const container = document.createElement("div");
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
 let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
@@ -40,6 +41,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  if (originalScrollIntoView) Object.defineProperty(Element.prototype, "scrollIntoView", originalScrollIntoView);
+  else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   act(() => root.unmount());
   container.remove();
   vi.resetAllMocks();
@@ -1281,7 +1284,7 @@ describe("discussion activity", () => {
 it("revalidates replies and invitations while preserving each open draft", async () => {
   const threadId = "6769c75d-9da3-4f0f-a15c-75913abe7fd2";
   const base = "/api/communities/" + first.id;
-  const topic = { id: threadId, title: "Current topic", body: "Example body", authorDisplayName: "North", createdAt: "2026-12-12T00:00:00Z" };
+  const topic = { id: threadId, title: "Current topic", body: "Example body", authorDisplayName: "North", createdAt: "2026-12-12T00:00:00Z", canSetOutcome: false, outcome: null };
   const reply = { id: "b5916d35-6b75-42d8-8ce1-4093199c12d9", body: "A reply from someone else", authorDisplayName: "Guest", createdAt: topic.createdAt };
   let updated = false;
   mockApi((url) => {
@@ -1787,10 +1790,10 @@ it("ignores an invalid from value on the new meetup route", async () => {
   expect(element("[name=title]", HTMLInputElement).value).toBe("");
 });
 
-it("groups schedule and place fields", async () => {
+it("groups details, schedule, and place fields", async () => {
   mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : new Response(null, { status: 404 }));
   await visit("/c/sunday-table/meetups/new");
-  expect(Array.from(container.querySelectorAll("form h2"), (heading) => heading.textContent)).toEqual(["When", "Where"]);
+  expect(Array.from(container.querySelectorAll("form h2"), (heading) => heading.textContent)).toEqual(["What", "When", "Where"]);
   const row = (name: string) => element("[name=" + name + "]", HTMLElement).closest(".meetup-fields");
   expect(row("localStart")).not.toBeNull();
   expect(row("durationMinutes")).toBe(row("localStart"));
@@ -1799,7 +1802,7 @@ it("groups schedule and place fields", async () => {
 
 const sharedTopic = {
   id: "6769c75d-9da3-4f0f-a15c-75913abe7fd2", title: "Current topic", body: "Example body",
-  authorDisplayName: "North", createdAt: "2026-12-12T00:00:00Z",
+  authorDisplayName: "North", createdAt: "2026-12-12T00:00:00Z", canSetOutcome: false, outcome: null,
 };
 
 it("confirms a reply in the toast and returns focus to the reply field", async () => {
@@ -1821,6 +1824,173 @@ it("confirms a reply in the toast and returns focus to the reply field", async (
   expect(container.textContent).toContain("Thanks");
   expect(document.activeElement).toBe(element("[name=body]", HTMLTextAreaElement));
   expect(container.querySelector(".reply-list")).not.toBeNull();
+});
+
+const outcomeReplies = Array.from({ length: 4 }, (_, index) => ({
+  id: "00000000-0000-4000-8000-00000000000" + (index + 1), body: "Reply number " + (index + 1),
+  authorDisplayName: index === 3 ? "Guest" : "Neighbor " + (index + 1), createdAt: sharedTopic.createdAt,
+}));
+
+function mockOutcomeThread(options: { canSetOutcome: boolean; outcome?: typeof outcomeReplies[number]; put?: Handler; replies?: Handler }) {
+  const base = "/api/communities/" + first.id + "/threads/" + sharedTopic.id;
+  const detail = { ...sharedTopic, canSetOutcome: options.canSetOutcome, outcome: options.outcome ?? null };
+  const fetcher = mockApi((url, init) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === base) return Response.json(detail);
+    if (url === base + "/outcome") return options.put?.(url, init) ?? new Response(null, { status: 500 });
+    if (options.replies && url.startsWith(base + "/replies?cursor=")) return options.replies(url, init);
+    return Response.json({ items: outcomeReplies.slice(0, 2), nextCursor: outcomeReplies[1]?.id });
+  });
+  return { base, fetcher };
+}
+
+it("shows the outcome to a member without controls", async () => {
+  const target = outcomeReplies[1];
+  if (!target) throw new Error("Missing fixture");
+  mockOutcomeThread({ canSetOutcome: false, outcome: target });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  const section = element("section[aria-labelledby=outcome-heading]", HTMLElement);
+  expect(section.querySelector("h2")?.textContent).toBe("Outcome");
+  expect(section.textContent).toContain(target.authorDisplayName);
+  expect(section.textContent).toContain(target.body);
+  expect(button("View in replies")).toBeDefined();
+  expect(button("Clear outcome")).toBeUndefined();
+  expect(button("Mark as outcome")).toBeUndefined();
+  expect(button("Make this the outcome")).toBeUndefined();
+  expect(element("#reply-" + target.id + " .chip", HTMLElement).textContent).toBe("Outcome");
+  expect(container.querySelector("[name=body]")).not.toBeNull();
+});
+
+it("lets the topic author mark, replace, and clear the outcome", async () => {
+  const [one, two] = outcomeReplies;
+  if (!one || !two) throw new Error("Missing fixture");
+  let current: typeof one | null = null;
+  const bodies: unknown[] = [];
+  mockOutcomeThread({
+    canSetOutcome: true,
+    put: (_url, init) => {
+      const parsed: unknown = JSON.parse(typeof init?.body === "string" ? init.body : "null");
+      bodies.push(parsed);
+      const replyId = typeof parsed === "object" && parsed !== null && "replyId" in parsed ? parsed.replyId : null;
+      current = replyId === one.id ? one : replyId === two.id ? two : null;
+      return Response.json({ ...sharedTopic, canSetOutcome: true, outcome: current });
+    },
+  });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  expect(container.querySelector("section[aria-labelledby=outcome-heading]")).toBeNull();
+  const mark = Array.from(container.querySelectorAll("button")).filter((candidate) => candidate.textContent === "Mark as outcome");
+  expect(mark).toHaveLength(2);
+  await interact(() => mark[0]?.click());
+  expect(bodies).toEqual([{ replyId: one.id }]);
+  expect(element(".toast", HTMLElement).textContent).toBe("Outcome marked.");
+  expect(document.activeElement).toBe(element("#reply-" + one.id, HTMLElement));
+  expect(element("section[aria-labelledby=outcome-heading]", HTMLElement).textContent).toContain(one.authorDisplayName);
+  await interact(() => button("Make this the outcome")?.click());
+  expect(bodies[1]).toEqual({ replyId: two.id });
+  expect(element(".toast", HTMLElement).textContent).toBe("Outcome replaced.");
+  expect(document.activeElement).toBe(element("#reply-" + two.id, HTMLElement));
+  await interact(() => button("Clear outcome")?.click());
+  expect(bodies[2]).toEqual({ replyId: null });
+  expect(element(".toast", HTMLElement).textContent).toBe("Outcome cleared.");
+  expect(container.querySelector("section[aria-labelledby=outcome-heading]")).toBeNull();
+  expect(document.activeElement).toBe(element("#replies-heading", HTMLElement));
+});
+
+it("keeps the label and shows an inline error when saving the outcome fails", async () => {
+  mockOutcomeThread({ canSetOutcome: true, put: () => new Response(null, { status: 500 }) });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  await interact(() => button("Mark as outcome")?.click());
+  expect(element("li [role=alert]", HTMLElement).textContent).toBe("We couldn’t save the outcome. Try again.");
+  expect(Array.from(container.querySelectorAll("button")).filter((candidate) => candidate.textContent === "Mark as outcome")).toHaveLength(2);
+  expect(container.querySelector("section[aria-labelledby=outcome-heading]")).toBeNull();
+});
+
+it("loads older replies to reach the outcome reply and focuses it", async () => {
+  const [one, two, three, four] = outcomeReplies;
+  if (!one || !two || !three || !four) throw new Error("Missing fixture");
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  const base = "/api/communities/" + first.id + "/threads/" + sharedTopic.id + "/replies";
+  mockOutcomeThread({
+    canSetOutcome: false, outcome: four,
+    replies: (url) => url === base + "?cursor=" + two.id
+      ? Response.json({ items: [three], nextCursor: three.id })
+      : Response.json({ items: [four], nextCursor: null }),
+  });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  expect(container.querySelector("#reply-" + four.id)).toBeNull();
+  await interact(() => button("View in replies")?.click());
+  expect(Array.from(container.querySelectorAll(".reply-list > li"), (item) => item.id)).toEqual([one, two, three, four].map((item) => "reply-" + item.id));
+  expect(document.activeElement).toBe(element("#reply-" + four.id, HTMLElement));
+  expect(element("#reply-" + four.id, HTMLElement).hasAttribute("data-highlighted")).toBe(true);
+  expect(scroll).toHaveBeenCalledWith({ block: "center" });
+  expect(button("Load more replies")).toBeUndefined();
+});
+
+it("jumps to an outcome reply that is already loaded without fetching", async () => {
+  const target = outcomeReplies[1];
+  if (!target) throw new Error("Missing fixture");
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  const fetcher = mockOutcomeThread({
+    canSetOutcome: false, outcome: target,
+    replies: () => { throw new Error("Unexpected page fetch"); },
+  }).fetcher;
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  const calls = fetcher.mock.calls.length;
+  await interact(() => button("View in replies")?.click());
+  expect(fetcher.mock.calls).toHaveLength(calls);
+  expect(document.activeElement).toBe(element("#reply-" + target.id, HTMLElement));
+  expect(element("#reply-" + target.id, HTMLElement).hasAttribute("data-highlighted")).toBe(true);
+  expect(scroll).toHaveBeenCalledWith({ block: "center" });
+});
+
+it("blocks loading more replies while jumping and jumping while loading more", async () => {
+  const [, two, , four] = outcomeReplies;
+  if (!two || !four) throw new Error("Missing fixture");
+  Element.prototype.scrollIntoView = vi.fn();
+  const pending = Promise.withResolvers<Response>();
+  mockOutcomeThread({ canSetOutcome: false, outcome: four, replies: () => pending.promise });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  await interact(() => button("View in replies")?.click());
+  expect(button("Load more replies")?.disabled).toBe(true);
+  expect(button("View in replies")?.disabled).toBe(true);
+  expect(element("section.form-stack", HTMLElement).getAttribute("aria-busy")).toBe("true");
+  await interact(() => pending.resolve(Response.json({ items: [four], nextCursor: null })));
+  expect(button("View in replies")?.disabled).toBe(false);
+});
+
+it("clears a stale jump error after the outcome changes", async () => {
+  const [one, , , four] = outcomeReplies;
+  if (!one || !four) throw new Error("Missing fixture");
+  mockOutcomeThread({
+    canSetOutcome: true, outcome: four,
+    replies: () => new Response(null, { status: 500 }),
+    put: () => Response.json({ ...sharedTopic, canSetOutcome: true, outcome: one }),
+  });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  await interact(() => button("View in replies")?.click());
+  expect(container.textContent).toContain("We couldn’t load that reply. Try again.");
+  await interact(() => button("Make this the outcome")?.click());
+  expect(container.textContent).not.toContain("We couldn’t load that reply. Try again.");
+});
+
+it("reports a failed jump inline and lets the member retry", async () => {
+  const four = outcomeReplies[3];
+  if (!four) throw new Error("Missing fixture");
+  Element.prototype.scrollIntoView = vi.fn();
+  let fail = true;
+  mockOutcomeThread({
+    canSetOutcome: false, outcome: four,
+    replies: () => fail ? new Response(null, { status: 500 }) : Response.json({ items: [four], nextCursor: null }),
+  });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  await interact(() => button("View in replies")?.click());
+  expect(element("section[aria-labelledby=outcome-heading] [role=alert]", HTMLElement).textContent).toBe("We couldn’t load that reply. Try again.");
+  fail = false;
+  await interact(() => button("View in replies")?.click());
+  expect(container.querySelector("section[aria-labelledby=outcome-heading] [role=alert]")).toBeNull();
+  expect(document.activeElement).toBe(element("#reply-" + four.id, HTMLElement));
 });
 
 it("shares a discussion from its page into the Community Chat composer", async () => {
@@ -1849,11 +2019,14 @@ it("shares a discussion from its page into the Community Chat composer", async (
   expect(document.activeElement).toBe(element("textarea[name=message]", HTMLTextAreaElement));
 });
 
-function mockAdmin() {
+function mockAdmin(chatHistory: { value: string; patch?: (body: unknown) => Response } = { value: "all" }) {
   const base = "/api/communities/" + first.id;
-  return mockApi((url) => {
+  return mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base + "/invitations") return Response.json([]);
+    if (url === base + "/settings/chat-history") {
+      return options?.method === "PATCH" && chatHistory.patch ? chatHistory.patch(JSON.parse(typeof options.body === "string" ? options.body : "null")) : Response.json({ chatHistory: chatHistory.value });
+    }
     throw new Error("Unexpected API path " + url);
   });
 }
@@ -1966,7 +2139,66 @@ it("gives Admin pages a back link with a decorative chevron", async () => {
   expect(back?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   const headings = Array.from(container.querySelectorAll(".panel-heading"), (heading) => [heading.querySelector("h2")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
-  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Profile Dates", "calendar"]]);
+  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Profile Dates", "calendar"]]);
+});
+
+const historyRadio = (name: string) => Array.from(container.querySelectorAll('input[type="radio"][name="chatHistory"]'))
+  .find((input): input is HTMLInputElement => input instanceof HTMLInputElement && input.parentElement?.textContent?.trim() === name);
+const afterJoin = "Only messages sent after they join";
+const chooseHistory = (name: string) => interact(() => historyRadio(name)?.click());
+
+it("shows the Chat history rule as a labelled radio group with its effect on current members", async () => {
+  mockAdmin();
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  const group = element("fieldset", HTMLFieldSetElement);
+  expect(group.querySelector("legend")?.textContent).toBe("Chat history for new members");
+  expect(Array.from(group.querySelectorAll("label"), (label) => label.textContent?.trim())).toEqual(["All messages", afterJoin]);
+  expect(historyRadio("All messages")?.checked).toBe(true);
+  expect(historyRadio(afterJoin)?.checked).toBe(false);
+  expect(container.textContent).toContain("Changing this applies to people who join from now on. Current members keep the history they can already read.");
+  expect(button("Save changes")?.disabled).toBe(true);
+});
+
+it("saves the Chat history rule, confirms with the shared toast, and shows the saved value", async () => {
+  const writes: unknown[] = [];
+  const state = { value: "all", patch: (body: unknown) => {
+    writes.push(body);
+    state.value = "after-join";
+    return Response.json({ chatHistory: state.value });
+  } };
+  mockAdmin(state);
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  await chooseHistory(afterJoin);
+  expect(button("Save changes")?.disabled).toBe(false);
+  await interact(submit);
+  expect(writes).toEqual([{ chatHistory: "after-join", expectedChatHistory: "all" }]);
+  expect(element(".toast", HTMLElement).textContent).toBe("Chat history setting saved.");
+  expect(historyRadio(afterJoin)?.checked).toBe(true);
+  expect(button("Save changes")?.disabled).toBe(true);
+});
+
+it("keeps the Chat history selection and offers a reload when the setting changed first", async () => {
+  mockAdmin({ value: "all", patch: () => Response.json({ code: "COMMUNITY_SETTINGS_CONFLICT" }, { status: 409 }) });
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  await chooseHistory(afterJoin);
+  await interact(submit);
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("These settings changed while you were editing.");
+  expect(historyRadio(afterJoin)?.checked).toBe(true);
+  expect(button("Save changes")?.disabled).toBe(true);
+  await interact(() => button("Discard draft and reload")?.click());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(historyRadio("All messages")?.checked).toBe(true);
+});
+
+it("keeps the Chat history selection and shows an inline error when saving fails", async () => {
+  mockAdmin({ value: "all", patch: () => Response.json({ code: "BOOM" }, { status: 500 }) });
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  await chooseHistory(afterJoin);
+  await interact(submit);
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/couldn.t complete your request/i);
+  expect(historyRadio(afterJoin)?.checked).toBe(true);
+  expect(button("Save changes")?.disabled).toBe(false);
+  expect(container.querySelector(".toast")?.textContent ?? "").toBe("");
 });
 
 it("shows member access as a switch with avatar rows, status chips, and an in-row confirmation", async () => {
@@ -2039,7 +2271,7 @@ it("keeps the typed name and shows the server's duplicate-name error inline when
   const message = "That name is already used in this community. Choose a different one.";
   let accepts = 0;
   mockApi((path, options) => {
-    if (path === "/api/invitations/abc" && !options?.method) return Response.json({ name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone." });
+    if (path === "/api/invitations/abc" && !options?.method) return Response.json({ name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone.", chatHistory: "all" });
     if (path === "/api/invitations/abc/accept") {
       accepts++;
       return accepts === 1
@@ -2065,6 +2297,20 @@ it("keeps the typed name and shows the server's duplicate-name error inline when
   await interact(submit);
   expect(accepts).toBe(2);
   expect(app.state.location.pathname).toBe("/c/sunday-table/home");
+});
+
+it("tells the invitee which Chat history they will be able to read", async () => {
+  const preview = (chatHistory: string) => Response.json({ name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone.", chatHistory });
+  for (const [chatHistory, copy, other] of [
+    ["all", "You’ll be able to read messages sent before you joined.", "You’ll see messages sent after you join."],
+    ["after-join", "You’ll see messages sent after you join.", "You’ll be able to read messages sent before you joined."],
+  ] as const) {
+    mockApi((path) => path === "/api/invitations/abc" ? preview(chatHistory) : Response.json([]));
+    await visit("/invitations/abc");
+    expect(container.querySelector("form")?.textContent).toContain(copy);
+    expect(container.querySelector("form")?.textContent).not.toContain(other);
+    await interact(() => root.render(<></>));
+  }
 });
 
 const ballotId = "6f1e9d5c-3b7a-4c8e-9a2d-1b4f7c0e8a35";

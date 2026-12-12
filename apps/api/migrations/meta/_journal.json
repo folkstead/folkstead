@@ -127,6 +127,20 @@
       "when": 1797039449498,
       "tag": "0017_meetup_time_ballots",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797041925166,
+      "tag": "0018_chat_history_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797044628105,
+      "tag": "0019_discussion_outcomes",
+      "breakpoints": true
     }
   ]
 }

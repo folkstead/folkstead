@@ -1,10 +1,10 @@
 import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { Suspense, useContext, useEffect, useRef, useState } from "react";
-import { communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
+import { chatHistorySettingSchema, communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
 import type { Community } from "../../../libs/contracts/src/community";
 import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation";
-import { replyPageSchema, threadPageSchema, threadSchema } from "../../../libs/contracts/src/conversation";
+import { replyPageSchema, threadDetailSchema, threadPageSchema } from "../../../libs/contracts/src/conversation";
 import { meetupDetailSchema, meetupPageSchema } from "../../../libs/contracts/src/meetup";
 import { meetupBallotDetailSchema, meetupBallotListSchema } from "../../../libs/contracts/src/meetup-ballot";
 import { chatPageSchema } from "../../../libs/contracts/src/chat";
@@ -17,6 +17,7 @@ import { MemberAccess, requestMemberAccess } from "./features/community-admin/me
 import { AppearancePage, CommunityDetailsPage } from "./features/community-admin/community-settings";
 import { BallotDetails } from "./features/meetups/ballot-details";
 import { BallotForm } from "./features/meetups/ballot-form";
+import { useCalendarSyncOnOpen } from "./features/meetups/device-calendar/use-device-calendar";
 import { MeetupDetails } from "./features/meetups/meetup-details";
 import { EditMeetup, MeetupForm } from "./features/meetups/meetup-form";
 import { MeetupList } from "./features/meetups/meetup-list";
@@ -71,6 +72,7 @@ function Shell() {
   const [announcement, setAnnouncement] = useState("");
   const communityName = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community.name : undefined });
   const signedIn = email !== undefined;
+  useCalendarSyncOnOpen(email);
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
   }, [pathname, signedIn]);
@@ -386,7 +388,7 @@ const thread = createRoute({
   loader: async ({ context, params, abortController }) => {
     const path = threadPath(context.community.id, params.threadId);
     const [topic, replies] = await Promise.all([
-      api(path, threadSchema, { signal: abortController.signal }),
+      api(path, threadDetailSchema, { signal: abortController.signal }),
       api(path + "/replies", replyPageSchema, { signal: abortController.signal }),
     ]).catch(routeResourceError);
     return { topic, replies };
@@ -534,7 +536,8 @@ const meetup = createRoute({
   ).catch(routeResourceError),
   component: function Meetup() {
     const initial = meetup.useLoaderData();
-    return <MeetupDetails key={initial.id} community={meetup.useRouteContext().community} initial={initial} />;
+    const { community: current, email } = meetup.useRouteContext();
+    return <MeetupDetails key={initial.id} community={current} initial={initial} account={email} />;
   },
 });
 
@@ -589,9 +592,13 @@ const communityAppearance = createRoute({
 const privacyAndAccess = createRoute({
   getParentRoute: () => communityAdmin,
   path: "/privacy-and-access",
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/settings/chat-history", chatHistorySettingSchema, { signal: abortController.signal, cache: "no-store" },
+  ).catch(routeResourceError),
   component: function Privacy() {
     const current = privacyAndAccess.useRouteContext().community;
-    return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} /></AdminSection>;
+    const { chatHistory } = privacyAndAccess.useLoaderData();
+    return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} chatHistory={chatHistory} /></AdminSection>;
   },
 });
 

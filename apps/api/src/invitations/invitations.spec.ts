@@ -130,7 +130,7 @@ it("reveals a preview only to the verified recipient and consumes it once with c
   const invitation = await preview(token);
   expect(invitation.status).toBe(200);
   expect(invitationPreviewSchema.parse(await invitation.json())).toEqual({
-    name: created.name, purpose: created.purpose, guidelines: created.guidelines,
+    name: created.name, purpose: created.purpose, guidelines: created.guidelines, chatHistory: "all",
   });
   expect((await accept(token, "No consent", false)).status).toBe(400);
   const results = await Promise.all([accept(token, "Local name"), accept(token, "Other local name")]);
@@ -150,7 +150,8 @@ it("keeps an invitation pending when the owner changes the guidelines before the
   const created = await community("Guidelines Changed");
   expect((await issue(created.id)).status).toBe(201);
   const token = lastToken();
-  const earlier = invitationPreviewSchema.parse(await (await preview(token)).json());
+  const { name, purpose, guidelines } = invitationPreviewSchema.parse(await (await preview(token)).json());
+  const earlier = { name, purpose, guidelines };
   const updated = "Ask before sharing someone’s story.";
   expect((await app.request("/api/communities/" + created.id + "/settings/details", {
     cookie: owner, method: "PATCH", json: { ...earlier, guidelines: updated, expected: earlier },

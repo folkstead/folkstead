@@ -1,7 +1,9 @@
 # Discussions
 
 Status — Product direction agreed. Slice 1 merged in PR #32. Slice 2 merged in PR #50.
-Slices 3–4 are proposed.
+On Dec 11, 2026, the user waived the pilot evidence gate for Slices 3–4 and
+authorized implementing them, each in its own PR. Slice 3 is implemented in PR #77.
+Slice 4 is implemented in PR #72.
 
 [Planning index](../plans.md) · [Community Chat](community-chat.md) ·
 [First community journey](first-community-journey.md) ·
@@ -113,12 +115,14 @@ With each pilot community that has a way to handle inappropriate content, post a
 it once in Community Chat, invite replies over several days, and post the outcome
 as a normal reply. Check whether members find the topic from Chat, return to
 contribute, and can find the outcome later. Ask where they looked first when
-returning.
+returning. Slices 3–4 no longer wait on this evidence. Use the pilot to check
+whether they work in practice.
 
 ### Slice 3 — Find active discussions again
 
-**Prerequisite** — The pilot shows that ongoing topics are hard to find from
-the Discussions list.
+**Prerequisite** — Originally gated on the pilot showing that ongoing topics
+are hard to find from the Discussions list. The user waived this gate and
+authorized the slice on Dec 11, 2026.
 
 Propose showing recent reply activity and sorting by latest activity, so a new
 reply can bring an older topic back into view. Keep the list compact and
@@ -164,9 +168,12 @@ tests, the web journey tests, and the discussion activity browser journey.
 
 ### Slice 4 — Make decisions easy to find in a topic
 
-**Prerequisite** — The pilot shows that members can find a topic but have trouble
-finding the result among its replies. This slice depends on the pilot, independently
-of Slice 3.
+**Status** — Implemented in PR #72.
+
+**Prerequisite** — Originally gated on the pilot showing that members can find
+a topic but have trouble finding the result among its replies. The user waived
+this gate and authorized the slice on Dec 11, 2026. It does not depend on
+Slice 3.
 
 Propose letting the topic author mark one reply as the outcome. Show it in a
 labeled section near the top with the reply author's name and a way to reach the
@@ -175,6 +182,34 @@ replace, and clear the outcome with labeled controls. Check that another member
 cannot set it and that a reply from another topic or community cannot be
 selected. Define behavior for unavailable authors or replies in the
 implementation plan.
+
+**Implementation decisions** — A topic has at most one outcome, stored as a
+community-scoped reference from the topic to one of its own replies. The
+database rejects a reference to a reply from another topic or community. Only
+the topic author, while an active member, can set, replace, or clear it. The
+server answers anyone else exactly as it answers a missing topic, and answers a
+reply from another topic or community exactly as it answers a missing reply.
+Each change states the whole new outcome, so a retry after a lost response is
+safe, and the latest change wins.
+
+The topic shows an **Outcome** section between the opening post and
+**Replies** only when an outcome is set. It shows the reply's author, time, and
+text, and **View in replies** loads older replies as needed, then moves focus
+to the original reply and briefly highlights it. The outcome reply carries an
+**Outcome** chip. The author sees **Mark as outcome** under each reply, or
+**Make this the outcome** once one is set, and **Clear outcome** in the
+section. Saves confirm with the shared toast and keep loaded replies; errors
+stay inline beside the control.
+
+Unavailable people and replies:
+
+- If the topic author is no longer an active member, the outcome stays visible
+  and nobody can change it.
+- If the reply author is no longer an active member, the outcome shows their
+  community name, as their replies already do.
+- Replies cannot be removed yet, and the database blocks removing a reply that
+  is the outcome. Adding reply removal must clear the outcome in the same
+  transaction; the topic then shows no Outcome section.
 
 Consider subscriptions, unread badges, search, and categories only when use
 shows a need. Confirm discussion moderation, retention, and account lifecycle
@@ -233,6 +268,17 @@ tests and the discussion share browser journey.
 [Composer focus on arrival](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L1152-L1175) ·
 [Server attachment validation and replay](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L760-L816) ·
 [Activity Ideas list, detail, and form](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/activity-ideas.tsx#L49-L117)
+
+Slice 4 checked Virtue Crew at the same commit for an accepted answer, outcome, or
+chosen idea; none exists, and Activity Ideas has no way to mark a result. The closest
+behavior is Chat's linked-message jump. Carried forward: load older pages until the
+target is present, scroll to it, highlight it for about two seconds, and offer a
+retry when loading fails. Intentional differences: the jump starts from a button on
+the same page rather than a URL, focus moves to the reply for keyboard and screen
+reader users, and there is no unavailable state because an outcome reply cannot be
+removed. Verified by the conversations API tests and the discussion outcome browser
+journey.
+[Linked-message jump](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L1538-L1580)
 
 Implement one approved slice per thread. Use the existing web journey,
 conversations API, Chat, and browser isolation suites where affected. For

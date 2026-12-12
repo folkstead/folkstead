@@ -25,6 +25,7 @@
     "@dnd-kit/collision": "0.5.3",
     "@dnd-kit/dom": "0.5.3",
     "@dnd-kit/react": "0.5.3",
+    "@ebarooni/capacitor-calendar": "9.0.0",
     "@hookstate/core": "4.3.2",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
