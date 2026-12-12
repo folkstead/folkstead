@@ -376,14 +376,20 @@ export class MeetupsService {
       const now = new Date();
       const allowed = permissions(row, actor, now);
       let notice = { changed: false, pending: false };
+      // A reschedule or cancellation ends every earlier Yes, so its attendance notices go with it.
+      let withdrawn = false;
       if (change.action === "rsvp") {
         if (row.proposalRevision !== change.input.proposalRevision) throw stale();
         if (!allowed.canRsvp) throw unavailable();
+        const previous = tx.select({ answer: meetupRsvp.answer }).from(meetupRsvp).where(and(
+          eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, id),
+          eq(meetupRsvp.proposalRevision, change.input.proposalRevision), eq(meetupRsvp.memberId, actor.id),
+        )).get();
         this.recordRsvp(tx, row, actor.id, change.input);
         // A Yes becomes a Community Chat notice after a short delay; leaving Yes withdraws it. Same transaction as the RSVP.
         notice = this.attendance.settle(tx, {
           communityId, meetupId: id, memberId: actor.id, proposalRevision: change.input.proposalRevision,
-          answer: change.input.answer, shareAttendance: change.input.shareAttendance,
+          previousAnswer: previous?.answer ?? null, answer: change.input.answer, shareAttendance: change.input.shareAttendance,
         }, now);
       } else {
         if (row.version !== change.input.expectedVersion) throw stale();
@@ -397,6 +403,7 @@ export class MeetupsService {
             if (!allowed.canReschedule) throw unavailable();
             if (details.startAt <= now) throw inputError("localStart", "Choose a future start time.");
             this.recordNotices(tx, row, changedSchedule, version);
+            withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
             tx.update(meetup).set({ ...details, ...version, proposalRevision: row.proposalRevision + 1, status: "proposed" }).where(rowScope).run();
           } else {
             tx.update(meetup).set({ title: details.title, description: details.description, ...version }).where(rowScope).run();
@@ -404,12 +411,15 @@ export class MeetupsService {
         } else {
           const canAct = change.action === "confirm" ? allowed.canConfirm : allowed.canCancel;
           if (!canAct) throw unavailable();
-          if (change.action === "cancel") this.recordNotices(tx, row, { kind: "cancelled" }, version);
+          if (change.action === "cancel") {
+            this.recordNotices(tx, row, { kind: "cancelled" }, version);
+            withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
+          }
           tx.update(meetup).set({ ...version, status: change.action === "confirm" ? "confirmed" : "cancelled" }).where(rowScope).run();
         }
       }
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
-      return change.action === "rsvp" ? notice : { changed: this.recordShareChanges(tx, communityId, id), pending: false };
+      return change.action === "rsvp" ? notice : { changed: this.recordShareChanges(tx, communityId, id) || withdrawn, pending: false };
     }, { behavior: "immediate" });
     if (result.changed) this.chatWakeups.notify(communityId, "community");
     if (result.pending) this.attendance.arm();
@@ -424,7 +434,8 @@ export class MeetupsService {
       .where(and(eq(chatMessageMeetup.communityId, communityId), eq(chatMessageMeetup.meetupId, meetupId), isNull(chatMessage.removedAt))).all();
     // Attendance notices show the Meetup's title, so they follow its edits like a shared card does.
     const notices = tx.select({ messageId: chatMessage.id, messageVersion: chatMessage.version }).from(chatMessage).where(and(
-      eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"), eq(chatMessage.noticeMeetupId, meetupId), isNull(chatMessage.removedAt),
+      eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"), eq(chatMessage.noticeKind, "meetup-attendance"),
+      eq(chatMessage.noticeMeetupId, meetupId), isNull(chatMessage.removedAt),
     )).all();
     for (const message of [...messages, ...notices]) {
       recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...message });

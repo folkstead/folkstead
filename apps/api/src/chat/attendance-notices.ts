@@ -1,10 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
-import { and, asc, eq, isNotNull, lte } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lte } from "drizzle-orm";
 import { activeCommunityMember } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { meetup, meetupRsvp, membership, user } from "../db/schema.js";
+import { chatMessage, meetup, meetupRsvp, membership, user } from "../db/schema.js";
 import { liveAttendanceNotice, recordAttendance, removeAttendance, updateAttendanceSharing } from "./chat-notices.js";
 import { ChatFeedWakeups } from "./feed-changes.js";
 
@@ -21,6 +21,8 @@ export interface RsvpNotice {
   meetupId: string;
   memberId: string;
   proposalRevision: number;
+  /** The answer this member had saved for this proposal before the save being settled, or null for none. */
+  previousAnswer: "yes" | "maybe" | "no" | null;
   answer: "yes" | "maybe" | "no" | null;
   shareAttendance: boolean;
 }
@@ -54,11 +56,12 @@ export class AttendanceNotices implements OnApplicationBootstrap, OnModuleDestro
 
   /**
    * Called in the RSVP's own transaction. Leaving Yes cancels a pending notice and withdraws a published one;
-   * a Yes with no notice yet records when it is due; a Yes with a notice only refreshes whether attendance is shared.
+   * a move into Yes records when it is due; a Yes that was already saved (a sharing or mode change, or a Yes from before
+   * notices existed) never posts one, and only refreshes whether attendance is shared on a published notice.
    * `changed` means a published notice changed (wake live clients); `pending` means a due time is waiting (arm the timer).
    */
   settle(tx: Transaction, rsvp: RsvpNotice, now = new Date()) {
-    const { communityId, meetupId, memberId, proposalRevision, answer, shareAttendance } = rsvp;
+    const { communityId, meetupId, memberId, proposalRevision, previousAnswer, answer, shareAttendance } = rsvp;
     const row = and(
       eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, meetupId),
       eq(meetupRsvp.proposalRevision, proposalRevision), eq(meetupRsvp.memberId, memberId),
@@ -75,10 +78,27 @@ export class AttendanceNotices implements OnApplicationBootstrap, OnModuleDestro
       updateAttendanceSharing(tx, live, shareAttendance, now);
       return { changed: true, pending: false };
     }
+    if (previousAnswer === "yes") return { changed: false, pending: false };
     // Repeated Yes answers inside the window keep the first due time rather than postponing it.
     const current = tx.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp).where(row).get();
     if (!current?.due) tx.update(meetupRsvp).set({ chatNoticeDueAt: new Date(now.getTime() + this.delayMs) }).where(row).run();
     return { changed: false, pending: true };
+  }
+
+  /**
+   * The Meetup was rescheduled or cancelled, so nobody's earlier Yes still stands: removes every published attendance
+   * notice and cancels every pending one. Runs in the caller's transaction; true when a published notice was removed.
+   */
+  withdrawAll(tx: Transaction, communityId: string, meetupId: string, now = new Date()) {
+    const live = tx.select().from(chatMessage).where(and(
+      eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"),
+      eq(chatMessage.noticeKind, "meetup-attendance"), eq(chatMessage.noticeMeetupId, meetupId), isNull(chatMessage.removedAt),
+    )).all();
+    for (const notice of live) removeAttendance(tx, notice, now);
+    tx.update(meetupRsvp).set({ chatNoticeDueAt: null }).where(and(
+      eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, meetupId), isNotNull(meetupRsvp.chatNoticeDueAt),
+    )).run();
+    return live.length > 0;
   }
 
   /** Publishes every notice due at `now`, then re-arms the timer. Returns how many it posted. */
@@ -107,14 +127,22 @@ export class AttendanceNotices implements OnApplicationBootstrap, OnModuleDestro
     return posted.size;
   }
 
-  /** Waits for the earliest due time. One unref'd timer at most, so it never keeps the process alive. */
+  /**
+   * Waits for the earliest due time. One unref'd timer at most, so it never keeps the process alive. It never throws:
+   * callers run it after a commit, and a scheduling failure must not turn a saved answer into an error. It logs and retries.
+   */
   arm() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
     if (this.closed) return;
-    const next = this.db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp)
-      .where(isNotNull(meetupRsvp.chatNoticeDueAt)).orderBy(asc(meetupRsvp.chatNoticeDueAt)).limit(1).get();
-    if (next?.due) this.schedule(next.due.getTime() - Date.now());
+    try {
+      const next = this.db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp)
+        .where(isNotNull(meetupRsvp.chatNoticeDueAt)).orderBy(asc(meetupRsvp.chatNoticeDueAt)).limit(1).get();
+      if (next?.due) this.schedule(next.due.getTime() - Date.now());
+    } catch {
+      console.error("A Folkstead chat attendance notice could not be scheduled.");
+      this.schedule(retryDelayMs);
+    }
   }
 
   private schedule(delay: number) {

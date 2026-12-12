@@ -11,4 +11,5 @@ ALTER TABLE `chat_message` ADD `notice_shared` integer CONSTRAINT "chat_message_
 ALTER TABLE `meetup_rsvp` ADD `chat_notice_due_at` integer;--> statement-breakpoint
 CREATE UNIQUE INDEX `chat_message_join_notice` ON `chat_message` (`community_id`,`author_id`) WHERE `notice_kind` = 'member-joined';--> statement-breakpoint
 CREATE UNIQUE INDEX `chat_message_attendance_notice` ON `chat_message` (`community_id`,`author_id`,`notice_meetup_id`) WHERE `notice_kind` = 'meetup-attendance' and `removed_at` is null;--> statement-breakpoint
-CREATE INDEX `meetup_rsvp_notice_due` ON `meetup_rsvp` (`chat_notice_due_at`) WHERE `chat_notice_due_at` is not null;
+CREATE INDEX `meetup_rsvp_notice_due` ON `meetup_rsvp` (`chat_notice_due_at`) WHERE `chat_notice_due_at` is not null;--> statement-breakpoint
+CREATE INDEX `chat_message_notice_meetup` ON `chat_message` (`community_id`,`notice_meetup_id`) WHERE `notice_kind` = 'meetup-attendance';

@@ -77,6 +77,7 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; na
     inbox,
     directory,
     // Publishes the attendance notices due at `now` without waiting for the timer.
+    attendanceNotices() { return runtime.app.get(AttendanceNotices, { strict: false }); },
     publishDueAttendance(now?: Date) { return runtime.app.get(AttendanceNotices, { strict: false }).publishDue(now); },
     setMailUnavailable(value: boolean) { mailUnavailable = value; },
     // Stops the API and starts it again on the same database, as a restart or restore would.

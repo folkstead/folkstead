@@ -421,3 +421,94 @@ it("wakes a live Community Chat stream when a join notice and a published attend
     await app.close();
   }
 });
+
+async function changeMeetup(
+  scenario: Awaited<ReturnType<typeof openScenario>>, communityId: string, meetupId: string, action: "reschedule" | "cancel",
+) {
+  const { app, cookie } = scenario;
+  const url = `/api/communities/${communityId}/meetups/${meetupId}`;
+  const current = meetupDetailSchema.parse(await (await app.request(url, { cookie: cookie("owner") })).json());
+  const response = action === "cancel"
+    ? await app.request(url + "/cancel", { cookie: cookie("owner"), headers: { "idempotency-key": randomUUID() }, json: { expectedVersion: current.version } })
+    : await app.request(url, {
+      method: "PATCH", cookie: cookie("owner"), headers: { "idempotency-key": randomUUID() },
+      json: { ...schedule, localStart: "2040-01-16T15:00", expectedVersion: current.version },
+    });
+  expect(response.status).toBe(200);
+}
+
+it.each(["reschedule", "cancel"] as const)("removes published and pending attendance notices when the Meetup is %sd", async (action) => {
+  const scenario = await openScenario();
+  const { app, createCommunity, addMember, createMeetup, rsvp, changes, notices } = scenario;
+  try {
+    const communityId = await createCommunity("Ended plans");
+    addMember(communityId, "alice", "Alice");
+    addMember(communityId, "bob", "Bob");
+    const meetupId = await createMeetup(communityId);
+    const otherMeetupId = await createMeetup(communityId, "owner", "Other walk");
+    await rsvp(communityId, meetupId, "alice", "yes");
+    await rsvp(communityId, otherMeetupId, "alice", "yes");
+    app.publishDueAttendance(later());
+    // Bob's Yes is still inside its delay when the plan changes.
+    await rsvp(communityId, meetupId, "bob", "yes");
+    expect(await notices(communityId)).toHaveLength(2);
+    const cursor = (await changes(communityId, "owner", 0)).capturedCursor;
+
+    await changeMeetup(scenario, communityId, meetupId, action);
+    const caught = (await changes(communityId, "owner", cursor)).changes;
+    expect(caught.filter(({ kind }) => kind === "removed").map(({ message }) => message.notice?.kind)).toEqual(["meetup-attendance"]);
+    // The other Meetup's notice stays, and only that one is listed.
+    expect((await notices(communityId)).map(({ notice }) => notice?.kind === "meetup-attendance" ? notice.meetup.title : null)).toEqual(["Other walk"]);
+    // Bob's pending notice never posts.
+    expect(app.db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp).all().every(({ due }) => due === null)).toBe(true);
+    expect(app.publishDueAttendance(later())).toBe(0);
+    expect(await notices(communityId)).toHaveLength(1);
+
+    if (action === "reschedule") {
+      // Members answer again for the new time and get notices through the normal path.
+      await rsvp(communityId, meetupId, "alice", "yes");
+      expect(app.publishDueAttendance(later())).toBe(1);
+      expect(await notices(communityId)).toHaveLength(2);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+it("posts a notice only when the answer moves into Yes, not when a saved Yes is saved again", async () => {
+  const { app, createCommunity, addMember, createMeetup, rsvp, notices } = await openScenario();
+  try {
+    const communityId = await createCommunity("Resaves");
+    const aliceId = addMember(communityId, "alice", "Alice");
+    const meetupId = await createMeetup(communityId);
+    // A Yes saved before notices existed has no due time and no notice.
+    app.db.insert(meetupRsvp).values({
+      communityId, meetupId, memberId: aliceId, proposalRevision: 1, answer: "yes", participationMode: "in-person", shareAttendance: false, version: 1,
+    }).run();
+    await rsvp(communityId, meetupId, "alice", "yes", true);
+    expect(app.db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp).all()).toEqual([{ due: null }]);
+    expect(app.publishDueAttendance(later())).toBe(0);
+    expect(await notices(communityId)).toEqual([]);
+    // Moving out of Yes and back in is a new Yes.
+    await rsvp(communityId, meetupId, "alice", "maybe");
+    await rsvp(communityId, meetupId, "alice", "yes");
+    expect(app.publishDueAttendance(later())).toBe(1);
+    expect(await notices(communityId)).toHaveLength(1);
+  } finally {
+    await app.close();
+  }
+});
+
+it("never lets a scheduling failure escape, and retries", async () => {
+  const { app } = await openScenario();
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  try {
+    const select = vi.spyOn(app.db, "select").mockImplementationOnce(() => { throw new Error("database unavailable"); });
+    expect(() => app.attendanceNotices().arm()).not.toThrow();
+    expect(log).toHaveBeenCalledWith("A Folkstead chat attendance notice could not be scheduled.");
+    select.mockRestore();
+  } finally {
+    log.mockRestore();
+    await app.close();
+  }
+});

@@ -333,6 +333,8 @@ export const chatMessage = sqliteTable("chat_message", {
     or (${table.noticeKind} = 'meetup-attendance' and ${table.feed} = 'community' and ${table.body} is null and ${table.noticeMeetupId} is not null and ${table.noticeShared} is not null)`),
   // A membership has one join notice ever, and a member one live attendance notice per Meetup.
   uniqueIndex("chat_message_join_notice").on(table.communityId, table.authorId).where(sql`${table.noticeKind} = 'member-joined'`),
+  // Finds a Meetup's notices when its title changes, or when it is rescheduled or cancelled.
+  index("chat_message_notice_meetup").on(table.communityId, table.noticeMeetupId).where(sql`${table.noticeKind} = 'meetup-attendance'`),
   uniqueIndex("chat_message_attendance_notice").on(table.communityId, table.authorId, table.noticeMeetupId)
     .where(sql`${table.noticeKind} = 'meetup-attendance' and ${table.removedAt} is null`),
 ]);
