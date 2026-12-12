@@ -534,7 +534,9 @@ Status: authorized and in progress. This supersedes the Slice 1 inline
 **Actions** disclosure and the flat, divided message rows.
 
 Virtue Crew was re-inspected at `129cfe19776d396367aba4bea42b42416d7152ee`:
-[scroll following](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L845-L1011)
+[timeline dividers and notices](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L1720-L1760)
+· [attendance notices](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L326-L350)
+· [scroll following](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L845-L1011)
 · [message row, hold gesture, and action sheet](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L2115-L2420)
 · [bubble and sheet styles](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L457-L800)
 · [press-and-hold hint](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L765-L771).
@@ -584,6 +586,21 @@ Carry forward:
   then goes to the bottom and resumes following. In the focused timeline,
   End jumps to the bottom and Home goes to the top. Jumping to a quoted or
   linked message centers it instantly and focuses it.
+- **Dividers.** A centered date divider (a label between two hairlines)
+  precedes the first message of each local day: "Today", "Yesterday", or the
+  full date such as "December 9, 2026". A primary-colored "New messages"
+  divider in the same style precedes the first unread message. Dividers are
+  separators for assistive technology and break message grouping.
+- **Notices.** Community Chat shows small centered pill notices, not bubbles,
+  for activity: "Name joined the community." when a membership becomes active,
+  and "Name is attending Meetup title!" (the title links to the Meetup) when a
+  member first answers Yes to a Meetup. A Yes that does not share attendance
+  reads "A member is attending …". Changing the answer away from Yes removes
+  the notice entirely (no tombstone); answering Yes again restores one. Each
+  member has at most one attendance notice per Meetup. Notices take a place in
+  the feed's order and arrive live like messages, but they have no actions or
+  reactions, never count as unread, and are excluded from search, pins,
+  reports, quotes, and dashboard previews. Announcements has no notices.
 - **Hint.** On touch devices, a one-time "Press and hold a message for
   actions." line with **Got it** sits above the composer until dismissed.
 
@@ -591,7 +608,11 @@ Intentional differences: Folkstead keeps "Remove" wording and requires an
 owner's reason when removing another member's message, keeps versioned edits
 and conflict review, keeps grouped consecutive messages (author line hidden),
 adds owner Pin or Unpin to the sheet, and keeps its three reactions. Virtue
-Crew's photo double-tap and poll cards have no Folkstead equivalent.
+Crew's photo double-tap, poll cards, daily tips, and roundups have no Folkstead
+equivalent. Virtue Crew delays attendance notices by 10 seconds through a
+background publisher; Folkstead posts them in the RSVP transaction and removes
+them on withdrawal, because it has no scheduler. Folkstead keeps an
+anonymized notice for unshared attendance, like Virtue Crew's "Crew member".
 
 Verify with `apps/web/src/features/chat/chat.spec.tsx` (alignment classes,
 hold timing and cancellation, following and smooth scroll, jump to bottom, sheet contents and focus return, keyboard
