@@ -32,7 +32,13 @@ Centralize repeated business rules, including permissions, RSVP eligibility, and
 message editing. The frontend may anticipate a rule for usability; the backend
 remains authoritative. Similar markup alone is not proof that two business
 concepts need the same abstraction. Extract shared code when it simplifies its
-callers and has a clear responsibility.
+callers and has a clear responsibility: as a rule of thumb, when it makes at
+least three callers shorter. Leave a site bespoke when it would need options the
+shared piece does not otherwise have.
+
+The web app imports shared code through `@folkstead/ui/*` and
+`@folkstead/contracts/*`; lint rejects relative paths into `libs`. The API keeps
+relative imports, because its `tsc` build does not rewrite path aliases.
 
 Keep shared UI in `libs/ui` and Zod API input/output schemas in `libs/contracts`.
 Infer TypeScript types from schemas; validate untrusted inputs at boundaries.
@@ -48,8 +54,11 @@ Give each kind of state a clear owner:
 - Local component state owns temporary UI details.
 - Hookstate coordinates client state that needs to be shared.
 
-Avoid competing copies of server data. When caching or real-time updates are
-introduced, specify invalidation and reconciliation behavior in the feature plan.
+Avoid competing copies of server data. Routes load their data in route loaders;
+menus and page sections that are not routes load with `useLoad` in
+`apps/web/src/state.ts`. Do not add a query cache or a generic data layer beside
+them. When caching or real-time updates are introduced, specify invalidation and
+reconciliation behavior in the feature plan.
 
 Every community-owned Meetup, Chat message, upload, cache entry, and background
 job has explicit community scope. Enforce active membership and permissions on
@@ -67,6 +76,9 @@ must distinguish sending, sent, and failed messages when that behavior is built.
 Meetup operations such as capacity-limited RSVPs need transactions and constraints
 that remain correct under concurrent requests. Define retry safety for mutations
 where retrying could create duplicate data.
+
+Treat a 401, 403, or 404 from a community resource as lost access with the one
+`accessDenied` check. Check for 401 alone only where it means the session expired.
 
 Shared controls must support keyboard navigation, focus management, meaningful
 labels, accessible validation, mobile layouts, and consistent themes. Use shared
