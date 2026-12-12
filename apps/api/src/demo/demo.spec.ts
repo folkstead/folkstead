@@ -73,7 +73,7 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   if (!firstHike || !trailAnniversary) throw new Error("Expected both trail dates");
   expect(trailDates.layout.fieldIds).toEqual([firstHike.id]);
   expect(trailDates.layout.sections).toMatchObject([{
-    name: "Trail milestones", fieldIds: [], subsections: [{ name: "Traditions", fieldIds: [trailAnniversary.id] }],
+    name: "Trail milestones", icon: "flag", fieldIds: [], subsections: [{ name: "Traditions", fieldIds: [trailAnniversary.id] }],
   }]);
   expect(app.db.select().from(schema.profileDateEntry).all()).toEqual([]);
   const blairRows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: blair })).json());

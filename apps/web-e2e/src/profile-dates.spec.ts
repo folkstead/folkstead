@@ -107,6 +107,9 @@ test("owners arrange profile dates and members share them independently within e
     const sectionName = page.getByLabel("Section name", { exact: true });
     await expect(sectionName).toBeFocused();
     await sectionName.fill("Milestones");
+    const trophy = page.getByRole("group", { name: "Icon", exact: true }).getByRole("button", { name: "Trophy", exact: true });
+    await trophy.click();
+    await expect(trophy).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Add subsection", exact: true }).click();
     const subsectionName = page.getByLabel("Subsection name", { exact: true });
     await expect(subsectionName).toBeFocused();
@@ -155,6 +158,8 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
     await member.getByRole("link", { name: "Profile", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Milestones", level: 2 })).toBeVisible();
+    await expect(member.locator(".panel-heading", { has: member.getByRole("heading", { name: "Milestones", level: 2 }) }).locator(".icon-tile"))
+      .toHaveAttribute("data-icon", "trophy");
     await expect(member.getByRole("heading", { name: "Recovery", level: 3 })).toBeVisible();
     const northProfile = new URL(member.url()).pathname;
     const birthdayMonth = member.getByLabel("Birthday month", { exact: true });

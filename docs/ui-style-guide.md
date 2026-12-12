@@ -210,6 +210,11 @@ need the same thing.
   place; the current choice is marked with `aria-pressed`. When each view has
   its own URL, use links inside `nav.segmented` and mark the current one with
   `aria-current="page"`.
+- **Icon tiles.** Use `IconTile` for a decorative icon in a tinted square
+  beside a settings row (large) or, through `PanelHeading`, a panel heading
+  (small). Icons are `aria-hidden` and never replace the text. Do not add them
+  to buttons, the desktop community tabs, member lists, or community cards. See
+  [Card icons](plans/visual-foundation.md#card-icons).
 - **Avatars and marks.** People are circles. Communities are rounded squares.
   Fall back to the first letter of the name. Use the large avatar beside a
   profile title.

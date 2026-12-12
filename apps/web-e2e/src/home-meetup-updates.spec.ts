@@ -196,7 +196,7 @@ test("a cancellation stays discoverable on Home after the meetup leaves Next Mee
 
     const home = `/c/${meadow.slug}/home`;
     await member.goto(home);
-    const next = member.locator("#community-home-next").locator("..");
+    const next = member.getByRole("region", { name: "Next Meetup", exact: true });
     await expect(next.getByText("Meadow picnic", { exact: true })).toBeVisible();
     await expect(updatesRegion(member)).toHaveCount(0);
 

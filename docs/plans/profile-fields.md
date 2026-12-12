@@ -95,6 +95,14 @@ anniversary posts, and celebration consent for a separate design.
   the alternative movement controls use the same layout rules and preserve saved
   values and sharing choices. Keep placement motion brief and respect reduced-motion
   preferences. **Save changes** persists the draft.
+- Each section has an optional icon from a fixed set of sixteen (calendar, cake,
+  heart, star, gift, home, people, graduation cap, briefcase, plane, sparkles, leaf,
+  flag, paw print, trophy, information). The owner picks it in the section's
+  Property Inspector. It shows in a tinted tile beside the section name on member
+  profiles and Edit Profile. A section with none chosen (the default) shows the
+  calendar. Subsections stay plain text. The icon is saved with the layout and
+  scoped to the community; unknown values are rejected, and payloads that omit it
+  leave it unset. See [Card icons](visual-foundation.md#card-icons).
 - Removing a subsection moves its fields to its parent section. Removing a
   section moves all its fields, including subsection fields, to the end of the
   main list in their displayed order. Layout changes preserve field IDs, values,

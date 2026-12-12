@@ -4,6 +4,7 @@ import type { z } from "zod";
 import type { Community } from "../../../../libs/contracts/src/community";
 import { meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup";
 import { Button, PageHeader } from "../../../../libs/ui/src/controls";
+import { PanelHeading } from "../../../../libs/ui/src/icons";
 import { api } from "../api";
 import { UnreadFeeds } from "../features/chat/unread-feeds";
 import { MeetupUpdates } from "../features/meetups/meetup-updates";
@@ -133,7 +134,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
             }}>Try again</Button>
           </div>}
           <section className="panel community-home-next" aria-labelledby="community-home-next">
-            <h2 id="community-home-next" tabIndex={-1} ref={nextHeading}>Next Meetup</h2>
+            <PanelHeading icon="calendar"><h2 id="community-home-next" tabIndex={-1} ref={nextHeading}>Next Meetup</h2></PanelHeading>
             {load.status === "loading" && <p className="hint" role="status">Loading meetups…</p>}
             {(load.status === "error" || load.status === "retrying") && <div className="row">
               <p className="error" role="alert">We couldn’t load meetup priorities.</p>
@@ -158,7 +159,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
             onChanged={() => setRetry({ recheckAccess: false })} onDenied={() => setRetry({ recheckAccess: true })} />}
           <div className="panel stack panel-groups">
             <section aria-labelledby="community-home-replies">
-              <h2 id="community-home-replies">Needs Your Reply</h2>
+              <PanelHeading icon="reply"><h2 id="community-home-replies">Needs Your Reply</h2></PanelHeading>
               {load.status === "loading" && <p className="hint">Checking…</p>}
               {(load.status === "error" || load.status === "retrying") && <p className="hint">Unavailable.</p>}
               {load.status === "ready" && (load.data.needsReply.length ? <ul className="item-rows">
@@ -177,11 +178,11 @@ export function CommunityHomePage({ community, email }: { community: Community; 
         </div>
         <aside className="panel stack panel-groups">
           <section>
-            <h2>Our Purpose</h2>
+            <PanelHeading icon="compass"><h2>Our Purpose</h2></PanelHeading>
             <p className="reading-text">{community.purpose}</p>
           </section>
           <section>
-            <h2>Our Guidelines</h2>
+            <PanelHeading icon="scroll"><h2>Our Guidelines</h2></PanelHeading>
             <p className="reading-text">{community.guidelines}</p>
           </section>
           <div className="row">

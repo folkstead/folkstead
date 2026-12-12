@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button, Field } from "../../../../../libs/ui/src/controls";
-import type { ProfileDateFormat } from "../../../../../libs/contracts/src/profile-dates";
+import { Icon } from "../../../../../libs/ui/src/icons";
+import { profileSectionIcons } from "../../../../../libs/contracts/src/profile-dates";
+import type { ProfileDateFormat, ProfileSectionIcon } from "../../../../../libs/contracts/src/profile-dates";
 import type { DateField, DateLayout } from "./profile-date-layout";
 
 function GlyphIcon({ path }: { path: string }) {
@@ -22,6 +24,29 @@ export const dateSharingLabels: Record<DateField["sharing"], string> = {
   "member-chooses": "Only Me or Community Members",
   "selected-or-community": "Only Me, Selected Members, or Community Members",
 };
+
+const sectionIconLabels: Record<ProfileSectionIcon, string> = {
+  calendar: "Calendar", cake: "Cake", heart: "Heart", star: "Star", gift: "Gift", home: "Home", users: "People",
+  "graduation-cap": "Graduation cap", briefcase: "Briefcase", plane: "Plane", sparkles: "Sparkles", leaf: "Leaf",
+  flag: "Flag", "paw-print": "Paw print", trophy: "Trophy", info: "Information",
+};
+
+/** The icon shown beside a section name on member profiles. A section with none chosen shows the calendar. */
+export function SectionIconPicker({ value, onChange }: { value: ProfileSectionIcon | null; onChange: (icon: ProfileSectionIcon) => void }) {
+  const labelId = useId();
+  const hintId = useId();
+  const current = value ?? "calendar";
+  return <div className="field">
+    <span className="field-label" id={labelId}>Icon</span>
+    <div className="icon-picker" role="group" aria-labelledby={labelId} aria-describedby={hintId}>
+      {profileSectionIcons.map((icon) => <button type="button" key={icon} aria-label={sectionIconLabels[icon]} title={sectionIconLabels[icon]}
+        aria-pressed={icon === current} onClick={() => {
+          if (icon !== current) onChange(icon);
+        }}><Icon name={icon} /></button>)}
+    </div>
+    <span className="hint" id={hintId}>Shown beside the section name on member profiles.</span>
+  </div>;
+}
 
 export function MoveControls({ name, index, count, disabled, onMove }: {
   name: string; index: number; count: number; disabled: boolean; onMove: (offset: -1 | 1) => void;

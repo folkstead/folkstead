@@ -1,0 +1,1 @@
+ALTER TABLE `profile_date_section` ADD `icon` text;

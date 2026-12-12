@@ -12,7 +12,7 @@ import { mainList, moveBy, removeSection, removeSubsection, updateFieldOrder, up
 import type { DateField, DateLayout, DateSection, DateSubsection } from "./profile-date-layout";
 import { DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, dateTemplate, useDateCanvasMotion } from "./profile-date-drag";
 import type { DatePlacement } from "./profile-date-drag";
-import { dateFormatLabels, dateSharingLabels, MoveControls, MoveFieldTo, SettingsPreview } from "./profile-date-settings-controls";
+import { dateFormatLabels, dateSharingLabels, MoveControls, MoveFieldTo, SectionIconPicker, SettingsPreview } from "./profile-date-settings-controls";
 
 const emptyField: Omit<DateField, "id" | "archived"> = { name: "", helpText: "", format: "month-day", sharing: "member-chooses" };
 type Selection = { kind: "field" | "group"; id: string };
@@ -171,7 +171,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     const group = { id: crypto.randomUUID(), name: parent ? "New subsection" : "New section", fieldIds: [] };
     changeLayout((current) => parent
       ? updateSection(current, parent.id, (section) => ({ ...section, subsections: [...section.subsections, group] }))
-      : { ...current, sections: [...current.sections, { ...group, subsections: [] }] });
+      : { ...current, sections: [...current.sections, { ...group, icon: null, subsections: [] }] });
     inspect("group", group.id);
   }
 
@@ -401,6 +401,8 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
             ? updateSubsection(item, group.id, (subsection) => ({ ...subsection, name }))
             : { ...item, name }));
         } }} />
+      {!parent && <SectionIconPicker value={section.icon}
+        onChange={(icon) => changeLayout((current) => updateSection(current, section.id, (item) => ({ ...item, icon })))} />}
       {!parent && <div><Button type="button" variant="secondary" className="date-compact-button" onClick={() => addGroup(section)}>Add subsection</Button></div>}
       <div className="row spread">
         <button type="button" className="date-text-button date-remove" aria-label={`Remove ${kind} ${name}`} onClick={() => {
