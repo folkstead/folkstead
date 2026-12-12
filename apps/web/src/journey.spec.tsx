@@ -30,6 +30,7 @@ vi.mock("./auth-client", () => ({
 }));
 
 const container = document.createElement("div");
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
 let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
@@ -40,6 +41,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  if (originalScrollIntoView) Object.defineProperty(Element.prototype, "scrollIntoView", originalScrollIntoView);
+  else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   act(() => root.unmount());
   container.remove();
   vi.resetAllMocks();
@@ -1778,6 +1781,54 @@ it("loads older replies to reach the outcome reply and focuses it", async () => 
   expect(element("#reply-" + four.id, HTMLElement).hasAttribute("data-highlighted")).toBe(true);
   expect(scroll).toHaveBeenCalledWith({ block: "center" });
   expect(button("Load more replies")).toBeUndefined();
+});
+
+it("jumps to an outcome reply that is already loaded without fetching", async () => {
+  const target = outcomeReplies[1];
+  if (!target) throw new Error("Missing fixture");
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  const fetcher = mockOutcomeThread({
+    canSetOutcome: false, outcome: target,
+    replies: () => { throw new Error("Unexpected page fetch"); },
+  }).fetcher;
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  const calls = fetcher.mock.calls.length;
+  await interact(() => button("View in replies")?.click());
+  expect(fetcher.mock.calls).toHaveLength(calls);
+  expect(document.activeElement).toBe(element("#reply-" + target.id, HTMLElement));
+  expect(element("#reply-" + target.id, HTMLElement).hasAttribute("data-highlighted")).toBe(true);
+  expect(scroll).toHaveBeenCalledWith({ block: "center" });
+});
+
+it("blocks loading more replies while jumping and jumping while loading more", async () => {
+  const [, two, , four] = outcomeReplies;
+  if (!two || !four) throw new Error("Missing fixture");
+  Element.prototype.scrollIntoView = vi.fn();
+  const pending = Promise.withResolvers<Response>();
+  mockOutcomeThread({ canSetOutcome: false, outcome: four, replies: () => pending.promise });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  await interact(() => button("View in replies")?.click());
+  expect(button("Load more replies")?.disabled).toBe(true);
+  expect(button("View in replies")?.disabled).toBe(true);
+  expect(element("section.form-stack", HTMLElement).getAttribute("aria-busy")).toBe("true");
+  await interact(() => pending.resolve(Response.json({ items: [four], nextCursor: null })));
+  expect(button("View in replies")?.disabled).toBe(false);
+});
+
+it("clears a stale jump error after the outcome changes", async () => {
+  const [one, , , four] = outcomeReplies;
+  if (!one || !four) throw new Error("Missing fixture");
+  mockOutcomeThread({
+    canSetOutcome: true, outcome: four,
+    replies: () => new Response(null, { status: 500 }),
+    put: () => Response.json({ ...sharedTopic, canSetOutcome: true, outcome: one }),
+  });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  await interact(() => button("View in replies")?.click());
+  expect(container.textContent).toContain("We couldn’t load that reply. Try again.");
+  await interact(() => button("Make this the outcome")?.click());
+  expect(container.textContent).not.toContain("We couldn’t load that reply. Try again.");
 });
 
 it("reports a failed jump inline and lets the member retry", async () => {

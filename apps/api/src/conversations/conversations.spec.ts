@@ -261,3 +261,20 @@ it("keeps the reply author's name on the outcome after suspension", async () => 
     app.db.update(membership).set({ status: "active" }).where(eq(membership.id, memberId)).run();
   }
 });
+
+it("does not let an author set outcomes across their own communities", async () => {
+  const topicA = await createThread(first, "Topic in A");
+  const replyA = await postReply(first, topicA.id, "Answer in A");
+  const topicB = await createThread(second, "Topic in B");
+  const replyB = await postReply(second, topicB.id, "Answer in B");
+  expect((await setOutcome(first, topicA.id, { replyId: replyA.id })).status).toBe(200);
+  const wrongPath = await setOutcome(second, topicA.id, { replyId: null });
+  expect(wrongPath.status).toBe(404);
+  expect(await wrongPath.json()).toMatchObject({ code: "THREAD_NOT_FOUND" });
+  expect((await detail(first, topicA.id)).outcome).toEqual(replyA);
+  const foreignReply = await setOutcome(second, topicB.id, { replyId: replyA.id });
+  expect(foreignReply.status).toBe(404);
+  expect(await foreignReply.json()).toMatchObject({ code: "REPLY_NOT_FOUND" });
+  expect(outcomeRows(topicB.id)).toHaveLength(0);
+  expect((await setOutcome(second, topicB.id, { replyId: replyB.id })).status).toBe(200);
+});

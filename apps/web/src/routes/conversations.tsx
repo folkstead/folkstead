@@ -173,7 +173,10 @@ export function ThreadPage({ community, thread, initial }: {
   useEffect(() => {
     if (!focusTarget || outcomeSave.pending) return;
     const target = document.getElementById(focusTarget.id);
-    if (!target) return;
+    if (!target) {
+      setFocusTarget(undefined);
+      return;
+    }
     if (focusTarget.jump) {
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: "center" });
@@ -217,6 +220,7 @@ export function ThreadPage({ community, thread, initial }: {
         });
         notice(replyIdToSet === null ? "Outcome cleared." : outcome ? "Outcome replaced." : "Outcome marked.");
         setSaved({ source: thread, value });
+        jumping.setStatus({ message: "", fields: {} });
         setFocusTarget({ id: replyIdToSet === null ? repliesHeadingId : replyElementId(replyIdToSet), jump: false });
       } catch (error) {
         setFocusTarget({ id: outcomeControlId(control), jump: false });
@@ -243,6 +247,8 @@ export function ThreadPage({ community, thread, initial }: {
   }
 
   const bodyError = status.fields.body?.[0];
+  const savingLocked = outcomeSave.pending || pending;
+  const loadingLocked = more.pending || jumping.pending;
   const saveError = (control: string) => saveTarget === control && outcomeSave.status.message
     ? <p className="error" role="alert">{outcomeSave.status.message}</p> : null;
   return (
@@ -264,13 +270,13 @@ export function ThreadPage({ community, thread, initial }: {
         <Author post={outcome} />
         <p className="reading-text">{outcome.body}</p>
         <div className="post-actions outcome-actions">
-          <Button type="button" variant="secondary" disabled={jumping.pending} onClick={() => jumpToOutcome(outcome.id)}>View in replies</Button>
-          {canSetOutcome && <Button type="button" variant="quiet" id={outcomeControlId("clear")} disabled={outcomeSave.pending} onClick={() => saveOutcome("clear", null)}>Clear outcome</Button>}
+          <Button type="button" variant="secondary" disabled={loadingLocked} onClick={() => jumpToOutcome(outcome.id)}>View in replies</Button>
+          {canSetOutcome && <Button type="button" variant="quiet" id={outcomeControlId("clear")} disabled={savingLocked} onClick={() => saveOutcome("clear", null)}>Clear outcome</Button>}
         </div>
         {jumping.status.message && <p className="error" role="alert">{jumping.status.message}</p>}
         {saveError("clear")}
       </section>}
-      <section className="panel form-stack" aria-busy={pending || more.pending}>
+      <section className="panel form-stack" aria-busy={pending || more.pending || jumping.pending}>
         <h2 id={repliesHeadingId} tabIndex={-1}>Replies</h2>
         {page.items.length ? <ul className="reply-list">
           {page.items.map((reply) => {
@@ -284,7 +290,7 @@ export function ThreadPage({ community, thread, initial }: {
                 </div>
                 <p className="reading-text">{reply.body}</p>
                 {canSetOutcome && !isOutcome && <div>
-                  <Button type="button" variant="quiet" id={outcomeControlId(reply.id)} aria-describedby={nameId} disabled={outcomeSave.pending} onClick={() => saveOutcome(reply.id, reply.id)}>{outcome ? "Make this the outcome" : "Mark as outcome"}</Button>
+                  <Button type="button" variant="quiet" id={outcomeControlId(reply.id)} aria-describedby={nameId} disabled={savingLocked} onClick={() => saveOutcome(reply.id, reply.id)}>{outcome ? "Make this the outcome" : "Mark as outcome"}</Button>
                 </div>}
                 {saveError(reply.id)}
               </li>
@@ -293,7 +299,7 @@ export function ThreadPage({ community, thread, initial }: {
         </ul> : <p className="hint">No replies yet.</p>}
         {more.status.message && <p className="error" role="alert">{more.status.message}</p>}
         {page.reset && <p className="hint">Showing the latest replies. Load older replies again.</p>}
-        {page.nextCursor && <div><Button variant="secondary" disabled={more.pending} onClick={() => void more.run(async () => {
+        {page.nextCursor && <div><Button variant="secondary" disabled={loadingLocked} onClick={() => void more.run(async () => {
           const next = await api(path + "?cursor=" + page.nextCursor, replyPageSchema);
           page.append(next);
         })}>Load more replies</Button></div>}

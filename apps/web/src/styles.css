@@ -170,7 +170,7 @@ main { padding-top: 16px; }
 .outcome-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .reply-list > li[data-highlighted] { border-radius: var(--radius-md); background: var(--secondary); box-shadow: 0 0 0 var(--space-2) var(--secondary); }
 .reply-list > li:focus-visible { outline-offset: 2px; }
-@media (prefers-reduced-motion: no-preference) { .reply-list > li { transition: background-color .3s, box-shadow .3s; } }
+@media (prefers-reduced-motion: no-preference) { .reply-list > li { transition: background-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard); } }
 .reply-form { border-top: 1px solid var(--border); padding-top: var(--space-4); }
 .author { font-weight: 600; overflow-wrap: anywhere; }
 .account-menu, .debug-menu { position: relative; }
