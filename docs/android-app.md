@@ -69,11 +69,11 @@ adb -s <serial> shell am start -n app.folkstead.debug/app.folkstead.MainActivity
 The app shows the demo pages whenever the backend it reaches is a demo stack. No special build flag is needed; `FOLKSTEAD_DEMO` has no effect on the native build.
 
 1. On Sign in, open the bug icon in the header and choose **Local Demo**.
-2. Choose **Seed examples**, then **Enter as Alex**, **Enter as Blair**, or **Enter as Casey**. You land on Your Communities.
+2. Choose **Seed examples**, pick a person, then choose **Enter as** that person. You land on Your Communities. Each person's description says which communities they belong to and own.
 
 The page says "This is a public demo" even on your local stack. Ignore that wording.
 
-The seeded communities have no Meetups, messages, or logos. Add them for the checklist below: create them as a member in a browser, or upload a logo in the community's admin area. A Meetup's meeting link must use HTTPS.
+The seeded communities include Chat messages and Meetups, among them a confirmed online Meetup (Rummikub's **Beginner lesson**). They have no logos: for the checklist below, upload one in a community's admin area as its owner in a browser. If you create your own Meetup, its meeting link must use HTTPS.
 
 To try password sign-in instead, create an account in the browser web app, open its verification link from the stack's test inbox at `http://127.0.0.1:<browser port>/dev/inbox`, then sign in on the phone with that address and password.
 
@@ -85,13 +85,13 @@ Use a second browser profile on the local web stack as another member.
 2. Force-stop the app (`adb -s <serial> shell am force-stop app.folkstead.debug`) and reopen it. You are still signed in.
 3. Open a community's Chat on the phone. Send a message from the browser profile. It appears on the phone without a reload.
 4. Give a community a logo. On Your Communities, the logo shows in its card.
-5. In Chat, open a message's **More** menu and choose **Copy link**. Paste it into the message box. It starts with `https://folkstead.app/`, not `http://localhost`.
+5. In Chat, open a message's **Actions** button (the three dots) and choose **Copy link**. Paste it into the message box. It starts with `https://folkstead.app/`, not `http://localhost`.
 6. Open a confirmed online Meetup and choose **Join online**. The link opens in a Chrome tab over the app, not inside the app. Press Back. The Meetup page is unchanged.
 7. On that Meetup, there is no **Download calendar file** button; **Add to phone calendar** takes its place (see [Phone calendar](#phone-calendar)). No update prompt appears anywhere in the app.
 8. Open a few screens, then press Back repeatedly. Each press returns to the previous screen. On the first screen it sends the app to the background instead of closing it.
 9. Reload a deep page, such as a Meetup. The same page returns.
 10. Sign out from the account menu. The app returns to Sign in and stays signed out after a force-stop and reopen.
-11. Set a larger font size with `adb -s <serial> shell settings put system font_scale 1.3`. Text grows and nothing is cut off. Restore it with `... font_scale 1.0`.
+11. Note the current font size with `adb -s <serial> shell settings get system font_scale`, then set a larger one with `adb -s <serial> shell settings put system font_scale 1.3`. Text grows and nothing is cut off. Restore the value you noted, which is not always `1.0`.
 
 ## Phone calendar
 
