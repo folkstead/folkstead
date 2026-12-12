@@ -11,6 +11,7 @@ import express from "express";
 import type { Request } from "express";
 import { APP_CONFIG } from "./config.js";
 import type { AppConfig } from "./config.js";
+import { accountChangedCode, accountHeader } from "../../../libs/contracts/src/account.js";
 import { AUTH, createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
 import { SessionGuard, platformAccount, readPlatformSession } from "./auth/session.guard.js";
@@ -107,10 +108,11 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
     if (native) {
       response.set("Access-Control-Allow-Origin", origin);
       response.set("Access-Control-Allow-Credentials", "true");
+      response.set("Access-Control-Expose-Headers", accountHeader);
       if (request.method === "OPTIONS" && request.get("access-control-request-method")) {
         response.set({
           "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, PATCH, DELETE",
-          "Access-Control-Allow-Headers": "content-type, idempotency-key, x-expected-logo-version",
+          "Access-Control-Allow-Headers": "content-type, idempotency-key, x-expected-logo-version, " + accountHeader,
           "Access-Control-Max-Age": "600",
         });
         response.status(204).end();
@@ -166,10 +168,17 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
     ]);
     server.use("/api/auth", async (request, response, next) => {
       const path = request.path.replace(/\/+$/, "");
-      if (!publicAuth.has(path) && !path.startsWith("/reset-password/")) {
+      const claimed = request.get(accountHeader);
+      const needsSession = !publicAuth.has(path) && !path.startsWith("/reset-password/");
+      if (needsSession || claimed !== undefined) {
         const session = await readPlatformSession(auth, database.db, request.headers);
-        if (session.status === "inactive") {
+        if (needsSession && session.status === "inactive") {
           response.status(401).json({ code: "SIGN_IN_REQUIRED" });
+          return;
+        }
+        // A tab left open by the previous person must not sign in, sign out, or change settings as the current one.
+        if (claimed !== undefined && session.status === "active" && session.account.id !== claimed) {
+          response.status(409).json({ code: accountChangedCode });
           return;
         }
       }

@@ -36,6 +36,7 @@ import { DirectConversationPage, DirectMessagesPage, MessageMemberAction, NewMes
 import { useLiveDirectInbox } from "./features/chat/direct-inbox";
 import { MyReportsPage } from "./features/chat/chat-reports";
 import { ChatSearchPage } from "./features/chat/chat-search";
+import { forgetAccount } from "./account";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
@@ -98,6 +99,8 @@ function Shell() {
   useCalendarSyncOnOpen(email);
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
+    // A tab that opens Sign in or Sign up while signed out acts as whoever signs in next.
+    if (!signedIn && (pathname === "/sign-in" || pathname === "/sign-up")) forgetAccount();
   }, [pathname, signedIn]);
   useEffect(() => {
     // Tell assistive technology about the new page. Move focus only when the control that had it is gone,

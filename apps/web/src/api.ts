@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ZodType } from "zod";
+import { accountHeaders, reloadOnAccountChange, rememberAccount } from "./account";
 import { isNative, urls } from "./native";
 
 const errorPayload = z.object({
@@ -22,10 +23,16 @@ export class ApiError extends Error {
 }
 
 async function request(path: string, init?: RequestInit) {
-  const response = await (isNative ? fetch(urls.api(path), { ...init, credentials: "include" }) : fetch(path, init));
+  const claim = Object.entries(accountHeaders());
+  const headers = new Headers(init?.headers);
+  for (const [name, value] of claim) headers.set(name, value);
+  const sent = claim.length === 0 ? init : { ...init, headers };
+  const response = await (isNative ? fetch(urls.api(path), { ...sent, credentials: "include" }) : fetch(path, sent));
+  rememberAccount(response);
   if (!response.ok) {
     const payload: unknown = await response.json().catch(() => null);
     const parsed = errorPayload.safeParse(payload);
+    reloadOnAccountChange(response.status, parsed.data?.code);
     throw new ApiError(response.status, parsed.data?.code, parsed.data?.fieldErrors);
   }
   return response;
