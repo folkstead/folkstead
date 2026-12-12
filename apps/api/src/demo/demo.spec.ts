@@ -10,7 +10,7 @@ import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { communitiesSchema, communitySchema, communityThemeSchema } from "../../../../libs/contracts/src/community.js";
 import { suggestedTimesSchema, usualTimeSlotsSchema } from "#usual-times/contracts";
 import { memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
-import { profileDateSettingsSchema, sharedMemberProfileSchema } from "../../../../libs/contracts/src/profile-dates.js";
+import { profileDateSettingsSchema, sharedMemberProfileSchema } from "#profile-dates/contracts";
 import { openTestApp } from "../testing/test-app.js";
 import { demoResetTables } from "./demo.js";
 import { community, user } from "#platform/api/schema";

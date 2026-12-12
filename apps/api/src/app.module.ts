@@ -23,8 +23,7 @@ import { openDatabase } from "./db/database.js";
 import { InvitationsController } from "./invitations/invitations.controller.js";
 import { InvitationsService } from "./invitations/invitations.service.js";
 import { MeetupsModule } from "./meetups/meetups.module.js";
-import { ProfileDatesController } from "./profile-dates/profile-dates.controller.js";
-import { ProfileDatesService } from "./profile-dates/profile-dates.service.js";
+import { ProfileDatesModule } from "#profile-dates/api";
 import { UsualTimesModule } from "#usual-times/api";
 import { MembersController } from "./members/members.controller.js";
 import { MembersService } from "./members/members.service.js";
@@ -67,8 +66,8 @@ class AppModule {
       module: AppModule,
       imports: [ChatFeedWakeupsModule, meetups, conversations, ChatModule.register(database.db, auth, config, meetups, conversations),
         DirectMessagesModule.register(database.db, auth, config), StaffModule.register(database.db, auth, config),
-        UsualTimesModule.register(database.db, auth)],
-      controllers: [PlatformController, CommunitiesController, InvitationsController, ProfileDatesController, MembersController],
+        UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth)],
+      controllers: [PlatformController, CommunitiesController, InvitationsController, MembersController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: DATABASE, useValue: database.db },
@@ -79,7 +78,6 @@ class AppModule {
         CommunitiesService,
         InvitationsService,
         LogoService,
-        ProfileDatesService,
         MembersService,
       ],
     };

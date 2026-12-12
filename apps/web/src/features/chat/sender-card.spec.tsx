@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
-import type { SharedMemberProfile } from "@folkstead/contracts/profile-dates";
+import type { SharedMemberProfile } from "#profile-dates/contracts";
 import { ChatPageView } from "./chat";
 import { clearChatDrafts } from "./draft-store";
 

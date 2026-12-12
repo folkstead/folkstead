@@ -5,8 +5,7 @@ import type { ChatFeed, ChatMessage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { Button, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
-import { accessDenied, api, communityPath, openEventStream } from "#platform/web";
-import { rememberCount, skeletonCount } from "../../list-memory";
+import { accessDenied, api, communityPath, openEventStream, rememberCount, skeletonCount } from "#platform/web";
 import { formatPostedAt } from "../../posted-at";
 import "./chat.css";
 

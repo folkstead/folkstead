@@ -4,7 +4,7 @@ import type { MemberAccessEntry, MemberAccessList, MemberDirectory, UpdateMember
 import type { AppDatabase } from "../db/database.js";
 import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
-import { revokeReceivedGrants } from "../profile-dates/profile-date-grants.js";
+import { revokeReceivedGrants } from "#profile-dates/api";
 
 @Injectable()
 export class MembersService {

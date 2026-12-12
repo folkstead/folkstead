@@ -76,10 +76,10 @@ export async function openFeatureTestApp(modules: (db: Database, auth: SessionAu
     }
 
     /** Adds a community with the account as its owner, and returns its id. */
-    function createCommunity(ownerAccountId: string, name: string) {
+    function createCommunity(ownerAccountId: string, name: string, ownerName = "Owner") {
       const id = randomUUID();
       db.insert(community).values({ id, slug: "community-" + id, name, purpose: "Make plans", guidelines: "Be kind", theme: "grove", createdAt: new Date() }).run();
-      join(id, ownerAccountId, "Owner", "owner");
+      join(id, ownerAccountId, ownerName, "owner");
       return id;
     }
 

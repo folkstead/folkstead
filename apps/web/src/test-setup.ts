@@ -10,6 +10,6 @@ HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
 
 // Remembered skeleton row counts are app memory; every test starts as a first visit.
 import { beforeEach } from "vitest";
-import { clearListMemory } from "./list-memory";
+import { clearListMemory } from "#platform/web";
 
 beforeEach(clearListMemory);

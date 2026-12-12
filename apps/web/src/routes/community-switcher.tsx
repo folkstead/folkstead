@@ -5,10 +5,9 @@ import type { Community } from "@folkstead/contracts/community";
 import { communityUnreadTotalsSchema } from "@folkstead/contracts/communities-dashboard";
 import { Button, ChevronIcon, InlineError, Skeleton, SkeletonList, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { api, ApiError, useLoad } from "#platform/web";
+import { api, ApiError, useLoad, rememberCount, skeletonCount } from "#platform/web";
 import { useDisclosure } from "../menu";
 import { CommunityMark, communityLogo } from "./communities";
-import { rememberCount, skeletonCount } from "../list-memory";
 
 const menuId = "community-switcher-menu";
 const headingId = "community-switcher-heading";

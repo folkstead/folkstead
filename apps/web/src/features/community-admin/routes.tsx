@@ -1,13 +1,13 @@
-import { Link, createRoute, lazyRouteComponent, notFound, redirect } from "@tanstack/react-router";
+import { Link, createRoute, notFound, redirect } from "@tanstack/react-router";
 import { Suspense, useContext } from "react";
 import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSchema, directMessagesSettingSchema } from "@folkstead/contracts/community";
 import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "@folkstead/contracts/chat-report";
-import { profileDateSettingsSchema } from "@folkstead/contracts/profile-dates";
+import { profileDateSettingsSchema } from "#profile-dates/contracts";
 import { Button, PageHeader, Spinner } from "@folkstead/ui/controls";
-import { api, communityPath, NoticeContext } from "#platform/web";
+import { api, communityPath, NoticeContext, idSearch, requireCommunityOwner, routeResourceError } from "#platform/web";
+import type { CommunityAdminParent, CommunityParent } from "#platform/web";
+import { ProfileDateSettingsPage } from "#profile-dates/web";
 import { InvitationsPage, requestInvitations } from "../../routes/invitations";
-import { idSearch, requireCommunityOwner, routeResourceError } from "../../routing";
-import type { CommunityAdminParent, CommunityParent } from "../../routing";
 import { CommunityReportPage, CommunityReportsPage } from "./chat-reports-admin";
 import { AdminSection, AutomaticPostsPage, CommunityAdminPage, PrivacyAndAccessPage } from "./community-admin";
 import { AppearancePage, CommunityDetailsPage } from "./community-settings";
@@ -44,10 +44,6 @@ export function legacyCommunityAdminRoutes(community: CommunityParent) {
 
   return [legacyInvitations, legacyProfileDateSettings] as const;
 }
-
-const ProfileDateSettingsPage = lazyRouteComponent(
-  () => import("../profile-dates/profile-date-settings"), "ProfileDateSettingsPage",
-);
 
 export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
   const communityAdminHome = createRoute({

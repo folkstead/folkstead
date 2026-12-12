@@ -1,12 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { sharedMemberProfileSchema } from "@folkstead/contracts/profile-dates";
-import type { SharedMemberProfile } from "@folkstead/contracts/profile-dates";
+import { sharedMemberProfileSchema } from "#profile-dates/contracts";
+import type { SharedMemberProfile } from "#profile-dates/contracts";
 import { Avatar, Button, Chip, InlineError, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { api, ApiError, communityPath, useLoad } from "#platform/web";
-import { ProfileFieldValue } from "../profile-dates/shared-profile";
+import { ProfileFieldValue } from "#profile-dates/web";
 import { clientLink } from "./chat-links";
 
 const summaryFields = 3;

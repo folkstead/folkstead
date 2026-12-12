@@ -1,0 +1,17 @@
+{
+  "name": "profile-dates-api",
+  "projectType": "library",
+  "tags": ["layer:api", "feature:profile-dates"],
+  "sourceRoot": "libs/profile-dates/api/src",
+  "targets": {
+    "lint": { "command": "eslint libs/profile-dates/api" },
+    "typecheck": {
+      "command": "tsc -p libs/profile-dates/api && node tools/check-library-declarations.ts libs/profile-dates/api",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
+    "test": {
+      "command": "vitest run --config libs/profile-dates/api/vitest.config.ts",
+      "inputs": ["default", "^default", "{workspaceRoot}/apps/api/migrations/**/*"]
+    }
+  }
+}
