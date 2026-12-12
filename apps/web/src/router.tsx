@@ -1,46 +1,28 @@
-import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, createRootRoute, createRoute, createRouter, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ErrorComponentProps, ParsedLocation } from "@tanstack/react-router";
-import { Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSchema, communitiesSchema, communitySchema, directMessagesSettingSchema } from "@folkstead/contracts/community";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { communitiesSchema, communitySchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { invitationPreviewSchema } from "@folkstead/contracts/invitation";
-import { replyPageSchema, threadDetailSchema, threadPageSchema } from "@folkstead/contracts/conversation";
-import { meetupDetailSchema, meetupPageSchema } from "@folkstead/contracts/meetup";
-import { meetupBallotDetailSchema, meetupBallotListSchema } from "@folkstead/contracts/meetup-ballot";
-import { chatPageSchema } from "@folkstead/contracts/chat";
-import { directConversationSchema, directMessagePageSchema } from "@folkstead/contracts/direct-message";
-import { chatReportDetailSchema, chatReportListSchema, chatReportMineSchema, chatReportSummarySchema, staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "@folkstead/contracts/chat-report";
+import { staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "@folkstead/contracts/chat-report";
 import { selfUsualTimesSchema } from "@folkstead/contracts/usual-times";
-import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "@folkstead/contracts/profile-dates";
+import { sharedMemberProfileSchema } from "@folkstead/contracts/profile-dates";
 import { memberDirectorySchema } from "@folkstead/contracts/members";
-import { BackLink, Button, PageHeader, Spinner, Toast } from "@folkstead/ui/controls";
+import { BackLink, Button, PageHeader, Toast } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
 import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
-import { AdminSection, AutomaticPostsPage, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
-import { CommunityReportPage, CommunityReportsPage } from "./features/community-admin/chat-reports-admin";
-import { MemberAccess, requestMemberAccess } from "./features/community-admin/member-access";
-import { AppearancePage, CommunityDetailsPage } from "./features/community-admin/community-settings";
-import { BallotDetails } from "./features/meetups/ballot-details";
-import { BallotForm } from "./features/meetups/ballot-form";
+import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "./features/community-admin/routes";
 import { useCalendarSyncOnOpen } from "./features/meetups/device-calendar/use-device-calendar";
-import { MeetupDetails } from "./features/meetups/meetup-details";
-import { EditMeetup, MeetupForm } from "./features/meetups/meetup-form";
-import { MeetupList, MeetupListFailure } from "./features/meetups/meetup-list";
-import { meetupCompleted } from "./features/meetups/meetup-time";
-import { ballotPath, meetupListPath, meetupPath } from "./features/meetups/resource";
-import type { MeetupView } from "./features/meetups/resource";
-import { ChatPageView, chatPath } from "./features/chat/chat";
-import { DirectConversationPage, DirectMessagesPage, MessageMemberAction, NewMessagePage, directMessagesPath, directPage } from "./features/chat/direct-messages";
-import { useLiveDirectInbox } from "./features/chat/direct-inbox";
-import { MyReportsPage } from "./features/chat/chat-reports";
-import { ChatSearchPage } from "./features/chat/chat-search";
+import { meetupRoutes } from "./features/meetups/routes";
+import { MessageMemberAction } from "./features/chat/direct-messages";
+import { chatRoutes } from "./features/chat/routes";
 import { forgetAccount } from "./account";
 import { listenForChatSoundUnlock } from "./features/chat/chat-sounds";
 import { clearChatDrafts } from "./features/chat/draft-store";
-import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { OwnProfileRequiredPrompt } from "./features/profile-dates/required-profile";
+import { profileRoutes } from "./features/profile-dates/routes";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
 import { UsualTimesPage } from "./features/usual-times/usual-times-page";
 import { ReleaseUpdate } from "./changelog";
@@ -50,16 +32,15 @@ import { AuthPage } from "./routes/auth";
 import { CommunitiesPage, CommunityFrame } from "./routes/communities";
 import { CommunitiesDashboardPage } from "./routes/communities-dashboard";
 import { CommunitySwitcher } from "./routes/community-switcher";
-import { ConversationsPage, ThreadPage } from "./features/discussions/discussions";
-import { threadPath, threadsPath } from "./features/discussions/resource";
+import { discussionRoutes } from "./features/discussions/routes";
 import { CreateCommunityPage } from "./routes/create-community";
 import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
-import { InvitationsPage, requestInvitations } from "./routes/invitations";
 import { InvitationUnavailable, JoinPage } from "./routes/join";
 import { CommunityHomePage } from "./routes/community-home";
 import { MembersPage } from "./routes/members";
 import { StaffReportPage, StaffReportsPage } from "./routes/staff-reports";
+import { chatSearch, chatSearchQuery, idSearch, routeResourceError } from "./routing";
 import { NoticeContext, useNotice } from "./state";
 import { setDisplayMode, useDisplayMode } from "./display-mode";
 import { hostedBuild, hostedDemo, useHostedDemo } from "./hosted-demo";
@@ -293,11 +274,6 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
     : {};
 }
 
-function routeResourceError(error: unknown): never {
-  if (error instanceof ApiError && error.status === 404) notFound({ throw: true });
-  throw error;
-}
-
 function RouteUnavailable() {
   return (
     <div className="status-page">
@@ -322,9 +298,6 @@ function RouteFailure({ reset }: ErrorComponentProps) {
     </div>
   );
 }
-
-const meetupViewStaleMs = 30_000;
-const meetupViewCacheMs = 5 * 60_000;
 
 /**
  * Remembers what a route verified before showing a page. A search-only change on that page, such as switching
@@ -502,439 +475,6 @@ const legacyWelcome = createRoute({
   beforeLoad: ({ params }) => { redirect({ to: "/c/$slug/home", params, replace: true, throw: true }); },
 });
 
-const legacyInvitations = createRoute({
-  getParentRoute: () => community,
-  path: "/invitations",
-  beforeLoad: ({ context, params }) => {
-    requireCommunityOwner(context.community);
-    redirect({ to: "/c/$slug/admin/members-and-invitations", params, replace: true, throw: true });
-  },
-});
-
-const conversations = createRoute({
-  getParentRoute: () => community,
-  path: "/conversations",
-  loader: ({ context, abortController }) => api(
-    threadsPath(context.community.id), threadPageSchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
-  component: function Conversations() {
-    return <ConversationsPage community={conversations.useRouteContext().community} initial={conversations.useLoaderData()} />;
-  },
-});
-
-const thread = createRoute({
-  getParentRoute: () => community,
-  path: "/conversations/$threadId",
-  loader: async ({ context, params, abortController }) => {
-    const path = threadPath(context.community.id, params.threadId);
-    const [topic, replies] = await Promise.all([
-      api(path, threadDetailSchema, { signal: abortController.signal }),
-      api(path + "/replies", replyPageSchema, { signal: abortController.signal }),
-    ]).catch(routeResourceError);
-    return { topic, replies };
-  },
-  component: function Thread() {
-    const { topic, replies } = thread.useLoaderData();
-    return <ThreadPage key={topic.id} community={thread.useRouteContext().community} thread={topic} initial={replies} />;
-  },
-});
-
-const meetups = createRoute({
-  getParentRoute: () => community,
-  path: "/meetups",
-  validateSearch: (search: Record<string, unknown>): { view?: MeetupView } =>
-    search.view === "past" || search.view === "upcoming" ? { view: search.view } : {},
-  loaderDeps: ({ search }) => ({ view: search.view ?? "upcoming" }),
-  // Views seen or preloaded recently show at once when switching between them. The cache lasts only while
-  // the page stays open: leaving it (to a Meetup, another page or community, or signing out) clears it.
-  staleTime: meetupViewStaleMs,
-  preloadStaleTime: meetupViewStaleMs,
-  gcTime: meetupViewCacheMs,
-  preloadGcTime: meetupViewCacheMs,
-  loader: async ({ context, deps, abortController }) => {
-    // Open ballots load beside the list, but a failed ballot load must not blank the Meetups.
-    const [page, ballots] = await Promise.all([
-      api(meetupListPath(context.community.id, deps.view), meetupPageSchema, { signal: abortController.signal }).catch(routeResourceError),
-      deps.view === "upcoming"
-        ? api(ballotPath(context.community.id), meetupBallotListSchema, { signal: abortController.signal }).catch(() => null)
-        : null,
-    ]);
-    return { page, ballots };
-  },
-  component: function Meetups() {
-    const router = useRouter();
-    useEffect(() => () => router.clearCache({ filter: (match) => match.routeId === meetups.id }), [router]);
-    const view = meetups.useSearch().view ?? "upcoming";
-    const { page, ballots } = meetups.useLoaderData();
-    return <MeetupList community={meetups.useRouteContext().community} initial={page} ballots={ballots} view={view} />;
-  },
-  errorComponent: function MeetupsFailure({ reset }: ErrorComponentProps) {
-    const router = useRouter();
-    return <MeetupListFailure community={meetups.useRouteContext().community} view={meetups.useSearch().view ?? "upcoming"} retry={() => {
-      reset();
-      void router.invalidate();
-    }} />;
-  },
-});
-
-function idSearch(value: unknown): value is string {
-  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-}
-
-function chatSearch(search: Record<string, unknown>): { message?: string } {
-  return idSearch(search.message) ? { message: search.message } : {};
-}
-
-function chatSearchQuery(search: Record<string, unknown>): { q?: string; cursor?: string } {
-  const q = typeof search.q === "string" ? search.q.trim() : "";
-  return q.length >= 1 && q.length <= 200
-    ? { q, ...(typeof search.cursor === "string" && search.cursor.length <= 2_000 ? { cursor: search.cursor } : {}) }
-    : {};
-}
-
-const chat = createRoute({
-  getParentRoute: () => community,
-  path: "/chat",
-  validateSearch: chatSearch,
-  loaderDeps: ({ search }) => ({ message: search.message }),
-  loader: ({ context, deps, abortController }) => api(
-    chatPath(context.community.id, "community") + "/messages" + (deps.message ? "?around=" + encodeURIComponent(deps.message) : ""),
-    chatPageSchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
-  component: function Chat() {
-    const appRouter = useRouter();
-    const current = chat.useRouteContext().community;
-    const message = chat.useSearch().message;
-    const initial = chat.useLoaderData();
-    useLiveDirectInbox(current.id);
-    return <ChatPageView key={initial.viewerMembershipId + ":community:" + (message ?? "live")} community={current} feed="community" initial={initial} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
-  },
-});
-
-const announcements = createRoute({
-  getParentRoute: () => community,
-  path: "/chat/announcements",
-  validateSearch: chatSearch,
-  loaderDeps: ({ search }) => ({ message: search.message }),
-  loader: ({ context, deps, abortController }) => api(
-    chatPath(context.community.id, "announcements") + "/messages" + (deps.message ? "?around=" + encodeURIComponent(deps.message) : ""),
-    chatPageSchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
-  component: function Announcements() {
-    const appRouter = useRouter();
-    const current = announcements.useRouteContext().community;
-    const message = announcements.useSearch().message;
-    const initial = announcements.useLoaderData();
-    useLiveDirectInbox(current.id);
-    return <ChatPageView key={initial.viewerMembershipId + ":announcements:" + (message ?? "live")} community={current} feed="announcements" initial={initial} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
-  },
-});
-
-const directMessages = createRoute({
-  getParentRoute: () => community,
-  path: "/chat/messages",
-  component: function DirectMessages() {
-    const appRouter = useRouter();
-    return <DirectMessagesPage community={directMessages.useRouteContext().community} navigate={(url) => appRouter.history.push(url)} />;
-  },
-});
-
-const newDirectMessage = createRoute({
-  getParentRoute: () => community,
-  path: "/chat/messages/new",
-  loader: ({ context, abortController }) => api(
-    communityPath(context.community.id) + "/members", memberDirectorySchema, { signal: abortController.signal, cache: "no-store" },
-  ).catch(routeResourceError),
-  component: function NewDirectMessage() {
-    const appRouter = useRouter();
-    return <NewMessagePage community={newDirectMessage.useRouteContext().community} directory={newDirectMessage.useLoaderData()} navigate={(url) => appRouter.history.push(url)} />;
-  },
-});
-
-const directConversation = createRoute({
-  getParentRoute: () => community,
-  path: "/chat/messages/$conversationId",
-  validateSearch: chatSearch,
-  loaderDeps: ({ search }) => ({ message: search.message }),
-  loader: async ({ context, deps, params, abortController }) => {
-    if (!idSearch(params.conversationId)) notFound({ throw: true });
-    const base = directMessagesPath(context.community.id) + "/" + encodeURIComponent(params.conversationId);
-    const [conversation, page] = await Promise.all([
-      api(base, directConversationSchema, { signal: abortController.signal, cache: "no-store" }),
-      api(base + "/messages" + (deps.message ? "?around=" + encodeURIComponent(deps.message) : ""), directMessagePageSchema, { signal: abortController.signal, cache: "no-store" }),
-    ]).catch(routeResourceError);
-    return { conversation, page: directPage(page, context.community, conversation) };
-  },
-  component: function DirectConversation() {
-    const appRouter = useRouter();
-    const current = directConversation.useRouteContext().community;
-    const message = directConversation.useSearch().message;
-    const initial = directConversation.useLoaderData();
-    return <DirectConversationPage key={initial.page.viewerMembershipId + ":direct:" + initial.conversation.id + ":" + (message ?? "live")} community={current}
-      initial={initial} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
-  },
-});
-
-const searchMessages = createRoute({
-  getParentRoute: () => community,
-  path: "/chat/search",
-  validateSearch: chatSearchQuery,
-  component: function SearchMessages() {
-    const appRouter = useRouter();
-    const current = searchMessages.useRouteContext().community;
-    const raw = useRouterState({ select: (state) => state.location.searchStr });
-    const parsed = new URLSearchParams(raw);
-    const { q, cursor } = chatSearchQuery({ q: parsed.get("q"), cursor: parsed.get("cursor") });
-    return <ChatSearchPage key={current.id + ":" + (q ?? "") + ":" + (cursor ?? "")} community={current} q={q ?? ""} {...(cursor ? { cursor } : {})} navigate={(url) => appRouter.history.push(url)} />;
-  },
-});
-
-const myReports = createRoute({
-  getParentRoute: () => community,
-  path: "/chat/reports/mine",
-  loader: ({ context, abortController }) => api(
-    communityPath(context.community.id) + "/chat/reports/mine", chatReportMineSchema, { signal: abortController.signal, cache: "no-store" },
-  ).catch(routeResourceError),
-  component: function MyChatReports() {
-    const appRouter = useRouter();
-    return <MyReportsPage community={myReports.useRouteContext().community} initial={myReports.useLoaderData()} navigate={(url) => appRouter.history.push(url)} />;
-  },
-});
-
-const newMeetup = createRoute({
-  getParentRoute: () => community,
-  path: "/meetups/new",
-  validateSearch: (search: Record<string, unknown>): { from?: string } =>
-    idSearch(search.from) ? { from: search.from } : {},
-  loaderDeps: ({ search }) => ({ from: idSearch(search.from) ? search.from : undefined }),
-  loader: async ({ context, deps, abortController }) => {
-    if (!deps.from) return undefined;
-    const source = await api(
-      meetupPath(context.community.id, deps.from), meetupDetailSchema, { signal: abortController.signal },
-    ).catch(routeResourceError);
-    if (!meetupCompleted(source)) notFound({ throw: true });
-    return source;
-  },
-  component: function NewMeetup() {
-    const source = newMeetup.useLoaderData();
-    return <MeetupForm key={source?.id ?? "new"} community={newMeetup.useRouteContext().community} {...(source ? { source } : {})} />;
-  },
-});
-
-const findATime = createRoute({
-  getParentRoute: () => community,
-  path: "/meetups/find-a-time",
-  component: function FindATime() {
-    return <BallotForm community={findATime.useRouteContext().community} />;
-  },
-});
-
-const ballot = createRoute({
-  getParentRoute: () => community,
-  path: "/meetups/ballots/$ballotId",
-  loader: ({ context, params, abortController }) => {
-    if (!idSearch(params.ballotId)) notFound({ throw: true });
-    return api(ballotPath(context.community.id, params.ballotId), meetupBallotDetailSchema, { signal: abortController.signal }).catch(routeResourceError);
-  },
-  component: function Ballot() {
-    const initial = ballot.useLoaderData();
-    return <BallotDetails key={initial.id} community={ballot.useRouteContext().community} initial={initial} />;
-  },
-});
-
-const meetup = createRoute({
-  getParentRoute: () => community,
-  path: "/meetups/$meetupId",
-  loader: ({ context, params, abortController }) => api(
-    meetupPath(context.community.id, params.meetupId), meetupDetailSchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
-  component: function Meetup() {
-    const initial = meetup.useLoaderData();
-    const { community: current, email } = meetup.useRouteContext();
-    return <MeetupDetails key={initial.id} community={current} initial={initial} account={email} />;
-  },
-});
-
-const editMeetup = createRoute({
-  getParentRoute: () => community,
-  path: "/meetups/$meetupId/edit",
-  loader: ({ context, params, abortController }) => api(
-    meetupPath(context.community.id, params.meetupId), meetupDetailSchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
-  component: function Edit() {
-    const initial = editMeetup.useLoaderData();
-    return <EditMeetup key={initial.id} community={editMeetup.useRouteContext().community} initial={initial} />;
-  },
-});
-
-function requireCommunityOwner(current: Community) {
-  if (current.membership.role !== "owner") notFound({ throw: true });
-}
-
-const communityAdmin = createRoute({
-  getParentRoute: () => community,
-  path: "/admin",
-  beforeLoad: ({ context }) => requireCommunityOwner(context.community),
-});
-
-const communityAdminHome = createRoute({
-  getParentRoute: () => communityAdmin,
-  path: "/",
-  // The count is a hint on a menu entry; the page must open without it.
-  loader: ({ context, abortController }) => api(
-    communityPath(context.community.id) + "/chat/reports/summary", chatReportSummarySchema, { signal: abortController.signal, cache: "no-store" },
-  ).then(({ open }) => open).catch(() => 0),
-  component: function Admin() {
-    return <CommunityAdminPage community={communityAdminHome.useRouteContext().community} openReports={communityAdminHome.useLoaderData()} />;
-  },
-});
-
-const communityDetails = createRoute({
-  getParentRoute: () => communityAdmin,
-  path: "/community-details",
-  component: function Details() {
-    const current = communityDetails.useRouteContext().community;
-    return <AdminSection slug={current.slug}><CommunityDetailsPage community={current} /></AdminSection>;
-  },
-});
-
-const communityAppearance = createRoute({
-  getParentRoute: () => communityAdmin,
-  path: "/appearance",
-  component: function Appearance() {
-    const current = communityAppearance.useRouteContext().community;
-    return <AdminSection slug={current.slug}><AppearancePage community={current} /></AdminSection>;
-  },
-});
-
-const privacyAndAccess = createRoute({
-  getParentRoute: () => communityAdmin,
-  path: "/privacy-and-access",
-  loader: async ({ context, abortController }) => {
-    const [history, photos, direct] = await Promise.all([
-      api(communityPath(context.community.id) + "/settings/chat-history", chatHistorySettingSchema, { signal: abortController.signal, cache: "no-store" }),
-      api(communityPath(context.community.id) + "/settings/chat-photos", chatPhotosSettingSchema, { signal: abortController.signal, cache: "no-store" }),
-      api(communityPath(context.community.id) + "/settings/direct-messages", directMessagesSettingSchema, { signal: abortController.signal, cache: "no-store" }),
-    ]).catch(routeResourceError);
-    return { chatHistory: history.chatHistory, chatPhotos: photos.chatPhotos, directMessages: direct.directMessages };
-  },
-  component: function Privacy() {
-    const current = privacyAndAccess.useRouteContext().community;
-    const { chatHistory, chatPhotos, directMessages } = privacyAndAccess.useLoaderData();
-    return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} chatHistory={chatHistory} chatPhotos={chatPhotos} directMessages={directMessages} /></AdminSection>;
-  },
-});
-
-const automaticPosts = createRoute({
-  getParentRoute: () => communityAdmin,
-  path: "/automatic-posts",
-  loader: ({ context, abortController }) => api(
-    communityPath(context.community.id) + "/settings/chat-notices", chatNoticesSettingSchema, { signal: abortController.signal, cache: "no-store" },
-  ).catch(routeResourceError),
-  component: function AutomaticPostsRoute() {
-    const current = automaticPosts.useRouteContext().community;
-    return <AdminSection slug={current.slug}><AutomaticPostsPage community={current} notices={automaticPosts.useLoaderData()} /></AdminSection>;
-  },
-});
-
-const membersAndInvitations = createRoute({
-  getParentRoute: () => communityAdmin,
-  path: "/members-and-invitations",
-  loader: async ({ context, abortController }) => {
-    const memberAccess = requestMemberAccess(context.community.id, { signal: abortController.signal });
-    const { sequence, response } = requestInvitations(
-      communityPath(context.community.id) + "/invitations", { signal: abortController.signal },
-    );
-    const [access, rows] = await Promise.all([memberAccess, response]).catch(routeResourceError);
-    return { access, invitations: { sequence, rows } };
-  },
-  component: function Invitations() {
-    const current = membersAndInvitations.useRouteContext().community;
-    const initial = membersAndInvitations.useLoaderData();
-    const setNotice = useContext(NoticeContext);
-    return <AdminSection slug={current.slug}>
-      <PageHeader eyebrow={current.name} title="Members & Invitations" actions={
-        <Button asChild variant="secondary">
-          <Link to="/c/$slug/members" params={{ slug: current.slug }}>View member directory</Link>
-        </Button>
-      }>Invite people and manage member access.</PageHeader>
-      <div className="stack">
-        <MemberAccess key={current.id + "-access"} community={current} initial={initial.access} setNotice={setNotice} />
-        <InvitationsPage key={current.id + "-invitations"} community={current} initial={initial.invitations} setNotice={setNotice} />
-      </div>
-    </AdminSection>;
-  },
-});
-
-const communityReports = createRoute({
-  getParentRoute: () => communityAdmin,
-  path: "/reports",
-  loader: ({ context, abortController }) => api(
-    communityPath(context.community.id) + "/chat/reports", chatReportListSchema, { signal: abortController.signal, cache: "no-store" },
-  ).catch(routeResourceError),
-  component: function Reports() {
-    const current = communityReports.useRouteContext().community;
-    return <AdminSection slug={current.slug}><CommunityReportsPage community={current} initial={communityReports.useLoaderData()} /></AdminSection>;
-  },
-});
-
-const communityReport = createRoute({
-  getParentRoute: () => communityAdmin,
-  path: "/reports/$reportId",
-  loader: ({ context, params, abortController }) => {
-    if (!idSearch(params.reportId)) notFound({ throw: true });
-    return api(
-      communityPath(context.community.id) + "/chat/reports/" + encodeURIComponent(params.reportId), chatReportDetailSchema, { signal: abortController.signal, cache: "no-store" },
-    ).catch(routeResourceError);
-  },
-  component: function Report() {
-    return <CommunityReportPage community={communityReport.useRouteContext().community} initial={communityReport.useLoaderData()} />;
-  },
-});
-
-const ProfileDateSettingsPage = lazyRouteComponent(
-  () => import("./features/profile-dates/profile-date-settings"), "ProfileDateSettingsPage",
-);
-
-const profileDateSettings = createRoute({
-  getParentRoute: () => communityAdmin,
-  path: "/profile-fields",
-  loader: ({ context, abortController }) => api(
-    communityPath(context.community.id) + "/profile-dates/settings", profileDateSettingsSchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
-  component: function Settings() {
-    const current = profileDateSettings.useRouteContext().community;
-    const initial = profileDateSettings.useLoaderData();
-    return <AdminSection slug={current.slug}>
-      <Suspense fallback={<div className="loading-center"><Spinner size="lg" label="Loading profile fields" /></div>}>
-        <ProfileDateSettingsPage community={current} initial={initial} />
-      </Suspense>
-    </AdminSection>;
-  },
-});
-
-const legacyProfileDateSettings = createRoute({
-  getParentRoute: () => community,
-  path: "/settings/profile-dates",
-  beforeLoad: ({ context, params }) => {
-    requireCommunityOwner(context.community);
-    redirect({ to: "/c/$slug/admin/profile-fields", params, replace: true, throw: true });
-  },
-});
-
-const profile = createRoute({
-  getParentRoute: () => community,
-  path: "/profile",
-  loader: ({ context, abortController }) => api(
-    communityPath(context.community.id) + "/profile-dates/me", selfProfileDatesSchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
-  component: function Profile() {
-    const router = useRouter();
-    return <ProfileDateEditor community={profile.useRouteContext().community} initial={profile.useLoaderData()}
-      onAccessDenied={() => router.invalidate()} />;
-  },
-});
-
 const memberProfile = createRoute({
   getParentRoute: () => community,
   path: "/members/$membershipId",
@@ -1039,12 +579,15 @@ function devRoutes() {
   ];
 }
 
+const communityAdmin = communityAdminRoute(community);
+
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([index, communities, communitiesDashboard, usualTimes, notifications, createCommunity, community.addChildren([
-      home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, directMessages, newDirectMessage, directConversation, searchMessages, myReports, profile, members, memberProfile,
-      communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, automaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport]), legacyProfileDateSettings,
+      home, legacyWelcome, members, memberProfile,
+      ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community),
+      communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
     ]), staffArea.addChildren([staffReports, staffReport])]),
     ...devRoutes(),
   ]),
