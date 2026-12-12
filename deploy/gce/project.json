@@ -1,6 +1,7 @@
 {
   "name": "deploy-gce",
   "projectType": "application",
+  "tags": ["layer:deploy"],
   "sourceRoot": "deploy/gce",
   "targets": {
     "lint": { "command": "eslint deploy/gce" },

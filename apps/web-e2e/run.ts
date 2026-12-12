@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { e2ePorts } from "../../tools/e2e-ports.ts";
+import { e2ePorts } from "./e2e-ports.ts";
 
 const directory = mkdtempSync(join(tmpdir(), "folkstead-e2e-"));
 const playwright = fileURLToPath(import.meta.resolve("@playwright/test/cli"));

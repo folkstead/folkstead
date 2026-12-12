@@ -1,6 +1,7 @@
 {
   "name": "web",
   "projectType": "application",
+  "tags": ["layer:web"],
   "sourceRoot": "apps/web/src",
   "implicitDependencies": ["ui", "contracts"],
   "targets": {

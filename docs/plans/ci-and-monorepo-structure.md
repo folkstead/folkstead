@@ -355,6 +355,39 @@ features are moved.
   feature reaches another feature only through that feature's entry point.
 - Verify: a deliberate cross-layer import fails lint.
 
+Status: implemented in [#162](https://github.com/folkstead/folkstead/pull/162).
+
+- Every project has a layer tag: `layer:web`, `api`, `e2e`, `native`, `ui`,
+  `contracts`, `tools`, `deploy`. `eslint.config.mjs` turns on
+  `@nx/enforce-module-boundaries` for all TypeScript: `ui` reaches only `ui`;
+  `contracts` only `contracts`; `api` and `e2e` reach `contracts`; `web`
+  reaches `ui` and `contracts`; `native`, `tools`, and `deploy` reach nothing
+  else. No project may import an app.
+- The rule rejects every relative import between projects, and Nx does not
+  read the `@folkstead/*` aliases in `apps/web/tsconfig.json` (`web` still
+  reaches the libs through its implicit dependencies). So today the relative
+  check enforces the layers, and the tags apply once imports use aliases Nx
+  can resolve. The existing relative edges are allowed only in the folder that
+  has them: `apps/api` and `apps/web-e2e` reach `libs/contracts/src` (Node runs
+  them without alias rewriting); `apps/web-e2e/vite.config.ts` reuses the web
+  Vite config; `apps/web/vite.config.ts` reads the release history in `tools`.
+  Web app source may not import `tools`. The browser suite's free-port picker
+  lives in `apps/web-e2e` (its only user), with its spec in a `web-e2e:test`
+  target, so `e2e` does not reach `tools`.
+- Features are folders, not projects, and none has an entry point, so feature
+  tags and "only through the entry point" land with Slices 10 and 11, when
+  each feature library gets one; Slice 10 must expose its aliases where Nx
+  resolves them (for example `paths` in `tsconfig.base.json`). Enforcing it
+  now would need an entry file per feature and changes to the 7 web imports
+  between features (chat to meetups and profile dates, community admin to
+  chat, meetups to chat and usual times) and about 45 between API feature
+  folders.
+- The project graph has no cycles; the rule's circular check stays on.
+- Verified: probes importing `apps/web` from `libs/ui`, `libs/ui` from
+  `apps/api`, `libs/ui` from `libs/contracts`, `tools` from web app source,
+  and `apps/web` source from `apps/web-e2e` each failed with the rule's
+  message, and were removed. Existing lint rules unchanged.
+
 **10. Feature library pilot.** One feature moves end to end, and the result
 decides Slice 11.
 
