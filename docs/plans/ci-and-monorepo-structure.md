@@ -646,7 +646,7 @@ table uses a second run.
 
 Feature moves:
 
-- **Profile Dates: implemented in #PR.** `libs/profile-dates/{contracts,web,api}`
+- **Profile Dates: implemented in [#175](https://github.com/folkstead/folkstead/pull/175).** `libs/profile-dates/{contracts,web,api}`
   (`feature:profile-dates`, a leaf). Chat, Community Admin, the router, and
   community home import `#profile-dates/web`; Members, the demo, and the app
   schema import `#profile-dates/api` and `#profile-dates/contracts`. Notable:
