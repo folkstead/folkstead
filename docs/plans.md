@@ -21,8 +21,9 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices, Meet again, and time ballot merged; instant Upcoming and Past switching merged in PR #76; optional cross-fade implemented | Reviewing Meetup change notices or starting the next Meetup follow-up |
 | [Meeting slot discovery](plans/meeting-slot-discovery.md) | Proposed; direction chosen, not designed or authorized | Planning time preferences, decline reasons, or suggested Meetup times |
-| [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout, history setting, and Slice 4 implemented; Slice 5 authorized | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
+| [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout, history setting, and Slices 4–5 implemented | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
+| [Community switcher](plans/community-switcher.md) | Implemented | Changing how members move between communities, the header switcher, or cross-community unread counts |
 | [Community Dashboard](plans/community-dashboard.md) | Slices 1–3 merged; Slice 4 proposed | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
@@ -64,10 +65,9 @@ screens it touches:
 11. [Meetup follow-ups](plans/meetup-follow-ups.md) 7, the optional Upcoming and
     Past cross-fade. Implemented in its own PR.
 
-Decided and authorized on Dec 11, 2026, each in its own PR after the Meetup
-follow-ups: [Community Chat](plans/community-chat.md) Slice 5 (direct
-messages). The Chat history setting and Slice 4 (member reporting) are
-implemented. Also authorized on Dec 11, 2026:
+The [Community Chat](plans/community-chat.md) history setting, Slice 4
+(member reporting), and Slice 5 (direct messages) are implemented. Also
+authorized on Dec 11, 2026:
 [Discussions](plans/discussions.md) Slices 3 and 4 and
 [Community Admin](plans/community-admin.md) Slice 9 (community-visible
 Volunteer interests), each in its own PR. Community Admin Slice 9 is

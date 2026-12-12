@@ -15,7 +15,7 @@ export function SharedProfile({ profile, communityName, actions }: {
       <Avatar name={profile.displayName} size="lg" />
       <div className="profile-header-body">
         <PageHeader eyebrow={communityName} title={profile.displayName}
-          actions={profile.fields.length > 0 ? actions : undefined}>{profile.isViewer && profile.fields.length > 0
+          actions={profile.fields.length > 0 || !profile.isViewer ? actions : undefined}>{profile.isViewer && profile.fields.length > 0
           ? "This is what other members see. Dates you share with Selected Members appear only for the people you chose."
           : undefined}</PageHeader>
       </div>

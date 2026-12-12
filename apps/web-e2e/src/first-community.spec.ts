@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { createCommunity, goToYourCommunities, guidelines, invite, post, signIn, signOut, signUpWithForm } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, goToYourCommunities, guidelines, invite, openCommunitySwitcher, post, signIn, signOut, signUpWithForm } from "./fixtures.js";
 
 test("a verified owner invites a member who joins and persists a conversation", async ({ page, browser }) => {
   const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -69,8 +69,9 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(member.getByRole("link", { name: "Invite someone", exact: true })).toHaveCount(0);
     await expect(member.getByRole("heading", { name: "Our Guidelines", exact: true })).toBeVisible();
     const header = member.getByRole("banner");
-    // Phones keep Your Communities in the account menu; the header stays on one row.
+    // Communities live in the header switcher, not the account menu; the header stays on one row.
     await expect(header.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
+    await expect(communitySwitcherButton(member)).toBeVisible();
     await expect(header.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
     const accountMenu = header.getByRole("button", { name: "Account menu", exact: true });
     await expect(accountMenu).toBeVisible();
@@ -79,8 +80,8 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(accountMenu).toHaveAttribute("aria-expanded", "true");
     const menu = member.locator("#account-menu");
     await expect(menu).toContainText(memberEmail);
-    await expect(menu.getByRole("link", { name: "Your Communities", exact: true })).toBeVisible();
-    await expect(menu.getByRole("link", { name: "Communities Dashboard", exact: true })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveCount(0);
     await expect(menu.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await member.keyboard.press("Escape");
@@ -89,10 +90,10 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await accountMenu.click();
     await member.getByRole("main").click({ position: { x: 4, y: 4 } });
     await expect(menu).toHaveCount(0);
-    await accountMenu.click();
-    await menu.getByRole("link", { name: "Communities Dashboard", exact: true }).click();
+    const switcher = await openCommunitySwitcher(member);
+    await switcher.getByRole("link", { name: "Communities Dashboard", exact: true }).click();
     await expect(member).toHaveURL(/\/communities\/dashboard$/);
-    await expect(menu).toHaveCount(0);
+    await expect(switcher).toHaveCount(0);
     await member.goBack();
     await expect(member).toHaveURL(/\/home$/);
     await goToYourCommunities(member);
@@ -107,12 +108,13 @@ test("a verified owner invites a member who joins and persists a conversation", 
     });
     expect(topbarButtons).toEqual(["Debug", expect.stringMatching(/^Switch to (light|dark) mode$/), "Account menu"]);
 
-    // Desktop shows Your Communities in the header, so the menu does not repeat it.
+    // Desktop has the same switcher in the header, so the account menu does not repeat its links.
     const desktopHeader = page.getByRole("banner");
-    await expect(desktopHeader.getByRole("link", { name: "Your Communities", exact: true })).toBeVisible();
+    await expect(desktopHeader.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
+    await expect(communitySwitcherButton(page)).toBeVisible();
     await desktopHeader.getByRole("button", { name: "Account menu", exact: true }).click();
     await expect(page.locator("#account-menu").getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
-    await expect(page.locator("#account-menu").getByRole("link", { name: "Communities Dashboard", exact: true })).toBeVisible();
+    await expect(page.locator("#account-menu").getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(member.getByRole("link", { name: "Local Test Inbox", exact: true })).toHaveCount(0);
     await debug.click();

@@ -5,6 +5,7 @@ export const communityThemes = ["grove", "clay", "ink", "tide", "plum", "berry",
 export const communityThemeSchema = z.enum(communityThemes);
 export const communityRoleSchema = z.enum(["owner", "member"]);
 export const chatHistoryAccessSchema = z.enum(["all", "after-join"]);
+export const directMessagesModeSchema = z.enum(["on", "off"]);
 const communityLogoVersionSchema = z.string().regex(/^[a-f0-9]{16}$/);
 export const expectedCommunityLogoVersionHeader = "x-expected-logo-version";
 export const noCommunityLogoVersion = "none";
@@ -24,6 +25,8 @@ export const updateCommunityAppearanceSchema = z.strictObject({ theme: community
 
 export const chatHistorySettingSchema = z.strictObject({ chatHistory: chatHistoryAccessSchema });
 export const updateChatHistorySchema = z.strictObject({ chatHistory: chatHistoryAccessSchema, expectedChatHistory: chatHistoryAccessSchema });
+export const directMessagesSettingSchema = z.strictObject({ directMessages: directMessagesModeSchema });
+export const updateDirectMessagesSchema = z.strictObject({ directMessages: directMessagesModeSchema, expectedDirectMessages: directMessagesModeSchema });
 
 export const communitySchema = z.object({
   id: z.uuid(),
@@ -46,4 +49,7 @@ export type UpdateCommunityDetails = z.infer<typeof updateCommunityDetailsSchema
 export type ChatHistoryAccess = z.infer<typeof chatHistoryAccessSchema>;
 export type ChatHistorySetting = z.infer<typeof chatHistorySettingSchema>;
 export type UpdateChatHistory = z.infer<typeof updateChatHistorySchema>;
+export type DirectMessagesMode = z.infer<typeof directMessagesModeSchema>;
+export type DirectMessagesSetting = z.infer<typeof directMessagesSettingSchema>;
+export type UpdateDirectMessages = z.infer<typeof updateDirectMessagesSchema>;
 export type UpdateCommunityAppearance = z.infer<typeof updateCommunityAppearanceSchema>;

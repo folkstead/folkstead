@@ -1,7 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
-import type { ChatHistorySetting, Community, CommunityDetails, CreateCommunity, UpdateChatHistory, UpdateCommunityAppearance, UpdateCommunityDetails } from "../../../../libs/contracts/src/community.js";
+import type {
+  ChatHistorySetting, Community, CommunityDetails, CreateCommunity, DirectMessagesSetting, UpdateChatHistory, UpdateCommunityAppearance, UpdateCommunityDetails,
+  UpdateDirectMessages,
+} from "../../../../libs/contracts/src/community.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { community, membership } from "../db/schema.js";
@@ -119,6 +122,20 @@ export class CommunitiesService {
       if (current === chatHistory) return { chatHistory };
       if (current !== expectedChatHistory) throw settingsConflict();
       return { chatHistory: tx.update(community).set({ chatHistory }).where(eq(community.id, id)).returning().get().chatHistory };
+    }, { behavior: "immediate" });
+  }
+
+  directMessages(accountId: string, id: string): DirectMessagesSetting {
+    return { directMessages: this.memberships.require(accountId, id, "owner").community.directMessages };
+  }
+
+  // Off stops new conversations, messages, edits, and reactions; existing conversations stay readable.
+  updateDirectMessages(accountId: string, id: string, { directMessages, expectedDirectMessages }: UpdateDirectMessages): DirectMessagesSetting {
+    return this.db.transaction((tx) => {
+      const current = this.memberships.require(accountId, id, "owner").community.directMessages;
+      if (current === directMessages) return { directMessages };
+      if (current !== expectedDirectMessages) throw settingsConflict();
+      return { directMessages: tx.update(community).set({ directMessages }).where(eq(community.id, id)).returning().get().directMessages };
     }, { behavior: "immediate" });
   }
 

@@ -6,7 +6,7 @@ export const chatFeedSchema = z.enum(["community", "announcements"]);
 export type ChatFeed = z.infer<typeof chatFeedSchema>;
 
 const sequenceSchema = z.number().int().nonnegative();
-const messageTextSchema = z.string().trim().min(1).max(2_000);
+export const messageTextSchema = z.string().trim().min(1).max(2_000);
 export const chatQuoteExcerptLength = 280;
 export const chatMeetupQuote = "Shared a Meetup";
 export const chatThreadQuote = "Shared a discussion";

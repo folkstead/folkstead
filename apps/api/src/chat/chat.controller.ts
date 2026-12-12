@@ -9,13 +9,12 @@ import {
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
 import { AUTH } from "../auth/auth.js";
 import type { PlatformAuth } from "../auth/auth.js";
-import { platformAccount, readPlatformSession, SessionGuard } from "../auth/session.guard.js";
+import { platformAccount, SessionGuard } from "../auth/session.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { validation } from "../validation.js";
 import { ChatService } from "./chat.service.js";
-
-const heartbeatMilliseconds = 15_000;
+import { streamWakeups } from "./wakeup-stream.js";
 
 function operationKey(request: Request) {
   return validation(createOperationSchema, { operationKey: request.get(createOperationHeader) }).operationKey;
@@ -99,66 +98,13 @@ export class ChatController implements OnModuleDestroy {
     const selectedFeed = feed(value);
     const accountId = platformAccount(request).id;
     this.chat.access(accountId, communityId);
-    response.status(200);
-    response.set({
-      "Cache-Control": "no-cache, no-store", "Content-Type": "text/event-stream",
-      Connection: "keep-alive", "X-Accel-Buffering": "no",
+    streamWakeups({
+      request, response, auth: this.auth, db: this.db, accountId, streams: this.closeStreams,
+      authorize: () => this.chat.access(accountId, communityId),
+      head: () => this.chat.head(accountId, communityId, selectedFeed),
+      subscribe: (wake) => this.chat.subscribe(communityId, selectedFeed, wake),
+      data: (head) => ({ head }),
     });
-    response.flushHeaders();
-    let lastHead = -1;
-    let closed = false;
-    const sendHead = () => {
-      if (closed) return;
-      const current = this.chat.head(accountId, communityId, selectedFeed);
-      if (current !== lastHead) {
-        lastHead = current;
-        response.write(`event: wakeup\ndata: ${JSON.stringify({ head: current })}\n\n`);
-      }
-    };
-    let close = () => undefined;
-    let verifying = false;
-    let verifyAgain = false;
-    const verify = async (heartbeatComment = false) => {
-      if (closed) return;
-      if (verifying) {
-        verifyAgain = true;
-        return;
-      }
-      verifying = true;
-      try {
-        do {
-          verifyAgain = false;
-          const session = await readPlatformSession(this.auth, this.db, request.headers);
-          if (closed) return;
-          if (session.status !== "active" || session.account.id !== accountId) {
-            close();
-            return;
-          }
-          this.chat.access(accountId, communityId);
-          sendHead();
-          if (heartbeatComment && !response.writableEnded) response.write(": heartbeat\n\n");
-          heartbeatComment = false;
-        } while (verifyAgain && !closed);
-      } catch {
-        close();
-      } finally {
-        verifying = false;
-        if (verifyAgain && !closed) void verify();
-      }
-    };
-    const unsubscribe = this.chat.subscribe(communityId, selectedFeed, () => { void verify(); });
-    const heartbeat = setInterval(() => { void verify(true); }, heartbeatMilliseconds);
-    close = () => {
-      if (closed) return;
-      closed = true;
-      clearInterval(heartbeat);
-      unsubscribe();
-      this.closeStreams.delete(close);
-      if (!response.writableEnded) response.end();
-    };
-    this.closeStreams.add(close);
-    response.once("close", close);
-    sendHead();
   }
 
   onModuleDestroy() {

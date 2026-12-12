@@ -39,7 +39,8 @@ test("the topic author marks, replaces, and clears an outcome that members can f
 
     await member.reload();
     await expect(member.getByRole("heading", { name: "Replies", exact: true })).toBeVisible();
-    await expect(member.getByRole("button", { name: /outcome/i })).toHaveCount(0);
+    // In the page, not the header: the community switcher is named for "Outcome Garden".
+    await expect(member.getByRole("main").getByRole("button", { name: /outcome/i })).toHaveCount(0);
 
     await page.goto(topicUrl);
     await page.getByRole("button", { name: "Load more replies", exact: true }).click();
@@ -55,7 +56,8 @@ test("the topic author marks, replaces, and clears an outcome that members can f
     await member.reload();
     const memberSection = member.getByRole("region", { name: "Outcome", exact: true });
     await expect(memberSection).toBeVisible();
-    await expect(member.getByRole("button", { name: /outcome/i })).toHaveCount(0);
+    // In the page, not the header: the community switcher is named for "Outcome Garden".
+    await expect(member.getByRole("main").getByRole("button", { name: /outcome/i })).toHaveCount(0);
     const [sectionBox, repliesBox] = await Promise.all([
       member.getByRole("heading", { name: "Outcome", exact: true }).boundingBox(),
       member.getByRole("heading", { name: "Replies", exact: true }).boundingBox(),

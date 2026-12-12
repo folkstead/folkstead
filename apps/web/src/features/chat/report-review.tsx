@@ -6,7 +6,7 @@ import type { ChatReportItem, ChatReportOutcome } from "../../../../../libs/cont
 import { Button, Chip, EmptyState, Field } from "../../../../../libs/ui/src/controls";
 import { ApiError, api } from "../../api";
 import { NoticeContext, useCreateOperation, useOlderPages } from "../../state";
-import { reportDate } from "./chat-reports";
+import { reportDate, reportFeedLabel } from "./chat-reports";
 import "./chat.css";
 
 /** Owners and staff review the same report shape; staff reports add the community's name. */
@@ -23,10 +23,12 @@ const outcomeLabels: Record<ChatReportOutcome, string> = {
 
 export const ownerOutcomes: readonly ReviewOutcome[] = (["no-action", "message-removed", "member-action"] as const)
   .map((value) => ({ value, label: outcomeLabels[value] }));
+// Owners cannot remove a direct message, so a direct-message report offers no removal outcome.
+export const directOwnerOutcomes: readonly ReviewOutcome[] = ownerOutcomes.filter(({ value }) => value !== "message-removed");
 export const staffOutcomes: readonly ReviewOutcome[] = (["no-action", "community-suspended", "account-suspended"] as const)
   .map((value) => ({ value, label: outcomeLabels[value] }));
 
-const feedLabel = (report: ChatReportItem) => report.feed === "community" ? "Community Chat" : "Announcements";
+const feedLabel = (report: ChatReportItem) => reportFeedLabel(report.feed);
 const reporterName = (report: ChatReportItem) => report.reporterDisplayName ?? "Former member";
 const reportedName = (report: ChatReportItem) => report.reportedDisplayName ?? "Former member";
 const expiry = (report: ChatReportItem) => report.expired ? "Evidence expired" : "Expires " + reportDate(report.expiresAt);
@@ -75,7 +77,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
   /** The report's API path; the detail is read from it and resolved at `${path}/resolve`. */
   path: string;
   schema: ZodType<T>;
-  outcomes: readonly ReviewOutcome[];
+  outcomes: readonly ReviewOutcome[] | ((report: T) => readonly ReviewOutcome[]);
   messageLink: (report: T) => ReactNode;
   guidance: ReactNode;
 }) {
@@ -163,7 +165,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
         <fieldset className="theme-field" disabled={pending} aria-labelledby={legendId}>
           <legend id={legendId}>Outcome</legend>
           <div className="stack-tight">
-            {outcomes.map((option) => <label key={option.value} className="check check-row">
+            {(typeof outcomes === "function" ? outcomes(report) : outcomes).map((option) => <label key={option.value} className="check check-row">
               <input type="radio" name="outcome" value={option.value} checked={outcome === option.value} onChange={() => setOutcome(option.value)} />
               <span>{option.label}</span>
             </label>)}

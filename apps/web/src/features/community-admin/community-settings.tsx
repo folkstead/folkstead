@@ -3,8 +3,8 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { ZodType } from "zod";
-import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSchema, communitySchema, noCommunityLogoVersion } from "../../../../../libs/contracts/src/community";
-import type { ChatHistoryAccess, Community, CommunityDetails } from "../../../../../libs/contracts/src/community";
+import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSchema, communitySchema, directMessagesModeSchema, directMessagesSettingSchema, noCommunityLogoVersion } from "../../../../../libs/contracts/src/community";
+import type { ChatHistoryAccess, Community, CommunityDetails, DirectMessagesMode } from "../../../../../libs/contracts/src/community";
 import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { PanelHeading } from "../../../../../libs/ui/src/icons";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
@@ -104,6 +104,33 @@ export function ChatHistoryForm({ community, chatHistory }: { community: Communi
       </div>
     </fieldset>
     <p className="hint">Changing this applies to people who join from now on. Current members keep the history they can already read.</p>
+    <SettingsSave {...action} changed={changed} />
+  </form>;
+}
+
+const directMessagesOptions: Record<DirectMessagesMode, string> = { on: "On", off: "Off" };
+
+export function DirectMessagesForm({ community, directMessages }: { community: Community; directMessages: DirectMessagesMode }) {
+  const [draft, setDraft] = useState<{ expected: DirectMessagesMode; value: DirectMessagesMode }>();
+  const value = draft?.value ?? directMessages;
+  const action = useSettingsSave(communityPath(community.id) + "/settings/direct-messages", "Direct messages setting saved.", () => setDraft(undefined), directMessagesSettingSchema);
+  const changed = !!draft && draft.value !== draft.expected;
+  return <form className="panel form-stack" aria-labelledby="direct-messages-heading" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+    event.preventDefault();
+    if (draft && changed) action.save({ directMessages: draft.value, expectedDirectMessages: draft.expected });
+  }}>
+    <PanelHeading icon="chat"><h2 id="direct-messages-heading">Direct Messages</h2></PanelHeading>
+    <fieldset className="theme-field" disabled={action.pending}>
+      <legend>Direct messages</legend>
+      <div className="stack-tight">
+        {directMessagesModeSchema.options.map((option) => <label key={option} className="check check-row">
+          <input type="radio" name="directMessages" value={option} checked={value === option}
+            onChange={() => setDraft({ expected: draft?.expected ?? directMessages, value: option })} />
+          <span>{directMessagesOptions[option]}</span>
+        </label>)}
+      </div>
+    </fieldset>
+    <p className="hint">When off, members can’t start conversations or send direct messages. Existing conversations stay readable. You can’t see who messages whom.</p>
     <SettingsSave {...action} changed={changed} />
   </form>;
 }
