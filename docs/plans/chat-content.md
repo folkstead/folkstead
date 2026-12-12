@@ -1,7 +1,7 @@
 # Chat content
 
-Status: Proposed. Product decisions confirmed on Dec 11, 2026 are listed below;
-slices and technical design await review. Not authorized for implementation.
+Status: Slice 1 authorized for implementation on Dec 12, 2026, starting with a
+mockup review. Slices 2 to 8 are proposed. Product decisions are listed below.
 
 [Planning index](../plans.md) · [Virtue Crew parity](virtue-crew-parity.md#chat) ·
 [Community Chat](community-chat.md)
@@ -26,6 +26,12 @@ Confirmed by the user on Dec 11, 2026 and recorded in the
 4. **Mentions.** Any member can mention an individual. Only the owner and
    admins can mention everyone (decision 11).
 5. **Chat sounds** are carried (decision 20).
+6. **Reactions** gain laugh, surprised, and folded hands, to match Virtue
+   Crew's six (decision 31).
+7. **Photo limits** are as in the table below (decision 32).
+8. **An owner can turn photos off** separately for Community Chat, direct
+   messages, and Discussions (decision 33).
+9. **Discussions get no polls** for now (decision 34).
 
 Polls were not asked about separately. They are a Missing parity row (C10) and
 are planned here to match Virtue Crew.
@@ -53,7 +59,7 @@ existing community logo upload (`apps/api/src/communities/logo.service.ts`):
 - Backups and the restore check must cover the photo directories. Confirm what
   the current backup includes when Slice 1 is planned.
 
-Proposed limits, to confirm at review:
+Limits, confirmed by the user on Dec 12, 2026. The hourly cap is still to be set:
 
 | Limit | Message photo | Profile photo |
 | --- | --- | --- |
@@ -76,6 +82,9 @@ and nobody else:
 - Direct messages: the two participants.
 - A suspended member, a former member, and a member of another community get
   the same not-found answer as for a photo that does not exist.
+- Where the owner has turned photos off for a place, nobody can post a new
+  photo there. Photos already posted stay visible. Announcements have no
+  switch, because only the owner and admins post there.
 - Profile photos: active members of the community. A profile photo belongs to
   one community membership, in keeping with independent profiles. A member
   with two communities sets one in each.
@@ -143,12 +152,14 @@ Each slice is one PR with a user-visible outcome.
 - A photo with an optional caption, or a photo alone.
 - A full-size view that opens from the message and closes back to it.
 - Photos in quotes, reports, and removal. Search matches the caption.
+- The owner's switch for photos in Community Chat.
 
 Needs a mockup review of the composer and the full-size view.
 
 ### Slice 2 · Photos in direct messages, Announcements, and Discussions
 
-- The same composer and viewer in the three other places.
+- The same composer and viewer in the three other places, with the owner's
+  switches for direct messages and Discussions.
 - Direct-message reports include the photo, shared only with reviewers.
 
 Depends on Slice 1.
@@ -191,11 +202,18 @@ Depends on nothing. Needs a mockup review of the poll card.
 
 Depends on nothing; the push part follows the notifications plan.
 
+### Slice 8 · Three more reactions
+
+- Laugh, surprised, and folded hands join like, love, and celebrate in Chat
+  and direct messages.
+- A double tap on a photo adds a heart, as in Virtue Crew.
+
+Depends on nothing; the double tap follows Slice 1.
+
 ## Not in this plan
 
 - Several photos in one message, albums, video, and file attachments.
-- Reactions beyond Folkstead's three, and Virtue Crew's double-tap heart on a
-  photo. Folkstead keeps its own reactions.
+- Polls in Discussions.
 - Meetup photos shared into Chat and quick invite cards. They belong with
   shared Meetup photos and quick invites (parity rows M11, P3, C13).
 - A storage quota for each community. Raise it with
@@ -221,7 +239,7 @@ Source inspected, not run.
 | Mention of everyone limited to admins | `server/src/chat.ts` (`resolveMentions`) | Yes | Owner and admins |
 | Polls: two to six distinct options, private votes, optional live totals, closing | `server/src/chat-polls.ts` | Yes | The owner and admins can also close a poll |
 | A short tone, on by default, one tab plays, only after interaction | `client/src/chat-sounds.ts`, `client/src/chat-sound-receipts.ts` | Yes | The switch lives on the Notifications page |
-| Tap, double-tap, and hold gestures on a photo | `client/src/help-content.tsx` (`chat-photo-gestures`) | Tap and hold | No double-tap heart; Folkstead keeps its own reactions |
+| Tap, double-tap, and hold gestures on a photo | `client/src/help-content.tsx` (`chat-photo-gestures`) | Yes | The double tap arrives with Slice 8 |
 
 ## Verification
 
@@ -242,6 +260,4 @@ Each slice starts with failing checks for its acceptance cases. Across slices:
 
 ## Open questions
 
-- The limits in the table above.
-- Whether a community owner can turn photos off for their community.
-- Whether Discussions also get polls.
+- The hourly cap on photo uploads for each member.

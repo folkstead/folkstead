@@ -1,6 +1,6 @@
 # Virtue Crew parity
 
-Status: Tracking plan with thirty parity decisions confirmed on Dec 11, 2026.
+Status: Tracking plan with forty parity decisions confirmed on Dec 11 and 12, 2026.
 First audit on Dec 11, 2026 compared Virtue Crew at `129cfe1` with Folkstead
 `master` at `8bb5ac6`. This document records gaps and decisions. It does not
 authorize implementation, data migration, or a cutover; each gap needs its own
@@ -62,7 +62,7 @@ confirmed a different approach, the row is different by design, not a defect.
 
 ## Confirmed decisions
 
-The user confirmed these on Dec 11, 2026. They set the scope of parity and
+The user confirmed these on Dec 11 and 12, 2026. They set the scope of parity and
 supersede the earlier position named in each row. They do not authorize
 implementation.
 
@@ -98,6 +98,16 @@ implementation.
 | 28 | Terms? | Everyone accepts Folkstead's terms and privacy policy once, and again when they change. Community guidelines stay as today | Guidelines only | A6, L2 |
 | 29 | Roles after migration? | The Virtue Crew operator becomes the community owner; its admins get the admin role | None | O2, AD1 |
 | 30 | Profile photos? | Carried, planned with Chat photos because they share protected uploads | None | D2 |
+| 31 | Reactions? | Add laugh, surprised, and folded hands to Folkstead's three, so all six Virtue Crew reactions exist. Confirmed Dec 12, 2026 | Three reactions | C6 |
+| 32 | Photo limits? | Uploads up to 8 MB, stored at 1600 px on the longest side, one photo for each message | None | C8 |
+| 33 | Can an owner turn photos off? | Yes, separately for Community Chat, direct messages, and Discussions | None | C8 |
+| 34 | Polls in Discussions? | Not now | None | C10 |
+| 35 | Unclaimed migrated accounts? | Kept locked for 90 days, then deleted | None | O2 |
+| 36 | Posts by a migrated member who declines or never claims? | Kept without their name. Direct messages they sent are removed for them and kept for the other person | None | O2 |
+| 37 | Combining a migrated account with an existing one? | Not planned. Every Virtue Crew member is expected to arrive through migration | None | O2 |
+| 38 | Activity log retention? | 90 days | None | S4 |
+| 39 | Keeping this plan current? | A PR that changes a row's status updates this plan in the same PR | None | All |
+| 40 | What is built first? | [Chat content](chat-content.md) Slice 1, photos in Community Chat. Authorized for implementation on Dec 12, 2026 | None | C8 |
 
 The sign-in answer selected every option offered, including keeping email only.
 It is recorded here as every method being available, with email and password
@@ -202,7 +212,7 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C3 | Direct messages with mute and block | Same | Done | Slice 5 |
 | C4 | Edit and remove your own messages; admins remove others | Same | Done | |
 | C5 | Quoted replies | Same | Done | |
-| C6 | Reactions | Like, love, and celebrate | Done | |
+| C6 | Six reactions: thumbs up, heart, laugh, celebrate, surprised, and folded hands | Like, love, and celebrate | Partial | Add the three missing (decision 31); [Chat content](chat-content.md) Slice 8 |
 | C7 | Resume at the first unread message; unread counts | Same | Done | |
 | C8 | Photos, including photo-only messages, captions, and a full-size view | None | Missing | [Chat content](chat-content.md) Slices 1–2, proposed |
 | C9 | Mentions of a member or of everyone | None | Missing | [Chat content](chat-content.md) Slice 5 |

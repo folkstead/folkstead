@@ -42,7 +42,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Visual foundation](plans/visual-foundation.md) | Implemented | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
 | [Virtue Crew parity](plans/virtue-crew-parity.md) | Tracking plan; first audit and ten parity decisions confirmed Dec 11, 2026 | Checking what Virtue Crew can do that Folkstead cannot yet, choosing the next gap, or updating a row after a slice merges |
 | [Notifications](plans/notifications.md) | Proposed; four product decisions confirmed Dec 11, 2026 | Planning push notifications, notification privacy, quiet hours, or Android push |
-| [Chat content](plans/chat-content.md) | Proposed; product decisions confirmed Dec 11, 2026 | Planning photos, profile photos, Markdown, mentions, polls, or Chat sounds |
+| [Chat content](plans/chat-content.md) | Slice 1 authorized Dec 12, 2026; Slices 2–8 proposed | Planning photos, profile photos, Markdown, mentions, polls, or Chat sounds |
 | [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations and design decisions | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
 | [Native app and phone calendar](plans/native-app-and-calendar.md) | Slice 1 (Android app foundation) merged in PR #65; Slice 2 (Add to phone calendar) merged in PR #73; Slices 3–4 proposed | Working on the Capacitor app, native origins, or putting Meetups in a phone calendar |
 
