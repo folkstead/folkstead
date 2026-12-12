@@ -152,15 +152,33 @@ export async function fillDate(page: Page, name: string, format: "month-day" | "
   await editor.getByRole("button", { name: "Add field", exact: true }).click();
 }
 
-/** Completes the Add Choice Field inspector with a name and options, then adds the field. */
-export async function fillChoice(page: Page, name: string, options: string[]) {
+/** Completes the Add Choice Field inspector with a name, a selection, and options, then adds the field. */
+export async function fillChoice(page: Page, name: string, options: string[], selection: "single" | "multiple" = "multiple") {
   const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
   await expect(editor.getByRole("heading", { name: "Add Choice Field", exact: true })).toBeVisible();
   await editor.getByLabel("Field name", { exact: true }).fill(name);
+  await editor.getByLabel("Selection", { exact: true }).selectOption(selection);
   for (const [index, label] of options.entries()) {
     if (index > 0) await editor.getByRole("button", { name: "Add option", exact: true }).click();
     await editor.getByLabel("Option " + (index + 1), { exact: true }).fill(label);
   }
+  await editor.getByRole("button", { name: "Add field", exact: true }).click();
+}
+
+/** Completes the Add Text Field inspector with a name and length, then adds the field. */
+export async function fillText(page: Page, name: string, length: "short" | "multiline") {
+  const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
+  await expect(editor.getByRole("heading", { name: "Add Text Field", exact: true })).toBeVisible();
+  await editor.getByLabel("Field name", { exact: true }).fill(name);
+  await editor.getByLabel("Length", { exact: true }).selectOption(length);
+  await editor.getByRole("button", { name: "Add field", exact: true }).click();
+}
+
+/** Completes the Add Link Field inspector with a name, then adds the field. */
+export async function fillLink(page: Page, name: string) {
+  const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
+  await expect(editor.getByRole("heading", { name: "Add Link Field", exact: true })).toBeVisible();
+  await editor.getByLabel("Field name", { exact: true }).fill(name);
   await editor.getByRole("button", { name: "Add field", exact: true }).click();
 }
 

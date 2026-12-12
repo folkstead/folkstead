@@ -36,7 +36,7 @@ test("owners add a Choice field and members publish their choices only after con
     await page.goto(settingsPath);
     const toolbox = page.getByRole("region", { name: "Widget Toolbox" });
     const inspector = page.getByRole("region", { name: "Property Inspector", exact: true });
-    await expect(toolbox.getByRole("button", { name: /^Add (date|choice)$/ })).toHaveText([/Date/, /Choice/]);
+    await expect(toolbox.getByRole("button", { name: /^Add (date|text|link|choice)$/ })).toHaveText([/Date/, /Text/, /Link/, /Choice/]);
     await toolbox.getByRole("button", { name: "Add choice", exact: true }).press("Enter");
     await expect(inspector.getByRole("heading", { name: "Add Choice Field", exact: true })).toBeVisible();
     await expect(inspector.getByText("Community Visible", { exact: true })).toBeVisible();
