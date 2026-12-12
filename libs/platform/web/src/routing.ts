@@ -8,7 +8,7 @@ import { ApiError } from "./api";
  * router: its root route renders the Shell, which reads the parent routes, so they stay together there. The
  * id and full path are literal so child routes keep their typed paths and links.
  */
-type ParentRoute<TId extends string, TFullPath extends string, TContext, TParams> = Omit<AnyRoute, "id" | "fullPath" | "types"> & {
+export type ParentRoute<TId extends string, TFullPath extends string, TContext, TParams> = Omit<AnyRoute, "id" | "fullPath" | "types"> & {
   id: TId;
   fullPath: TFullPath;
   types: Omit<AnyRoute["types"], "id" | "fullPath" | "allContext" | "allParams" | "fullSearchSchema" | "fullSearchSchemaInput"> & {
@@ -52,3 +52,6 @@ export function chatSearchQuery(search: Record<string, unknown>): { q?: string; 
     ? { q, ...(typeof search.cursor === "string" && search.cursor.length <= 2_000 ? { cursor: search.cursor } : {}) }
     : {};
 }
+
+/** The signed-in route that holds account pages and the community list. It has no path of its own. */
+export type SecureParent = ParentRoute<"/secure", "/", { email: string }, Record<never, never>>;

@@ -18,6 +18,8 @@
     { "path": "../../libs/profile-dates/api" },
     { "path": "../../libs/profile-dates/contracts" },
     { "path": "../../libs/usual-times/api" },
-    { "path": "../../libs/usual-times/contracts" }
+    { "path": "../../libs/usual-times/contracts" },
+    { "path": "../../libs/communities/api" },
+    { "path": "../../libs/communities/contracts" }
   ]
 }

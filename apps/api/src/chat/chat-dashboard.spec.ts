@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { expect, it } from "vitest";
 import { chatMessageSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
-import { dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
+import { dashboardUnreadCommunitiesSchema } from "#communities/contracts";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { chatReadPosition } from "../db/schema.js";
 import { membership, user } from "#platform/api/schema";

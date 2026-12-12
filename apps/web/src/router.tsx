@@ -21,15 +21,14 @@ import { listenForChatSoundUnlock } from "./features/chat/chat-sounds";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { OwnProfileRequiredPrompt, profileRoutes, SharedProfile } from "#profile-dates/web";
 import { usualTimesRoutes } from "#usual-times/web";
+import { communitiesRoutes } from "#communities/web";
 import { ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
 import { NotificationsPage } from "./routes/notifications";
 import { AuthPage } from "./routes/auth";
-import { CommunitiesPage, CommunityFrame } from "./routes/communities";
-import { CommunitiesDashboardPage } from "./routes/communities-dashboard";
+import { CommunityFrame } from "./routes/community-frame";
 import { CommunitySwitcher } from "./routes/community-switcher";
 import { discussionRoutes } from "./features/discussions/routes";
-import { CreateCommunityPage } from "./routes/create-community";
 import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
 import { InvitationUnavailable, JoinPage } from "./routes/join";
@@ -392,37 +391,10 @@ const index = createRoute({
   },
 });
 
-const communities = createRoute({
-  getParentRoute: () => secure,
-  path: "/communities",
-  loader: ({ abortController }) => api("/api/me/communities", communitiesSchema, { signal: abortController.signal }),
-  component: function Communities() {
-    return <CommunitiesPage communities={communities.useLoaderData()} />;
-  },
-});
-
 const notifications = createRoute({
   getParentRoute: () => secure,
   path: "/account/notifications",
   component: NotificationsPage,
-});
-
-const communitiesDashboard = createRoute({
-  getParentRoute: () => secure,
-  path: "/communities/dashboard",
-  component: function Dashboard() {
-    const { email } = communitiesDashboard.useRouteContext();
-    return <CommunitiesDashboardPage key={email} email={email} />;
-  },
-});
-
-const createCommunity = createRoute({
-  getParentRoute: () => secure,
-  path: "/communities/new",
-  component: function CreateCommunity() {
-    const setNotice = useContext(NoticeContext);
-    return <CreateCommunityPage onCreated={() => setNotice("Community created.")} />;
-  },
 });
 
 const community = createRoute({
@@ -568,7 +540,7 @@ const communityAdmin = communityAdminRoute(community);
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([index, communities, communitiesDashboard, ...usualTimesRoutes(secure), notifications, createCommunity, community.addChildren([
+    secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, community.addChildren([
       home, legacyWelcome, members, memberProfile,
       ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),

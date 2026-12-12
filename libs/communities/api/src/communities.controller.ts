@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateChatHistorySchema, updateChatNoticesSchema, updateChatPhotosSchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateCommunityTimeZoneSchema, updateDirectMessagesSchema } from "../../../../libs/contracts/src/community.js";
-import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
+import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateChatHistorySchema, updateChatNoticesSchema, updateChatPhotosSchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateCommunityTimeZoneSchema, updateDirectMessagesSchema } from "#contracts/community";
+import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import { LogoService } from "./logo.service.js";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { CommunitiesService } from "./communities.service.js";

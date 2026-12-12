@@ -1,0 +1,17 @@
+{
+  "name": "communities-api",
+  "projectType": "library",
+  "tags": ["layer:api", "feature:communities"],
+  "sourceRoot": "libs/communities/api/src",
+  "targets": {
+    "lint": { "command": "eslint libs/communities/api" },
+    "typecheck": {
+      "command": "tsc -p libs/communities/api && node tools/check-library-declarations.ts libs/communities/api",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
+    "test": {
+      "command": "vitest run --config libs/communities/api/vitest.config.ts",
+      "inputs": ["default", "^default", "{workspaceRoot}/apps/api/migrations/**/*"]
+    }
+  }
+}

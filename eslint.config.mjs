@@ -32,7 +32,8 @@ const layers = {
  */
 const features = {
   "profile-dates": [],
-  "usual-times": []
+  "usual-times": [],
+  communities: []
 };
 
 /** The module boundary rule, allowing only the given relative imports (regular expressions) into other projects. */

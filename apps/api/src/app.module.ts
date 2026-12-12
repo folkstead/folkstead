@@ -3,6 +3,7 @@ import { demoAdmission } from "./demo/admission.js";
 import { mountDemo } from "./demo/demo.js";
 import { Controller, Get, Module, Req, UseGuards } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
+import { dirname, resolve } from "node:path";
 import { NestFactory } from "@nestjs/core";
 import { ExpressAdapter } from "@nestjs/platform-express";
 import type { NestExpressApplication } from "@nestjs/platform-express";
@@ -14,11 +15,9 @@ import type { AppConfig } from "./config.js";
 import { accountChangedCode, accountHeader } from "../../../libs/contracts/src/account.js";
 import { createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
-import { CommunitiesController } from "./communities/communities.controller.js";
-import { CommunitiesService } from "./communities/communities.service.js";
+import { CommunitiesModule, logoMaxBytes } from "#communities/api";
 import { ConversationsModule } from "./conversations/conversations.module.js";
 import { chatPhotoMaxBytes } from "../../../libs/contracts/src/chat.js";
-import { LogoService, logoMaxBytes } from "./communities/logo.service.js";
 import { openDatabase } from "./db/database.js";
 import { InvitationsController } from "./invitations/invitations.controller.js";
 import { InvitationsService } from "./invitations/invitations.service.js";
@@ -66,8 +65,9 @@ class AppModule {
       module: AppModule,
       imports: [ChatFeedWakeupsModule, meetups, conversations, ChatModule.register(database.db, auth, config, meetups, conversations),
         DirectMessagesModule.register(database.db, auth, config), StaffModule.register(database.db, auth, config),
-        UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth)],
-      controllers: [PlatformController, CommunitiesController, InvitationsController, MembersController],
+        UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth),
+        CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"))],
+      controllers: [PlatformController, InvitationsController, MembersController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: DATABASE, useValue: database.db },
@@ -75,9 +75,7 @@ class AppModule {
         { provide: MAIL, useValue: mail },
         SessionGuard,
         MembershipGuard,
-        CommunitiesService,
         InvitationsService,
-        LogoService,
         MembersService,
       ],
     };

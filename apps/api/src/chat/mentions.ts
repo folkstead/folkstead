@@ -6,7 +6,7 @@ import {
 } from "../../../../libs/contracts/src/mention.js";
 import type { MentionSuggestionsQuery, MessageMention } from "../../../../libs/contracts/src/mention.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
-import { comparableDisplayName } from "../communities/display-names.js";
+import { comparableDisplayName } from "#communities/api";
 import type { AppDatabase } from "../db/database.js";
 import { activeCommunityMember } from "#platform/api";
 import { membership, user } from "#platform/api/schema";

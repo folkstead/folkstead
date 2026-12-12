@@ -1,83 +1,12 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
-import { Button, ChevronIcon, Chip, EmptyState, PageHeader, UnreadCount } from "@folkstead/ui/controls";
+import { UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { communityPath, urls } from "#platform/web";
 import { shownCount } from "../features/chat/chat-rail";
 import { useChatNavUnread } from "../features/chat/chat-nav-unread";
 import { useChatSounds } from "../features/chat/chat-sounds";
 import { enterChatCommunity } from "../features/chat/draft-store";
-
-export function CommunityMark({ name, logo }: { name: string; logo?: string | undefined }) {
-  return logo
-    ? <img className="mark" src={logo} alt="" />
-    : <span className="mark" aria-hidden="true">{Array.from(name.trim())[0] ?? "F"}</span>;
-}
-
-export function CommunityPreview({ name, purpose, theme, logo }: {
-  name: string;
-  purpose: string;
-  theme?: Community["theme"] | undefined;
-  logo?: string | undefined;
-}) {
-  return (
-    <aside className="preview" data-theme={theme}>
-      <CommunityMark name={name} logo={logo} />
-      <span className="chip">Invite-only membership</span>
-      <h2 className="preview-title">{name || "Your community"}</h2>
-      <p className="reading-text">{purpose || "Your community purpose will appear here."}</p>
-    </aside>
-  );
-}
-
-export function communityLogo(community: Pick<Community, "id" | "hasLogo" | "logoVersion">) {
-  if (!community.hasLogo) return undefined;
-  const path = communityPath(community.id) + "/logo";
-  return urls.api(community.logoVersion ? path + "?v=" + encodeURIComponent(community.logoVersion) : path);
-}
-
-export function CommunitiesPage({ communities }: { communities: Community[] }) {
-  const id = useId();
-  const create = <Button asChild><Link to="/communities/new">Create a community</Link></Button>;
-  return (
-    <>
-      <PageHeader title="Your Communities" barAction="plus" actions={communities.length ? create : undefined}>Choose where you’d like to spend time today.</PageHeader>
-      {communities.length ? (
-        <div className="stack">
-          <div className="panel settings-list">
-            <ul className="item-rows">
-              <li>
-                <Link to="/communities/dashboard" aria-labelledby={id + "-title"} aria-describedby={id + "-description"}>
-                  <span className="item-title" id={id + "-title"}>Communities Dashboard</span>
-                  <span className="hint" id={id + "-description"}>Upcoming meetups and unread messages across your communities.</span>
-                  <ChevronIcon />
-                </Link>
-              </li>
-            </ul>
-          </div>
-          <ul className="community-list">
-            {communities.map((community) => (
-              <li className="panel linked-card community-card" data-theme={community.theme} key={community.id}>
-                <CommunityMark name={community.name} logo={communityLogo(community)} />
-                <div className="stack-tight">
-                  <h2><Link to="/c/$slug/home" params={{ slug: community.slug }}>{community.name}</Link></h2>
-                  <p className="reading-text clamp-2">{community.purpose}</p>
-                  <p className="community-card-foot">
-                    {community.membership.role === "owner" && <Chip tone="accent">Owner</Chip>}
-                    <span className="hint">Your name here is {community.membership.displayName}.</span>
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <EmptyState title="No communities yet" action={create}>Create a community, or open an invitation link from someone you know.</EmptyState>
-      )}
-    </>
-  );
-}
 
 export function CommunityFrame({ community }: { community: Community }) {
   enterChatCommunity(community.id);

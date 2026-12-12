@@ -7,10 +7,9 @@ import { chatHistoryAccessSchema, chatHistorySettingSchema, chatNoticesSettingSc
 import type { ChatHistoryAccess, ChatNoticesSetting, ChatPhotosMode, Community, CommunityDetails, DirectMessagesMode, NoticeMode } from "@folkstead/contracts/community";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
-import { api, ApiError, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
-import { CommunityMark, communityLogo } from "../../routes/communities";
+import { api, ApiError, communityLogo, CommunityMark, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { AppearancePreview } from "./appearance-preview";
-import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "./community-appearance-controls";
+import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "#communities/web";
 
 function useSettingsSave(path: string, savedMessage: string, discard: () => void, response: ZodType = communitySchema) {
   const router = useRouter();

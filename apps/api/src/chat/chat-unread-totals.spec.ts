@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { chatMessageSchema, chatUnreadSummarySchema } from "../../../../libs/contracts/src/chat.js";
-import { communityUnreadTotalsSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
+import { communityUnreadTotalsSchema } from "#communities/contracts";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { chatReadPosition } from "../db/schema.js";
 import { membership, user } from "#platform/api/schema";

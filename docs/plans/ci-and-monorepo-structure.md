@@ -673,6 +673,36 @@ Feature moves:
     membership status directly, as other feature specs do. No test was
     dropped (104 API, 76 web). `openFeatureTestApp`'s `createCommunity` takes
     an optional owner display name.
+- Communities: implemented in [#176](https://github.com/folkstead/folkstead/pull/176).
+  - Contracts: only the Communities Dashboard schemas moved
+    (`#communities/contracts`). `community.ts` stays shared: the platform
+    schema reads its themes, and every feature uses `Community`.
+  - API: the whole feature, as `CommunitiesModule.register(db, auth, logos)`.
+    The logo folder is passed in instead of the app's config. Chat,
+    Invitations, and Meetups import `#communities/api`. Its main spec runs on
+    `openFeatureTestApp`. The logo, display name, time zone migration, and
+    contract specs stay in `apps/api`: they need the app's upload limit, other
+    features, the migrations, or shared contracts. The feature has no tables of
+    its own, so `drizzle.config.ts` is unchanged.
+  - Web: Your Communities, the Communities Dashboard, Create a community, and
+    the theme and logo controls, which Community Admin now imports from
+    `#communities/web`. The community frame (the `/c/$slug` route's component,
+    which reads Chat), the switcher (in the Shell), and the community home (it
+    combines Chat, Meetups, and Profile Dates) stay in the app. The moved CSS
+    is still imported from `styles.css`, so its place in the cascade is unchanged.
+  - Moved to `libs/platform/web`: the community mark, preview, and logo
+    address; list sizes kept for skeletons; `localZone` (from Meetups); and
+    the parent route type, with a new `SecureParent`.
+  - Problem: route hooks in a library return `any`, because only the app
+    registers the route tree. The Usual Times page already passes such an
+    `any` on unchecked. The dashboard checks the account it reads with Zod.
+    Settle a typed pattern before features with many routes move.
+  - Problem: ESLint's `project` list lints a file with the first program that
+    includes it. That can be another library's program, which reaches the file
+    through `paths`. `communities-web` sorts before `platform-web`, so
+    `native.ts` lost its `env.d.ts` declaration. The declaration now lives in
+    `native.ts`. Later moves can hit the same problem; `projectService` would
+    avoid it.
 
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.

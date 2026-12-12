@@ -1,14 +1,12 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { ZodType } from "zod";
-import { communitiesDashboardSchema, dashboardMeetupLimit, dashboardUnreadCommunitiesSchema } from "@folkstead/contracts/communities-dashboard";
-import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "@folkstead/contracts/communities-dashboard";
+import { communitiesDashboardSchema, dashboardMeetupLimit, dashboardUnreadCommunitiesSchema } from "#communities/contracts";
+import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "#communities/contracts";
 import { BackLink, Button, ChevronIcon, Chip, EmptyState, InlineError, PageHeader, Skeleton, SkeletonList, SkeletonRegion } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import type { IconName } from "@folkstead/ui/icons";
-import { api, ApiError, sessionSchema, rememberCount, skeletonCount } from "#platform/web";
-import { localZone } from "../features/meetups/meetup-time";
-import { CommunityMark, communityLogo } from "./communities";
+import { api, ApiError, CommunityMark, communityLogo, localZone, rememberCount, sessionSchema, skeletonCount } from "#platform/web";
 import { groupByDay } from "./dashboard-days";
 
 

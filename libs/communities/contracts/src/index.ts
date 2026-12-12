@@ -1,6 +1,7 @@
+// Communities contracts: the Communities Dashboard and the unread totals the community switcher shows.
 import { z } from "zod";
-import { communityLogoVersionSchema, communityThemeSchema } from "./community.js";
-import { meetupSummarySchema } from "./meetup.js";
+import { communityLogoVersionSchema, communityThemeSchema } from "#contracts/community";
+import { meetupSummarySchema } from "#contracts/meetup";
 
 export const dashboardMeetupLimit = 5;
 

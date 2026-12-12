@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { communityUnreadTotalsSchema } from "../../../libs/contracts/src/communities-dashboard.js";
+import { communityUnreadTotalsSchema } from "#communities/contracts";
 import { communitySwitcherButton, createCommunity, goToYourCommunities, invite, join, openAccountMenu, openCommunitySwitcher, signUp } from "./fixtures.js";
 
 const north = "Switch North";

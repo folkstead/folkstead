@@ -2,8 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { dashboardMeetupLimit } from "../../../../libs/contracts/src/communities-dashboard.js";
-import type { CommunitiesDashboard } from "../../../../libs/contracts/src/communities-dashboard.js";
+import { dashboardMeetupLimit } from "#communities/contracts";
+import type { CommunitiesDashboard } from "#communities/contracts";
 import { meetupNoticeChangeSchema, meetupTimeOptions } from "../../../../libs/contracts/src/meetup.js";
 import type {
   CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange, MeetupUpdateChange,
@@ -11,7 +11,7 @@ import type {
 } from "../../../../libs/contracts/src/meetup.js";
 import { AttendanceNotices } from "../chat/attendance-notices.js";
 import { ChatFeedWakeups, recordChatChange } from "../chat/feed-changes.js";
-import { dashboardCommunityColumns, projectDashboardCommunity } from "../communities/dashboard-community.js";
+import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
 import type { AppDatabase } from "../db/database.js";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
 import { activeCommunityAccount, activeCommunityMember, MembershipGuard, DATABASE } from "#platform/api";

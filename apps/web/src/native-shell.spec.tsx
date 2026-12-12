@@ -111,14 +111,12 @@ const community = communitySchema.parse({
 
 describe("URLs that leave the page", () => {
   it("loads community logos from the backend in the native app", async () => {
-    await load(true);
-    const { communityLogo } = await import("./routes/communities");
+    const { communityLogo } = await load(true);
     expect(communityLogo(community)).toBe(`https://folkstead.app/api/communities/${community.id}/logo?v=0123456789abcdef`);
   });
 
   it("keeps community logos relative in a browser", async () => {
-    await load(false);
-    const { communityLogo } = await import("./routes/communities");
+    const { communityLogo } = await load(false);
     expect(communityLogo(community)).toBe(`/api/communities/${community.id}/logo?v=0123456789abcdef`);
   });
 

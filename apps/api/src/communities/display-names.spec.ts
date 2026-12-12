@@ -7,7 +7,7 @@ import { memberDirectorySchema } from "../../../../libs/contracts/src/members.js
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
 import { membership, user } from "#platform/api/schema";
-import { assertDisplayNameAvailable } from "./display-names.js";
+import { assertDisplayNameAvailable } from "#communities/api";
 
 const duplicate = "That name is already used in this community. Choose a different one.";
 let app: TestApp;

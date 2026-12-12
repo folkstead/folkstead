@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { communitiesSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
-import { openTestApp } from "../testing/test-app.js";
-import { community, membership, user } from "#platform/api/schema";
-import type { TestApp } from "../testing/test-app.js";
+import { communitiesSchema, communitySchema } from "#contracts/community";
+import { community, membership, user } from "#platform/api";
+import { openFeatureTestApp } from "#platform/api-testing";
+import type { FeatureTestApp } from "#platform/api-testing";
+import { CommunitiesModule } from "./communities.module.js";
 
 const draft = {
   name: "The Sunday Table",
@@ -13,16 +16,19 @@ const draft = {
   guidelines: "Respect each other’s privacy.",
   theme: "grove",
 };
-let app: TestApp;
+// Logo uploads go through the app's upload limit, and display names cross into Invitations and Members, so both are
+// tested with the whole app in apps/api/src/communities.
+
+let app: FeatureTestApp;
 let ownerCookie: string;
 let outsiderCookie: string;
 
 beforeAll(async () => {
-  app = await openTestApp();
-  await app.register("owner@example.test");
-  await app.register("outsider@example.test");
-  ownerCookie = await app.signIn("owner@example.test");
-  outsiderCookie = await app.signIn("outsider@example.test");
+  app = await openFeatureTestApp((db, auth) => [CommunitiesModule.register(db, auth, join(tmpdir(), "folkstead-logos-" + randomUUID()))]);
+  app.register("owner@example.test");
+  app.register("outsider@example.test");
+  ownerCookie = app.signIn("owner@example.test");
+  outsiderCookie = app.signIn("outsider@example.test");
 });
 
 afterAll(async () => app?.close());

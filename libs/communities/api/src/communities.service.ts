@@ -4,8 +4,8 @@ import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type {
   ChatHistorySetting, ChatNoticesSetting, ChatPhotosSetting, Community, CommunityDetails, CreateCommunity, DirectMessagesSetting, UpdateChatHistory, UpdateChatNotices, UpdateChatPhotos,
   UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone, UpdateDirectMessages,
-} from "../../../../libs/contracts/src/community.js";
-import type { AppDatabase } from "../db/database.js";
+} from "#contracts/community";
+import type { Database } from "#platform/api";
 import { communityLogoVersion } from "./logo.service.js";
 import { DATABASE, MembershipGuard } from "#platform/api";
 import { community, membership } from "#platform/api/schema";
@@ -29,7 +29,7 @@ function createFingerprint({ name, purpose, guidelines, theme, displayName }: Cr
   return createHash("sha256").update(JSON.stringify([name, purpose, guidelines, theme, displayName])).digest("hex");
 }
 
-type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 function preserveLegacyCreateRequest(tx: Transaction, current: typeof community.$inferSelect) {
   // Existing operation keys still refer to the settings before the first edit.
@@ -45,7 +45,7 @@ function preserveLegacyCreateRequest(tx: Transaction, current: typeof community.
 @Injectable()
 export class CommunitiesService {
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
   ) {}
 

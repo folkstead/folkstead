@@ -9,8 +9,7 @@ import {
 import type { Invitation } from "@folkstead/contracts/invitation";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Chip, Field, InlineError } from "@folkstead/ui/controls";
-import { api, apiAction, ApiError, communityPath, isNative, jsonPost, urls, useAction } from "#platform/web";
-import { CommunityPreview, communityLogo } from "./communities";
+import { api, apiAction, ApiError, communityLogo, communityPath, CommunityPreview, isNative, jsonPost, urls, useAction } from "#platform/web";
 
 function tone(invitation: Invitation) {
   if (invitation.status === "accepted") return "success";
