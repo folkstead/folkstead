@@ -329,6 +329,9 @@ better than Slice 6 alone.
 - `.meetup-view` has `view-transition-name: meetup-view`. Its fade and size
   change last 150 ms. The page snapshot (`root`) does not animate, so the
   header, **Find a time**, and the tabs stay still.
+- On phones, the fixed bottom navigation has its own still layer during the
+  switch. Without it, the fading list layer painted over the navigation, so the
+  bar seemed to vanish and reappear.
 - Without `document.startViewTransition`, the router commits directly and the
   switch is the Slice 6 swap. Under reduced motion the links start no
   transition.

@@ -226,11 +226,16 @@ main { padding-top: 16px; }
 }
 .meetup-toolbar { gap: var(--space-2); }
 .meetup-view[aria-busy="true"] { opacity: .6; }
-/* Only the Meetup view links start view transitions; the page header and tabs stay still. */
+/* Only the Meetup view links start view transitions; the page header and tabs stay still.
+   The fixed mobile nav gets its own layer so the fading list never paints over it. */
 .meetup-view { view-transition-name: meetup-view; }
+:root:has(.meetup-view) .community-mobile-nav { view-transition-name: community-mobile-nav; }
 :root:has(.meetup-view)::view-transition-group(root),
 :root:has(.meetup-view)::view-transition-old(root),
-:root:has(.meetup-view)::view-transition-new(root) { animation: none; }
+:root:has(.meetup-view)::view-transition-new(root),
+:root:has(.meetup-view)::view-transition-group(community-mobile-nav),
+:root:has(.meetup-view)::view-transition-old(community-mobile-nav),
+:root:has(.meetup-view)::view-transition-new(community-mobile-nav) { animation: none; }
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-group(meetup-view),
   ::view-transition-old(meetup-view),
