@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import type { z } from "zod";
+import { z } from "zod";
 import { meetupWriteResultSchema } from "../../../../../libs/contracts/src/meetup";
 import type { meetupPageSchema } from "../../../../../libs/contracts/src/meetup";
 import { api, ApiError, communityPath } from "../../api";
@@ -17,6 +17,23 @@ export function meetupListPath(communityId: string, view: MeetupView, cursor?: s
 }
 
 export type MeetupPage = z.infer<typeof meetupPageSchema>;
+
+export function ballotPath(communityId: string, ballotId?: string) {
+  return communityPath(communityId) + "/meetup-ballots" + (ballotId ? "/" + encodeURIComponent(ballotId) : "");
+}
+
+// Meetup writes answer with the Meetup's id; ballot writes also name the Meetup a conversion created.
+const writeResultSchema = meetupWriteResultSchema.extend({ meetupId: z.uuid().nullable().optional() });
+
+const conflictCodes = {
+  stale: ["MEETUP_STALE", "MEETUP_BALLOT_STALE"],
+  unavailable: ["MEETUP_ACTION_UNAVAILABLE", "MEETUP_BALLOT_ACTION_UNAVAILABLE"],
+  operation: ["MEETUP_OPERATION_CONFLICT", "MEETUP_BALLOT_OPERATION_CONFLICT"],
+};
+
+function includesCode(codes: string[], error: ApiError) {
+  return error.code !== undefined && codes.includes(error.code);
+}
 
 export function meetupAccessDenied(error: unknown) {
   return error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404);
@@ -99,7 +116,7 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => P
     path: string;
     method: "POST" | "PATCH" | "PUT";
     body: object;
-    onSaved: (id: string) => void | Promise<void>;
+    onSaved: (id: string, meetupId: string | null) => void | Promise<void>;
     onUnavailable: (() => Promise<void>) | undefined;
   };
   const unresolved = useRef<Mutation>();
@@ -113,8 +130,11 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => P
       setUncertain(false);
       unresolved.current = undefined;
       let id: string;
+      let meetupId: string | null;
       try {
-        ({ id } = await api(path, meetupWriteResultSchema, operation.request(body, method, path)));
+        const result = await api(path, writeResultSchema, operation.request(body, method, path));
+        id = result.id;
+        meetupId = result.meetupId ?? null;
       } catch (error) {
         if (stillHere()) {
           if (meetupAccessDenied(error)) {
@@ -122,22 +142,23 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => P
             else await router.invalidate();
             return;
           }
-          if (error instanceof ApiError && error.code === "MEETUP_STALE") {
+          const subject = error instanceof ApiError && error.code?.startsWith("MEETUP_BALLOT_") ? "ballot" : "meetup";
+          if (error instanceof ApiError && includesCode(conflictCodes.stale, error)) {
             setConflict(true);
             action.setStatus({ message: onStale
-              ? "This meetup has changed. Review the latest details before trying again."
-              : "This meetup has changed. Refresh and review the latest details before trying again.", fields: {} });
+              ? `This ${subject} has changed. Review the latest details before trying again.`
+              : `This ${subject} has changed. Refresh and review the latest details before trying again.`, fields: {} });
             await onStale?.();
             return;
           }
-          if (error instanceof ApiError && error.code === "MEETUP_ACTION_UNAVAILABLE") {
+          if (error instanceof ApiError && includesCode(conflictCodes.unavailable, error)) {
             await onUnavailable?.();
-            if (stillHere()) action.setStatus({ message: "That action is no longer available for this meetup.", fields: {} });
+            if (stillHere()) action.setStatus({ message: `That action is no longer available for this ${subject}.`, fields: {} });
             return;
           }
-          if (error instanceof ApiError && error.code === "MEETUP_OPERATION_CONFLICT") {
+          if (error instanceof ApiError && includesCode(conflictCodes.operation, error)) {
             operation.complete();
-            action.setStatus({ message: "This request doesn’t match the earlier save. Check the meetup before trying again.", fields: {} });
+            action.setStatus({ message: `This request doesn’t match the earlier save. Check the ${subject} before trying again.`, fields: {} });
             return;
           }
           if (!(error instanceof ApiError) || error.status >= 500) {
@@ -148,7 +169,7 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => P
         throw error;
       }
       operation.complete();
-      if (stillHere()) await onSaved(id);
+      if (stillHere()) await onSaved(id, meetupId);
     });
   }
   return { ...action, conflict, uncertain, acknowledge() {

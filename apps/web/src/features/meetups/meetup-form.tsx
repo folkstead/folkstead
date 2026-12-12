@@ -9,6 +9,7 @@ import { BackLink, Button, Field, PageHeader } from "../../../../../libs/ui/src/
 import { NoticeContext } from "../../state";
 import { localZone, MeetupStatus, MeetupTime, modeLabels, wallTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
+import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
 
 type Draft = Omit<CreateMeetup, "durationMinutes" | "utcOffsetMinutes"> & {
   durationMinutes: string;
@@ -33,22 +34,6 @@ function scheduleChanged(draft: Draft, base: Draft) {
     || Number(draft.durationMinutes) !== Number(base.durationMinutes)
     || draft.mode !== base.mode || (draft.mode !== "online" && draft.location.trim() !== base.location)
     || (draft.mode !== "in-person" && draft.meetingUrl.trim() !== base.meetingUrl);
-}
-
-function validZone(zone: string) {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: zone });
-    return true;
-  } catch (error) {
-    if (error instanceof RangeError) return false;
-    throw error;
-  }
-}
-
-function offsetLabel(minutes: number) {
-  const absolute = Math.abs(minutes);
-  return "UTC" + (minutes < 0 ? "−" : "+") + String(Math.floor(absolute / 60)).padStart(2, "0")
-    + ":" + String(absolute % 60).padStart(2, "0");
 }
 
 export function EditMeetup({ community, initial }: { community: Community; initial: MeetupDetail }) {
@@ -85,7 +70,7 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
   const unsaved = !saved && (action.pending || scheduleChanged(draft, base.draft) || draft.title !== base.draft.title || draft.description !== base.draft.description);
   const timeOptions = useMemo(() =>
     meetupTimeOptions(draft.localStart, draft.planningZone.trim()), [draft.localStart, draft.planningZone]);
-  const selectedOffset = timeOptions.length === 1 ? timeOptions[0]?.utcOffsetMinutes : draft.utcOffsetMinutes ?? undefined;
+  const selectedOffset = resolvedOffset(timeOptions, draft.utcOffsetMinutes);
   const fieldError = (name: string) => action.status.fields[name]?.[0];
 
   function change<K extends keyof Draft>(key: K, value: Draft[K]) {
@@ -127,12 +112,8 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
     if (disabled || stale || action.conflict) return;
     const schedule = canReschedule ? draft : base.draft;
     const offset = canReschedule ? selectedOffset : base.draft.utcOffsetMinutes;
-    const timeFields: Record<string, string[]> = offset !== undefined && offset !== null ? {}
-      : !validZone(draft.planningZone.trim())
-        ? { planningZone: ["Enter a valid IANA time zone, such as America/Los_Angeles."] }
-        : timeOptions.length > 1
-          ? { utcOffsetMinutes: ["Choose which occurrence of this time you mean."] }
-          : { localStart: [draft.localStart ? "This time does not exist in the planning zone." : "Enter a date and time."] };
+    const problem = timeProblem({ localStart: draft.localStart, planningZone: draft.planningZone.trim(), options: timeOptions, offset });
+    const timeFields: Record<string, string[]> = problem ? { [problem.field]: [problem.message] } : {};
     // Check the time and every other field together, so one submit reports every problem.
     const input = {
       ...schedule, title: draft.title, description: draft.description,
@@ -200,14 +181,8 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
             <Field label="Planning zone" hint="Use a city-based zone such as America/Los_Angeles." error={fieldError("planningZone")}
               controlProps={{ name: "planningZone", value: draft.planningZone, maxLength: 100,
                 required: true, disabled, onChange: (event) => change("planningZone", event.target.value) }} />
-            {timeOptions.length > 1 && <Field as="select" label="Which time did you mean?"
-              hint="The clocks change on this date, so this local time occurs twice." error={fieldError("utcOffsetMinutes")}
-              controlProps={{ name: "utcOffsetMinutes", value: draft.utcOffsetMinutes ?? "", required: true, disabled,
-                onChange: (event) => change("utcOffsetMinutes", event.target.value === "" ? null : Number(event.target.value)),
-                children: <><option value="">Choose a time</option>{timeOptions.map((option, index) => (
-                  <option value={option.utcOffsetMinutes} key={option.startAt}>{index === 0 ? "Earlier" : "Later"} ({offsetLabel(option.utcOffsetMinutes)})</option>
-                ))}</>,
-              }} />}
+            <WhichTimeField options={timeOptions} value={draft.utcOffsetMinutes} error={fieldError("utcOffsetMinutes")} disabled={disabled}
+              name="utcOffsetMinutes" onChange={(offset) => change("utcOffsetMinutes", offset)} />
           </section>
           <section className="form-stack meetup-form-group" aria-labelledby="meetup-where-heading">
             <h2 id="meetup-where-heading">Where</h2>

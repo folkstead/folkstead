@@ -1,0 +1,179 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { communitiesSchema } from "../../../libs/contracts/src/community.js";
+import { createCommunity, invite, join, signUp } from "./fixtures.js";
+
+async function noHorizontalOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+}
+
+test("a member finds a time with a ballot, members choose, and the organizer proposes the chosen time", async ({ page, browser }) => {
+  // A long journey across an owner, an organizer, a voter on a phone, and an outsider.
+  test.setTimeout(150_000);
+  const organizerContext = await browser.newContext({ timezoneId: "America/Los_Angeles" });
+  const voterContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, timezoneId: "Asia/Tokyo" });
+  const outsiderContext = await browser.newContext();
+  try {
+    const organizer = await organizerContext.newPage();
+    const voter = await voterContext.newPage();
+    const outsider = await outsiderContext.newPage();
+    const errors: string[] = [];
+    for (const current of [page, organizer, voter, outsider]) current.on("pageerror", (error) => errors.push(error.message));
+    const communityName = "Ballot Garden";
+    await signUp(page, "ballot-owner@example.test");
+    await createCommunity(page, communityName, "Ballot owner");
+    const organizerInvite = await invite(page, "ballot-organizer@example.test");
+    const voterInvite = await invite(page, "ballot-voter@example.test");
+    await signUp(organizer, "ballot-organizer@example.test", new URL(organizerInvite).pathname);
+    await join(organizer, communityName, "Ballot organizer");
+    await signUp(voter, "ballot-voter@example.test", new URL(voterInvite).pathname);
+    await join(voter, communityName, "Ballot voter");
+
+    // A regular member offers three times, using the keyboard.
+    await organizer.getByRole("link", { name: "Meetups", exact: true }).click();
+    const findATime = organizer.getByRole("link", { name: "Find a time", exact: true });
+    await findATime.focus();
+    await organizer.keyboard.press("Enter");
+    await expect(organizer.getByRole("heading", { name: "Find a Time", exact: true })).toBeVisible();
+    await expect(organizer.getByLabel("Third time", { exact: true })).toHaveCount(0);
+    await expect(organizer.getByLabel("Location", { exact: true })).toHaveCount(0);
+    await organizer.getByLabel("Title", { exact: true }).fill("Garden supper");
+    await organizer.getByLabel("Description", { exact: true }).fill("Pick every evening that works.");
+    await organizer.getByLabel("Duration (minutes)", { exact: true }).fill("90");
+    await organizer.getByLabel("Participation mode", { exact: true }).selectOption("hybrid");
+    await expect(organizer.getByText("The location and meeting link are entered when a time is chosen.")).toBeVisible();
+    await expect(organizer.getByText(/not who chose it/)).toBeVisible();
+    await organizer.getByLabel("First time", { exact: true }).fill("2030-06-15T10:00");
+    await organizer.getByLabel("Second time", { exact: true }).fill("2030-06-16T10:00");
+    await organizer.getByRole("button", { name: "Add a third time", exact: true }).focus();
+    await organizer.keyboard.press("Enter");
+    await expect(organizer.getByLabel("Third time", { exact: true })).toBeFocused();
+    await organizer.getByLabel("Third time", { exact: true }).fill("2030-06-16T10:00");
+    await organizer.getByRole("button", { name: "Share times", exact: true }).focus();
+    await organizer.keyboard.press("Enter");
+    await expect(organizer.getByText("Choose a different time for each option.", { exact: true })).toBeVisible();
+    await expect(organizer.getByLabel("Title", { exact: true })).toHaveValue("Garden supper");
+    await organizer.getByLabel("Third time", { exact: true }).fill("2030-06-17T10:00");
+    await organizer.getByRole("button", { name: "Share times", exact: true }).focus();
+    await organizer.keyboard.press("Enter");
+    await expect(organizer.getByRole("heading", { name: "Garden supper", exact: true })).toBeVisible();
+    await expect(organizer.getByText("Times shared.", { exact: true })).toBeVisible();
+    await expect(organizer.getByText("Open", { exact: true })).toBeVisible();
+    const ballotPath = new URL(organizer.url()).pathname;
+    expect(ballotPath).toMatch(/\/meetups\/ballots\/[0-9a-f-]{36}$/);
+    const ballotId = ballotPath.split("/").at(-1);
+    if (!ballotId) throw new Error("Expected a persisted ballot ID");
+    await expect(organizer.getByRole("checkbox")).toHaveCount(0);
+    await expect(organizer.getByText("No one yet", { exact: true })).toHaveCount(3);
+
+    // Another member finds it in Upcoming on a phone, chooses two times, revises, and keeps the answer after a reload.
+    await voter.getByRole("link", { name: "Meetups", exact: true }).click();
+    const section = voter.getByRole("region", { name: "Finding a Time", exact: true });
+    await expect(section.getByRole("link", { name: /Garden supper/ })).toContainText("Choose your times");
+    await expect(section.getByRole("link", { name: /Garden supper/ })).toContainText("Organized by Ballot organizer · 3 times");
+    await noHorizontalOverflow(voter);
+    await section.getByRole("link", { name: /Garden supper/ }).click();
+    await expect(voter.getByRole("heading", { name: "Garden supper", exact: true })).toBeVisible();
+    await expect(voter.getByText("Open", { exact: true })).toBeVisible();
+    await expect(voter.getByText(/members? can make this|No one yet/)).toHaveCount(0);
+    const boxes = voter.getByRole("group", { name: "Which times work for you?", exact: true }).getByRole("checkbox");
+    await expect(boxes).toHaveCount(3);
+    await expect(voter.getByRole("button", { name: "Save my times", exact: true })).toBeDisabled();
+    await boxes.nth(0).check();
+    await boxes.nth(2).check();
+    await voter.getByRole("button", { name: "Save my times", exact: true }).click();
+    await expect(voter.getByText("Times saved.", { exact: true })).toBeVisible();
+    await expect(voter.getByText("You chose 2 times.", { exact: true })).toBeVisible();
+    await boxes.nth(2).uncheck();
+    await boxes.nth(1).check();
+    await voter.getByRole("button", { name: "Save my times", exact: true }).click();
+    await expect(voter.getByText("Times saved.", { exact: true })).toBeVisible();
+    await voter.reload();
+    await expect(boxes.nth(0)).toBeChecked();
+    await expect(boxes.nth(1)).toBeChecked();
+    await expect(boxes.nth(2)).not.toBeChecked();
+    await expect(voter.getByText("You chose 2 times.", { exact: true })).toBeVisible();
+    await noHorizontalOverflow(voter);
+    await voter.getByRole("link", { name: "Back to Meetups", exact: true }).click();
+    await expect(voter.getByRole("region", { name: "Finding a Time", exact: true }).getByRole("link", { name: /Garden supper/ })).toContainText("You chose 2 times");
+
+    // The organizer sees totals, never names, and nobody can vote on their own ballot.
+    await organizer.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect(organizer.getByText("1 member can make this", { exact: true })).toHaveCount(2);
+    await expect(organizer.getByText("No one yet", { exact: true })).toHaveCount(1);
+    await expect(organizer.getByText("Ballot voter")).toHaveCount(0);
+    await expect(organizer.getByRole("checkbox")).toHaveCount(0);
+    await expect(organizer.getByRole("button", { name: /^Choose this time/ })).toHaveCount(3);
+
+    // Choosing the second time asks for the join details inline; an invalid link keeps the input.
+    await organizer.getByRole("button", { name: /^Choose this time/ }).nth(1).click();
+    await expect(organizer.getByText(/asked to RSVP again/)).toBeVisible();
+    await organizer.getByLabel("Location", { exact: true }).fill("Community garden gate");
+    await organizer.getByLabel("Meeting URL", { exact: true }).fill("http://example.test/garden-call");
+    await organizer.getByRole("button", { name: "Propose meetup", exact: true }).click();
+    await expect(organizer.getByText("Enter an HTTPS meeting link without credentials.", { exact: true })).toBeVisible();
+    await expect(organizer.getByLabel("Location", { exact: true })).toHaveValue("Community garden gate");
+    await expect(organizer.getByLabel("Meeting URL", { exact: true })).toHaveValue("http://example.test/garden-call");
+    await organizer.getByLabel("Meeting URL", { exact: true }).fill("https://example.test/garden-call");
+    await organizer.getByLabel("Meeting URL", { exact: true }).press("Enter");
+    await expect(organizer.getByText("Meetup proposed.", { exact: true })).toBeVisible();
+    await expect(organizer.getByRole("heading", { name: "Garden supper", exact: true })).toBeVisible();
+    await expect(organizer).toHaveURL(/\/meetups\/[0-9a-f-]{36}$/);
+    await expect(organizer).not.toHaveURL(new RegExp(ballotId));
+    await expect(organizer.getByText("Proposed", { exact: true })).toBeVisible();
+    await expect(organizer.getByText("Community garden gate", { exact: true })).toBeVisible();
+    for (const answer of ["Yes", "Maybe", "No"]) {
+      await expect(organizer.locator(".meetup-counts > div").filter({ hasText: answer }).locator("dd")).toHaveText("0");
+    }
+    const meetupPath = new URL(organizer.url()).pathname;
+
+    // The voter opens the old ballot link, follows it to the Meetup, and replies fresh.
+    await voter.goto(ballotPath);
+    await expect(voter.getByText("Time chosen", { exact: true })).toBeVisible();
+    await expect(voter.getByRole("checkbox")).toHaveCount(0);
+    await expect(voter.getByText("You chose this time")).toHaveCount(2);
+    await noHorizontalOverflow(voter);
+    await voter.getByRole("link", { name: "View meetup", exact: true }).click();
+    await expect(voter).toHaveURL(new RegExp(meetupPath + "$"));
+    await expect(voter.getByRole("radio", { name: "Yes", exact: true })).not.toBeChecked();
+    await voter.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Yes", { exact: true }).click();
+    await voter.getByLabel("How will you join?", { exact: true }).selectOption("online");
+    await voter.getByRole("button", { name: "Save RSVP", exact: true }).click();
+    await expect(voter.getByText("RSVP saved.", { exact: true })).toBeVisible();
+    await organizer.reload();
+    await expect(organizer.locator(".meetup-counts > div").filter({ hasText: "Yes" }).locator("dd")).toHaveText("1");
+    await organizer.getByRole("button", { name: "Confirm meetup", exact: true }).click();
+    await expect(organizer.getByText("Confirmed", { exact: true })).toBeVisible();
+    await voter.reload();
+    await expect(voter.getByText("Confirmed", { exact: true })).toBeVisible();
+
+    // The create page and its errors fit a phone, including a repeated wall time.
+    await voter.goto(ballotPath.replace(/\/ballots\/[0-9a-f-]{36}$/, "/find-a-time"));
+    await voter.getByLabel("Planning zone", { exact: true }).fill("America/Los_Angeles");
+    await voter.getByRole("button", { name: "Add a third time", exact: true }).click();
+    await voter.getByLabel("First time", { exact: true }).fill("2030-11-03T01:30");
+    await expect(voter.getByLabel(/^Which time did you mean\? \(first time\)/)).toBeVisible();
+    await voter.getByRole("button", { name: "Share times", exact: true }).click();
+    await expect(voter.getByText("Enter a title.", { exact: true })).toBeVisible();
+    await expect(voter.getByText("Enter a date and time.", { exact: true })).toHaveCount(2);
+    await noHorizontalOverflow(voter);
+
+    // A member of another community gets neither the page nor the data.
+    await signUp(outsider, "ballot-outsider@example.test");
+    await createCommunity(outsider, "Ballot Elsewhere", "Elsewhere owner");
+    const communities = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json());
+    const community = communities.find((item) => item.name === communityName);
+    const elsewhere = communitiesSchema.parse(await (await outsider.request.get("/api/me/communities")).json())
+      .find((item) => item.name === "Ballot Elsewhere");
+    if (!community || !elsewhere) throw new Error("Expected both communities");
+    await outsider.goto(ballotPath);
+    await expect(outsider.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    await outsider.goto(`/c/${elsewhere.slug}/meetups/ballots/${ballotId}`);
+    await expect(outsider.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    expect((await outsider.request.get(`/api/communities/${elsewhere.id}/meetup-ballots/${ballotId}`)).status()).toBe(404);
+    expect((await outsider.request.get(`/api/communities/${community.id}/meetup-ballots/${ballotId}`)).status()).toBe(404);
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all([organizerContext.close(), voterContext.close(), outsiderContext.close()]);
+  }
+});

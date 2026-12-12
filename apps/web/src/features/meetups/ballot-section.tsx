@@ -1,0 +1,71 @@
+import { Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { meetupBallotListSchema } from "../../../../../libs/contracts/src/meetup-ballot";
+import type { MeetupBallotList } from "../../../../../libs/contracts/src/meetup-ballot";
+import { Button, Chip } from "../../../../../libs/ui/src/controls";
+import { api } from "../../api";
+import { ballotPath } from "./resource";
+
+/** The open ballots beside the Meetups list. A failed load is `null`, so it never blanks the list around it. */
+export function useBallotList(communityId: string, initial: MeetupBallotList | null) {
+  const [loaded, setLoaded] = useState<{ base: MeetupBallotList | null; list: MeetupBallotList | null }>();
+  const [loading, setLoading] = useState(false);
+  const request = useRef<AbortController>();
+  useEffect(() => () => request.current?.abort(), []);
+  return {
+    list: loaded?.base === initial ? loaded.list : initial,
+    loading,
+    async load() {
+      request.current?.abort();
+      const controller = new AbortController();
+      request.current = controller;
+      setLoading(true);
+      let list: MeetupBallotList | null;
+      try {
+        list = await api(ballotPath(communityId), meetupBallotListSchema, { signal: controller.signal });
+      } catch {
+        list = null;
+      }
+      if (controller.signal.aborted) return;
+      setLoaded({ base: initial, list });
+      setLoading(false);
+    },
+  };
+}
+
+export function BallotSection({ slug, list, loading, retry }: {
+  slug: string;
+  list: MeetupBallotList | null;
+  loading: boolean;
+  retry: () => void;
+}) {
+  if (list?.items.length === 0) return null;
+  return (
+    <section className="stack meetup-group" aria-labelledby="finding-a-time-heading" aria-busy={loading}>
+      <h2 id="finding-a-time-heading">Finding a Time</h2>
+      {list === null
+        ? <div className="stack-tight">
+          <p className="error" role="alert">We couldn’t load the times being planned.</p>
+          <div><Button variant="secondary" disabled={loading} onClick={retry}>Try again</Button></div>
+        </div>
+        : <div className="panel">
+          <ul className="item-rows ballot-rows">
+            {list.items.map((ballot) => {
+              const chosen = ballot.ownOptionIds.length;
+              return (
+                <li key={ballot.id}>
+                  <Link to="/c/$slug/meetups/ballots/$ballotId" params={{ slug, ballotId: ballot.id }}>
+                    <span className="item-title">{ballot.title}</span>
+                    <span className="meta">
+                      {ballot.organizerDisplayName ? "Organized by " + ballot.organizerDisplayName : "Organizer unavailable"} · {ballot.options.length} times
+                    </span>
+                    {ballot.canVote && <Chip tone={chosen ? undefined : "accent"}>{chosen ? `You chose ${chosen === 1 ? "1 time" : `${chosen} times`}` : "Choose your times"}</Chip>}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>}
+    </section>
+  );
+}

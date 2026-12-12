@@ -194,6 +194,84 @@ export const meetupChangeNotice = sqliteTable("meetup_change_notice", {
   index("meetup_change_notice_delivery").on(table.communityId, table.memberId, table.dismissedAt, table.changedAt),
 ]);
 
+export const meetupBallot = sqliteTable("meetup_ballot", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  organizerId: text("organizer_id").notNull(),
+  createOperationKey: text("create_operation_key").notNull(),
+  createFingerprint: text("create_fingerprint").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  planningZone: text("planning_zone").notNull(),
+  durationMinutes: integer("duration_minutes").notNull(),
+  mode: text("mode", { enum: ["in-person", "online", "hybrid"] }).notNull(),
+  status: text("status", { enum: ["open", "converted", "cancelled"] }).notNull().default("open"),
+  meetupId: text("meetup_id"),
+  version: integer("version").notNull().default(1),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  unique("meetup_ballot_community_id").on(table.communityId, table.id),
+  foreignKey({ columns: [table.communityId, table.organizerId], foreignColumns: [membership.communityId, membership.id] }),
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }),
+  uniqueIndex("meetup_ballot_create_operation").on(table.communityId, table.organizerId, table.createOperationKey),
+  uniqueIndex("meetup_ballot_meetup").on(table.communityId, table.meetupId),
+  index("meetup_ballot_open").on(table.communityId, table.status),
+  check("meetup_ballot_conversion", sql`(${table.status} = 'converted') = (${table.meetupId} is not null)`),
+]);
+
+export const meetupBallotOption = sqliteTable("meetup_ballot_option", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  ballotId: text("ballot_id").notNull(),
+  startAt: integer("start_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  unique("meetup_ballot_option_scope").on(table.communityId, table.ballotId, table.id),
+  unique("meetup_ballot_option_start").on(table.communityId, table.ballotId, table.startAt),
+  foreignKey({ columns: [table.communityId, table.ballotId], foreignColumns: [meetupBallot.communityId, meetupBallot.id] }),
+]);
+
+export const meetupBallotResponse = sqliteTable("meetup_ballot_response", {
+  communityId: text("community_id").notNull(),
+  ballotId: text("ballot_id").notNull(),
+  memberId: text("member_id").notNull(),
+  version: integer("version").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.ballotId, table.memberId] }),
+  foreignKey({ columns: [table.communityId, table.ballotId], foreignColumns: [meetupBallot.communityId, meetupBallot.id] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+]);
+
+export const meetupBallotSelection = sqliteTable("meetup_ballot_selection", {
+  communityId: text("community_id").notNull(),
+  ballotId: text("ballot_id").notNull(),
+  memberId: text("member_id").notNull(),
+  optionId: text("option_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.ballotId, table.memberId, table.optionId] }),
+  foreignKey({
+    columns: [table.communityId, table.ballotId, table.memberId],
+    foreignColumns: [meetupBallotResponse.communityId, meetupBallotResponse.ballotId, meetupBallotResponse.memberId],
+  }),
+  foreignKey({
+    columns: [table.communityId, table.ballotId, table.optionId],
+    foreignColumns: [meetupBallotOption.communityId, meetupBallotOption.ballotId, meetupBallotOption.id],
+  }),
+  index("meetup_ballot_selection_option").on(table.communityId, table.ballotId, table.optionId),
+]);
+
+export const meetupBallotMutation = sqliteTable("meetup_ballot_mutation", {
+  communityId: text("community_id").notNull(),
+  ballotId: text("ballot_id").notNull(),
+  memberId: text("member_id").notNull(),
+  operationKey: text("operation_key").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.ballotId, table.memberId, table.operationKey] }),
+  foreignKey({ columns: [table.communityId, table.ballotId], foreignColumns: [meetupBallot.communityId, meetupBallot.id] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+]);
+
 export const chatFeedHead = sqliteTable("chat_feed_head", {
   communityId: text("community_id").notNull().references(() => community.id, { onDelete: "cascade" }),
   feed: text("feed", { enum: ["community", "announcements"] }).notNull(),

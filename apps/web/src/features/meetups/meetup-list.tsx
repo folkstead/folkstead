@@ -3,9 +3,11 @@ import { useRef } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { meetupPageSchema } from "../../../../../libs/contracts/src/meetup";
 import type { MeetupListSummary } from "../../../../../libs/contracts/src/meetup";
+import type { MeetupBallotList } from "../../../../../libs/contracts/src/meetup-ballot";
 import { Button, Chip, EmptyState, PageHeader } from "../../../../../libs/ui/src/controls";
 import { api } from "../../api";
 import { useAction, useOlderPages } from "../../state";
+import { BallotSection, useBallotList } from "./ballot-section";
 import { MeetupNoticeCard } from "./meetup-change-notice";
 import { answerLabels, localZone, MeetupStatus, MeetupTime } from "./meetup-time";
 import { meetupAccessDenied, meetupListPath, useMeetupResource } from "./resource";
@@ -25,7 +27,14 @@ function MeetupCard({ meetup, slug, featured = false }: { meetup: MeetupListSumm
   );
 }
 
-export function MeetupList({ community, initial, view }: { community: Community; initial: MeetupPage; view: MeetupView }) {
+export function MeetupList({ community, initial, ballots: initialBallots, view }: {
+  community: Community;
+  initial: MeetupPage;
+  /** Open time ballots for the upcoming view; `null` when they could not be loaded. */
+  ballots: MeetupBallotList | null;
+  view: MeetupView;
+}) {
+  const ballots = useBallotList(community.id, initialBallots);
   const resource = useMeetupResource(initial, meetupListPath(community.id, view), meetupPageSchema);
   const page = useOlderPages(resource.data);
   const more = useAction();
@@ -42,13 +51,17 @@ export function MeetupList({ community, initial, view }: { community: Community;
       <PageHeader eyebrow={community.name} title="Meetups"
         actions={<Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>} />
       <div className="stack">
+        <div><Button asChild variant="secondary"><Link to="/c/$slug/meetups/find-a-time" params={params}>Find a time</Link></Button></div>
         <div className="row spread meetup-toolbar">
           <nav className="segmented" aria-label="Meetup views">
             <Link ref={upcomingTab} to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }} aria-current={view === "upcoming" ? "page" : undefined}>Upcoming</Link>
             <Link to="/c/$slug/meetups" params={params} search={{ view: "past" }} aria-current={view === "past" ? "page" : undefined}>Past</Link>
           </nav>
           <Button variant="quiet" disabled={resource.refreshing} aria-busy={resource.refreshing}
-            onClick={() => void resource.refresh()}>Refresh</Button>
+            onClick={() => {
+              void resource.refresh();
+              if (view === "upcoming") void ballots.load();
+            }}>Refresh</Button>
         </div>
         {resource.refreshError && <p className="error" role="alert">{resource.refreshError}</p>}
         {page.reset && <p className="hint" role="status">Showing the latest meetups.</p>}
@@ -68,6 +81,7 @@ export function MeetupList({ community, initial, view }: { community: Community;
           <h2 id="needs-reply-heading">Needs Your Reply</h2>
           {needsReply.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}
         </section>}
+        {view === "upcoming" && <BallotSection slug={community.slug} list={ballots.list} loading={ballots.loading} retry={() => void ballots.load()} />}
         {chronological.length > 0 && <section className="stack meetup-group" aria-labelledby="chronological-heading">
           <h2 id="chronological-heading">{view === "upcoming" ? "Upcoming Meetups" : "Past Meetups"}</h2>
           {chronological.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}

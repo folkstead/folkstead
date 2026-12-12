@@ -1,8 +1,7 @@
 # Meetup Follow-ups Implementation Plan
 
 Status: Upcoming Meetup priorities and calendar download merged in PRs #15 and
-#19. Meetup change notices merged in PR #23. Meet again is implemented. The
-time ballot is authorized as the next slice, in its own PR.
+#19. Meetup change notices merged in PR #23. Meet again and the time ballot are implemented.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
@@ -142,6 +141,21 @@ submits the new proposal.
   online, and hybrid details still require the appropriate new joining details.
 
 ## 5. Time ballot
+
+Status: Implemented.
+
+**Find a time** on the Meetups page opens `/c/:slug/meetups/find-a-time`. A
+ballot lives at `/c/:slug/meetups/ballots/:ballotId`, and open ballots appear
+under **Finding a Time** in Upcoming. The API is
+`/api/communities/:id/meetup-ballots`. Members choose with checkboxes and see
+only their own selection. The organizer sees a count for each time and chooses
+one, entering the location or meeting link then. Virtue Crew has no equivalent,
+as recorded under [later candidates](#later-candidates-and-boundaries).
+
+Verify at phone width: share three times, choose two as another member, and
+confirm the organizer sees counts without names. Choose a time as the
+organizer and confirm the new Meetup is Proposed with no replies and the
+ballot reads **Time chosen**.
 
 An active community member can ask which of **two or three times** works for one
 Meetup. Choices share a planning time zone, duration, and participation mode.
