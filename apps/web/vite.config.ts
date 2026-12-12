@@ -26,35 +26,35 @@ const changelogId = "virtual:folkstead-changelog";
  */
 function changelog(): Plugin {
   const read = () => JSON.stringify(releaseHistory(undefined, { cwd: repositoryRoot, ...(pullRequest === undefined ? {} : { prNumber: pullRequest }) }));
-  let built: string | undefined;
-  // Reading the history takes seconds and blocks the dev server, so serve it again until a commit changes it.
-  let served: { head: string; body: string } | undefined;
   const currentHead = () => execFileSync("git", ["rev-parse", "HEAD"], { cwd: repositoryRoot, encoding: "utf8" }).trim();
+  // Reading the history takes seconds and blocks the server, so the bundle and `/changelog.json` share one
+  // reading per commit.
+  let history: { head: string; body: string } | undefined;
+  const current = () => {
+    const head = currentHead();
+    if (history?.head !== head) history = { head, body: read() };
+    return history.body;
+  };
   return {
     name: "folkstead-changelog",
-    buildStart() {
-      built = undefined;
-    },
     resolveId: (source) => source === changelogId ? "\0" + changelogId : undefined,
     load(id) {
       if (id !== "\0" + changelogId) return undefined;
-      built ??= read();
-      return "export default " + built + ";";
+      return "export default " + current() + ";";
     },
     generateBundle() {
-      built ??= read();
-      this.emitFile({ type: "asset", fileName: "changelog.json", source: built + "\n" });
+      this.emitFile({ type: "asset", fileName: "changelog.json", source: current() + "\n" });
     },
     configureServer(server) {
+      // Read it while the server starts, rather than during the first page's requests.
+      current();
       server.middlewares.use("/changelog.json", (request, response, next) => {
         if (request.method !== "GET") {
           next();
           return;
         }
         try {
-          const head = currentHead();
-          if (served?.head !== head) served = { head, body: read() };
-          const { body } = served;
+          const body = current();
           response.setHeader("content-type", "application/json");
           response.setHeader("cache-control", "no-store");
           response.end(body);
