@@ -7,6 +7,8 @@ at `1544cc8`. Slice 7 merged in PR #26 and supersedes Slice 3. Slice 5 merged
 in PR #35. Slice 6 merged in PR #51. Slice 8 merged in PR #52. The designs for Slices 4
 and 9 were confirmed on Dec 11, 2026. Slice 9 is implemented.
 Slice 4 is paused.
+Slices 10 to 15, the admin role and admin tools carried from Virtue Crew, were
+proposed on Dec 12, 2026 and are not authorized.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -24,6 +26,7 @@ them. Use each slice’s prerequisites to determine when it can start.
 | --- | --- | --- |
 | Member Access and Ownership | [2. Suspend and Restore Member Access](#slice-2--suspend-and-restore-member-access), [4. Ownership Transfer](#slice-4--ownership-transfer) | Start with member access. Ownership transfer has its own lifecycle design. |
 | Profile Field Privacy | [7. Per-Field Sharing Controls](#slice-7--per-field-sharing-controls), [8. Share With Selected Members](#slice-8--share-with-selected-members), [9. Community-Visible Fields](#slice-9--community-visible-fields) | Start with Slice 7. Slices 8 and 9 build on it. Slice 9 also needs an eligible field. |
+| Admins and Admin Tools | [10. Admin Role](#slice-10--admin-role), [11. Activity Log](#slice-11--activity-log), [12. Add a Member Directly](#slice-12--add-a-member-directly), [13. Remove a Member for Good](#slice-13--remove-a-member-for-good), [14. Reminders to Members](#slice-14--reminders-to-members), [15. Last Active](#slice-15--last-active) | Start with Slice 10. Slices 11 to 15 build on it. Slice 12 also needs email-free sign-in. |
 | Appearance | [5. Personal Dark Mode](#slice-5--personal-dark-mode), [6. Community Dark Themes and Preview](#slice-6--community-dark-themes-and-preview) | Personal Dark Mode can start independently of the access and privacy work. Community Dark Themes builds on it. |
 
 ## Slice 1 · Admin Settings
@@ -482,3 +485,188 @@ clearing, suspension and membership deletion, database constraints, and a
 migration that preserves existing fields, values, sharing choices, and grants.
 The `volunteer-interests` browser journey covers an owner, a member, a viewer,
 and an outsider, including the editor and inspector at phone width.
+
+## Slices 10 to 15 · Admins and admin tools
+
+Status: proposed on Dec 12, 2026. None is authorized for implementation.
+
+The user confirmed an admin role and four admin tools
+([parity decisions](virtue-crew-parity.md#confirmed-decisions) 5, 21, 22, 29,
+and 38). Virtue Crew was inspected at `129cfe1`, from its server modules and
+Help text. It was not run. Before building a slice, inspect its admin screens
+in [`client/src/admin.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/admin.tsx),
+record what is kept and what differs, and confirm the scope with the user.
+
+Everything here is scoped to one community. An admin in one community has no
+standing in another, and nothing shows a member's other memberships.
+
+## Slice 10 · Admin Role
+
+**Outcome** The owner appoints members as admins, so one person no longer has
+to run the community alone.
+
+**Prerequisites** Slice 2.
+
+What an admin can always do:
+
+- Suspend and restore members, and manage and revoke invitations.
+- Review reports and remove messages.
+- Edit and cancel any member's Meetup.
+- Mention everyone in Chat, once mentions exist.
+
+What an admin can do unless the owner turns it off, each with its own switch
+(decision 21):
+
+- Post Announcements.
+- Edit community settings.
+- Manage profile fields.
+- See the activity log.
+
+What stays with the owner:
+
+- Appointing and removing admins, and these switches.
+- Transferring ownership and closing the community.
+- Turning on anything that costs money, such as video rooms.
+
+Rules:
+
+- An admin cannot suspend, remove, or change the owner or another admin.
+- A report about an admin goes to the owner and the other admins, never to the
+  reported admin. A report about the only owner still goes to platform staff,
+  as in [accounts](accounts-and-owner-access.md#confirmed-support-access-for-reports).
+- Admins show an **Admin** label where owners show **Owner**.
+- Removing the role takes effect on the admin's next request. A suspended
+  admin loses the role.
+- Every check is made on the server for each request. Hiding a control is not
+  a permission.
+
+**Verify** Each power with the switch on and off; an admin acting on the
+owner or another admin; a demoted admin's open page; reports about an admin;
+and that an admin of one community has no power in another.
+
+Needs a mockup review of the member access list and the Admin page as an admin
+sees it. Closes parity row AD1.
+
+## Slice 11 · Activity Log
+
+Reference: [`admin-activity.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/admin-activity.ts).
+
+**Outcome** The owner and admins can see who did what to members and content,
+so moderation is accountable.
+
+**Prerequisites** Slice 10.
+
+- Recorded: a member joining, a display name or photo change, an admin
+  appointed or removed, a suspension or restore, a removal for good, and the
+  removal of a message, an Announcement, a Meetup, or a Meetup photo.
+- Each entry has the time, who acted, who it concerned, and a reason where
+  one was given. It never holds message text or a photo.
+- Searchable by name, newest first, 50 to a page.
+- Kept 90 days, then deleted (decision 38).
+- Admins see it unless the owner turns that off (decisions 21 and 22).
+
+**Verify** An entry for each recorded action, search by a current and an
+earlier name, deletion at 90 days, and isolation.
+
+Closes parity row S4.
+
+## Slice 12 · Add a Member Directly
+
+Reference: `POST members` in [`members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts).
+
+**Outcome** An admin sets someone up without the back and forth of an
+invitation: they enter a display name and hand over a link.
+
+**Prerequisites** Slice 10, and email-free sign-in in
+[sign-in and email](community-email-policy.md).
+
+- The admin enters a display name and gets a single-use link to give to that
+  person, in person or by any message.
+- Opening the link lets the person choose a username and password, accept the
+  terms and guidelines, and arrive in the community with that name.
+- Intentional difference: Virtue Crew's admin creates the account. In
+  Folkstead the person creates their own sign-in, so no admin ever sets or
+  sees a password.
+- The link expires after seven days and can be revoked.
+- On for admins unless the owner turns it off (decision 22).
+
+**Verify** The link works once, expires, and can be revoked; the name is
+checked for uniqueness when it is used; and a signed-in member of another
+community can use it without revealing that membership.
+
+Closes parity row J2.
+
+## Slice 13 · Remove a Member for Good
+
+Reference: `DELETE members/:id` in [`members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts).
+
+**Outcome** An admin removes someone from the community permanently, where a
+suspension is not enough.
+
+**Prerequisites** Slices 10 and 11.
+
+- Removes the membership, the community profile and its photo, and the
+  member's settings in this community. It does not touch their Folkstead
+  account or any other community.
+- The admin picks a reason: abuse, impersonation, at the member's request, or
+  other. The removal is written to the activity log.
+- The person can be invited again later and starts as a new member.
+- Asks for confirmation and names what is kept and what is deleted.
+- On for admins unless the owner turns it off (decision 22).
+
+**Verify** What is deleted and what is kept; that other communities are
+untouched; the log entry; and that an admin cannot remove the owner or an
+admin.
+
+Closes parity row AD3. See the open question on what happens to the removed
+member's posts.
+
+## Slice 14 · Reminders to Members
+
+Reference: `POST members/:id/reminders` and `me/reminders` in
+[`members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts).
+
+**Outcome** An admin nudges a member to finish something, such as adding a bio
+or saving usual times, and the member sees it on Home.
+
+**Prerequisites** Slice 10.
+
+- The admin picks from a short fixed list. There is no free text, so a
+  reminder cannot be used as a private message.
+- The member sees it on Home with a link to the right page and can dismiss it.
+  It clears itself when the thing is done.
+- A notification follows when [notifications](notifications.md) exist.
+- On for admins unless the owner turns it off (decision 22).
+
+**Verify** Each reminder type, dismissal, clearing on completion, one
+reminder of a type at a time, and isolation.
+
+Closes parity rows AD6 and H7, and the reminder part of N7.
+
+## Slice 15 · Last Active
+
+Reference: `POST auth/activity` in [`auth.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/auth.ts).
+
+**Outcome** The owner and admins can see when each member last used the
+community, to notice who has drifted away.
+
+**Prerequisites** Slice 10.
+
+- The member access list shows a last active date for this community only.
+- It is a date, not a time, and members are told in the privacy policy that
+  admins can see it.
+
+**Verify** That activity in one community never updates another, and that
+members cannot see each other's dates.
+
+Closes parity row A5 and part of AD2. See the open question below.
+
+### Open questions for Slices 10 to 15
+
+- **A removed member's posts.** This plan assumes they stay, shown as
+  "Former member", as for someone who leaves. Virtue Crew's operator deletes
+  the member outright. The user has not chosen.
+- **Last active.** Whether members should be able to see, or switch off, what
+  admins see about their activity.
+- **Guided setup.** Virtue Crew lets an admin ask a member to repeat setup
+  (parity row J3). It is not planned here.

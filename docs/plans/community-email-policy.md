@@ -8,6 +8,12 @@ Both were re-verified against current `master` on Dec 11, 2026; one finding
 changed and new gaps were found (see below). Production integration remains
 proposed, awaiting authorization.
 
+On Dec 12, 2026 the user chose a username and password as the way to sign in
+without an email, with a passkey as an option, and confirmed usernames, Google
+sign-in, and reset links from an owner or admin. See
+[Sign-in options](#sign-in-options). Those slices are proposed and not
+authorized, and the username path has not been through the spike.
+
 The spike and integration findings below were first recorded on Dec 6, 2026,
 against PR #3, and **re-verified on Dec 11, 2026 against `master` at `1e2d1af`**
 (PR #65), then re-run at `20b8c1c` (PR #68) with the same results. The
@@ -41,6 +47,12 @@ to the owner that whoever receives it can redeem it first if eligible. Such
 links still expire, can be revoked, and work only once in the issuing community.
 
 ## Sign-in and recovery
+
+The decisions of Dec 12, 2026 change two things in this section. The first
+credential of an email-free account is a username and password, not a passkey,
+and a community owner or admin can issue a reset link in one narrow case. Both
+are set out in [Sign-in options](#sign-in-options). The passkey findings below
+still apply to passkeys as an added, optional credential.
 
 Start by evaluating passkey-first registration for a new account without a
 personal email. Keep existing email and password sign-in, verification, and
@@ -290,3 +302,118 @@ Unchanged: demo seeding (`demo/demo.ts`) creates verified email accounts.
    account. Check distinct community identities, forwarding and replay,
    recovery, and concurrent acceptance. Run lint, strict type checking, API
    and web tests, builds, and the browser journeys before required CI.
+
+## Sign-in options
+
+Status: proposed on Dec 12, 2026. None is authorized for implementation.
+
+The user confirmed these in the
+[parity decisions](virtue-crew-parity.md#confirmed-decisions) 6, 13, 42, and
+48. Email and password stays for everyone who has it today.
+
+Reference: Virtue Crew's [`server/src/auth.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/auth.ts),
+[`server/src/google-auth.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/google-auth.ts), and
+[`server/src/credentials.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/credentials.ts) at `129cfe1`,
+inspected and not run. There a member signs in with a username and password,
+email is optional, Google can be connected, and an admin issues a 24-hour
+reset link.
+
+Each slice is its own PR. They come after the
+[implementation sequence](#implementation-sequence) steps they name.
+
+### Sign-in Slice 1 · Username and password without an email
+
+**Outcome** In a community whose owner allows joining without an email, a new
+person picks a username and a password and never gives Folkstead an address.
+
+- A username is unique across Folkstead, compared without regard to case or
+  Unicode spelling, and is never shown to a community. Community display
+  names stay separate.
+- Anyone can sign in with a username or, if they have one, an email.
+- An account with an email can add a username. An account without one can add
+  and verify an email later.
+- A passkey can be added as a second way in, using the findings above.
+- The internal placeholder that stands in for an email stays inside the auth
+  adapter, as required in [Sign-in and recovery](#sign-in-and-recovery).
+
+**Before building** Repeat the isolated spike for this path. The earlier spike
+proved passkey registration; it did not prove username signup with no email.
+Check interrupted signup, a retry, two people taking one username at once, and
+every mail path with the placeholder.
+
+**Verify** Sign up, sign out, and sign in with no email; the placeholder in no
+response or mail; username uniqueness under competition; rate limits; and the
+call sites listed under [Call sites to change](#call-sites-to-change).
+
+Follows implementation steps 1 and 2. Closes parity row A1 and is what the
+[migration](virtue-crew-migration.md) needs for members who have no email.
+
+### Sign-in Slice 2 · Reset link from an owner or admin
+
+**Outcome** A member with no email who forgets their password can ask their
+community's owner or an admin for a link to set a new one.
+
+- Allowed only while the account has no verified email, no passkey, and
+  exactly one community membership, and only for the owner or an admin of
+  that community (decision 42). This replaces the earlier rule that an owner
+  can never reset a member's account, for this case alone.
+- An account with an email recovers by email. An account with a passkey uses
+  it. Neither can be reset by a community.
+- Before joining a second community, an email-free member must add an email or
+  a passkey. Otherwise an owner of one community could reach the other through
+  a reset.
+- The link works once, lasts 24 hours, and ends every session when used. The
+  member is told on next sign-in that a reset was used.
+- Issuing a link is written to the [activity log](community-admin.md#slice-11--activity-log).
+- The request never tells the owner whether the member has an email, a
+  passkey, or another community. An ineligible account gets the same plain
+  refusal with advice to use their own recovery.
+
+**Verify** Each ineligible case refused without revealing why; single use;
+expiry; sessions ended; the second-community gate; and an admin of another
+community refused.
+
+Follows Slice 1 and the [admin role](community-admin.md#slice-10--admin-role).
+Closes parity row A3.
+
+### Sign-in Slice 3 · Sign in with Google
+
+**Outcome** A person can sign in with Google, join from an invitation with
+Google, or connect Google to the account they already have.
+
+- Connecting Google to an existing account needs the current password or
+  another fresh proof. Folkstead never links two accounts because their email
+  addresses match.
+- Removing Google is allowed only while another way to sign in remains.
+- The Google address is used for sign-in. It satisfies a community's verified
+  email requirement only if the user confirms that is acceptable; see the open
+  question.
+- The server needs a Google client and an outbound HTTPS rule for Google's
+  sign-in addresses in the deployment's network policy. The Android app needs
+  its own Google sign-in flow ([native app](native-app-and-calendar.md)).
+- Off in the hosted demo.
+
+**Verify** Sign in, join, connect, and disconnect; an attempt to connect a
+Google account already used by another account; no linking by matching email;
+and the Android flow on a device.
+
+Needs separate authorization for the Google project and the network rule.
+Closes parity row A2 and part of X3.
+
+### Sign-in Slice 4 · A stale tab cannot act as someone else
+
+**Outcome** If a person signs out and another signs in on the same browser, a
+tab left open from the first session cannot read or write as the second.
+
+Folkstead's pages already compare the signed-in identity and reload on a
+change. This slice confirms that for every write, keyed on the account ID,
+and adds a browser test.
+
+Closes parity row A8.
+
+### Open questions for sign-in
+
+- Whether a Google address counts as a verified email for communities that
+  require one.
+- Whether Virtue Crew's stored passwords can be checked by Folkstead on first
+  sign-in. The [migration plan](virtue-crew-migration.md) has the fallback.
