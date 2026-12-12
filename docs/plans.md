@@ -23,6 +23,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Meeting slot discovery](plans/meeting-slot-discovery.md) | Slice 1 (usual times) implemented; Slices 2–3 authorized | Working on usual times, suggested Meetup times, or decline reasons |
 | [Meeting slot discovery](plans/meeting-slot-discovery.md) | Proposed; direction chosen, not designed or authorized | Planning time preferences, decline reasons, or suggested Meetup times |
 | [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout, history setting, and Slices 4–5 implemented; message bubbles and actions authorized | Reviewing message search, pins, the compact layout, or the message bubbles and action sheet, or planning history access, member reporting, or direct messages |
+| [Chat follow-up slices](plans/chat-follow-ups.md) | Proposed | Planning Daily Tips, Daily Roundups, photos, polls, mentions, Profile Date celebrations, or sender profile cards in Chat |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community switcher](plans/community-switcher.md) | Merged in PR #90 | Changing how members move between communities, the header switcher, or cross-community unread counts |
 | [Community Dashboard](plans/community-dashboard.md) | Slices 1–3 merged; Slice 4 proposed | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
