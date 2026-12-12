@@ -302,7 +302,7 @@ Source: `deploy/gce/`, `docs/operations.md`.
 | ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
 | --- | --- | --- | --- | --- |
 | O1 | Hosting, hourly backups, and a restore check | Same pattern on the shared VM | Done | [Deployment](deployment.md) |
-| O2 | Existing members, messages, Meetups, and photos | No migration path | Missing | Migrate everything (decision 1). Needs a migration and cutover plan |
+| O2 | Existing members, messages, Meetups, and photos | No migration path | Missing | Migrate everything (decision 1). [Migration](virtue-crew-migration.md), proposed |
 | O3 | Its own domain, Android package, and push keys | One Folkstead origin | Different by design | Decision 8. Redirecting the old domain and retiring the old app are cutover details |
 | O4 | A live production service | Public demo mode | Missing | Leaving demo mode and the launch prerequisites in [accounts](accounts-and-owner-access.md) |
 

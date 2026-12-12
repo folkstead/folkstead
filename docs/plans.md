@@ -35,6 +35,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model, lifecycle defaults, retention defaults, report support access, and optional profile copying direction confirmed; operational details open | Designing identity, permissions, onboarding, or account lifecycle |
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Deployment](plans/deployment.md) | Approved; shared VM with Virtue Crew; public demo mode | Changing release packaging, the deploy job, the VM runbook, or backups, or leaving demo mode |
+| [Virtue Crew migration](plans/virtue-crew-migration.md) | Proposed design; no data copy or cutover authorized | Planning how Virtue Crew's accounts and history arrive in Folkstead, or adding a parity feature that must receive its data |
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
 | [First community journey](plans/first-community-journey.md) | Implemented; tested and merged in PR #2; CI passed | Understanding the create/invite/join/conversation baseline |
 | [Discussions](plans/discussions.md) | Slices 1–2 merged; Slices 3–4 implemented | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |

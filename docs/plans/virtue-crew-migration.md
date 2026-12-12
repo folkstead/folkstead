@@ -1,0 +1,236 @@
+# Virtue Crew migration
+
+Status: Proposed design. Product decisions confirmed on Dec 11, 2026 are listed
+below. No import tool, rehearsal, data copy, or cutover is authorized, and
+Virtue Crew's data must not be read or copied under this plan until one is.
+
+[Planning index](../plans.md) · [Virtue Crew parity](virtue-crew-parity.md#operations-and-cutover)
+
+## Goal
+
+Move the Virtue Crew community onto Folkstead once, completely, and without its
+members losing their account, their history, or their place in the crew. The
+plan is written early so that each parity feature is built able to receive
+Virtue Crew's data, even though the move itself comes last.
+
+## Confirmed decisions
+
+Confirmed by the user on Dec 11, 2026 and recorded in the
+[parity plan](virtue-crew-parity.md#confirmed-decisions).
+
+| Parity decision | Outcome |
+| --- | --- |
+| 1 | Migrate everything: accounts, profiles, Chat, Meetups, and photos |
+| 14 | Cutover happens after full parity, as the last step |
+| 15 | The old address redirects to the Folkstead community at cutover, with no read-only period |
+| 13 | Members keep their passwords if the formats allow; otherwise a one-time link to set a new one |
+| 26 | Each migrated member accepts Folkstead's terms on first sign-in before seeing anything; declining deletes their migrated account |
+| 29 | The Virtue Crew operator becomes the community owner; its admins get the admin role |
+| 16 | Weekly free-time hours become usual times, which the member confirms on first visit |
+| 10 | Report evidence follows Folkstead's 30-day window |
+| 19 | Connection reminders are not carried |
+| 27 | The old Android app is decided when cutover is planned |
+
+## Principles
+
+- **One direction, once.** Data moves from Virtue Crew to Folkstead. The two
+  never run side by side with live writes.
+- **Repeatable.** The import is a tool that turns a Virtue Crew database file
+  into one Folkstead community. It can be run again from scratch, so it can be
+  rehearsed until its report is clean.
+- **Read from a copy.** The tool reads a backup of Virtue Crew's database and
+  never connects to the running service. Both apps share one VM, and
+  Folkstead's processes must not touch Virtue Crew's files or services.
+- **Nobody reads the content.** The tool moves private messages without
+  showing them. Its logs and reports hold counts and identifiers, never text.
+- **Real data stays off development machines.** Development and CI use
+  Virtue Crew's own seeded demo scenarios
+  (`server/src/database-scenarios.ts`), which produce a complete crew with no
+  real members. Real data is used only in an authorized rehearsal on the
+  server.
+- **Every feature plans its own arrival.** A parity slice is not done until it
+  records how the matching Virtue Crew data maps into it, and the import tool
+  covers it.
+
+## Data mapping
+
+Virtue Crew tables at the pinned revision, and where each lands. "Needs" names
+the parity row that must exist first.
+
+### People and access
+
+| Virtue Crew | Folkstead | Notes |
+| --- | --- | --- |
+| `members` (login) | Platform account | Username, optional email, and password. Needs A1 |
+| `members` (Google link) | Google sign-in on the account | Needs A2 |
+| `members` (profile) | Community membership and profile | Display name carries over; display names are unique in both |
+| `members` (operator, admin flags) | Owner and admin roles | Needs AD1 |
+| `members` (inactive) | Suspended membership | |
+| Bio, phone, email, Meetup areas | Profile fields | Text, Phone, Email, and Choice fields the import creates for the community. Needs D2 to D4 |
+| Sobriety date and its two consents | A Profile Date with sharing and celebration choices | Needs D5 |
+| `member_contact_grants` | Selected Members sharing | Per-member grants for phone and email |
+| `member_photos` | Profile photos | Needs D2 |
+| `member_blocks` | Blocks | Virtue Crew blocks a member everywhere; Folkstead blocks inside a direct conversation. Needs D7 |
+| Terms acceptance | Not carried | Members accept Folkstead's terms on first sign-in |
+| `sessions`, `google_challenges` | Not carried | Everyone signs in again |
+| `access_links` | Not carried | Unused invitations are reissued by the owner |
+| Mention handles | Not carried | Folkstead mentions by display name |
+
+### Chat
+
+| Virtue Crew | Folkstead | Notes |
+| --- | --- | --- |
+| `chat_messages` (crew) | Community Chat | Original times and order; edits and removed-message placeholders kept |
+| `chat_messages` (announcements) | Announcements | |
+| `chat_messages` (direct) | Direct conversations and messages | |
+| Quoted replies, Markdown, mentions | Same | Needs C9, C11 |
+| `chat_photos` | Message photos | Needs C8 |
+| `chat_polls`, `chat_poll_votes` | Polls | Needs C10 |
+| `chat_reactions` | Reactions | Virtue Crew's reactions must be mapped to Folkstead's three, or Folkstead's set widened. Open question |
+| `chat_read_cursors`, `announcement_read_cursors` | Read positions | So nobody arrives to thousands of unread messages |
+| `chat_mutes`, `announcement_mutes` | Mutes | Needs C14 |
+| Shared Meetup, photo, and quick invite cards | Same | Needs C13 |
+| `chat_attendance_notices`, join notices | Activity notices | |
+| `chat_daily_tips`, `chat_daily_roundups`, celebration posts | Automated posts | Needs C15 |
+| `message_reports` | Reports from the last 30 days | Older reports are left behind |
+
+### Meetups and plans
+
+| Virtue Crew | Folkstead | Notes |
+| --- | --- | --- |
+| `meetups`, `meetup_rsvps` | Meetups and replies | Past and upcoming |
+| `meetup_series` and its rules and cancellations | Recurring Meetups | Needs M9, whose design is still open |
+| Video rooms | Not carried | Upcoming virtual Meetups get a room or link when M4 exists |
+| `meetup_photos` | Meetup photos | Needs M11 |
+| `meetup_welcome_*` | Welcome buddies | Needs M12 |
+| `meetup_feedback` | Private feedback | Needs M13 |
+| `home_meetup_changes` | Not carried | Short-lived notices; members see current details |
+| `availability`, `member_availability` | Usual times | Converted to day parts; the member confirms |
+| `member_availability_exceptions` | Not carried | Different by design |
+| `activity_ideas` and interests | Activity ideas | Needs P4 |
+| `spontaneous_invitations` and interests | Quick invites | Needs P3. Only history; none can be live across a cutover |
+| `connection_reminders` | Not carried | Decision 19 |
+| `member_reminders` | Reminders to members | Pending ones only. Needs AD6 |
+
+### Operations
+
+| Virtue Crew | Folkstead | Notes |
+| --- | --- | --- |
+| `admin_activity` | Activity log | Needs S4 |
+| `push_*` | Not carried | A push subscription belongs to the old address. Members turn notifications on again |
+
+## Accounts
+
+### Signing in
+
+Virtue Crew stores passwords as `scrypt$salt$key` with its own parameters
+(`server/src/credentials.ts`). Folkstead's sign-in library hashes differently,
+so the stored values cannot be copied as they are. The proposed approach:
+
+- Import each hash unchanged and mark the account as migrated.
+- On a migrated member's first sign-in, check the password against the old
+  format. When it matches, store it again in Folkstead's format and drop the
+  old one.
+- Whether the sign-in library allows a second verifier is to be confirmed when
+  this slice is planned. If it does not, every member gets a one-time link, as
+  decision 13 allows.
+- Members who signed in only with Google sign in with Google.
+
+### Matching existing Folkstead accounts
+
+A Virtue Crew member may already have a Folkstead account. The import never
+joins two accounts by matching an email address, because Virtue Crew's emails
+were not verified. It creates a migrated account, and the member can later
+prove both and combine them. That later step is not designed here.
+
+Usernames must be unique across Folkstead. The import reserves Virtue Crew's
+usernames, and any clash is settled before cutover.
+
+### The terms gate
+
+A migrated account is locked on arrival. The first sign-in shows Folkstead's
+terms and privacy policy and nothing else. Accepting unlocks the account.
+Declining deletes the migrated account under the account deletion rules in the
+[accounts plan](accounts-and-owner-access.md). What that leaves behind in
+shared conversations follows those rules and is not decided here.
+
+A member who never signs in stays locked. How long a locked account is kept
+before deletion is an open question.
+
+## Identifiers and links
+
+- Virtue Crew uses numbers; Folkstead uses random identifiers. The import
+  keeps a table of old-to-new identifiers for members, messages, Meetups, and
+  photos, so quotes, shared cards, and message links still point at the right
+  thing.
+- That table also serves the redirect: an old link to a Meetup or a
+  conversation opens the matching Folkstead page.
+- Times are preserved exactly. Sequence numbers are issued again in the
+  original order.
+
+## Cutover
+
+1. Rehearse on a copy until the import report is clean and the checks below
+   pass.
+2. Tell members the date. Decision 26 means consent is collected at first
+   sign-in, not beforehand.
+3. Put Virtue Crew into maintenance so nothing changes.
+4. Take a final backup, and run the import from it.
+5. Run the checks. If they fail, lift maintenance and try another day.
+6. Redirect the old address to the Folkstead community.
+7. Keep the final backup for the 30-day backup lifetime, then delete it.
+
+The redirect is the point of no return: once members write in Folkstead, going
+back would lose their new messages.
+
+Changes to the Virtue Crew app itself, such as maintenance mode, the redirect,
+or a last Android update, are outside this repository and need their own
+authorization.
+
+## Checks
+
+- **Counts.** Members, messages for each feed and conversation, Meetups,
+  replies, and photos match between source and result, apart from rows the
+  mapping says are not carried.
+- **Isolation.** Folkstead's existing isolation tests pass against the imported
+  community: no other community can see it, and it sees no other.
+- **Privacy.** A direct conversation has exactly its two participants. Private
+  poll votes, private feedback, and unshared profile fields stay private.
+  Blocks and mutes are in force.
+- **Access.** A deactivated member cannot sign in to the community. The
+  operator is the owner, and admins are admins.
+- **Sign-in.** A sample of demo accounts signs in with the old password, and
+  the terms gate appears first.
+- **Read positions.** A member who was caught up arrives caught up.
+
+## Slices
+
+The tool grows with parity. Each slice runs against the seeded demo scenarios.
+
+1. **Accounts, memberships, and roles.** The tool's skeleton, the identifier
+   table, the report, and the terms gate. Needs sign-in options (A1, A2) and
+   the admin role (AD1).
+2. **Chat and direct messages** as they exist today: text, quotes, reactions,
+   read positions, mutes, and notices.
+3. **Meetups and replies**, and usual times.
+4. **Each later parity feature**, added to the tool in the same PR series that
+   builds it.
+5. **Rehearsal on a copy of real data.** Needs separate authorization.
+6. **Cutover.** Needs separate authorization, and full parity (decision 14).
+
+## Reference record
+
+Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee).
+The table list comes from the `CREATE TABLE` statements under `server/src`.
+Column-level mapping is not done here; each slice does it for its tables.
+Source inspected, not run, and no Virtue Crew data was read.
+
+## Open questions
+
+- How Virtue Crew's reactions map to Folkstead's three.
+- How long a locked, never-claimed migrated account is kept.
+- What a member who declines the terms leaves behind in shared conversations.
+- Whether the activity log keeps Virtue Crew's 90 days.
+- The design of recurring Meetups, which decides how series are imported.
+- The old Android app (decision 27).
