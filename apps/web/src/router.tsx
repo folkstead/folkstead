@@ -37,6 +37,7 @@ import { AccountMenu } from "./routes/account-menu";
 import { AuthPage } from "./routes/auth";
 import { CommunitiesPage, CommunityFrame } from "./routes/communities";
 import { CommunitiesDashboardPage } from "./routes/communities-dashboard";
+import { CommunitySwitcher } from "./routes/community-switcher";
 import { ConversationsPage, ThreadPage, threadPath, threadsPath } from "./routes/conversations";
 import { CreateCommunityPage } from "./routes/create-community";
 import { DevDemoPage } from "./routes/dev-demo";
@@ -74,7 +75,7 @@ function Shell() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const mainRef = useRef<HTMLElement>(null);
   const [announcement, setAnnouncement] = useState("");
-  const communityName = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community.name : undefined });
+  const currentCommunity = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community : undefined });
   const signedIn = email !== undefined;
   useCalendarSyncOnOpen(email);
   useEffect(() => {
@@ -138,11 +139,10 @@ function Shell() {
               <span className="brand-name">folkstead</span>
             </Link>
             <HeaderChangelog />
-            {communityName !== undefined && <span className="brand-community">{communityName}</span>}
+            {email !== undefined && <CommunitySwitcher email={email} current={currentCommunity} />}
           </div>
           <div className="topbar-actions">
             {email !== undefined ? <nav className="account-nav" aria-label="Account">
-              <Link to="/communities" className="account-nav-link" activeOptions={{ exact: true }}>Your Communities</Link>
               <DebugMenu />
               <DisplayModeControl />
               <AccountMenu email={email} />

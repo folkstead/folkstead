@@ -73,40 +73,53 @@ function BundledReleases() {
   );
 }
 
+/**
+ * The changelog dialog and the way to open it. A trigger calls `open`; closing returns focus through `returnFocus`.
+ * The dialog stays mounted, so its owner may unmount the control that opened it (a closing menu, for example).
+ */
+export function useChangelogDialog(titleId: string, returnFocus: () => void) {
+  const [opened, setOpened] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const history = useRef<HTMLElement>(null);
+  const open = () => {
+    dialog.current?.showModal();
+    if (history.current) history.current.scrollTop = 0;
+    setOpened(true);
+  };
+  const element = (
+    <dialog className="changelog-dialog" ref={dialog} aria-labelledby={titleId} onClose={(event) => {
+      // A queued close event can arrive after the dialog has reopened.
+      if (event.currentTarget.open) return;
+      returnFocus();
+    }}>
+      <div className="changelog-heading">
+        <h2 id={titleId}>Changelog</h2>
+        <button type="button" className="changelog-close" aria-label="Close changelog" onClick={() => dialog.current?.close()}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      <section className="changelog-history" aria-label="Release history" tabIndex={0} ref={history}>
+        {opened && <BundledReleases />}
+      </section>
+    </dialog>
+  );
+  return { open, element };
+}
+
 /** The app version beside the brand. It opens what changed in each version, from the git history the app was built from. */
 export function HeaderChangelog() {
   const version = import.meta.env.VITE_FOLKSTEAD_APP_VERSION;
-  const [opened, setOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const history = useRef<HTMLElement>(null);
+  const changelog = useChangelogDialog("header-changelog-title", () => trigger.current?.focus());
   return (
     <>
       <button type="button" className="header-version" aria-label={`Open changelog, version ${version}`} aria-haspopup="dialog" ref={trigger}
-        onClick={() => {
-          dialog.current?.showModal();
-          if (history.current) history.current.scrollTop = 0;
-          setOpened(true);
-        }}>
+        onClick={changelog.open}>
         v{version}
       </button>
-      <dialog className="changelog-dialog" ref={dialog} aria-labelledby="header-changelog-title" onClose={(event) => {
-        // A queued close event can arrive after the dialog has reopened.
-        if (event.currentTarget.open) return;
-        trigger.current?.focus();
-      }}>
-        <div className="changelog-heading">
-          <h2 id="header-changelog-title">Changelog</h2>
-          <button type="button" className="changelog-close" aria-label="Close changelog" onClick={() => dialog.current?.close()}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
-        </div>
-        <section className="changelog-history" aria-label="Release history" tabIndex={0} ref={history}>
-          {opened && <BundledReleases />}
-        </section>
-      </dialog>
+      {changelog.element}
     </>
   );
 }

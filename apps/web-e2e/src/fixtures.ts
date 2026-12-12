@@ -129,13 +129,23 @@ export async function signOut(page: Page) {
   await (await openAccountMenu(page)).getByRole("button", { name: "Sign out", exact: true }).click();
 }
 
-/** Uses the header link where it is shown and the account menu on phones. */
+/** The header's community switcher button: "Communities" on platform pages, "{name}, switch community" inside one. */
+export function communitySwitcherButton(page: Page) {
+  return page.getByRole("banner").getByRole("button", { name: /^Communities$|, switch community$/ });
+}
+
+/** Opens the header's community switcher and returns its menu. */
+export async function openCommunitySwitcher(page: Page) {
+  const trigger = communitySwitcherButton(page);
+  if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
+  const menu = page.locator("#community-switcher-menu");
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** Reaches the Your Communities page through the header switcher, at every width. */
 export async function goToYourCommunities(page: Page) {
-  const inline = page.getByRole("banner").getByRole("link", { name: "Your Communities", exact: true });
-  await page.getByRole("banner").getByRole("button", { name: "Account menu", exact: true }).waitFor();
-  const phone = await page.evaluate(() => window.matchMedia("(max-width: 620px)").matches);
-  if (!phone) await inline.click();
-  else await (await openAccountMenu(page)).getByRole("link", { name: "Your Communities", exact: true }).click();
+  await (await openCommunitySwitcher(page)).getByRole("link", { name: "Your Communities", exact: true }).click();
 }
 
 /** The shared back link, which must be a full-size touch target. */

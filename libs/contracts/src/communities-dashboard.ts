@@ -19,6 +19,12 @@ export const dashboardUnreadCommunitiesSchema = z.array(z.strictObject({
   communitySlug: z.string(),
 }));
 
+export const communityUnreadTotalsSchema = z.array(z.strictObject({
+  communitySlug: z.string(),
+  unread: z.number().int().positive(),
+}));
+
+export type CommunityUnreadTotals = z.infer<typeof communityUnreadTotalsSchema>;
 export type CommunitiesDashboard = z.infer<typeof communitiesDashboardSchema>;
 export type DashboardMeetup = z.infer<typeof dashboardMeetupSchema>;
 export type DashboardUnreadCommunities = z.infer<typeof dashboardUnreadCommunitiesSchema>;

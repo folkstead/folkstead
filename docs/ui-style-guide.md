@@ -318,16 +318,24 @@ with the keyboard from the skip link, and once with reduced motion turned on.
 
 ## Platform Header
 
-The header is one row at every width: the brand, the display mode icon
-button, and the account menu. Above phone width it also shows Your Communities as a
-link. Development builds and the hosted demo add a Debug menu just before the
-display mode button. The account menu shows who is signed in and holds Your Communities (on
-phones), the Communities Dashboard, and Sign out. Signed-out pages show the
-brand and display mode only.
+The header is one row at every width: the brand, the community switcher, the
+display mode icon button, and the account menu. The switcher is a pill beside
+the brand: inside a community it shows that community's mark and name, and on
+platform pages it reads Communities. It opens a menu under the header, or a
+bottom sheet on phones, that lists the member's communities with unread counts,
+then Communities Dashboard, Your Communities, and Create a community. On
+phones the switcher replaces the wordmark and version so a long name can
+truncate. Development builds and the hosted demo add a Debug menu just before
+the display mode button. The account menu shows who is signed in, Staff Reports
+for staff, Sign out, and the version, which is a button that opens the
+changelog at every width (on phones it is the only way in, because the header
+drops its own version button). Signed-out pages show the brand, the version, and
+display mode only.
 
-Keep the header free of community content. Inside a community, the eyebrow
-on each page names the community, and the tabs or bottom bar carry its
-navigation. See the [reference decision](plans/reference-findings.md#platform-header-and-wayfinding)
+Keep community content out of the header apart from the switcher's mark and name.
+Inside a community, the eyebrow on each page names the community (phones keep it
+for assistive technology only, because the switcher shows it), and the tabs or
+bottom bar carry its navigation. See the [reference decision](plans/reference-findings.md#platform-header-and-wayfinding)
 for the Virtue Crew source and Folkstead's differences.
 
 ## Community Navigation

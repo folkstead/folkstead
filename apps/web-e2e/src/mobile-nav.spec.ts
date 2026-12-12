@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createCommunity, goToYourCommunities, openAccountMenu, signUp } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, goToYourCommunities, openAccountMenu, signUp } from "./fixtures.js";
 
 test("mobile community navigation stays reachable and reserves content space", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 500 });
@@ -107,9 +107,10 @@ test("mobile community navigation stays reachable and reserves content space", a
   await nav.getByRole("link", { name: "Discussions", exact: true }).click();
   await expect(page).toHaveURL(/\/c\/mobile-garden\/conversations$/);
   await expect(page.getByRole("heading", { name: "Discussions", exact: true })).toBeVisible();
-  // At phone width the top bar names the community; the page eyebrow stays in the DOM for assistive technology.
-  await expect(page.locator(".brand-community")).toHaveText("Mobile Garden");
-  await expect(page.locator(".brand-community")).toBeVisible();
+  // At phone width the top bar's switcher names the community; the page eyebrow stays in the DOM for assistive technology.
+  await expect(communitySwitcherButton(page)).toHaveAccessibleName("Mobile Garden, switch community");
+  await expect(page.locator(".community-switcher-name")).toHaveText("Mobile Garden");
+  await expect(page.locator(".community-switcher-name")).toBeVisible();
   const eyebrow = page.locator(".intro .eyebrow", { hasText: "Mobile Garden" });
   await expect(eyebrow).toHaveCount(1);
   expect((await eyebrow.boundingBox())?.width).toBeLessThanOrEqual(1);

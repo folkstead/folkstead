@@ -1,16 +1,21 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { staffSessionSchema } from "../../../../libs/contracts/src/chat-report";
 import { api } from "../api";
+import { useChangelogDialog } from "../changelog";
 import { useDisclosure } from "../menu";
 import { useSignOut } from "./auth";
 
-/** Who is signed in, and the platform destinations that do not belong in the page header. */
+/** Who is signed in, and the account actions that do not belong in the page header. Communities live in the switcher. */
 export function AccountMenu({ email }: { email: string }) {
   const href = useRouterState({ select: (state) => state.location.href });
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
   const { pending, error, signOut } = useSignOut();
-  const close = () => setOpen(false);
+  // The dialog belongs to this component, not the popover, so it outlives the menu that opened it. It sits in the
+  // document body, outside the header navigation.
+  const changelog = useChangelogDialog("account-changelog-title", () => triggerRef.current?.focus());
+  const version = import.meta.env.VITE_FOLKSTEAD_APP_VERSION;
   // Staff are known to the server only; ask when the menu opens, and show the item to nobody else.
   const [staff, setStaff] = useState<{ email: string; staff: boolean }>();
   useEffect(() => {
@@ -21,31 +26,38 @@ export function AccountMenu({ email }: { email: string }) {
     return () => controller.abort();
   }, [open, email]);
   return (
-    <div className="account-menu" ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
-      <button
-        type="button"
-        className="account-trigger"
-        aria-label="Account menu"
-        aria-expanded={open}
-        aria-controls={open ? "account-menu" : undefined}
-        onClick={() => setOpen((current) => !current)}
-        ref={triggerRef}
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="8.5" r="3.5" />
-          <path d="M5 20c.6-3.6 3.4-5.5 7-5.5s6.4 1.9 7 5.5" />
-        </svg>
-      </button>
-      {open && <div className="menu-popover" id="account-menu">
-        <p className="account-identity"><span className="meta">Signed in as</span><span>{email}</span></p>
-        <Link to="/communities" className="account-menu-communities" activeOptions={{ exact: true }} onClick={close}>Your Communities</Link>
-        <Link to="/communities/dashboard" onClick={close}>Communities Dashboard</Link>
-        {staff?.email === email && staff.staff && <Link to="/staff/reports" onClick={close}>Staff Reports</Link>}
-        <hr />
-        <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
-        {error && <p className="error" role="alert">{error}</p>}
-        <p className="meta account-version">Folkstead v{import.meta.env.VITE_FOLKSTEAD_APP_VERSION}</p>
-      </div>}
-    </div>
+    <>
+      <div className="account-menu" ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
+        <button
+          type="button"
+          className="account-trigger"
+          aria-label="Account menu"
+          aria-expanded={open}
+          aria-controls={open ? "account-menu" : undefined}
+          onClick={() => setOpen((current) => !current)}
+          ref={triggerRef}
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="8.5" r="3.5" />
+            <path d="M5 20c.6-3.6 3.4-5.5 7-5.5s6.4 1.9 7 5.5" />
+          </svg>
+        </button>
+        {open && <div className="menu-popover" id="account-menu">
+          <p className="account-identity"><span className="meta">Signed in as</span><span>{email}</span></p>
+          {staff?.email === email && staff.staff && <>
+            <Link to="/staff/reports">Staff Reports</Link>
+            <hr />
+          </>}
+          <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button type="button" className="account-version" aria-label={`Open changelog, version ${version}`} aria-haspopup="dialog"
+            onClick={() => {
+              setOpen(false);
+              changelog.open();
+            }}>Folkstead v{version}</button>
+        </div>}
+      </div>
+      {createPortal(changelog.element, document.body)}
+    </>
   );
 }

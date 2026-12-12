@@ -267,7 +267,7 @@ it("names each page in the browser title", async () => {
   expect(document.title).toBe("Your Communities \u00b7 Folkstead");
 });
 
-it("opens the account menu with the email and platform links, and closes it with Escape", async () => {
+it("opens the account menu with the email and account actions, and closes it with Escape", async () => {
   mockApi(() => Response.json([first]));
   await visit("/communities");
   const trigger = element('button[aria-label="Account menu"]', HTMLButtonElement);
@@ -278,31 +278,33 @@ it("opens the account menu with the email and platform links, and closes it with
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
   expect(trigger.getAttribute("aria-controls")).toBe("account-menu");
   expect(menu.querySelector(".account-identity")?.textContent).toBe("Signed in asnorth@example.test");
-  expect(Array.from(menu.querySelectorAll("a")).map((link) => link.textContent)).toEqual(["Your Communities", "Communities Dashboard"]);
-  expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe("Your Communities");
-  expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Sign out"]);
-  expect(menu.querySelector(".account-version")?.textContent).toMatch(/^Folkstead v\d+\.\d+\.\d+/);
-  const dashboard = element('#account-menu a[href="/communities/dashboard"]', HTMLAnchorElement);
-  dashboard.focus();
+  // Communities live in the header switcher, not here.
+  expect(menu.querySelectorAll("a")).toHaveLength(0);
+  expect(menu.querySelector("hr")).toBeNull();
+  expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Sign out", `Folkstead v${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`]);
+  expect(menu.querySelector("button.account-version")?.getAttribute("aria-label")).toBe(`Open changelog, version ${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`);
+  const signOutButton = element("#account-menu button", HTMLButtonElement);
+  signOutButton.focus();
   await interact(() => {
-    dashboard.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    signOutButton.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
   expect(container.querySelector("#account-menu")).toBeNull();
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(trigger);
 });
 
-it("names the current community beside the brand mark on community routes only", async () => {
+it("names the current community in the header switcher on community routes only", async () => {
   mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ nextConfirmed: null, needsReply: [], changeNotices: [] }));
   const app = await visit("/c/sunday-table/home");
-  expect(container.querySelector(".header-brand .brand-community")?.textContent).toBe("Sunday Table");
+  expect(container.querySelector(".header-brand .community-switcher-name")?.textContent).toBe("Sunday Table");
   const brand = element(".header-brand a.brand", HTMLAnchorElement);
   expect(brand.getAttribute("href")).toBe("/");
   expect(brand.textContent).toBe("folkstead");
   expect(brand.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-  expect(brand.contains(container.querySelector(".brand-community"))).toBe(false);
+  expect(brand.contains(container.querySelector(".community-switcher"))).toBe(false);
   await interact(() => { void app.navigate({ to: "/communities" }); });
-  expect(container.querySelector(".brand-community")).toBeNull();
+  expect(container.querySelector(".community-switcher-name")?.textContent).toBe("Communities");
+  expect(container.querySelector(".community-switcher[data-current-community]")).toBeNull();
 });
 
 it("opens the changelog from the version beside the brand, retrying when it fails to load", async () => {
@@ -348,23 +350,45 @@ it("opens the changelog from the version beside the brand, retrying when it fail
   expect(document.activeElement).toBe(trigger);
 });
 
-it("closes the account menu when a link is chosen and moves focus to the new page title", async () => {
+it("opens the changelog from the account menu's version, closes the menu, and returns focus to the account button", async () => {
   mockApi(() => Response.json([first]));
+  changelogImport.fail = false;
   await visit("/communities");
   const trigger = element('button[aria-label="Account menu"]', HTMLButtonElement);
   await interact(() => trigger.click());
-  const dashboard = element('#account-menu a[href="/communities/dashboard"]', HTMLAnchorElement);
+  await interact(() => element("#account-menu button.account-version", HTMLButtonElement).click());
+  const dialog = document.querySelector("dialog:has(#account-changelog-title)");
+  if (!(dialog instanceof HTMLDialogElement)) throw new Error("Missing the account changelog dialog");
+  expect(dialog.open).toBe(true);
+  expect(container.querySelector("#account-menu")).toBeNull();
+  expect(dialog.getAttribute("aria-labelledby")).toBe("account-changelog-title");
+  await vi.waitFor(() => expect(dialog.querySelectorAll("article")).toHaveLength(2));
+  const close = dialog.querySelector('button[aria-label="Close changelog"]');
+  if (!(close instanceof HTMLButtonElement)) throw new Error("Missing close button");
+  await interact(() => close.click());
+  expect(dialog.open).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  changelogImport.fail = true;
+});
+
+it("closes the community switcher when a link is chosen and moves focus to the new page title", async () => {
+  mockApi(() => Response.json([first]));
+  await visit("/communities");
+  const trigger = element("button.community-switcher-trigger", HTMLButtonElement);
+  await interact(() => trigger.click());
+  const dashboard = element('#community-switcher-menu a[href="/communities/dashboard"]', HTMLAnchorElement);
   dashboard.focus();
   await interact(() => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     dashboard.click();
   });
-  expect(container.querySelector("#account-menu")).toBeNull();
+  expect(container.querySelector("#community-switcher-menu")).toBeNull();
   expect(container.querySelector("h1")?.textContent).toBe("Communities Dashboard");
   expect(document.activeElement).toBe(container.querySelector("h1"));
-  await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
-  await interact(() => element('#account-menu a[href="/communities/dashboard"]', HTMLAnchorElement).click());
-  expect(container.querySelector("#account-menu")).toBeNull();
+  await interact(() => trigger.click());
+  await interact(() => element('#community-switcher-menu a[href="/communities/dashboard"]', HTMLAnchorElement).click());
+  expect(container.querySelector("#community-switcher-menu")).toBeNull();
 });
 
 it("closes the account menu on an outside press and when focus leaves it", async () => {
@@ -3083,7 +3107,7 @@ it("adds Staff Reports to the account menu for staff only", async () => {
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
   await act(() => Promise.resolve());
   expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")])).toEqual([
-    ["Your Communities", "/communities"], ["Communities Dashboard", "/communities/dashboard"], ["Staff Reports", "/staff/reports"],
+    ["Staff Reports", "/staff/reports"],
   ]);
   act(() => root.unmount());
   root = createRoot(container);
@@ -3091,7 +3115,7 @@ it("adds Staff Reports to the account menu for staff only", async () => {
   await visit("/communities");
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
   await act(() => Promise.resolve());
-  expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => link.textContent)).toEqual(["Your Communities", "Communities Dashboard"]);
+  expect(element("#account-menu", HTMLElement).querySelectorAll("a")).toHaveLength(0);
 });
 
 it("shows staff the reports about only owners with the community, and resolves with staff outcomes", async () => {

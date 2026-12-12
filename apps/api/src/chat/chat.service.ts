@@ -6,7 +6,7 @@ import { z } from "zod";
 import type {
   ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, ChatPinsQuery, ChatSearchQuery, CreateChatMessage, EditChatMessage, RemoveChatMessage, SetChatPin, SetChatReaction, ChatUnreadSummary,
 } from "../../../../libs/contracts/src/chat.js";
-import type { DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard.js";
+import type { CommunityUnreadTotals, DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { activeCommunityAccount, activeCommunityMember } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
@@ -100,6 +100,15 @@ function readSequence(db: ReadDatabase, communityId: string, feed: ChatFeed, mem
   )).get()?.sequence ?? 0;
 }
 
+// The one unread-count rule per feed: after the read position and the history floor, not the member's own, not removed.
+function unreadCounts(db: ReadDatabase, member: Member): ChatUnreadSummary {
+  const floors = historyFloors(db, member.communityId, member.id);
+  const total = (feed: ChatFeed) => db.select({ value: count() }).from(chatMessage).where(and(
+    unreadMessages(member.communityId, feed, member.id, Math.max(readSequence(db, member.communityId, feed, member.id), floors[feed])), visible(floors),
+  )).get()?.value ?? 0;
+  return { announcements: total("announcements"), community: total("community") };
+}
+
 @Injectable()
 export class ChatService {
   constructor(
@@ -152,13 +161,24 @@ export class ChatService {
   }
 
   unreadSummary(accountId: string, communityId: string): ChatUnreadSummary {
+    return this.db.transaction((tx) => unreadCounts(tx, requireMember(tx, accountId, communityId)));
+  }
+
+  // Announcements plus Community Chat unread per active membership of the account; nothing-unread communities are omitted.
+  unreadTotals(accountId: string): CommunityUnreadTotals {
     return this.db.transaction((tx) => {
-      const member = requireMember(tx, accountId, communityId);
-      const floors = historyFloors(tx, communityId, member.id);
-      const total = (feed: ChatFeed) => tx.select({ value: count() }).from(chatMessage).where(and(
-        unreadMessages(communityId, feed, member.id, Math.max(readSequence(tx, communityId, feed, member.id), floors[feed])), visible(floors),
-      )).get()?.value ?? 0;
-      return { announcements: total("announcements"), community: total("community") };
+      const rows = tx.select({ member: membership, communityName: community.name, communitySlug: community.slug }).from(membership)
+        .innerJoin(user, eq(user.id, membership.accountId))
+        .innerJoin(community, eq(community.id, membership.communityId))
+        .where(activeCommunityAccount(accountId))
+        .orderBy(asc(sql`${community.name} collate nocase`), asc(community.slug)).all();
+      const totals: CommunityUnreadTotals = [];
+      for (const row of rows) {
+        const counts = unreadCounts(tx, row.member);
+        const unread = counts.announcements + counts.community;
+        if (unread > 0) totals.push({ communitySlug: row.communitySlug, unread });
+      }
+      return totals;
     });
   }
 
