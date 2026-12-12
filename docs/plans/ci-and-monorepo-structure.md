@@ -1,26 +1,29 @@
 # CI conflicts and monorepo structure
 
 Status: Proposed on Dec 12, 2026, from a review of `master` at `ccebf01`. The
-user asked for every idea here to be explored and settled the open questions
-the same day (see [Decisions](#decisions)). No slice is authorized for
-implementation yet. Once a slice is authorized, its PR merges when local
-checks, a smoke check, and CI pass, without a separate testing pause.
+user settled the open questions the same day (see [Decisions](#decisions)) and
+then authorized every slice, one PR per slice, coordinated together with the
+remaining [React reuse cleanup](react-reuse-cleanup.md) slices and with at
+most four slice threads running at once. Each PR merges when local checks, a
+smoke check, and CI pass, without a separate testing pause. Two limits remain:
+Slice 11 proceeds only after the user has seen the Slice 10 record, and
+creating the Slice 13 bucket needs separate hosting authorization.
 
 | Slice | Status |
 | --- | --- |
-| 1. Planning index without status | Proposed |
-| 2. Migration journal | Proposed (spike first) |
-| 3. Schema by feature | Proposed |
-| 4. Routes by feature | Proposed |
-| 5. Styles by feature | Proposed |
-| 6. Journey spec and demo seed by feature | Proposed |
-| 7. Browser journeys on parallel runners | Proposed |
-| 8. `contracts` and `ui` as Nx projects | Proposed |
-| 9. Module boundary lint | Proposed |
-| 10. Feature library pilot | Proposed |
-| 11. Remaining feature libraries | Proposed; depends on the Slice 10 result |
-| 12. Browser journeys scoped by feature | Proposed |
-| 13. Remote cache | Proposed (spike first); needs hosting authorization |
+| 1. Planning index without status | Authorized |
+| 2. Migration journal | Authorized (spike first) |
+| 3. Schema by feature | Authorized |
+| 4. Routes by feature | Authorized |
+| 5. Styles by feature | Authorized |
+| 6. Journey spec and demo seed by feature | Authorized |
+| 7. Browser journeys on parallel runners | Authorized |
+| 8. `contracts` and `ui` as Nx projects | Authorized |
+| 9. Module boundary lint | Authorized |
+| 10. Feature library pilot | Authorized |
+| 11. Remaining feature libraries | Authorized; waits for the user's review of the Slice 10 record |
+| 12. Browser journeys scoped by feature | Authorized |
+| 13. Remote cache | Spike authorized; the bucket needs hosting authorization |
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) · [Architecture](architecture.md) · [Deployment](deployment.md)
 
@@ -131,6 +134,11 @@ file a Meetup slice edits.
 
 - Each feature exports its route definitions; `router.tsx` keeps the root, the
   shell, and the composition.
+- The React reuse cleanup left `router.tsx` whole because `Shell` reads the
+  `secure` and `community` routes while the root route renders `Shell`, so
+  moving either creates an import cycle. Keep those parent routes and the
+  shell together in `router.tsx`. A feature exports a function that takes its
+  parent route and returns its routes, so features never import the router.
 - Verify: every existing path still resolves, and unit tests and browser
   journeys pass unchanged.
 
@@ -247,14 +255,35 @@ results for the same commit instead of repeating them.
 
 ## Order
 
-No slice starts until the implementation threads in flight on Dec 12, 2026
-have finished, so this work does not conflict with them.
+These slices run together with React reuse cleanup Slices 3–8 (R3–R8 below),
+at most four slice threads at a time. A slice starts when everything in its
+"After" column has merged. When more slices are ready than there are free
+threads, take them in table order.
 
-1. Slice 1. It is documentation only and removes the most frequent conflict.
-2. Slice 7. It is the largest time saving and touches only the workflow.
-3. Slice 2's spike, then Slices 3–6.
-4. Slices 8 and 9, then the Slice 10 pilot and its decision.
-5. Slices 11–13 according to that decision.
+| Slice | After | Shares files with |
+| --- | --- | --- |
+| 1. Planning index | Nothing | Every open PR, through `docs/plans.md` |
+| 7. Parallel runners | Nothing | Other workflow changes |
+| R3. `InlineError` | Nothing (in progress) | 34 web files, `eslint.config.mjs`, `libs/ui` |
+| 2. Migration journal | Nothing | Any PR that adds a migration |
+| 3. Schema by feature | Nothing | Any PR that adds a table |
+| 5. Styles by feature | Nothing | Any PR that adds styles |
+| R4. Date formats | R3 | `chat.tsx`, `conversations.tsx` |
+| 8. Libs as Nx projects | R3 | `nx.json`, `eslint.config.mjs`, `libs/ui` |
+| R5. Chat thread parts | R4 | `chat.tsx` |
+| R7. Profile Fields settings | R3 | `profile-date-settings.tsx` |
+| R8. Discussions folder | R4 | `conversations.tsx`, `router.tsx` |
+| 6. Journey spec and demo seed | R3 | Any PR that adds a web test or demo data |
+| R6. Chat thread hooks | R5 | `chat.tsx` |
+| 9. Module boundary lint | 8 | `eslint.config.mjs` |
+| 4. Routes by feature | R8 | `router.tsx` |
+| 10. Feature library pilot | 9 | Usual Times files |
+| 11. Remaining feature libraries | 10 and the user's review; 3–6; R5–R8 | One feature at a time |
+| 12. Journeys scoped by feature | 7, 9, 11 | Workflow, browser test config |
+| 13. Remote cache | 7 for the spike; hosting authorization for the bucket | Workflow |
+
+After Slice 1 merges, no slice edits `docs/plans.md` for status. An open PR
+that still does drops that edit when it rebases.
 
 ## Decisions
 
@@ -263,7 +292,7 @@ Confirmed by the user on Dec 12, 2026.
 | Question | Decision |
 | --- | --- |
 | Merging | Authorized slices merge on green CI without a testing pause |
-| When to start | After every implementation thread in flight on Dec 12, 2026, including the React reuse cleanup, has finished |
+| When to start | Together with the React reuse cleanup, by the conditions in [Order](#order); at most four slice threads at once |
 | "Current work" list in the index | Deleted in Slice 1 |
 | Migration journal while Drizzle v1 is in beta | Renumber script on 0.x |
 | Browser journey shards | Four |
