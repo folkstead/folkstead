@@ -365,7 +365,7 @@ leave and return to find the draft.
 
 ## Slice 6: Chat thread hooks
 
-Status: implemented in #PRNUM.
+Status: implemented in #167.
 
 Depends on Slice 5.
 
