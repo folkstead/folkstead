@@ -10,7 +10,7 @@ import type {
 } from "../../../../libs/contracts/src/chat-report.js";
 import { activeCommunityMember } from "../communities/membership.guard.js";
 import type { AppDatabase } from "../db/database.js";
-import { chatMessageReport, community, directMessageReport, membership, user } from "../db/schema.js";
+import { chatMessageReport, chatPhoto, community, directMessageReport, membership, user } from "../db/schema.js";
 import { fingerprint } from "./chat.service.js";
 
 // Everything the reporting and review flows share. Reports about shared-feed messages and about direct messages
@@ -31,14 +31,14 @@ export function isExpired(expiresAt: Date, now: Date) {
   return expiresAt.getTime() <= now.getTime();
 }
 
-// Removes the evidence text, attachment note, reason, and resolution note from expired reports and keeps the
+// Removes the evidence text, attachment note, photo, reason, and resolution note from expired reports and keeps the
 // content-free record: members, feed, message, outcome, resolver, and times.
 export function purgeExpiredChatReports(db: ReportDatabase, now = new Date()) {
-  const shared = db.update(chatMessageReport).set({ evidenceText: null, attachmentKind: null, attachmentTitle: null, reason: null, note: null })
+  const shared = db.update(chatMessageReport).set({ evidenceText: null, attachmentKind: null, attachmentTitle: null, evidencePhotoId: null, reason: null, note: null })
     .where(and(
       lte(chatMessageReport.expiresAt, now),
       or(isNotNull(chatMessageReport.evidenceText), isNotNull(chatMessageReport.attachmentKind), isNotNull(chatMessageReport.attachmentTitle),
-        isNotNull(chatMessageReport.reason), isNotNull(chatMessageReport.note)),
+        isNotNull(chatMessageReport.evidencePhotoId), isNotNull(chatMessageReport.reason), isNotNull(chatMessageReport.note)),
     )).run().changes;
   const direct = db.update(directMessageReport).set({ evidenceText: null, reason: null, note: null })
     .where(and(
@@ -63,11 +63,14 @@ function sharedReportQuery(db: ReadDatabase) {
       id: table.id, communityId: table.communityId, feed: table.feed, messageId: table.messageId, messageVersion: table.messageVersion,
       reportedId: table.reportedId, version: table.version, submittedAt: table.submittedAt, expiresAt: table.expiresAt, status: table.status,
       outcome: table.outcome, note: table.note, resolvedAt: table.resolvedAt, reason: table.reason, evidenceText: table.evidenceText,
-      attachmentKind: table.attachmentKind, attachmentTitle: table.attachmentTitle,
+      attachmentKind: table.attachmentKind, attachmentTitle: table.attachmentTitle, evidencePhotoId: table.evidencePhotoId,
       resolveOperationKey: table.resolveOperationKey, resolveFingerprint: table.resolveFingerprint,
     },
+    photoWidth: chatPhoto.width,
+    photoHeight: chatPhoto.height,
     ...names,
   }).from(table)
+    .leftJoin(chatPhoto, eq(chatPhoto.id, table.evidencePhotoId))
     .innerJoin(community, eq(community.id, table.communityId))
     .innerJoin(reporter, and(eq(reporter.communityId, table.communityId), eq(reporter.id, table.reporterId)))
     .innerJoin(reported, and(eq(reported.communityId, table.communityId), eq(reported.id, table.reportedId)));
@@ -81,9 +84,11 @@ function directReportQuery(db: ReadDatabase) {
       id: table.id, communityId: table.communityId, feed: sql<"direct">`'direct'`, messageId: table.messageId, messageVersion: table.messageVersion,
       reportedId: table.reportedId, version: table.version, submittedAt: table.submittedAt, expiresAt: table.expiresAt, status: table.status,
       outcome: table.outcome, note: table.note, resolvedAt: table.resolvedAt, reason: table.reason, evidenceText: table.evidenceText,
-      attachmentKind: sql<"meetup" | "discussion" | null>`null`, attachmentTitle: sql<string | null>`null`,
+      attachmentKind: sql<"meetup" | "discussion" | null>`null`, attachmentTitle: sql<string | null>`null`, evidencePhotoId: sql<string | null>`null`,
       resolveOperationKey: table.resolveOperationKey, resolveFingerprint: table.resolveFingerprint,
     },
+    photoWidth: sql<number | null>`null`,
+    photoHeight: sql<number | null>`null`,
     ...names,
   }).from(table)
     .innerJoin(community, eq(community.id, table.communityId))
@@ -250,6 +255,7 @@ export function projectReport(row: JoinedReport, now: Date): ChatReportItem {
     evidence: expired ? null : {
       text: report.evidenceText,
       attachment: report.attachmentKind && report.attachmentTitle ? { kind: report.attachmentKind, title: report.attachmentTitle } : null,
+      photo: report.evidencePhotoId && row.photoWidth && row.photoHeight ? { width: row.photoWidth, height: row.photoHeight } : null,
     },
   };
 }

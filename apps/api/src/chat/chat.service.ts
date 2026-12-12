@@ -11,13 +11,15 @@ import { activeCommunityAccount, activeCommunityMember } from "../communities/me
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { messageExcerpt } from "../../../../libs/contracts/src/message-markdown.js";
-import { chatMeetupQuote, chatQuoteExcerptLength, chatThreadQuote } from "../../../../libs/contracts/src/chat.js";
+import { chatMeetupQuote, chatPhotoQuote, chatQuoteExcerptLength, chatThreadQuote } from "../../../../libs/contracts/src/chat.js";
 import {
   chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition,
   community, meetup, membership, user,
 } from "../db/schema.js";
 import { ConversationsService } from "../conversations/conversations.service.js";
 import { MeetupsService } from "../meetups/meetups.service.js";
+import { ChatPhotoFiles } from "./chat-photo-files.js";
+import { claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "./chat-photo-records.js";
 import { ChatArrivals, ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
 import { chatMentionAliases, clearChatMentions, mentionSuggestions, noMentions, readChatMentions, replaceChatMentions, resolveMentions } from "./mentions.js";
 import { encodePageCursor, pageCursor } from "./page-cursor.js";
@@ -104,6 +106,7 @@ export class ChatService {
     @Inject(MeetupsService) private readonly meetups: MeetupsService,
     @Inject(ConversationsService) private readonly conversations: ConversationsService,
     @Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups,
+    @Inject(ChatPhotoFiles) private readonly photoFiles: ChatPhotoFiles,
     @Inject(ChatArrivals) private readonly arrivals: ChatArrivals,
   ) {}
 
@@ -226,6 +229,7 @@ export class ChatService {
         readSequence: readPosition,
         firstUnreadSequence,
         unreadCount,
+        photosEnabled: feed === "community" && photosOn(tx, communityId),
       };
     });
   }
@@ -305,6 +309,10 @@ export class ChatService {
         )).get();
         if (!quote || quote.removedAt || quote.noticeKind) throw missingMessage();
       }
+      if (input.photoId) {
+        if (feed !== "community") throw new BadRequestException({ code: "CHAT_PHOTO_NOT_ALLOWED" });
+        requirePhotosOn(tx, communityId);
+      }
       const spans = resolveMentions(tx, { communityId, body: input.body, author: member, place: feed });
       const nextSequence = reserveSequence(tx, communityId, feed);
       const now = new Date();
@@ -313,6 +321,7 @@ export class ChatService {
         createFingerprint: requestFingerprint, sequence: nextSequence, body: input.body || null,
         ...(input.quoteMessageId ? { quoteMessageId: input.quoteMessageId } : {}), createdAt: now, updatedAt: now,
       }).returning().get();
+      if (input.photoId) claimPhoto(tx, communityId, member.id, input.photoId, row.id);
       replaceChatMentions(tx, communityId, feed, row.id, spans);
       if (input.meetupId) tx.insert(chatMessageMeetup).values({ communityId, feed: "community", messageId: row.id, meetupId: input.meetupId }).run();
       if (input.threadId) tx.insert(chatMessageThread).values({ communityId, feed: "community", messageId: row.id, threadId: input.threadId }).run();
@@ -342,8 +351,8 @@ export class ChatService {
     });
   }
 
-  remove(accountId: string, communityId: string, feed: ChatFeed, messageId: string, input: RemoveChatMessage): ChatMessage {
-    return this.mutate(accountId, communityId, feed, messageId, "remove", input, (tx, member, row) => {
+  async remove(accountId: string, communityId: string, feed: ChatFeed, messageId: string, input: RemoveChatMessage): Promise<ChatMessage> {
+    const removed = this.mutate(accountId, communityId, feed, messageId, "remove", input, (tx, member, row) => {
       const removesOther = row.authorId !== member.id;
       if (removesOther && member.role !== "owner") throw missingMessage();
       if (removesOther && !input.reason) throw new BadRequestException({ code: "MODERATION_REASON_REQUIRED" });
@@ -364,8 +373,11 @@ export class ChatService {
         id: randomUUID(), communityId, feed, messageId, actorId: member.id, targetId: row.authorId,
         reason: input.reason, createdAt: now,
       }).run();
+      releasePhoto(tx, communityId, messageId, now);
       return updated;
     });
+    await this.photoFiles.sweep();
+    return removed;
   }
 
   react(accountId: string, communityId: string, feed: ChatFeed, messageId: string, input: SetChatReaction): ChatMessage {
@@ -551,6 +563,7 @@ export class ChatService {
       } : null,
       meetup: attachment ? this.meetups.shared(db, member.accountId, row.communityId, attachment.meetupId) : null,
       thread: threadAttachment ? this.conversations.shared(db, row.communityId, threadAttachment.threadId) : null,
+      photo: this.photoOf(db, row),
       reactionRevision: row.reactionRevision,
       pinned: row.pinnedAt !== null,
       pinRevision: row.pinRevision,
@@ -589,6 +602,7 @@ export class ChatService {
       quote: null,
       meetup: null,
       thread: null,
+      photo: null,
       reactionRevision: 0,
       pinned: false,
       pinRevision: 0,
@@ -598,8 +612,14 @@ export class ChatService {
     };
   }
 
+  private photoOf(db: ReadDatabase, row: typeof chatMessage.$inferSelect) {
+    const photo = row.removedAt || row.feed !== "community" ? undefined : livePhoto(db, row.communityId, row.id);
+    return photo ? { width: photo.width, height: photo.height } : null;
+  }
+
   private attachmentQuote(db: ReadDatabase, row: typeof chatMessage.$inferSelect) {
     if (row.feed !== "community") return chatMeetupQuote;
+    if (this.photoOf(db, row)) return chatPhotoQuote;
     const shared = db.select({ threadId: chatMessageThread.threadId }).from(chatMessageThread).where(and(
       eq(chatMessageThread.communityId, row.communityId), eq(chatMessageThread.feed, row.feed), eq(chatMessageThread.messageId, row.id),
     )).get();

@@ -11,6 +11,12 @@ export const messageTextSchema = z.string().trim().min(1).max(2_000);
 export const chatQuoteExcerptLength = 280;
 export const chatMeetupQuote = "Shared a Meetup";
 export const chatThreadQuote = "Shared a discussion";
+export const chatPhotoQuote = "Photo";
+// A photo is stored as WebP, longest side at most chatPhotoMaxSide, from an upload of at most chatPhotoMaxBytes.
+export const chatPhotoMaxBytes = 8 * 1024 * 1024;
+export const chatPhotoMaxSide = 1600;
+// Each member may upload this many photos per community in any rolling hour.
+export const chatPhotoHourlyLimit = 30;
 /** In the order reactions are listed everywhere: the action sheet, the picker, and the pills under a message. */
 export const chatEmojis = ["like", "love", "laugh", "celebrate", "surprised", "folded-hands"] as const;
 export const chatEmojiSchema = z.enum(chatEmojis);
@@ -47,6 +53,11 @@ export const chatNoticeSchema = z.discriminatedUnion("kind", [
 ]);
 export type ChatNotice = z.infer<typeof chatNoticeSchema>;
 
+export const chatPhotoSchema = z.strictObject({ width: z.number().int().positive(), height: z.number().int().positive() });
+export type ChatPhoto = z.infer<typeof chatPhotoSchema>;
+// A staged upload: it belongs to the uploader until a message claims it.
+export const chatPhotoUploadSchema = chatPhotoSchema.extend({ id: z.uuid() });
+export type ChatPhotoUpload = z.infer<typeof chatPhotoUploadSchema>;
 // The chat-arrivals stream names only the new message, and null for the connection's opening event.
 export const chatArrivalSchema = z.strictObject({ messageId: z.uuid().nullable() });
 export type ChatArrival = z.infer<typeof chatArrivalSchema>;
@@ -66,6 +77,8 @@ export const chatMessageSchema = z.object({
   quote: chatQuoteSchema.nullable(),
   meetup: sharedMeetupSchema.nullable(),
   thread: sharedThreadSchema.nullable(),
+  // Where the message has a photo, its size; the image itself is read from the photo route. Optional so existing clients compile unchanged.
+  photo: chatPhotoSchema.nullable().optional(),
   reactionRevision: sequenceSchema,
   pinned: z.boolean(),
   pinRevision: sequenceSchema,
@@ -103,6 +116,8 @@ export const chatPageSchema = z.object({
   readSequence: sequenceSchema,
   firstUnreadSequence: sequenceSchema.nullable(),
   unreadCount: sequenceSchema,
+  // Whether the owner allows new photos in this feed. Sent for Community Chat only.
+  photosEnabled: z.boolean().optional(),
 });
 export type ChatPage = z.infer<typeof chatPageSchema>;
 
@@ -128,10 +143,11 @@ export const createChatMessageSchema = z.object({
   quoteMessageId: z.uuid().optional(),
   meetupId: z.uuid().optional(),
   threadId: z.uuid().optional(),
-}).refine(({ meetupId, threadId }) => meetupId === undefined || threadId === undefined, {
+  photoId: z.uuid().optional(),
+}).refine(({ meetupId, threadId, photoId }) => [meetupId, threadId, photoId].filter((id) => id !== undefined).length <= 1, {
   path: ["threadId"], message: "A message can have one attachment.",
-}).refine(({ body, meetupId, threadId }) => body.length > 0 || meetupId !== undefined || threadId !== undefined, {
-  path: ["body"], message: "Enter a message or attach a Meetup.",
+}).refine(({ body, meetupId, threadId, photoId }) => body.length > 0 || meetupId !== undefined || threadId !== undefined || photoId !== undefined, {
+  path: ["body"], message: "Enter a message or attach a photo or Meetup.",
 });
 export type CreateChatMessage = z.infer<typeof createChatMessageSchema>;
 

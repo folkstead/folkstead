@@ -108,7 +108,7 @@ implementation.
 | 37 | Combining a migrated account with an existing one? | Not planned. Every Virtue Crew member is expected to arrive through migration | None | O2 |
 | 38 | Activity log retention? | 90 days | None | S4 |
 | 39 | Keeping this plan current? | A PR that changes a row's status updates this plan in the same PR | None | All |
-| 40 | What is built first? | [Chat follow-ups](chat-follow-ups.md) Slice 1, photos in Community Chat. Authorized for implementation on Dec 12, 2026, then paused the same day until the plans are complete (decision 49) | None | C8 |
+| 40 | What is built first? | [Chat follow-ups](chat-follow-ups.md) Slice 1, photos in Community Chat. Authorized for implementation on Dec 12, 2026, paused the same day until the plans were complete (decision 49), then implemented | None | C8 |
 | 41 | Video provider? | Daily, as in Virtue Crew: a private room for each Meetup that opens 15 minutes early | None | M4 |
 | 42 | Recovery for an account with no email? | A community owner or admin issues a one-time reset link, only while the account has no email and belongs to that one community. A member who joins a second community must add an email or passkey for recovery, so no owner can reach another community through a reset | Self-service reset by email | A3 |
 | 43 | What clock do scheduled posts use? | A community time zone set by the owner, also the default when planning Meetups | None | C15, P2 |
@@ -226,7 +226,7 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C5 | Quoted replies | Same | Done | |
 | C6 | Six reactions: thumbs up, heart, laugh, celebrate, surprised, and folded hands | Like, love, laugh, celebrate, surprised, and folded hands | Done | [Chat follow-ups](chat-follow-ups.md#slice-8--three-more-reactions) Slice 8 (decision 31), PR #136; its photo double tap follows Slice 1 |
 | C7 | Resume at the first unread message; unread counts | Same | Done | |
-| C8 | Photos, including photo-only messages, captions, and a full-size view | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slices 1 and 2. Slice 1 is authorized and paused (decisions 40 and 49) |
+| C8 | Photos, including photo-only messages, captions, and a full-size view | Photos in Community Chat, with captions, a full-size view, and an owner's switch | Partial | Direct messages, Announcements, and Discussions: [Chat follow-ups](chat-follow-ups.md) Slice 2 |
 | C9 | Mentions of a member or of everyone | Mentions of a member in Community Chat, Announcements, and Discussions, with suggestions and highlighting; **@everyone** for the owner | Partial | [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) Slice 5. Admins gain **@everyone** with the admin role; the Mentions notification category arrives with notifications |
 | C10 | Polls with private votes and closing | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 6 |
 | C11 | Markdown formatting | Markdown in Chat, direct messages, Announcements, and Discussions, with plain-text summaries | Done | [Chat follow-ups](chat-follow-ups.md#slice-4--formatting) Slice 4, [PR #132](https://github.com/folkstead/folkstead/pull/132) |
@@ -339,7 +339,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 
 | Step | Slice | Waits on | Rows |
 | --- | --- | --- | --- |
-| 1 | [Chat follow-ups](chat-follow-ups.md) 1, photos in Community Chat | Nothing. Authorized; mockup approved | C8 |
+| 1 | [Chat follow-ups](chat-follow-ups.md) 1, photos in Community Chat | Implemented | C8 |
 | 2 | [Community Admin](community-admin.md) 10, admin role | Mockup review | AD1 |
 | 3 | [Notifications](notifications.md) 1, alerts for direct messages on this device | Mockup review; an outbound network rule | N1, N5 |
 | 4 | [Chat follow-ups](chat-follow-ups.md) 9, community time zone and notice switches. Done in PR #131 | Nothing | J5 |

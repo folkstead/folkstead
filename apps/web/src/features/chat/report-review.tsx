@@ -6,6 +6,7 @@ import type { ChatReportItem, ChatReportOutcome } from "@folkstead/contracts/cha
 import { Button, Chip, EmptyState, Field } from "@folkstead/ui/controls";
 import { ApiError, api } from "../../api";
 import { NoticeContext, useCreateOperation, useOlderPages } from "../../state";
+import { chatPhotoUrl } from "./chat-photo";
 import { reportDate, reportFeedLabel } from "./chat-reports";
 import "./chat.css";
 
@@ -142,6 +143,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
       {evidence && !report.expired
         ? <>
           {evidence.text && <blockquote className="chat-report-quote reading-text">{evidence.text}</blockquote>}
+          {evidence.photo && <img className="chat-report-photo" src={chatPhotoUrl(path)} alt="The reported photo" width={evidence.photo.width} height={evidence.photo.height} />}
           {evidence.attachment && <p className="hint">Shared {evidence.attachment.kind === "meetup" ? "Meetup" : "discussion"}: {evidence.attachment.title}</p>}
         </>
         : <p>The reported text expired on {reportDate(report.expiresAt)} and is no longer available.</p>}
