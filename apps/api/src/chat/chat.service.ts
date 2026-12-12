@@ -74,6 +74,26 @@ function requireMember(db: ReadDatabase, accountId: string, communityId: string)
   return row.membership;
 }
 
+type FeedFloors = Record<ChatFeed, number>;
+
+// The highest sequence in each feed that this membership may not see (0 when it can read everything),
+// captured once, when the membership joined.
+function historyFloors(db: ReadDatabase, communityId: string, memberId: string): FeedFloors {
+  const floors: FeedFloors = { community: 0, announcements: 0 };
+  for (const row of db.select({ feed: chatReadPosition.feed, floor: chatReadPosition.historyFloor }).from(chatReadPosition).where(and(
+    eq(chatReadPosition.communityId, communityId), eq(chatReadPosition.memberId, memberId),
+  )).all()) floors[row.feed] = row.floor ?? 0;
+  return floors;
+}
+
+// The one visibility rule for Chat reads: a message at or below the member's floor does not exist for them.
+function visible(floors: FeedFloors) {
+  return or(
+    and(eq(chatMessage.feed, "community"), gt(chatMessage.sequence, floors.community)),
+    and(eq(chatMessage.feed, "announcements"), gt(chatMessage.sequence, floors.announcements)),
+  );
+}
+
 function readSequence(db: ReadDatabase, communityId: string, feed: ChatFeed, memberId: string) {
   return db.select({ sequence: chatReadPosition.sequence }).from(chatReadPosition).where(and(
     eq(chatReadPosition.communityId, communityId), eq(chatReadPosition.feed, feed), eq(chatReadPosition.memberId, memberId),
@@ -106,7 +126,8 @@ export class ChatService {
 
   unreadCommunities(accountId: string, feed: ChatFeed): DashboardUnreadCommunities {
     const unread = this.db.select({ id: chatMessage.id }).from(chatMessage).where(unreadMessages(
-      membership.communityId, feed, membership.id, sql<number>`coalesce(${chatReadPosition.sequence}, 0)`,
+      membership.communityId, feed, membership.id,
+      sql<number>`max(coalesce(${chatReadPosition.sequence}, 0), coalesce(${chatReadPosition.historyFloor}, 0))`,
     ));
     return this.db.select({ communityName: community.name, communitySlug: community.slug }).from(membership)
       .innerJoin(user, eq(user.id, membership.accountId))
@@ -123,8 +144,10 @@ export class ChatService {
   unreadSummary(accountId: string, communityId: string): ChatUnreadSummary {
     return this.db.transaction((tx) => {
       const member = requireMember(tx, accountId, communityId);
-      const total = (feed: ChatFeed) => tx.select({ value: count() }).from(chatMessage)
-        .where(unreadMessages(communityId, feed, member.id, readSequence(tx, communityId, feed, member.id))).get()?.value ?? 0;
+      const floors = historyFloors(tx, communityId, member.id);
+      const total = (feed: ChatFeed) => tx.select({ value: count() }).from(chatMessage).where(and(
+        unreadMessages(communityId, feed, member.id, Math.max(readSequence(tx, communityId, feed, member.id), floors[feed])), visible(floors),
+      )).get()?.value ?? 0;
       return { announcements: total("announcements"), community: total("community") };
     });
   }
@@ -135,8 +158,9 @@ export class ChatService {
       const head = tx.select().from(chatFeedHead).where(and(
         eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
       )).get() ?? { messageHead: 0, changeHead: 0 };
+      const floors = historyFloors(tx, communityId, member.id);
       const readPosition = readSequence(tx, communityId, feed, member.id);
-      const unreadWhere = unreadMessages(communityId, feed, member.id, readPosition);
+      const unreadWhere = and(unreadMessages(communityId, feed, member.id, Math.max(readPosition, floors[feed])), visible(floors));
       const firstUnreadSequence = tx.select({ sequence: chatMessage.sequence }).from(chatMessage)
         .where(unreadWhere).orderBy(asc(chatMessage.sequence)).limit(1).get()?.sequence ?? null;
       const unreadCount = tx.select({ value: count() }).from(chatMessage).where(unreadWhere).get()?.value ?? 0;
@@ -144,37 +168,37 @@ export class ChatService {
       if (query.around || (query.beforeSequence === undefined && query.afterSequence === undefined && firstUnreadSequence !== null)) {
         const around = query.around
           ? tx.select({ sequence: chatMessage.sequence }).from(chatMessage).where(and(
-              eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, query.around),
+              eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, query.around), visible(floors),
             )).get()?.sequence
           : firstUnreadSequence ?? undefined;
         if (around === undefined) throw missingMessage();
         const before = Math.floor((query.limit - 1) / 2);
         const older = tx.select().from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lte(chatMessage.sequence, around),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lte(chatMessage.sequence, around), visible(floors),
         )).orderBy(desc(chatMessage.sequence)).limit(before + 1).all().reverse();
         const newer = tx.select().from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, around),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, around), visible(floors),
         )).orderBy(asc(chatMessage.sequence)).limit(query.limit - older.length).all();
         rows = [...older, ...newer];
       } else if (query.afterSequence !== undefined) {
         rows = tx.select().from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, query.afterSequence),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, query.afterSequence), visible(floors),
         )).orderBy(asc(chatMessage.sequence)).limit(query.limit).all();
       } else {
         rows = tx.select().from(chatMessage).where(and(
           eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed),
-          query.beforeSequence === undefined ? undefined : lt(chatMessage.sequence, query.beforeSequence),
+          query.beforeSequence === undefined ? undefined : lt(chatMessage.sequence, query.beforeSequence), visible(floors),
         )).orderBy(desc(chatMessage.sequence)).limit(query.limit).all().reverse();
       }
       const first = rows.at(0)?.sequence;
       const last = rows.at(-1)?.sequence;
       return {
-        items: rows.map((row) => this.project(tx, member, row)),
+        items: rows.map((row) => this.project(tx, member, floors, row)),
         hasOlder: first !== undefined && tx.select({ id: chatMessage.id }).from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lt(chatMessage.sequence, first),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lt(chatMessage.sequence, first), visible(floors),
         )).get() !== undefined,
         hasNewer: last !== undefined && tx.select({ id: chatMessage.id }).from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, last),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, last), visible(floors),
         )).get() !== undefined,
         changeCursor: head.changeHead,
         feedHead: head.messageHead,
@@ -189,6 +213,7 @@ export class ChatService {
   search(accountId: string, communityId: string, query: ChatSearchQuery) {
     return this.db.transaction((tx) => {
       const member = requireMember(tx, accountId, communityId);
+      const floors = historyFloors(tx, communityId, member.id);
       const cursor = pageCursor(query.cursor, communityId, "search", query.q);
       const changeCursors = {
         community: tx.select({ head: chatFeedHead.changeHead }).from(chatFeedHead).where(and(eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, "community"))).get()?.head ?? 0,
@@ -196,14 +221,14 @@ export class ChatService {
       };
       // SQLite lower() folds ASCII; instr treats percent and underscore as literal text.
       const rows = tx.select().from(chatMessage).where(and(
-        eq(chatMessage.communityId, communityId), isNull(chatMessage.removedAt), isNotNull(chatMessage.body),
+        eq(chatMessage.communityId, communityId), visible(floors), isNull(chatMessage.removedAt), isNotNull(chatMessage.body),
         sql`instr(lower(${chatMessage.body}), lower(${query.q})) > 0`,
         cursor ? or(lt(chatMessage.createdAt, new Date(cursor.at)), and(eq(chatMessage.createdAt, new Date(cursor.at)), lt(chatMessage.id, cursor.id))) : undefined,
       )).orderBy(desc(chatMessage.createdAt), desc(chatMessage.id)).limit(query.limit + 1).all();
       const items = rows.slice(0, query.limit);
       const last = items.at(-1);
       return {
-        items: items.map((row) => this.project(tx, member, row)),
+        items: items.map((row) => this.project(tx, member, floors, row)),
         nextCursor: rows.length > query.limit && last ? encodePageCursor({ communityId, scope: "search", key: query.q, at: last.createdAt.getTime(), id: last.id }) : null,
         changeCursors,
       };
@@ -213,18 +238,19 @@ export class ChatService {
   pins(accountId: string, communityId: string, feed: ChatFeed, query: ChatPinsQuery) {
     return this.db.transaction((tx) => {
       const member = requireMember(tx, accountId, communityId);
+      const floors = historyFloors(tx, communityId, member.id);
       const cursor = pageCursor(query.cursor, communityId, "pins", feed);
       const changeCursor = tx.select({ head: chatFeedHead.changeHead }).from(chatFeedHead).where(and(
         eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
       )).get()?.head ?? 0;
       const rows = tx.select().from(chatMessage).where(and(
-        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), isNull(chatMessage.removedAt), isNotNull(chatMessage.pinnedAt),
+        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), visible(floors), isNull(chatMessage.removedAt), isNotNull(chatMessage.pinnedAt),
         cursor ? or(lt(chatMessage.pinnedAt, new Date(cursor.at)), and(eq(chatMessage.pinnedAt, new Date(cursor.at)), lt(chatMessage.id, cursor.id))) : undefined,
       )).orderBy(desc(chatMessage.pinnedAt), desc(chatMessage.id)).limit(query.limit + 1).all();
       const items = rows.slice(0, query.limit);
       const last = items.at(-1);
       return {
-        items: items.map((row) => this.project(tx, member, row)),
+        items: items.map((row) => this.project(tx, member, floors, row)),
         nextCursor: rows.length > query.limit && last?.pinnedAt ? encodePageCursor({ communityId, scope: "pins", key: feed, at: last.pinnedAt.getTime(), id: last.id }) : null,
         changeCursor,
       };
@@ -235,6 +261,7 @@ export class ChatService {
     const requestFingerprint = fingerprint(input);
     const result = this.db.transaction((tx) => {
       const member = requireMember(tx, accountId, communityId);
+      const floors = historyFloors(tx, communityId, member.id);
       this.requirePosting(member, feed);
       const original = tx.select().from(chatMessage).where(and(
         eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed),
@@ -242,7 +269,7 @@ export class ChatService {
       )).get();
       if (original) {
         if (original.createFingerprint !== requestFingerprint) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
-        return { message: this.project(tx, member, original), changed: false };
+        return { message: this.project(tx, member, floors, original), changed: false };
       }
       if (input.meetupId) {
         if (feed !== "community") throw new BadRequestException({ code: "CHAT_MEETUP_NOT_ALLOWED" });
@@ -254,7 +281,7 @@ export class ChatService {
       }
       if (input.quoteMessageId) {
         const quote = tx.select().from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, input.quoteMessageId),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, input.quoteMessageId), visible(floors),
         )).get();
         if (!quote || quote.removedAt) throw missingMessage();
       }
@@ -276,7 +303,7 @@ export class ChatService {
       if (input.meetupId) tx.insert(chatMessageMeetup).values({ communityId, feed: "community", messageId: row.id, meetupId: input.meetupId }).run();
       if (input.threadId) tx.insert(chatMessageThread).values({ communityId, feed: "community", messageId: row.id, threadId: input.threadId }).run();
       recordChatChange(tx, { communityId, feed, kind: "created", messageId: row.id, messageVersion: 1 });
-      return { message: this.project(tx, member, row), changed: true };
+      return { message: this.project(tx, member, floors, row), changed: true };
     }, { behavior: "immediate" });
     if (result.changed) this.wakeups.notify(communityId, feed);
     return result.message;
@@ -341,6 +368,7 @@ export class ChatService {
   changes(accountId: string, communityId: string, feed: ChatFeed, query: ChatChangesQuery) {
     return this.db.transaction((tx) => {
       const member = requireMember(tx, accountId, communityId);
+      const floors = historyFloors(tx, communityId, member.id);
       const head = tx.select().from(chatFeedHead).where(and(
         eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
       )).get() ?? { messageHead: 0, changeHead: 0 };
@@ -359,12 +387,12 @@ export class ChatService {
       )).orderBy(asc(chatChange.cursor)).limit(query.limit + 1).all();
       const page = rows.slice(0, query.limit);
       return {
-        changes: page.map((change) => {
+        // Changes to messages this member cannot see are skipped; the cursor still advances past them.
+        changes: page.flatMap((change) => {
           const row = tx.select().from(chatMessage).where(and(
-            eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, change.messageId),
+            eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, change.messageId), visible(floors),
           )).get();
-          if (!row) throw new Error("Missing changed chat message");
-          return { cursor: change.cursor, kind: change.kind, message: this.project(tx, member, row) };
+          return row ? [{ cursor: change.cursor, kind: change.kind, message: this.project(tx, member, floors, row) }] : [];
         }),
         nextCursor: page.at(-1)?.cursor ?? query.after,
         capturedCursor,
@@ -412,6 +440,7 @@ export class ChatService {
     const requestFingerprint = fingerprint({ kind, ...input });
     const result = this.db.transaction((tx) => {
       const member = requireMember(tx, accountId, communityId);
+      const floors = historyFloors(tx, communityId, member.id);
       if (kind === "pin" && member.role !== "owner") throw missingMessage();
       const receipt = tx.select().from(chatMutation).where(and(
         eq(chatMutation.communityId, communityId), eq(chatMutation.feed, feed),
@@ -425,10 +454,10 @@ export class ChatService {
           eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId),
         )).get();
         if (!replay) throw missingMessage();
-        return { message: this.project(tx, member, replay), changed: false };
+        return { message: this.project(tx, member, floors, replay), changed: false };
       }
       const row = tx.select().from(chatMessage).where(and(
-        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId),
+        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId), visible(floors),
       )).get();
       if (!row) throw missingMessage();
       if ((kind === "reaction" || kind === "pin") && row.removedAt) throw missingMessage();
@@ -444,18 +473,18 @@ export class ChatService {
       tx.insert(chatMutation).values({
         communityId, feed, memberId: member.id, messageId, operationKey: input.operationKey, kind, fingerprint: requestFingerprint,
       }).run();
-      return { message: this.project(tx, member, updated), changed };
+      return { message: this.project(tx, member, floors, updated), changed };
     }, { behavior: "immediate" });
     if (result.changed) this.wakeups.notify(communityId, feed);
     return result.message;
   }
 
-  private project(db: ReadDatabase, member: Member, row: typeof chatMessage.$inferSelect): ChatMessage {
+  private project(db: ReadDatabase, member: Member, floors: FeedFloors, row: typeof chatMessage.$inferSelect): ChatMessage {
     const author = db.select({ id: membership.id, displayName: membership.displayName }).from(membership).where(and(
       eq(membership.communityId, row.communityId), eq(membership.id, row.authorId),
     )).get() ?? null;
     const quoteRow = !row.removedAt && row.quoteMessageId ? db.select().from(chatMessage).where(and(
-      eq(chatMessage.communityId, row.communityId), eq(chatMessage.feed, row.feed), eq(chatMessage.id, row.quoteMessageId),
+      eq(chatMessage.communityId, row.communityId), eq(chatMessage.feed, row.feed), eq(chatMessage.id, row.quoteMessageId), visible(floors),
     )).get() : undefined;
     const attachment = !row.removedAt && row.feed === "community" ? db.select({ meetupId: chatMessageMeetup.meetupId })
       .from(chatMessageMeetup).where(and(eq(chatMessageMeetup.communityId, row.communityId), eq(chatMessageMeetup.feed, row.feed),

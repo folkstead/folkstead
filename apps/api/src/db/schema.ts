@@ -56,6 +56,7 @@ export const community = sqliteTable("community", {
   purpose: text("purpose").notNull(),
   guidelines: text("guidelines").notNull(),
   theme: text("theme", { enum: ["grove", "clay", "ink"] }).notNull(),
+  chatHistory: text("chat_history", { enum: ["all", "after-join"] }).notNull().default("all"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 
@@ -365,6 +366,8 @@ export const chatReadPosition = sqliteTable("chat_read_position", {
   feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
   memberId: text("member_id").notNull(),
   sequence: integer("sequence").notNull().default(0),
+  // Highest message sequence this member cannot see; null means the full history.
+  historyFloor: integer("history_floor"),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 }, (table) => [
   primaryKey({ columns: [table.communityId, table.feed, table.memberId] }),

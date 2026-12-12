@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
-import type { Community, CommunityDetails, CreateCommunity, UpdateCommunityAppearance, UpdateCommunityDetails } from "../../../../libs/contracts/src/community.js";
+import type { ChatHistorySetting, Community, CommunityDetails, CreateCommunity, UpdateChatHistory, UpdateCommunityAppearance, UpdateCommunityDetails } from "../../../../libs/contracts/src/community.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { community, membership } from "../db/schema.js";
@@ -106,6 +106,19 @@ export class CommunitiesService {
       preserveLegacyCreateRequest(tx, access.community);
       const updated = tx.update(community).set(details).where(eq(community.id, id)).returning().get();
       return project({ ...access, community: updated });
+    }, { behavior: "immediate" });
+  }
+
+  chatHistory(accountId: string, id: string): ChatHistorySetting {
+    return { chatHistory: this.memberships.require(accountId, id, "owner").community.chatHistory };
+  }
+
+  updateChatHistory(accountId: string, id: string, { chatHistory, expectedChatHistory }: UpdateChatHistory): ChatHistorySetting {
+    return this.db.transaction((tx) => {
+      const current = this.memberships.require(accountId, id, "owner").community.chatHistory;
+      if (current === chatHistory) return { chatHistory };
+      if (current !== expectedChatHistory) throw settingsConflict();
+      return { chatHistory: tx.update(community).set({ chatHistory }).where(eq(community.id, id)).returning().get().chatHistory };
     }, { behavior: "immediate" });
   }
 

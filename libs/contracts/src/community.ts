@@ -3,6 +3,7 @@ import { z } from "zod";
 export const displayNameSchema = z.string().trim().min(1, "Enter a name.").max(60);
 export const communityThemeSchema = z.enum(["grove", "clay", "ink"]);
 export const communityRoleSchema = z.enum(["owner", "member"]);
+export const chatHistoryAccessSchema = z.enum(["all", "after-join"]);
 const communityLogoVersionSchema = z.string().regex(/^[a-f0-9]{16}$/);
 export const expectedCommunityLogoVersionHeader = "x-expected-logo-version";
 export const noCommunityLogoVersion = "none";
@@ -19,6 +20,9 @@ export const createCommunitySchema = z.object({
 export const communityDetailsSchema = createCommunitySchema.pick({ name: true, purpose: true, guidelines: true });
 export const updateCommunityDetailsSchema = communityDetailsSchema.extend({ expected: communityDetailsSchema });
 export const updateCommunityAppearanceSchema = z.strictObject({ theme: communityThemeSchema, expectedTheme: communityThemeSchema });
+
+export const chatHistorySettingSchema = z.strictObject({ chatHistory: chatHistoryAccessSchema });
+export const updateChatHistorySchema = z.strictObject({ chatHistory: chatHistoryAccessSchema, expectedChatHistory: chatHistoryAccessSchema });
 
 export const communitySchema = z.object({
   id: z.uuid(),
@@ -38,4 +42,7 @@ export type Community = z.infer<typeof communitySchema>;
 export type CreateCommunity = z.infer<typeof createCommunitySchema>;
 export type CommunityDetails = z.infer<typeof communityDetailsSchema>;
 export type UpdateCommunityDetails = z.infer<typeof updateCommunityDetailsSchema>;
+export type ChatHistoryAccess = z.infer<typeof chatHistoryAccessSchema>;
+export type ChatHistorySetting = z.infer<typeof chatHistorySettingSchema>;
+export type UpdateChatHistory = z.infer<typeof updateChatHistorySchema>;
 export type UpdateCommunityAppearance = z.infer<typeof updateCommunityAppearanceSchema>;

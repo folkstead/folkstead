@@ -55,6 +55,7 @@ function validInvitation(db: Pick<AppDatabase, "select">, token: string, email: 
     name: community.name,
     purpose: community.purpose,
     guidelines: community.guidelines,
+    chatHistory: community.chatHistory,
   }).from(invitation).innerJoin(community, eq(invitation.communityId, community.id))
     .where(and(
       eq(invitation.tokenHash, hash(token)),
@@ -150,8 +151,8 @@ export class InvitationsService {
   }
 
   preview(email: string, token: string) {
-    const { name, purpose, guidelines } = validInvitation(this.db, token, email);
-    return { name, purpose, guidelines };
+    const { name, purpose, guidelines, chatHistory } = validInvitation(this.db, token, email);
+    return { name, purpose, guidelines, chatHistory };
   }
 
   accept(accountId: string, email: string, token: string, { displayName, guidelines }: AcceptInvitation) {
@@ -177,8 +178,10 @@ export class InvitationsService {
         const sequence = tx.select({ sequence: chatFeedHead.messageHead }).from(chatFeedHead).where(and(
           eq(chatFeedHead.communityId, link.communityId), eq(chatFeedHead.feed, feed),
         )).get()?.sequence ?? 0;
+        // The rule in force now is recorded for good: a floor at the current tail hides everything sent earlier.
         tx.insert(chatReadPosition).values({
-          communityId: link.communityId, feed, memberId: membershipId, sequence, updatedAt: now,
+          communityId: link.communityId, feed, memberId: membershipId, sequence,
+          historyFloor: link.chatHistory === "after-join" ? sequence : null, updatedAt: now,
         }).run();
       }
       tx.update(invitation).set({ acceptedAt: now }).where(eq(invitation.id, link.id)).run();
