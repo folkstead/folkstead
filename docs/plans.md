@@ -15,7 +15,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | Document | Status | Read when |
 | --- | --- | --- |
 | [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
-| [Community Admin](plans/community-admin.md) | Slices 1–2 and 5–8 merged; Slice 3 superseded; Slices 4 and 9 proposed | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
+| [Community Admin](plans/community-admin.md) | Slices 1–2 and 5–8 merged; Slice 3 superseded; Slice 9 authorized; Slice 4 designed and paused | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed with two owner policies; passkey spike passed; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
@@ -33,7 +33,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Deployment](plans/deployment.md) | Approved; shared VM with Virtue Crew; public demo mode | Changing release packaging, the deploy job, the VM runbook, or backups, or leaving demo mode |
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
 | [First community journey](plans/first-community-journey.md) | Implemented; tested and merged in PR #2; CI passed | Understanding the create/invite/join/conversation baseline |
-| [Discussions](plans/discussions.md) | Slices 1–2 merged; Slices 3–4 proposed (organizer pilot) | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
+| [Discussions](plans/discussions.md) | Slices 1–2 merged; Slices 3–4 authorized (pilot gate waived) | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
 | [Visual foundation](plans/visual-foundation.md) | Implemented | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
 | [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations and design decisions | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
 | [Native app and phone calendar](plans/native-app-and-calendar.md) | Approved; Slice 1 (Android app foundation) in progress; Slices 2–4 not started | Working on the Capacitor app, native origins, or putting Meetups in a phone calendar |
@@ -62,12 +62,16 @@ screens it touches:
 Decided and authorized on Dec 11, 2026, each in its own PR after the Meetup
 follow-ups: [Community Chat](plans/community-chat.md) Slice 4 (member
 reporting), then Slice 5 (direct messages). The Chat history setting is
-implemented.
+implemented. Also authorized on Dec 11, 2026:
+[Discussions](plans/discussions.md) Slices 3 and 4 and
+[Community Admin](plans/community-admin.md) Slice 9 (community-visible
+Volunteer interests), each in its own PR.
+
+Designed and paused: Community Admin Slice 4 (ownership transfer).
 
 Deferred until their prerequisites exist: Community Dashboard Slice 4 (review
-Home in use), Discussions Slices 3–4 (organizer pilot), Community Admin Slice 4
-(acceptance flow design), Slice 9 (an eligible field), and email-free sign-in
-integration (re-verify the spike against `master`).
+Home in use) and email-free sign-in integration (re-verify the spike against
+`master`, then authorize).
 Operational account details remain launch prerequisites in [accounts](plans/accounts-and-owner-access.md).
 Creator access and initial versus future joining policies are confirmed in [product scope](plans/product-scope.md).
 Keep this index short; detailed decisions belong in their individual documents.

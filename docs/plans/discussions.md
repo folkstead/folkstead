@@ -1,7 +1,8 @@
 # Discussions
 
 Status — Product direction agreed. Slice 1 merged in PR #32. Slice 2 merged in PR #50.
-Slices 3–4 are proposed.
+On Dec 11, 2026, the user waived the pilot evidence gate for Slices 3–4 and
+authorized implementing them, each in its own PR.
 
 [Planning index](../plans.md) · [Community Chat](community-chat.md) ·
 [First community journey](first-community-journey.md) ·
@@ -113,12 +114,14 @@ With each pilot community that has a way to handle inappropriate content, post a
 it once in Community Chat, invite replies over several days, and post the outcome
 as a normal reply. Check whether members find the topic from Chat, return to
 contribute, and can find the outcome later. Ask where they looked first when
-returning.
+returning. Slices 3–4 no longer wait on this evidence. Use the pilot to check
+whether they work in practice.
 
 ### Slice 3 — Find active discussions again
 
-**Prerequisite** — The pilot shows that ongoing topics are hard to find from
-the Discussions list.
+**Prerequisite** — Originally gated on the pilot showing that ongoing topics
+are hard to find from the Discussions list. The user waived this gate and
+authorized the slice on Dec 11, 2026.
 
 Propose showing recent reply activity and sorting by latest activity, so a new
 reply can bring an older topic back into view. Keep the list compact and
@@ -131,9 +134,10 @@ timestamps or changed activity does not silently omit topics or show duplicates.
 
 ### Slice 4 — Make decisions easy to find in a topic
 
-**Prerequisite** — The pilot shows that members can find a topic but have trouble
-finding the result among its replies. This slice depends on the pilot, independently
-of Slice 3.
+**Prerequisite** — Originally gated on the pilot showing that members can find
+a topic but have trouble finding the result among its replies. The user waived
+this gate and authorized the slice on Dec 11, 2026. It does not depend on
+Slice 3.
 
 Propose letting the topic author mark one reply as the outcome. Show it in a
 labeled section near the top with the reply author's name and a way to reach the
