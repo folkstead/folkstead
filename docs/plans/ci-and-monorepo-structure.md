@@ -12,7 +12,7 @@ creating the Slice 13 bucket needs separate hosting authorization.
 | Slice | Status |
 | --- | --- |
 | 1. Planning index without status | Implemented |
-| 2. Migration journal | Done: renumber script on 0.x (v1 is still a release candidate) |
+| 2. Migration journal | Authorized (spike first) |
 | 3. Schema by feature | Authorized |
 | 4. Routes by feature | Authorized |
 | 5. Styles by feature | Authorized |
@@ -121,6 +121,8 @@ journal conflict.
 - This touches how the deployed database is migrated. The PR must show the
   release smoke test and the backup and restore test passing, and a migration
   run against a copy of a database created by the current release.
+
+Status: implemented in #151.
 
 **Spike result (Dec 12, 2026).** v1 is not stable, so the slice keeps 0.x
 and adds the renumber script. Revisit v1 when it is released as stable.
