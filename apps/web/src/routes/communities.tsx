@@ -6,6 +6,7 @@ import { Icon } from "@folkstead/ui/icons";
 import { communityPath } from "../api";
 import { shownCount } from "../features/chat/chat-rail";
 import { useChatNavUnread } from "../features/chat/chat-nav-unread";
+import { useChatSounds } from "../features/chat/chat-sounds";
 import { enterChatCommunity } from "../features/chat/draft-store";
 import { urls } from "../native";
 
@@ -81,6 +82,7 @@ export function CommunitiesPage({ communities }: { communities: Community[] }) {
 
 export function CommunityFrame({ community }: { community: Community }) {
   enterChatCommunity(community.id);
+  useChatSounds(community.id);
   const params = { slug: community.slug };
   const { href, pathname } = useRouterState({ select: (state) => state.location });
   const [moreOpen, setMoreOpen] = useState(false);

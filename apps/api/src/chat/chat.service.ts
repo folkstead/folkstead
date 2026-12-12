@@ -16,7 +16,7 @@ import {
 } from "../db/schema.js";
 import { ConversationsService } from "../conversations/conversations.service.js";
 import { MeetupsService } from "../meetups/meetups.service.js";
-import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
+import { ChatArrivals, ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
 import { encodePageCursor, pageCursor } from "./page-cursor.js";
 
 type ReadDatabase = Pick<AppDatabase, "select">;
@@ -101,6 +101,7 @@ export class ChatService {
     @Inject(MeetupsService) private readonly meetups: MeetupsService,
     @Inject(ConversationsService) private readonly conversations: ConversationsService,
     @Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups,
+    @Inject(ChatArrivals) private readonly arrivals: ChatArrivals,
   ) {}
 
   subscribe(communityId: string, feed: ChatFeed, listener: () => void) {
@@ -285,7 +286,7 @@ export class ChatService {
       )).get();
       if (original) {
         if (original.createFingerprint !== requestFingerprint) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
-        return { message: this.project(tx, member, floors, original), changed: false };
+        return { message: this.project(tx, member, floors, original), changed: false, authorMemberId: member.id };
       }
       if (input.meetupId) {
         if (feed !== "community") throw new BadRequestException({ code: "CHAT_MEETUP_NOT_ALLOWED" });
@@ -311,9 +312,12 @@ export class ChatService {
       if (input.meetupId) tx.insert(chatMessageMeetup).values({ communityId, feed: "community", messageId: row.id, meetupId: input.meetupId }).run();
       if (input.threadId) tx.insert(chatMessageThread).values({ communityId, feed: "community", messageId: row.id, threadId: input.threadId }).run();
       recordChatChange(tx, { communityId, feed, kind: "created", messageId: row.id, messageVersion: 1 });
-      return { message: this.project(tx, member, floors, row), changed: true };
+      return { message: this.project(tx, member, floors, row), changed: true, authorMemberId: member.id };
     }, { behavior: "immediate" });
-    if (result.changed) this.wakeups.notify(communityId, feed);
+    if (result.changed) {
+      this.wakeups.notify(communityId, feed);
+      this.arrivals.publish({ communityId, messageId: result.message.id, authorMemberId: result.authorMemberId, conversation: null });
+    }
     return result.message;
   }
 

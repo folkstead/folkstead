@@ -44,6 +44,10 @@ export const chatNoticeSchema = z.discriminatedUnion("kind", [
 ]);
 export type ChatNotice = z.infer<typeof chatNoticeSchema>;
 
+// The chat-arrivals stream names only the new message, and null for the connection's opening event.
+export const chatArrivalSchema = z.strictObject({ messageId: z.uuid().nullable() });
+export type ChatArrival = z.infer<typeof chatArrivalSchema>;
+
 export const chatMessageSchema = z.object({
   id: z.uuid(),
   feed: chatFeedSchema,
