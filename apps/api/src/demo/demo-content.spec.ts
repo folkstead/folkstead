@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { chatPageSchema, chatPinsPageSchema } from "../../../../libs/contracts/src/chat.js";
 import { communitiesDashboardSchema, dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { communitiesSchema } from "../../../../libs/contracts/src/community.js";
-import { threadPageSchema } from "../../../../libs/contracts/src/conversation.js";
+import { threadDetailSchema, threadPageSchema } from "../../../../libs/contracts/src/conversation.js";
 import { demoPersonas } from "../../../../libs/contracts/src/demo.js";
 import { memberAccessListSchema, memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
 import { meetupBallotListSchema } from "../../../../libs/contracts/src/meetup-ballot.js";
@@ -151,6 +151,12 @@ it("has Chat history, Announcements, pins, shares, and Discussions to browse", a
   expect(announcements.items.filter(({ pinned }) => pinned)).toHaveLength(1);
 
   const mary = await enter("mary-b");
+  // Seeded outcomes: the topic's author marked a reply, and members see it on the topic.
+  const rummycube = required((await communityIds(mary)).get("Rummycube"), "Rummycube");
+  const racks = required((await read(`/api/communities/${rummycube}/threads`, mary, threadPageSchema)).items.find(({ title }) => title === "Who has the extra racks?"), "racks thread");
+  const detail = await read(`/api/communities/${rummycube}/threads/${racks.id}`, mary, threadDetailSchema);
+  expect(detail.outcome?.body).toBe("I have four in my garage.");
+  expect(app.db.select().from(schema.threadOutcome).all().length).toBeGreaterThanOrEqual(2);
   const threads = new Map<string, number>();
   for (const [name, id] of await communityIds(mary)) threads.set(name, (await read(`/api/communities/${id}/threads`, mary, threadPageSchema)).items.length);
   expect(Object.fromEntries(threads)).toEqual({

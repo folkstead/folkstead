@@ -27,7 +27,8 @@ type RsvpSeed = [member: string, answer: Answer, shareAttendance?: boolean, part
 type ReplySeed = [member: string, hoursLater: number, body: string];
 type WhenSeed = { inDays: number; at: string };
 
-export type ThreadSeed = { key: string; author: string; daysAgo: number; title: string; body: string; replies: ReplySeed[] };
+/** `outcome` is the position of the reply the topic's author marked as the outcome. */
+export type ThreadSeed = { key: string; author: string; daysAgo: number; title: string; body: string; replies: ReplySeed[]; outcome?: number };
 
 type MeetupBase = WhenSeed & {
   key: string; title: string; description: string; organizer: string; durationMinutes: number;
@@ -90,11 +91,20 @@ export function seedContent(
     const createdAt = ago(seed.daysAgo * 24);
     threads.set(seed.key, { id, createdAt });
     tx.insert(schema.thread).values({ id, communityId, authorId: member(seed.author), title: seed.title, body: seed.body, createdAt }).run();
+    const replyIds: string[] = [];
     for (const [author, hoursLater, body] of seed.replies) {
+      const replyId = randomUUID();
+      replyIds.push(replyId);
       tx.insert(schema.reply).values({
-        id: randomUUID(), communityId, threadId: id, authorId: member(author), body,
+        id: replyId, communityId, threadId: id, authorId: member(author), body,
         createdAt: new Date(Math.min(now.getTime(), createdAt.getTime() + hoursLater * hour)),
       }).run();
+    }
+    // Only the topic's author sets an outcome, and it must be one of the topic's replies.
+    if (seed.outcome !== undefined) {
+      const replyId = replyIds[seed.outcome];
+      if (!replyId) throw new Error("Unknown outcome reply for " + seed.key);
+      tx.insert(schema.threadOutcome).values({ communityId, threadId: id, replyId }).run();
     }
   }
 

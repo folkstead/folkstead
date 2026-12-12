@@ -137,7 +137,7 @@ it("resets created domain data, removes old logos, and rejects old invitation to
   expect((await app.request(base + "/threads/" + topic.id + "/outcome", {
     method: "PUT", cookie, json: { replyId: idSchema.parse(await answer.json()).id },
   })).status).toBe(200);
-  expect(app.db.select().from(schema.threadOutcome).all()).toHaveLength(1);
+  expect(app.db.select().from(schema.threadOutcome).where(eq(schema.threadOutcome.threadId, topic.id)).all()).toHaveLength(1);
   expect((await app.request(base + "/chat/community/messages", {
     cookie, json: { threadId: topic.id }, headers: { "idempotency-key": randomUUID() },
   })).status).toBe(201);
