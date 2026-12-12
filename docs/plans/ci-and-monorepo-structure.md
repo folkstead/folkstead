@@ -213,6 +213,35 @@ file a Meetup slice edits.
 - Verify: every existing path still resolves, and unit tests and browser
   journeys pass unchanged.
 
+Status: implemented in #170.
+
+- Each feature folder has a `routes.tsx`: `discussionRoutes`, `meetupRoutes`,
+  `chatRoutes`, and `profileRoutes` take the community route; Community Admin
+  exports `communityAdminRoute` (the owner-only `/admin` parent),
+  `communityAdminRoutes` (its pages, including Profile Fields), and
+  `legacyCommunityAdminRoutes` (the `/invitations` and
+  `/settings/profile-dates` redirects). `router.tsx` keeps the root, auth,
+  `secure`, and `community` routes, the Shell, and the composition.
+- Profile Fields stays with Community Admin, loading the Profile Dates page
+  lazily as before. Registering it from Profile Dates would need
+  `AdminSection` and close a cycle: Community Admin reaches Chat, which reaches
+  Profile Dates.
+- Features type their parent with `CommunityParent` or `CommunityAdminParent`
+  from `apps/web/src/routing.ts`: the parent's literal id and full path, its
+  context (`email`, `community`), and its params. Child routes keep their typed
+  paths, so links still check against the full route tree. A generic parent
+  was tried first and left loader and hook types as `any`. `routing.ts` also
+  holds the helpers routes share: `routeResourceError`,
+  `requireCommunityOwner`, and the id and Chat search validators.
+- Left in `router.tsx`: Usual Times (Slice 10 moves it into
+  `libs/usual-times`), and the pages under `routes/` (communities, home,
+  members and member profiles, invitations, staff reports, notifications, and
+  the dev pages). The member profile route uses Chat's Message action and
+  Profile Dates' views, so it moves when Members becomes a feature (Slice 11).
+- `router.spec.ts` records every route's id and full path. It passed before
+  and after the move with the same 50 routes, so each still has the same
+  parent and address.
+
 **5. Styles by feature.** A feature's styles live beside its components.
 
 - Split `styles.css` into per-feature files imported by each feature's entry,
