@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { e2ePorts } from "../../tools/e2e-ports.ts";
 
 const directory = mkdtempSync(join(tmpdir(), "folkstead-e2e-"));
 const playwright = fileURLToPath(import.meta.resolve("@playwright/test/cli"));
@@ -21,9 +22,13 @@ try {
   const installed = process.env.CI
     ? await runPlaywright(["install", "--only-shell", "chromium"], process.env)
     : 0;
+  // Each CI shard has its own runner, so it keeps the fixed default ports. Local runs pick free
+  // ports unless they are set, so concurrent runs on one machine do not collide.
+  const ports = process.env.CI ? undefined : await e2ePorts(process.env);
+  if (ports) console.log(`Browser suite ports: web ${ports.FOLKSTEAD_E2E_WEB_PORT}, API ${ports.FOLKSTEAD_E2E_API_PORT}`);
   process.exitCode = installed !== 0 ? installed : await runPlaywright(
     ["test", "--config", "apps/web-e2e/playwright.config.ts", ...process.argv.slice(2)],
-    { ...process.env, FOLKSTEAD_E2E_DATA_DIR: directory },
+    { ...process.env, ...ports, FOLKSTEAD_E2E_DATA_DIR: directory },
   );
 } finally {
   rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

@@ -420,7 +420,9 @@ runs that feature's journeys and the cross-feature ones.
 
 ### Remote cache
 
-Status: Option B implemented in [#159](https://github.com/folkstead/folkstead/pull/159).
+Status: Option B implemented in [#159](https://github.com/folkstead/folkstead/pull/159);
+Option A implemented in [#164](https://github.com/folkstead/folkstead/pull/164)
+(see [Option A as implemented](#option-a-as-implemented)).
 The spike is in [#153](https://github.com/folkstead/folkstead/pull/153). On
 Dec 12, 2026 the user chose B now, then A, and authorized A's hosting
 resources to follow in their own slice (see [Decision](#decision) and
@@ -726,6 +728,68 @@ commit instead of repeating the checks job and the journey shards.
   `CI` should pass about 20 seconds after the push instead of about 3
   minutes, so deploy starts about 2.5 minutes sooner. These are estimates
   until the first push after the merge confirms them.
+
+#### Option A as implemented
+
+Status: Option A implemented in [#164](https://github.com/folkstead/folkstead/pull/164).
+PR, merge queue, and `master` runs of the checks job and the journey shards
+share task results through an Nx remote cache server on Cloud Run. B's
+queue-verdict skip and #161's release and deploy conditions are unchanged.
+
+- **Server.** [`tools/nx-cache-server`](../../tools/nx-cache-server/README.md),
+  part of the `tools` project: `GET` and `PUT /v1/cache/{hash}`, no
+  dependencies beyond Node. A `PUT` for an existing hash returns 409 and never
+  overwrites; empty, incomplete, and over-32 MiB uploads store nothing; a hash
+  must be 1–128 letters or digits. Each entry is one object, created with
+  `ifGenerationMatch=0`. Tests cover each of these, storage failures, and the
+  Cloud Storage calls. The server checks no tokens; Cloud Run's invoker check
+  does.
+- **Image.** `tools/nx-cache-server/publish.sh` builds the image without
+  Docker or Cloud Build, with crane, from the distroless Node 24 base pinned
+  by digest, then deploys it. Redeploying after a server change is an
+  operator step.
+- **Created** on Dec 12, 2026, in the existing project, region `us-west1`, as
+  in the resources table: bucket `folkstead-nx-cache` (Standard, uniform
+  access, public access prevention, no versioning, soft delete off, deleted
+  after 7 days); service account `folkstead-nx-cache-server` with
+  `storage.objectCreator` and `storage.objectViewer` on that bucket only;
+  Artifact Registry repository `folkstead-ci` (untagged images deleted after
+  30 days); Cloud Run service `folkstead-nx-cache` (authentication required,
+  0–2 instances, runs as the server account); service account
+  `folkstead-nx-cache-ci` with `run.invoker` on that service only; pool
+  `folkstead-ci-cache` with provider `github` and the attribute condition
+  above; `iam.workloadIdentityUser` on the CI account for the repository's
+  principal set; and the three repository variables. The Cloud Run Admin and
+  Artifact Registry APIs were disabled in the project; the user authorized
+  enabling them, the only project-level change. No project-level role and
+  no change to an existing resource.
+- **Authentication.** The checks job and each shard have `id-token: write`
+  and run `google-github-actions/auth` with `token_format: id_token` and the
+  service URL as audience, through the new pool only. The step is skipped for
+  fork PRs and when `FOLKSTEAD_NX_CACHE_URL` is unset, and is
+  `continue-on-error`. Nx gets `NX_SELF_HOSTED_REMOTE_CACHE_SERVER` and the
+  token only when a token was issued. `iam.workloadIdentityUser` alone is
+  enough (it includes `iam.serviceAccounts.getOpenIdToken`); the first run
+  was denied only because the new binding had not yet propagated. The
+  `Cache Nx task outputs` steps were removed. `nx.json` is unchanged.
+- **Failure.** Nx 24 treats a cache error as a miss, warns, and runs the task.
+  An unreachable server adds about 20 seconds of retries per task. CI passed
+  on the first PR run, whose sign-in was denied, without the cache. To turn
+  the cache off, delete `FOLKSTEAD_NX_CACHE_URL`.
+- **Production release** keeps `--skip-nx-cache`, gets neither the variables
+  nor `id-token: write`, and logs `Cache: Skipped (--skip-nx-cache)`.
+- **Measured** on the #164 PR run. Its second attempt, the first with a
+  token, hit nothing and stored 25 entries: 22 checks job tasks and three
+  shards. The fourth shard failed on a browser timeout unrelated to the
+  cache, and failures are not stored. The third attempt, on the same commit,
+  hit 22 of 22 tasks in the checks job, which took 22 seconds instead of 2
+  minutes 52 seconds, and 1 of 1 in those three shards, which took 25–30
+  seconds instead of about 2 minutes 15 seconds. The fourth shard ran, passed,
+  and stored its entry. The bucket then held 650 KB. A deliberate second
+  `PUT` against the deployed service returned 409 and left the entry
+  unchanged; an unauthenticated request returned 403. Queue and `master` hit
+  rates depend on whether other changes merged after the PR's last run (see
+  Expected benefit).
 
 ## Order
 

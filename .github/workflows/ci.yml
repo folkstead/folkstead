@@ -137,14 +137,10 @@ jobs:
     needs: hygiene
     if: needs.hygiene.outputs.docs_only != 'true' && needs.hygiene.outputs.queue_verified != 'true'
     runs-on: ubuntu-latest
-    env:
-      # Keep the Nx cache and its task database inside the checkout under a fixed
-      # name. Nx otherwise names the database after the machine ID, which changes
-      # on every runner, and ignores restored outputs it has no record of.
-      NX_CACHE_DIRECTORY: .nx/cache
-      NX_WORKSPACE_DATA_DIRECTORY: .nx/workspace-data
-      NX_DB_NAME: ci
-      NX_MAX_CACHE_SIZE: 1GB
+    permissions:
+      contents: read
+      # Signs in to the Nx remote cache; see the "Sign in to the Nx remote cache" step.
+      id-token: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -179,26 +175,37 @@ jobs:
             echo "FOLKSTEAD_PR_NUMBER=$PR_NUMBER" >> "$GITHUB_ENV"
           fi
           echo "App version: $version"
-      # Restores the newest Nx cache this job can read: its own branch first, then
-      # the base branch. Pull request caches are scoped to the pull request, so they
-      # never reach master or other branches. Saved only when the job succeeds.
-      # Each job keeps its own key prefix, so no job restores another job's cache.
-      - name: Cache Nx task outputs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The Nx remote cache (tools/nx-cache-server) is shared by pull request,
+      # merge queue, and master runs. Pull requests from forks get no token, and
+      # without the repository variables nothing signs in. A missing or failing
+      # cache never fails CI: Nx then runs the tasks itself. The production
+      # release never uses it.
+      - name: Sign in to the Nx remote cache
+        id: nx-cache
+        if: >-
+          vars.FOLKSTEAD_NX_CACHE_URL != '' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        continue-on-error: true
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
-          path: |
-            .nx/cache
-            .nx/workspace-data/ci*.db
-          key: nx-${{ runner.os }}-checks-${{ github.sha }}
-          restore-keys: nx-${{ runner.os }}-checks-
-      # Unchanged tasks are restored from the Nx cache.
+          workload_identity_provider: ${{ vars.FOLKSTEAD_NX_CACHE_WIF_PROVIDER }}
+          service_account: ${{ vars.FOLKSTEAD_NX_CACHE_SERVICE_ACCOUNT }}
+          token_format: id_token
+          id_token_audience: ${{ vars.FOLKSTEAD_NX_CACHE_URL }}
+          create_credentials_file: false
+          export_environment_variables: false
+      # Unchanged tasks are restored from the Nx remote cache.
       - name: Lint, type check, test, and build
         run: npx --yes pnpm@12.26.0 exec nx run-many -t lint typecheck test build
+        env:
+          NX_SELF_HOSTED_REMOTE_CACHE_SERVER: ${{ steps.nx-cache.outputs.id_token && vars.FOLKSTEAD_NX_CACHE_URL || '' }}
+          NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN: ${{ steps.nx-cache.outputs.id_token }}
 
   # The browser journeys run as four Playwright shards on runners of their own, in
   # parallel with the checks job: on one 4-core runner, the API tests' password
   # hashing and the Playwright workers compete for CPU and push both past their
-  # timeouts. Each shard is its own Nx task, cached on its own inputs.
+  # timeouts. Each shard is its own Nx task, cached on its own inputs in the Nx
+  # remote cache.
   journeys:
     name: Browser journeys (${{ matrix.shard }}/4)
     needs: hygiene
@@ -209,14 +216,10 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    env:
-      # Keep the Nx cache and its task database inside the checkout under a fixed
-      # name. Nx otherwise names the database after the machine ID, which changes
-      # on every runner, and ignores restored outputs it has no record of.
-      NX_CACHE_DIRECTORY: .nx/cache
-      NX_WORKSPACE_DATA_DIRECTORY: .nx/workspace-data
-      NX_DB_NAME: ci
-      NX_MAX_CACHE_SIZE: 1GB
+    permissions:
+      contents: read
+      # Signs in to the Nx remote cache; see the "Sign in to the Nx remote cache" step.
+      id-token: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -258,16 +261,30 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-${{ runner.os }}-
-      - name: Cache Nx task outputs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The Nx remote cache (tools/nx-cache-server) is shared by pull request,
+      # merge queue, and master runs. Pull requests from forks get no token, and
+      # without the repository variables nothing signs in. A missing or failing
+      # cache never fails CI: Nx then runs the tasks itself. The production
+      # release never uses it.
+      - name: Sign in to the Nx remote cache
+        id: nx-cache
+        if: >-
+          vars.FOLKSTEAD_NX_CACHE_URL != '' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        continue-on-error: true
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
-          path: |
-            .nx/cache
-            .nx/workspace-data/ci*.db
-          key: nx-${{ runner.os }}-e2e-${{ matrix.shard }}-${{ github.sha }}
-          restore-keys: nx-${{ runner.os }}-e2e-${{ matrix.shard }}-
+          workload_identity_provider: ${{ vars.FOLKSTEAD_NX_CACHE_WIF_PROVIDER }}
+          service_account: ${{ vars.FOLKSTEAD_NX_CACHE_SERVICE_ACCOUNT }}
+          token_format: id_token
+          id_token_audience: ${{ vars.FOLKSTEAD_NX_CACHE_URL }}
+          create_credentials_file: false
+          export_environment_variables: false
       - name: Browser journeys and community isolation
         run: npx --yes pnpm@12.26.0 exec nx run web-e2e:e2e --shard=${{ matrix.shard }}/4
+        env:
+          NX_SELF_HOSTED_REMOTE_CACHE_SERVER: ${{ steps.nx-cache.outputs.id_token && vars.FOLKSTEAD_NX_CACHE_URL || '' }}
+          NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN: ${{ steps.nx-cache.outputs.id_token }}
       # Playwright keeps a trace and error context for each failing browser test
       # (fixture accounts only; the e2e data directory lives outside test-results).
       # Open a trace with `npx playwright show-trace trace.zip` or trace.playwright.dev.
