@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { communityUnreadTotalsSchema } from "../../../libs/contracts/src/communities-dashboard.js";
 import { communitySwitcherButton, createCommunity, goToYourCommunities, invite, join, openAccountMenu, openCommunitySwitcher, signUp } from "./fixtures.js";
@@ -25,6 +25,32 @@ async function switcherRoom(page: Page) {
       chevronInset: box.right - chevron.getBoundingClientRect().right,
     };
   });
+}
+
+// The left edge of the "Your Communities" label, the centre of its icon, and the same two for the first community row.
+async function linkAlignment(menu: Locator) {
+  return menu.evaluate((element) => {
+    const link = Array.from(element.querySelectorAll(".community-switcher-links a")).find((a) => a.textContent === "Your Communities");
+    const row = element.querySelector(".community-switcher-row");
+    const icon = link?.querySelector("svg");
+    const mark = row?.querySelector(".mark");
+    const name = row?.querySelector(".community-switcher-row-name");
+    if (!link || !row || !icon || !mark || !name) throw new Error("Expected a link with an icon and a community row");
+    const range = document.createRange();
+    range.selectNodeContents(link.lastChild ?? link);
+    const centre = (box: DOMRect) => box.left + box.width / 2;
+    return {
+      linkLabel: range.getBoundingClientRect().left,
+      rowLabel: name.getBoundingClientRect().left,
+      iconCentre: centre(icon.getBoundingClientRect()),
+      markCentre: centre(mark.getBoundingClientRect()),
+    };
+  });
+}
+
+function expectAligned(measured: { linkLabel: number; rowLabel: number; iconCentre: number; markCentre: number }) {
+  expect(Math.abs(measured.linkLabel - measured.rowLabel), JSON.stringify(measured)).toBeLessThanOrEqual(1);
+  expect(Math.abs(measured.iconCentre - measured.markCentre), JSON.stringify(measured)).toBeLessThanOrEqual(1);
 }
 
 test("a member of two communities switches between them from the header on desktop and on a phone", async ({ page, browser }) => {
@@ -85,6 +111,7 @@ test("a member of two communities switches between them from the header on deskt
     expect(Math.abs((menuBox?.width ?? 0) - (triggerBox?.width ?? 0))).toBeLessThanOrEqual(1);
     expect(Math.abs((menuBox?.x ?? -100) - (triggerBox?.x ?? 0))).toBeLessThanOrEqual(1);
     expect(menuBox?.y ?? 0).toBeGreaterThanOrEqual((triggerBox?.y ?? 0) + (triggerBox?.height ?? 0));
+    expectAligned(await linkAlignment(menu));
     await expect(menu.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveAttribute("href", "/communities/dashboard");
     await expect(menu.getByRole("link", { name: "Your Communities", exact: true })).toHaveAttribute("href", "/communities");
     await expect(menu.getByRole("link", { name: "Create a community", exact: true })).toHaveAttribute("href", "/communities/new");
@@ -156,6 +183,7 @@ test("a member of two communities switches between them from the header on deskt
     for (const link of await sheet.getByRole("link").all()) {
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.9);
     }
+    expectAligned(await linkAlignment(sheet));
     const sheetNorth = sheet.getByRole("link", { name: north, exact: true });
     await expect(sheetNorth).toBeVisible();
     // A press on the dimmed page closes it.

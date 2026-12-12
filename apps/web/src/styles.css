@@ -220,6 +220,10 @@ main { padding-top: 16px; }
 .community-switcher-failure { display: grid; justify-items: start; gap: 4px; padding-bottom: 4px; }
 .community-switcher-nav > hr { flex: none; }
 .community-switcher-links { display: grid; flex: none; gap: 2px; }
+/* A bare 20px icon in a 28px slot: the label lines up with the community names above, the icon with their marks. */
+.community-switcher-links a { gap: 10px; }
+.community-switcher-links svg { flex: none; margin-inline: 4px; color: var(--muted-foreground); }
+.community-switcher-links a:is(:hover, :focus-visible, [aria-current="page"]) svg { color: inherit; }
 .community-switcher-grab, .community-switcher-scrim { display: none; }
 .route-progress { position: fixed; z-index: 20; inset: 0 0 auto 0; height: 3px; background: var(--primary); transform-origin: left; transform: scaleX(.6); }
 @media (prefers-reduced-motion: no-preference) {

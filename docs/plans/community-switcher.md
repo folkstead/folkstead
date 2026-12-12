@@ -43,6 +43,9 @@ Design decisions made with the slice:
 - **Your Communities** remained the default landing page in this slice.
   [Open your last community on launch](last-community-on-launch.md) later
   changed launches to open the last community.
+- The three platform links carry bare 20px muted line icons with no tile, at
+  every width, so they do not compete with the community marks. The icon sits in
+  a 28px slot so labels line up with the community names and icons with the marks.
 
 ## Data and access
 
@@ -66,6 +69,14 @@ see [Platform Header and Wayfinding](reference-findings.md#platform-header-and-w
 The switcher follows Folkstead's existing disclosure pattern used by the
 account and More menus: a trigger button and a popover of ordinary links that
 closes on navigation, an outside press, focus leaving, and Escape.
+
+Icons on the three links: Virtue Crew has no menu with icons. Its only icon and
+label navigation is the phone tab bar
+([`main.tsx#L436-L439`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L436-L439),
+lucide-react, decorative `aria-hidden` icons beside visible text). Carried
+forward: decorative line icons beside text. Intentional differences: Folkstead's
+own hand-drawn icon set with no dependency, and icons at every width because
+this is a menu, not a tab bar.
 
 ## Verification
 

@@ -44,6 +44,10 @@ secondary color with a primary-color icon, so it follows each community theme an
 display mode. Icons are hand-drawn 24px line icons with no new dependency, always
 `aria-hidden` and beside visible text.
 
+Exception: the community switcher's three platform links (Communities Dashboard,
+Your Communities, Create a community) carry bare 20px muted icons with no tile,
+at every width. Other navigation labels and actions stay text-only.
+
 - Large tile (40px): the leading column of Admin landing rows, beside the title
   and description.
 - Small tile (32px): beside panel headings on Community Home, the Communities

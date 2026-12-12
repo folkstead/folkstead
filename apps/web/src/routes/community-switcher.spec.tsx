@@ -220,6 +220,7 @@ describe("community switcher", () => {
       ["Your Communities", "/communities"],
       ["Create a community", "/communities/new"],
     ]);
+    expect(links.map((link) => link.querySelectorAll('svg[aria-hidden="true"]').length)).toEqual([1, 1, 1]);
   });
 
   it("opens the same section in the chosen community and closes", async () => {
