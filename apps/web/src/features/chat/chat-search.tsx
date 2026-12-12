@@ -3,6 +3,7 @@ import type { FormEvent, MouseEvent } from "react";
 import { chatSearchPageSchema } from "@folkstead/contracts/chat";
 import type { ChatFeed, ChatMessage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
+import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { Button, Field, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { api, communityPath } from "../../api";
 import { accessDenied } from "../../state";
@@ -154,7 +155,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
           {!error && items.map((item) => <article className="chat-search-result" key={item.id}>
             <p><strong>{item.feed === "community" ? "Community Chat" : "Announcements"}</strong></p>
             <p className="meta">{item.author?.displayName ?? "Former member"} · <time dateTime={item.createdAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt))}</time></p>
-            <p className="reading-text">{excerpt(item.body, q)}</p>
+            <p className="reading-text">{excerpt(item.body && (messagePlainText(item.body) || item.body), q)}</p>
             <a href={contextUrl(community.slug, item)} onClick={(event) => link(event, navigate)}>View in conversation</a>
           </article>)}
           <div className="row chat-search-pages">

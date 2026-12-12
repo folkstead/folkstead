@@ -393,7 +393,18 @@ main { padding-top: 16px; }
 .chat-sender .avatar { width: 28px; height: 28px; font-size: .75rem; }
 .chat-sender-card-header { display: flex; align-items: center; gap: var(--space-3); }
 .chat-sender-card-header h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.chat-message > .reading-text { margin: 0; }
+.chat-message > .reading-text, .chat-message > .message-text { margin: 0; }
+.message-text { overflow-wrap: anywhere; }
+.message-text > :first-child { margin-top: 0; }
+.message-text > :last-child { margin-bottom: 0; }
+.message-text p, .message-text ul, .message-text ol, .message-text pre, .message-text blockquote { margin-block: var(--space-1) 0; }
+.message-text ul, .message-text ol { padding-inline-start: var(--space-6); }
+.message-text li > p { margin: 0; }
+.message-text blockquote { padding-inline-start: var(--space-3); border-left: 3px solid var(--border-strong); color: var(--muted-foreground); }
+.message-text code { font-family: var(--font-mono); font-size: .875em; padding: 1px var(--space-1); border-radius: var(--radius-sm); background: var(--muted); }
+.message-text pre { padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-text pre code { padding: 0; background: none; font-size: .875rem; }
+.message-text hr { border: 0; border-top: 1px solid var(--border); margin-block: var(--space-2); }
 .chat-message > .chat-card, .chat-message > .chat-quote { margin-block: var(--space-1); }
 .chat-message-time { color: var(--muted-foreground); font-size: .6875rem; line-height: 1.2; }
 .chat-quote { display: block; padding: var(--space-2) var(--space-3); border: 0; border-left: 3px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--card); color: var(--muted-foreground); font-size: .875rem; }

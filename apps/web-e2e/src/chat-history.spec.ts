@@ -6,7 +6,7 @@ import { createCommunity, invite, join, openMessageActions, signUp } from "./fix
 
 function message(page: Page, body: string) {
   return page.getByRole("article").filter({
-    has: page.locator("p.reading-text").getByText(body, { exact: true }),
+    has: page.locator(".message-text").getByText(body, { exact: true }),
   });
 }
 

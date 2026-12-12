@@ -8,7 +8,7 @@ const unavailablePage = "This page is unavailable.";
 const cannotSend = "You can’t send messages in this conversation.";
 
 function message(page: Page, body: string) {
-  return page.getByRole("article").filter({ has: page.locator("p.reading-text").getByText(body, { exact: true }) });
+  return page.getByRole("article").filter({ has: page.locator(".message-text").getByText(body, { exact: true }) });
 }
 
 async function openActions(page: Page, body: string) {

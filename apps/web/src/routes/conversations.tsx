@@ -14,8 +14,10 @@ import {
 } from "@folkstead/contracts/conversation";
 import type { Reply, ThreadDetail } from "@folkstead/contracts/conversation";
 import { Avatar, BackLink, Button, Chip, EmptyState, Field, PageHeader } from "@folkstead/ui/controls";
+import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { api, communityPath } from "../api";
 import { stageChatThread } from "../features/chat/draft-store";
+import { MessageText } from "../features/chat/message-text";
 import { NoticeContext, useAction, useCreateOperation, useOlderPages, useRefreshedResource } from "../state";
 
 export function threadsPath(communityId: string) {
@@ -134,7 +136,7 @@ export function ConversationsPage({ community, initial }: {
                   <Avatar name={thread.authorDisplayName} />
                   <h3><Link to="/c/$slug/conversations/$threadId" params={{ slug: community.slug, threadId: thread.id }} data-thread-id={thread.id}>{thread.title}</Link></h3>
                   <p className="meta"><span className="author">{thread.authorDisplayName}</span> · <span className="nowrap">{thread.replyCount === 0 ? "No replies yet" : thread.replyCount === 1 ? "1 reply" : thread.replyCount + " replies"}</span> · <span className="nowrap">{thread.replyCount === 0 ? "Started" : "Last reply"} <time dateTime={thread.lastActivityAt}>{postedAt.format(new Date(thread.lastActivityAt))}</time></span></p>
-                  <p className="discussion-excerpt">{thread.body}</p>
+                  <p className="discussion-excerpt">{messagePlainText(thread.body) || thread.body}</p>
                 </article>
               </li>
             ))}
@@ -296,7 +298,7 @@ export function ThreadPage({ community, thread, initial }: {
       <PageHeader eyebrow={community.name} title={thread.title} />
       <article className="panel post">
         <Author post={thread} />
-        <p className="reading-text">{thread.body}</p>
+        <MessageText body={thread.body} />
         <div className="post-actions">
           <Button type="button" variant="secondary" onClick={() => {
             stageChatThread(community.id, { id: thread.id, title: thread.title });
@@ -307,7 +309,7 @@ export function ThreadPage({ community, thread, initial }: {
       {outcome && <section className="panel post" aria-labelledby="outcome-heading">
         <h2 id="outcome-heading">Outcome</h2>
         <Author post={outcome} />
-        <p className="reading-text">{outcome.body}</p>
+        <MessageText body={outcome.body} />
         <div className="post-actions outcome-actions">
           <Button type="button" variant="secondary" disabled={loadingLocked} onClick={() => jumpToOutcome(outcome.id)}>View in replies</Button>
           {canSetOutcome && <Button type="button" variant="quiet" id={outcomeControlId("clear")} disabled={savingLocked} onClick={() => saveOutcome("clear", null)}>Clear outcome</Button>}
@@ -327,7 +329,7 @@ export function ThreadPage({ community, thread, initial }: {
                   <Author post={reply} nameId={nameId} />
                   {isOutcome && <Chip>Outcome</Chip>}
                 </div>
-                <p className="reading-text">{reply.body}</p>
+                <MessageText body={reply.body} />
                 {canSetOutcome && !isOutcome && <div>
                   <Button type="button" variant="quiet" id={outcomeControlId(reply.id)} aria-describedby={nameId} disabled={savingLocked} onClick={() => saveOutcome(reply.id, reply.id)}>{outcome ? "Make this the outcome" : "Mark as outcome"}</Button>
                 </div>}

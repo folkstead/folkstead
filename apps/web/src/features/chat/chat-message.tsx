@@ -3,6 +3,7 @@ import type { MouseEvent, PointerEvent, ReactNode } from "react";
 import type { ZodType } from "zod";
 import { chatEmojiSchema } from "@folkstead/contracts/chat";
 import type { ChatEmoji, ChatMessage, SetChatReaction } from "@folkstead/contracts/chat";
+import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { Button, Field } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { ApiError, api } from "../../api";
@@ -391,7 +392,7 @@ export function MessageBubble({
       </>}
       {removeDialog && <>
         <h2 id={headingId}>Remove message?</h2>
-        <blockquote id={excerptId} className="chat-message-excerpt">{excerptOf(message.body ?? fallbackText)}</blockquote>
+        <blockquote id={excerptId} className="chat-message-excerpt">{excerptOf(message.body === null ? fallbackText : messagePlainText(message.body) || message.body)}</blockquote>
         <form className="chat-inline-form form-stack" data-release-editing={reason.trim() !== "" || pending || undefined}
           onSubmit={(event) => { event.preventDefault(); void mutate("remove"); }}>
           {ownerReason && <Field label="Reason" error={error || undefined} controlProps={{ value: reason, onChange: (event) => setReason(event.target.value), maxLength: 500, required: true }} />}

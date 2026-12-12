@@ -229,7 +229,7 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C8 | Photos, including photo-only messages, captions, and a full-size view | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slices 1 and 2. Slice 1 is authorized and paused (decisions 40 and 49) |
 | C9 | Mentions of a member or of everyone | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 5 |
 | C10 | Polls with private votes and closing | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 6 |
-| C11 | Markdown formatting | Plain text | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 4 |
+| C11 | Markdown formatting | Markdown in Chat, direct messages, Announcements, and Discussions, with plain-text summaries | Done | [Chat follow-ups](chat-follow-ups.md#slice-4--formatting) Slice 4, [PR #132](https://github.com/folkstead/folkstead/pull/132) |
 | C12 | Meetup cards in Chat | Same | Done | Slice 2 |
 | C13 | Quick invite cards and shared Meetup photos in Chat | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slices 11 and 13 |
 | C14 | Mute Crew Chat or Announcements | Mute for direct messages | Partial | [Notifications](notifications.md) Slice 2 |
@@ -353,7 +353,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | 7 | [Chat follow-ups](chat-follow-ups.md) 2, photos in direct messages, Announcements, and Discussions | Step 1 | C8 |
 | 8 | [Chat follow-ups](chat-follow-ups.md) 3, profile photos | Step 1 | D2 |
 | 9 | [Profile fields](profile-fields.md#additional-widgets): Text, Link, Phone, and Email | Its own plan | D2, D3 |
-| 10 | [Chat follow-ups](chat-follow-ups.md) 4, formatting | Nothing | C11 |
+| 10 | [Chat follow-ups](chat-follow-ups.md) 4, formatting. Done, [PR #132](https://github.com/folkstead/folkstead/pull/132) | Nothing | C11 |
 | 11 | [Chat follow-ups](chat-follow-ups.md) 5, mentions | Step 10 | C9 |
 | 12 | [Chat follow-ups](chat-follow-ups.md) 6, polls | Mockup review | C10 |
 | 13 | [Chat follow-ups](chat-follow-ups.md) 8, three more reactions. Done in PR #136; the photo double tap follows step 1 | Nothing | C6 |

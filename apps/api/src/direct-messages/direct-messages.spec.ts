@@ -125,6 +125,15 @@ it("lists conversations by latest activity with a stable cursor, unread counts, 
   expect((await f.header("dave", empty)).otherMember.displayName).toBe("Alice");
 });
 
+it("quotes a formatted message as plain text", async () => {
+  const id = await f.between("alice", "carol");
+  const sent = await f.message(await f.send("alice", id, "**Bold** and [a link](https://example.com/secret) " + "word ".repeat(100)));
+  const reply = await f.message(await f.send("carol", id, "Reply", { quoteMessageId: sent.id }));
+  expect(reply.quote?.body).toHaveLength(280);
+  expect(reply.quote?.body?.startsWith("Bold and a link word word")).toBe(true);
+  expect(reply.quote?.body).not.toMatch(/[*\[\]()]/u);
+});
+
 it("sends, quotes, edits, removes, and reacts with versioned conflicts", async () => {
   const id = await f.between("alice", "carol");
   const other = await f.between("alice", "bob");

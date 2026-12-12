@@ -1,0 +1,41 @@
+import type { ReactNode } from "react";
+import Markdown from "react-markdown";
+import type { Components } from "react-markdown";
+import remarkBreaks from "remark-breaks";
+import { remarkMessageMarkdown } from "@folkstead/contracts/message-markdown";
+
+const allowedElements = ["p", "br", "strong", "em", "del", "code", "pre", "blockquote", "ul", "ol", "li", "a", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "img"];
+const remarkPlugins = [remarkMessageMarkdown, remarkBreaks];
+const safeAddress = /^(?:https?:|mailto:)/iu;
+
+// Only web and mail addresses become links. Anything else, such as
+// `javascript:` or `data:`, relative, or protocol-relative, has no link at all.
+function messageUrl(url: string) {
+  const trimmed = url.trim();
+  return safeAddress.test(trimmed) ? trimmed : "";
+}
+
+function MessageLink({ href, children }: { href: string | undefined; children: ReactNode }) {
+  if (!href) return <>{children}</>;
+  return <a href={href} target="_blank" rel="noopener noreferrer nofollow">{children}</a>;
+}
+
+function heading({ children }: { children?: ReactNode }) {
+  return <p><strong>{children}</strong></p>;
+}
+
+const components: Components = {
+  a: ({ href, children }) => <MessageLink href={href}>{children}</MessageLink>,
+  // Remote images are never fetched; the address is offered as a link instead.
+  img: ({ src, alt }) => {
+    const label = alt || src;
+    return typeof src === "string" && src ? <MessageLink href={src}>{label}</MessageLink> : <>{alt}</>;
+  },
+  h1: heading, h2: heading, h3: heading, h4: heading, h5: heading, h6: heading,
+};
+
+export function MessageText({ body }: { body: string }) {
+  return <div className="message-text">
+    <Markdown remarkPlugins={remarkPlugins} skipHtml allowedElements={allowedElements} urlTransform={messageUrl} components={components}>{body}</Markdown>
+  </div>;
+}

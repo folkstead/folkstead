@@ -288,6 +288,19 @@ it("enforces feed and community permissions and safely replays sends after a los
   })).status).toBe(404);
 });
 
+it("quotes a formatted message as plain text and cuts after flattening", async () => {
+  const formatted = await message((await send("**Bold** and _soft_ with [a link](https://example.com/secret) and ![pic](https://example.com/p.png)", member)).response);
+  const reply = await message((await send("Replying", owner, "community", formatted.id)).response);
+  expect(reply.quote?.body).toBe("Bold and soft with a link and pic");
+  const long = await message((await send("**" + "bold ".repeat(99) + "bold**", member)).response);
+  const longReply = await message((await send("Replying", owner, "community", long.id)).response);
+  expect(longReply.quote?.body).toHaveLength(280);
+  expect(longReply.quote?.body).not.toContain("*");
+  const imageOnly = await message((await send("![](https://example.com/p.png)", member)).response);
+  const imageReply = await message((await send("Replying", owner, "community", imageOnly.id)).response);
+  expect(imageReply.quote?.body).toBe("![](https://example.com/p.png)");
+});
+
 it("uses versioned edits and removals while keeping quotes bounded and current", async () => {
   const source = await message((await send("A".repeat(400), member)).response);
   const reply = await message((await send("Quoted reply", owner, "community", source.id)).response);
