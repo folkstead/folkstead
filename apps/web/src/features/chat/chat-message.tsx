@@ -6,7 +6,7 @@ import type { ChatEmoji, ChatMessage, SetChatReaction } from "@folkstead/contrac
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { Button, Field, InlineError } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { ApiError, api } from "../../api";
+import { api, ApiError } from "#platform/web";
 import { useMentionSuggestions } from "./mention-suggestions";
 
 const holdDelay = 500;

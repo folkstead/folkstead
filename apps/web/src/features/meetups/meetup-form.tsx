@@ -6,7 +6,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { arrivalNoteMaxLength, createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupTimeOptions, updateMeetupSchema } from "@folkstead/contracts/meetup";
 import type { CreateMeetup, MeetupDetail } from "@folkstead/contracts/meetup";
 import { BackLink, Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { NoticeContext } from "../../state";
+import { NoticeContext } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
 import { MeetupStatus, MeetupTime, modeLabels, wallTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";

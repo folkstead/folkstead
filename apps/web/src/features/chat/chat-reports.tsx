@@ -7,8 +7,7 @@ import { chatReportPreviewSchema, chatReportReasonMaxLength, chatReportReceiptSc
 import type { ChatReportFeed, ChatReportMine, ChatReportPreview } from "@folkstead/contracts/chat-report";
 import type { Community } from "@folkstead/contracts/community";
 import { BackLink, Button, Chip, EmptyState, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
-import { ApiError, api } from "../../api";
-import { NoticeContext, useCreateOperation } from "../../state";
+import { api, ApiError, NoticeContext, useCreateOperation } from "#platform/web";
 import "./chat.css";
 
 type Load =

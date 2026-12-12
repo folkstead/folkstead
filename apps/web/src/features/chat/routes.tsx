@@ -3,7 +3,7 @@ import { chatPageSchema } from "@folkstead/contracts/chat";
 import { chatReportMineSchema } from "@folkstead/contracts/chat-report";
 import { directConversationSchema, directMessagePageSchema } from "@folkstead/contracts/direct-message";
 import { memberDirectorySchema } from "@folkstead/contracts/members";
-import { api, communityPath } from "../../api";
+import { api, communityPath } from "#platform/web";
 import { chatSearch, chatSearchQuery, idSearch, routeResourceError } from "../../routing";
 import type { CommunityParent } from "../../routing";
 import { ChatPageView, chatPath } from "./chat";

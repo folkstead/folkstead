@@ -3,8 +3,7 @@ import { useId } from "react";
 import { chatUnreadSummarySchema } from "@folkstead/contracts/chat";
 import { Button, InlineError, Skeleton, SkeletonRegion, UnreadCount } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
-import { api, communityPath } from "../../api";
-import { accessDenied, useLoad } from "../../state";
+import { accessDenied, api, communityPath, useLoad } from "#platform/web";
 
 const displayLimit = 99;
 const feeds = [

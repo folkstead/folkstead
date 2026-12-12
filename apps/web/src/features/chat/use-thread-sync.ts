@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
-import { api } from "../../api";
+import { api } from "#platform/web";
 import type { ThreadSource } from "./chat";
 import { mergeMessages, newerMessage } from "./thread-messages";
 

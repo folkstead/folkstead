@@ -4,13 +4,18 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Community } from "@folkstead/contracts/community";
 import type { MeetupDetail } from "@folkstead/contracts/meetup";
-import { NoticeContext } from "../../state";
+import { NoticeContext } from "#platform/web";
+import type * as Platform from "#platform/web";
 
 const platform = vi.hoisted(() => ({ native: false }));
-vi.mock("../../native", () => ({
-  get isNative() { return platform.native; },
-  urls: { share: (path: string) => "https://folkstead.app" + path, api: (path: string) => path },
-}));
+vi.mock("#platform/web", async (importOriginal) => {
+  const original = await importOriginal<typeof Platform>();
+  return {
+    ...original,
+    get isNative() { return platform.native; },
+    urls: { ...original.urls, share: (path: string) => "https://folkstead.app" + path, api: (path: string) => path },
+  };
+});
 
 const calendar = vi.hoisted(() => ({
   access: vi.fn<() => Promise<string>>(),

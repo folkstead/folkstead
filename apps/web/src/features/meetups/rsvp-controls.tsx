@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { meetupAnswerSchema, meetupParticipationModeSchema, meetupRsvpSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupRsvp } from "@folkstead/contracts/meetup";
 import { Button, Field, InlineError } from "@folkstead/ui/controls";
-import { NoticeContext } from "../../state";
+import { NoticeContext } from "#platform/web";
 import { answerLabels, modeLabels } from "./meetup-time";
 import { useMeetupWrite } from "./resource";
 

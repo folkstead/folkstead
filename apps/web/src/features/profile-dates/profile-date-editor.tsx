@@ -7,9 +7,7 @@ import {
 } from "@folkstead/contracts/profile-dates";
 import type { SelfProfileDates } from "@folkstead/contracts/profile-dates";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { api, apiAction, ApiError, communityPath, jsonPost } from "../../api";
-import { urls } from "../../native";
-import { accessDenied, NoticeContext, useAction } from "../../state";
+import { accessDenied, api, apiAction, ApiError, communityPath, jsonPost, NoticeContext, urls, useAction } from "#platform/web";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { ProfileChoiceField, sameChoices, savedChoice } from "./profile-choice-field";
 import type { ChoiceDraft, ChoiceEntry } from "./profile-choice-field";

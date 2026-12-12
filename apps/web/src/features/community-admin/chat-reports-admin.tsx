@@ -3,7 +3,7 @@ import { chatReportDetailSchema, chatReportListSchema } from "@folkstead/contrac
 import type { ChatReportDetail, ChatReportList } from "@folkstead/contracts/chat-report";
 import type { Community } from "@folkstead/contracts/community";
 import { BackLink, PageHeader } from "@folkstead/ui/controls";
-import { api, communityPath } from "../../api";
+import { api, communityPath } from "#platform/web";
 import { ReportDetailView, ReportList, directOwnerOutcomes, ownerOutcomes } from "../chat/report-review";
 
 const reportsPath = (community: Community) => communityPath(community.id) + "/chat/reports";

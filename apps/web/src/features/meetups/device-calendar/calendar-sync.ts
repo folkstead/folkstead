@@ -1,6 +1,6 @@
 import type { MeetupDetail } from "@folkstead/contracts/meetup";
 import { meetupDetailSchema } from "@folkstead/contracts/meetup";
-import { api, ApiError, sessionSchema } from "../../../api";
+import { api, ApiError, sessionSchema } from "#platform/web";
 import { meetupPath } from "../resource";
 import { createLinkStore } from "./link-store";
 import { pluginCalendar } from "./plugin-calendar";

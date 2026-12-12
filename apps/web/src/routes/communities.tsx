@@ -3,12 +3,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, ChevronIcon, Chip, EmptyState, PageHeader, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { communityPath } from "../api";
+import { communityPath, urls } from "#platform/web";
 import { shownCount } from "../features/chat/chat-rail";
 import { useChatNavUnread } from "../features/chat/chat-nav-unread";
 import { useChatSounds } from "../features/chat/chat-sounds";
 import { enterChatCommunity } from "../features/chat/draft-store";
-import { urls } from "../native";
 
 export function CommunityMark({ name, logo }: { name: string; logo?: string | undefined }) {
   return logo

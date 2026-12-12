@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeetupDetail, MeetupFeedback } from "@folkstead/contracts/meetup";
-import { NoticeContext } from "../../state";
+import { NoticeContext } from "#platform/web";
 import { MeetupFeedbackPanel } from "./meetup-feedback";
 
 const id = "0e7a4c1f-6a63-4f7e-9d0e-2b1d8a3c5f10";

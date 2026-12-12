@@ -4,7 +4,7 @@ import { profileDateRecipientLimit } from "@folkstead/contracts/profile-dates";
 import { memberDirectorySchema } from "@folkstead/contracts/members";
 import { Avatar, Button, Field, Skeleton, SkeletonList } from "@folkstead/ui/controls";
 import { rememberCount, skeletonCount } from "../../list-memory";
-import { api, communityPath } from "../../api";
+import { api, communityPath } from "#platform/web";
 
 export type Recipient = { membershipId: string; displayName: string };
 type DirectoryState = { status: "idle" | "loading" | "error"; members: Recipient[] } | { status: "ready"; members: Recipient[] };

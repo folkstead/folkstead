@@ -9,9 +9,7 @@ import {
 import type { Invitation } from "@folkstead/contracts/invitation";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Chip, Field, InlineError } from "@folkstead/ui/controls";
-import { ApiError, api, apiAction, communityPath, jsonPost } from "../api";
-import { isNative, urls } from "../native";
-import { useAction } from "../state";
+import { api, apiAction, ApiError, communityPath, isNative, jsonPost, urls, useAction } from "#platform/web";
 import { CommunityPreview, communityLogo } from "./communities";
 
 function tone(invitation: Invitation) {

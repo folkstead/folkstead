@@ -2,8 +2,7 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { profileDateSettingsSchema, updateProfileDateSettingsSchema } from "@folkstead/contracts/profile-dates";
 import type { ProfileDateSettings } from "@folkstead/contracts/profile-dates";
-import { ApiError, api, communityPath, jsonPost } from "../../api";
-import { accessDenied, NoticeContext, useAction } from "../../state";
+import { accessDenied, api, ApiError, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { optionsError } from "./choice-options-editor";
 import { withDefaultSection } from "./profile-date-layout";
 

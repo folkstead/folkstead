@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
-import { NoticeContext } from "../../state";
+import { NoticeContext } from "#platform/web";
 import { ChatPageView } from "./chat";
 import { groupsWithPrevious, mergeMessages } from "./thread-messages";
 import { clearChatDrafts, stageChatMeetup, stageChatThread } from "./draft-store";

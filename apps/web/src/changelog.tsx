@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import { Button, InlineError, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
-import { isNative } from "./native";
+import { isNative } from "#platform/web";
 
 // A separate chunk, so the history stays out of the main bundle.
 const loadReleases = async () => (await import("virtual:folkstead-changelog")).default;

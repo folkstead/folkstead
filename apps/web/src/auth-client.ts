@@ -1,7 +1,6 @@
 import { createAuthClient } from "better-auth/client";
 import { z } from "zod";
-import { accountHeaders, reloadOnAccountChange } from "./account";
-import { isNative, urls } from "./native";
+import { accountHeaders, isNative, reloadOnAccountChange, urls } from "#platform/web";
 
 const errorCode = z.object({ code: z.string() });
 

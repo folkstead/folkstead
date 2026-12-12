@@ -2,12 +2,10 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
-import { forgetAccount } from "../account";
+import { flushSession, forgetAccount, formText, NoticeContext, useAction } from "#platform/web";
 import { auth } from "../auth-client";
 import { forgetLastCommunity } from "../last-community";
 import { clearListMemory } from "../list-memory";
-import { flushSession } from "../native";
-import { formText, NoticeContext, useAction } from "../state";
 
 type Mode = "signin" | "signup" | "recover" | "reset";
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { chatUnreadSummarySchema } from "@folkstead/contracts/chat";
-import { api, communityPath } from "../../api";
+import { api, communityPath } from "#platform/web";
 import { refreshDirectUnread, useDirectInbox } from "./direct-inbox";
 
 const changed = new EventTarget();

@@ -4,7 +4,7 @@ import { chatPhotoHourlyLimit, chatPhotoMaxBytes, chatQuoteExcerptLength } from 
 import type { ChatMessage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, InlineError, Textarea } from "@folkstead/ui/controls";
-import { ApiError } from "../../api";
+import { ApiError } from "#platform/web";
 import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 import { clientLink } from "./chat-links";
 import { useMentionSuggestions } from "./mention-suggestions";

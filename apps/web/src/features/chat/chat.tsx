@@ -5,8 +5,7 @@ import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPhotoUploadSc
 import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, EmptyState, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
-import { ApiError, api, communityPath } from "../../api";
-import { openEventStream } from "../../native";
+import { api, ApiError, communityPath, openEventStream } from "#platform/web";
 import { ChatActionsHint } from "./chat-message";
 import { clientLink, feedUrl } from "./chat-links";
 import { MessageText } from "./message-text";

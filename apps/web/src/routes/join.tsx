@@ -6,8 +6,7 @@ import { communitySchema } from "@folkstead/contracts/community";
 import { acceptInvitationSchema, invitationPreviewSchema } from "@folkstead/contracts/invitation";
 import type { InvitationPreview } from "@folkstead/contracts/invitation";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { ApiError, api, jsonPost } from "../api";
-import { useAction } from "../state";
+import { api, ApiError, jsonPost, useAction } from "#platform/web";
 import { CommunityPreview } from "./communities";
 import { SignOut } from "./auth";
 

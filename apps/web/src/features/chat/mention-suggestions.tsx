@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ChangeEvent, ComponentPropsWithoutRef, KeyboardEvent, ReactNode, SyntheticEvent } from "react";
 import { everyoneMention, mentionQueryMaxLength, mentionSuggestionsSchema } from "@folkstead/contracts/mention";
 import type { MentionSuggestions } from "@folkstead/contracts/mention";
-import { api, communityPath } from "../../api";
+import { api, communityPath } from "#platform/web";
 
 const debounceMs = 150;
 // The same openers the server accepts before an "@": a mention starts a word.

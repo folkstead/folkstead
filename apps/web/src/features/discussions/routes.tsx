@@ -1,6 +1,6 @@
 import { createRoute } from "@tanstack/react-router";
 import { replyPageSchema, threadDetailSchema, threadPageSchema } from "@folkstead/contracts/conversation";
-import { api } from "../../api";
+import { api } from "#platform/web";
 import { routeResourceError } from "../../routing";
 import type { CommunityParent } from "../../routing";
 import { ConversationsPage, ThreadPage } from "./discussions";

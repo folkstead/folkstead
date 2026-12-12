@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { chatArrivalSchema } from "@folkstead/contracts/chat";
-import { communityPath } from "../../api";
-import { openEventStream } from "../../native";
+import { communityPath, openEventStream } from "#platform/web";
 
 /** The device's Chat sound switch. It belongs to the device, not the account or a community. */
 export const chatSoundsKey = "folkstead:chat-sounds";

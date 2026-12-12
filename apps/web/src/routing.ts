@@ -1,7 +1,7 @@
 import { notFound } from "@tanstack/react-router";
 import type { AnyRoute } from "@tanstack/react-router";
 import type { Community } from "@folkstead/contracts/community";
-import { ApiError } from "./api";
+import { ApiError } from "#platform/web";
 
 /**
  * What a feature's routes need from the parent route that `router.tsx` passes in. Features never import the

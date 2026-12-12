@@ -6,7 +6,7 @@ import {
 import type { MemberAccessEntry, MemberAccessList } from "@folkstead/contracts/members";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Chip, InlineError, Segmented } from "@folkstead/ui/controls";
-import { ApiError, api, communityPath } from "../../api";
+import { api, ApiError, communityPath } from "#platform/web";
 
 type AccessFilter = MemberAccessEntry["status"];
 type AccessSnapshot = MemberAccessList & { sequence: number };
