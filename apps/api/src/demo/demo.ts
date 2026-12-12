@@ -25,7 +25,7 @@ export const demoResetTables = [
   schema.staffAccessLog, schema.chatMessageReport, schema.chatModerationAction, schema.chatMutation, schema.chatChange, schema.chatReadPosition,
   schema.chatReaction, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatMessage, schema.chatFeedHead,
   schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,
-  schema.meetupChangeNotice, schema.meetupMutation, schema.meetupRsvp, schema.meetup, schema.threadOutcome, schema.reply, schema.thread,
+  schema.meetupChangeNotice, schema.meetupFeedback, schema.meetupMutation, schema.meetupRsvp, schema.meetup, schema.threadOutcome, schema.reply, schema.thread,
   schema.accountUsualTimes, schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
   schema.communityLogo, schema.invitation, schema.membership, schema.community,
   schema.session, schema.account, schema.verification, schema.user,

@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Sqlite from "better-sqlite3";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { expect, it } from "vitest";
+import { z } from "zod";
 import { openDatabase } from "../db/database.js";
 import { community } from "../db/schema.js";
+
+const journalSchema = z.object({ entries: z.array(z.object({ tag: z.string() })) });
 
 it("backfills each community's zone from its most recent Meetup, and UTC when it has none", () => {
   const directory = mkdtempSync(join(tmpdir(), "folkstead-zone-migration-"));
@@ -21,8 +24,11 @@ it("backfills each community's zone from its most recent Meetup, and UTC when it
       sqlite.exec("CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)");
       const record = sqlite.prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)");
       const migrations = readMigrationFiles({ migrationsFolder: "apps/api/migrations" });
-      // Everything except the backfill itself, which runs when the database is opened below.
-      for (const migration of migrations.slice(0, -1)) {
+      // Everything before the backfill, which runs with any later migrations when the database is opened below.
+      const { entries } = journalSchema.parse(JSON.parse(readFileSync("apps/api/migrations/meta/_journal.json", "utf8")));
+      const backfill = entries.findIndex(({ tag }) => tag === "0028_community_time_zone_backfill");
+      expect(backfill).toBeGreaterThan(0);
+      for (const migration of migrations.slice(0, backfill)) {
         for (const statement of migration.sql) sqlite.exec(statement);
         record.run(migration.hash, migration.folderMillis);
       }

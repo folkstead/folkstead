@@ -11,6 +11,7 @@ export const versionSchema = z.int().positive();
 export const rsvpVersionSchema = z.int().nonnegative();
 export const durationSchema = z.int().min(1).max(24 * 60);
 export const arrivalNoteMaxLength = 1_000;
+export const meetupFeedbackMaxLength = 2_000;
 
 export const meetupFields = z.object({
   title: z.string().trim().min(1, "Enter a title.").max(120),
@@ -71,6 +72,25 @@ export const meetupRsvpSchema = rsvpFields.extend({
   { path: ["answer"], message: "Only Yes and Maybe can share attendance or select a participation mode." },
 );
 
+export const saveMeetupFeedbackSchema = z.strictObject({
+  /** Null deletes the author's note. */
+  body: z.string().trim().min(1, "Write your feedback.")
+    .max(meetupFeedbackMaxLength, "Keep feedback to 2,000 characters or fewer.").nullable(),
+  expectedVersion: rsvpVersionSchema,
+});
+
+export const meetupFeedbackSchema = z.discriminatedUnion("role", [
+  z.strictObject({
+    role: z.literal("organizer"),
+    notes: z.array(z.strictObject({ authorDisplayName: z.string(), body: z.string(), updatedAt: z.iso.datetime() })),
+  }),
+  z.strictObject({
+    role: z.literal("author"),
+    note: z.strictObject({ body: z.string(), version: versionSchema, updatedAt: z.iso.datetime() }).nullable(),
+    canWrite: z.boolean(),
+  }),
+]);
+
 export const meetupListQuerySchema = z.object({
   view: meetupViewSchema.default("upcoming"),
   cursor: z.uuid().optional(),
@@ -106,6 +126,7 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   canCancel: z.boolean(),
   canRsvp: z.boolean(),
   canJoin: z.boolean(),
+  feedback: meetupFeedbackSchema.nullable(),
 });
 
 export const sharedMeetupSchema = meetupSummarySchema.omit({ organizerDisplayName: true }).extend({ version: versionSchema });
@@ -141,6 +162,8 @@ export const meetupWriteResultSchema = z.object({ id: z.uuid() });
 export type CreateMeetup = z.infer<typeof createMeetupSchema>;
 export type UpdateMeetup = z.infer<typeof updateMeetupSchema>;
 export type MeetupTransition = z.infer<typeof meetupTransitionSchema>;
+export type SaveMeetupFeedback = z.infer<typeof saveMeetupFeedbackSchema>;
+export type MeetupFeedback = z.infer<typeof meetupFeedbackSchema>;
 export type MeetupRsvp = z.infer<typeof meetupRsvpSchema>;
 export type MeetupListQuery = z.infer<typeof meetupListQuerySchema>;
 export type MeetupSummary = z.infer<typeof meetupSummarySchema>;

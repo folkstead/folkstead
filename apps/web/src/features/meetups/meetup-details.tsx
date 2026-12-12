@@ -13,6 +13,7 @@ import { answerLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } f
 import { useDeviceCalendar } from "./device-calendar/use-device-calendar";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { UsualTimesReminderLine } from "../usual-times/usual-times-reminder";
+import { MeetupFeedbackPanel } from "./meetup-feedback";
 import { RsvpControls } from "./rsvp-controls";
 
 type Transition = "confirm" | "cancel";
@@ -190,6 +191,8 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
             onAnswered={() => setAnsweredRsvps((count) => count + 1)} />
           <UsualTimesReminderLine check={answeredRsvps} />
         </section>
+        {meetup.feedback && <MeetupFeedbackPanel feedback={meetup.feedback} meetup={meetup} path={path} refreshing={refreshing} refresh={refresh}
+          refreshError={refreshError} denyAccess={denyAccess} />}
       </div>
     </>
   );

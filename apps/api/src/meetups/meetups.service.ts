@@ -7,14 +7,15 @@ import type { CommunitiesDashboard } from "../../../../libs/contracts/src/commun
 import { meetupNoticeChangeSchema, meetupTimeOptions } from "../../../../libs/contracts/src/meetup.js";
 import type {
   CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange, MeetupUpdateChange,
-  MeetupRsvp, MeetupSummary, MeetupTransition, SharedMeetup, UpdateMeetup,
+  MeetupRsvp, MeetupSummary, MeetupTransition, SaveMeetupFeedback, SharedMeetup, UpdateMeetup,
 } from "../../../../libs/contracts/src/meetup.js";
 import { AttendanceNotices } from "../chat/attendance-notices.js";
 import { ChatFeedWakeups, recordChatChange } from "../chat/feed-changes.js";
 import { activeCommunityAccount, activeCommunityMember, MembershipGuard } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { chatMessage, chatMessageMeetup, community, meetup, meetupChangeNotice, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
+import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
+import { chatMessage, chatMessageMeetup, community, meetup, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
 
 const pageSize = 20;
 const minute = 60_000;
@@ -273,6 +274,7 @@ export class MeetupsService {
     return this.db.transaction((tx) => {
       const { membership: actor } = this.memberships.require(accountId, communityId);
       const row = this.find(tx, communityId, id);
+      const now = new Date();
       const organizer = tx.select({ displayName: membership.displayName }).from(membership)
         .innerJoin(user, eq(user.id, membership.accountId))
         .where(and(eq(membership.communityId, communityId), eq(membership.id, row.organizerId), activeCommunityMember())).get();
@@ -317,7 +319,8 @@ export class MeetupsService {
           shareAttendance: own?.shareAttendance ?? false,
           version: own?.version ?? 0,
         },
-        ...permissions(row, actor, new Date()),
+        ...permissions(row, actor, now),
+        feedback: feedbackFor(tx, row, actor.id, now),
       };
     });
   }
@@ -402,6 +405,9 @@ export class MeetupsService {
           if (!allowed.canEdit) throw unavailable();
           const details = schedule(change.input, choice);
           const update = describeUpdate(row, details);
+          if (update?.fields.some((field) => field === "start" || field === "planning-zone" || field === "duration") && hasFeedback(tx, row)) {
+            throw inputError("localStart", "This meetup has private feedback, so its time can’t change. Use Meet again to plan another meetup.");
+          }
           // An arrival note alone is a notice-only change: replies, status and attendance notices stay.
           const needsFreshReplies = update?.fields.some((field) => field !== "arrival-note");
           if (update) {
@@ -432,6 +438,38 @@ export class MeetupsService {
     }, { behavior: "immediate" });
     if (result.changed) this.chatWakeups.notify(communityId, "community");
     if (result.pending) this.attendance.arm();
+    return { id };
+  }
+
+  saveFeedback(accountId: string, communityId: string, id: string, operationKey: string, input: SaveMeetupFeedback) {
+    const currentFingerprint = fingerprint(input);
+    this.db.transaction((tx) => {
+      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const row = this.find(tx, communityId, id);
+      const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
+      const previous = tx.select({ fingerprint: meetupMutation.fingerprint }).from(meetupMutation).where(and(
+        eq(meetupMutation.communityId, communityId), eq(meetupMutation.meetupId, id),
+        eq(meetupMutation.memberId, actor.id), eq(meetupMutation.operationKey, operationKey),
+      )).get();
+      if (previous) {
+        if (previous.fingerprint !== currentFingerprint) throw operationConflict();
+        return;
+      }
+      const now = new Date();
+      const note = feedbackNote(tx, row, actor.id);
+      // Deleting needs only an existing note, so a blocked or departed member can still remove what they wrote.
+      if (input.body === null ? !note : !canWriteFeedback(tx, row, actor.id, now)) throw unavailable();
+      if (input.expectedVersion !== (note?.version ?? 0)) throw stale();
+      const scope = and(
+        eq(meetupFeedback.communityId, communityId), eq(meetupFeedback.meetupId, id), eq(meetupFeedback.authorId, actor.id),
+      );
+      if (input.body === null) tx.delete(meetupFeedback).where(scope).run();
+      else if (note) tx.update(meetupFeedback).set({ body: input.body, version: note.version + 1, updatedAt: now }).where(scope).run();
+      else tx.insert(meetupFeedback).values({
+        communityId, meetupId: id, authorId: actor.id, body: input.body, version: 1, createdAt: now, updatedAt: now,
+      }).run();
+      tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
+    }, { behavior: "immediate" });
     return { id };
   }
 
