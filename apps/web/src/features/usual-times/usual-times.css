@@ -1,0 +1,17 @@
+/* Usual times grid: a seven-day by three-part toggle grid. Every target stays at least 44px, down to 320px. */
+.usual-grid { display: grid; grid-template-columns: 56px repeat(3, minmax(0, 1fr)); gap: 6px; }
+.usual-header, .usual-cell { min-width: 44px; min-height: 44px; border-radius: var(--radius-md); font: 600 .8125rem/1.2 var(--font-sans); cursor: pointer; color: var(--foreground); }
+.usual-header { padding: 4px 0; border: 1px solid var(--border); background: var(--muted); overflow-wrap: anywhere; }
+.usual-header:not(:disabled):hover, .usual-cell:not(:disabled):hover { border-color: var(--foreground); }
+.usual-day { font-size: .875rem; }
+.usual-hours { display: block; color: var(--muted-foreground); font-size: .75rem; font-weight: 400; }
+.usual-cell { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--border-strong); background: var(--field); }
+.usual-cell[aria-pressed="true"] { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
+.usual-check { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.usual-header:disabled, .usual-cell:disabled { cursor: default; opacity: .6; }
+.usual-times > .hint { margin: var(--space-3) 0 0; }
+/* On narrow phones the day column and gaps tighten so "Afternoon" fits on one line at 320px. */
+@media (max-width: 440px) {
+  .usual-grid { grid-template-columns: 44px repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .usual-header { font-size: .75rem; }
+}

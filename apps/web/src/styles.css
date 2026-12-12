@@ -231,16 +231,6 @@ main { padding-top: 16px; }
 }
 .meetup-toolbar { gap: var(--space-2); }
 .meetup-view[aria-busy="true"] { opacity: .6; }
-/* Only the Meetup view links start view transitions; the page header and tabs stay still. */
-.meetup-view { view-transition-name: meetup-view; }
-:root:has(.meetup-view)::view-transition-group(root),
-:root:has(.meetup-view)::view-transition-old(root),
-:root:has(.meetup-view)::view-transition-new(root) { animation: none; }
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition-group(meetup-view),
-  ::view-transition-old(meetup-view),
-  ::view-transition-new(meetup-view) { animation-duration: 150ms; }
-}
 .meetup-group { gap: var(--space-3); }
 .meetup-group > h2 { margin-bottom: 0; }
 .meetup-card { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
@@ -544,10 +534,12 @@ main { padding-top: 16px; }
   .topbar { min-height: 52px; padding-block: 4px; }
   main { padding-top: 12px; }
   .brand { font-size: 1.1875rem; gap: 8px; }
-  /* The switcher fills the room the wordmark and version leave (the pill spans to the header's actions); the wordmark stays for assistive technology. */
+  /* The switcher fills the room the wordmark and version leave (the pill spans to the header's actions, its name taking the slack so the chevron sits at the right); the wordmark stays for assistive technology. */
   .topbar { column-gap: 4px; }
   .header-brand:has(.community-switcher) { flex: 1 1 0; gap: 2px; }
   .community-switcher { flex: 1 1 0; width: auto; }
+  .community-switcher-trigger { flex: 1 1 0; max-width: none; }
+  .community-switcher-name { flex: 1; text-align: start; }
   /* Every pixel counts beside the three header buttons: a short name must not truncate at 360px. */
   .community-switcher-trigger, .community-switcher[data-current-community] .community-switcher-trigger { gap: 6px; padding-inline: 10px 6px; }
   .community-switcher[data-current-community] .community-switcher-trigger { padding-inline-start: 6px; }

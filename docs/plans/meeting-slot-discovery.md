@@ -1,7 +1,9 @@
 # Meeting slot discovery
 
-Status: Proposed. Direction chosen on Dec 11, 2026; nothing here is designed in
-detail or authorized for implementation.
+Status: Authorized on Dec 11, 2026 as three slices, each in its own PR from
+fresh `master`. Slice 1 (usual times, with the reminder after an RSVP) is
+implemented. Slices 2 and 3 follow in order. Learning from RSVP and attendance
+history is not authorized.
 
 **Goal** Help organizers pick Meetup times that suit more members, without
 asking members to maintain a detailed schedule.
@@ -25,22 +27,35 @@ which asks about two or three specific times for one Meetup. It costs the
 organizer effort: they must think of the candidate times and wait for answers.
 The ideas below should reduce that effort.
 
+## Slices
+
+The preferred direction below was authorized for implementation on Dec 11,
+2026. Run one slice per thread and start the next only after the previous PR
+merges. Reconfirmation was first planned as its own slice and is now part of
+Slice 1.
+
+| Slice | Outcome | Depends on | Status |
+| --- | --- | --- | --- |
+| 1. Usual times | A member marks when they are usually free, once for every community, and a line after an RSVP keeps it current | | Implemented |
+| 2. Suggested times | **Find a time** and the proposal form suggest times with a count of members each suits | 1 | Authorized |
+| 3. Decline reason | A member who answers No can give a reason with one press; the organizer sees totals | | Authorized; organizer view needs a mockup review |
+
 ## Preferred direction
 
-These three were chosen as worth designing. Order and slice boundaries are open.
-The details below were confirmed on Dec 11, 2026; a mockup is under review.
+The details below were confirmed on Dec 11, 2026.
 
 1. **Usual times.** A member marks when they are usually free on a small grid
    with the seven days down the side, labeled "Mon" to "Sun", and morning,
    afternoon, and evening across the top. Each day and each time of day is a
    labeled button: pressing it fills all of its cells, or clears them when
    they are already full. Days run down the grid so every button keeps a 44px
-   target at phone width. Show the grid once as a
-   dismissible prompt after a member's first RSVP, and keep it editable from
-   their community profile. It is optional and not part of onboarding.
-2. **One-tap reconfirmation.** Occasionally ask a member who saved usual times
-   whether they still hold, answerable in one tap, so saved answers do not go
-   stale. Depends on 1.
+   target at phone width. The grid belongs to the member's account and
+   applies in every community they belong to, so they fill it in once. It is
+   optional and not part of onboarding.
+2. **A reminder after an RSVP.** Saving an RSVP is the moment to keep usual
+   times current. A quiet line under the RSVP form invites a member with no
+   grid to set one, and asks a member whose grid has not been checked for a
+   week whether it is still right, answerable in one tap.
 3. **A reason when declining.** A member who answers No sees the reasons as
    buttons, each chosen with one press, not a dropdown. The reason is
    optional and saves with the RSVP. It tells the organizer whether to move
@@ -50,6 +65,88 @@ With 1 in place, **Find a time** and the manual proposal form suggest candidate
 times, each with a count such as "Suits 6 of 9" among members who shared usual
 times. A member who shared nothing counts as unknown, not unavailable. This
 addresses the organizer effort noted above.
+
+## Slice 1: Usual times
+
+Status: Implemented.
+
+The first version of this slice kept a grid per community membership and
+showed it in a panel after a member's first RSVP. Before it merged, the user
+chose one grid per account instead: when a person is free does not depend on
+the community, and a member of several communities should not fill in
+several grids.
+
+- **Grid.** Days run down the side and Morning, Afternoon, and Evening run
+  across the top, with their hours underneath: before noon, noon to 5, and
+  after 5. Every label and every cell is a button of at least 44px. A cell
+  shows a check mark when selected, so the state does not depend on color.
+- **Page.** The account menu has **Usual Times**, which opens "When Are You
+  Usually Free?" at `/account/usual-times`. The page says the times apply in
+  every community the member belongs to, and has one action, **Save times**.
+- **Reminder.** After a member saves an RSVP with an answer, a line appears
+  under the RSVP form when a reminder is due. It is not a panel and does not
+  take focus.
+  - With no grid: "Tell organizers when you're usually free." with a link to
+    the page and **Not now**. **Not now** is remembered for the account, so
+    the line does not return; the page stays in the account menu.
+  - With a grid last saved or confirmed more than seven days ago: "Are your
+    usual times still right?" with **Yes** and a link to update them.
+  - Otherwise nothing.
+- **Storage.** One `account_usual_times` row per account holds the selected
+  day and time-of-day pairs and when the member last saved, confirmed, or
+  dismissed. A member with no row or an empty grid has shared nothing.
+- **API.** `GET` and `PUT /api/account/usual-times` read and replace the
+  caller's own grid. `PUT /api/account/usual-times/confirm` records **Yes**
+  and `PUT /api/account/usual-times/dismiss` records **Not now**; neither
+  changes saved times. A save replaces the whole grid, so a retry is safe
+  and the last save wins. No route accepts an account or membership id, and
+  no other response includes usual times, so owners and organizers cannot
+  read them.
+- **Failures.** A failed save, confirmation, or dismissal keeps the member's
+  selection and shows the error beside the action. Actions are disabled
+  while a request is pending.
+
+Reference: Virtue Crew's
+[free time editor](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/free-time.tsx)
+at `59f08a4f1139973cdc8a1db63acb170598594282`. Carried forward: a member
+records when they are usually free. Intentional differences: 21 coarse cells
+in place of an hour-by-hour week, no specific dates or exceptions, and a
+reminder after an RSVP, for the reasons under
+[Why not a weekly schedule](#why-not-a-weekly-schedule).
+
+Verification: API tests cover sign-in, validation, isolation between
+accounts, when each reminder is due, and that the shared profile and member
+directory omit usual times. A browser journey at phone width covers the
+reminder, row and column fills, 44px targets, no horizontal scrolling at
+320px, saving, dismissal, and the account menu entry.
+
+## Slice 2: Suggested times
+
+Status: Authorized. Depends on Slice 1.
+
+- A suggestion is a day plus a time of day, since that is all the grid
+  captures. Each shows a count such as "Suits 6 of 9", where the denominator
+  is members who shared usual times. Say how many have shared, for example
+  "From the usual times 9 of 14 members have shared."
+- In **Find a time**, adding a suggestion fills in a ballot time with an
+  editable default start: 6:30 PM for an evening and 2:00 PM for an
+  afternoon. The morning default is open.
+- Offer the same suggestions in the manual proposal form.
+- Show totals only, never names.
+
+## Slice 3: Decline reason
+
+Status: Authorized. Where the organizer sees the totals needs a mockup review
+before implementation.
+
+- When a member answers No, show the reasons as buttons under the question
+  "What's in the way?", marked optional, with the line "The organizer sees
+  how many chose each reason, never who." One press chooses a reason and a
+  second press clears it. A member can choose one at most.
+- Reasons: "The time doesn't work", "The place doesn't work", and "Not for me
+  this time". Hide the place reason for online Meetups.
+- The reason saves with the existing **Save RSVP** action.
+- The organizer sees totals per reason only.
 
 ## To do later
 
@@ -68,8 +165,10 @@ history to be meaningful, so it follows the preferred direction.
 
 ## Boundaries to keep
 
-- Preferences, decline reasons, and anything learned from history belong to one
-  community membership. Nothing from one community informs another.
+- Usual times belong to the member's account and count in every community
+  they belong to. A community sees only its own totals, and nothing reveals
+  which other communities a member belongs to. Decline reasons and anything
+  learned from history belong to one community membership.
 - Organizers and owners see totals, never an individual's preferences or
   reasons. This matches the ballot, and it keeps the existing exclusion of
   public decline lists. Small groups can sometimes infer individuals from
@@ -79,12 +178,10 @@ history to be meaningful, so it follows the preferred direction.
 
 ## Open questions
 
-- The hours each time of day covers, and the default start a suggestion fills
-  in. The mockup used before noon, noon to 5, and after 5.
-- The decline reasons to offer, and whether a member can pick more than one.
-- Whether a member in several communities can copy preferences between them,
-  following the optional profile copying direction in
-  [accounts](accounts-and-owner-access.md).
-- Where the decline reason appears for the organizer, and whether it prompts an
-  offer of other times.
-- How often reconfirmation appears, and where.
+- The default start a morning suggestion fills in (Slice 2).
+- Where the decline reason totals appear for the organizer, and whether they
+  prompt an offer of other times (Slice 3).
+
+Decided on Dec 11, 2026: the hours each time of day covers, the three decline
+reasons with one choice at most, one grid per account in place of one per
+community, and a reminder at most once a week.

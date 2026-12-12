@@ -12,13 +12,15 @@ function rsvpDraft(meetup: MeetupDetail): MeetupRsvp {
   return { answer, participationMode, shareAttendance, proposalRevision: meetup.proposalRevision, expectedRsvpVersion: version };
 }
 
-export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, denyAccess }: {
+export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, denyAccess, onAnswered }: {
   meetup: MeetupDetail;
   path: string;
   refreshing: boolean;
   refresh: () => Promise<void>;
   refreshError: string;
   denyAccess: () => Promise<void>;
+  /** Called after a reply with an answer is saved, not after it is cleared. */
+  onAnswered?: () => void;
 }) {
   const [draft, setDraft] = useState<MeetupRsvp>();
   const action = useMeetupWrite(denyAccess, refresh);
@@ -53,6 +55,7 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
     void action.write(path + "/rsvp", "PUT", input, async () => {
       setDraft(undefined);
       notice(clear ? "RSVP cleared." : "RSVP saved.");
+      if (input.answer !== null) onAnswered?.();
       await refresh();
     }, refresh);
   }

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { communitySwitcherButton, createCommunity, goToYourCommunities, guidelines, invite, openCommunitySwitcher, post, signIn, signOut, signUp } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, goToYourCommunities, guidelines, invite, openCommunitySwitcher, post, signIn, signOut, signUpWithForm } from "./fixtures.js";
 
 test("a verified owner invites a member who joins and persists a conversation", async ({ page, browser }) => {
   const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -12,7 +12,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     }
     const community = "The Sunday Table";
     const memberEmail = "member-journey@example.test";
-    await signUp(page, "owner-journey@example.test");
+    await signUpWithForm(page, "owner-journey@example.test");
     await expect(page.getByRole("heading", { name: "No communities yet" })).toBeVisible();
     const createLink = page.getByRole("link", { name: "Create a community", exact: true });
     expect(await createLink.evaluate((element) => getComputedStyle(element).textDecorationLine), "buttons rendered as links are not underlined").toBe("none");
@@ -38,7 +38,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await page.getByLabel("Topic", { exact: true }).fill("Keep this draft on refresh");
     await member.goto(invitation);
     await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
-    await signUp(member, memberEmail, new URL(invitation).pathname);
+    await signUpWithForm(member, memberEmail, new URL(invitation).pathname);
     await expect(member.getByRole("heading", { name: "A seat at " + community + "." })).toBeVisible();
     await expect(member.getByText(guidelines, { exact: true })).toBeVisible();
     const displayName = member.getByLabel(/Your name here/);
