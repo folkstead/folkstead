@@ -1,9 +1,10 @@
 # Virtue Crew parity
 
-Status: Proposed tracking plan. First audit on Dec 11, 2026 compared Virtue Crew
-at `129cfe1` with Folkstead `master` at `8bb5ac6`. This document records gaps
-and open decisions. It does not authorize implementation, data migration, or a
-cutover; each gap needs its own plan, slice, and authorization.
+Status: Tracking plan with thirty parity decisions confirmed on Dec 11, 2026.
+First audit on Dec 11, 2026 compared Virtue Crew at `129cfe1` with Folkstead
+`master` at `8bb5ac6`. This document records gaps and decisions. It does not
+authorize implementation, data migration, or a cutover; each gap needs its own
+plan, slice, and authorization.
 
 [Planning index](../plans.md)
 
@@ -14,8 +15,8 @@ it without its members, admins, or operator losing anything they can do today.
 
 Parity means capability, not identical screens. A row is done when a Virtue Crew
 member can achieve the same outcome in a Folkstead community, in Folkstead's own
-design and within community isolation and independent profiles. Where Folkstead
-has confirmed a different approach, the row is a decision, not a defect.
+design and within community isolation and independent profiles. Where the user
+confirmed a different approach, the row is different by design, not a defect.
 
 ## How to read and maintain this plan
 
@@ -24,7 +25,8 @@ has confirmed a different approach, the row is a decision, not a defect.
 | Done | Folkstead covers the capability |
 | Partial | Some of it exists; the gap column says what is left |
 | Missing | Nothing equivalent exists |
-| Decision | Folkstead confirmed a different approach, or parity needs a product choice first |
+| Different by design | The user confirmed Folkstead's approach in place of Virtue Crew's; nothing to build |
+| Decision | Parity needs a product choice first |
 | Not needed | Internal to Virtue Crew's own operation; no member loses anything |
 
 - Virtue Crew paths are relative to the
@@ -46,33 +48,67 @@ has confirmed a different approach, the row is a decision, not a defect.
 2. **Chat content.** Photos, mentions, polls, Markdown, and the automated daily
    tip, roundup, celebration, attendance, and join posts.
 3. **Planning beyond a Meetup.** Quick invites (Anyone Free), activity ideas,
-   recurring series, exact free-time hours, exceptions, and available-to-call.
+   recurring series, and available-to-call.
 4. **Profile contact details.** Photo, bio, phone, and email with per-member
    sharing, plus preferred Meetup areas.
 5. **Meetup extras.** Shared photos, welcome buddies, private feedback, and
-   built-in video rooms.
+   optional built-in video rooms.
 6. **Account and admin.** Username and Google sign-in, sign-in without email,
-   terms acceptance, account deletion, several admins, and the admin activity
+   terms acceptance, account deletion, an admin role, and the admin activity
    log.
-7. **Help and legal pages.** Help and FAQ, privacy policy, terms, and the
-   account deletion page.
+7. **Help and owner pages.** Help with a community FAQ, owner-written pages,
+   privacy policy, terms, and the account deletion page.
+8. **Migration.** Moving Virtue Crew's members and history across.
 
-## Decisions needed
+## Confirmed decisions
 
-These conflict with a confirmed Folkstead decision or need a product choice.
-Resolve them before planning the rows that depend on them.
+The user confirmed these on Dec 11, 2026. They set the scope of parity and
+supersede the earlier position named in each row. They do not authorize
+implementation.
 
-| # | Decision | Current Folkstead position | Rows |
-| --- | --- | --- | --- |
-| 1 | Does parity include moving Virtue Crew's members and history? | Virtue Crew is not a migration source ([AGENTS.md](../../AGENTS.md)) | O2 |
-| 2 | Built-in video rooms, or organizer-supplied links only? | External links only; no provider integration ([product scope](product-scope.md#events)) | M4, P3 |
-| 3 | Exact free-time hours and exceptions, or usual times only? | A weekly schedule was set aside for a day-part grid ([meeting slot discovery](meeting-slot-discovery.md#why-not-a-weekly-schedule)) | M7, P1, P5 |
-| 4 | Can a community have several admins? | Owner and member only; ownership transfer is paused ([Community Admin](community-admin.md)) | AD1 |
-| 5 | Sign-in by username with no email, and Google sign-in? | Email and password; email-free joining confirmed, integration proposed ([email requirements](community-email-policy.md)) | A1, A2, A3 |
-| 6 | Which automated Chat posts does Folkstead offer, and who turns them on? | To be decided one at a time, with consent ([Community Chat](community-chat.md#later-candidates-and-launch-decisions)) | C15, D5, J5 |
-| 7 | Does a community get its own app name, icon, domain, and push identity? | One Folkstead app and origin | X4, O3 |
-| 8 | Owner-written pages such as About, Help, and Expenses? | Purpose and guidelines only; no page builder ([product scope](product-scope.md)) | J4, L1, L3 |
-| 9 | Report evidence kept 90 days or 30? | 30 days ([accounts](accounts-and-owner-access.md)) | S3 |
+| # | Question | Decision | Earlier position | Rows |
+| --- | --- | --- | --- | --- |
+| 1 | Does parity include Virtue Crew's members and history? | Yes. Migrate everything: accounts, profiles, Chat, Meetups, and photos | Virtue Crew was not a migration source | O2 |
+| 2 | Built-in video rooms? | Optional per community. Organizer-supplied links stay the default | External links only ([product scope](product-scope.md#events)) | M4, P3 |
+| 3 | Exact free-time hours and exceptions? | No. Usual times only | Unchanged ([meeting slot discovery](meeting-slot-discovery.md#why-not-a-weekly-schedule)) | M7, P1 |
+| 4 | Available to call without exact hours? | The badge follows a member's usual times, by opt-in | None | P5 |
+| 5 | Several admins? | Add an admin role. Owners appoint admins who manage members, invitations, reports, and Meetups; the owner keeps settings and ownership | Owner and member only ([Community Admin](community-admin.md)) | AD1 |
+| 6 | Sign-in options? | Email and password stays. Add sign-in without email, usernames, and Google | Email and password ([email requirements](community-email-policy.md)) | A1, A2, A3 |
+| 7 | Automated Chat posts? | A community can turn on milestone celebrations, a daily roundup, join and attendance notices, and a daily tip. Celebrations and attendance need each member's consent | Undecided ([Community Chat](community-chat.md#later-candidates-and-launch-decisions)) | C15, D5, J5 |
+| 8 | Its own app name, icon, domain, and push identity? | No. Virtue Crew is a community inside Folkstead, with its logo and theme | Unchanged | X4, O3 |
+| 9 | Owner-written pages? | Simple titled text pages, plus owner questions on a shared Help page. No page builder | Purpose and guidelines only ([product scope](product-scope.md)) | J4, L1, L3 |
+| 10 | Report evidence window? | 30 days | Unchanged ([accounts](accounts-and-owner-access.md)) | S3 |
+| 11 | Who can mention everyone? | The owner and admins. Any member can mention an individual | None | C9 |
+| 12 | Where can members post photos? | Community Chat, direct messages, Announcements, and Discussions | None | C8 |
+| 13 | How do migrated members sign in? | Keep their passwords if the two password formats are compatible; otherwise a one-time link to set a new one | None | O2 |
+| 14 | When does Virtue Crew move? | After full parity: every row Done or Different by design. Migration is the last step | None | O2, O4 |
+| 15 | What happens to the old app? | Its address redirects to the Folkstead community at cutover. No read-only period | None | O3 |
+| 16 | Saved free-time hours on migration? | Convert each member's weekly hours to usual times and ask them to confirm on first visit | None | O2, P1 |
+| 17 | Which Meetup extras are carried? | Recurring series, shared photos, welcome buddies, and private feedback. The user wants to explore a more elegant approach to series than Virtue Crew's, later | Deferred ([Meetup follow-ups](meetup-follow-ups.md#later-candidates-and-boundaries)) | M9, M11–M13 |
+| 18 | Quick invites and activity ideas? | Carried, with their own pages as in Virtue Crew | Try them in Chat first | P3, P4 |
+| 19 | Connection reminders? | Not carried | None | P6 |
+| 20 | Chat formatting and sounds? | Markdown as in Virtue Crew; Chat sounds carried | Plain text | C11, C16 |
+| 21 | What else can admins do? | Post announcements, edit community settings, manage profile fields, and see the activity log. Each is on by default and the owner can turn it off | None | AD1 |
+| 22 | Which admin tools are carried? | The activity log, reminders to members, adding a member directly, and removing a member for good. Each is on by default for admins and the owner can turn it off | None | S4, AD6, J2, AD3 |
+| 23 | Who reads owner-written pages? | Members only | None | J4, L3 |
+| 24 | Meetup reminder lead time? | Each member chooses | None | N3 |
+| 25 | Who pays for video rooms? | Decided in the [monetization plan](monetization.md) before rooms launch | None | M4 |
+| 26 | How are members told about migration? | Their data moves, and each member must accept Folkstead's terms on first sign-in before seeing any of it. Declining deletes their migrated account | None | O2 |
+| 27 | The old Android app? | Decided when cutover is planned | None | O3 |
+| 28 | Terms? | Everyone accepts Folkstead's terms and privacy policy once, and again when they change. Community guidelines stay as today | Guidelines only | A6, L2 |
+| 29 | Roles after migration? | The Virtue Crew operator becomes the community owner; its admins get the admin role | None | O2, AD1 |
+| 30 | Profile photos? | Carried, planned with Chat photos because they share protected uploads | None | D2 |
+
+The sign-in answer selected every option offered, including keeping email only.
+It is recorded here as every method being available, with email and password
+remaining one of them.
+
+Open details these decisions leave for their own plans:
+
+- The video provider and how a community turns rooms on.
+- What happens to the installed Virtue Crew Android app at
+  cutover, since members move to the Folkstead app.
+- Whether reports older than 30 days are left behind on migration.
 
 ## Accounts and sign-in
 
@@ -80,9 +116,9 @@ Source: `server/src/auth.ts`, `server/src/google-auth.ts`, `client/src/auth.tsx`
 
 | ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
 | --- | --- | --- | --- | --- |
-| A1 | Sign in with a username and password; email is optional | Email and password with a verified email | Decision | Decision 5. Email-free sign-in is spiked, not integrated |
-| A2 | Sign in with Google; register from an invitation; connect Google to an existing account | None | Missing | Decision 5 |
-| A3 | An admin generates a 24-hour password reset link | Self-service reset by email | Partial | Members without email have no recovery until Decision 5 is settled |
+| A1 | Sign in with a username and password; email is optional | Email and password with a verified email | Partial | Add usernames and sign-in without email (decision 6). Email-free sign-in is spiked, not integrated |
+| A2 | Sign in with Google; register from an invitation; connect Google to an existing account | None | Missing | Confirmed in scope (decision 6) |
+| A3 | An admin generates a 24-hour password reset link | Self-service reset by email | Partial | Recovery for members without email, with email-free sign-in (decision 6) |
 | A4 | Sign-in attempts are rate limited | Rate limited outside local runs | Done | |
 | A5 | Explicit activity reporting gives admins a last-active time | None | Missing | Belongs with AD2 |
 | A6 | Versioned terms that every member must accept | Guidelines accepted on joining | Partial | Platform terms and re-acceptance on change |
@@ -98,8 +134,8 @@ Source: `server/src/members.ts`, `client/src/setup.tsx`, `client/src/crew-inform
 | J1 | Single-use invitation links that expire after seven days, with the recipient's name kept for admins | Email invitations and copyable links with expiry | Done | *Check* that the recipient name stays in the list |
 | J2 | An admin creates a member without an invitation | None | Missing | Decide whether owners need it |
 | J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Display name and guidelines on joining; a usual-times reminder | Partial | A guided setup, once profile fields and notifications exist |
-| J4 | About pages: welcome, Crew Code, and commitment | Purpose, guidelines, and a welcome page | Partial | Decision 8 |
-| J5 | A notice in Crew Chat when someone joins | None | Missing | Decision 6 |
+| J4 | About pages: welcome, Crew Code, and commitment | Purpose, guidelines, and a welcome page | Partial | Owner-written pages (decision 9) |
+| J5 | A notice in Crew Chat when someone joins | None | Missing | A community setting (decision 7) |
 | J6 | Display names unique across case and Unicode spelling | Unique names | Done | [Members directory](members-directory.md) |
 | J7 | Deactivate and reactivate a member | Suspend and restore access | Done | [Community Admin](community-admin.md) Slice 2 |
 
@@ -115,7 +151,7 @@ Source: `server/src/home.ts`, `client/src/home.tsx`.
 | H4 | Around the crew: recent public activity, 30 rows within 30 days | None | Missing | Community Dashboard Slice 4, proposed |
 | H5 | Ideas gaining interest | None | Missing | Follows P4 |
 | H6 | Active quick invites | None | Missing | Follows P3 |
-| H7 | Personal reminders | None | Missing | Follows P6 and AD6 |
+| H7 | Personal reminders | None | Missing | Follows AD6 |
 
 ## Meetups
 
@@ -126,10 +162,10 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | M1 | Propose, reply Yes, Maybe, or No, and confirm; replies bound to the proposal revision | Same | Done | [Meetups and Chat](meetups-and-chat.md) |
 | M2 | Organizer or admin edits and removes a Meetup | Edit and cancel | Done | *Check* that an owner can manage another member's Meetup |
 | M3 | In person or virtual | In person, online, or hybrid | Done | |
-| M4 | A private video room per Meetup that opens 15 minutes early | Organizer pastes a meeting link | Decision | Decision 2 |
+| M4 | A private video room per Meetup that opens 15 minutes early | Organizer pastes a meeting link | Missing | Optional rooms a community turns on; links stay the default (decision 2) |
 | M5 | Optional description and a location name and address | Description and location | Done | |
 | M6 | Attendee names shown only with consent | Opt-in per reply | Done | |
-| M7 | Suggested times from saved free time, nearby days, and a fit for each invitee | Usual times saved; suggestions authorized | Partial | [Meeting slot discovery](meeting-slot-discovery.md) Slices 2–3; Decision 3 for exact hours |
+| M7 | Suggested times from saved free time, nearby days, and a fit for each invitee | Usual times saved; suggestions authorized | Partial | [Meeting slot discovery](meeting-slot-discovery.md) Slices 2–3. Suggestions use usual times, not exact hours (decision 3) |
 | M8 | Propose another time and keep the Yes replies that still fit | Edit with change notices | Partial | *Check* how replies carry over a time change |
 | M9 | Weekly and daily series with this-date or future changes | None | Missing | A later candidate in [Meetup follow-ups](meetup-follow-ups.md#later-candidates-and-boundaries) |
 | M10 | Add to Google Calendar or download a calendar file | Calendar download and phone calendar | Done | *Check* the Google Calendar link |
@@ -147,12 +183,12 @@ Source: `server/src/availability.ts`, `server/src/spontaneous.ts`,
 
 | ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
 | --- | --- | --- | --- | --- |
-| P1 | My Free Time: weekly hours, specific dates, and one-time exceptions | Usual times by day part, one grid per account | Decision | Decision 3 |
+| P1 | My Free Time: weekly hours, specific dates, and one-time exceptions | Usual times by day part, one grid per account | Different by design | Usual times only (decision 3). Specific dates and exceptions are not carried |
 | P2 | A saved time zone, and a prompt when the device zone differs | A planning zone per Meetup | Partial | *Check* whether a member zone is stored |
 | P3 | Anyone Free: a quick invite for the next 24 hours with interest, edits, cancellation, and history | None | Missing | Meetup follow-ups suggests trying it in Chat first |
 | P4 | Activity ideas: suggest, show interest, volunteer to organize, and turn into a Meetup | None | Missing | Same |
-| P5 | An Available to call badge during saved free time, by opt-in | None | Missing | Needs P1 and a phone field (D3) |
-| P6 | Private reminders to check in with a member | None | Missing | Delivery needs notifications |
+| P5 | An Available to call badge during saved free time, by opt-in | None | Missing | The badge follows usual times, by opt-in (decision 4). Needs a phone field (D3) |
+| P6 | Private reminders to check in with a member | None | Different by design | Not carried (decision 19) |
 
 ## Chat
 
@@ -174,8 +210,8 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C11 | Markdown formatting | Plain text | Missing | |
 | C12 | Meetup cards in Chat | Same | Done | Slice 2 |
 | C13 | Quick invite cards and shared Meetup photos in Chat | None | Missing | Follows P3 and M11 |
-| C14 | Mute Crew Chat or Announcements | Mute for direct messages | Partial | Matters once notifications exist |
-| C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | None | Missing | Decision 6 |
+| C14 | Mute Crew Chat or Announcements | Mute for direct messages | Partial | [Notifications](notifications.md) Slice 2 |
+| C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | None | Missing | All four, each a community setting; celebrations and attendance need member consent (decision 7) |
 | C16 | Chat sounds | None | Missing | |
 
 Folkstead also has message search, pins, and Discussions.
@@ -187,13 +223,13 @@ Source: `server/src/notifications.ts`, `server/src/fcm.ts`,
 
 | ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
 | --- | --- | --- | --- | --- |
-| N1 | Web Push, opted in per device | None | Missing | Needs its own plan; excluded from every slice so far |
-| N2 | Android push, and a tap opens the right page | Android app without push | Missing | [Native app](native-app-and-calendar.md) |
-| N3 | Categories for Chat, mentions, direct messages, reactions, Announcements, Meetup invitations and reminders, quick invites, check-ins, and personal reminders | None | Missing | |
-| N4 | Quiet hours, pause, and timing per device | None | Missing | |
-| N5 | Grouped alerts, no message text in the payload, and no alert for the conversation in focus | None | Missing | |
-| N6 | Prompts to turn on notifications and to install the app | None | Missing | |
-| N7 | An admin sends a test notification or a reminder to a member | None | Missing | |
+| N1 | Web Push, opted in per device | None | Missing | [Notifications](notifications.md) Slice 1, proposed |
+| N2 | Android push, and a tap opens the right page | Android app without push | Missing | [Notifications](notifications.md) Slice 6 |
+| N3 | Categories for Chat, mentions, direct messages, reactions, Announcements, Meetup invitations and reminders, quick invites, check-ins, and personal reminders | None | Missing | [Notifications](notifications.md) Slices 1–3 and 7. Mentions, quick invites, and personal reminders join with their features |
+| N4 | Quiet hours, pause, and timing per device | None | Missing | [Notifications](notifications.md) Slice 4 |
+| N5 | Grouped alerts, no message text in the payload, and no alert for the conversation in focus | None | Missing | [Notifications](notifications.md) Slices 1–2. Detail is full by default and the owner or member can reduce it, by the user's decision |
+| N6 | Prompts to turn on notifications and to install the app | None | Missing | [Notifications](notifications.md) Slice 5 |
+| N7 | An admin sends a test notification or a reminder to a member | None | Missing | Test notification in [Notifications](notifications.md) Slice 5; reminders with AD6 |
 
 ## Profiles and directory
 
@@ -202,10 +238,10 @@ Source: `server/src/members.ts`, `client/src/profile.tsx`, `client/src/crew-prof
 | ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
 | --- | --- | --- | --- | --- |
 | D1 | A directory and a profile page for each member | Same | Done | |
-| D2 | Profile photo and bio | Display name only | Missing | Text is in the [field baseline](profile-fields.md#field-baseline); photos need protected uploads |
-| D3 | Optional phone and email, shared with the crew or with chosen members | Date and choice fields; Selected Members sharing for dates | Partial | Phone and Email field types |
+| D2 | Profile photo and bio | Display name only | Missing | A bio is a Text field, decided in [profile fields](profile-fields.md#additional-widgets). A photo needs protected uploads and is unplanned |
+| D3 | Optional phone and email, shared with the crew or with chosen members | Date and choice fields; Selected Members sharing for dates | Partial | Phone and Email widgets with member-chosen audiences, decided in [profile fields](profile-fields.md#additional-widgets); implementation pending |
 | D4 | Preferred Meetup areas | Choice fields | Partial | Likely configuration, once confirmed |
-| D5 | A sobriety date with separate choices for showing it and celebrating it | Profile Dates with per-field sharing | Partial | Celebrations; Decision 6 |
+| D5 | A sobriety date with separate choices for showing it and celebrating it | Profile Dates with per-field sharing | Partial | Opt-in celebrations (decision 7) |
 | D6 | Send a private message from a profile | Direct messages | Done | *Check* the entry point on the profile |
 | D7 | Block a member: no new messages, and contact details, call availability, grants, and reminders withdrawn | Block inside a direct conversation | Partial | Extend as D3, P5, and P6 arrive |
 
@@ -217,7 +253,7 @@ Source: `server/src/message-reports.ts`, `server/src/admin-activity.ts`.
 | --- | --- | --- | --- | --- |
 | S1 | Report a message; admins review a snapshot | Same, plus platform staff review | Done | Chat Slice 4 |
 | S2 | Report a Meetup photo | None | Missing | Follows M11 |
-| S3 | Evidence kept for 90 days | 30 days | Decision | Decision 9 |
+| S3 | Evidence kept for 90 days | 30 days | Different by design | 30 days stays (decision 10) |
 | S4 | An admin activity log, searchable, kept 90 days | None | Missing | |
 
 ## Administration
@@ -226,7 +262,7 @@ Source: `client/src/admin.tsx`, `server/src/members.ts`, `server/src/root-admin.
 
 | ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
 | --- | --- | --- | --- | --- |
-| AD1 | Several admins, plus one operator | One owner | Decision | Decision 4 |
+| AD1 | Several admins, plus one operator | One owner | Missing | Add an admin role (decision 5) |
 | AD2 | Users list with last sign-in, schedule status, terms acceptance, and notification settings | Member access list | Partial | Follows A5, A6, and notifications |
 | AD3 | The operator permanently deletes a member | None | Missing | [Accounts](accounts-and-owner-access.md) |
 | AD4 | Manage and revoke invitations | Same | Done | |
@@ -242,9 +278,9 @@ Source: `client/src/help-content.tsx`, `client/src/privacy-policy.tsx`,
 
 | ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
 | --- | --- | --- | --- | --- |
-| L1 | Help and FAQ by topic | None | Missing | Decision 8 for community-specific answers |
+| L1 | Help and FAQ by topic | None | Missing | A shared Help page that owners add questions to (decision 9) |
 | L2 | Privacy policy, terms, and account deletion pages, readable signed out | None | Missing | A launch prerequisite in any case |
-| L3 | A page showing the crew's expenses | None | Missing | Decision 8 |
+| L3 | A page showing the crew's expenses | None | Missing | An owner-written page (decision 9) |
 | L4 | Beta notice and tagline | None | Not needed | Community wording, if wanted |
 
 ## App shell, install, and native
@@ -256,7 +292,7 @@ Source: `client/src/main.tsx`, `client/src/native.ts`, `client/android/`.
 | X1 | Responsive shell, phone bottom bar, skip link, and save confirmation | Same | Done | [Reference findings](reference-findings.md) |
 | X2 | Installable web app | Manifest | Partial | The install prompt, and a service worker for push |
 | X3 | Android app with Google sign-in, push, app links, and the back button | Android foundation and phone calendar | Partial | [Native app](native-app-and-calendar.md) |
-| X4 | The crew's own app name and icon | Folkstead's | Decision | Decision 7 |
+| X4 | The crew's own app name and icon | Folkstead's | Different by design | A community inside Folkstead (decision 8) |
 | X5 | The crew's visual identity | Curated themes and a logo | Partial | Confirm a theme is close enough |
 
 ## Operations and cutover
@@ -266,27 +302,37 @@ Source: `deploy/gce/`, `docs/operations.md`.
 | ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
 | --- | --- | --- | --- | --- |
 | O1 | Hosting, hourly backups, and a restore check | Same pattern on the shared VM | Done | [Deployment](deployment.md) |
-| O2 | Existing members, messages, Meetups, and photos | No migration path | Decision | Decision 1 |
-| O3 | Its own domain, Android package, and push keys | One Folkstead origin | Decision | Decision 7 |
+| O2 | Existing members, messages, Meetups, and photos | No migration path | Missing | Migrate everything (decision 1). Needs a migration and cutover plan |
+| O3 | Its own domain, Android package, and push keys | One Folkstead origin | Different by design | Decision 8. Redirecting the old domain and retiring the old app are cutover details |
 | O4 | A live production service | Public demo mode | Missing | Leaving demo mode and the launch prerequisites in [accounts](accounts-and-owner-access.md) |
 
 ## Suggested order
 
 A proposal, not a commitment. Each step is one or more slices in its own plan.
 
-1. Settle the decisions above; several remove or reshape whole rows.
-2. Notifications: Web Push first, then categories, timing, and Android.
-3. Profile fields: text, photo, phone, and email.
-4. Chat content: photos, mentions, then polls and formatting.
-5. Meetups: suggested times and decline reasons (authorized), then series.
-6. Quick invites and activity ideas.
-7. Admin: roles, activity log, and member reminders.
-8. Terms, privacy, help, and account deletion.
+The user asked on Dec 11, 2026 for the first four to be planned next, each as
+its own plan divided into slices where that fits:
+
+1. Notifications: Web Push first, then categories, timing, and Android.
+2. Profile fields: text, phone, and email are decided in [profile fields](profile-fields.md#additional-widgets). A profile photo remains, and shares protected uploads with Chat photos.
+3. Chat content: photos, mentions, then polls and formatting.
+4. Migration design: map Virtue Crew's data onto Folkstead's model early, so
+   later slices are built to receive it.
+
+Then:
+
+5. Meetups: suggested times and decline reasons (authorized), then series and
+   optional video rooms.
+6. Quick invites, activity ideas, and available to call.
+7. Admin: the admin role, activity log, and member reminders.
+8. Owner pages, Help, terms, privacy, and account deletion.
 9. Sign-in options.
-10. Cutover planning, if Decision 1 calls for it.
+10. Automated Chat posts.
+11. Cutover.
 
 ## Audit history
 
 | Date | Virtue Crew | Folkstead | Notes |
 | --- | --- | --- | --- |
 | Dec 11, 2026 | `129cfe1` | `8bb5ac6` | First audit, from routes, contracts, test names, help content, and plans. Source inspected, not run |
+| Dec 11, 2026 | `129cfe1` | `8bb5ac6` | Ten parity decisions confirmed and applied to the rows |

@@ -41,7 +41,8 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Discussions](plans/discussions.md) | Slices 1–2 merged; Slices 3–4 implemented | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
 | [Loading states](plans/loading-states.md) | Implemented | Showing loading or pending state, or reviewing spinners, skeletons, and layout stability |
 | [Visual foundation](plans/visual-foundation.md) | Implemented | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
-| [Virtue Crew parity](plans/virtue-crew-parity.md) | Proposed tracking plan; first audit Dec 11, 2026 | Checking what Virtue Crew can do that Folkstead cannot yet, choosing the next gap, or updating a row after a slice merges |
+| [Virtue Crew parity](plans/virtue-crew-parity.md) | Tracking plan; first audit and ten parity decisions confirmed Dec 11, 2026 | Checking what Virtue Crew can do that Folkstead cannot yet, choosing the next gap, or updating a row after a slice merges |
+| [Notifications](plans/notifications.md) | Proposed; four product decisions confirmed Dec 11, 2026 | Planning push notifications, notification privacy, quiet hours, or Android push |
 | [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations and design decisions | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
 | [Native app and phone calendar](plans/native-app-and-calendar.md) | Slice 1 (Android app foundation) merged in PR #65; Slice 2 (Add to phone calendar) merged in PR #73; Slices 3–4 proposed | Working on the Capacitor app, native origins, or putting Meetups in a phone calendar |
 

@@ -25,7 +25,7 @@
 - When scaffolding is approved, enforce these rules with type-aware linting and type checking in required CI, including tests and fixtures.
 - Choose the smallest complete solution. Reuse patterns, avoid speculative abstractions, and test meaningful behavior. Never cut validation, security, accessibility, or data-loss prevention.
 - Keep credentials, local machine details, operator data, and private continuity notes out of tracked documentation.
-- Virtue Crew is a read-only reference, not a migration source or a repository to modify for this task.
+- Virtue Crew is a read-only reference, not a repository to modify. Migrating its members and history into Folkstead is a confirmed [parity](docs/plans/virtue-crew-parity.md) goal; do not migrate or copy its data until a migration plan is approved and separately authorized.
 - Use [Virtue Crew](https://github.com/octadecimal/virtue-crew) as the foundation for Folkstead's community experience, including navigation, responsive layouts, shared controls, Meetups, and Chat. Before planning or changing these areas or another member flow, inspect the corresponding flow and source. Record a commit-pinned link, the behavior to carry forward, any intentional differences and why, and how to verify the result in the relevant plan or PR. If no equivalent exists, record what you checked. Adapt patterns to Folkstead's own design, community isolation, and independent profiles. See [reference findings](docs/plans/reference-findings.md).
 
 ## Engineering principles
