@@ -194,10 +194,12 @@ it("turns direct messages on for communities that existed before the migration",
       for (const statement of readFileSync(join(folder, file), "utf8").split("--> statement-breakpoint")) if (statement.trim()) sqlite.exec(statement);
     };
     const files = readdirSync(folder).filter((file) => file.endsWith(".sql")).sort();
-    for (const file of files.filter((name) => name < "0020_direct_messages.sql")) apply(file);
+    const migration = files.find((name) => name.endsWith("_direct_messages.sql"));
+    if (!migration) throw new Error("Missing the direct messages migration");
+    for (const file of files.filter((name) => name < migration)) apply(file);
     sqlite.prepare("insert into community (id, slug, name, purpose, guidelines, theme, created_at) values (?, ?, ?, ?, ?, ?, ?)")
       .run(randomUUID(), "existing", "Existing", "Purpose", "Kind", "grove", Date.now());
-    apply("0020_direct_messages.sql");
+    apply(migration);
     const row = z.object({ direct_messages: z.string() }).parse(sqlite.prepare("select direct_messages from community where slug = 'existing'").get());
     expect(row.direct_messages).toBe("on");
   } finally {
