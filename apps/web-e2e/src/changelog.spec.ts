@@ -12,7 +12,12 @@ test("the account menu's version opens the changelog built from git history", as
   await account.click();
   const version = page.locator("#account-menu").getByRole("button", { name: /^Open changelog, version / });
   await expect(version).toHaveText(/^Folkstead v\d+\.\d+\.\d+/);
-  expect((await version.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  // Measure after the menu's entrance settles: its translate leaves the button at fractional positions,
+  // where a box built from page coordinates can report 43.99998px for a 44px target.
+  await page.locator("#account-menu").evaluate(async (menu) => {
+    await Promise.allSettled(menu.getAnimations({ subtree: true }).map((animation) => animation.finished));
+  });
+  expect(await version.evaluate((button) => button.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   await version.click();
   await expect(page.locator("#account-menu")).toHaveCount(0);
   const dialog = page.getByRole("dialog", { name: "Changelog", exact: true });
