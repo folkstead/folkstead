@@ -2,7 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import { chatUnreadSummarySchema } from "../../../../../libs/contracts/src/chat";
 import type { ChatUnreadSummary } from "../../../../../libs/contracts/src/chat";
-import { Button, UnreadCount } from "../../../../../libs/ui/src/controls";
+import { Button, Skeleton, SkeletonRegion, UnreadCount } from "../../../../../libs/ui/src/controls";
 import { PanelHeading } from "../../../../../libs/ui/src/icons";
 import { api, ApiError, communityPath } from "../../api";
 
@@ -18,8 +18,7 @@ function shown(count: number) {
   return count > displayLimit ? displayLimit + "+" : String(count);
 }
 
-function status(load: Load, count: number | undefined, one: string, many: string) {
-  if (load.status === "loading") return "Checking…";
+function status(count: number | undefined, one: string, many: string) {
   if (count === undefined) return "\u00a0";
   if (count === 0) return "You’re caught up.";
   return shown(count) + " " + (count === 1 ? one : many);
@@ -61,24 +60,26 @@ export function UnreadFeeds({ communityId, slug }: { communityId: string; slug: 
       <ul className="item-rows" aria-busy={load.status === "loading"}>
         {feeds.map(({ feed, name, to, one, many }) => {
           const count = load.status === "ready" ? load.data[feed] : undefined;
-          const text = status(load, count, one, many);
+          const loading = load.status === "loading";
+          const text = status(count, one, many);
           const titleId = `${id}-${feed}-title`;
           const statusId = `${id}-${feed}-status`;
-          const described = text !== " ";
+          const described = !loading && text !== "\u00a0";
           return (
             <li key={feed}>
               <Link to={to} params={{ slug }} aria-labelledby={titleId} aria-describedby={described ? statusId : undefined}>
                 <span id={titleId} className="item-title">{name}</span>
-                <span id={statusId} className="hint">{text}</span>
+                <span id={statusId} className="hint">{loading ? <Skeleton shape="inline" width="8rem" /> : text}</span>
                 {count !== undefined && count > 0 && <UnreadCount>{shown(count)}</UnreadCount>}
               </Link>
             </li>
           );
         })}
       </ul>
+      {load.status === "loading" && <SkeletonRegion label="Checking unread activity" />}
       {failed && <div className="row">
         <p id={errorId} className="error" role="alert">We couldn’t load unread activity.</p>
-        <Button variant="secondary" disabled={load.status === "retrying"} aria-busy={load.status === "retrying"} aria-describedby={errorId} onClick={() => {
+        <Button variant="secondary" pending={load.status === "retrying"} aria-describedby={errorId} onClick={() => {
           setLoad({ status: "retrying" });
           setAttempt((value) => value + 1);
         }}>Try again</Button>

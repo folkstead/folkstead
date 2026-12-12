@@ -2,11 +2,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { profileDateRecipientLimit } from "../../../../../libs/contracts/src/profile-dates";
 import { memberDirectorySchema } from "../../../../../libs/contracts/src/members";
-import { Avatar, Button, Field } from "../../../../../libs/ui/src/controls";
+import { Avatar, Button, Field, Skeleton, SkeletonList } from "../../../../../libs/ui/src/controls";
+import { rememberCount, skeletonCount } from "../../list-memory";
 import { api, communityPath } from "../../api";
 
 export type Recipient = { membershipId: string; displayName: string };
-type Directory = { status: "idle" | "loading" | "error"; members: Recipient[] } | { status: "ready"; members: Recipient[] };
+type DirectoryState = { status: "idle" | "loading" | "error"; members: Recipient[] } | { status: "ready"; members: Recipient[] };
+/** The loaded members, plus how many rows a skeleton shows before they arrive. */
+type Directory = DirectoryState & { expected: number };
 
 const searchThreshold = 8;
 const listFormat = new Intl.ListFormat("en-US", { style: "long", type: "conjunction" });
@@ -20,7 +23,7 @@ export function describeRecipients(recipients: Recipient[]) {
 
 /** Loads the member directory once per editor, on first use, and again on request. */
 export function useMemberDirectory(communityId: string) {
-  const [directory, setDirectory] = useState<Directory>({ status: "idle", members: [] });
+  const [directory, setDirectory] = useState<DirectoryState>({ status: "idle", members: [] });
   const latest = useRef(0);
 
   async function load() {
@@ -29,14 +32,17 @@ export function useMemberDirectory(communityId: string) {
     try {
       const data = await api(communityPath(communityId) + "/members", memberDirectorySchema);
       const members = data.members.filter(({ membershipId }) => membershipId !== data.viewerMembershipId);
-      if (request === latest.current) setDirectory({ status: "ready", members });
+      if (request === latest.current) {
+        rememberCount("member-picker", communityId, members.length);
+        setDirectory({ status: "ready", members });
+      }
       return members;
     } catch {
       if (request === latest.current) setDirectory((current) => ({ status: "error", members: current.members }));
       return undefined;
     }
   }
-  return { directory, load };
+  return { directory: { ...directory, expected: skeletonCount("member-picker", communityId) }, load };
 }
 
 export function RecipientPicker({ fieldName, communitySlug, selected, directory, onLoad, onChange, disabled }: {
@@ -124,7 +130,13 @@ export function RecipientPicker({ fieldName, communitySlug, selected, directory,
         {selected.length} selected
       </p>
       <div className="member-picker-list">
-        {directory.status === "loading" && directory.members.length === 0 && <p className="hint" role="status">Loading members…</p>}
+        {directory.status === "loading" && directory.members.length === 0 && <SkeletonList label="Loading members" count={directory.expected}>
+          {(row) => <span className="member-option" aria-hidden="true">
+            <Skeleton width={18} height={18} />
+            <Skeleton shape="round" width={28} height={28} />
+            <span><Skeleton shape="inline" width={row % 2 ? "6rem" : "8rem"} /></span>
+          </span>}
+        </SkeletonList>}
         {directory.status === "error" && <div className="stack-tight">
           <p className="hint">We couldn’t load members.</p>
           <div><Button type="button" variant="quiet" onClick={onLoad}>Try again</Button></div>

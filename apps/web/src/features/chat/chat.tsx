@@ -6,7 +6,7 @@ import type { ChatChanges, ChatEmoji, ChatFeed, ChatMessage, ChatPage, SetChatRe
 import type { Community } from "../../../../../libs/contracts/src/community";
 import type { SharedThread } from "../../../../../libs/contracts/src/conversation";
 import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
-import { Button, EmptyState, Field, PageHeader, Textarea } from "../../../../../libs/ui/src/controls";
+import { Button, EmptyState, Field, PageHeader, Spinner, Textarea } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
 import { openEventStream, urls } from "../../native";
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
@@ -302,7 +302,7 @@ function MessageActions({ message, community, source, navigate, onReply, onChang
     {!message.removed && mode === "edit" && <form className="chat-inline-form form-stack" data-release-editing onSubmit={(event) => { event.preventDefault(); void mutate("edit"); }}>
       <Field as="textarea" label="Edit message" error={error || undefined} controlProps={{ value: body, onChange: (event) => setBody(event.target.value), maxLength: 2_000, required: true }} />
       {stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>}
-      <div className="row"><Button type="submit" disabled={pending || stale}>Save changes</Button><Button type="button" variant="quiet" onClick={() => setMode("none")}>Cancel</Button></div>
+      <div className="row"><Button type="submit" pending={pending} disabled={stale}>Save changes</Button><Button type="button" variant="quiet" onClick={() => setMode("none")}>Cancel</Button></div>
     </form>}
     {!message.removed && !message.isOwn && mode === "report" && <ReportMessageForm community={community} thread={{ base: source.base, direct: source.kind === "direct", pageSchema: source.parse.page }} message={message} onChanged={onChanged}
       onLink={clientLink(navigate)} onClose={() => { setMode("none"); reportTrigger.current?.focus(); }} />}
@@ -310,7 +310,7 @@ function MessageActions({ message, community, source, navigate, onReply, onChang
       {!message.isOwn && <Field label="Reason" error={error || undefined} controlProps={{ value: reason, onChange: (event) => setReason(event.target.value), maxLength: 500, required: true }} />}
       {message.isOwn && error && <p className="error" role="alert">{error}</p>}
       {stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>}
-      <div className="row"><Button type="submit" variant="danger" disabled={pending || stale || (!message.isOwn && !reason.trim())}>Remove message</Button><Button type="button" variant="quiet" onClick={() => setMode("none")}>Cancel</Button></div>
+      <div className="row"><Button type="submit" variant="danger" pending={pending} disabled={stale || (!message.isOwn && !reason.trim())}>Remove message</Button><Button type="button" variant="quiet" onClick={() => setMode("none")}>Cancel</Button></div>
     </form>}
   </>;
 }
@@ -433,7 +433,6 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
   return <div className="chat-pins-shell"><details className="chat-pins">
     <summary><svg className="chat-pin-icon" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 4H7l3-4z" /></svg>Pinned Messages</summary>
     <div className="chat-pins-content">
-      {loadedBase !== base && !error && <p className="hint" role="status">Loading pinned messages…</p>}
       {loadedBase === base && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
       {loadedBase === base && items.map((item) => <div className="chat-pin" key={item.id}>
         <p className="meta"><span className="author">{item.author?.displayName ?? "Former member"}</span> · <time dateTime={item.createdAt}>{formatTime(item.createdAt)}</time></p>
@@ -927,9 +926,9 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
         <header className="chat-header">{source.header({ pinRefresh })}</header>
         {contextMessageId && <aside className="chat-context" data-testid="chat-context"><p className="hint">Viewing a linked message in context.</p><a href={source.messageUrl()} onClick={clientLink(navigate)}>Return to chat</a></aside>}
         <div className="chat-timeline-frame">
-        <div className="chat-status" data-testid="chat-status" aria-live="polite">
-          {olderPending && <span>Loading earlier messages…</span>}
-          {outbound?.status === "sending" && <span>Sending “{outbound.body || (outbound.attachment && attachmentTitle(outbound.attachment))}”…</span>}
+        <div className="chat-status" data-testid="chat-status" data-loading={!catchupError || undefined} aria-live="polite">
+          {olderPending && <Spinner label="Loading earlier messages" />}
+          {outbound?.status === "sending" && <Spinner label="Sending message" />}
           {catchupError && <><span className="error">{catchupError}</span><Button variant="secondary" onClick={() => void catchUp()}>Retry catch-up</Button></>}
         </div>
         <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending} onScroll={() => {

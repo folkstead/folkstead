@@ -170,7 +170,7 @@ export function BallotForm({ community }: { community: Community }) {
         {action.status.message && <p className="error" role="alert">{action.status.message}</p>}
         {action.uncertain && <p className="hint">The save may have gone through. Try the same save again to check.</p>}
         <div className="row">
-          <Button type="submit" aria-busy={action.pending} disabled={action.pending || !!saved}>Share times</Button>
+          <Button type="submit" pending={action.pending} disabled={!!saved}>Share times</Button>
           {saved && <Link to="/c/$slug/meetups/ballots/$ballotId" params={{ ...params, ballotId: saved }}>View times</Link>}
         </div>
       </form>

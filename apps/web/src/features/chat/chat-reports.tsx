@@ -6,7 +6,7 @@ import type { ChatFeed, ChatMessage, ChatPage } from "../../../../../libs/contra
 import { chatReportPreviewSchema, chatReportReasonMaxLength, chatReportReceiptSchema } from "../../../../../libs/contracts/src/chat-report";
 import type { ChatReportFeed, ChatReportMine, ChatReportPreview } from "../../../../../libs/contracts/src/chat-report";
 import type { Community } from "../../../../../libs/contracts/src/community";
-import { BackLink, Button, Chip, EmptyState, Field, PageHeader } from "../../../../../libs/ui/src/controls";
+import { BackLink, Button, Chip, EmptyState, Field, PageHeader, Skeleton, SkeletonRegion } from "../../../../../libs/ui/src/controls";
 import { ApiError, api } from "../../api";
 import { NoticeContext, useCreateOperation } from "../../state";
 import "./chat.css";
@@ -157,7 +157,11 @@ export function ReportMessageForm({ community, thread, message, onChanged, onClo
 
   return <form className="chat-inline-form form-stack" aria-label="Report message" aria-busy={pending || load.status === "loading"} onSubmit={(event) => void submit(event)}>
     <h3 id={headingId}>Report message</h3>
-    {load.status === "loading" && <p className="hint" role="status">Loading what will be shared…</p>}
+    {load.status === "loading" && <SkeletonRegion label="Loading what will be shared" className="stack-tight">
+      <Skeleton shape="line" width="70%" />
+      <Skeleton shape="line" width="55%" />
+      <Skeleton shape="line" width="62%" />
+    </SkeletonRegion>}
     {load.status === "removed" && closeOnly("This message was removed.")}
     {load.status === "missing" && closeOnly("This message is no longer available.")}
     {load.status === "error" && <>
@@ -193,7 +197,7 @@ export function ReportMessageForm({ community, thread, message, onChanged, onClo
       <Field as="textarea" label="Reason (optional)" error={error || undefined}
         controlProps={{ id: reasonId, value: reason, maxLength: chatReportReasonMaxLength, rows: 3, onChange: (event) => setReason(event.target.value) }} />
       <div className="row">
-        <Button type="submit" disabled={pending || !canSend}>Send report</Button>
+        <Button type="submit" pending={pending} disabled={!canSend}>Send report</Button>
         <Button type="button" variant="quiet" disabled={pending} onClick={onClose}>Cancel</Button>
       </div>
     </>}

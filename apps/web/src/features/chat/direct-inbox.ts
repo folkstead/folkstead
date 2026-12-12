@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { directConversationListSchema, directEventSchema, directUnreadSummarySchema } from "../../../../../libs/contracts/src/direct-message";
 import type { DirectConversation } from "../../../../../libs/contracts/src/direct-message";
 import { api, communityPath } from "../../api";
+import { rememberCount } from "../../list-memory";
 import { openEventStream } from "../../native";
 import { onChatScopeReset } from "./draft-store";
 
@@ -70,7 +71,10 @@ export async function loadDirectInbox(communityId: string) {
           if (!cursor) break;
         }
         const summary = await api(path(communityId) + "/summary", directUnreadSummarySchema, { cache: "no-store" });
-        if (scope === generation) set(communityId, { status: "ready", items, enabled, unread: summary.unread });
+        if (scope === generation) {
+          rememberCount("direct-conversations", communityId, items.length);
+          set(communityId, { status: "ready", items, enabled, unread: summary.unread });
+        }
       } catch {
         if (scope === generation && directInbox(communityId).status !== "ready") set(communityId, { status: "error" });
       }
