@@ -1,0 +1,11 @@
+/* Imported from styles.css at this block's place in the cascade; see the comment there. */
+/* Members directory */
+.member-list { list-style: none; margin: 0; padding: 0; }
+.member-list > li + li { border-top: 1px solid var(--border); }
+.member-list > li > a { display: flex; align-items: center; gap: var(--space-3); min-height: 52px; padding: var(--space-2) var(--space-1); border-radius: var(--radius-md); text-decoration: none; color: var(--foreground); overflow-wrap: anywhere; }
+.member-list > li > a:hover { background: var(--muted); }
+.member-list .member-name { flex: 1; min-width: 0; font-weight: 600; }
+.member-list .member-you { color: var(--muted-foreground); font-weight: 400; }
+.member-list > li > a > .chip { flex: none; }
+.member-list > li > a > svg { flex: none; color: var(--muted-foreground); }
+.member-list ~ .hint { margin-top: var(--space-3); }
