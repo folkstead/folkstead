@@ -1,0 +1,270 @@
+import { expect, it, vi } from "vitest";
+import { setDisplayMode } from "../../display-mode";
+import { container, visit, interact, element, submit, button, first, second, mockApi } from "../../journey-harness";
+
+it("refreshes member access without showing an older roster after a suspension", async () => {
+  const base = "/api/communities/" + first.id;
+  const active = { membershipId: second.id, displayName: "Neighbor", role: "member", status: "active", accessVersion: 0 };
+  const suspended = { ...active, status: "suspended", accessVersion: 1 };
+  const olderRead = Promise.withResolvers<Response>();
+  let rows: typeof active[] = [];
+  let delayNextRead = false;
+  vi.stubGlobal("fetch", (url: string, options?: RequestInit) => {
+    if (url === "/api/session") return Response.json({ email: "north@example.test" });
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === base + "/invitations") return Response.json([]);
+    if (url === base + "/members/access") {
+      if (delayNextRead) {
+        delayNextRead = false;
+        return olderRead.promise;
+      }
+      return Response.json({ members: rows });
+    }
+    if (url === base + "/members/" + active.membershipId + "/access" && options?.method === "PATCH") {
+      rows = [suspended];
+      return Response.json(suspended);
+    }
+    throw new Error("Unexpected API path " + url);
+  });
+  const app = await visit("/c/sunday-table/admin/members-and-invitations");
+  rows = [active];
+  await interact(() => { void app.invalidate(); });
+  expect(button("Suspend Neighbor")).toBeDefined();
+
+  await interact(() => button("Suspend Neighbor")?.click());
+  delayNextRead = true;
+  await interact(() => { void app.invalidate(); });
+  await interact(() => button("Confirm suspension")?.click());
+  await interact(() => olderRead.resolve(Response.json({ members: [active] })));
+  expect(button("Suspend Neighbor")).toBeUndefined();
+  await interact(() => button("Suspended")?.click());
+  expect(button("Restore Neighbor")).toBeDefined();
+});
+
+function mockAdmin(chatHistory: { value: string; patch?: (body: unknown) => Response } = { value: "all" }) {
+  const base = "/api/communities/" + first.id;
+  return mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === base + "/invitations") return Response.json([]);
+    if (url === base + "/settings/direct-messages") return Response.json({ directMessages: "on" });
+    if (url === base + "/settings/chat-photos") return Response.json({ chatPhotos: "on" });
+    if (url === base + "/settings/chat-history") {
+      return options?.method === "PATCH" && chatHistory.patch ? chatHistory.patch(JSON.parse(typeof options.body === "string" ? options.body : "null")) : Response.json({ chatHistory: chatHistory.value });
+    }
+    throw new Error("Unexpected API path " + url);
+  });
+}
+
+function sample() {
+  return element("aside.preview", HTMLElement);
+}
+
+it("previews a theme in light and dark without saving or changing the display mode", async () => {
+  const fetcher = mockAdmin();
+  await visit("/c/sunday-table/admin/appearance");
+  expect(sample().dataset.theme).toBe("clay");
+  expect(sample().dataset.mode).toBe("light");
+  const pageMode = document.documentElement.dataset.mode;
+  await interact(() => button("Dark")?.click());
+  expect(sample().dataset.mode).toBe("dark");
+  expect(document.documentElement.dataset.mode).toBe(pageMode);
+  expect(localStorage.getItem("folkstead.display-mode")).toBeNull();
+  expect(button("Save changes")?.disabled).toBe(true);
+  expect(fetcher.mock.calls.every(([, options]) => (options?.method ?? "GET") === "GET")).toBe(true);
+  await interact(() => element('input[value="ink"]', HTMLInputElement).click());
+  expect(sample().dataset.theme).toBe("ink");
+  expect(sample().dataset.mode).toBe("dark");
+  expect(button("Save changes")?.disabled).toBe(false);
+});
+
+it("the preview follows the viewer's mode until a preview mode is chosen", async () => {
+  mockAdmin();
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  try {
+    await visit("/c/sunday-table/admin/appearance");
+    await interact(() => setDisplayMode("dark"));
+    expect(sample().dataset.mode).toBe("dark");
+    await interact(() => button("Light")?.click());
+    expect(sample().dataset.mode).toBe("light");
+    await interact(() => setDisplayMode("light"));
+    await interact(() => setDisplayMode("dark"));
+    expect(sample().dataset.mode).toBe("light");
+  } finally {
+    setDisplayMode("light");
+    localStorage.clear();
+  }
+});
+
+it("the header toggle starts in light mode on a dark device, switches the mode, and saves the choice for this browser", async () => {
+  mockAdmin();
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  const toggle = () => element('header button.display-mode', HTMLButtonElement);
+  try {
+    setDisplayMode("light");
+    localStorage.clear();
+    await visit("/c/sunday-table/admin/appearance");
+    expect(document.documentElement.dataset.mode).toBe("light");
+    expect(toggle().getAttribute("aria-label")).toBe("Switch to dark mode");
+    expect(toggle().textContent).toBe("");
+    expect(localStorage.getItem("folkstead.display-mode")).toBeNull();
+
+    await interact(() => toggle().click());
+    expect(document.documentElement.dataset.mode).toBe("dark");
+    expect(localStorage.getItem("folkstead.display-mode")).toBe("dark");
+    expect(toggle().getAttribute("aria-label")).toBe("Switch to light mode");
+
+    await interact(() => toggle().click());
+    expect(document.documentElement.dataset.mode).toBe("light");
+    expect(localStorage.getItem("folkstead.display-mode")).toBe("light");
+    expect(toggle().getAttribute("aria-label")).toBe("Switch to dark mode");
+  } finally {
+    setDisplayMode("light");
+    localStorage.clear();
+  }
+});
+
+it("keeps theme option names and shows both versions in each swatch", async () => {
+  mockAdmin();
+  await visit("/c/sunday-table/admin/appearance");
+  const labels = Array.from(container.querySelectorAll(".theme-list label"));
+  expect(labels.map((label) => label.textContent)).toEqual(["Grove", "Clay", "Ink", "Tide", "Plum", "Berry", "Ochre", "Olive", "Slate"]);
+  expect(labels.map((label) => label.querySelector("input")?.getAttribute("name"))).toEqual(Array.from(labels, () => "theme"));
+  expect(labels).toHaveLength(9);
+  for (const label of labels) {
+    const theme = label.getAttribute("data-theme");
+    expect(label.querySelectorAll('.theme-swatch[aria-hidden="true"]')).toHaveLength(1);
+    expect(label.querySelector('[data-mode="light"]')?.getAttribute("data-theme")).toBe(theme);
+    expect(label.querySelector('[data-mode="dark"]')?.getAttribute("data-theme")).toBe(theme);
+  }
+});
+
+it("lists the Admin sections as linked rows with the community as the eyebrow", async () => {
+  mockAdmin();
+  await visit("/c/sunday-table/admin");
+  const links = Array.from(container.querySelectorAll('nav[aria-label="Admin sections"] a'));
+  expect(links.map((link) => link.getAttribute("href")?.split("/").pop())).toEqual(["community-details", "appearance", "privacy-and-access", "automatic-posts", "members-and-invitations", "profile-fields", "reports"]);
+  for (const link of links) {
+    const title = document.getElementById(link.getAttribute("aria-labelledby") ?? "");
+    const description = document.getElementById(link.getAttribute("aria-describedby") ?? "");
+    expect(title?.textContent).toBeTruthy();
+    expect(description?.textContent).toBeTruthy();
+    expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  }
+  expect(links.map((link) => link.querySelector(".icon-tile")?.getAttribute("data-icon"))).toEqual(["info", "palette", "shield", "chat", "users", "list", "flag"]);
+  expect(links.every((link) => link.firstElementChild?.classList.contains("icon-tile") && link.lastElementChild?.classList.contains("chevron"))).toBe(true);
+  expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
+  expect(container.querySelector("h1")?.textContent).toBe("Admin");
+});
+
+it("gives Admin pages a back link with a decorative chevron", async () => {
+  mockAdmin();
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  const back = container.querySelector("main a.back-link");
+  expect(back?.textContent).toBe("Back to Admin");
+  expect(back?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
+  const headings = Array.from(container.querySelectorAll(".panel-heading"), (heading) => [heading.querySelector("h2")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
+  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Photos in Community Chat", "chat"], ["Direct Messages", "chat"], ["Profile Fields", "calendar"]]);
+  expect(container.textContent).toContain("Text, Link, and Choice fields, such as Volunteer interests, are Community Visible: a member\u2019s details appear on their profile for Community Members only after they confirm, and they can save a draft first or leave the field blank.");
+});
+
+const historyRadio = (name: string) => Array.from(container.querySelectorAll('input[type="radio"][name="chatHistory"]'))
+  .find((input): input is HTMLInputElement => input instanceof HTMLInputElement && input.parentElement?.textContent?.trim() === name);
+
+const afterJoin = "Only messages sent after they join";
+
+const chooseHistory = (name: string) => interact(() => historyRadio(name)?.click());
+
+it("shows the Chat history rule as a labelled radio group with its effect on current members", async () => {
+  mockAdmin();
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  const group = element("fieldset", HTMLFieldSetElement);
+  expect(group.querySelector("legend")?.textContent).toBe("Chat history for new members");
+  expect(Array.from(group.querySelectorAll("label"), (label) => label.textContent?.trim())).toEqual(["All messages", afterJoin]);
+  expect(historyRadio("All messages")?.checked).toBe(true);
+  expect(historyRadio(afterJoin)?.checked).toBe(false);
+  expect(container.textContent).toContain("Changing this applies to people who join from now on. Current members keep the history they can already read.");
+  expect(button("Save changes")?.disabled).toBe(true);
+});
+
+it("saves the Chat history rule, confirms with the shared toast, and shows the saved value", async () => {
+  const writes: unknown[] = [];
+  const state = { value: "all", patch: (body: unknown) => {
+    writes.push(body);
+    state.value = "after-join";
+    return Response.json({ chatHistory: state.value });
+  } };
+  mockAdmin(state);
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  await chooseHistory(afterJoin);
+  expect(button("Save changes")?.disabled).toBe(false);
+  await interact(submit);
+  expect(writes).toEqual([{ chatHistory: "after-join", expectedChatHistory: "all" }]);
+  expect(element(".toast", HTMLElement).textContent).toBe("Chat history setting saved.");
+  expect(historyRadio(afterJoin)?.checked).toBe(true);
+  expect(button("Save changes")?.disabled).toBe(true);
+});
+
+it("keeps the Chat history selection and offers a reload when the setting changed first", async () => {
+  mockAdmin({ value: "all", patch: () => Response.json({ code: "COMMUNITY_SETTINGS_CONFLICT" }, { status: 409 }) });
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  await chooseHistory(afterJoin);
+  await interact(submit);
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("These settings changed while you were editing.");
+  expect(historyRadio(afterJoin)?.checked).toBe(true);
+  expect(button("Save changes")?.disabled).toBe(true);
+  await interact(() => button("Discard draft and reload")?.click());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(historyRadio("All messages")?.checked).toBe(true);
+});
+
+it("keeps the Chat history selection and shows an inline error when saving fails", async () => {
+  mockAdmin({ value: "all", patch: () => Response.json({ code: "BOOM" }, { status: 500 }) });
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  await chooseHistory(afterJoin);
+  await interact(submit);
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/couldn.t complete your request/i);
+  expect(historyRadio(afterJoin)?.checked).toBe(true);
+  expect(button("Save changes")?.disabled).toBe(false);
+  expect(container.querySelector(".toast")?.textContent ?? "").toBe("");
+});
+
+it("shows member access as a switch with avatar rows, status chips, and an in-row confirmation", async () => {
+  const base = "/api/communities/" + first.id;
+  const active = { membershipId: second.id, displayName: "Neighbor", role: "member", status: "active", accessVersion: 0 };
+  let rows = [active];
+  vi.stubGlobal("fetch", (url: string, options?: RequestInit) => {
+    if (url === "/api/session") return Response.json({ email: "north@example.test" });
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === base + "/invitations") return Response.json([]);
+    if (url === base + "/members/access") return Response.json({ members: rows });
+    if (url === base + "/members/" + active.membershipId + "/access" && options?.method === "PATCH") {
+      rows = [{ ...active, status: "suspended", accessVersion: 1 }];
+      return Response.json(rows[0]);
+    }
+    if (url === "/api/me/communities") return Response.json([]);
+    throw new Error("Unexpected API path " + url);
+  });
+  const app = await visit("/c/sunday-table/admin/members-and-invitations");
+  const access = element('section[aria-labelledby="member-access-heading"]', HTMLElement);
+  const group = access.querySelector('div.segmented[aria-label="Member access views"]');
+  expect(group?.querySelector('[aria-pressed="true"]')?.textContent).toBe("Active");
+  const row = element(".member-row", HTMLElement);
+  expect(row.querySelectorAll('.avatar[aria-hidden="true"]')).toHaveLength(1);
+  expect(row.querySelector('.chip[data-tone="success"]')?.textContent).toBe("Active");
+  const suspend = row.querySelector("button.button--danger");
+  expect(suspend?.textContent).toBe("Suspend Neighbor");
+  await interact(() => suspend instanceof HTMLElement ? suspend.click() : undefined);
+  const inset = element(".confirm-inset", HTMLElement);
+  expect(inset.querySelector("button.button--danger")?.textContent).toBe("Confirm suspension");
+  expect(inset.querySelector("button.button--quiet")?.textContent).toBe("Cancel");
+  await interact(() => button("Cancel")?.click());
+  expect(container.querySelector(".confirm-inset")).toBeNull();
+  expect(document.activeElement).toBe(suspend);
+  await interact(() => suspend instanceof HTMLElement ? suspend.click() : undefined);
+  await interact(() => button("Confirm suspension")?.click());
+  expect(container.querySelector(".toast")?.textContent).toContain("Neighbor’s access suspended.");
+  expect(document.activeElement).toBe(document.getElementById("member-access-heading"));
+  await interact(() => { void app.navigate({ to: "/communities" }); });
+  expect(container.querySelector(".toast")?.textContent).toBe("");
+});

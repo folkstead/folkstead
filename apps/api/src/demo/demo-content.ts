@@ -10,7 +10,7 @@ import { recordChatChange } from "../chat/feed-changes.js";
 import type { AppDatabase } from "../db/database.js";
 import * as schema from "../db/schema.js";
 
-type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+export type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
 // Demo examples are plain rows written beside the services that normally own them. Each helper below mirrors the
 // state those services leave behind (versions, revisions, change cursors, notices) so the examples behave like

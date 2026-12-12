@@ -257,6 +257,33 @@ imports stay in `styles.css`.
 - Verify: same test names and count before and after; demo data is identical
   (`demo.spec.ts` passes unchanged).
 
+Status: implemented in [#160](https://github.com/folkstead/folkstead/pull/160). As implemented: the journey specs are named
+`<area>.journey.spec.tsx` and sit beside the code they cover:
+`features/meetups/meetups` and `ballots`, `features/community-admin/community-admin`,
+`features/chat/chat-reports`, `features/usual-times/suggested-times`, and, for
+screens that live in `routes/`, `routes/auth`, `communities`,
+`communities-dashboard`, `community-home`, `invitations` (with joining),
+`conversations`, and `members`. Tests that span features (the app shell,
+account menu, community switcher, unavailable pages, and journeys between
+Home, Meetups, Discussions, and Chat) stay in `apps/web/src/journey.spec.tsx`.
+The shared helper is `apps/web/src/journey-harness.tsx`. Importing it mocks
+the auth client and the changelog chunk and mounts a fresh React root for each
+test. It holds the page helpers (`visit`, `interact`, `element`, `write`,
+`submit`, `button`, `select`), `mockApi`, `remountRoot`, and every fixture that
+more than one spec uses. A fixture that only one spec uses moved into that spec.
+`remountRoot` replaces the two tests that reassigned the root inline; it is the
+only change inside a test. Web unit tests: 787 before and after, with
+identical full names (describe path and title). The per-feature seed functions
+sit beside the entry in `apps/api/src/demo/`: `seed-accounts.ts` (users, usual
+times, persona credentials), `seed-community.ts` (community and memberships),
+and `seed-profile-fields.ts` (profile sections, fields, and choices). The entry
+in `demo.ts` calls them in the old order, then the existing `seedContent`. They
+import only `demo-communities.ts` and `demo-content.ts`, so imports stay acyclic.
+`seedContent` in `demo-content.ts` was already its own module and is unchanged.
+A dump of every table after a seed, a reset, and a second seed, with a fixed
+clock and generated ids numbered in order of appearance, is identical before
+and after.
+
 ### CI time
 
 **7. Browser journeys on parallel runners.** The longest step drops from about
