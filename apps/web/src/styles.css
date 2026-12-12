@@ -191,6 +191,7 @@ main { padding-top: 16px; }
   @keyframes route-progress { from { transform: translateX(-60%) scaleX(.6); } to { transform: translateX(100%) scaleX(.6); } }
 }
 .meetup-toolbar { gap: var(--space-2); }
+.meetup-view[aria-busy="true"] { opacity: .6; }
 .meetup-group { gap: var(--space-3); }
 .meetup-group > h2 { margin-bottom: 0; }
 .meetup-card { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }

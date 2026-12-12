@@ -1,7 +1,7 @@
 # Meetup Follow-ups Implementation Plan
 
 Status: Upcoming Meetup priorities and calendar download merged in PRs #15 and
-#19. Meetup change notices merged in PR #23. Meet again and the time ballot are implemented. Instant Upcoming and Past switching and an optional cross-fade are proposed.
+#19. Meetup change notices merged in PR #23. Meet again, the time ballot, and instant Upcoming and Past switching are implemented. An optional cross-fade is proposed.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
@@ -30,7 +30,7 @@ PR. Hands-on testing and explicit merge approval apply separately to each PR.
 | 3 | [Meetup change notices](#3-meetup-change-notices) | 1 for placement in Upcoming |
 | 4 | [Meet again](#4-meet-again) | Shipped Meetups. Coordinate details-page edits with 2 |
 | 5 | [Time ballot](#5-time-ballot) | 1 for the Upcoming page. Coordinate proposal-form changes with 4 |
-| 6 | [Instant Upcoming and Past switching](#6-instant-upcoming-and-past-switching) | 1 and 5 for the Upcoming page. Proposed |
+| 6 | [Instant Upcoming and Past switching](#6-instant-upcoming-and-past-switching) | 1 and 5 for the Upcoming page. Implemented |
 | 7 | [Upcoming and Past cross-fade](#7-upcoming-and-past-cross-fade) | 6. Optional, its own PR so it can be reverted alone |
 
 The order is a priority recommendation. Avoid concurrent editing of the same
@@ -224,7 +224,7 @@ through the existing community router.
 
 ## 6. Instant Upcoming and Past switching
 
-Status: Proposed.
+Status: Implemented.
 
 Switching between **Upcoming** and **Past** on the Meetups page feels like a
 full page load. The router already navigates on the client, but the route
@@ -259,6 +259,23 @@ again.
 · [Upcoming and History groups](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L359-L365)
 Folkstead keeps separate, paginated views and a shareable `?view=` URL, and
 adds caching and preloading to reach the same immediacy.
+
+**As implemented.**
+
+- The view links preload on intent. The Meetups route keeps a view fresh for
+  30 seconds and cached for 5 minutes, only while the page stays open:
+  leaving it, to a Meetup or another page or community, or signing out, clears
+  the cache, so mutations made elsewhere always load fresh data.
+- A search-only change on the page on screen reuses the session and community
+  checks already made for it, so a switch waits on nothing but the list. A new
+  path, a retry, or reloading the same address checks again.
+- The tab reads the router's pending location, so it is current at once. The
+  previous list stays visible with `aria-busy` and dimmed, and **Refresh**,
+  **Load more meetups**, and change-notice actions are disabled until the
+  chosen view arrives. A failed load keeps the header and the chosen tab and
+  shows an inline error with **Try again**.
+- `MeetupList` is no longer keyed by view. Only the list body is, so the older
+  pages and **Load more** state reset per view.
 
 **Checks.** Journey tests cover these cases:
 

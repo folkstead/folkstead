@@ -1,5 +1,5 @@
 import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
-import type { ErrorComponentProps } from "@tanstack/react-router";
+import type { ErrorComponentProps, ParsedLocation } from "@tanstack/react-router";
 import { Suspense, useContext, useEffect, useRef, useState } from "react";
 import { chatHistorySettingSchema, communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
 import type { Community } from "../../../libs/contracts/src/community";
@@ -19,7 +19,7 @@ import { BallotDetails } from "./features/meetups/ballot-details";
 import { BallotForm } from "./features/meetups/ballot-form";
 import { MeetupDetails } from "./features/meetups/meetup-details";
 import { EditMeetup, MeetupForm } from "./features/meetups/meetup-form";
-import { MeetupList } from "./features/meetups/meetup-list";
+import { MeetupList, MeetupListFailure } from "./features/meetups/meetup-list";
 import { meetupCompleted } from "./features/meetups/meetup-time";
 import { ballotPath, meetupListPath, meetupPath } from "./features/meetups/resource";
 import type { MeetupView } from "./features/meetups/resource";
@@ -252,6 +252,28 @@ function RouteFailure({ reset }: ErrorComponentProps) {
   );
 }
 
+const meetupViewStaleMs = 30_000;
+const meetupViewCacheMs = 5 * 60_000;
+
+/**
+ * Remembers what a route verified before showing a page. A search-only change on that page, such as switching
+ * Meetup views, reuses it; a new path, a retry, or reloading the same address checks again. Each router match
+ * keeps its own record, so the record never outlives the router or crosses communities.
+ */
+function verifiedPage<T>() {
+  let page: { pathname: string; searchStr: string; value: T } | undefined;
+  return {
+    reuse(location: ParsedLocation, preload: boolean): T | undefined {
+      if (!page || page.pathname !== location.pathname || page.searchStr === location.searchStr) return undefined;
+      if (!preload) page = { ...page, searchStr: location.searchStr };
+      return page.value;
+    },
+    remember(location: ParsedLocation, preload: boolean, value: T) {
+      if (!preload) page = { pathname: location.pathname, searchStr: location.searchStr, value };
+    },
+  };
+}
+
 export const root = createRootRoute({ component: Shell });
 const index = createRoute({ getParentRoute: () => root, path: "/", beforeLoad: () => { redirect({ to: "/communities", throw: true }); } });
 const signIn = createRoute({
@@ -286,9 +308,13 @@ const resetPassword = createRoute({
 const secure = createRoute({
   getParentRoute: () => root,
   id: "secure",
-  beforeLoad: async ({ location, abortController }) => {
+  context: () => ({ verifiedSession: verifiedPage<string>() }),
+  beforeLoad: async ({ location, abortController, context, preload }) => {
+    const reused = context.verifiedSession.reuse(location, preload);
+    if (reused !== undefined) return { email: reused };
     try {
       const { email } = await api("/api/session", sessionSchema, { signal: abortController.signal, cache: "no-store" });
+      context.verifiedSession.remember(location, preload, email);
       return { email };
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -336,9 +362,14 @@ const createCommunity = createRoute({
 const community = createRoute({
   getParentRoute: () => secure,
   path: "/c/$slug",
-  beforeLoad: async ({ params, abortController }) => ({
-    community: await api(communityPath(params.slug), communitySchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError),
-  }),
+  context: () => ({ verifiedCommunity: verifiedPage<Community>() }),
+  beforeLoad: async ({ params, location, abortController, context, preload }) => {
+    const reused = context.verifiedCommunity.reuse(location, preload);
+    if (reused) return { community: reused };
+    const current = await api(communityPath(params.slug), communitySchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError);
+    context.verifiedCommunity.remember(location, preload, current);
+    return { community: current };
+  },
   component: function CurrentCommunity() {
     const current = community.useRouteContext().community;
     return <CommunityFrame key={current.id} community={current} />;
@@ -403,6 +434,12 @@ const meetups = createRoute({
   validateSearch: (search: Record<string, unknown>): { view?: MeetupView } =>
     search.view === "past" || search.view === "upcoming" ? { view: search.view } : {},
   loaderDeps: ({ search }) => ({ view: search.view ?? "upcoming" }),
+  // Views seen or preloaded recently show at once when switching between them. The cache lasts only while
+  // the page stays open: leaving it (to a Meetup, another page or community, or signing out) clears it.
+  staleTime: meetupViewStaleMs,
+  preloadStaleTime: meetupViewStaleMs,
+  gcTime: meetupViewCacheMs,
+  preloadGcTime: meetupViewCacheMs,
   loader: async ({ context, deps, abortController }) => {
     // Open ballots load beside the list, but a failed ballot load must not blank the Meetups.
     const [page, ballots] = await Promise.all([
@@ -414,9 +451,18 @@ const meetups = createRoute({
     return { page, ballots };
   },
   component: function Meetups() {
+    const router = useRouter();
+    useEffect(() => () => router.clearCache({ filter: (match) => match.routeId === meetups.id }), [router]);
     const view = meetups.useSearch().view ?? "upcoming";
     const { page, ballots } = meetups.useLoaderData();
-    return <MeetupList key={view} community={meetups.useRouteContext().community} initial={page} ballots={ballots} view={view} />;
+    return <MeetupList community={meetups.useRouteContext().community} initial={page} ballots={ballots} view={view} />;
+  },
+  errorComponent: function MeetupsFailure({ reset }: ErrorComponentProps) {
+    const router = useRouter();
+    return <MeetupListFailure community={meetups.useRouteContext().community} view={meetups.useSearch().view ?? "upcoming"} retry={() => {
+      reset();
+      void router.invalidate();
+    }} />;
   },
 });
 
