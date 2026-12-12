@@ -315,7 +315,11 @@ runs that feature's journeys and the cross-feature ones.
 
 ### Remote cache
 
-Status: spike done in [#153](https://github.com/folkstead/folkstead/pull/153); awaiting hosting authorization.
+Status: Option B implemented in [#154](https://github.com/folkstead/folkstead/pull/154).
+The spike is in [#153](https://github.com/folkstead/folkstead/pull/153). On
+Dec 12, 2026 the user chose B now, then A, and authorized A's hosting
+resources to follow in their own slice (see [Decision](#decision) and
+[Option B as implemented](#option-b-as-implemented)).
 
 **13. Remote cache.** The `master` run after a merge reuses the queue's
 results for the same commit instead of repeating them.
@@ -345,7 +349,7 @@ results for the same commit instead of repeating them.
 
 The bucket plugin the shape above assumed cannot be used. Two options remain;
 the user chooses one before any hosting work (see
-[Decision needed](#decision-needed)). Option A keeps every confirmed decision
+[Decision](#decision)). Option A keeps every confirmed decision
 but adds a service to build and run. Option B needs no cloud resources but is
 not a cache.
 
@@ -544,11 +548,65 @@ on 5 if it does not.
   jobs are unchanged. `nx.json` needs no change: Nx reads the server from the
   environment.
 
-#### Decision needed
+#### Decision
 
-1. B (no hosting) or A (the resources above)?
-2. For A: authorization for resources 1–8, and for a thread to build and
-   deploy the cache server.
+Asked after the spike: B (no hosting) or A (the resources above), and for A,
+authorization for resources 1–8 and for a thread to build and deploy the cache
+server. On Dec 12, 2026 the user chose **B now, then A**. A's hosting
+resources are authorized to follow in their own slice; B creates none.
+
+#### Option B as implemented
+
+[#154](https://github.com/folkstead/folkstead/pull/154). On a push to
+`master`, the `master` run reuses the merge queue's verdict for the same
+commit instead of repeating the checks job and the journey shards.
+
+- **Lookup.** The last steps of the Hygiene job, on a `push` to `master`
+  only, run `tools/merge-queue-verdict.ts`. It lists the `ci.yml` runs for
+  the pushed SHA with event `merge_group`, then each run's jobs in every
+  attempt. The commit is verified only when a job named `CI` in such a run
+  has status `completed` and conclusion `success`, and the run's and job's
+  head SHA, event, workflow path, and run ID all match. A PR run, a push
+  run, a run for another SHA, or another workflow never counts. The job's
+  conclusion is used rather than the run's, because the queue run's
+  Production release job may still be running when `master` moves.
+- **Fallback.** Anything else runs everything as before: no queue run (a
+  direct merge), a queue `CI` job that failed, was cancelled, or is still
+  running, a lookup error, an unexpected response, a missing token, or a
+  lookup slower than 60 seconds (each request times out after 15). The step
+  sets `queue_verified=true` only when the script printed exactly `true`.
+- **Jobs.** The checks job and the four shards skip when
+  `queue_verified` is true. The `CI` job accepts both as skipped only on a
+  `push` to `master` with `queue_verified` true. On `pull_request` and
+  `merge_group` its logic is unchanged: Hygiene must succeed, and the checks
+  job and every shard must succeed, or be skipped for a docs-only change. A
+  skipped or cancelled shard still fails `CI` there.
+- **Release and deploy.** Unchanged. Production release still needs `CI`,
+  runs on every `master` push, and builds from source with
+  `--skip-nx-cache`. Deploy still needs Production release. A skipped
+  `master` run reaches deploy only when `CI` passed on the queue's verified
+  result for that SHA, or on the full run.
+- **Permissions.** Only the Hygiene job gains `actions: read`, used with the
+  workflow's `GITHUB_TOKEN`. No new secrets or repository settings, and the
+  required check is still named `CI`.
+- **Tests.** `tools/merge-queue-verdict.spec.ts` covers the reuse case, a
+  queue run still running later jobs, a failed then passing queue run, and
+  each fallback: no queue run; a `CI` job that failed, was cancelled, was
+  skipped, is running, or belongs to another SHA or run; another job name;
+  PR, push, other-SHA, and other-workflow runs; a failed or timed-out
+  lookup; malformed responses; and invalid inputs.
+- **Verified before merge.** Run against the PR's own head, which has no
+  queue run, the script printed `false`, so that push would run everything.
+  Run against `6844ebf` and `abc1f43`, which went through the queue, it
+  printed `true`. The first `master` push after the merge confirms the skip.
+- **Runner time saved per merge.** Measured on the `master` push at
+  `6844ebf`: the checks job took 168 seconds and the shards 100, 113, 101,
+  and 155, so B saves about 10.6 runner minutes (12 billed minutes, since
+  each job rounds up). At `abc1f43`, with a warm Nx cache, it saves about
+  8.1 runner minutes (10 billed). The lookup adds a few seconds to Hygiene.
+  `CI` should pass about 20 seconds after the push instead of about 3
+  minutes, so deploy starts about 2.5 minutes sooner. These are estimates
+  until the first push after the merge confirms them.
 
 ## Order
 
