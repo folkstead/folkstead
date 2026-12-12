@@ -1,6 +1,6 @@
 # Virtue Crew parity
 
-Status: Tracking plan with sixteen parity decisions confirmed on Dec 11, 2026.
+Status: Tracking plan with thirty parity decisions confirmed on Dec 11, 2026.
 First audit on Dec 11, 2026 compared Virtue Crew at `129cfe1` with Folkstead
 `master` at `8bb5ac6`. This document records gaps and decisions. It does not
 authorize implementation, data migration, or a cutover; each gap needs its own
@@ -84,6 +84,20 @@ implementation.
 | 14 | When does Virtue Crew move? | After full parity: every row Done or Different by design. Migration is the last step | None | O2, O4 |
 | 15 | What happens to the old app? | Its address redirects to the Folkstead community at cutover. No read-only period | None | O3 |
 | 16 | Saved free-time hours on migration? | Convert each member's weekly hours to usual times and ask them to confirm on first visit | None | O2, P1 |
+| 17 | Which Meetup extras are carried? | Recurring series, shared photos, welcome buddies, and private feedback. The user wants to explore a more elegant approach to series than Virtue Crew's, later | Deferred ([Meetup follow-ups](meetup-follow-ups.md#later-candidates-and-boundaries)) | M9, M11–M13 |
+| 18 | Quick invites and activity ideas? | Carried, with their own pages as in Virtue Crew | Try them in Chat first | P3, P4 |
+| 19 | Connection reminders? | Not carried | None | P6 |
+| 20 | Chat formatting and sounds? | Markdown as in Virtue Crew; Chat sounds carried | Plain text | C11, C16 |
+| 21 | What else can admins do? | Post announcements, edit community settings, manage profile fields, and see the activity log. Each is on by default and the owner can turn it off | None | AD1 |
+| 22 | Which admin tools are carried? | The activity log, reminders to members, adding a member directly, and removing a member for good. Each is on by default for admins and the owner can turn it off | None | S4, AD6, J2, AD3 |
+| 23 | Who reads owner-written pages? | Members only | None | J4, L3 |
+| 24 | Meetup reminder lead time? | Each member chooses | None | N3 |
+| 25 | Who pays for video rooms? | Decided in the [monetization plan](monetization.md) before rooms launch | None | M4 |
+| 26 | How are members told about migration? | Their data moves, and each member must accept Folkstead's terms on first sign-in before seeing any of it. Declining deletes their migrated account | None | O2 |
+| 27 | The old Android app? | Decided when cutover is planned | None | O3 |
+| 28 | Terms? | Everyone accepts Folkstead's terms and privacy policy once, and again when they change. Community guidelines stay as today | Guidelines only | A6, L2 |
+| 29 | Roles after migration? | The Virtue Crew operator becomes the community owner; its admins get the admin role | None | O2, AD1 |
+| 30 | Profile photos? | Carried, planned with Chat photos because they share protected uploads | None | D2 |
 
 The sign-in answer selected every option offered, including keeping email only.
 It is recorded here as every method being available, with email and password
@@ -91,7 +105,7 @@ remaining one of them.
 
 Open details these decisions leave for their own plans:
 
-- The video provider, who pays for rooms, and how a community turns them on.
+- The video provider and how a community turns rooms on.
 - What happens to the installed Virtue Crew Android app at
   cutover, since members move to the Folkstead app.
 - Whether reports older than 30 days are left behind on migration.
@@ -137,7 +151,7 @@ Source: `server/src/home.ts`, `client/src/home.tsx`.
 | H4 | Around the crew: recent public activity, 30 rows within 30 days | None | Missing | Community Dashboard Slice 4, proposed |
 | H5 | Ideas gaining interest | None | Missing | Follows P4 |
 | H6 | Active quick invites | None | Missing | Follows P3 |
-| H7 | Personal reminders | None | Missing | Follows P6 and AD6 |
+| H7 | Personal reminders | None | Missing | Follows AD6 |
 
 ## Meetups
 
@@ -174,7 +188,7 @@ Source: `server/src/availability.ts`, `server/src/spontaneous.ts`,
 | P3 | Anyone Free: a quick invite for the next 24 hours with interest, edits, cancellation, and history | None | Missing | Meetup follow-ups suggests trying it in Chat first |
 | P4 | Activity ideas: suggest, show interest, volunteer to organize, and turn into a Meetup | None | Missing | Same |
 | P5 | An Available to call badge during saved free time, by opt-in | None | Missing | The badge follows usual times, by opt-in (decision 4). Needs a phone field (D3) |
-| P6 | Private reminders to check in with a member | None | Missing | Delivery needs notifications |
+| P6 | Private reminders to check in with a member | None | Different by design | Not carried (decision 19) |
 
 ## Chat
 

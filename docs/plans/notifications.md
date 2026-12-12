@@ -1,6 +1,6 @@
 # Notifications
 
-Status: Proposed. Six product decisions confirmed on Dec 11, 2026; slices and
+Status: Proposed. Seven product decisions confirmed on Dec 11, 2026; slices and
 technical design await review. Not authorized for implementation.
 
 [Planning index](../plans.md) · [Virtue Crew parity](virtue-crew-parity.md#notifications)
@@ -180,8 +180,8 @@ Depends on Slice 1.
   confirmed Meetup starts.
 - Reminders are scheduled when a Meetup is confirmed and rescheduled or
   cancelled with it.
-- Reminder lead time needs a decision; Virtue Crew's value is to be checked
-  when this slice is planned.
+- Each member chooses how far ahead the reminder arrives, from a short list
+  with one default. Confirmed by the user on Dec 11, 2026.
 
 Depends on Slice 1.
 
@@ -273,4 +273,4 @@ Each slice starts with failing checks for its acceptance cases. Across slices:
 ## Open questions
 
 - How long a preview may be, and whether photos or polls ever preview.
-- The Meetup reminder lead time, and whether a member can change it.
+- The reminder lead times offered, and the default.
