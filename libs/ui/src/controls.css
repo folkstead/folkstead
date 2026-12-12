@@ -175,7 +175,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
   .button:not(:disabled):active { transform: translateY(1px); }
   .toast { transition: opacity var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-standard); }
   .toast:empty { transition: none; }
-  .menu-popover, .community-more-menu, .date-add-menu-popup { animation: menu-enter var(--duration-base) var(--ease-standard); }
+  .menu-popover, .community-more-menu, .date-add-menu-popup { animation: menu-enter var(--duration-slow) var(--ease-standard); }
 }
 
 @keyframes menu-enter {
