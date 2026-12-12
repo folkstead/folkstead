@@ -5,12 +5,14 @@ import sharp from "sharp";
 import { z } from "zod";
 import * as schema from "../db/schema.js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { eq, sql } from "drizzle-orm";
+import { eq, is, sql } from "drizzle-orm";
+import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { communitiesSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
 import { memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
 import { profileDateSettingsSchema } from "../../../../libs/contracts/src/profile-dates.js";
 import { community, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { demoResetTables } from "./demo.js";
 import type { TestApp } from "../testing/test-app.js";
 
 let app: TestApp;
@@ -244,4 +246,10 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
     expect(await dateSettings(existing, unrelated.id, cookie)).toEqual({ revision: 0, fields: [], layout: { fieldIds: [], sections: [] } });
     expect(await dateSettings(existing, lookalike.id, demoCookie)).toEqual(await dateSettings(existing, unrelated.id, cookie));
   } finally { await existing.close(); }
+});
+
+it("clears every table on reset, so new tables cannot break it with a foreign key", () => {
+  const tables = Object.values(schema).filter((value) => is(value, SQLiteTable));
+  expect(tables.length).toBeGreaterThan(0);
+  expect(tables.filter((table) => !demoResetTables.includes(table))).toEqual([]);
 });
