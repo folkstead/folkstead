@@ -200,6 +200,20 @@ export const meetupMutation = sqliteTable("meetup_mutation", {
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
 
+export const meetupFeedback = sqliteTable("meetup_feedback", {
+  communityId: text("community_id").notNull(),
+  meetupId: text("meetup_id").notNull(),
+  authorId: text("author_id").notNull(),
+  body: text("body").notNull(),
+  version: integer("version").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.meetupId, table.authorId] }),
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.authorId], foreignColumns: [membership.communityId, membership.id] }),
+]);
+
 export const meetupChangeNotice = sqliteTable("meetup_change_notice", {
   communityId: text("community_id").notNull(),
   meetupId: text("meetup_id").notNull(),

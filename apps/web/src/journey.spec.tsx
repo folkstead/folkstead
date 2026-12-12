@@ -1505,7 +1505,7 @@ const meetupFixture: MeetupDetail = {
   organizerDisplayName: "North at the table", version: 1, proposalRevision: 1,
   counts: { yes: 0, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: 1,
   ownRsvp: { answer: null, participationMode: null, shareAttendance: false, version: 0 },
-  canEdit: true, canReschedule: true, canConfirm: true, canCancel: true, canRsvp: false, canJoin: false,
+  canEdit: true, canReschedule: true, canConfirm: true, canCancel: true, canRsvp: false, canJoin: false, feedback: null,
 };
 
 function select(name: string, value: string) {

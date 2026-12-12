@@ -1,6 +1,7 @@
 # Meetup Follow-ups Implementation Plan
 
-Status: Slice 8, the arrival note, is implemented (PR #128). Slices 9 to 15,
+Status: Slice 8, the arrival note, is implemented (PR #128). Slice 10, private
+feedback, is implemented (PR #PRNUM). Slices 9 and 11 to 15,
 carried from Virtue Crew, were proposed on Dec 12, 2026 and are not authorized. Upcoming Meetup priorities and calendar download merged in PRs #15 and
 #19. Meetup change notices merged in PR #23. Meet again and the time ballot are implemented. Instant Upcoming and Past
 switching merged in PR #76. The optional cross-fade was tried and not kept.
@@ -339,8 +340,8 @@ better than Slice 6 alone.
 
 ## Slices 8 to 15: carried from Virtue Crew
 
-Status: proposed on Dec 12, 2026. Slice 8 was authorized on Dec 12, 2026 and
-is implemented. The others are not authorized for implementation.
+Status: proposed on Dec 12, 2026. Slices 8 and 10 were authorized on Dec 12,
+2026 and are implemented. The others are not authorized for implementation.
 
 The user confirmed that these Virtue Crew features are carried into Folkstead
 ([parity decisions](virtue-crew-parity.md#confirmed-decisions) 2, 17, 18, 25,
@@ -479,6 +480,89 @@ private note about how it went. Only the organizer reads it.
 the block rule; and that owners and admins cannot read it.
 
 Closes parity row M13.
+
+Status: Implemented in PR #PRNUM. Authorized on Dec 12, 2026.
+
+**Virtue Crew at `129cfe1`** A member with a current Yes or Maybe reply sends
+the organizer feedback once the confirmed Meetup ends, as two optional
+answers ("What worked well?" and "What could improve?", up to 2,000 characters
+each). One entry per member per Meetup, which the author can edit or delete.
+The organizer reads every entry; nobody else does, admins included. Sending
+or editing is refused while either of them has blocked the other, with a
+message saying so. A Meetup with feedback refuses a new time ("This meetup
+has private feedback. Use Meet Again to plan another meetup.").
+[Routes](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L1444-L1524)
+· [Eligibility and entries](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L233-L267)
+· [Time change refused](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L1180-L1190)
+· [Limit](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-limits.ts#L3)
+· [Feedback panel](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetup-feedback.tsx)
+
+**Kept** One private note per member per Meetup, up to 2,000 characters,
+edited or deleted by its author and read only by the organizer and the author.
+The author's community name shows with it. A block either way stops sending
+and editing. A Meetup with feedback keeps its time, and the organizer uses
+Meet again.
+
+**Different, and why**
+
+- One plain-text note instead of two prompts. The plan asks for a note about
+  how it went; one field is simpler on a phone.
+- Opens when the confirmed Meetup starts, not when it ends (this plan's
+  scope). A Meetup that was never confirmed, or was cancelled, takes no new
+  feedback.
+- Any current reply counts: Yes, Maybe, or No, following "a member who
+  replied". The organizer cannot send feedback on their own Meetup.
+- The organizer does not see a note while either of them has blocked the
+  other. Virtue Crew still shows it. Folkstead hides it so a block keeps both
+  members apart in this space too.
+- A blocked author is not told about the block. Following the
+  [direct message rule](community-chat.md#blocking), they see the same
+  neutral notice as when the organizer has left: "Private feedback isn’t
+  available for this meetup." They can still read and delete their own note.
+- No "I attended" checkbox. Replying is the eligibility rule.
+
+**Implementation decisions**
+
+- A `meetup_feedback` table keyed by community, Meetup, and author holds the
+  note, a version, and its times. Its Meetup foreign key cascades, so the
+  note is removed with the Meetup. Migration `0027_meetup_feedback`, or the
+  next free number when another migration merges first.
+- The detail response carries `feedback`: for the organizer of a confirmed
+  Meetup that has started, `{ role: "organizer", notes }` with each note's
+  author name, text, and update time; for a member who replied to a
+  confirmed Meetup that has started, or who already has a note,
+  `{ role: "author", note, canWrite }`; otherwise `null`, so the panel stays
+  hidden before the start.
+  Owners and other members get `null`. The existing community-scoped detail
+  check applies, so a platform session alone reads nothing.
+- `PUT /api/communities/:id/meetups/:meetupId/feedback` takes
+  `{ body, expectedVersion }` with the Meetup operation header, like an RSVP.
+  A `body` of `null` deletes the note. Sending or editing needs a confirmed
+  Meetup that has started, a current reply, an active organizer, and no
+  block between the author and organizer; otherwise it answers
+  `MEETUP_ACTION_UNAVAILABLE`. Deleting needs only an existing note. A version
+  mismatch answers `MEETUP_STALE`, and the operation receipt makes a retry
+  safe.
+- The author name is the membership's community name, read when shown. A
+  member who leaves keeps the name they wrote under, as for posts; account
+  deletion will replace it with "Deleted member" when that slice lands.
+- A time change already needs an upcoming Meetup and feedback needs one that
+  has started, so the two cannot meet. The edit transaction still checks, and
+  a change of start, planning zone, or duration on a Meetup with feedback
+  answers on the date field: "This meetup has private feedback, so its time
+  can’t change. Use Meet again to plan another meetup."
+- The details page adds a **Private feedback** panel built from the existing
+  panel, field, button, and confirmation controls. The organizer sees the
+  notes or "No feedback yet."; the author writes, edits, and deletes with
+  shared save confirmations.
+
+**How to verify** On a phone-width screen: as a member, reply to a Meetup the
+organizer confirms; after it starts, open it and send feedback, edit it, and
+see "Feedback saved."; as the organizer, read the note under **Private
+feedback** with the member's name; as an owner who is not the organizer, see
+no feedback panel; as the member, delete the note and see the organizer's list
+empty. Covered by `apps/api/src/meetups/meetup-feedback.spec.ts`,
+`meetup-feedback.spec.tsx`, and `apps/web-e2e/src/meetup-feedback.spec.ts`.
 
 ## 11. Quick invites
 

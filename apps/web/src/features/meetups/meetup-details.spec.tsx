@@ -39,7 +39,7 @@ const meetup: MeetupDetail = {
   startAt: "2040-06-15T17:00:00.000Z", planningZone: "America/Los_Angeles", durationMinutes: 60, organizerDisplayName: null,
   version: 1, proposalRevision: 1, counts: { yes: 0, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: null,
   ownRsvp: { answer: null, participationMode: null, shareAttendance: false, version: 0 },
-  canEdit: false, canReschedule: false, canConfirm: false, canCancel: false, canRsvp: false, canJoin: false,
+  canEdit: false, canReschedule: false, canConfirm: false, canCancel: false, canRsvp: false, canJoin: false, feedback: null,
 };
 const url = "https://folkstead.app/c/sunday-table/meetups/" + meetup.id;
 const added = "In your phone’s calendar.";
@@ -109,6 +109,19 @@ describe("arrival note", () => {
     await show({ ...meetup, location: "Library" });
     expect(text()).toContain("Location");
     expect(text()).not.toContain("Arrival note");
+  });
+});
+
+describe("private feedback", () => {
+  it("leaves the panel out unless the Meetup carries feedback", async () => {
+    await show();
+    expect(container.querySelector('[aria-label="Private feedback"]')).toBeNull();
+  });
+
+  it("shows the panel for the organizer", async () => {
+    await show({ ...meetup, feedback: { role: "organizer", notes: [] } });
+    expect(container.querySelector('[aria-label="Private feedback"] h2')?.textContent).toBe("Private feedback");
+    expect(text()).toContain("No feedback yet.");
   });
 });
 
