@@ -5,7 +5,7 @@ import { communitiesDashboardSchema, dashboardUnreadCommunitiesSchema } from "#c
 import { communitiesSchema } from "../../../../libs/contracts/src/community.js";
 import { threadDetailSchema, threadPageSchema } from "../../../../libs/contracts/src/conversation.js";
 import { demoPersonas } from "../../../../libs/contracts/src/demo.js";
-import { memberAccessListSchema, memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
+import { memberAccessListSchema, memberDirectorySchema } from "#members/contracts";
 import { meetupBallotListSchema } from "../../../../libs/contracts/src/meetup-ballot.js";
 import { meetupPageSchema, meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup.js";
 import { sharedMemberProfileSchema } from "#profile-dates/contracts";

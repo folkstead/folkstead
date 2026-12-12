@@ -1,28 +1,25 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { selfProfileDatesSchema, sharedMemberProfileSchema } from "#profile-dates/contracts";
-import { profileDateEntry, profileDateGrant } from "#profile-dates/api";
-import { openTestApp } from "../testing/test-app.js";
-import { membership, user } from "#platform/api/schema";
-import type { TestApp } from "../testing/test-app.js";
+import { profileDateEntry, profileDateGrant, ProfileDatesModule } from "#profile-dates/api";
+import { openFeatureTestApp } from "#platform/api-testing";
+import type { FeatureTestApp } from "#platform/api-testing";
+import { membership } from "#platform/api/schema";
+import { MembersModule } from "./members.module.js";
 
-// Profile Dates is tested in libs/profile-dates/api; this checks, with the whole app, what suspending a member through
-// Members does to the dates shared with them and by them.
-let app: TestApp;
+// Profile Dates is tested in libs/profile-dates/api; this checks what suspending a member through Members does to the
+// dates shared with them and by them.
+let app: FeatureTestApp;
 interface Person { accountId: string; cookie: string }
 const blank: Person = { accountId: "", cookie: "" };
 const people = { owner: blank, sharer: blank, recipient: blank, bystander: blank };
 
 beforeAll(async () => {
-  app = await openTestApp();
+  app = await openFeatureTestApp((db, auth) => [MembersModule.register(db, auth), ProfileDatesModule.register(db, auth)]);
   for (const key of ["owner", "sharer", "recipient", "bystander"] as const) {
     const email = "grant-access-" + key + "@example.test";
-    await app.register(email);
-    const account = app.db.select({ id: user.id }).from(user).where(eq(user.email, email)).get();
-    if (!account) throw new Error("Missing fixture account");
-    people[key] = { accountId: account.id, cookie: await app.signIn(email) };
+    people[key] = { accountId: app.register(email), cookie: app.signIn(email) };
   }
 });
 afterAll(async () => app?.close());
@@ -38,12 +35,7 @@ function join(communityId: string, key: keyof typeof people, displayName: string
 }
 
 async function scenario(name: string) {
-  const created = await app.request("/api/communities", {
-    cookie: people.owner.cookie, headers: { "idempotency-key": randomUUID() },
-    json: { name, purpose: "Spend time together", guidelines: "Be kind", displayName: "Organizer", theme: "grove" },
-  });
-  expect(created.status).toBe(201);
-  const communityId = communitySchema.parse(await created.json()).id;
+  const communityId = app.createCommunity(people.owner.accountId, name, "Organizer");
   const ids = {
     sharer: join(communityId, "sharer", "Sam Sharer"), recipient: join(communityId, "recipient", "Rae Recipient"),
     bystander: join(communityId, "bystander", "Bo Bystander"),

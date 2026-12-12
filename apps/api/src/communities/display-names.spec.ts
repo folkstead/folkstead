@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { generatedInvitationSchema } from "../../../../libs/contracts/src/invitation.js";
-import { memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
+import { memberDirectorySchema } from "#members/contracts";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
 import { membership, user } from "#platform/api/schema";

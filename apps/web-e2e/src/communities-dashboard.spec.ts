@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page, type Route } from "@playwright/t
 import { chatMessageSchema, chatReadPositionSchema } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { memberAccessListSchema } from "../../../libs/contracts/src/members.js";
+import { memberAccessListSchema } from "#members/contracts";
 import { backLink, createCommunity, goToYourCommunities, invite, join, signIn, signOut, signUp } from "./fixtures.js";
 
 const dashboardPath = "/communities/dashboard";

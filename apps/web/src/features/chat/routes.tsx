@@ -2,7 +2,7 @@ import { createRoute, notFound, useRouter, useRouterState } from "@tanstack/reac
 import { chatPageSchema } from "@folkstead/contracts/chat";
 import { chatReportMineSchema } from "@folkstead/contracts/chat-report";
 import { directConversationSchema, directMessagePageSchema } from "@folkstead/contracts/direct-message";
-import { memberDirectorySchema } from "@folkstead/contracts/members";
+import { memberDirectorySchema } from "#members/contracts";
 import { api, communityPath, chatSearch, chatSearchQuery, idSearch, routeResourceError } from "#platform/web";
 import type { CommunityParent } from "#platform/web";
 import { ChatPageView, chatPath } from "./chat";

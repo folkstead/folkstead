@@ -1,3 +1,4 @@
+import { globSync } from "node:fs";
 import nx from "@nx/eslint-plugin";
 import tseslint from "typescript-eslint";
 
@@ -31,7 +32,8 @@ const layers = {
  * docs/plans/ci-and-monorepo-structure.md.
  */
 const features = {
-  "profile-dates": [],
+  "members": ["profile-dates"],
+  "profile-dates": ["members"],
   "usual-times": [],
   communities: []
 };
@@ -57,6 +59,18 @@ const boundaries = (...allow) => ({
 /** The API and browser tests run on Node without alias rewriting, so they reach contracts by relative path. */
 const contractsByPath = String.raw`^(\.\./)+libs/contracts/src/`;
 
+/**
+ * Type-aware rules read each file through the first listed TypeScript project that contains it, and a project contains
+ * the library source it imports. So each library's files are read through that library's own tsconfig.json; otherwise
+ * a feature library listed earlier (such as `members` before `platform`) would read a shared file without that
+ * library's own declarations, such as `libs/platform/web/src/env.d.ts`.
+ */
+const libraryProjects = globSync("libs/*/*/tsconfig.json", { cwd: import.meta.dirname }).map((path) => path.replaceAll("\\", "/").replace(/\/tsconfig\.json$/, ""))
+  .map((library) => ({
+    files: [library + "/**/*.ts", library + "/**/*.tsx"],
+    languageOptions: { parserOptions: { project: ["./" + library + "/tsconfig.json"] } }
+  }));
+
 const noApps = { regex: "^(\\.\\./)+apps/", message: "Libraries must not import from apps." };
 const specsOnly = { name: "#platform/api-testing", message: "Only specs may import #platform/api-testing." };
 
@@ -75,6 +89,7 @@ export default tseslint.config(
       ...boundaries()
     }
   },
+  ...libraryProjects,
   { files: ["apps/api/**/*.ts"], rules: boundaries(contractsByPath) },
   // The browser tests also serve the web app through its Vite config.
   { files: ["apps/web-e2e/**/*.ts"], rules: boundaries(contractsByPath, String.raw`^\.\./web/vite\.config\.js$`) },

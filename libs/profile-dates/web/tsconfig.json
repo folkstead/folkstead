@@ -17,6 +17,7 @@
     { "path": "../../platform/web" },
     { "path": "../../ui" },
     { "path": "../../contracts" },
-    { "path": "../contracts" }
+    { "path": "../contracts" },
+    { "path": "../../members/contracts" }
   ]
 }

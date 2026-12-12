@@ -16,6 +16,8 @@
     { "path": "../../libs/contracts" },
     { "path": "../../libs/ui" },
     { "path": "../../libs/platform/web" },
+    { "path": "../../libs/members/web" },
+    { "path": "../../libs/members/contracts" },
     { "path": "../../libs/profile-dates/web" },
     { "path": "../../libs/profile-dates/contracts" },
     { "path": "../../libs/usual-times/web" },

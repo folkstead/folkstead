@@ -6,7 +6,6 @@ import type { Community } from "@folkstead/contracts/community";
 import { invitationPreviewSchema } from "@folkstead/contracts/invitation";
 import { staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "@folkstead/contracts/chat-report";
 import { sharedMemberProfileSchema } from "#profile-dates/contracts";
-import { memberDirectorySchema } from "@folkstead/contracts/members";
 import { BackLink, Button, PageHeader, Toast } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
@@ -33,7 +32,7 @@ import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
 import { InvitationUnavailable, JoinPage } from "./routes/join";
 import { CommunityHomePage } from "./routes/community-home";
-import { MembersPage } from "./routes/members";
+import { membersRoutes } from "#members/web";
 import { StaffReportPage, StaffReportsPage } from "./routes/staff-reports";
 import { setDisplayMode, useDisplayMode } from "./display-mode";
 import { hostedBuild, hostedDemo, useHostedDemo } from "./hosted-demo";
@@ -451,17 +450,6 @@ const memberProfile = createRoute({
   },
 });
 
-const members = createRoute({
-  getParentRoute: () => community,
-  path: "/members",
-  loader: ({ context, abortController }) => api(
-    communityPath(context.community.id) + "/members", memberDirectorySchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
-  component: function Members() {
-    return <MembersPage community={members.useRouteContext().community} directory={members.useLoaderData()} />;
-  },
-});
-
 const staffArea = createRoute({
   getParentRoute: () => secure,
   path: "/staff",
@@ -541,7 +529,7 @@ export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, community.addChildren([
-      home, legacyWelcome, members, memberProfile,
+      home, legacyWelcome, ...membersRoutes(community), memberProfile,
       ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
     ]), staffArea.addChildren([staffReports, staffReport])]),

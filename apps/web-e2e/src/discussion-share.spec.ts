@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { memberAccessListSchema } from "../../../libs/contracts/src/members.js";
+import { memberAccessListSchema } from "#members/contracts";
 import { createCommunity, invite, join, openMessageActions, post, signUp } from "./fixtures.js";
 
 const longTitle = "Planning the long garden discussion ".repeat(4).slice(0, 119) + "!";

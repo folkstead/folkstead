@@ -281,7 +281,7 @@ main { padding-top: 16px; }
   from { opacity: 0; transform: translateY(6px); }
 }
 
-@import "./routes/members.css";
+@import "../../../libs/members/web/src/members.css";
 
 @import "../../../libs/profile-dates/web/src/profile.css";
 

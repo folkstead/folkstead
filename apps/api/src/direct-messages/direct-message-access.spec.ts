@@ -11,7 +11,7 @@ import {
   directConversationListSchema, directMessagePageSchema, directUnreadSummarySchema,
 } from "../../../../libs/contracts/src/direct-message.js";
 import type { DirectConversation } from "../../../../libs/contracts/src/direct-message.js";
-import { memberAccessListSchema } from "../../../../libs/contracts/src/members.js";
+import { memberAccessListSchema } from "#members/contracts";
 import { directBlock, directConversation, directMessage, directMessageReaction, directMute, directReadPosition } from "../db/schema.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import { membership } from "#platform/api/schema";
