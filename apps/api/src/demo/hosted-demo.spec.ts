@@ -72,8 +72,8 @@ describe("hosted demo mail", () => {
   it("captures mail in memory instead of delivering it", async () => {
     const delivery = await openMail({ local: false, demo: { cookiePrefix: "folkstead-demo-test" } }, undefined);
     try {
-      await delivery.mail.send({ to: "alex@demo.example.test", subject: "Verify", text: "https://folkstead.example.test/x" });
-      expect(delivery.inbox?.messages).toEqual([{ to: "alex@demo.example.test", subject: "Verify", text: "https://folkstead.example.test/x" }]);
+      await delivery.mail.send({ to: "mary-b@demo.example.test", subject: "Verify", text: "https://folkstead.example.test/x" });
+      expect(delivery.inbox?.messages).toEqual([{ to: "mary-b@demo.example.test", subject: "Verify", text: "https://folkstead.example.test/x" }]);
       expect(delivery.inbox).not.toHaveProperty("url");
     } finally { await delivery.close(); }
   });
@@ -100,7 +100,7 @@ describe("hosted demo app", () => {
   it("serves seeding, persona entry with Secure cookies, and the captured inbox", async () => {
     expect((await hosted.request("/api/dev/demo")).status).toBe(200);
     expect((await hosted.request("/api/dev/demo/reset", { method: "POST" })).status).toBe(200);
-    const entered = await hosted.request("/api/dev/demo/enter/alex", { method: "POST" });
+    const entered = await hosted.request("/api/dev/demo/enter/mary-b", { method: "POST" });
     expect(entered.status).toBe(200);
     const session = entered.headers.getSetCookie().find((cookie) => cookie.startsWith("__Secure-folkstead-demo-test.session_token="));
     expect(session).toMatch(/; Secure/i);

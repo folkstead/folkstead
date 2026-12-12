@@ -1,0 +1,188 @@
+import { afterAll, beforeAll, expect, it } from "vitest";
+import type { z } from "zod";
+import { chatPageSchema, chatPinsPageSchema } from "../../../../libs/contracts/src/chat.js";
+import { communitiesDashboardSchema, dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
+import { communitiesSchema } from "../../../../libs/contracts/src/community.js";
+import { threadDetailSchema, threadPageSchema } from "../../../../libs/contracts/src/conversation.js";
+import { demoPersonas } from "../../../../libs/contracts/src/demo.js";
+import { memberAccessListSchema, memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
+import { meetupBallotListSchema } from "../../../../libs/contracts/src/meetup-ballot.js";
+import { meetupPageSchema, meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup.js";
+import { sharedMemberProfileSchema } from "../../../../libs/contracts/src/profile-dates.js";
+import * as schema from "../db/schema.js";
+import { openTestApp } from "../testing/test-app.js";
+import type { TestApp } from "../testing/test-app.js";
+
+// Community, owner, and active members.
+const table = [
+  ["Rummycube", "Mary B", 12], ["Mahjong 1", "Kyle G", 10], ["Mahjong 2", "Jan G", 8], ["Samba 1", "Kyle G", 18], ["Samba 2", "Mary B", 14],
+  ["Poker Night", "John C", 6], ["Social Group 1", "Debbie N", 20], ["Social Group 2", "Val M", 11], ["Social Group 3", "Lisa M", 5],
+] as const;
+
+let app: TestApp;
+beforeAll(async () => {
+  app = await openTestApp({ demo: true });
+  expect((await app.request("/api/dev/demo/reset", { method: "POST" })).status).toBe(200);
+});
+afterAll(async () => app?.close());
+
+async function enter(persona: string) {
+  const response = await app.request("/api/dev/demo/enter/" + persona, { method: "POST" });
+  expect(response.status).toBe(200);
+  const value = response.headers.getSetCookie().find((cookie) => cookie.startsWith("folkstead-demo-test.session_token="));
+  if (!value) throw new Error("Expected demo session cookie");
+  return value.split(";", 1).join("");
+}
+
+async function read<T extends z.ZodType>(path: string, cookie: string, parser: T): Promise<z.infer<T>> {
+  const response = await app.request(path, { cookie });
+  expect(response.status, path).toBe(200);
+  return parser.parse(await response.json());
+}
+
+async function communityIds(cookie: string) {
+  const rows = await read("/api/me/communities", cookie, communitiesSchema);
+  return new Map(rows.map((row) => [row.name, row.id]));
+}
+
+function required<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error("Expected " + what);
+  return value;
+}
+
+it("lists the personas with Dylan H first, then Mary B", () => {
+  expect(demoPersonas.map(({ name }) => name)).toEqual(["Dylan H", "Mary B", "Kyle G", "Jan G", "John C", "Debbie N", "Val M", "Lisa M"]);
+});
+
+it("fills every community with 5 to 20 active members, the right owner, and a suspended member to restore", async () => {
+  const mary = await enter("mary-b");
+  const ids = await communityIds(mary);
+  expect(ids.size).toBe(9);
+  for (const [name, owner, size] of table) {
+    const id = required(ids.get(name), name);
+    const directory = await read(`/api/communities/${id}/members`, mary, memberDirectorySchema);
+    expect(directory.members, name).toHaveLength(size);
+    expect(size).toBeGreaterThanOrEqual(5);
+    expect(size).toBeLessThanOrEqual(20);
+    expect(directory.members.filter((member) => member.owner).map(({ displayName }) => displayName), name).toEqual([owner]);
+    const folded = directory.members.map(({ displayName }) => displayName.toLowerCase());
+    expect(new Set(folded).size).toBe(folded.length);
+    if (name === "Social Group 1") expect(folded).toEqual(expect.arrayContaining(["debbie n", "debbie s"]));
+  }
+  const memberships = await read("/api/me/communities", mary, communitiesSchema);
+  expect(memberships.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Rummycube", "Samba 2"]);
+
+  const dylan = await enter("dylan-h");
+  const dylanRows = await read("/api/me/communities", dylan, communitiesSchema);
+  expect(dylanRows).toHaveLength(9);
+  expect(dylanRows.every((row) => row.membership.role === "member")).toBe(true);
+
+  const kyle = await enter("kyle-g");
+  const samba = required((await communityIds(kyle)).get("Samba 1"), "Samba 1");
+  const access = await read(`/api/communities/${samba}/members/access`, kyle, memberAccessListSchema);
+  expect(access.members.filter(({ status }) => status === "suspended").map(({ displayName }) => displayName)).toEqual(["Cheryl A"]);
+  expect(access.members.filter(({ status }) => status === "active")).toHaveLength(18);
+
+  // Everyone belongs to at least two communities and owners belong to one they do not own.
+  const counts = new Map<string, number>();
+  for (const { accountId } of app.db.select().from(schema.membership).all()) counts.set(accountId, (counts.get(accountId) ?? 0) + 1);
+  expect(counts.size).toBe(25);
+  expect([...counts.values()].every((count) => count >= 2)).toBe(true);
+});
+
+it("gives every persona a priority, unread chat and announcements, a change notice, and a date shared with them", async () => {
+  for (const { key, name } of demoPersonas) {
+    const cookie = await enter(key);
+    const dashboard = await read("/api/me/communities/dashboard", cookie, communitiesDashboardSchema);
+    expect(dashboard.hasCommunities, name).toBe(true);
+    expect(dashboard.needsReply.length, name).toBeGreaterThan(0);
+    const unreadChat = await read("/api/me/communities/dashboard/chat", cookie, dashboardUnreadCommunitiesSchema);
+    const unreadAnnouncements = await read("/api/me/communities/dashboard/announcements", cookie, dashboardUnreadCommunitiesSchema);
+    expect(unreadChat.length, name).toBeGreaterThan(0);
+    expect(unreadAnnouncements.length, name).toBeGreaterThan(0);
+
+    let notices = 0;
+    let selected = 0;
+    for (const id of (await communityIds(cookie)).values()) {
+      notices += (await read(`/api/communities/${id}/meetups/priorities`, cookie, meetupPrioritiesSchema)).changeNotices.length;
+      if (selected) continue;
+      const directory = await read(`/api/communities/${id}/members`, cookie, memberDirectorySchema);
+      for (const { membershipId } of directory.members) {
+        const profile = await read(`/api/communities/${id}/members/${membershipId}/profile`, cookie, sharedMemberProfileSchema);
+        selected += profile.fields.filter(({ audience }) => audience === "selected-members").length;
+        if (selected) break;
+      }
+    }
+    expect(notices, name).toBeGreaterThan(0);
+    expect(selected, name).toBeGreaterThan(0);
+  }
+});
+
+it("lists upcoming, proposed, cancelled, and past meetups and an open time ballot", async () => {
+  const dylan = await enter("dylan-h");
+  const samba = required((await communityIds(dylan)).get("Samba 1"), "Samba 1");
+  const upcoming = await read(`/api/communities/${samba}/meetups?view=upcoming`, dylan, meetupPageSchema);
+  expect(new Set(upcoming.items.map(({ status }) => status))).toEqual(new Set(["confirmed", "proposed", "cancelled"]));
+  expect(upcoming.changeNotices.map(({ title }) => title)).toEqual(expect.arrayContaining(["Dress rehearsal", "Beach drumming"]));
+  expect(upcoming.items.find(({ title }) => title === "Saturday rehearsal")?.ownAnswer).toBeNull();
+  const past = await read(`/api/communities/${samba}/meetups?view=past`, dylan, meetupPageSchema);
+  expect(past.items.map(({ title }) => title)).toEqual(["Saturday rehearsal"]);
+  const ballots = await read(`/api/communities/${samba}/meetup-ballots`, dylan, meetupBallotListSchema);
+  expect(ballots.items).toHaveLength(1);
+  expect(ballots.items[0]).toMatchObject({ state: "open", ownOptionIds: [], canVote: true });
+  expect(ballots.items[0]?.options).toHaveLength(3);
+});
+
+it("has Chat history, Announcements, pins, shares, and Discussions to browse", async () => {
+  const kyle = await enter("kyle-g");
+  const samba = required((await communityIds(kyle)).get("Samba 1"), "Samba 1");
+  const chat = await read(`/api/communities/${samba}/chat/community/messages?afterSequence=0&limit=50`, kyle, chatPageSchema);
+  expect(chat.items.length).toBeGreaterThanOrEqual(20);
+  expect(new Set(chat.items.map(({ author }) => author?.id)).size).toBeGreaterThanOrEqual(10);
+  expect(chat.items.some(({ reactions }) => reactions.length > 1)).toBe(true);
+  expect(chat.items.some(({ quote }) => quote && !quote.unavailable)).toBe(true);
+  expect(chat.items.some(({ meetup }) => meetup?.title === "Saturday rehearsal")).toBe(true);
+  expect(chat.items.some(({ thread }) => thread?.available)).toBe(true);
+  expect(chat.firstUnreadSequence).not.toBeNull();
+  expect((await read(`/api/communities/${samba}/chat/community/pins`, kyle, chatPinsPageSchema)).items).toHaveLength(1);
+  const announcements = await read(`/api/communities/${samba}/chat/announcements/messages?afterSequence=0&limit=50`, kyle, chatPageSchema);
+  expect(announcements.items).toHaveLength(3);
+  expect(announcements.items.every(({ author }) => author?.displayName === "Kyle G")).toBe(true);
+  expect(announcements.items.filter(({ pinned }) => pinned)).toHaveLength(1);
+
+  const mary = await enter("mary-b");
+  // Seeded outcomes: the topic's author marked a reply, and members see it on the topic.
+  const rummycube = required((await communityIds(mary)).get("Rummycube"), "Rummycube");
+  const racks = required((await read(`/api/communities/${rummycube}/threads`, mary, threadPageSchema)).items.find(({ title }) => title === "Who has the extra racks?"), "racks thread");
+  const detail = await read(`/api/communities/${rummycube}/threads/${racks.id}`, mary, threadDetailSchema);
+  expect(detail.outcome?.body).toBe("I have four in my garage.");
+  expect(app.db.select().from(schema.threadOutcome).all().length).toBeGreaterThanOrEqual(2);
+  const threads = new Map<string, number>();
+  for (const [name, id] of await communityIds(mary)) threads.set(name, (await read(`/api/communities/${id}/threads`, mary, threadPageSchema)).items.length);
+  expect(Object.fromEntries(threads)).toEqual({
+    Rummycube: 3, "Mahjong 1": 2, "Mahjong 2": 2, "Samba 1": 4, "Samba 2": 3, "Poker Night": 1, "Social Group 1": 4, "Social Group 2": 2, "Social Group 3": 1,
+  });
+});
+
+it("keeps communities isolated from people who do not belong", async () => {
+  for (const persona of ["lisa-m", "john-c"]) {
+    expect((await app.request("/api/communities/mahjong-2", { cookie: await enter(persona) })).status, persona).toBe(404);
+  }
+  const lisa = await enter("lisa-m");
+  expect([...(await communityIds(lisa)).keys()].sort()).toEqual(["Samba 1", "Social Group 1", "Social Group 3"]);
+});
+
+it("resets twice in a row and leaves only the fresh examples", async () => {
+  const tables = [schema.user, schema.community, schema.membership, schema.thread, schema.reply, schema.meetup, schema.meetupRsvp,
+    schema.meetupChangeNotice, schema.meetupBallot, schema.meetupBallotOption, schema.meetupBallotResponse, schema.meetupBallotSelection,
+    schema.chatMessage, schema.chatChange, schema.chatReaction, schema.chatReadPosition, schema.chatFeedHead, schema.chatMessageMeetup,
+    schema.chatMessageThread, schema.profileDateEntry, schema.profileDateGrant, schema.profileDateField, schema.profileDateSection];
+  const snapshot = () => tables.map((table) => app.db.select().from(table).all().length);
+  const first = snapshot();
+  expect(first.every((count) => count > 0)).toBe(true);
+  const before = await enter("mary-b");
+  for (let attempt = 0; attempt < 2; attempt++) expect((await app.request("/api/dev/demo/reset", { method: "POST" })).status).toBe(200);
+  expect(snapshot()).toEqual(first);
+  expect((await app.request("/api/session", { cookie: before })).status).toBe(401);
+  expect((await communityIds(await enter("mary-b"))).size).toBe(9);
+});
