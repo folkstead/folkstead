@@ -10,7 +10,9 @@ export const messageTextSchema = z.string().trim().min(1).max(2_000);
 export const chatQuoteExcerptLength = 280;
 export const chatMeetupQuote = "Shared a Meetup";
 export const chatThreadQuote = "Shared a discussion";
-export const chatEmojiSchema = z.enum(["like", "love", "celebrate"]);
+/** In the order reactions are listed everywhere: the action sheet, the picker, and the pills under a message. */
+export const chatEmojis = ["like", "love", "laugh", "celebrate", "surprised", "folded-hands"] as const;
+export const chatEmojiSchema = z.enum(chatEmojis);
 export type ChatEmoji = z.infer<typeof chatEmojiSchema>;
 
 export const setChatReactionSchema = z.object({

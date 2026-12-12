@@ -69,7 +69,7 @@ imports that Slice 1 would then rewrite.
   double assertions, or non-null assertions.
 - Verify with `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and
   `pnpm e2e`. CI runs the same targets as
-  `nx run-many -t lint typecheck test build e2e`.
+  `nx run-many -t lint typecheck test build`, then `nx run-many -t e2e`.
 - No design review is needed. Start the local preview only to walk the slice's
   smoke checklist at 390px and 1280px.
 - Rebase Slices 1 and 3 by rerunning their codemod on fresh `master`, not by

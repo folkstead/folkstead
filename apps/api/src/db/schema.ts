@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
+import { chatEmojis } from "../../../../libs/contracts/src/chat.js";
 import { communityThemes } from "../../../../libs/contracts/src/community.js";
 import { profileSectionIcons } from "../../../../libs/contracts/src/profile-dates.js";
 
@@ -388,10 +389,10 @@ export const chatReaction = sqliteTable("chat_reaction", {
   feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
   messageId: text("message_id").notNull(),
   memberId: text("member_id").notNull(),
-  emoji: text("emoji", { enum: ["like", "love", "celebrate"] }).notNull(),
+  emoji: text("emoji", { enum: chatEmojis }).notNull(),
 }, (table) => [
   primaryKey({ columns: [table.communityId, table.feed, table.messageId, table.emoji, table.memberId] }),
-  check("chat_reaction_emoji", sql`${table.emoji} in ('like', 'love', 'celebrate')`),
+  check("chat_reaction_emoji", sql.raw(`"emoji" in (${chatEmojis.map((emoji) => `'${emoji}'`).join(", ")})`)),
   foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
@@ -561,10 +562,10 @@ export const directMessageReaction = sqliteTable("direct_message_reaction", {
   conversationId: text("conversation_id").notNull(),
   messageId: text("message_id").notNull(),
   memberId: text("member_id").notNull(),
-  emoji: text("emoji", { enum: ["like", "love", "celebrate"] }).notNull(),
+  emoji: text("emoji", { enum: chatEmojis }).notNull(),
 }, (table) => [
   primaryKey({ columns: [table.communityId, table.conversationId, table.messageId, table.emoji, table.memberId] }),
-  check("direct_message_reaction_emoji", sql`${table.emoji} in ('like', 'love', 'celebrate')`),
+  check("direct_message_reaction_emoji", sql.raw(`"emoji" in (${chatEmojis.map((emoji) => `'${emoji}'`).join(", ")})`)),
   foreignKey({ columns: [table.communityId, table.conversationId, table.messageId], foreignColumns: [directMessage.communityId, directMessage.conversationId, directMessage.id] }),
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
 ]);

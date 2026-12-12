@@ -143,7 +143,7 @@ const rummikub: CommunityContent = {
       { author: "John C", hoursAgo: 168, quote: "racks", body: "I will bring four from the garage." },
       { author: "Traci G", hoursAgo: 150, thread: "racks", body: "Started a thread about the racks so we can keep track." },
       { author: "Kamila P", hoursAgo: 130, body: "Learned a new trick for counting points quickly. Happy to share." },
-      { author: "Dylan H", hoursAgo: 128, body: "Please do! I am still counting on my fingers.", reactions: { like: ["Kamila P", "Mary B"] } },
+      { author: "Dylan H", hoursAgo: 128, body: "Please do! I am still counting on my fingers.", reactions: { like: ["Kamila P", "Mary B"], laugh: ["Marisa B", "Carol S"] } },
       { author: "Diane J", hoursAgo: 96, body: "Scoring sheets are ready. I left a stack in the hall cupboard." },
       { author: "Mary B", hoursAgo: 72, meetup: "monday", body: "Monday is confirmed. Please RSVP so I can plan the tables.", reactions: { like: ["Marisa B", "Carol S", "Diane J"] } },
       { key: "time", author: "Cheryl A", hoursAgo: 60, body: "Can we start at 12:30 instead?" },
@@ -234,7 +234,7 @@ const mahjong2: CommunityContent = {
   ballots: [],
   chat: {
     messages: [
-      { author: "Jan G", hoursAgo: 190, body: "Thank you all for coming. The lemon bars disappeared quickly.", reactions: { like: ["Mary B", "Kyle G"] } },
+      { author: "Jan G", hoursAgo: 190, body: "Thank you all for coming. The lemon bars disappeared quickly.", reactions: { like: ["Mary B", "Kyle G"], "folded-hands": ["Dylan H"] } },
       { author: "Dylan H", hoursAgo: 150, body: "I would love the recipe, Diane." },
       { author: "Diane J", hoursAgo: 148, body: "Posting it tonight." },
       { author: "Jan G", hoursAgo: 100, body: "Table assignments for Saturday: I will post them here the night before.", pinned: true },

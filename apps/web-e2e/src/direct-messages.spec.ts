@@ -115,8 +115,15 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect(message(aspen, "Thanks, Aspen. Glad to be here.")).toBeVisible();
     await expect(message(aspen, "Thanks, Aspen. Glad to be here.").locator(".chat-quote")).toContainText("Hello Birch, welcome.");
     const { sheet: reactSheet } = await openActions(birch, "Hello Birch, welcome.");
+    const options = reactSheet.locator(".chat-reaction-option");
+    await expect(options).toHaveCount(6);
+    const [first, last] = [await options.first().boundingBox(), await options.last().boundingBox()];
+    expect(first && last && Math.abs(first.y - last.y) < 1).toBe(true);
     await reactSheet.getByRole("button", { name: "Like", exact: true }).click();
     await expect(message(aspen, "Hello Birch, welcome.").getByRole("button", { name: "Like, 1 reaction" })).toBeVisible();
+    const { sheet: handsSheet } = await openActions(birch, "Hello Birch, welcome.");
+    await handsSheet.getByRole("button", { name: "Folded hands", exact: true }).click();
+    await expect(message(aspen, "Hello Birch, welcome.").getByRole("button", { name: "Folded hands, 1 reaction" })).toBeVisible();
 
     // Nobody else can see, open, or ask for it: the owner and another community's member get the unavailable page.
     await openChat(page);
@@ -172,6 +179,14 @@ test("two members message each other privately, with mute, block, reports, and a
     }).toBe(true);
     expect(await feeds(aspen).evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
     await expectNoOverflow(aspen, 320);
+    // The six reactions stay in one row inside the sheet at the narrowest phone width.
+    const { sheet: narrowSheet } = await openActions(aspen, "Still here in the open chat.");
+    const narrow = await narrowSheet.locator(".chat-reaction-option").evaluateAll((items) => items.map((item) => item.getBoundingClientRect()));
+    expect(narrow).toHaveLength(6);
+    expect(new Set(narrow.map(({ top }) => Math.round(top))).size).toBe(1);
+    expect(Math.max(...narrow.map(({ right }) => right))).toBeLessThanOrEqual(320);
+    expect(Math.min(...narrow.map(({ width }) => width))).toBeGreaterThanOrEqual(30);
+    await narrowSheet.getByRole("button", { name: "Close", exact: true }).click();
     await aspen.setViewportSize({ width: 390, height: 844 });
 
     // Birch blocks Aspen. Aspen sees only a neutral notice; Aspen's open-chat post stays visible to Birch.

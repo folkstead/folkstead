@@ -230,6 +230,7 @@ it("stops both sides sending while either blocks, and shows the blocked member o
     await write("bob", path(id, `/messages/${fromBob.id}`), "PATCH", { body: "Edited", expectedVersion: 1, operationKey: randomUUID() }),
     await write("bob", path(id, `/messages/${fromAlice.id}/reactions`), "PUT", { emoji: "like", active: true, operationKey: randomUUID() }),
     await write("alice", path(id, `/messages/${fromBob.id}/reactions`), "PUT", { emoji: "like", active: true, operationKey: randomUUID() }),
+    ...await Promise.all(["laugh", "surprised", "folded-hands"].map((emoji) => write("bob", path(id, `/messages/${fromAlice.id}/reactions`), "PUT", { emoji, active: true, operationKey: randomUUID() }))),
   ];
   for (const response of attempts) expect([response.status, await f.code(response)]).toEqual([409, "DIRECT_CONVERSATION_UNAVAILABLE"]);
   expect((await get("bob", path(id, "/messages"))).status).toBe(200);
