@@ -18,7 +18,6 @@ export function ProfileDateLayout({ layout, renderFields }: {
   renderFields: (ids: string[]) => ReactNode;
 }) {
   return <>
-    {layout.fieldIds.length > 0 && <div className="panel stack">{renderFields(layout.fieldIds)}</div>}
     {layout.sections.map((section) => (
       <section className="panel stack" key={section.id}>
         <PanelHeading icon={section.icon ?? "calendar"}><h2 className="reading-text">{section.name}</h2></PanelHeading>

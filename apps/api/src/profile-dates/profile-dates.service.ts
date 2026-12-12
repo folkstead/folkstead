@@ -20,7 +20,7 @@ import { validation } from "../validation.js";
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: "base" });
 type Layout = ProfileDateSettings["layout"];
-const emptyLayout: Layout = { fieldIds: [], sections: [] };
+const emptyLayout: Layout = { sections: [] };
 
 function settingsError(field: "fields" | "layout", message: string) {
   return new BadRequestException({ code: "INVALID_INPUT", fieldErrors: { [field]: [message] } });
@@ -29,7 +29,6 @@ function settingsError(field: "fields" | "layout", message: string) {
 function visibleLayout(layout: Layout, fieldIds: Set<string>): Layout {
   const visibleFields = (ids: string[]) => ids.filter((id) => fieldIds.has(id));
   return {
-    fieldIds: visibleFields(layout.fieldIds),
     sections: layout.sections.map((section) => ({
       ...section,
       fieldIds: visibleFields(section.fieldIds),
@@ -83,8 +82,8 @@ function layoutRows(communityId: string, { fields, layout }: UpdateProfileDateSe
 
   const sections: (typeof profileDateSection.$inferInsert)[] = [];
   const sectionIds = new Set<string>();
-  const placements = new Map<string, { sectionId: string | null; position: number }>();
-  function placeFields(fieldIds: string[], sectionId: string | null) {
+  const placements = new Map<string, { sectionId: string; position: number }>();
+  function placeFields(fieldIds: string[], sectionId: string) {
     fieldIds.forEach((id, position) => {
       if (definitions.get(id)?.archived !== false || placements.has(id)) {
         throw settingsError("layout", "Place each active field exactly once.");
@@ -103,7 +102,6 @@ function layoutRows(communityId: string, { fields, layout }: UpdateProfileDateSe
     placeFields(section.fieldIds, id);
   }
 
-  placeFields(layout.fieldIds, null);
   layout.sections.forEach((section, position) => {
     placeSection(section, position, null);
     section.subsections.forEach((subsection, order) => placeSection(subsection, order, section.id));
@@ -391,7 +389,6 @@ export class ProfileDatesService {
       ...settings ?? { revision: 0 },
       fields: fields.map((row) => toField(row, options.get(row.id) ?? [])),
       layout: {
-        fieldIds: fieldsBySection.get(null) ?? [],
         sections: sections.filter(({ parentId }) => parentId === null).map(({ id, name, icon }) => ({
           id, name, icon, fieldIds: fieldsBySection.get(id) ?? [], subsections: subsectionsByParent.get(id) ?? [],
         })),

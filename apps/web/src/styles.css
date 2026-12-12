@@ -350,7 +350,6 @@ main { padding-top: 16px; }
 .date-toolbox-widget[data-dragging], .date-widget-source[data-dragging] { opacity: .45; }
 .date-group, .date-archive { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
 .date-group h3, .date-group h4 { font-size: 1rem; font-weight: 600; }
-.date-main-heading { margin-inline-start: 8px; }
 .date-group-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
 .date-group-name { width: 100%; min-height: 44px; padding: 6px 8px; border-radius: var(--radius-md); text-align: start; cursor: pointer; }
 .date-group-name:not([aria-disabled="true"]):hover { background: var(--muted); }

@@ -67,15 +67,17 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
         const result = tx.insert(schema.profileDateSettings).values({ communityId, revision: 1 })
           .onConflictDoNothing({ target: schema.profileDateSettings.communityId }).run();
         if (!result.changes) return seeded;
+        const datesSectionId = randomUUID();
+        if (mainDates.length || choice) tx.insert(schema.profileDateSection).values({ id: datesSectionId, communityId, name: "Dates", position: 0 }).run();
         const rows = mainDates.map((field, position) => ({
-          ...field, id: randomUUID(), communityId, type: "date" as const, helpText: "", archived: false, position,
+          ...field, id: randomUUID(), communityId, sectionId: datesSectionId, type: "date" as const, sharing: field.sharing ?? "selected-or-community", helpText: "", archived: false, position,
         }));
-        tx.insert(schema.profileDateField).values(rows).run();
-        for (const { name, id, format, sharing = "member-chooses" } of rows) seeded.set(name, { id, format, sharing });
+        if (rows.length) tx.insert(schema.profileDateField).values(rows).run();
+        for (const { name, id, format, sharing = "selected-or-community" } of rows) seeded.set(name, { id, format, sharing });
         if (choice) {
           const fieldId = randomUUID();
           tx.insert(schema.profileDateField).values({
-            id: fieldId, communityId, type: "choice", name: choice.name, helpText: choice.helpText, format: "multiple",
+            id: fieldId, communityId, sectionId: datesSectionId, type: "choice", name: choice.name, helpText: choice.helpText, format: "multiple",
             archived: false, sharing: "community-visible", position: mainDates.length,
           }).run();
           const optionIds = new Map(choice.options.map((label) => [label, randomUUID()]));
@@ -95,12 +97,12 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
         if (nestedDate) {
           const sectionId = randomUUID();
           const subsectionId = randomUUID();
-          tx.insert(schema.profileDateSection).values({ id: sectionId, communityId, name: nestedDate.section, icon: nestedDate.icon, position: 0 }).run();
+          tx.insert(schema.profileDateSection).values({ id: sectionId, communityId, name: nestedDate.section, icon: nestedDate.icon, position: rows.length || choice ? 1 : 0 }).run();
           tx.insert(schema.profileDateSection).values({ id: subsectionId, communityId, parentId: sectionId, name: nestedDate.subsection, position: 0 }).run();
           const nestedId = randomUUID();
-          tx.insert(schema.profileDateField).values({ ...nestedDate.field, id: nestedId, communityId, sectionId: subsectionId,
+          tx.insert(schema.profileDateField).values({ ...nestedDate.field, id: nestedId, communityId, sectionId: subsectionId, type: "date" as const, sharing: nestedDate.field.sharing ?? "selected-or-community",
             helpText: "", archived: false, position: 0 }).run();
-          const { name, format, sharing = "member-chooses" } = nestedDate.field;
+          const { name, format, sharing = "selected-or-community" } = nestedDate.field;
           seeded.set(name, { id: nestedId, format, sharing });
         }
         return seeded;

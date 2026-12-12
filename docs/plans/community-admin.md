@@ -314,8 +314,10 @@ value picks recipients from the active members of that community.
 | Only Me or Community Members | **Only Me** or **Community Members** |
 | Only Me, Selected Members, or Community Members | Any of the three |
 
-Existing fields keep their policy, so Selected Members appears only where an
-owner turns it on. Every new or edited value still starts at **Only Me**.
+Existing fields keep their policy. A field an owner adds starts with the most
+open policy, **Only Me, Selected Members, or Community Members**, and the owner
+can narrow it before or after adding. This only widens the choices offered;
+every new or edited value still starts at **Only Me**.
 
 ### Confirmed decisions
 

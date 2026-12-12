@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { profileDateSettingsSchema, profileSectionIconSchema, profileSectionIcons, updateProfileDateSettingsSchema } from "../../../../libs/contracts/src/profile-dates.js";
 
 const section = (extra: object = {}) => ({ id: randomUUID(), name: "Celebrations", fieldIds: [], subsections: [], ...extra });
-const update = (sections: object[]) => ({ expectedRevision: 0, fields: [], layout: { fieldIds: [], sections } });
+const update = (sections: object[]) => ({ expectedRevision: 0, fields: [], layout: { sections } });
 
 it("offers the sixteen section icons in picker order", () => {
   expect(profileSectionIcons).toEqual([
@@ -25,5 +25,5 @@ it("accepts a section icon, rejects unknown icons, and treats a missing icon as 
 it("does not give subsections an icon", () => {
   const subsection = { id: randomUUID(), name: "Kids", fieldIds: [] };
   expect(updateProfileDateSettingsSchema.safeParse(update([section({ subsections: [{ ...subsection, icon: "cake" }] })])).success).toBe(false);
-  expect(profileDateSettingsSchema.safeParse({ revision: 0, fields: [], layout: { fieldIds: [], sections: [section({ icon: "leaf" })] } }).success).toBe(true);
+  expect(profileDateSettingsSchema.safeParse({ revision: 0, fields: [], layout: { sections: [section({ icon: "leaf" })] } }).success).toBe(true);
 });

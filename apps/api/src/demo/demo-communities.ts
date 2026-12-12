@@ -19,7 +19,7 @@ export type DemoCommunity = {
   /** A member whose access is suspended, so Community Admin has someone to restore. */
   suspended?: string;
   mainDates: DateExample[];
-  /** A Community Visible Choice field, placed after the dates on the main list. */
+  /** A Community Visible Choice field, placed after the dates in the first section. */
   choice?: ChoiceExample;
   nestedDate?: { section: string; icon: typeof schema.profileDateSection.$inferInsert["icon"]; subsection: string; field: DateExample };
   content: CommunityContent;

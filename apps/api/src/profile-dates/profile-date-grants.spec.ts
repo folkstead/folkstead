@@ -34,7 +34,8 @@ afterAll(async () => app?.close());
 
 const settingsPath = (id: string) => "/api/communities/" + id + "/profile-dates/settings";
 const mePath = (id: string) => "/api/communities/" + id + "/profile-dates/me";
-const emptyLayout = { fieldIds: [], sections: [] };
+const emptyLayout = { sections: [] };
+const datesSection = (fieldIds: string[]) => ({ id: randomUUID(), name: "Dates", icon: null, fieldIds, subsections: [] });
 
 async function createCommunity(name: string) {
   const response = await app.request("/api/communities", {
@@ -61,13 +62,13 @@ async function scenario(name: string, sharing: Sharing = "selected-members") {
   };
   const field = { id: randomUUID(), name: "Birthday", type: "date", format: "month-day", helpText: "", archived: false, sharing };
   const other = { id: randomUUID(), name: "Anniversary", type: "date", format: "month-day", helpText: "", archived: false, sharing };
-  const layout = { fieldIds: [field.id, other.id], sections: [] };
+  const layout = { sections: [datesSection([field.id, other.id])] };
   const base = { fields: [field, other], layout };
   async function saveSettings(expectedRevision: number, policies: [Sharing, Sharing] = [sharing, sharing], archived = false) {
     const response = await app.request(settingsPath(communityId), {
       method: "PUT", cookie: people.owner.cookie,
       json: {
-        expectedRevision, layout: archived ? emptyLayout : layout,
+        expectedRevision, layout: archived ? { sections: layout.sections.map((section) => ({ ...section, fieldIds: [] })) } : layout,
         fields: [{ ...field, sharing: policies[0], archived }, { ...other, sharing: policies[1], archived }],
       },
     });
