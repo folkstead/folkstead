@@ -22,7 +22,7 @@ export function savedDisplayMode(page: Page) {
 /** Uses the header toggle to choose a mode, then checks the page shows it and the browser saved it. */
 export async function chooseDisplayMode(page: Page, mode: "light" | "dark") {
   const html = page.locator("html");
-  // While following the device, the page may already show the mode without saving it; switch away and back to save it.
+  // Before any choice the page shows Light without saving it; switch away and back to save it.
   if (await html.getAttribute("data-mode") === mode && await savedDisplayMode(page) !== mode) {
     await displayMode(page).click();
     await expect(html).not.toHaveAttribute("data-mode", mode);
@@ -33,8 +33,8 @@ export async function chooseDisplayMode(page: Page, mode: "light" | "dark") {
   await expect.poll(() => savedDisplayMode(page)).toBe(mode);
 }
 
-/** Forgets the saved choice so the page follows the device again. */
-export async function followDeviceDisplayMode(page: Page) {
+/** Forgets the saved choice so the page returns to the Light default. */
+export async function forgetDisplayMode(page: Page) {
   await page.evaluate(() => localStorage.removeItem("folkstead.display-mode"));
   await page.reload();
 }

@@ -1642,19 +1642,20 @@ it("the preview follows the viewer's mode until a preview mode is chosen", async
     await interact(() => setDisplayMode("dark"));
     expect(sample().dataset.mode).toBe("light");
   } finally {
-    setDisplayMode("system");
+    setDisplayMode("light");
     localStorage.clear();
   }
 });
 
-it("the header toggle switches the display mode and saves the choice for this browser", async () => {
+it("the header toggle starts in light mode on a dark device, switches the mode, and saves the choice for this browser", async () => {
   mockAdmin();
-  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
   const toggle = () => element('header button.display-mode', HTMLButtonElement);
   try {
-    setDisplayMode("system");
+    setDisplayMode("light");
     localStorage.clear();
     await visit("/c/sunday-table/admin/appearance");
+    expect(document.documentElement.dataset.mode).toBe("light");
     expect(toggle().getAttribute("aria-label")).toBe("Switch to dark mode");
     expect(toggle().textContent).toBe("");
     expect(localStorage.getItem("folkstead.display-mode")).toBeNull();
@@ -1669,7 +1670,7 @@ it("the header toggle switches the display mode and saves the choice for this br
     expect(localStorage.getItem("folkstead.display-mode")).toBe("light");
     expect(toggle().getAttribute("aria-label")).toBe("Switch to dark mode");
   } finally {
-    setDisplayMode("system");
+    setDisplayMode("light");
     localStorage.clear();
   }
 });

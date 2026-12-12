@@ -7,35 +7,29 @@ function colorScheme(page: Page) {
   return page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
 }
 
-test("System follows the device until a choice is saved, and the saved choice applies before the app loads", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light" });
+test("Light is the default on any device, and the saved choice applies before the app loads", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/sign-in");
   const control = displayMode(page);
   await expect(control).toHaveAccessibleName("Switch to dark mode");
   expect(await savedDisplayMode(page)).toBeNull();
   await expect.poll(() => colorScheme(page)).toBe("light");
+  await expect.poll(() => page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute("content"))).toBe("#f6f3ec");
 
-  // Until a choice is saved, the page and the button follow the device.
+  // Device color scheme changes never choose the mode.
+  await page.emulateMedia({ colorScheme: "light" });
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect.poll(() => colorScheme(page)).toBe("dark");
-  await expect(control).toHaveAccessibleName("Switch to light mode");
-  expect(await savedDisplayMode(page)).toBeNull();
+  await expect.poll(() => colorScheme(page)).toBe("light");
 
   await control.click();
-  await expect.poll(() => colorScheme(page)).toBe("light");
-  await expect(control).toHaveAccessibleName("Switch to dark mode");
-  await expect.poll(() => savedDisplayMode(page)).toBe("light");
-  await page.reload();
-  await expect(displayMode(page)).toHaveAccessibleName("Switch to dark mode");
-  await expect.poll(() => colorScheme(page)).toBe("light");
-  expect(await savedDisplayMode(page)).toBe("light");
-
-  await displayMode(page).click();
-  await expect.poll(() => savedDisplayMode(page)).toBe("dark");
-  // A saved choice no longer follows the device.
-  await page.emulateMedia({ colorScheme: "light" });
   await expect.poll(() => colorScheme(page)).toBe("dark");
+  await expect(control).toHaveAccessibleName("Switch to light mode");
+  await expect.poll(() => savedDisplayMode(page)).toBe("dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.reload();
   await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
+  await expect.poll(() => colorScheme(page)).toBe("dark");
+  expect(await savedDisplayMode(page)).toBe("dark");
 
   // Without the application bundle, only the document's own startup can apply the saved mode.
   // The dev server injects styles from the bundle, so check the mode the stylesheet keys on.
@@ -46,12 +40,19 @@ test("System follows the device until a choice is saved, and the saved choice ap
   await page.reload();
   await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
 
+  await displayMode(page).click();
+  await expect.poll(() => colorScheme(page)).toBe("light");
+  await expect.poll(() => savedDisplayMode(page)).toBe("light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.reload();
+  await expect.poll(() => colorScheme(page)).toBe("light");
+
   // Another tab's choice applies here too.
   const other = await page.context().newPage();
   await other.goto("/sign-in");
-  await chooseDisplayMode(other, "light");
-  await expect.poll(() => colorScheme(page)).toBe("light");
-  await expect(displayMode(page)).toHaveAccessibleName("Switch to dark mode");
+  await chooseDisplayMode(other, "dark");
+  await expect.poll(() => colorScheme(page)).toBe("dark");
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
   await other.close();
 });
 
@@ -64,17 +65,17 @@ test("Display mode still switches when browser storage is unavailable", async ({
   });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/sign-in");
-  await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
-  await expect.poll(() => colorScheme(page)).toBe("dark");
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to dark mode");
+  await expect.poll(() => colorScheme(page)).toBe("light");
 
   await displayMode(page).click();
-  await expect.poll(() => colorScheme(page)).toBe("light");
-  await expect(displayMode(page)).toHaveAccessibleName("Switch to dark mode");
+  await expect.poll(() => colorScheme(page)).toBe("dark");
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
   await expect(page.getByRole("heading", { name: "Your people are here." })).toBeVisible();
 
   await page.reload();
-  await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
-  await expect.poll(() => colorScheme(page)).toBe("dark");
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to dark mode");
+  await expect.poll(() => colorScheme(page)).toBe("light");
 });
 
 test("Dark mode covers signed-out and community pages, keeps the shell on Grove, and gives each community its own dark palette", async ({ page }) => {

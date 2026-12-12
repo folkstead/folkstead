@@ -38,7 +38,7 @@ import { InvitationUnavailable, JoinPage } from "./routes/join";
 import { CommunityHomePage } from "./routes/community-home";
 import { MembersPage } from "./routes/members";
 import { NoticeContext, useNotice } from "./state";
-import { setDisplayMode, useResolvedDisplayMode } from "./display-mode";
+import { setDisplayMode, useDisplayMode } from "./display-mode";
 import { hostedBuild, hostedDemo, useHostedDemo } from "./hosted-demo";
 import { useDisclosure } from "./menu";
 
@@ -148,8 +148,8 @@ function Shell() {
 }
 
 function DisplayModeControl() {
-  // The button names the mode it switches to; the first choice ends System and is saved for this browser.
-  const next = useResolvedDisplayMode() === "dark" ? "light" : "dark";
+  // The button names the mode it switches to; each choice is saved for this browser.
+  const next = useDisplayMode() === "dark" ? "light" : "dark";
   return (
     <button type="button" className="display-mode" aria-label={next === "dark" ? "Switch to dark mode" : "Switch to light mode"}
       onClick={() => setDisplayMode(next)}>

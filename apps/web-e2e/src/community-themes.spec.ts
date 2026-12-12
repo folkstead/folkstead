@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
-import { chooseDisplayMode, contrast, expectReadable, followDeviceDisplayMode, savedDisplayMode, tokens, withoutAccents } from "./theme.js";
+import { chooseDisplayMode, contrast, expectReadable, forgetDisplayMode, savedDisplayMode, tokens, withoutAccents } from "./theme.js";
 
 const lightInk = "rgb(54, 73, 97)";
 const darkInk = "rgb(168, 195, 228)";
@@ -35,6 +35,10 @@ test("a saved theme reaches each viewer in their own mode and stays in its commu
     await join(member, "Palette Room", "Guest");
     const memberFrame = member.locator(".community-view");
     await expect(memberFrame).toHaveAttribute("data-theme", "clay");
+    // A dark device still starts in Light until the member chooses Dark.
+    await expect(root(member)).toHaveAttribute("data-mode", "light");
+    expect((await tokens(memberFrame)).primary).toBe(lightClay);
+    await chooseDisplayMode(member, "dark");
     expect((await tokens(memberFrame)).primary).toBe(darkClay);
     await expect(root(member)).toHaveAttribute("data-mode", "dark");
 
@@ -52,7 +56,7 @@ test("a saved theme reaches each viewer in their own mode and stays in its commu
     expect(memberColors.primary).toBe(darkInk);
     expectReadable(memberColors, "dark");
     expect(withoutAccents(memberColors)).toEqual(withoutAccents(await tokens(root(member))));
-    expect(await savedDisplayMode(member)).toBeNull();
+    expect(await savedDisplayMode(member)).toBe("dark");
     await chooseDisplayMode(member, "light");
     await expect.poll(async () => (await tokens(memberFrame)).primary).toBe(lightInk);
   } finally {
@@ -142,7 +146,7 @@ test("owners preview each theme in Light and Dark without changing the page or t
       return contrast(edge, track);
     }, { message: viewer + " pressed segment edge" }).toBeGreaterThanOrEqual(3);
   }
-  await followDeviceDisplayMode(page);
+  await forgetDisplayMode(page);
 
   const primaries: string[] = [];
   for (const theme of ["Grove", "Clay", "Ink"]) {
