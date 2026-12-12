@@ -8,7 +8,7 @@ export default tseslint.config(
   {
     files: ["**/*.ts", "**/*.tsx"],
     extends: tseslint.configs.recommendedTypeChecked,
-    languageOptions: { parserOptions: { project: ["./apps/*/tsconfig.json", "./tools/tsconfig.json", "./deploy/gce/tsconfig.json"] } },
+    languageOptions: { parserOptions: { project: ["./libs/*/tsconfig.json", "./apps/*/tsconfig.json", "./tools/tsconfig.json", "./deploy/gce/tsconfig.json"] } },
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" },
     rules: {
       "@typescript-eslint/no-non-null-assertion": "error",

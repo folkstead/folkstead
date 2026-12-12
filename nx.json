@@ -1,6 +1,9 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "useDaemonProcess": false,
+  "pluginsConfig": {
+    "@nx/js": { "analyzeSourceFiles": true }
+  },
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "shared"],
     "shared": [
@@ -8,8 +11,7 @@
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/tsconfig.base.json",
-      "{workspaceRoot}/eslint.config.mjs",
-      "{workspaceRoot}/libs/**/*"
+      "{workspaceRoot}/eslint.config.mjs"
     ]
   },
   "targetDefaults": {
