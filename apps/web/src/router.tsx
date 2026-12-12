@@ -17,6 +17,7 @@ import { MemberAccess, requestMemberAccess } from "./features/community-admin/me
 import { AppearancePage, CommunityDetailsPage } from "./features/community-admin/community-settings";
 import { BallotDetails } from "./features/meetups/ballot-details";
 import { BallotForm } from "./features/meetups/ballot-form";
+import { useCalendarSyncOnOpen } from "./features/meetups/device-calendar/use-device-calendar";
 import { MeetupDetails } from "./features/meetups/meetup-details";
 import { EditMeetup, MeetupForm } from "./features/meetups/meetup-form";
 import { MeetupList } from "./features/meetups/meetup-list";
@@ -71,6 +72,7 @@ function Shell() {
   const [announcement, setAnnouncement] = useState("");
   const communityName = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community.name : undefined });
   const signedIn = email !== undefined;
+  useCalendarSyncOnOpen(email);
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
   }, [pathname, signedIn]);
@@ -534,7 +536,8 @@ const meetup = createRoute({
   ).catch(routeResourceError),
   component: function Meetup() {
     const initial = meetup.useLoaderData();
-    return <MeetupDetails key={initial.id} community={meetup.useRouteContext().community} initial={initial} />;
+    const { community: current, email } = meetup.useRouteContext();
+    return <MeetupDetails key={initial.id} community={current} initial={initial} account={email} />;
   },
 });
 

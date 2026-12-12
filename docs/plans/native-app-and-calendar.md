@@ -1,7 +1,8 @@
 # Native app and phone calendar
 
-Status: Approved. Slice 1 in progress; Slices 2–4 approved in direction, each
-needing its own implementation thread.
+Status: Approved. Slice 1 merged in PR #65; Slice 2 implemented, awaiting
+hands-on testing and merge; Slices 3–4 proposed, each needing its own
+implementation thread.
 
 [Planning index](../plans.md)
 
@@ -76,7 +77,7 @@ separate decision and is not part of these slices.
 
 ## Slice 1 — Android app foundation
 
-Status: In progress.
+Status: Merged in PR #65 at `1e2d1af`.
 
 ### Server
 
@@ -152,9 +153,9 @@ splash branding, offline use, iOS.
 
 ## Slice 2 — Add to phone calendar
 
-Status: Approved in direction; not started.
+Status: Implemented; awaiting hands-on testing and merge.
 
-In the app, an upcoming confirmed Meetup offers **Add to Phone Calendar**
+In the app, an upcoming confirmed Meetup offers **Add to phone calendar**
 instead of the file download. Folkstead creates the event, remembers it, and
 keeps it current:
 
@@ -167,33 +168,69 @@ keeps it current:
 
 Structure, under `apps/web/src/features/meetups/device-calendar/`:
 
-- `DeviceCalendar`: a small interface over the phone calendar (permission
-  state, request, create, update, delete, exists). Android implements it now;
-  iOS implements the same interface later.
-- A device-local store of links: account, community, Meetup, device event
-  identifier, and a fingerprint of what was last written.
-- `planCalendarSync(links, meetups)`: a pure function from tracked links and
-  current Meetup state to a list of operations. This is the sync engine, and
-  Slice 3 feeds it a larger set of Meetups rather than replacing it.
-- A runner that applies the plan when the app opens or resumes, when a Meetup
-  detail loads, and after the member's own change.
+- `device-calendar.ts`: `DeviceCalendar`, a small interface over the phone
+  calendar (access state, request, create, update, remove, exists). iOS
+  implements the same interface later.
+- `plugin-calendar.ts`: the implementation over the calendar plugin, and the
+  only file that imports it.
+- `link-store.ts`: a device-local store of links: account, community, Meetup,
+  device event identifier, the Folkstead link, and a fingerprint of what was
+  last written.
+- `sync-plan.ts`: `planCalendarSync(links, meetups, context)`, a pure function
+  from tracked links and current Meetup state to a list of operations. This is
+  the sync engine, and Slice 3 feeds it a larger set of Meetups rather than
+  replacing it.
+- `sync-runner.ts`: applies the plan, one run at a time, so a resume and a tap
+  cannot create two events.
+- `calendar-sync.ts` and `use-device-calendar.ts`: connect the runner to the
+  API and to React. Sync runs when the app opens or resumes, when a Meetup
+  detail loads or refreshes, and after the member's own change on that page.
 
-Decisions for the implementation thread:
+Decisions:
 
-- **Plugin.** Prefer `@ebarooni/capacitor-calendar`, which covers Android and
-  iOS on current Capacitor. Confirm it can update and delete events on Android
-  and is maintained. Otherwise write a small in-repo plugin over Android's
-  calendar provider, as the reference does for its own native needs.
+- **Plugin.** `@ebarooni/capacitor-calendar` 9.0.0. It supports Capacitor 9,
+  creates, updates, deletes, and looks up events on Android, and was current
+  when chosen. No in-repo plugin was needed.
 - **Permission.** Keeping events current needs read and write access on
-  Android. Ask only when the member taps the action, and explain why first.
+  Android. The app asks only when the member chooses the action, after an
+  inline explanation. Sync never asks; without access it does nothing and
+  keeps its links.
+- **Event content.** Title, start, end, and the Folkstead link. Android's
+  calendar has no link field, so the link is the event's notes text. The
+  Meetup's own description, address, meeting URL, and attendees are never
+  written.
 - **Sync timing.** The app syncs when it runs. A member who never reopens the
-  app after a reschedule keeps the old time; say so in the hint. Push-triggered
+  app after a reschedule keeps the old time; the hint says so. Push-triggered
   sync belongs with push notifications.
-- **Sign-out.** Stop syncing and keep the events. Links are scoped to the
-  account and never read for another account on the same device.
+- **Rescheduled Meetups.** Rescheduling returns a confirmed Meetup to
+  proposed. A tracked event still follows it to the new time.
+- **Account scope.** Links are keyed by the signed-in email address, the only
+  account identity the web client holds, and are never read for another
+  account on the same device. Changing the address leaves existing events in
+  place and untracked.
+- **Sign-out.** Syncing stops and events stay. A sync that finds the session
+  ended applies nothing.
+- **Removing.** There is no remove action. A member deletes the event in
+  their calendar and Folkstead stops tracking it.
+- **Failures.** A Meetup whose state cannot be read (offline, server error)
+  is left alone until the next sync. A failed calendar write is retried on
+  the next sync.
 
-No server change is expected: the runner reads tracked Meetups through the
-existing community-scoped endpoints.
+No server change: the runner reads each tracked Meetup through the existing
+community-scoped detail endpoint. A missing Meetup and a lost membership both
+answer as unavailable, and both remove the event.
+
+### Verification
+
+- Unit tests: the planner's rules and their precedence, the link store's
+  account isolation and tolerance of bad stored data, the runner's ordering,
+  retries, and sign-out behavior, and the plugin mapping.
+- Web tests: the website keeps **Download calendar file**; the app offers
+  **Add to phone calendar**, explains before asking for access, and shows the
+  added state.
+- On an Android emulator or device: add an event, then reschedule, rename,
+  and cancel the Meetup from a browser and reopen the app after each. See the
+  [Android app guide](../android-app.md#phone-calendar).
 
 ## Slice 3 — Automatic calendar sync
 
