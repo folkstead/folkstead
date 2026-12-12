@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
+import { communityThemes } from "../../../../libs/contracts/src/community.js";
 import { profileSectionIcons } from "../../../../libs/contracts/src/profile-dates.js";
 
 export const user = sqliteTable("user", {
@@ -55,7 +56,7 @@ export const community = sqliteTable("community", {
   name: text("name").notNull(),
   purpose: text("purpose").notNull(),
   guidelines: text("guidelines").notNull(),
-  theme: text("theme", { enum: ["grove", "clay", "ink"] }).notNull(),
+  theme: text("theme", { enum: communityThemes }).notNull(),
   chatHistory: text("chat_history", { enum: ["all", "after-join"] }).notNull().default("all"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });

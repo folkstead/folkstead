@@ -2103,8 +2103,9 @@ it("keeps theme option names and shows both versions in each swatch", async () =
   mockAdmin();
   await visit("/c/sunday-table/admin/appearance");
   const labels = Array.from(container.querySelectorAll(".theme-list label"));
-  expect(labels.map((label) => label.textContent)).toEqual(["Grove", "Clay", "Ink"]);
-  expect(labels.map((label) => label.querySelector("input")?.getAttribute("name"))).toEqual(["theme", "theme", "theme"]);
+  expect(labels.map((label) => label.textContent)).toEqual(["Grove", "Clay", "Ink", "Tide", "Plum", "Berry", "Ochre", "Olive", "Slate"]);
+  expect(labels.map((label) => label.querySelector("input")?.getAttribute("name"))).toEqual(Array.from(labels, () => "theme"));
+  expect(labels).toHaveLength(9);
   for (const label of labels) {
     const theme = label.getAttribute("data-theme");
     expect(label.querySelectorAll('.theme-swatch[aria-hidden="true"]')).toHaveLength(1);
