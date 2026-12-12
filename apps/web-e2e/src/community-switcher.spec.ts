@@ -59,8 +59,10 @@ test("a member of two communities switches between them from the header on deskt
     await expect(northRow).toBeVisible();
     await expect(northRow.locator(".unread-count")).toHaveText("1");
     await expect(northRow).toHaveAttribute("href", `/c/${northSlug}/chat`);
+    await expect(menu).toHaveCSS("transform", "none");
     for (const link of await menu.getByRole("link").all()) {
-      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      // Sub-pixel layout can report 43.99998 for a 44px row.
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.9);
     }
     const [menuBox, triggerBox] = [await menu.boundingBox(), await trigger.boundingBox()];
     expect(Math.round(menuBox?.width ?? 0)).toBe(280);
@@ -123,7 +125,7 @@ test("a member of two communities switches between them from the header on deskt
     const hit = await member.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("#community-switcher-menu") !== null, { x: 24, y: (bar?.y ?? 0) + 12 });
     expect(hit).toBe(true);
     for (const link of await sheet.getByRole("link").all()) {
-      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.9);
     }
     const sheetNorth = sheet.getByRole("link", { name: north, exact: true });
     await expect(sheetNorth).toBeVisible();
@@ -141,7 +143,18 @@ test("a member of two communities switches between them from the header on deskt
     // A short name has the room it needs: it is cut only when it cannot fit, never beside free header space.
     await member.setViewportSize({ width: 390, height: 844 });
     await expect(name).toHaveText(north);
-    expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth), "a short name is not truncated at 390px").toBe(true);
+    // Font-independent: the name is whole, or the trigger has taken every pixel up to the header's actions
+    // (the phone's 4px column gap, plus rounding).
+    const room = await name.evaluate((element) => {
+      const button = element.closest("button");
+      const actions = document.querySelector(".topbar-actions");
+      if (!button || !actions) throw new Error("Expected the switcher and the header actions");
+      return {
+        whole: element.scrollWidth <= element.clientWidth,
+        gap: actions.getBoundingClientRect().left - button.getBoundingClientRect().right,
+      };
+    });
+    expect(room.whole || room.gap <= 6, `at 390px the name is cut (${JSON.stringify(room)}) while the header has room to spare`).toBe(true);
     expect(await fitsHorizontally(member)).toBe(true);
 
     // Another account sees none of these communities, and no counts for them.
