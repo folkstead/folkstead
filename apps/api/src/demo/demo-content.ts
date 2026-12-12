@@ -47,9 +47,11 @@ export type BallotSeed = {
 };
 
 type ReactionSeed = Partial<Record<"like" | "love" | "celebrate", string[]>>;
+/** An activity notice about `author`, in Community Chat only. It has no body and takes a feed position like a message. */
+type NoticeSeed = { kind: "member-joined" } | { kind: "meetup-attendance"; meetup: string; shared: boolean };
 export type ChatSeed = {
   key?: string; author: string; hoursAgo: number; body: string; quote?: string; meetup?: string; thread?: string;
-  reactions?: ReactionSeed; pinned?: boolean;
+  reactions?: ReactionSeed; pinned?: boolean; notice?: NoticeSeed;
 };
 /** Messages are listed oldest first. A member missing from readBehind has read everything. */
 export type FeedSeed = { messages: ChatSeed[]; readBehind: Record<string, number> };
@@ -195,10 +197,19 @@ export function seedContent(
       const createdAt = ago(seed.hoursAgo);
       const quoted = seed.quote ? stored.get(seed.quote) : undefined;
       if (seed.quote && !quoted) throw new Error("A quote must follow its message: " + seed.quote);
+      if (seed.notice && (feed !== "community" || seed.body || seed.quote || seed.meetup || seed.thread || seed.reactions || seed.pinned)) {
+        throw new Error("A notice is a bare Community Chat entry: " + seed.author);
+      }
+      const noticeMeetup = seed.notice?.kind === "meetup-attendance" ? meetups.get(seed.notice.meetup) : undefined;
+      if (seed.notice?.kind === "meetup-attendance" && !noticeMeetup) throw new Error("Unknown notice meetup " + seed.notice.meetup);
       tx.insert(schema.chatMessage).values({
         id, communityId, feed, authorId: member(seed.author), createOperationKey: randomUUID(),
-        createFingerprint: fingerprint({ body: seed.body, quote: seed.quote, meetup: seed.meetup, thread: seed.thread }),
+        createFingerprint: fingerprint({ body: seed.body, quote: seed.quote, meetup: seed.meetup, thread: seed.thread, notice: seed.notice }),
         sequence: index + 1, body: seed.body || null, ...(quoted ? { quoteMessageId: quoted.id } : {}), createdAt, updatedAt: createdAt,
+        ...(seed.notice ? {
+          noticeKind: seed.notice.kind, noticeMeetupId: noticeMeetup ?? null,
+          noticeShared: seed.notice.kind === "meetup-attendance" ? seed.notice.shared : null,
+        } : {}),
       }).run();
       if (seed.key) stored.set(seed.key, { id, createdAt });
       const meetupId = seed.meetup ? meetups.get(seed.meetup) : undefined;

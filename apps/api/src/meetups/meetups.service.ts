@@ -9,6 +9,7 @@ import type {
   CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange,
   MeetupRsvp, MeetupSummary, MeetupTransition, SharedMeetup, UpdateMeetup,
 } from "../../../../libs/contracts/src/meetup.js";
+import { AttendanceNotices } from "../chat/attendance-notices.js";
 import { ChatFeedWakeups, recordChatChange } from "../chat/feed-changes.js";
 import { activeCommunityAccount, activeCommunityMember, MembershipGuard } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
@@ -144,6 +145,7 @@ export class MeetupsService {
     @Inject(DATABASE) private readonly db: AppDatabase,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(ChatFeedWakeups) private readonly chatWakeups: ChatFeedWakeups,
+    @Inject(AttendanceNotices) private readonly attendance: AttendanceNotices,
   ) {}
 
   list(accountId: string, communityId: string, { view, cursor }: MeetupListQuery) {
@@ -359,7 +361,7 @@ export class MeetupsService {
   change(accountId: string, communityId: string, id: string, operationKey: string, change: Change) {
     const currentFingerprint = fingerprint(change);
     const choice = change.action === "edit" ? timeChoice(change.input) : undefined;
-    const shared = this.db.transaction((tx) => {
+    const result = this.db.transaction((tx) => {
       const { membership: actor } = this.memberships.require(accountId, communityId);
       const row = this.find(tx, communityId, id);
       const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
@@ -369,14 +371,26 @@ export class MeetupsService {
       )).get();
       if (previous) {
         if (previous.fingerprint !== currentFingerprint) throw operationConflict();
-        return false;
+        return { changed: false, pending: false };
       }
       const now = new Date();
       const allowed = permissions(row, actor, now);
+      let notice = { changed: false, pending: false };
+      // A reschedule or cancellation ends every earlier Yes, so its attendance notices go with it.
+      let withdrawn = false;
       if (change.action === "rsvp") {
         if (row.proposalRevision !== change.input.proposalRevision) throw stale();
         if (!allowed.canRsvp) throw unavailable();
+        const previous = tx.select({ answer: meetupRsvp.answer }).from(meetupRsvp).where(and(
+          eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, id),
+          eq(meetupRsvp.proposalRevision, change.input.proposalRevision), eq(meetupRsvp.memberId, actor.id),
+        )).get();
         this.recordRsvp(tx, row, actor.id, change.input);
+        // A Yes becomes a Community Chat notice after a short delay; leaving Yes withdraws it. Same transaction as the RSVP.
+        notice = this.attendance.settle(tx, {
+          communityId, meetupId: id, memberId: actor.id, proposalRevision: change.input.proposalRevision,
+          previousAnswer: previous?.answer ?? null, answer: change.input.answer, shareAttendance: change.input.shareAttendance,
+        }, now);
       } else {
         if (row.version !== change.input.expectedVersion) throw stale();
         const rowScope = and(eq(meetup.communityId, communityId), eq(meetup.id, id));
@@ -389,6 +403,7 @@ export class MeetupsService {
             if (!allowed.canReschedule) throw unavailable();
             if (details.startAt <= now) throw inputError("localStart", "Choose a future start time.");
             this.recordNotices(tx, row, changedSchedule, version);
+            withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
             tx.update(meetup).set({ ...details, ...version, proposalRevision: row.proposalRevision + 1, status: "proposed" }).where(rowScope).run();
           } else {
             tx.update(meetup).set({ title: details.title, description: details.description, ...version }).where(rowScope).run();
@@ -396,14 +411,18 @@ export class MeetupsService {
         } else {
           const canAct = change.action === "confirm" ? allowed.canConfirm : allowed.canCancel;
           if (!canAct) throw unavailable();
-          if (change.action === "cancel") this.recordNotices(tx, row, { kind: "cancelled" }, version);
+          if (change.action === "cancel") {
+            this.recordNotices(tx, row, { kind: "cancelled" }, version);
+            withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
+          }
           tx.update(meetup).set({ ...version, status: change.action === "confirm" ? "confirmed" : "cancelled" }).where(rowScope).run();
         }
       }
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
-      return change.action !== "rsvp" && this.recordShareChanges(tx, communityId, id);
+      return change.action === "rsvp" ? notice : { changed: this.recordShareChanges(tx, communityId, id) || withdrawn, pending: false };
     }, { behavior: "immediate" });
-    if (shared) this.chatWakeups.notify(communityId, "community");
+    if (result.changed) this.chatWakeups.notify(communityId, "community");
+    if (result.pending) this.attendance.arm();
     return { id };
   }
 
@@ -413,10 +432,15 @@ export class MeetupsService {
       .innerJoin(chatMessage, and(eq(chatMessage.communityId, chatMessageMeetup.communityId),
         eq(chatMessage.feed, chatMessageMeetup.feed), eq(chatMessage.id, chatMessageMeetup.messageId)))
       .where(and(eq(chatMessageMeetup.communityId, communityId), eq(chatMessageMeetup.meetupId, meetupId), isNull(chatMessage.removedAt))).all();
-    for (const message of messages) {
+    // Attendance notices show the Meetup's title, so they follow its edits like a shared card does.
+    const notices = tx.select({ messageId: chatMessage.id, messageVersion: chatMessage.version }).from(chatMessage).where(and(
+      eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"), eq(chatMessage.noticeKind, "meetup-attendance"),
+      eq(chatMessage.noticeMeetupId, meetupId), isNull(chatMessage.removedAt),
+    )).all();
+    for (const message of [...messages, ...notices]) {
       recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...message });
     }
-    return messages.length > 0;
+    return messages.length + notices.length > 0;
   }
 
   private recordNotices(tx: Transaction, row: MeetupRow, change: MeetupNoticeChange, { version, updatedAt }: Pick<MeetupRow, "version" | "updatedAt">) {

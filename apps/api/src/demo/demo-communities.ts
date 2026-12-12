@@ -108,7 +108,10 @@ const rummikub: CommunityContent = {
     messages: [
       { author: "Marisa B", hoursAgo: 230, body: "What a great Monday. Carol, your sequence of runs was unreal.", reactions: { celebrate: ["Carol S", "Mary B"] } },
       { author: "Carol S", hoursAgo: 228, body: "Pure luck. I drew three jokers." },
+      { author: "Kamila P", hoursAgo: 215, body: "", notice: { kind: "member-joined" } },
       { author: "Mary B", hoursAgo: 200, body: "Reminder: the table assignments go up the night before each Monday.", pinned: true, reactions: { like: ["John C", "Dylan H", "Marisa B", "Debbie S"] } },
+      { author: "Carol S", hoursAgo: 176, body: "", notice: { kind: "meetup-attendance", meetup: "monday", shared: true } },
+      { author: "Traci G", hoursAgo: 174, body: "", notice: { kind: "meetup-attendance", meetup: "monday", shared: false } },
       { key: "racks", author: "Debbie S", hoursAgo: 170, body: "Does anyone have a spare set of racks?" },
       { author: "John C", hoursAgo: 168, quote: "racks", body: "I will bring four from the garage." },
       { author: "Traci G", hoursAgo: 150, thread: "racks", body: "Started a thread about the racks so we can keep track." },

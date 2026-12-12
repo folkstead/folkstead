@@ -19,6 +19,16 @@ export function recordChatChange(
   tx.insert(chatChange).values({ ...event, cursor: head.cursor }).run();
 }
 
+/** Reserves the next message sequence in a feed, creating the feed head on first use. */
+export function reserveSequence(tx: Transaction, communityId: string, feed: ChatFeed) {
+  tx.insert(chatFeedHead).values({ communityId, feed }).onConflictDoNothing().run();
+  const head = tx.update(chatFeedHead).set({ messageHead: sql`${chatFeedHead.messageHead} + 1` })
+    .where(and(eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed)))
+    .returning({ sequence: chatFeedHead.messageHead }).get();
+  if (!head) throw new Error("Missing chat feed head");
+  return head.sequence;
+}
+
 @Injectable()
 export class ChatFeedWakeups {
   private readonly events = new EventEmitter().setMaxListeners(0);

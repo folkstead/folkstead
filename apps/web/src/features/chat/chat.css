@@ -21,13 +21,10 @@
 
 /* Reactions: pills; the member's own reaction uses the selected treatment. */
 .chat-reactions { gap: 6px; }
-.chat-actions .chat-reactions { margin-top: 6px; }
 .chat-reaction.button { min-height: 44px; min-width: 44px; padding: 4px 12px; border-color: var(--border); border-radius: var(--radius-full); background: var(--muted); }
 .chat-reaction[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary); color: var(--primary); box-shadow: none; }
 .chat-reaction[aria-disabled="true"] { cursor: default; }
 
-.chat-unread-divider { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0; color: var(--primary); font-size: .8125rem; font-weight: 600; }
-.chat-unread-divider::before, .chat-unread-divider::after { content: ""; flex: 1; border-top: 1px solid var(--primary); }
 
 /* Pinned messages: a slim one-line strip inside the chat header row. The wrappers drop out of the layout so the summary,
    the newest preview, and (when open) the list are items of that row; the list takes the full width below it. */

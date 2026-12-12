@@ -4,7 +4,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { memberAccessListSchema } from "../../../libs/contracts/src/members.js";
-import { createCommunity, invite, join, post, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, openMessageActions, post, signUp } from "./fixtures.js";
 
 const longTitle = "Planning the long garden discussion ".repeat(4).slice(0, 119) + "!";
 
@@ -224,7 +224,9 @@ test("a foreign or missing discussion is refused alike, removal hides the card, 
     expect(missing.status()).toBe(404);
     expect(await foreign.json()).toEqual(await missing.json());
     await member.goto(`/c/${south.slug}/chat`);
-    await expect(member.getByRole("heading", { name: "No messages yet", exact: true })).toBeVisible();
+    // The refused share posted nothing: South Chat holds only the join notice.
+    await expect(member.getByText("South member joined the community.", { exact: true })).toBeVisible();
+    await expect(member.locator("article.chat-message")).toHaveCount(0);
 
     await page.goto(`/c/${north.slug}/chat`);
     await expect(page.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
@@ -234,8 +236,8 @@ test("a foreign or missing discussion is refused alike, removal hides the card, 
     await expect(shareRow(member, title)).toBeVisible();
     await expect(shareRow(page, title)).toBeVisible();
     const memberRow = shareRow(member, title);
-    await memberRow.getByText("Actions", { exact: true }).click();
-    await memberRow.getByRole("button", { name: "Remove", exact: true }).click();
+    const { sheet } = await openMessageActions(memberRow);
+    await sheet.getByRole("button", { name: "Remove", exact: true }).click();
     await memberRow.getByRole("button", { name: "Remove message", exact: true }).click();
     await expect(member.getByText("Message removed", { exact: true })).toBeVisible();
     await expect(page.getByText("Message removed", { exact: true })).toBeVisible();

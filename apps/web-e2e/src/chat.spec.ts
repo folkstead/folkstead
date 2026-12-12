@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { chatPageSchema } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, openMessageActions, signUp } from "./fixtures.js";
 
 function message(page: Page, body: string) {
   return page.getByRole("article").filter({
@@ -52,12 +52,7 @@ async function send(page: Page, body: string) {
 }
 
 async function openActions(page: Page, body: string) {
-  const row = message(page, body);
-  const actions = row.locator("details");
-  if (await actions.getAttribute("open") === null) {
-    await row.getByText("Actions", { exact: true }).click();
-  }
-  return row;
+  return (await openMessageActions(message(page, body))).sheet;
 }
 
 test("Chat navigation and search fit phone and desktop viewports", async ({ page }) => {
@@ -128,8 +123,8 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   await page.setViewportSize({ width: 320, height: 844 });
   const longMessage = "A long note for neighbors:\n" + "https://example.test/" + "very-long-unbroken-path/".repeat(6);
   await send(page, longMessage);
-  const row = await openActions(page, longMessage);
-  await row.getByRole("button", { name: "Pin message" }).click();
+  const sheet = await openActions(page, longMessage);
+  await sheet.getByRole("button", { name: "Pin message" }).click();
   await expect(page.locator(".chat-pin-preview")).toBeVisible();
   const phone = await Promise.all([
     page.locator(".chat-pins summary").boundingBox(), page.locator(".chat-panel").boundingBox(),
@@ -241,16 +236,15 @@ test("members share a Meetup and see live status and reaction changes", async ({
     await expect(memberRow.locator(".chat-card time")).toContainText(/Jan 16.*5:00/);
     await expect(memberRow).not.toContainText(/Asia\/Tokyo|GMT/);
     await expect(memberRow.getByText("Proposed", { exact: true })).toBeVisible();
-    await memberRow.getByText("Actions", { exact: true }).click();
-    await memberRow.getByRole("button", { name: "Add reaction", exact: true }).click();
-    await memberRow.getByRole("button", { name: "Celebrate", exact: true }).click();
+    const { sheet: reactionSheet } = await openMessageActions(memberRow);
+    await reactionSheet.getByRole("button", { name: "Celebrate", exact: true }).click();
     const ownChip = memberRow.getByRole("button", { name: "Celebrate, 1 reaction" });
     await expect(ownChip).toHaveAttribute("aria-pressed", "true");
     const ownerRow = page.getByRole("article").filter({ has: page.getByRole("link", { name: title, exact: true }) });
     const anotherChip = ownerRow.getByRole("button", { name: "Celebrate, 1 reaction" });
     await expect(anotherChip).toHaveAttribute("aria-pressed", "false");
     await ownChip.press("Enter");
-    await expect(memberRow.locator("summary")).toBeFocused();
+    await expect(memberRow.getByRole("button", { name: "Message actions", exact: true })).toBeFocused();
     await expect(anotherChip).toHaveCount(0);
 
     expect((await page.request.post(base + "/" + id + "/confirm", { headers: headers(), data: { expectedVersion: 1 } })).status()).toBe(200);
@@ -322,31 +316,33 @@ test("members share live chat while announcements, history, moderation and links
 
     // A member send reaches the owner's already-open timeline without a reload.
     await send(member, "I can bring soup.");
-    const memberMessage = message(member, "I can bring soup.");
     const ownerCopy = message(page, "I can bring soup.");
     await expect(ownerCopy).toBeVisible();
     await expect(ownerCopy.getByText("Garden member", { exact: true })).toBeVisible();
-    await openActions(page, "I can bring soup.");
+    const ownerSheet = await openActions(page, "I can bring soup.");
     await expect(ownerCopy.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+    await expect(ownerSheet.getByRole("button", { name: "Report", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(ownerSheet).toBeHidden();
 
-    await openActions(member, "I can bring soup.");
-    await memberMessage.getByRole("button", { name: "Edit", exact: true }).click();
+    const memberSheet = await openActions(member, "I can bring soup.");
+    await memberSheet.getByRole("button", { name: "Edit", exact: true }).click();
     await member.getByLabel("Edit message", { exact: true }).fill("I can bring tomato soup.");
     await member.getByRole("button", { name: "Save changes", exact: true }).click();
     const editedMemberMessage = message(member, "I can bring tomato soup.");
     await expect(editedMemberMessage).toContainText("Edited");
     await expect(message(page, "I can bring tomato soup.")).toBeVisible();
 
-    await openActions(page, "I can bring tomato soup.");
-    await message(page, "I can bring tomato soup.").getByRole("button", { name: "Reply", exact: true }).click();
+    const replySheet = await openActions(page, "I can bring tomato soup.");
+    await replySheet.getByRole("button", { name: "Reply", exact: true }).click();
     await send(page, "That will be perfect.");
     const quotedReply = message(page, "That will be perfect.");
     await expect(quotedReply.getByText("I can bring tomato soup.", { exact: true })).toBeVisible();
     await expect(quotedReply.getByText("Edited", { exact: true })).toBeVisible();
 
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
-    await openActions(page, "That will be perfect.");
-    await quotedReply.getByRole("button", { name: "Copy link", exact: true }).click();
+    const copySheet = await openActions(page, "That will be perfect.");
+    await copySheet.getByRole("button", { name: "Copy link", exact: true }).click();
     const copiedLink = await page.evaluate(() => navigator.clipboard.readText());
     expect(new URL(copiedLink).searchParams.get("message")).toBeTruthy();
     const linked = await page.context().newPage();
@@ -366,8 +362,8 @@ test("members share live chat while announcements, history, moderation and links
 
     // Owner moderation keeps timeline position while removing live text and quoted content.
     await page.getByRole("link", { name: "Community Chat", exact: true }).click();
-    await openActions(page, "I can bring tomato soup.");
-    await message(page, "I can bring tomato soup.").getByRole("button", { name: "Remove", exact: true }).click();
+    const removeSheet = await openActions(page, "I can bring tomato soup.");
+    await removeSheet.getByRole("button", { name: "Remove", exact: true }).click();
     await page.getByLabel("Reason", { exact: true }).fill("The author asked for this to be removed.");
     await page.getByRole("button", { name: "Remove message", exact: true }).click();
     await expect(page.getByText("Message removed", { exact: true })).toBeVisible();
@@ -440,6 +436,8 @@ test("a lost send response retries once while reconnect catch-up preserves the r
     }
     await expect(message(member, "History message 12")).toBeVisible();
     const timeline = member.getByRole("feed", { name: "Chat messages" });
+    // New messages scroll into view smoothly while the member follows; let that finish before they scroll away.
+    await expect.poll(() => timeline.evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight)).toBeLessThanOrEqual(2);
     const before = await timeline.evaluate(element => {
       element.scrollTop = 24;
       return { top: element.scrollTop, scrollable: element.scrollHeight > element.clientHeight };
@@ -451,7 +449,7 @@ test("a lost send response retries once while reconnect catch-up preserves the r
     await memberContext.setOffline(false);
     await member.bringToFront();
     await expect(message(member, "Posted while the member is offline.")).toBeVisible({ timeout: 15_000 });
-    await expect(member.getByRole("button", { name: "Jump to new messages", exact: true })).toBeVisible();
+    await expect(member.getByRole("button", { name: "Jump to bottom", exact: true })).toBeVisible();
     const afterTop = await timeline.evaluate(element => element.scrollTop);
     expect(Math.abs(afterTop - before.top)).toBeLessThanOrEqual(2);
   } finally {
@@ -493,24 +491,29 @@ test("search opens both feeds in context and pins update for another member", as
     await member.getByRole("link", { name: "Return to chat" }).click();
     await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
 
-    const ownerRow = await openActions(page, "Library hours begin at noon.");
-    await ownerRow.getByRole("button", { name: "Pin message" }).click();
-    await expect(ownerRow.getByRole("button", { name: "Unpin message" })).toBeVisible();
+    const ownerRow = message(page, "Library hours begin at noon.");
+    await (await openActions(page, "Library hours begin at noon.")).getByRole("button", { name: "Pin message" }).click();
+    const reopened = await openActions(page, "Library hours begin at noon.");
+    await expect(reopened.getByRole("button", { name: "Unpin message" })).toBeVisible();
+    await page.keyboard.press("Escape");
     const memberPins = member.locator(".chat-pins");
     await expect(memberPins.getByText("Pinned Messages", { exact: true })).toBeVisible();
     await memberPins.locator("summary").press("Enter");
     await expect(memberPins.getByText("Library hours begin at noon.")).toBeVisible();
     await expect(memberPins.getByRole("link", { name: "View in conversation" })).toBeVisible();
-    await expect(member.getByRole("button", { name: "Pin message" })).toHaveCount(0);
+    const memberSheet = await openActions(member, "Library hours begin at noon.");
+    await expect(memberSheet.getByRole("button", { name: "Pin message" })).toHaveCount(0);
+    await member.keyboard.press("Escape");
+    await expect(memberSheet).toBeHidden();
     await member.getByRole("link", { name: "Community Chat", exact: true }).click();
     await expect(member.getByRole("button", { name: "Send", exact: true })).toBeInViewport();
     await member.getByRole("link", { name: "Announcements", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
 
-    await ownerRow.getByRole("button", { name: "Unpin message" }).click();
+    await (await openActions(page, "Library hours begin at noon.")).getByRole("button", { name: "Unpin message" }).click();
     // With no pins left the strip goes away entirely.
     await expect(memberPins).toHaveCount(0);
-    await ownerRow.getByRole("button", { name: "Pin message" }).click();
+    await (await openActions(page, "Library hours begin at noon.")).getByRole("button", { name: "Pin message" }).click();
     await member.locator(".chat-pins summary").press("Enter");
     await expect(memberPins.getByText("Library hours begin at noon.")).toBeVisible();
     await member.getByRole("link", { name: "Search Messages" }).click();
@@ -518,8 +521,8 @@ test("search opens both feeds in context and pins update for another member", as
     await member.getByLabel("Search messages", { exact: true }).fill("library");
     await member.getByRole("button", { name: "Search", exact: true }).click();
     await expect(member.getByRole("region", { name: "Search results" }).getByRole("article")).toHaveCount(2);
-    await ownerRow.getByRole("button", { name: "Remove" }).click();
-    await ownerRow.getByRole("button", { name: "Remove message" }).click();
+    await (await openActions(page, "Library hours begin at noon.")).getByRole("button", { name: "Remove", exact: true }).click();
+    await ownerRow.getByRole("button", { name: "Remove message", exact: true }).click();
     await expect(member.getByRole("region", { name: "Search results" }).getByRole("article")).toHaveCount(1);
     await member.getByRole("link", { name: "Announcements", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();

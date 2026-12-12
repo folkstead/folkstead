@@ -32,6 +32,7 @@ import { MembersService } from "./members/members.service.js";
 import { MAIL } from "./mail/mail.service.js";
 import type { MailService, TestInbox } from "./mail/mail.service.js";
 import { ChatModule } from "./chat/chat.module.js";
+import { ChatFeedWakeupsModule } from "./chat/feed-changes.js";
 import { purgeExpiredChatReports } from "./chat/chat-report-records.js";
 import { StaffModule } from "./staff/staff.module.js";
 import { DirectMessagesModule } from "./direct-messages/direct-messages.module.js";
@@ -59,11 +60,11 @@ class AppModule {
     mail: MailService,
     auth: PlatformAuth,
   ): DynamicModule {
-    const meetups = MeetupsModule.register(database.db, auth);
+    const meetups = MeetupsModule.register(database.db, auth, config.attendanceNoticeDelayMs);
     const conversations = ConversationsModule.register(database.db, auth);
     return {
       module: AppModule,
-      imports: [meetups, conversations, ChatModule.register(database.db, auth, config, meetups, conversations),
+      imports: [ChatFeedWakeupsModule, meetups, conversations, ChatModule.register(database.db, auth, config, meetups, conversations),
         DirectMessagesModule.register(database.db, auth, config), StaffModule.register(database.db, auth, config)],
       controllers: [PlatformController, CommunitiesController, InvitationsController, ProfileDatesController, UsualTimesController, MembersController],
       providers: [

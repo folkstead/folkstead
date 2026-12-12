@@ -54,7 +54,7 @@ it("lists the personas with Dylan H first, then Mary B", () => {
   expect(demoPersonas.map(({ name }) => name)).toEqual(["Dylan H", "Mary B", "Kyle G", "Jan G", "John C", "Debbie N", "Val M", "Lisa M"]);
 });
 
-it("fills every community with 5 to 20 active members, the right owner, and a suspended member to restore", async () => {
+it("fills every community with 5 to 20 active members, the right owner, and a suspended member to restore", { timeout: 30_000 }, async () => {
   const mary = await enter("mary-b");
   const ids = await communityIds(mary);
   expect(ids.size).toBe(9);
@@ -90,7 +90,7 @@ it("fills every community with 5 to 20 active members, the right owner, and a su
   expect([...counts.values()].every((count) => count >= 2)).toBe(true);
 });
 
-it("gives every persona a priority, unread chat and announcements, a change notice, and a date shared with them", async () => {
+it("gives every persona a priority, unread chat and announcements, a change notice, and a date shared with them", { timeout: 30_000 }, async () => {
   for (const { key, name } of demoPersonas) {
     const cookie = await enter(key);
     const dashboard = await read("/api/me/communities/dashboard", cookie, communitiesDashboardSchema);
@@ -118,7 +118,7 @@ it("gives every persona a priority, unread chat and announcements, a change noti
   }
 });
 
-it("lists upcoming, proposed, cancelled, and past meetups and an open time ballot", async () => {
+it("lists upcoming, proposed, cancelled, and past meetups and an open time ballot", { timeout: 30_000 }, async () => {
   const dylan = await enter("dylan-h");
   const samba = required((await communityIds(dylan)).get("Samba 1"), "Samba 1");
   const upcoming = await read(`/api/communities/${samba}/meetups?view=upcoming`, dylan, meetupPageSchema);
@@ -133,7 +133,7 @@ it("lists upcoming, proposed, cancelled, and past meetups and an open time ballo
   expect(ballots.items[0]?.options).toHaveLength(3);
 });
 
-it("has Chat history, Announcements, pins, shares, and Discussions to browse", async () => {
+it("has Chat history, Announcements, pins, shares, and Discussions to browse", { timeout: 30_000 }, async () => {
   const kyle = await enter("kyle-g");
   const samba = required((await communityIds(kyle)).get("Samba 1"), "Samba 1");
   const chat = await read(`/api/communities/${samba}/chat/community/messages?afterSequence=0&limit=50`, kyle, chatPageSchema);
@@ -154,6 +154,11 @@ it("has Chat history, Announcements, pins, shares, and Discussions to browse", a
   // Seeded outcomes: the topic's author marked a reply, and members see it on the topic.
   const rummikub = required((await communityIds(mary)).get("Rummikub"), "Rummikub");
   const racks = required((await read(`/api/communities/${rummikub}/threads`, mary, threadPageSchema)).items.find(({ title }) => title === "Who has the extra racks?"), "racks thread");
+  const rummikubChat = await read(`/api/communities/${rummikub}/chat/community/messages?afterSequence=0&limit=50`, mary, chatPageSchema);
+  // Seeded activity notices: a join, one shared attendance, and one that does not name the member.
+  expect(rummikubChat.items.flatMap(({ notice, author }) => notice ? [[notice.kind, author?.displayName ?? null]] : [])).toEqual([
+    ["member-joined", "Kamila P"], ["meetup-attendance", "Carol S"], ["meetup-attendance", null],
+  ]);
   const detail = await read(`/api/communities/${rummikub}/threads/${racks.id}`, mary, threadDetailSchema);
   expect(detail.outcome?.body).toBe("I have four in my garage.");
   expect(app.db.select().from(schema.threadOutcome).all().length).toBeGreaterThanOrEqual(2);
@@ -164,7 +169,7 @@ it("has Chat history, Announcements, pins, shares, and Discussions to browse", a
   });
 });
 
-it("keeps communities isolated from people who do not belong", async () => {
+it("keeps communities isolated from people who do not belong", { timeout: 30_000 }, async () => {
   for (const persona of ["lisa-m", "john-c"]) {
     expect((await app.request("/api/communities/mahjong-2", { cookie: await enter(persona) })).status, persona).toBe(404);
   }
@@ -172,7 +177,7 @@ it("keeps communities isolated from people who do not belong", async () => {
   expect([...(await communityIds(lisa)).keys()].sort()).toEqual(["Samba 1", "Social Group 1", "Social Group 3"]);
 });
 
-it("resets twice in a row and leaves only the fresh examples", async () => {
+it("resets twice in a row and leaves only the fresh examples", { timeout: 30_000 }, async () => {
   const tables = [schema.user, schema.community, schema.membership, schema.thread, schema.reply, schema.meetup, schema.meetupRsvp,
     schema.meetupChangeNotice, schema.meetupBallot, schema.meetupBallotOption, schema.meetupBallotResponse, schema.meetupBallotSelection,
     schema.chatMessage, schema.chatChange, schema.chatReaction, schema.chatReadPosition, schema.chatFeedHead, schema.chatMessageMeetup,

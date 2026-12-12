@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { directConversationListSchema } from "../../../libs/contracts/src/direct-message.js";
-import { createCommunity, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, openMessageActions, signUp } from "./fixtures.js";
 
 const unavailablePage = "This page is unavailable.";
 const cannotSend = "You can’t send messages in this conversation.";
@@ -12,9 +12,7 @@ function message(page: Page, body: string) {
 }
 
 async function openActions(page: Page, body: string) {
-  const row = message(page, body);
-  if (await row.locator("details").getAttribute("open") === null) await row.getByText("Actions", { exact: true }).click();
-  return row;
+  return openMessageActions(message(page, body));
 }
 
 async function openChat(page: Page) {
@@ -110,14 +108,14 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect(birch.getByRole("button", { name: "Chat actions" })).toHaveCount(0);
 
     // Birch replies with a quote and reacts; Aspen receives both live.
-    const welcomeActions = await openActions(birch, "Hello Birch, welcome.");
-    await welcomeActions.getByRole("button", { name: "Reply", exact: true }).click();
+    const { sheet: replySheet } = await openActions(birch, "Hello Birch, welcome.");
+    await replySheet.getByRole("button", { name: "Reply", exact: true }).click();
     await sendAs(birch, "Thanks, Aspen. Glad to be here.");
     await expect(message(birch, "Thanks, Aspen. Glad to be here.").locator(".chat-quote")).toContainText("Hello Birch, welcome.");
     await expect(message(aspen, "Thanks, Aspen. Glad to be here.")).toBeVisible();
     await expect(message(aspen, "Thanks, Aspen. Glad to be here.").locator(".chat-quote")).toContainText("Hello Birch, welcome.");
-    await welcomeActions.getByRole("button", { name: "Add reaction", exact: true }).click();
-    await welcomeActions.getByRole("button", { name: "Like", exact: true }).click();
+    const { sheet: reactSheet } = await openActions(birch, "Hello Birch, welcome.");
+    await reactSheet.getByRole("button", { name: "Like", exact: true }).click();
     await expect(message(aspen, "Hello Birch, welcome.").getByRole("button", { name: "Like, 1 reaction" })).toBeVisible();
 
     // Nobody else can see, open, or ask for it: the owner and another community's member get the unavailable page.
@@ -214,9 +212,9 @@ test("two members message each other privately, with mute, block, reports, and a
 
     // Aspen reports one of Birch's messages: only that message is shared, and the owner sees no way back to the conversation.
     const reported = "Thanks, Aspen. Glad to be here.";
-    const reportRow = await openActions(aspen, reported);
-    await reportRow.getByRole("button", { name: "Report message", exact: true }).click();
-    const panel = reportRow.getByRole("form", { name: "Report message" });
+    const { sheet: reportSheet } = await openActions(aspen, reported);
+    await reportSheet.getByRole("button", { name: "Report", exact: true }).click();
+    const panel = message(aspen, reported).getByRole("form", { name: "Report message" });
     await expect(panel).toContainText("Only this message is shared, not the rest of the conversation.");
     await expect(panel).toContainText("This report goes to the owners of Direct Garden.");
     await expect(panel.getByRole("blockquote")).toHaveText(reported);

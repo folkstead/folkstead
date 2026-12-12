@@ -12,11 +12,11 @@ import type { AppDatabase } from "../db/database.js";
 import { chatMeetupQuote, chatQuoteExcerptLength, chatThreadQuote } from "../../../../libs/contracts/src/chat.js";
 import {
   chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition,
-  community, membership, user,
+  community, meetup, membership, user,
 } from "../db/schema.js";
 import { ConversationsService } from "../conversations/conversations.service.js";
 import { MeetupsService } from "../meetups/meetups.service.js";
-import { ChatFeedWakeups, recordChatChange } from "./feed-changes.js";
+import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
 import { encodePageCursor, pageCursor } from "./page-cursor.js";
 
 type ReadDatabase = Pick<AppDatabase, "select">;
@@ -39,7 +39,7 @@ function unreadMessages(
 ) {
   return and(
     eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, readSequence),
-    ne(chatMessage.authorId, memberId), isNull(chatMessage.removedAt),
+    ne(chatMessage.authorId, memberId), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind),
   );
 }
 
@@ -71,6 +71,12 @@ function visible(floors: FeedFloors) {
     and(eq(chatMessage.feed, "community"), gt(chatMessage.sequence, floors.community)),
     and(eq(chatMessage.feed, "announcements"), gt(chatMessage.sequence, floors.announcements)),
   );
+}
+
+// What the timeline lists: visible entries, minus removed notices. A removed notice has no tombstone; it survives only
+// in the change feed, so clients that had shown it can drop it.
+function listed(floors: FeedFloors) {
+  return and(visible(floors), or(isNull(chatMessage.noticeKind), isNull(chatMessage.removedAt)));
 }
 
 function readSequence(db: ReadDatabase, communityId: string, feed: ChatFeed, memberId: string) {
@@ -111,6 +117,7 @@ export class ChatService {
     const floors = historyFloors(db, member.communityId, member.id);
     const row = db.select().from(chatMessage).where(and(
       eq(chatMessage.communityId, member.communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId), visible(floors),
+      isNull(chatMessage.noticeKind),
     )).get();
     return row ? this.project(db, member, floors, row) : null;
   }
@@ -177,26 +184,26 @@ export class ChatService {
       if (query.around || (query.beforeSequence === undefined && query.afterSequence === undefined && firstUnreadSequence !== null)) {
         const around = query.around
           ? tx.select({ sequence: chatMessage.sequence }).from(chatMessage).where(and(
-              eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, query.around), visible(floors),
+              eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, query.around), listed(floors),
             )).get()?.sequence
           : firstUnreadSequence ?? undefined;
         if (around === undefined) throw missingMessage();
         const before = Math.floor((query.limit - 1) / 2);
         const older = tx.select().from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lte(chatMessage.sequence, around), visible(floors),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lte(chatMessage.sequence, around), listed(floors),
         )).orderBy(desc(chatMessage.sequence)).limit(before + 1).all().reverse();
         const newer = tx.select().from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, around), visible(floors),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, around), listed(floors),
         )).orderBy(asc(chatMessage.sequence)).limit(query.limit - older.length).all();
         rows = [...older, ...newer];
       } else if (query.afterSequence !== undefined) {
         rows = tx.select().from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, query.afterSequence), visible(floors),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, query.afterSequence), listed(floors),
         )).orderBy(asc(chatMessage.sequence)).limit(query.limit).all();
       } else {
         rows = tx.select().from(chatMessage).where(and(
           eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed),
-          query.beforeSequence === undefined ? undefined : lt(chatMessage.sequence, query.beforeSequence), visible(floors),
+          query.beforeSequence === undefined ? undefined : lt(chatMessage.sequence, query.beforeSequence), listed(floors),
         )).orderBy(desc(chatMessage.sequence)).limit(query.limit).all().reverse();
       }
       const first = rows.at(0)?.sequence;
@@ -204,10 +211,10 @@ export class ChatService {
       return {
         items: rows.map((row) => this.project(tx, member, floors, row)),
         hasOlder: first !== undefined && tx.select({ id: chatMessage.id }).from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lt(chatMessage.sequence, first), visible(floors),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lt(chatMessage.sequence, first), listed(floors),
         )).get() !== undefined,
         hasNewer: last !== undefined && tx.select({ id: chatMessage.id }).from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, last), visible(floors),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, last), listed(floors),
         )).get() !== undefined,
         changeCursor: head.changeHead,
         feedHead: head.messageHead,
@@ -230,7 +237,7 @@ export class ChatService {
       };
       // SQLite lower() folds ASCII; instr treats percent and underscore as literal text.
       const rows = tx.select().from(chatMessage).where(and(
-        eq(chatMessage.communityId, communityId), visible(floors), isNull(chatMessage.removedAt), isNotNull(chatMessage.body),
+        eq(chatMessage.communityId, communityId), visible(floors), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind), isNotNull(chatMessage.body),
         sql`instr(lower(${chatMessage.body}), lower(${query.q})) > 0`,
         cursor ? or(lt(chatMessage.createdAt, new Date(cursor.at)), and(eq(chatMessage.createdAt, new Date(cursor.at)), lt(chatMessage.id, cursor.id))) : undefined,
       )).orderBy(desc(chatMessage.createdAt), desc(chatMessage.id)).limit(query.limit + 1).all();
@@ -253,7 +260,7 @@ export class ChatService {
         eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
       )).get()?.head ?? 0;
       const rows = tx.select().from(chatMessage).where(and(
-        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), visible(floors), isNull(chatMessage.removedAt), isNotNull(chatMessage.pinnedAt),
+        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), visible(floors), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind), isNotNull(chatMessage.pinnedAt),
         cursor ? or(lt(chatMessage.pinnedAt, new Date(cursor.at)), and(eq(chatMessage.pinnedAt, new Date(cursor.at)), lt(chatMessage.id, cursor.id))) : undefined,
       )).orderBy(desc(chatMessage.pinnedAt), desc(chatMessage.id)).limit(query.limit + 1).all();
       const items = rows.slice(0, query.limit);
@@ -292,17 +299,9 @@ export class ChatService {
         const quote = tx.select().from(chatMessage).where(and(
           eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, input.quoteMessageId), visible(floors),
         )).get();
-        if (!quote || quote.removedAt) throw missingMessage();
+        if (!quote || quote.removedAt || quote.noticeKind) throw missingMessage();
       }
-      tx.insert(chatFeedHead).values({ communityId, feed }).onConflictDoNothing().run();
-      const current = tx.select().from(chatFeedHead).where(and(
-        eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
-      )).get();
-      if (!current) throw new Error("Missing chat feed head");
-      const nextSequence = current.messageHead + 1;
-      tx.update(chatFeedHead).set({ messageHead: nextSequence }).where(and(
-        eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
-      )).run();
+      const nextSequence = reserveSequence(tx, communityId, feed);
       const now = new Date();
       const row = tx.insert(chatMessage).values({
         id: randomUUID(), communityId, feed, authorId: member.id, createOperationKey: operationKey,
@@ -468,7 +467,8 @@ export class ChatService {
       const row = tx.select().from(chatMessage).where(and(
         eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId), visible(floors),
       )).get();
-      if (!row) throw missingMessage();
+      // Notices are not messages: nothing can be edited, removed, reacted to, or pinned on one.
+      if (!row || row.noticeKind) throw missingMessage();
       if ((kind === "reaction" || kind === "pin") && row.removedAt) throw missingMessage();
       if (row.removedAt || ("expectedVersion" in input && row.version !== input.expectedVersion)) {
         throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
@@ -489,6 +489,7 @@ export class ChatService {
   }
 
   private project(db: ReadDatabase, member: Member, floors: FeedFloors, row: typeof chatMessage.$inferSelect): ChatMessage {
+    if (row.noticeKind) return this.projectNotice(db, row);
     const author = db.select({ id: membership.id, displayName: membership.displayName }).from(membership).where(and(
       eq(membership.communityId, row.communityId), eq(membership.id, row.authorId),
     )).get() ?? null;
@@ -531,6 +532,44 @@ export class ChatService {
       pinned: row.pinnedAt !== null,
       pinRevision: row.pinRevision,
       reactions,
+      notice: null,
+    };
+  }
+
+  // A notice is served without body, quote, reactions, or pin. Unshared attendance has no author, so the member is
+  // not named in pages or in the change feed; the notice is the same for every reader, including the member.
+  private projectNotice(db: ReadDatabase, row: typeof chatMessage.$inferSelect): ChatMessage {
+    const attendance = row.noticeKind === "meetup-attendance" && row.noticeMeetupId ? {
+      kind: "meetup-attendance" as const,
+      meetup: {
+        id: row.noticeMeetupId,
+        title: db.select({ title: meetup.title }).from(meetup).where(and(eq(meetup.communityId, row.communityId), eq(meetup.id, row.noticeMeetupId))).get()?.title ?? "",
+      },
+      attendanceShared: row.noticeShared === true,
+    } : null;
+    const named = attendance === null || attendance.attendanceShared;
+    return {
+      id: row.id,
+      feed: row.feed,
+      sequence: row.sequence,
+      version: row.version,
+      body: null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+      author: named ? db.select({ id: membership.id, displayName: membership.displayName }).from(membership).where(and(
+        eq(membership.communityId, row.communityId), eq(membership.id, row.authorId),
+      )).get() ?? null : null,
+      isOwn: false,
+      edited: false,
+      removed: row.removedAt !== null,
+      quote: null,
+      meetup: null,
+      thread: null,
+      reactionRevision: 0,
+      pinned: false,
+      pinRevision: 0,
+      reactions: [],
+      notice: attendance ?? { kind: "member-joined" },
     };
   }
 
