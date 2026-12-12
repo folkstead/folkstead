@@ -1,9 +1,11 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Community } from "../../../../libs/contracts/src/community";
-import { Button, ChevronIcon, Chip, EmptyState, PageHeader } from "../../../../libs/ui/src/controls";
+import { Button, ChevronIcon, Chip, EmptyState, PageHeader, UnreadCount } from "../../../../libs/ui/src/controls";
 import { Icon } from "../../../../libs/ui/src/icons";
 import { communityPath } from "../api";
+import { shownCount } from "../features/chat/chat-rail";
+import { useChatNavUnread } from "../features/chat/chat-nav-unread";
 import { enterChatCommunity } from "../features/chat/draft-store";
 import { urls } from "../native";
 
@@ -85,6 +87,10 @@ export function CommunityFrame({ community }: { community: Community }) {
   const moreRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const section = pathname.split("/")[3] ?? "";
+  const unread = useChatNavUnread(community.id, pathname);
+  const unreadId = useId();
+  const chatBadge = unread > 0 ? <UnreadCount>{shownCount(unread)}</UnreadCount> : null;
+  const chatDescription = unread > 0 ? unreadId : undefined;
   const secondaryActive = ["members", "profile", "invitations", "admin", "conversations"].includes(section);
 
   useEffect(() => setMoreOpen(false), [community.id, href]);
@@ -104,10 +110,11 @@ export function CommunityFrame({ community }: { community: Community }) {
 
   return (
     <div className="community-view" data-theme={community.theme}>
+      {unread > 0 && <span className="sr-only" id={unreadId}>{unread} unread in Chat</span>}
       <nav className="community-nav" aria-label="Community">
         <Link to="/c/$slug/home" params={params} activeOptions={{ exact: true }}>Home</Link>
         <Link to="/c/$slug/meetups" params={params}>Meetups</Link>
-        <Link to="/c/$slug/chat" params={params}>Chat</Link>
+        <Link to="/c/$slug/chat" params={params} aria-describedby={chatDescription}>Chat{chatBadge}</Link>
         <Link to="/c/$slug/conversations" params={params}>Discussions</Link>
         <Link to="/c/$slug/members" params={params}>Members</Link>
         <Link to="/c/$slug/profile" params={params}>Profile</Link>
@@ -120,8 +127,8 @@ export function CommunityFrame({ community }: { community: Community }) {
         <Link to="/c/$slug/meetups" params={params}>
           <NavIcon name="calendar" /> <span>Meetups</span>
         </Link>
-        <Link to="/c/$slug/chat" params={params}>
-          <NavIcon name="chat" /> <span>Chat</span>
+        <Link to="/c/$slug/chat" params={params} aria-describedby={chatDescription}>
+          <NavIcon name="chat" /> <span>Chat</span>{chatBadge}
         </Link>
         <div
           className="community-mobile-more"

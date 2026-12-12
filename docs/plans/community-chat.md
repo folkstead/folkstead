@@ -1,9 +1,8 @@
 # Community Chat implementation plan
 
 Status: Slice 1 merged in PR #18. Slice 2 merged in PR #25. Slice 3 merged in
-PR #28. The history access setting and Slice 4 (member reporting) are implemented.
-Slice 5 (direct messages) was decided on Dec 11, 2026 and is authorized for
-implementation.
+PR #28. The history access setting, Slice 4 (member reporting), and Slice 5 (direct
+messages) are implemented.
 
 [Planning index](../plans.md) · [Meetups and Chat roadmap](meetups-and-chat.md) ·
 [Account boundaries](accounts-and-owner-access.md) ·
@@ -396,14 +395,40 @@ anything else in the community.
 
 ## Slice 5 — Community-local direct messages
 
-Status: Decisions confirmed and implementation authorized on Dec 11, 2026.
-Depends on Slice 4.
+Status: Implemented. Decisions confirmed on Dec 11, 2026. Depends on Slice 4.
+
+Conversations live at `/c/$slug/chat/messages`, with `/messages/new` for the
+member picker and `/messages/$conversationId` for one conversation. A member's
+profile has a **Message** action. A member can start 20 new conversations
+in 24 hours. An owner's change to the **Direct Messages** setting reaches a
+member's open page on its next load, not live. Chat search does not list
+direct messages in its rail.
+
+Virtue Crew was re-inspected at `59f08a4f1139973cdc8a1db63acb170598594282`.
+Carried forward: one conversation per pair, participant checks on every
+operation, the shared timeline, and blocking that stops sending both ways.
+Intentional differences: a conversation belongs to one community and one pair
+of memberships, owners and staff cannot read it, owners can turn the feature
+off, a block looks the same to the blocked member as the other member
+leaving, and a reported direct message shares only that one message.
+[Conversation kinds](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L43)
+· [Participant lookup](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L257-L264)
+· [Opening a conversation](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L663-L668)
+· [Sending checks](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L976-L983)
+· [Member boundaries](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/member-boundaries.ts#L5-L28)
+
+Verify at phone width: open **Chat → Messages**, start a conversation from
+**New Message**, send and receive a message, and confirm the unread count on
+the **Messages** tab and the Chat navigation item. Block the other member and
+confirm they see only the neutral notice. As an owner, turn **Direct
+Messages** off under **Admin → Privacy & Access** and confirm members can
+read but not send.
 
 Two active members of the same community can message each other privately.
 Virtue Crew at `59f08a4f1139973cdc8a1db63acb170598594282` has 1:1 direct
 messages with participant checks and blocking, as recorded in the
-[reference findings](reference-findings.md). Re-inspect that source when
-implementation starts. Folkstead differs in three ways. Conversations belong to
+[reference findings](reference-findings.md). Folkstead differs in three ways.
+Conversations belong to
 one community and one pair of memberships, so nothing links a person's
 identities across communities. Owners moderate shared feeds and have no access
 to private conversations. Owners can turn direct messages off.

@@ -1,18 +1,25 @@
-import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
-import { and, desc, eq, isNotNull, lt, lte, ne, or } from "drizzle-orm";
+import { BadRequestException, ConflictException, HttpException, HttpStatus, NotFoundException } from "@nestjs/common";
+import { and, count, desc, eq, gt, isNotNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
-import type { ChatReportItem, ChatReportListQuery, ResolveChatReport, ResolveStaffChatReport } from "../../../../libs/contracts/src/chat-report.js";
+import { chatReportDailyLimit } from "../../../../libs/contracts/src/chat-report.js";
+import type {
+  ChatReportItem, ChatReportListQuery, ChatReportPreview, ChatReportReceipt, ResolveChatReport, ResolveStaffChatReport,
+} from "../../../../libs/contracts/src/chat-report.js";
+import { activeCommunityMember } from "../communities/membership.guard.js";
 import type { AppDatabase } from "../db/database.js";
-import { chatMessageReport, community, membership } from "../db/schema.js";
+import { chatMessageReport, community, directMessageReport, membership, user } from "../db/schema.js";
 import { fingerprint } from "./chat.service.js";
 
-// Everything the reporting and review flows share. Report rows are read only through these helpers, so they
-// can never reach the timeline, changes, search, pins, or live events.
+// Everything the reporting and review flows share. Reports about shared-feed messages and about direct messages
+// are stored in two tables and read only through these helpers, together, so reviewers see one list and the
+// limits hold across both. Report rows can never reach a timeline, changes, search, pins, or live events.
 export type ReportDatabase = Pick<AppDatabase, "select" | "insert" | "update">;
-export type ReportRow = typeof chatMessageReport.$inferSelect;
+type ReadDatabase = Pick<ReportDatabase, "select">;
 
+const day = 86_400_000;
 const reporter = alias(membership, "report_reporter");
 const reported = alias(membership, "report_reported");
 
@@ -27,47 +34,101 @@ export function isExpired(expiresAt: Date, now: Date) {
 // Removes the evidence text, attachment note, reason, and resolution note from expired reports and keeps the
 // content-free record: members, feed, message, outcome, resolver, and times.
 export function purgeExpiredChatReports(db: ReportDatabase, now = new Date()) {
-  return db.update(chatMessageReport).set({ evidenceText: null, attachmentKind: null, attachmentTitle: null, reason: null, note: null })
+  const shared = db.update(chatMessageReport).set({ evidenceText: null, attachmentKind: null, attachmentTitle: null, reason: null, note: null })
     .where(and(
       lte(chatMessageReport.expiresAt, now),
       or(isNotNull(chatMessageReport.evidenceText), isNotNull(chatMessageReport.attachmentKind), isNotNull(chatMessageReport.attachmentTitle),
         isNotNull(chatMessageReport.reason), isNotNull(chatMessageReport.note)),
     )).run().changes;
+  const direct = db.update(directMessageReport).set({ evidenceText: null, reason: null, note: null })
+    .where(and(
+      lte(directMessageReport.expiresAt, now),
+      or(isNotNull(directMessageReport.evidenceText), isNotNull(directMessageReport.reason), isNotNull(directMessageReport.note)),
+    )).run().changes;
+  return shared + direct;
 }
 
-function reportQuery(db: Pick<ReportDatabase, "select">) {
+const names = {
+  communityName: community.name,
+  reporterName: reporter.displayName,
+  reporterStatus: reporter.status,
+  reportedName: reported.displayName,
+  reportedStatus: reported.status,
+};
+
+function sharedReportQuery(db: ReadDatabase) {
+  const table = chatMessageReport;
   return db.select({
-    report: chatMessageReport,
-    communityName: community.name,
-    reporterName: reporter.displayName,
-    reporterStatus: reporter.status,
-    reportedName: reported.displayName,
-    reportedStatus: reported.status,
-  }).from(chatMessageReport)
-    .innerJoin(community, eq(community.id, chatMessageReport.communityId))
-    .innerJoin(reporter, and(eq(reporter.communityId, chatMessageReport.communityId), eq(reporter.id, chatMessageReport.reporterId)))
-    .innerJoin(reported, and(eq(reported.communityId, chatMessageReport.communityId), eq(reported.id, chatMessageReport.reportedId)));
+    report: {
+      id: table.id, communityId: table.communityId, feed: table.feed, messageId: table.messageId, messageVersion: table.messageVersion,
+      reportedId: table.reportedId, version: table.version, submittedAt: table.submittedAt, expiresAt: table.expiresAt, status: table.status,
+      outcome: table.outcome, note: table.note, resolvedAt: table.resolvedAt, reason: table.reason, evidenceText: table.evidenceText,
+      attachmentKind: table.attachmentKind, attachmentTitle: table.attachmentTitle,
+      resolveOperationKey: table.resolveOperationKey, resolveFingerprint: table.resolveFingerprint,
+    },
+    ...names,
+  }).from(table)
+    .innerJoin(community, eq(community.id, table.communityId))
+    .innerJoin(reporter, and(eq(reporter.communityId, table.communityId), eq(reporter.id, table.reporterId)))
+    .innerJoin(reported, and(eq(reported.communityId, table.communityId), eq(reported.id, table.reportedId)));
 }
-export type JoinedReport = ReturnType<ReturnType<typeof reportQuery>["all"]>[number];
+
+// The same shape for a direct-message report. It has no attachment, and its conversation never leaves this table.
+function directReportQuery(db: ReadDatabase) {
+  const table = directMessageReport;
+  return db.select({
+    report: {
+      id: table.id, communityId: table.communityId, feed: sql<"direct">`'direct'`, messageId: table.messageId, messageVersion: table.messageVersion,
+      reportedId: table.reportedId, version: table.version, submittedAt: table.submittedAt, expiresAt: table.expiresAt, status: table.status,
+      outcome: table.outcome, note: table.note, resolvedAt: table.resolvedAt, reason: table.reason, evidenceText: table.evidenceText,
+      attachmentKind: sql<"meetup" | "discussion" | null>`null`, attachmentTitle: sql<string | null>`null`,
+      resolveOperationKey: table.resolveOperationKey, resolveFingerprint: table.resolveFingerprint,
+    },
+    ...names,
+  }).from(table)
+    .innerJoin(community, eq(community.id, table.communityId))
+    .innerJoin(reporter, and(eq(reporter.communityId, table.communityId), eq(reporter.id, table.reporterId)))
+    .innerJoin(reported, and(eq(reported.communityId, table.communityId), eq(reported.id, table.reportedId)));
+}
+export type JoinedReport = ReturnType<ReturnType<typeof sharedReportQuery>["all"]>[number] | ReturnType<ReturnType<typeof directReportQuery>["all"]>[number];
+export type ReportRecord = JoinedReport["report"];
+
+// Which reports a reviewer may read, as one condition per table.
+export interface ReportScope { shared: SQL | undefined; direct: SQL | undefined }
 
 // Reports disclosed as going to the community's owners, except one about the viewer, who must not know it exists.
 // Who may read them follows current roles; the caller has already required the viewer to be an active owner.
-export function ownerReports(communityId: string, viewerId: string) {
-  return and(eq(chatMessageReport.communityId, communityId), eq(chatMessageReport.audience, "owners"), ne(chatMessageReport.reportedId, viewerId));
+export function ownerReports(communityId: string, viewerId: string): ReportScope {
+  return {
+    shared: and(eq(chatMessageReport.communityId, communityId), eq(chatMessageReport.audience, "owners"), ne(chatMessageReport.reportedId, viewerId)),
+    direct: and(eq(directMessageReport.communityId, communityId), eq(directMessageReport.audience, "owners"), ne(directMessageReport.reportedId, viewerId)),
+  };
 }
 
 // Reports disclosed as going to platform staff, whatever the community's owners are now.
-export function staffReports() {
-  return eq(chatMessageReport.audience, "staff");
+export function staffReports(): ReportScope {
+  return { shared: eq(chatMessageReport.audience, "staff"), direct: eq(directMessageReport.audience, "staff") };
 }
 
-export function findReport(db: Pick<ReportDatabase, "select">, where: SQL | undefined, reportId: string) {
-  return reportQuery(db).where(and(eq(chatMessageReport.id, reportId), where)).get();
+export function findReport(db: ReadDatabase, scope: ReportScope, reportId: string): JoinedReport | undefined {
+  return sharedReportQuery(db).where(and(eq(chatMessageReport.id, reportId), scope.shared)).get()
+    ?? directReportQuery(db).where(and(eq(directMessageReport.id, reportId), scope.direct)).get();
+}
+
+export function openReportCount(db: ReadDatabase, scope: ReportScope, now: Date) {
+  const shared = db.select({ value: count() }).from(chatMessageReport).where(and(
+    scope.shared, eq(chatMessageReport.status, "open"), gt(chatMessageReport.expiresAt, now),
+  )).get()?.value ?? 0;
+  const direct = db.select({ value: count() }).from(directMessageReport).where(and(
+    scope.direct, eq(directMessageReport.status, "open"), gt(directMessageReport.expiresAt, now),
+  )).get()?.value ?? 0;
+  return shared + direct;
 }
 
 const cursorSchema = z.strictObject({
   scope: z.enum(["owner", "staff"]), key: z.string().min(1), at: z.number().int().min(0).max(8_640_000_000_000_000), id: z.string().min(1),
 });
+type ReportCursor = z.infer<typeof cursorSchema>;
 
 function decodeCursor(value: string | undefined, scope: "owner" | "staff", key: string) {
   if (!value) return undefined;
@@ -83,22 +144,85 @@ function decodeCursor(value: string | undefined, scope: "owner" | "staff", key: 
   }
 }
 
-// Newest first, one extra row decides whether another page exists. The cursor is bound to the community
-// (or the staff list) it came from.
-export function reportPage(
-  db: Pick<ReportDatabase, "select">, where: SQL | undefined, scope: "owner" | "staff", key: string, query: ChatReportListQuery,
-) {
-  const cursor = decodeCursor(query.cursor, scope, key);
-  const rows = reportQuery(db).where(and(
-    where,
-    cursor ? or(lt(chatMessageReport.submittedAt, new Date(cursor.at)), and(eq(chatMessageReport.submittedAt, new Date(cursor.at)), lt(chatMessageReport.id, cursor.id))) : undefined,
-  )).orderBy(desc(chatMessageReport.submittedAt), desc(chatMessageReport.id)).limit(query.limit + 1).all();
+function olderThan(submittedAt: AnySQLiteColumn, id: AnySQLiteColumn, cursor: ReportCursor | undefined) {
+  return cursor ? or(lt(submittedAt, new Date(cursor.at)), and(eq(submittedAt, new Date(cursor.at)), lt(id, cursor.id))) : undefined;
+}
+
+function newestFirst(left: { submittedAt: Date; id: string }, right: { submittedAt: Date; id: string }) {
+  return right.submittedAt.getTime() - left.submittedAt.getTime() || (left.id < right.id ? 1 : left.id > right.id ? -1 : 0);
+}
+
+// Newest first across both tables; one extra row decides whether another page exists. The cursor is bound to
+// the community (or the staff list) it came from.
+export function reportPage(db: ReadDatabase, scope: ReportScope, name: "owner" | "staff", key: string, query: ChatReportListQuery) {
+  const cursor = decodeCursor(query.cursor, name, key);
+  const shared = sharedReportQuery(db).where(and(scope.shared, olderThan(chatMessageReport.submittedAt, chatMessageReport.id, cursor)))
+    .orderBy(desc(chatMessageReport.submittedAt), desc(chatMessageReport.id)).limit(query.limit + 1).all();
+  const direct = directReportQuery(db).where(and(scope.direct, olderThan(directMessageReport.submittedAt, directMessageReport.id, cursor)))
+    .orderBy(desc(directMessageReport.submittedAt), desc(directMessageReport.id)).limit(query.limit + 1).all();
+  const rows: JoinedReport[] = [...shared, ...direct].sort((left, right) => newestFirst(left.report, right.report));
   const items = rows.slice(0, query.limit);
   const last = items.at(-1);
   const next = rows.length > query.limit && last
-    ? Buffer.from(JSON.stringify({ scope, key, at: last.report.submittedAt.getTime(), id: last.report.id })).toString("base64url")
+    ? Buffer.from(JSON.stringify({ scope: name, key, at: last.report.submittedAt.getTime(), id: last.report.id })).toString("base64url")
     : null;
   return { rows: items, nextCursor: next };
+}
+
+// What a reporter sees of their own reports, newest first across both tables.
+export function reporterReceipts(db: ReadDatabase, communityId: string, reporterId: string, limit: number): ChatReportReceipt[] {
+  const shared = db.select({
+    id: chatMessageReport.id, feed: chatMessageReport.feed, messageId: chatMessageReport.messageId, status: chatMessageReport.status,
+    submittedAt: chatMessageReport.submittedAt, expiresAt: chatMessageReport.expiresAt,
+  }).from(chatMessageReport)
+    .where(and(eq(chatMessageReport.communityId, communityId), eq(chatMessageReport.reporterId, reporterId)))
+    .orderBy(desc(chatMessageReport.submittedAt), desc(chatMessageReport.id)).limit(limit).all();
+  const direct = db.select({
+    id: directMessageReport.id, feed: sql<"direct">`'direct'`, messageId: directMessageReport.messageId, status: directMessageReport.status,
+    submittedAt: directMessageReport.submittedAt, expiresAt: directMessageReport.expiresAt,
+  }).from(directMessageReport)
+    .where(and(eq(directMessageReport.communityId, communityId), eq(directMessageReport.reporterId, reporterId)))
+    .orderBy(desc(directMessageReport.submittedAt), desc(directMessageReport.id)).limit(limit).all();
+  return [...shared, ...direct].sort(newestFirst).slice(0, limit).map(reportReceipt);
+}
+
+export function reportReceipt(report: Pick<ReportRecord, "id" | "feed" | "messageId" | "status" | "submittedAt" | "expiresAt">): ChatReportReceipt {
+  return {
+    id: report.id, feed: report.feed, messageId: report.messageId, status: report.status,
+    submittedAt: report.submittedAt.toISOString(), expiresAt: report.expiresAt.toISOString(),
+  };
+}
+
+// Current owners other than the reported member review; the only owner is reviewed by platform staff.
+export function reportAudience(db: ReadDatabase, staffConfigured: boolean, communityId: string, reportedId: string): ChatReportPreview["audience"] {
+  const otherOwner = db.select({ id: membership.id }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(and(
+    eq(membership.communityId, communityId), eq(membership.role, "owner"), ne(membership.id, reportedId), activeCommunityMember(),
+  )).get();
+  if (otherOwner) return "owners";
+  const subject = db.select({ role: membership.role }).from(membership).where(and(eq(membership.communityId, communityId), eq(membership.id, reportedId))).get();
+  return subject?.role === "owner" && staffConfigured ? "staff" : "unavailable";
+}
+
+// One limit for every report a member submits in a community, about shared-feed and direct messages alike.
+export function requireReportCapacity(db: ReadDatabase, communityId: string, reporterId: string, now: Date) {
+  const since = new Date(now.getTime() - day);
+  const shared = db.select({ value: count() }).from(chatMessageReport).where(and(
+    eq(chatMessageReport.communityId, communityId), eq(chatMessageReport.reporterId, reporterId), gt(chatMessageReport.submittedAt, since),
+  )).get()?.value ?? 0;
+  const direct = db.select({ value: count() }).from(directMessageReport).where(and(
+    eq(directMessageReport.communityId, communityId), eq(directMessageReport.reporterId, reporterId), gt(directMessageReport.submittedAt, since),
+  )).get()?.value ?? 0;
+  if (shared + direct >= chatReportDailyLimit) throw new HttpException({ code: "CHAT_REPORT_RATE_LIMITED" }, HttpStatus.TOO_MANY_REQUESTS);
+}
+
+// An operation key names one report submission, whichever kind of message it was about.
+export function requireUnusedReportOperation(db: ReadDatabase, communityId: string, reporterId: string, operationKey: string) {
+  const used = db.select({ id: chatMessageReport.id }).from(chatMessageReport).where(and(
+    eq(chatMessageReport.communityId, communityId), eq(chatMessageReport.reporterId, reporterId), eq(chatMessageReport.operationKey, operationKey),
+  )).get() ?? db.select({ id: directMessageReport.id }).from(directMessageReport).where(and(
+    eq(directMessageReport.communityId, communityId), eq(directMessageReport.reporterId, reporterId), eq(directMessageReport.operationKey, operationKey),
+  )).get();
+  if (used) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
 }
 
 const displayName = (name: string, status: string) => status === "revoked" ? null : name;
@@ -132,10 +256,14 @@ export function projectReport(row: JoinedReport, now: Date): ChatReportItem {
 
 // Marks one open report resolved, once. A retry of the same request replays; any other request against a
 // resolved or newer report is stale. Resolving records the outcome only: it removes and suspends nothing.
+// Nobody can remove a direct message for a reviewer, so that outcome does not apply to a direct-message report.
 export function resolveReport(
-  tx: ReportDatabase, report: ReportRow, input: ResolveChatReport | ResolveStaffChatReport, operationKey: string,
+  tx: ReportDatabase, report: ReportRecord, input: ResolveChatReport | ResolveStaffChatReport, operationKey: string,
   resolver: { membershipId: string } | { staffAccountId: string },
 ) {
+  if (report.feed === "direct" && input.outcome === "message-removed") {
+    throw new BadRequestException({ code: "INVALID_INPUT", fieldErrors: { outcome: ["A direct message cannot be removed by a reviewer."] } });
+  }
   const note = input.note || null;
   const requestFingerprint = fingerprint({ outcome: input.outcome, note, expectedVersion: input.expectedVersion });
   if (report.resolveOperationKey === operationKey) {
@@ -143,10 +271,12 @@ export function resolveReport(
     return;
   }
   if (report.status !== "open" || report.version !== input.expectedVersion) throw new ConflictException({ code: "CHAT_REPORT_VERSION_CONFLICT" });
-  tx.update(chatMessageReport).set({
-    status: "resolved", version: report.version + 1, outcome: input.outcome, note, resolvedAt: new Date(),
+  const values = {
+    status: "resolved" as const, version: report.version + 1, outcome: input.outcome, note, resolvedAt: new Date(),
     resolverId: "membershipId" in resolver ? resolver.membershipId : null,
     resolvedByStaffId: "staffAccountId" in resolver ? resolver.staffAccountId : null,
     resolveOperationKey: operationKey, resolveFingerprint: requestFingerprint,
-  }).where(eq(chatMessageReport.id, report.id)).run();
+  };
+  if (report.feed === "direct") tx.update(directMessageReport).set(values).where(eq(directMessageReport.id, report.id)).run();
+  else tx.update(chatMessageReport).set(values).where(eq(chatMessageReport.id, report.id)).run();
 }

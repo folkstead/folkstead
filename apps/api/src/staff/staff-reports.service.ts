@@ -5,7 +5,7 @@ import type {
   ChatReportListQuery, ResolveStaffChatReport, StaffChatReportItem, StaffChatReportList, StaffSession,
 } from "../../../../libs/contracts/src/chat-report.js";
 import { findReport, missingReport, projectReport, purgeExpiredChatReports, reportPage, resolveReport, staffReports } from "../chat/chat-report-records.js";
-import type { JoinedReport, ReportDatabase } from "../chat/chat-report-records.js";
+import type { JoinedReport, ReportDatabase, ReportRecord } from "../chat/chat-report-records.js";
 import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
 import { DATABASE } from "../db/database.js";
@@ -47,7 +47,7 @@ export class StaffReportsService {
       const found = findReport(tx, staffReports(), reportId);
       if (!found) throw missingReport();
       const now = new Date();
-      this.log(tx, accountId, found.report.id, "view", now);
+      this.log(tx, accountId, found.report, "view", now);
       return project(found, now);
     });
   }
@@ -60,7 +60,7 @@ export class StaffReportsService {
       if (!found) throw missingReport();
       resolveReport(tx, found.report, input, operationKey, { staffAccountId: accountId });
       const now = new Date();
-      this.log(tx, accountId, found.report.id, "resolve", now);
+      this.log(tx, accountId, found.report, "resolve", now);
       const resolved = findReport(tx, staffReports(), reportId);
       if (!resolved) throw missingReport();
       return project(resolved, now);
@@ -77,7 +77,10 @@ export class StaffReportsService {
     if (!this.isStaff(tx, accountId)) throw new NotFoundException({ code: "NOT_FOUND" });
   }
 
-  private log(tx: ReportDatabase, staffAccountId: string, reportId: string | null, action: "list" | "view" | "resolve", createdAt: Date) {
-    tx.insert(staffAccessLog).values({ id: randomUUID(), staffAccountId, reportId, action, createdAt }).run();
+  private log(tx: ReportDatabase, staffAccountId: string, report: ReportRecord | null, action: "list" | "view" | "resolve", createdAt: Date) {
+    const direct = report?.feed === "direct";
+    tx.insert(staffAccessLog).values({
+      id: randomUUID(), staffAccountId, reportId: report && !direct ? report.id : null, directReportId: report && direct ? report.id : null, action, createdAt,
+    }).run();
   }
 }

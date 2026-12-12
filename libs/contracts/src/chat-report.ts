@@ -10,6 +10,11 @@ export const chatReportReasonMaxLength = 500;
 export const chatReportNoteMaxLength = 500;
 export const chatReportMineLimit = 50;
 
+// Where the reported message was: one of the shared feeds, or a direct message. A direct-message report
+// carries only that message's text; reviewers never get its conversation or a link to it.
+export const chatReportFeedSchema = z.enum([...chatFeedSchema.options, "direct"]);
+export type ChatReportFeed = z.infer<typeof chatReportFeedSchema>;
+
 export const chatReportStatusSchema = z.enum(["open", "resolved"]);
 export type ChatReportStatus = z.infer<typeof chatReportStatusSchema>;
 
@@ -34,7 +39,7 @@ export type CreateChatReport = z.infer<typeof createChatReportSchema>;
 // What the reporter sees of their own report: its status and dates only.
 export const chatReportReceiptSchema = z.strictObject({
   id: z.uuid(),
-  feed: chatFeedSchema,
+  feed: chatReportFeedSchema,
   messageId: z.uuid(),
   submittedAt: z.iso.datetime(),
   expiresAt: z.iso.datetime(),
@@ -50,6 +55,7 @@ export const chatReportEvidenceSchema = z.strictObject({
   attachment: z.strictObject({ kind: z.enum(["meetup", "discussion"]), title: z.string() }).nullable(),
 });
 
+// Owners cannot remove a direct message, so "message-removed" is not an outcome for a direct-message report.
 export const communityChatReportOutcomeSchema = z.enum(["no-action", "message-removed", "member-action"]);
 export const staffChatReportOutcomeSchema = z.enum(["no-action", "community-suspended", "account-suspended"]);
 export const chatReportOutcomeSchema = z.enum(["no-action", "message-removed", "member-action", "community-suspended", "account-suspended"]);
@@ -58,7 +64,7 @@ export type ChatReportOutcome = z.infer<typeof chatReportOutcomeSchema>;
 // Display names are community-scoped and null for a member who has left.
 const reportFields = {
   id: z.uuid(),
-  feed: chatFeedSchema,
+  feed: chatReportFeedSchema,
   messageId: z.uuid(),
   messageVersion: z.number().int().positive(),
   version: z.number().int().positive(),
@@ -80,7 +86,8 @@ export type ChatReportItem = z.infer<typeof chatReportItemSchema>;
 
 export const chatReportDetailSchema = z.strictObject({
   ...reportFields,
-  liveMessage: z.strictObject({ feed: chatFeedSchema, messageId: z.uuid(), state: z.enum(["available", "removed", "unavailable"]) }),
+  // Null for a direct-message report: reviewers get no live state or link for it.
+  liveMessage: z.strictObject({ feed: chatFeedSchema, messageId: z.uuid(), state: z.enum(["available", "removed", "unavailable"]) }).nullable(),
 });
 export type ChatReportDetail = z.infer<typeof chatReportDetailSchema>;
 

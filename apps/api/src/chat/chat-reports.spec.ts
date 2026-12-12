@@ -343,7 +343,7 @@ it("keeps evidence when the author or an owner removes the live message", async 
   for (const [report, text] of [[byAuthor, "Remove me myself"], [ownerReport, "Owner removes this"]] as const) {
     const detail = chatReportDetailSchema.parse(await (await get(reportsPath(`/${report.id}`), cookies.owner)).json());
     expect(detail.evidence?.text).toBe(text);
-    expect(detail.liveMessage.state).toBe("removed");
+    expect(detail.liveMessage?.state).toBe("removed");
   }
   const page = chatPageSchema.parse(await (await get(base() + "/messages", cookies.erin)).json());
   expect(page.items.find((item) => item.id === author.id)).toMatchObject({ removed: true, body: null });
