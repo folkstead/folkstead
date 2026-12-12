@@ -280,9 +280,12 @@ need the same thing.
   person will see, show those choices in the preview and label them distinctly
   from that person’s saved selection.
 - Put values people need to compare next to each other in the reading order.
-  In a reschedule notice, pair each start time with its time zone and duration
+  In a reschedule notice, pair each start time with its duration
   under **Previously** and **Now**. A cancellation can fit in a compact row
   with its title and status. Use prose for additional context or an instruction.
+- Show times in the member’s local time without a time zone label. Name zones
+  only to disambiguate a range that crosses a clock change; otherwise they
+  appear only in profile and scheduling settings.
 - Keep content and control positions stable during background refreshes.
   Show an empty state after a successful load returns no items.
 

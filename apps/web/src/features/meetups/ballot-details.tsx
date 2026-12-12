@@ -43,18 +43,10 @@ function useBallotWrite({ denyAccess, refresh }: Pick<Refresh, "denyAccess" | "r
   return action;
 }
 
-/** A time in the viewer's zone and the planning zone, for use inside a label or a row. */
+/** A time in the viewer's zone, for use inside a label or a row. */
 function OptionTime({ ballot, option, id }: { ballot: Ballot; option: Option; id: string }) {
-  const viewerZone = localZone();
   const range = { startAt: option.startAt, durationMinutes: ballot.durationMinutes };
-  return (
-    <>
-      <span id={id + "-time"}><time dateTime={option.startAt}>{timeRange(range, viewerZone)}</time> <span className="meta">({viewerZone})</span></span>
-      <span id={id + "-planning"} className="meta">Planning time in {ballot.planningZone}
-        {ballot.planningZone === viewerZone ? " is the same." : <> · {timeRange(range, ballot.planningZone)}</>}
-      </span>
-    </>
-  );
+  return <span id={id + "-time"}><time dateTime={option.startAt}>{timeRange(range, localZone())}</time></span>;
 }
 
 function VoteForm({ ballot, path, refreshing, refresh, refreshError, denyAccess }: { ballot: Ballot; path: string } & Refresh) {
@@ -93,7 +85,7 @@ function VoteForm({ ballot, path, refreshing, refresh, refreshError, denyAccess 
             <li key={option.id} data-testid="ballot-option">
               <label className="check check-row">
                 <input type="checkbox" name="optionIds" value={option.id} checked={selected.includes(option.id)} disabled={!option.votable}
-                  aria-labelledby={`${id}-${option.id}-time`} aria-describedby={`${id}-${option.id}-planning`}
+                  aria-labelledby={`${id}-${option.id}-time`}
                   onChange={(event) => setDraft(event.target.checked ? [...selected, option.id] : selected.filter((chosen) => chosen !== option.id))} />
                 <span className="stack-tight">
                   <OptionTime ballot={ballot} option={option} id={`${id}-${option.id}`} />

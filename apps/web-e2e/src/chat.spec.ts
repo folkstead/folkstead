@@ -236,7 +236,8 @@ test("members share a Meetup and see live status and reaction changes", async ({
     const cardLink = member.getByRole("link", { name: title, exact: true });
     const memberRow = member.getByRole("article").filter({ has: cardLink });
     await expect(cardLink).toHaveAttribute("href", meetupUrl);
-    await expect(memberRow.getByText("(Asia/Tokyo)", { exact: true })).toBeVisible();
+    await expect(memberRow.locator(".chat-card time")).toContainText(/Jan 16.*5:00/);
+    await expect(memberRow).not.toContainText(/Asia\/Tokyo|GMT/);
     await expect(memberRow.getByText("Proposed", { exact: true })).toBeVisible();
     await memberRow.getByText("Actions", { exact: true }).click();
     await memberRow.getByRole("button", { name: "Add reaction", exact: true }).click();

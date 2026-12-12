@@ -707,6 +707,8 @@ it("shows updates to the member's meetups on Home", async () => {
   expect(rows.map((row) => row.querySelector("time")?.getAttribute("dateTime"))).toEqual(["2030-06-15T17:00:00.000Z", "2030-06-16T17:00:00.000Z"]);
   expect(rows[0]?.textContent).toContain("60 minutes");
   expect(rows[1]?.textContent).toContain("90 minutes");
+  expect(updated?.textContent).not.toContain("America/Los_Angeles");
+  expect(updated?.textContent).not.toMatch(/GMT|UTC/);
   expect(updated?.textContent).toContain("Changed location.");
   expect(Array.from(updated?.querySelectorAll("a") ?? []).find((link) => link.textContent?.startsWith("RSVP again"))?.getAttribute("href")).toBe(href);
   expect(removed?.getAttribute("data-tone")).toBe("danger");
@@ -1431,6 +1433,7 @@ it.each([
 const meetupId = "32fefb6c-9f10-4216-ad72-e182c2e36d02";
 const meetupsBase = "/api/communities/" + first.id + "/meetups";
 const meetupApi = meetupsBase + "/" + meetupId;
+const viewerZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
 const meetupUrl = "/c/" + first.slug + "/meetups/" + meetupId;
 const meetupFixture: MeetupDetail = {
   id: meetupId, title: "Recipe exchange", description: "Bring a recipe.", location: "Library kitchen",
@@ -1608,16 +1611,33 @@ it("retries a lost clear-RSVP response after refresh shows the reply was cleared
   expect(container.textContent).toContain("RSVP cleared.");
 });
 
-it("displays both endpoints in the planning zone when a meetup crosses a clock change", async () => {
+it("displays both endpoints with their zone abbreviations when a meetup crosses a clock change", async () => {
+  const original = process.env["TZ"];
+  process.env["TZ"] = "America/New_York";
+  try {
+    mockApi((url) => {
+      if (url === "/api/communities/" + first.slug) return Response.json(first);
+      if (url === meetupApi) return Response.json({ ...meetupFixture, startAt: "2030-11-03T05:30:00.000Z" });
+      return new Response(null, { status: 404 });
+    });
+    await visit(meetupUrl);
+    expect(container.textContent).toMatch(/1:30.*EDT.*1:30.*EST/);
+  } finally {
+    if (original === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = original;
+  }
+});
+
+it("shows a meetup time without a time zone label or planning time", async () => {
   mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
-    if (url === meetupApi) return Response.json({
-      ...meetupFixture, startAt: "2030-11-03T05:30:00.000Z", planningZone: "America/New_York",
-    });
-    return new Response(null, { status: 404 });
+    return url === meetupApi ? Response.json(meetupFixture) : new Response(null, { status: 404 });
   });
   await visit(meetupUrl);
-  expect(container.textContent).toMatch(/1:30.*EDT.*1:30.*EST/);
+  const time = container.querySelector("time")?.parentElement?.textContent ?? "";
+  expect(time).not.toContain(viewerZone());
+  expect(time).not.toMatch(/\b(GMT|UTC)|\b[A-Z]{2,4}T\b/);
+  expect(container.textContent).not.toContain("Planning time in");
 });
 
 it("keeps newer meetup data when older revalidation finishes later", async () => {
@@ -1669,18 +1689,16 @@ it("marks meetup status with text and a tone", async () => {
   expect(container.querySelectorAll("main .button--primary")).toHaveLength(1);
 });
 
-it("shows the planning time on a card only when it differs from the viewer's zone", async () => {
-  const viewerZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const elsewhere = viewerZone === "Pacific/Auckland" ? "Europe/Paris" : "Pacific/Auckland";
-  const items = [
-    listItem("00000000-0000-4000-8000-000000000004", "Home zone", { planningZone: viewerZone }),
-    listItem("00000000-0000-4000-8000-000000000005", "Other zone", { planningZone: elsewhere }),
-  ];
+it("shows neither the planning time nor a zone name on a card planned in another zone", async () => {
+  const elsewhere = viewerZone() === "Pacific/Auckland" ? "Europe/Paris" : "Pacific/Auckland";
+  const items = [listItem("00000000-0000-4000-8000-000000000005", "Other zone", { planningZone: elsewhere })];
   mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ ...emptyPage, items }));
   await visit("/c/sunday-table/meetups");
-  const [same, other] = Array.from(container.querySelectorAll("article"));
-  expect(same?.textContent).not.toContain("Planning time in");
-  expect(other?.textContent).toContain("Planning time in " + elsewhere);
+  const card = container.querySelector("article");
+  expect(card?.textContent).toContain("Other zone");
+  expect(card?.textContent).not.toContain("Planning time in");
+  expect(card?.textContent).not.toContain(elsewhere);
+  expect(card?.textContent).not.toContain(viewerZone());
 });
 
 it("asks before cancelling with a danger action", async () => {
@@ -2476,6 +2494,10 @@ it("lets a member select, revise and clear times with the response version", asy
   expect(container.querySelector("fieldset legend")?.textContent).toBe("Which times work for you?");
   expect(ballotBoxes()).toHaveLength(3);
   expect(container.textContent).not.toMatch(/members? can make this|No one yet/);
+  const optionText = container.querySelector("[data-testid=ballot-option]")?.textContent ?? "";
+  expect(optionText).not.toContain("Planning time in");
+  expect(optionText).not.toContain(viewerZone());
+  expect(optionText).not.toContain("America/Los_Angeles");
   expect(button("Save my times")?.disabled).toBe(true);
   expect(button("Clear my times")).toBeUndefined();
   await interact(() => { ballotBoxes()[0]?.click(); ballotBoxes()[2]?.click(); });
