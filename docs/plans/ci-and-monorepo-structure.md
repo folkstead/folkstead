@@ -431,7 +431,7 @@ decides Slice 11.
 - Verify: a change inside the feature reruns only its projects and the apps;
   a change to another feature leaves its tasks cached.
 
-Status: implemented in #N.
+Status: implemented in [#171](https://github.com/folkstead/folkstead/pull/171).
 
 As implemented:
 
