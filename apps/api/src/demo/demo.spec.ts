@@ -129,9 +129,14 @@ it("resets created domain data, removes old logos, and rejects old invitation to
   const topic = idSchema.parse(await (await app.request(base + "/threads", {
     cookie, json: { title: "A demo topic", body: "Only the sandbox." }, headers: { "idempotency-key": randomUUID() },
   })).json());
-  expect((await app.request(base + "/threads/" + topic.id + "/replies", {
+  const answer = await app.request(base + "/threads/" + topic.id + "/replies", {
     cookie, json: { body: "A reply" }, headers: { "idempotency-key": randomUUID() },
-  })).status).toBe(201);
+  });
+  expect(answer.status).toBe(201);
+  expect((await app.request(base + "/threads/" + topic.id + "/outcome", {
+    method: "PUT", cookie, json: { replyId: idSchema.parse(await answer.json()).id },
+  })).status).toBe(200);
+  expect(app.db.select().from(schema.threadOutcome).all()).toHaveLength(1);
   expect((await app.request(base + "/chat/community/messages", {
     cookie, json: { threadId: topic.id }, headers: { "idempotency-key": randomUUID() },
   })).status).toBe(201);
@@ -163,7 +168,7 @@ it("resets created domain data, removes old logos, and rejects old invitation to
   expect(await readdir(join(app.directory, "logos"))).toHaveLength(3);
   expect((await app.request("/api/dev/demo/reset", { method: "POST" })).status).toBe(200);
   expect(await readdir(join(app.directory, "logos"))).toEqual(["keep.txt"]);
-  for (const table of [schema.chatMessageThread, schema.chatMessage, schema.reply, schema.thread, schema.invitation, schema.communityLogo, schema.meetupChangeNotice, schema.meetupRsvp, schema.meetupMutation, schema.meetup]) {
+  for (const table of [schema.chatMessageThread, schema.chatMessage, schema.threadOutcome, schema.reply, schema.thread, schema.invitation, schema.communityLogo, schema.meetupChangeNotice, schema.meetupRsvp, schema.meetupMutation, schema.meetup]) {
     expect(app.db.select().from(table).all()).toEqual([]);
   }
   const next = await enter("alex");
