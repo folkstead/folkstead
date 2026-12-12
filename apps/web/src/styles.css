@@ -232,6 +232,7 @@ main { padding-top: 16px; }
 .meetup-fieldset { min-width: 0; }
 .meetup-form-group { border-top: 1px solid var(--border); padding-top: var(--space-4); }
 .meetup-form-group > h2 { margin-bottom: 0; }
+.meetup-form-group:first-child { border-top: 0; padding-top: 0; }
 .ballot-options { display: grid; }
 .ballot-options > li { display: grid; gap: var(--space-2); padding-block: var(--space-2); overflow-wrap: anywhere; }
 .ballot-options > li + li { border-top: 1px solid var(--border); }
