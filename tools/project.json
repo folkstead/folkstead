@@ -1,6 +1,7 @@
 {
   "name": "tools",
   "projectType": "library",
+  "tags": ["layer:tools"],
   "sourceRoot": "tools",
   "targets": {
     "lint": { "command": "eslint tools" },

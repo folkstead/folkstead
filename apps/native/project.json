@@ -1,6 +1,7 @@
 {
   "name": "native",
   "projectType": "application",
+  "tags": ["layer:native"],
   "sourceRoot": "apps/native",
   "targets": {
     "lint": { "command": "eslint apps/native", "inputs": ["{projectRoot}/*.ts", "{projectRoot}/tsconfig.json", "shared"] },

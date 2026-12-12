@@ -1,6 +1,7 @@
 {
   "name": "ui",
   "projectType": "library",
+  "tags": ["layer:ui"],
   "sourceRoot": "libs/ui/src",
   "targets": {
     "lint": { "command": "eslint libs/ui" },

@@ -1,6 +1,7 @@
 {
   "name": "web-e2e",
   "projectType": "application",
+  "tags": ["layer:e2e"],
   "sourceRoot": "apps/web-e2e/src",
   "implicitDependencies": ["web", "api"],
   "targets": {
