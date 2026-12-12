@@ -15,7 +15,7 @@ const birthdayId = "10000000-0000-4000-8000-000000000003";
 const sectionId = "10000000-0000-4000-8000-000000000004";
 const subsectionId = "10000000-0000-4000-8000-000000000005";
 const birthday = { id: birthdayId, name: "Birthday", type: "date" as const, format: "month-day" as const, value: "01-01" };
-const birthdayField = { ...birthday, helpText: "", shared: true, version: 1, sharing: "member-chooses" as const, recipients: [] };
+const birthdayField = { ...birthday, helpText: "", required: false, shared: true, version: 1, sharing: "member-chooses" as const, recipients: [] };
 const groupedLayout = {
   sections: [{ id: sectionId, name: "Celebrations", icon: "cake" as const, fieldIds: [],
     subsections: [{ id: subsectionId, name: "Personal dates", fieldIds: [birthdayId] }] }],
@@ -286,7 +286,7 @@ const phoneId = "10000000-0000-4000-8000-000000000030";
 const emailId = "10000000-0000-4000-8000-000000000031";
 const contactLayout = { sections: [{ id: sectionId, name: "Contact", icon: null, fieldIds: [phoneId, emailId], subsections: [] }] };
 const phoneField = {
-  id: phoneId, name: "Phone", type: "phone" as const, helpText: "", value: null as string | null, shared: false, version: 0,
+  id: phoneId, name: "Phone", type: "phone" as const, helpText: "", required: false, value: null as string | null, shared: false, version: 0,
   sharing: "selected-or-community" as const, recipients: [],
 };
 const emailField = { ...phoneField, id: emailId, name: "Email", type: "email" as const };
@@ -374,4 +374,20 @@ it("shows a shared phone number in international format as a tel link and an ema
     ["(415) 555-0106", "tel:+14155550106"], ["rae@example.com", "mailto:rae@example.com"],
   ]);
   expect(container.querySelectorAll(".chip")).toHaveLength(1);
+});
+
+it("prompts for missing required fields, labels each required field, and drops the prompt once they are filled", () => {
+  const required = { ...phoneField, required: true, helpText: "Include a country code." };
+  const optional = { ...emailField, required: false, helpText: "" };
+  const profile = { ...contactProfile, fields: [required, optional] };
+  act(() => root.render(<ProfileDateEditor community={community} initial={profile} />));
+  const prompt = container.querySelector('[aria-label="Required profile fields"]');
+  expect(prompt?.textContent).toContain("Phone");
+  expect(prompt?.textContent).not.toContain("Email");
+  expect(prompt?.querySelector("button")).toBeNull();
+  expect(container.querySelector("form[aria-label='Phone']")?.textContent).toContain("Required. Include a country code.");
+  expect(container.querySelector("form[aria-label='Email']")?.textContent).not.toContain("Required");
+  act(() => root.render(<ProfileDateEditor community={community} initial={{ ...profile, fields: [{ ...required, value: "+14155550106" }, optional] }} />));
+  expect(container.querySelector('[aria-label="Required profile fields"]')).toBeNull();
+  expect(container.querySelector("form[aria-label='Phone']")?.textContent).toContain("Required. Include a country code.");
 });

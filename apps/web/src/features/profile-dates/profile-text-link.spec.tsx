@@ -19,12 +19,12 @@ type Entry = SelfProfileDates["fields"][number];
 type TextEntry = Extract<Entry, { type: "text" }>;
 type LinkEntry = Extract<Entry, { type: "link" }>;
 const textField = (extra: Partial<TextEntry> = {}): TextEntry => ({
-  id: textId, type: "text", format: "short", name: "Home town", helpText: "Where you grew up.", sharing: "community-visible",
+  id: textId, type: "text", format: "short", name: "Home town", helpText: "Where you grew up.", required: false, sharing: "community-visible",
   value: null, shared: false, version: 0, ...extra,
 });
 const bioField = (extra: Partial<TextEntry> = {}): TextEntry => textField({ id: bioId, format: "multiline", name: "About me", helpText: "", ...extra });
 const linkField = (extra: Partial<LinkEntry> = {}): LinkEntry => ({
-  id: linkId, type: "link", name: "Website", helpText: "", sharing: "community-visible", value: null, shared: false, version: 0, ...extra,
+  id: linkId, type: "link", name: "Website", helpText: "", required: false, sharing: "community-visible", value: null, shared: false, version: 0, ...extra,
 });
 const profile = (fields: Entry[], revision = 1, inactiveEntries: SelfProfileDates["inactiveEntries"] = []): SelfProfileDates => ({
   revision, membershipId: "10000000-0000-4000-8000-000000000002", displayName: "Rae", fields,

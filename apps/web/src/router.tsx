@@ -40,6 +40,7 @@ import { forgetAccount } from "./account";
 import { listenForChatSoundUnlock } from "./features/chat/chat-sounds";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
+import { OwnProfileRequiredPrompt } from "./features/profile-dates/required-profile";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
 import { UsualTimesPage } from "./features/usual-times/usual-times-page";
 import { ReleaseUpdate } from "./changelog";
@@ -945,6 +946,7 @@ const memberProfile = createRoute({
     const { membershipId } = memberProfile.useParams();
     const profile = memberProfile.useLoaderData();
     return <><BackLink><Link to="/c/$slug/members" params={{ slug: current.slug }}>Back to Members</Link></BackLink>
+      <OwnProfileRequiredPrompt community={current} isViewer={profile.isViewer} />
       <SharedProfile profile={profile} communityName={current.name} actions={profile.isViewer
         ? <Button asChild variant="secondary"><Link to="/c/$slug/profile" params={{ slug: current.slug }}>Edit Profile</Link></Button>
         : <MessageMemberAction community={current} membershipId={membershipId} navigate={(url) => appRouter.history.push(url)} />} /></>;

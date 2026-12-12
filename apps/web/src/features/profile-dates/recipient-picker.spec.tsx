@@ -20,7 +20,7 @@ const directory = {
     ...names.map((displayName, index) => ({ membershipId: id(index + 1), displayName, owner: false }))],
 };
 const emptyField: Extract<SelfProfileDates["fields"][number], { type: "date" }> = {
-  id: fieldId, name: "Birthday", helpText: "", type: "date", format: "month-day", value: null, version: 0, shared: false,
+  id: fieldId, name: "Birthday", helpText: "", required: false, type: "date", format: "month-day", value: null, version: 0, shared: false,
   sharing: "selected-or-community", recipients: [],
 };
 const savedField: Extract<SelfProfileDates["fields"][number], { type: "date" }> = {

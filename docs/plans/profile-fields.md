@@ -7,7 +7,8 @@
 **Status:** First slice merged in PR #7. Per-field sharing followed in PR #26, and Selected Members in PR #52.
 The Choice type, limited to multiple selection, was added for
 [Community Admin Slice 9](community-admin.md#slice-9--community-visible-fields).
-Phone and Email followed in [Slice B](#slice-b--phone-and-email).
+Phone and Email followed in [Slice B](#slice-b--phone-and-email), and
+Required fields in [Slice C](#slice-c--required).
 
 **Goal:** A community owner can offer and arrange several Profile Dates, and
 members can record and share each date independently within that community.
@@ -74,7 +75,7 @@ anniversary posts, and celebration consent for a separate design.
 
 **Status:** Decisions confirmed (2026-12-11). Slice A (PR 1: Text, Link, and
 single-select Choice) and [Slice B](#slice-b--phone-and-email) (Phone and Email)
-implemented. Slice C (Required) awaits its implementation plan and authorization.
+implemented. [Slice C](#slice-c--required) (Required) implemented.
 
 Owners will be able to add **Text**, **Link**, **Phone**, and **Email** widgets,
 and **Choice** gains single selection. Number and yes/no remain candidates.
@@ -170,9 +171,18 @@ phone width.
 ### Open details for the implementation plan
 
 - Making an existing field required, or archiving a required field, should
-  leave every saved value and sharing choice unchanged. Confirm this in tests.
+  leave every saved value and sharing choice unchanged. **Resolved in
+  [Slice C](#slice-c--required):** API tests compare every entry, choice, and
+  grant row before and after each change.
 - Decide whether dismissing the Home card lasts for the session or until the
-  set of required fields changes.
+  set of required fields changes. **Decided (2026-12-12): until the set of
+  required fields gains a field the member hasn't completed.** The card stays
+  hidden across sessions and devices while every required field the member is
+  missing was already required when they dismissed it; when an owner makes
+  another field required, the card returns. Rationale: a session-long dismissal
+  brings the card back on every visit, which ignores the member's choice, while
+  this rule respects it and still can't hide a newly required field forever.
+  The persistent prompts on Profile and Edit Profile are never dismissed.
 
 ### Slice B · Phone and Email
 
@@ -248,6 +258,110 @@ produces no migration; values live in `profile_date_entry.value` and grants in
 - Browser: `profile-contacts.spec.ts`, in which an owner adds both widgets, a
   member fills them in and shares the phone with Community Members while keeping
   the email for one selected member, and another member sees only the phone.
+
+### Slice C · Required
+
+**Status:** Implemented. Authorized 2026-12-12 with merge on green CI.
+
+**Outcome:** In Admin → Profile Fields, owners can mark any field Required in
+the Property Inspector: Date, Choice (single or multiple), Text, Link, Phone,
+and Email. Members missing a required value are nudged, never blocked, and
+owners see how many members haven't completed each required field.
+
+**Behavior**
+
+- **Supplied value.** A Date, Text, Link, Phone, or Email field is complete when
+  the member's entry has a value; a Choice field is complete when at least one
+  of its current options is selected. Sharing plays no part: a required value
+  still follows its field's sharing policy, starting at **Only me** for
+  sensitive types, and nothing about audiences changes.
+- **Never blocks.** Members keep full access. Each field still saves and clears
+  on its own in Edit Profile, so saving with required fields empty succeeds.
+- **Persistent prompt.** Edit Profile and the member's own profile page show a
+  prompt listing the missing required fields while any remain. It cannot be
+  dismissed and disappears once every required field has a value. Edit Profile
+  marks each required field **Required**.
+- **Home card.** Community Home shows a card linking to Edit Profile while the
+  member is missing required fields. **Not now** dismisses it until the set of
+  required fields gains a field the member hasn't completed (see
+  [open details](#open-details-for-the-implementation-plan)). New members land
+  on Home after joining, so they see the card; members who joined before a
+  field became required see it too.
+- **Owner counts.** The Property Inspector shows, for a saved required field,
+  how many active members haven't completed it. Only active memberships of
+  active, verified accounts count (the existing active-member rule), so
+  suspended members and members who left are excluded; the owner counts like
+  any other member. No API returns names, membership IDs, or values for these
+  counts.
+- **Archive and restore.** Archived required fields keep their flag but don't
+  prompt or count. Making a field required, removing the flag, archiving, or
+  restoring leaves every saved value, choice, sharing choice, and Selected
+  Members grant unchanged (archiving still applies the existing sharing rules;
+  Required adds no change of its own).
+
+**Data:** A migration generated by `drizzle-kit generate` adds
+`profile_date_field.required` (boolean, default false, so existing fields stay
+optional) and a `profile_required_dismissal` table of
+(`community_id`, `membership_id`, `field_id`) rows. The rows record the required
+fields the member was missing when they dismissed the Home card; they cascade
+with the membership and the field. The card shows when some missing required
+field has no row. Saving a value removes that field's row, and making a field
+optional or archiving it removes its rows, so a field that later becomes a gap
+again (cleared, or required again) brings the card back.
+
+**Contracts and API** (`libs/contracts/src/profile-dates.ts`):
+
+- Every field definition carries `required: boolean`, defaulting to `false` on
+  input. Self-edit fields carry it; shared-profile fields and saved inactive
+  entries do not.
+- `GET profile-dates/me/required` (active member): the member's missing required
+  fields as `{ id, name }` in layout order and whether the Home card is
+  dismissed. `PUT profile-dates/me/required/dismissal` with the field IDs the
+  member saw replaces their dismissal rows with those IDs that are still
+  required and missing, scoped to the community and membership.
+- `GET profile-dates/required-counts` (owner only): `{ fieldId, missing }` for
+  each active required field. Non-owners and other communities' owners get the
+  usual not-found or forbidden response.
+
+**Web:** The Property Inspector gains a **Required** checkbox for every type
+and, for a saved required field, a line such as “3 members haven’t completed
+this.” The Sample Member View marks required fields. Edit Profile shows the
+prompt and **Required** labels; the member's own profile shows the prompt with
+an **Edit Profile** link; Home shows the dismissible card. Dismissal state lives
+on the server, so no community-specific client storage is added; loaded data is
+dropped with the route on community change or sign-out.
+
+**Virtue Crew reference** at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee):
+Virtue Crew has no owner-defined required fields or completion counts. The
+closest equivalent is its guided setup after joining
+([`client/src/setup.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/setup.tsx#L265-L272)),
+a fixed sequence of steps with **Skip for now** on optional ones, which an admin
+can ask a member to repeat (`setup_required` in
+[`server/src/members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts)).
+Folkstead carries forward asking new members for their details on arrival and
+letting them put it off. It differs intentionally: the fields are
+owner-defined per community, the nudge never blocks access or forces a step
+order, and it reaches existing members when a field becomes required. A guided
+setup remains parity row J3's next step.
+
+**Verification**
+
+- Contracts: `required` defaults to false and is accepted for every type; the
+  required and counts response schemas reject names and values.
+- API: owner-only counts, non-owners and outsiders denied, cross-community
+  isolation, suspended members excluded, counts dropping as members fill fields,
+  archived required fields neither prompting nor counting, no names or values in
+  counts; saving with required fields empty; dismissal hidden until a new
+  required field appears and scoped per membership and community; values,
+  choices, sharing, and grants unchanged by making a field required or
+  archiving it.
+- Web: inspector checkbox and count, sample view marker, Edit Profile prompt
+  and labels, own-profile prompt, and the Home card's dismissal.
+- Browser: `profile-required.spec.ts`, in which the owner marks fields Required,
+  a member sees the prompt and the Home card, dismisses the card, fills in the
+  fields, and the prompt disappears; the owner sees the count drop, and another
+  member sees only what each field's sharing policy allows.
 
 ## First slice behavior
 

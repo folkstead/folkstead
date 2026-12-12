@@ -288,8 +288,8 @@ it("owner settings start empty and atomically preserve field identities when fla
   expect((await app.request(settingsPath(), { cookie: member })).status).toBe(404);
   expect((await put({ expectedRevision: 0, fields: [], layout: emptyLayout }, communityId, member)).status).toBe(404);
 
-  const birthday = { id: randomUUID(), name: "Birthday", type: "date", format: "month-day", helpText: "", archived: false, sharing: memberChooses };
-  const soberDate = { id: randomUUID(), name: "Sober Date", type: "date", format: "full-date", helpText: "Optional", archived: false, sharing: "only-me" };
+  const birthday = { id: randomUUID(), name: "Birthday", type: "date", format: "month-day", helpText: "", archived: false, required: false, sharing: memberChooses };
+  const soberDate = { id: randomUUID(), name: "Sober Date", type: "date", format: "full-date", helpText: "Optional", archived: false, required: false, sharing: "only-me" };
   const firstMeeting = { ...soberDate, id: randomUUID(), name: "First Meeting" };
   const fields = [birthday, soberDate, firstMeeting];
   const inner = { id: randomUUID(), name: "Milestones", fieldIds: [firstMeeting.id] };

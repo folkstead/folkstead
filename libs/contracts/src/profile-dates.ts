@@ -110,6 +110,8 @@ const fieldBase = {
   name: nameSchema,
   helpText: z.string().trim().max(300).default(""),
   archived: z.boolean(),
+  /** Members missing a required value are nudged, never blocked. */
+  required: z.boolean().default(false),
 };
 const dateFieldSchema = z.strictObject({
   ...fieldBase, type: z.literal("date"), format: profileDateFormatSchema, sharing: profileDateSharingSchema,
@@ -209,17 +211,17 @@ const storedEmailSchema = z.string().max(254);
 
 const recipientSchema = z.strictObject({ membershipId: stableIdSchema, displayName: displayNameSchema });
 
-const memberDateFieldSchema = dateFieldSchema.omit({ archived: true, sharing: true });
+const memberDateFieldSchema = dateFieldSchema.omit({ archived: true, sharing: true, required: true });
 const savedEntrySchema = memberDateFieldSchema.extend({ value: dateValueSchema, version: revisionSchema });
 const selfDateFieldSchema = savedEntrySchema.extend({
-  value: dateValueSchema.nullable(), shared: z.boolean(), sharing: profileDateSharingSchema,
+  required: z.boolean(), value: dateValueSchema.nullable(), shared: z.boolean(), sharing: profileDateSharingSchema,
   recipients: z.array(recipientSchema),
 });
-const memberPhoneFieldSchema = phoneFieldSchema.omit({ archived: true, sharing: true });
-const memberEmailFieldSchema = emailFieldSchema.omit({ archived: true, sharing: true });
+const memberPhoneFieldSchema = phoneFieldSchema.omit({ archived: true, sharing: true, required: true });
+const memberEmailFieldSchema = emailFieldSchema.omit({ archived: true, sharing: true, required: true });
 const savedPhoneSchema = memberPhoneFieldSchema.extend({ value: storedPhoneSchema, version: revisionSchema });
 const savedEmailSchema = memberEmailFieldSchema.extend({ value: storedEmailSchema, version: revisionSchema });
-const selfContactExtras = { shared: z.boolean(), sharing: profileDateSharingSchema, recipients: z.array(recipientSchema) };
+const selfContactExtras = { required: z.boolean(), shared: z.boolean(), sharing: profileDateSharingSchema, recipients: z.array(recipientSchema) };
 const selfPhoneFieldSchema = savedPhoneSchema.extend({ value: storedPhoneSchema.nullable(), ...selfContactExtras });
 const selfEmailFieldSchema = savedEmailSchema.extend({ value: storedEmailSchema.nullable(), ...selfContactExtras });
 const selfChoiceFieldSchema = choiceFieldSchema.omit({ archived: true }).extend({
@@ -316,9 +318,23 @@ export const putProfileTextEntrySchema = deleteProfileDateEntrySchema.extend({
 });
 export const putProfileLinkEntrySchema = putProfileTextEntrySchema.extend({ value: z.string().max(profileLinkLimit * 2) });
 
+/** The signed-in member's required fields they have not completed, in layout order. */
+export const requiredProfileSchema = z.strictObject({
+  missing: z.array(z.strictObject({ id: stableIdSchema, name: nameSchema })),
+  /** True when every missing field was already missing when the member dismissed the Home card. */
+  dismissed: z.boolean(),
+});
+export const dismissRequiredProfileSchema = z.strictObject({ fieldIds: z.array(stableIdSchema).max(500) });
+/** Owner-only: how many active members have not completed each active required field. No names or values. */
+export const requiredProfileCountsSchema = z.strictObject({
+  fields: z.array(z.strictObject({ fieldId: stableIdSchema, missing: z.number().int().nonnegative() })),
+});
+
 export type ProfileDateFormat = z.infer<typeof profileDateFormatSchema>;
 export type ProfileDateSettings = z.infer<typeof profileDateSettingsSchema>;
 export type UpdateProfileDateSettings = z.infer<typeof updateProfileDateSettingsSchema>;
 export type SelfProfileDates = z.infer<typeof selfProfileDatesSchema>;
 export type ProfileField = z.infer<typeof profileFieldSchema>;
 export type SharedMemberProfile = z.infer<typeof sharedMemberProfileSchema>;
+export type RequiredProfile = z.infer<typeof requiredProfileSchema>;
+export type RequiredProfileCounts = z.infer<typeof requiredProfileCountsSchema>;

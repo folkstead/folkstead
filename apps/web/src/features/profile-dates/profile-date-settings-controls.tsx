@@ -30,6 +30,10 @@ export const choiceSelectionHints: Record<ProfileChoiceSelection, string> = { mu
 
 /** The row detail for any field, shown on the canvas and in the sample member view. */
 export function fieldDetail(field: SettingsField) {
+  return fieldKind(field) + (field.required ? " \u00b7 Required" : "");
+}
+
+function fieldKind(field: SettingsField) {
   switch (field.type) {
     case "date": return `${dateFormatLabels[field.format]} · ${dateSharingLabels[field.sharing]}`;
     case "text": return `${textFormatLabels[field.format]} text · Community Visible`;
@@ -136,7 +140,8 @@ export function SettingsPreview({ layout, definitions }: { layout: DateLayout; d
 
   return <aside className="preview date-preview" aria-label="Sample Member View">
     <h2>Sample Member View</h2>
-    <p className="hint">Fields are optional. Members choose what to share.</p>
+    <p className="hint">{[...definitions.values()].some(({ required, archived }) => required && !archived)
+      ? "Required fields are marked. Members choose what to share." : "Fields are optional. Members choose what to share."}</p>
     {layout.sections.map((section) => <section key={section.id}>
       <h3>{section.name.trim() || "Untitled section"}</h3>
       {section.fieldIds.length > 0 && dates(section.fieldIds)}

@@ -8,6 +8,7 @@ import { PanelHeading } from "@folkstead/ui/icons";
 import { api } from "../api";
 import { accessDenied } from "../state";
 import { UnreadFeeds } from "../features/chat/unread-feeds";
+import { RequiredProfileCard } from "../features/profile-dates/required-profile";
 import { MeetupUpdates } from "../features/meetups/meetup-updates";
 import { meetupPath } from "../features/meetups/resource";
 import { CommunityMark, communityLogo } from "./communities";
@@ -136,6 +137,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
               setRetry({ recheckAccess: false });
             }}>Try again</Button>
           </div>}
+          <RequiredProfileCard community={community} />
           <section className="panel community-home-next" aria-labelledby="community-home-next">
             <PanelHeading icon="calendar"><h2 id="community-home-next" tabIndex={-1} ref={nextHeading}>Next Meetup</h2></PanelHeading>
             {load.status === "loading" && <SkeletonRegion label="Loading meetups">

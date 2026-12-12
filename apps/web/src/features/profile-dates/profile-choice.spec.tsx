@@ -19,7 +19,7 @@ const options = [host, drive, setup];
 
 type ChoiceEntry = Extract<SelfProfileDates["fields"][number], { type: "choice" }>;
 const choiceField = (extra: Partial<ChoiceEntry> = {}): ChoiceEntry => ({
-  id: fieldId, type: "choice", name: "Volunteer interests", helpText: "Tick what you like.", sharing: "community-visible", selection: "multiple",
+  id: fieldId, type: "choice", name: "Volunteer interests", helpText: "Tick what you like.", required: false, sharing: "community-visible", selection: "multiple",
   options, selectedOptionIds: [], shared: false, version: 0, ...extra,
 });
 const profile = (field: ChoiceEntry, revision = 1): SelfProfileDates => ({

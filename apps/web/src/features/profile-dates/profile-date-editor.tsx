@@ -14,6 +14,7 @@ import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { ProfileChoiceField, sameChoices, savedChoice } from "./profile-choice-field";
 import type { ChoiceDraft, ChoiceEntry } from "./profile-choice-field";
 import { PhoneInput, phoneInputFor } from "./profile-phone-input";
+import { missingRequired, RequiredPrompt, requiredHint } from "./required-profile";
 import { ProfileValueField, savedValue } from "./profile-text-field";
 import type { ValueDraft, ValueEntry } from "./profile-text-field";
 import { describeRecipients, RecipientPicker, useMemberDirectory } from "./recipient-picker";
@@ -390,8 +391,9 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
           if (directory.status !== "idle") void loadDirectory();
           void action.run((isCurrent) => refresh(isCurrent));
         }}>Refresh</Button>
-    </>}>Your name here is {profile.displayName}. Every field is optional, and nothing is shown until you choose to share it.</PageHeader>
+    </>}>Your name here is {profile.displayName}. Nothing is shown until you choose to share it.</PageHeader>
     <div className="stack">
+      <RequiredPrompt names={missingRequired(profile).map(({ name }) => name)} />
       <p className="hint">Other members of {community.name} can open your profile link. They see only what you share with them.</p>
       {copyFallback && <div className="stack-tight">
         <p className="error" role="alert">We couldn’t copy your profile link. Select and copy it below.</p>
@@ -422,12 +424,12 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
           const field = fields.get(id);
           if (!field) return null;
           switch (field.type) {
-            case "choice": return showChoice(field);
+            case "choice": return showChoice({ ...field, helpText: requiredHint(field) });
             case "text":
-            case "link": return showValue(field);
+            case "link": return showValue({ ...field, helpText: requiredHint(field) });
             case "date":
             case "phone":
-            case "email": return showField(field);
+            case "email": return showField({ ...field, helpText: requiredHint(field) });
           }
         })} />
       </> : <p className="hint">There are no profile fields to edit yet.</p>}

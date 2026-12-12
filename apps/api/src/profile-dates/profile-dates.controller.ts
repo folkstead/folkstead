@@ -23,6 +23,22 @@ export class ProfileDatesController {
     return this.profileDates.self(platformAccount(request).id, id);
   }
 
+  @Get("profile-dates/me/required")
+  required(@Req() request: Request, @Param("id") id: string) {
+    return this.profileDates.required(platformAccount(request).id, id);
+  }
+
+  @Put("profile-dates/me/required/dismissal")
+  @HttpCode(204)
+  dismissRequired(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    this.profileDates.dismissRequired(platformAccount(request).id, id, body);
+  }
+
+  @Get("profile-dates/required-counts")
+  requiredCounts(@Req() request: Request, @Param("id") id: string) {
+    return this.profileDates.requiredCounts(platformAccount(request).id, id);
+  }
+
   @Put("profile-dates/me/:fieldId")
   @HttpCode(204)
   saveEntry(@Req() request: Request, @Param("id") id: string, @Param("fieldId") fieldId: string, @Body() body: unknown) {
