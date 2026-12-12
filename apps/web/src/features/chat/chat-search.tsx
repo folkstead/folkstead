@@ -136,6 +136,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
           <Button type="submit" disabled={!draft.trim() || draft.trim().length > 200}>Search</Button>
         </form>
         <p className="hint">Search Community Chat and Announcements in {community.name}.</p>
+        <p className="chat-search-reports"><a href={`/c/${encodeURIComponent(community.slug)}/chat/reports/mine`} onClick={(event) => link(event, navigate)}>My Reports</a></p>
         <div className="chat-search-results" role="region" aria-label="Search results" aria-busy={loading}>
           {loading && items.length === 0 && <p role="status">Searching messages…</p>}
           {error && <div className="row"><p className="error" role="alert">{error}</p><Button variant="secondary" onClick={() => setRefresh((value) => value + 1)}>Retry search</Button></div>}

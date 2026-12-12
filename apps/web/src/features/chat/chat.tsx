@@ -9,6 +9,7 @@ import { Button, EmptyState, Field, PageHeader, Textarea } from "../../../../../
 import { ApiError, api, communityPath } from "../../api";
 import { openEventStream, urls } from "../../native";
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
+import { ReportMessageForm } from "./chat-reports";
 import { attachmentId, attachmentTitle, chatAttachment, chatDraft, chatIncoming, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, sameAttachment, saveChatAttachment, saveChatDraft, saveChatIncoming, saveChatOutbound, saveChatReply, subscribeChatAttempt, takeChatAttachment } from "./draft-store";
 import type { ChatDraftAttachment, ChatSendAttempt } from "./draft-store";
 import "./chat.css";
@@ -102,15 +103,16 @@ const reactionLabels = {
   celebrate: { icon: "🎉", label: "Celebrate" },
 };
 
-function MessageActions({ message, community, feed, canPost, onReply, onChanged }: {
+function MessageActions({ message, community, feed, canPost, navigate, onReply, onChanged }: {
   message: ChatMessage;
   community: Community;
   feed: ChatFeed;
   canPost: boolean;
+  navigate: ((url: string) => void) | undefined;
   onReply: () => void;
   onChanged: (message: ChatMessage) => void;
 }) {
-  const [mode, setMode] = useState<"none" | "edit" | "remove">("none");
+  const [mode, setMode] = useState<"none" | "edit" | "remove" | "report">("none");
   const [body, setBody] = useState(message.body ?? "");
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
@@ -127,6 +129,7 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
   const [heldChip, setHeldChip] = useState<{ reaction: ChatMessage["reactions"][number]; trigger: HTMLButtonElement }>();
   const reactionInFlight = useRef(false);
   const actionsTrigger = useRef<HTMLElement>(null);
+  const reportTrigger = useRef<HTMLButtonElement>(null);
   const attempt = useRef<{ payload: string; key: string }>();
   const canRemove = message.isOwn || community.membership.role === "owner";
   const path = chatPath(community.id, feed) + "/messages/" + encodeURIComponent(message.id);
@@ -253,6 +256,7 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
         <Button variant="quiet" onClick={() => void copyLink()}>Copy link</Button>
         {canPost && message.isOwn && !message.removed && <Button variant="quiet" onClick={() => { setBody(message.body ?? ""); setReviewedVersion(message.version); setStale(false); attempt.current = undefined; setMode("edit"); }}>Edit</Button>}
         {canRemove && !message.removed && <Button variant="danger" onClick={() => { setReviewedVersion(message.version); setStale(false); attempt.current = undefined; setMode("remove"); }}>Remove</Button>}
+        {!message.isOwn && !message.removed && message.author && <Button variant="quiet" ref={reportTrigger} onClick={() => setMode("report")}>Report message</Button>}
         {community.membership.role === "owner" && !message.removed && <Button variant="quiet" aria-disabled={pinPending} onClick={() => void setPin(!message.pinned)}>{message.pinned ? "Unpin message" : "Pin message"}</Button>}
       </div>
       {!message.removed && showReactions && <div className="row chat-reactions" aria-label="Add reaction" role="group">
@@ -271,6 +275,8 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
       {stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>}
       <div className="row"><Button type="submit" disabled={pending || stale}>Save changes</Button><Button type="button" variant="quiet" onClick={() => setMode("none")}>Cancel</Button></div>
     </form>}
+    {!message.removed && !message.isOwn && mode === "report" && <ReportMessageForm community={community} feed={feed} message={message} onChanged={onChanged}
+      onLink={clientLink(navigate)} onClose={() => { setMode("none"); reportTrigger.current?.focus(); }} />}
     {!message.removed && mode === "remove" && <form className="chat-inline-form form-stack" data-release-editing={reason.trim() !== "" || pending || undefined} onSubmit={(event) => { event.preventDefault(); void mutate("remove"); }}>
       {!message.isOwn && <Field label="Reason" error={error || undefined} controlProps={{ value: reason, onChange: (event) => setReason(event.target.value), maxLength: 500, required: true }} />}
       {message.isOwn && error && <p className="error" role="alert">{error}</p>}
@@ -348,7 +354,7 @@ function ChatMessageRow({ message, community, feed, canPost, navigate, highlight
     {(message.removed || message.body) && <p className="reading-text">{message.removed ? "Message removed" : message.body}</p>}
     {!message.removed && message.meetup && <ChatMeetupCard meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
-    <MessageActions message={message} community={community} feed={feed} canPost={canPost} onReply={onReply} onChanged={onChanged} />
+    <MessageActions message={message} community={community} feed={feed} canPost={canPost} navigate={navigate} onReply={onReply} onChanged={onChanged} />
   </article>;
 }
 
