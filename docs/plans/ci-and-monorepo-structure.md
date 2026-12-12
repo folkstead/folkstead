@@ -371,7 +371,9 @@ Status: implemented in [#162](https://github.com/folkstead/folkstead/pull/162).
   has them: `apps/api` and `apps/web-e2e` reach `libs/contracts/src` (Node runs
   them without alias rewriting); `apps/web-e2e/vite.config.ts` reuses the web
   Vite config; `apps/web/vite.config.ts` reads the release history in `tools`.
-  Web app source may not import `tools`.
+  Web app source may not import `tools`. The browser suite's free-port picker
+  lives in `apps/web-e2e` (its only user), with its spec in a `web-e2e:test`
+  target, so `e2e` does not reach `tools`.
 - Features are folders, not projects, and none has an entry point, so feature
   tags and "only through the entry point" land with Slices 10 and 11, when
   each feature library gets one; Slice 10 must expose its aliases where Nx
