@@ -24,6 +24,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout, history setting, and Slices 4–5 implemented | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community switcher](plans/community-switcher.md) | Merged in PR #90 | Changing how members move between communities, the header switcher, or cross-community unread counts |
+| [Open your last community on launch](plans/last-community-on-launch.md) | Implemented | Changing what opens on launch or after sign-in, the header brand link, or the remembered community |
 | [Community Dashboard](plans/community-dashboard.md) | Slices 1–3 merged; Slice 4 proposed | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |

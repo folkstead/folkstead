@@ -299,7 +299,7 @@ it("names the current community in the header switcher on community routes only"
   const app = await visit("/c/sunday-table/home");
   expect(container.querySelector(".header-brand .community-switcher-name")?.textContent).toBe("Sunday Table");
   const brand = element(".header-brand a.brand", HTMLAnchorElement);
-  expect(brand.getAttribute("href")).toBe("/");
+  expect(brand.getAttribute("href")).toBe("/communities");
   expect(brand.textContent).toBe("folkstead");
   expect(brand.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   expect(brand.contains(container.querySelector(".community-switcher"))).toBe(false);

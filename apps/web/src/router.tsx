@@ -56,6 +56,7 @@ import { NoticeContext, useNotice } from "./state";
 import { setDisplayMode, useDisplayMode } from "./display-mode";
 import { hostedBuild, hostedDemo, useHostedDemo } from "./hosted-demo";
 import { useDisclosure } from "./menu";
+import { launchSlug, rememberLastCommunity, rememberedCommunityId } from "./last-community";
 
 /** Shows a thin progress line when a navigation is still pending after a short delay. */
 function RouteProgress() {
@@ -133,7 +134,7 @@ function Shell() {
         }}>Skip to content</a>
         <header className="topbar">
           <div className="header-brand">
-            <Link to="/" className="brand">
+            <Link to="/communities" activeOptions={{ exact: true }} className="brand">
               {/* The house from public/icons/folkstead.svg, drawn with theme tokens. */}
               <svg className="brand-mark" aria-hidden="true" viewBox="0 0 80 80" width="28" height="28">
                 <rect className="brand-mark-tile" width="80" height="80" rx="20" />
@@ -298,7 +299,6 @@ function verifiedPage<T>() {
 }
 
 export const root = createRootRoute({ component: Shell });
-const index = createRoute({ getParentRoute: () => root, path: "/", beforeLoad: () => { redirect({ to: "/communities", throw: true }); } });
 const signIn = createRoute({
   getParentRoute: () => root,
   path: "/sign-in",
@@ -355,6 +355,29 @@ const secure = createRoute({
   component: () => <Outlet />,
 });
 
+/** The active communities for a launch, or undefined when they cannot be loaded. */
+async function launchCommunities(signal: AbortSignal) {
+  try {
+    return await api("/api/me/communities", communitiesSchema, { signal, cache: "no-store" });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return undefined;
+  }
+}
+
+/** A launch opens the community the member last opened, when it is still among their active ones. */
+const index = createRoute({
+  getParentRoute: () => secure,
+  path: "/",
+  beforeLoad: async ({ context, abortController, preload }) => {
+    // A preload must not read or forget anything. If the list cannot load, Your Communities shows its own retry and the record stays.
+    const active = preload || rememberedCommunityId(context.email) === undefined ? undefined : await launchCommunities(abortController.signal);
+    const slug = active && launchSlug(context.email, active);
+    if (slug === undefined) redirect({ to: "/communities", replace: true, throw: true });
+    else redirect({ to: "/c/$slug/home", params: { slug }, replace: true, throw: true });
+  },
+});
+
 const communities = createRoute({
   getParentRoute: () => secure,
   path: "/communities",
@@ -404,7 +427,9 @@ const community = createRoute({
     return { community: current };
   },
   component: function CurrentCommunity() {
-    const current = community.useRouteContext().community;
+    const { community: current, email } = community.useRouteContext();
+    // Even when the page inside is unavailable, opening the community makes it the one a launch returns to.
+    useEffect(() => rememberLastCommunity(email, current.id), [email, current.id]);
     return <CommunityFrame key={current.id} community={current} />;
   },
 });
@@ -949,8 +974,8 @@ function devRoutes() {
 
 export const router = createRouter({
   routeTree: root.addChildren([
-    index, signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([communities, communitiesDashboard, usualTimes, createCommunity, community.addChildren([
+    signIn, signUp, forgotPassword, resetPassword, invitation,
+    secure.addChildren([index, communities, communitiesDashboard, usualTimes, createCommunity, community.addChildren([
       home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, directMessages, newDirectMessage, directConversation, searchMessages, myReports, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport]), legacyProfileDateSettings,
     ]), staffArea.addChildren([staffReports, staffReport])]),
