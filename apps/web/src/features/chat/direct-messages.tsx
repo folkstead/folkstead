@@ -7,9 +7,10 @@ import {
 } from "../../../../../libs/contracts/src/direct-message";
 import type { DirectConversation, DirectMessage, DirectMessagePage } from "../../../../../libs/contracts/src/direct-message";
 import type { MemberDirectory } from "../../../../../libs/contracts/src/members";
-import { Button, ChevronIcon, EmptyState, Field, Notice, PageHeader, Skeleton, SkeletonRegion, Spinner } from "../../../../../libs/ui/src/controls";
+import { Button, ChevronIcon, EmptyState, Field, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
 import { NoticeContext, useCreateOperation } from "../../state";
+import { skeletonCount } from "../../list-memory";
 import { clientLink, conversationUrl, messagesUrl } from "./chat-links";
 import { ConversationLink, NewMessageLink, conversationName } from "./chat-rail";
 import { ChatRail } from "./chat-rail";
@@ -257,13 +258,9 @@ export function DirectMessagesPage({ community, navigate }: { community: Communi
             <p className="error" role="alert">We couldn’t load your direct messages.</p>
             <Button variant="secondary" onClick={() => void loadDirectInbox(community.id)}>Try again</Button>
           </div>}
-          {inbox.status === "loading" && <SkeletonRegion label="Loading conversations">
-            <ul className="chat-dm-items" aria-hidden="true">
-              {[0, 1, 2, 3].map((row) => <li key={row}><div className="chat-dm-link">
-                <Skeleton shape="line" width={row % 2 ? "40%" : "55%"} />
-              </div></li>)}
-            </ul>
-          </SkeletonRegion>}
+          {inbox.status === "loading" && <SkeletonList label="Loading conversations" count={skeletonCount("direct-conversations", community.id)} className="chat-dm-items">
+            {(row) => <a className="chat-dm-link" aria-hidden="true"><span className="chat-dm-name"><Skeleton shape="inline" width={row % 2 ? "40%" : "55%"} /></span></a>}
+          </SkeletonList>}
           {inbox.status === "ready" && inbox.items.length > 0 && <ul className="chat-dm-items" aria-label="Conversations">
             {inbox.items.map((conversation) => <li key={conversation.id}><ConversationLink community={community} conversation={conversation} current={false} navigate={navigate} /></li>)}
           </ul>}

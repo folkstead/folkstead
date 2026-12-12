@@ -4,7 +4,7 @@ import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { Avatar, BackLink, Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Skeleton, SkeletonRegion, SkeletonRows, Spinner, Toast, UnreadCount } from "../../../libs/ui/src/controls";
+import { Avatar, BackLink, Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Skeleton, SkeletonList, SkeletonRegion, SkeletonRows, Spinner, Toast, UnreadCount } from "../../../libs/ui/src/controls";
 import { IconTile, PanelHeading } from "../../../libs/ui/src/icons";
 
 function render(element: ReactElement) {
@@ -366,24 +366,45 @@ it("renders Skeleton blocks as decorative, sized by the caller, inside one label
   }
 });
 
-it("renders SkeletonRows with the requested count and lines, hidden from assistive technology behind one label", () => {
+it("renders SkeletonRows from the real row markup, with the requested count and lines, behind one label", () => {
   const view = render(<SkeletonRows label="Loading conversations" count={4} lines={2} className="dashboard-rows" />);
   try {
     expect(view.container.firstElementChild?.getAttribute("role")).toBe("status");
     expect(view.container.textContent).toBe("Loading conversations");
     const list = view.container.querySelector("ul");
     expect(list?.getAttribute("aria-hidden")).toBe("true");
-    expect(list?.className).toBe("item-rows skeleton-rows dashboard-rows");
+    expect(list?.className).toBe("item-rows dashboard-rows");
     expect(list?.querySelectorAll("li")).toHaveLength(4);
-    expect(list?.querySelectorAll("li:first-child .skeleton")).toHaveLength(2);
+    // The same link, title, and meta elements as a real row, each holding one inline bar.
+    const row = list?.querySelector("li > a");
+    expect(row?.getAttribute("aria-hidden")).toBe("true");
+    expect(Array.from(row?.children ?? [], (child) => child.className)).toEqual(["item-title", "meta"]);
+    expect(row?.querySelectorAll(".item-title > .skeleton[data-shape=inline], .meta > .skeleton[data-shape=inline]")).toHaveLength(2);
   } finally {
     view.cleanup();
   }
   const single = render(<SkeletonRows label="Loading unread chat" count={2} lines={1} />);
   try {
-    expect(single.container.querySelectorAll("li:first-child .skeleton")).toHaveLength(1);
+    expect(single.container.querySelectorAll("li:first-child a > *")).toHaveLength(1);
+    expect(single.container.querySelector("li:first-child a > .item-title")).not.toBeNull();
   } finally {
     single.cleanup();
+  }
+});
+
+it("renders SkeletonList with at least one row, using the caller's row markup", () => {
+  const view = render(<SkeletonList label="Loading things" count={0} className="chat-dm-items">{(index) => <a className="chat-dm-link" data-row={index} />}</SkeletonList>);
+  try {
+    expect(view.container.querySelectorAll("ul.chat-dm-items > li > a.chat-dm-link")).toHaveLength(1);
+    expect(view.container.textContent).toBe("Loading things");
+  } finally {
+    view.cleanup();
+  }
+  const many = render(<SkeletonList label="Loading things" count={5}>{() => <span />}</SkeletonList>);
+  try {
+    expect(many.container.querySelectorAll("li")).toHaveLength(5);
+  } finally {
+    many.cleanup();
   }
 });
 

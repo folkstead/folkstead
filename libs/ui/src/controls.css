@@ -93,8 +93,6 @@ h2 a:hover, h3 a:hover, h2 a:focus-visible, h3 a:focus-visible { text-decoration
 .skeleton[data-shape="line"] { height: 1em; margin-block: .275em; }
 .skeleton[data-shape="inline"] { display: inline-block; height: .75em; vertical-align: baseline; }
 .skeleton[data-shape="round"] { border-radius: var(--radius-full); }
-.skeleton-rows > li { display: grid; align-content: center; min-height: 44px; padding-block: var(--space-2); line-height: 1.55; }
-.skeleton-rows .meta { font-size: .8125rem; }
 
 /* Fields */
 .field { display: grid; gap: 6px; align-content: start; }

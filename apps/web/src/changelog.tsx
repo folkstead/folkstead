@@ -48,14 +48,14 @@ function ReleaseSkeleton() {
   return (
     <SkeletonRegion label="Loading changelog">
       {[0, 1, 2].map((entry) => (
-        <div key={entry} className="changelog-release" aria-hidden="true">
-          <Skeleton shape="line" width="4rem" />
-          <Skeleton shape="line" className="meta" width="11rem" />
-          <div className="changelog-skeleton-changes">
-            <Skeleton shape="line" className="hint" width="85%" />
-            <Skeleton shape="line" className="hint" width="70%" />
-          </div>
-        </div>
+        <article key={entry} className="changelog-release" aria-hidden="true">
+          <h3><Skeleton shape="inline" width="4rem" /></h3>
+          <p className="meta"><Skeleton shape="inline" width="11rem" /></p>
+          <ul>
+            <li><Skeleton shape="inline" width="85%" /></li>
+            <li><Skeleton shape="inline" width="70%" /></li>
+          </ul>
+        </article>
       ))}
     </SkeletonRegion>
   );

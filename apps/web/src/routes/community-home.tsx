@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { Community } from "../../../../libs/contracts/src/community";
 import { meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup";
-import { Button, PageHeader, Skeleton, SkeletonRegion, Spinner } from "../../../../libs/ui/src/controls";
+import { Button, PageHeader, Skeleton, SkeletonRegion, SkeletonRows, Spinner } from "../../../../libs/ui/src/controls";
 import { PanelHeading } from "../../../../libs/ui/src/icons";
 import { api } from "../api";
 import { UnreadFeeds } from "../features/chat/unread-feeds";
 import { MeetupUpdates } from "../features/meetups/meetup-updates";
 import { meetupAccessDenied, meetupPath } from "../features/meetups/resource";
 import { CommunityMark, communityLogo } from "./communities";
+import { rememberCount, skeletonCount } from "../list-memory";
 
 type Priorities = z.infer<typeof meetupPrioritiesSchema>;
 type PrioritiesLoad = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; data: Priorities };
@@ -70,6 +71,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
         const data = await api(meetupPath(id) + "/priorities", meetupPrioritiesSchema, { signal, cache: "no-store" });
         if (isCurrent()) {
           setRefreshError(false);
+          rememberCount("needs-your-reply", id, data.needsReply.length);
           setLoad({ status: "ready", data });
         }
       } catch (error) {
@@ -136,8 +138,8 @@ export function CommunityHomePage({ community, email }: { community: Community; 
           <section className="panel community-home-next" aria-labelledby="community-home-next">
             <PanelHeading icon="calendar"><h2 id="community-home-next" tabIndex={-1} ref={nextHeading}>Next Meetup</h2></PanelHeading>
             {load.status === "loading" && <SkeletonRegion label="Loading meetups">
-              <div className="community-home-event-title" aria-hidden="true"><Skeleton height="1.625rem" width="60%" /></div>
-              <p className="hint" aria-hidden="true"><Skeleton shape="line" width="12rem" /></p>
+              <p className="community-home-event-title" aria-hidden="true"><Skeleton shape="inline" width="60%" /></p>
+              <p className="hint" aria-hidden="true"><Skeleton shape="inline" width="12rem" /></p>
             </SkeletonRegion>}
             {(load.status === "error" || load.status === "retrying") && <div className="row">
               <p className="error" role="alert">We couldn’t load meetup priorities.</p>
@@ -163,7 +165,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
           <div className="panel stack panel-groups">
             <section aria-labelledby="community-home-replies">
               <PanelHeading icon="reply"><h2 id="community-home-replies">Needs Your Reply</h2></PanelHeading>
-              {load.status === "loading" && <SkeletonRegion label="Checking for replies you owe"><p className="hint" aria-hidden="true"><Skeleton shape="line" width="12rem" /></p></SkeletonRegion>}
+              {load.status === "loading" && <SkeletonRows label="Checking for replies you owe" count={skeletonCount("needs-your-reply", id)} />}
               {(load.status === "error" || load.status === "retrying") && <p className="hint">Unavailable.</p>}
               {load.status === "ready" && (load.data.needsReply.length ? <ul className="item-rows">
                 {load.data.needsReply.map(({ id: meetupId, title, startAt }) => (

@@ -28,7 +28,6 @@ main:focus { outline: none; }
 .changelog-history:focus-visible { outline-offset: -3px; }
 .changelog-history > .hint, .changelog-history > .row { margin-top: var(--space-2); }
 .changelog-release { display: grid; gap: var(--space-1); padding: 12px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
-.changelog-skeleton-changes { margin-top: var(--space-1); }
 .changelog-release h3 { margin: 0; font-size: 1rem; }
 .changelog-release p { margin: 0; }
 .changelog-release ul { margin: var(--space-1) 0 0; padding-inline-start: 1.25rem; list-style: disc; font-size: .875rem; }
@@ -54,7 +53,6 @@ main { padding-top: 16px; }
 .display-mode { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--muted-foreground); cursor: pointer; touch-action: manipulation; }
 .display-mode:hover { background: var(--muted); color: var(--foreground); }
 
-.dashboard-rows.skeleton-rows > li { min-height: 70px; }
 .dashboard-rows > li > .hint { margin: -4px 0 var(--space-2); overflow-wrap: anywhere; }
 .community-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .community-card { display: flex; align-items: flex-start; gap: 14px; overflow-wrap: anywhere; }
@@ -215,7 +213,6 @@ main { padding-top: 16px; }
 .community-switcher-menu .community-switcher-row { gap: 10px; min-height: 48px; }
 .community-switcher-row .community-switcher-mark .mark { width: 28px; height: 28px; font-size: 15px; }
 .community-switcher-row-name { flex: 1; }
-.community-switcher-skeleton-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding-inline: 10px; }
 .community-switcher-row .unread-count, .community-switcher-check { flex: none; }
 .community-switcher-check { color: var(--primary); }
 .community-switcher-menu a[aria-current="true"] { background: var(--secondary); }
@@ -613,7 +610,7 @@ main { padding-top: 16px; }
 .member-picker-list > p, .member-picker-list > div { padding: var(--space-3); margin: 0; }
 .member-picker-list ul { list-style: none; margin: 0; padding: 0; }
 .member-picker-list li { display: flex; align-items: center; gap: var(--space-3); padding-inline-end: var(--space-3); }
-.member-picker-skeleton { min-height: 44px; padding-inline: var(--space-3); }
+.member-picker-list > [role="status"] { padding: 0; }
 .member-picker-list li:hover { background: var(--muted); }
 .member-picker-list li > a { font-size: .875rem; }
 .member-picker .member-option { display: flex; font-size: 1rem; font-weight: 400; flex: 1; min-width: 0; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-1) var(--space-3); cursor: pointer; overflow-wrap: anywhere; }

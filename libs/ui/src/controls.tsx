@@ -85,19 +85,37 @@ export function SkeletonRegion({ label, children, ...props }: SkeletonRegionProp
   );
 }
 
-/** Rows that match the height and rhythm of `.item-rows` links: a title line, and a meta line when `lines` is 2. */
-export function SkeletonRows({ label, count = 3, lines = 2, className = "" }: { label: string; count?: number; lines?: 1 | 2; className?: string | undefined }) {
+interface SkeletonListProps {
+  label: string;
+  count: number;
+  /** Classes of the real list, such as `item-rows dashboard-rows`, so spacing and dividers match. */
+  className?: string | undefined;
+  /** Renders one row's contents from the same markup and type classes as the real row, with a `Skeleton` for each text. */
+  children: (index: number) => ReactNode;
+}
+
+/** A list of placeholder rows. Each row uses the real row's markup, so its height matches the loaded row by construction. */
+export function SkeletonList({ label, count, className, children }: SkeletonListProps) {
   return (
     <SkeletonRegion label={label}>
-      <ul className={`item-rows skeleton-rows ${className}`.trim()} aria-hidden="true">
-        {Array.from({ length: count }, (_, index) => (
-          <li key={index}>
-            <Skeleton shape="line" width={index % 2 ? "48%" : "62%"} />
-            {lines === 2 && <Skeleton shape="line" className="meta" width={index % 2 ? "30%" : "40%"} />}
-          </li>
-        ))}
+      <ul className={className} aria-hidden="true">
+        {Array.from({ length: Math.max(1, count) }, (_, index) => <li key={index}>{children(index)}</li>)}
       </ul>
     </SkeletonRegion>
+  );
+}
+
+/** A placeholder for `.item-rows` link rows: a title line, and a second `meta` line when `lines` is 2. */
+export function SkeletonRows({ label, count, lines = 2, className = "" }: { label: string; count: number; lines?: 1 | 2; className?: string | undefined }) {
+  return (
+    <SkeletonList label={label} count={count} className={`item-rows ${className}`.trim()}>
+      {(index) => (
+        <a aria-hidden="true">
+          <span className="item-title"><Skeleton shape="inline" width={index % 2 ? "48%" : "62%"} /></span>
+          {lines === 2 && <span className="meta"><Skeleton shape="inline" width={index % 2 ? "30%" : "40%"} /></span>}
+        </a>
+      )}
+    </SkeletonList>
   );
 }
 

@@ -120,7 +120,11 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   try {
     await refresh.click();
     await oldSession.captured;
-    await expect(updatedLink).toHaveCount(0);
+    // A refresh keeps what is on screen and marks it busy; nothing is replaced by a placeholder.
+    await expect(updatedLink).toBeVisible();
+    await expect(upcoming).toHaveAttribute("aria-busy", "true");
+    await expect(refresh).toHaveAttribute("aria-busy", "true");
+    await expect(refresh).toBeDisabled();
     await signOut(page);
     await expect(page).toHaveURL(/\/sign-in$/);
     await signUp(page, outsider, dashboardPath);

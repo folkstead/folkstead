@@ -3,6 +3,7 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Field, Notice, PageHeader } from "../../../../libs/ui/src/controls";
 import { auth } from "../auth-client";
+import { clearListMemory } from "../list-memory";
 import { flushSession } from "../native";
 import { formText, NoticeContext, useAction } from "../state";
 
@@ -41,6 +42,7 @@ export function useSignOut(next?: string) {
       if (result.error) throw new Error("Sign-out failed");
       await flushSession();
       setNotice("");
+      clearListMemory();
       router.clearCache();
       await router.navigate({ to: "/sign-in", search: next ? { next } : {}, replace: true });
     }, "We couldn't sign you out. Please try again."),

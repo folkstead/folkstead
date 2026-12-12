@@ -240,7 +240,11 @@ need the same thing.
 - **Skeletons.** Use `Skeleton` when the loaded content has a known shape,
   such as a list of rows, a panel of cards, or a line of meta text. Match
   the count, height, and rhythm of the content it stands for, so nothing
-  moves when the content arrives. Skeletons use `muted` blocks, never a
+  moves when the content arrives. Build it from the same row markup and type
+  styles as the content, with each placeholder bar sitting in a real line of
+  text, so heights match by construction rather than by a fixed size. Show
+  as many rows as the list last showed; on a first load, use the list's
+  limit or a typical count. Skeletons use `muted` blocks, never a
   copy of real text.
 - **Empty states.** Use `EmptyState` with a sentence-case title that names
   what is missing, one sentence on what to do next, and the action when the

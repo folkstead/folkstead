@@ -5,6 +5,7 @@ import type { ChatFeed, ChatMessage } from "../../../../../libs/contracts/src/ch
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { Button, Field, PageHeader, Skeleton, SkeletonRegion } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
+import { rememberCount, skeletonCount } from "../../list-memory";
 import { openEventStream } from "../../native";
 import "./chat.css";
 
@@ -62,6 +63,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
     void api(base + "/search?" + query.toString(), chatSearchPageSchema, { signal: controller.signal }).then((page) => {
       if (controller.signal.aborted) return;
       seen.current = page.changeCursors;
+      rememberCount("chat-search", community.id, page.items.length);
       setItems(page.items);
       setNextCursor(page.nextCursor);
       setError("");
@@ -79,7 +81,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
       if (dirty.current) { dirty.current = false; setRefresh((value) => value + 1); }
     });
     return () => controller.abort();
-  }, [base, q, cursor, refresh]);
+  }, [base, community.id, q, cursor, refresh]);
 
   useEffect(() => {
     if (!q) return;
@@ -139,12 +141,12 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
         <p className="chat-search-reports"><a href={`/c/${encodeURIComponent(community.slug)}/chat/reports/mine`} onClick={(event) => link(event, navigate)}>My Reports</a></p>
         <div className="chat-search-results" role="region" aria-label="Search results" aria-busy={loading}>
           {loading && items.length === 0 && <SkeletonRegion label="Searching messages">
-            {[0, 1, 2].map((result) => <div className="chat-search-result" key={result} aria-hidden="true">
-              <Skeleton shape="line" width="9rem" />
-              <Skeleton shape="line" className="meta" width="13rem" />
-              <div><Skeleton shape="line" width="92%" /><Skeleton shape="line" width="64%" /></div>
-              <div className="chat-search-skeleton-link"><Skeleton shape="line" width="10rem" /></div>
-            </div>)}
+            {Array.from({ length: skeletonCount("chat-search", community.id) }, (_, result) => <article className="chat-search-result" key={result} aria-hidden="true">
+              <p><strong><Skeleton shape="inline" width="9rem" /></strong></p>
+              <p className="meta"><Skeleton shape="inline" width="13rem" /></p>
+              <p className="reading-text"><Skeleton shape="inline" width={result % 2 ? "70%" : "90%"} /></p>
+              <a><Skeleton shape="inline" width="10rem" /></a>
+            </article>)}
           </SkeletonRegion>}
           {error && <div className="row"><p className="error" role="alert">{error}</p><Button variant="secondary" onClick={() => setRefresh((value) => value + 1)}>Retry search</Button></div>}
           {!loading && !error && q && items.length === 0 && <p className="hint">No messages found.</p>}
