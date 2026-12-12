@@ -36,7 +36,6 @@ import { ChatSearchPage } from "./features/chat/chat-search";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
-import { UsualTimesEntry } from "./features/usual-times/usual-times-entry";
 import { UsualTimesPage } from "./features/usual-times/usual-times-page";
 import { HeaderChangelog, ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
@@ -362,6 +361,16 @@ const communities = createRoute({
   loader: ({ abortController }) => api("/api/me/communities", communitiesSchema, { signal: abortController.signal }),
   component: function Communities() {
     return <CommunitiesPage communities={communities.useLoaderData()} />;
+  },
+});
+
+const usualTimes = createRoute({
+  getParentRoute: () => secure,
+  path: "/account/usual-times",
+  loader: ({ abortController }) => api("/api/account/usual-times", selfUsualTimesSchema, { signal: abortController.signal, cache: "no-store" }),
+  component: function UsualTimes() {
+    const router = useRouter();
+    return <UsualTimesPage initial={usualTimes.useLoaderData()} onSignedOut={() => router.invalidate()} />;
   },
 });
 
@@ -830,21 +839,7 @@ const profile = createRoute({
   ).catch(routeResourceError),
   component: function Profile() {
     const router = useRouter();
-    const { community: current } = profile.useRouteContext();
-    return <ProfileDateEditor community={current} initial={profile.useLoaderData()}
-      onAccessDenied={() => router.invalidate()} footer={<UsualTimesEntry slug={current.slug} />} />;
-  },
-});
-
-const usualTimes = createRoute({
-  getParentRoute: () => community,
-  path: "/profile/usual-times",
-  loader: ({ context, abortController }) => api(
-    communityPath(context.community.id) + "/usual-times/me", selfUsualTimesSchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
-  component: function UsualTimes() {
-    const router = useRouter();
-    return <UsualTimesPage community={usualTimes.useRouteContext().community} initial={usualTimes.useLoaderData()}
+    return <ProfileDateEditor community={profile.useRouteContext().community} initial={profile.useLoaderData()}
       onAccessDenied={() => router.invalidate()} />;
   },
 });
@@ -955,8 +950,8 @@ function devRoutes() {
 export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([communities, communitiesDashboard, createCommunity, community.addChildren([
-      home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, directMessages, newDirectMessage, directConversation, searchMessages, myReports, profile, usualTimes, members, memberProfile,
+    secure.addChildren([communities, communitiesDashboard, usualTimes, createCommunity, community.addChildren([
+      home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, directMessages, newDirectMessage, directConversation, searchMessages, myReports, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport]), legacyProfileDateSettings,
     ]), staffArea.addChildren([staffReports, staffReport])]),
     ...devRoutes(),

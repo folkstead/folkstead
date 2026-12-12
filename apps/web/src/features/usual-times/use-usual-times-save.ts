@@ -1,57 +1,44 @@
 import { useContext } from "react";
 import { saveUsualTimesSchema, selfUsualTimesSchema } from "../../../../../libs/contracts/src/usual-times";
 import type { SelfUsualTimes, UsualTimeSlot } from "../../../../../libs/contracts/src/usual-times";
-import { api, apiAction, ApiError, communityPath, jsonPost } from "../../api";
+import { api, ApiError, jsonPost } from "../../api";
 import { NoticeContext, useAction } from "../../state";
 
 export const usualTimesCopy = {
   title: "When Are You Usually Free?",
   summary: "A rough guide is fine. It helps organizers pick times that suit more people.",
+  scope: "These times apply in every community you belong to.",
   privacy: "Organizers see how many members a time suits, never who.",
   saved: "Usual times saved.",
 };
 const failure = "We couldn’t save your usual times. Try again.";
 
-export const usualTimesPath = (communityId: string) => communityPath(communityId) + "/usual-times/me";
-const putJson = (body: object): RequestInit => ({ ...jsonPost(body), method: "PUT" });
-export const isAccessLost = (error: unknown) => error instanceof ApiError && [401, 403, 404].includes(error.status);
+/** Usual times belong to the signed-in account, not to a community. */
+export const usualTimesPath = "/api/account/usual-times";
+export const putJson = (body: object): RequestInit => ({ ...jsonPost(body), method: "PUT" });
 
-/** Saves or dismisses the caller's own usual times; each call is a full replacement, so a retry is safe. */
-export function useUsualTimesWrites(communityId: string, onAccessDenied: () => void | Promise<void>) {
+/** Replaces the whole grid, so a retry is safe. A lost session goes to `onSignedOut`, which re-checks the session. */
+export function useSaveUsualTimes(onSignedOut: () => void | Promise<void>) {
   const action = useAction();
   const notice = useContext(NoticeContext);
-  const path = usualTimesPath(communityId);
-
-  function run(request: (isCurrent: () => boolean) => Promise<void>) {
-    void action.run(async (isCurrent) => {
-      try {
-        await request(isCurrent);
-      } catch (error) {
-        if (isAccessLost(error)) {
-          if (isCurrent()) await onAccessDenied();
-          return;
-        }
-        throw error;
-      }
-    }, failure);
-  }
-
   return {
     pending: action.pending,
     error: action.status.message,
     save(slots: UsualTimeSlot[], saved: (result: SelfUsualTimes) => void) {
-      run(async (isCurrent) => {
-        const result = await api(path, selfUsualTimesSchema, putJson(saveUsualTimesSchema.parse({ slots })));
-        if (!isCurrent()) return;
-        saved(result);
-        notice(usualTimesCopy.saved);
-      });
-    },
-    dismiss(dismissed: () => void) {
-      run(async (isCurrent) => {
-        await apiAction(path + "/prompt/dismiss", { method: "PUT" });
-        if (isCurrent()) dismissed();
-      });
+      void action.run(async (isCurrent) => {
+        try {
+          const result = await api(usualTimesPath, selfUsualTimesSchema, putJson(saveUsualTimesSchema.parse({ slots })));
+          if (!isCurrent()) return;
+          saved(result);
+          notice(usualTimesCopy.saved);
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 401) {
+            if (isCurrent()) await onSignedOut();
+            return;
+          }
+          throw error;
+        }
+      }, failure);
     },
   };
 }

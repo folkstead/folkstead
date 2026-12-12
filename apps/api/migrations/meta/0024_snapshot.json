@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b0e4d846-4571-49d3-b30c-4d4adecad830",
+  "id": "c0087162-c26a-491a-a007-a64f82c6c1d2",
   "prevId": "50918541-ba5b-4dd0-82ad-23e5a809c9e0",
   "tables": {
     "account": {
@@ -115,6 +115,51 @@
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "account_usual_times": {
+      "name": "account_usual_times",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "slots": {
+          "name": "slots",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "account_usual_times_account_id_user_id_fk": {
+          "name": "account_usual_times_account_id_user_id_fk",
+          "tableFrom": "account_usual_times",
+          "tableTo": "user",
+          "columnsFrom": [
+            "account_id"
           ],
           "columnsTo": [
             "id"
@@ -3858,68 +3903,6 @@
             "member_id"
           ],
           "name": "meetup_rsvp_community_id_meetup_id_proposal_revision_member_id_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "member_usual_times": {
-      "name": "member_usual_times",
-      "columns": {
-        "community_id": {
-          "name": "community_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "membership_id": {
-          "name": "membership_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "slots": {
-          "name": "slots",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "member_usual_times_community_id_membership_id_membership_community_id_id_fk": {
-          "name": "member_usual_times_community_id_membership_id_membership_community_id_id_fk",
-          "tableFrom": "member_usual_times",
-          "tableTo": "membership",
-          "columnsFrom": [
-            "community_id",
-            "membership_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "member_usual_times_community_id_membership_id_pk": {
-          "columns": [
-            "community_id",
-            "membership_id"
-          ],
-          "name": "member_usual_times_community_id_membership_id_pk"
         }
       },
       "uniqueConstraints": {},

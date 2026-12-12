@@ -3,15 +3,17 @@ import { expect, test } from "@playwright/test";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, goToYourCommunities, invite, join, openAccountMenu, signUp } from "./fixtures.js";
 
 const first = { name: "Usual Times Garden", slug: "usual-times-garden" };
 const second = { name: "Second Times Garden", slug: "second-times-garden" };
-const prompt = "When Are You Usually Free?";
+const title = "When Are You Usually Free?";
+const line = "Tell organizers when you\u2019re usually free.";
 const saved = "Usual times saved.";
 const phone = { width: 390, height: 844 };
 
 let contexts: BrowserContext[] = [];
+let owner: Page;
 let alice: Page;
 let bob: Page;
 let firstMeetup = "";
@@ -44,7 +46,7 @@ test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000);
   const ownerContext = await browser.newContext();
   contexts.push(ownerContext);
-  const owner = await ownerContext.newPage();
+  owner = await ownerContext.newPage();
   alice = await phoneMember(browser);
   bob = await phoneMember(browser);
   await signUp(owner, "usual-owner@example.test");
@@ -70,7 +72,7 @@ test.afterAll(async () => {
 
 async function rsvp(page: Page, answer: "Yes" | "Maybe") {
   await page.getByRole("group", { name: "Can you make it?", exact: true }).getByText(answer, { exact: true }).click();
-  const checked = page.waitForResponse((response) => response.request().method() === "GET" && response.url().endsWith("/usual-times/me"));
+  const checked = page.waitForResponse((response) => response.request().method() === "GET" && response.url().endsWith("/api/account/usual-times"));
   await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
   await expect(page.getByText("RSVP saved.", { exact: true })).toBeVisible();
   await checked;
@@ -94,15 +96,24 @@ async function expectUsable(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
-test("a first RSVP offers the grid once, and saved times show on the profile page", async () => {
+async function openFromMenu(page: Page) {
+  await (await openAccountMenu(page)).getByRole("link", { name: "Usual Times", exact: true }).click();
+  await expect(page).toHaveURL(/\/account\/usual-times$/);
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+}
+
+test("a first RSVP offers a reminder line, and times saved on the account page persist", async () => {
   test.setTimeout(120_000);
   await alice.goto(firstMeetup);
-  await expect(alice.getByRole("heading", { name: prompt, exact: true })).toHaveCount(0);
+  await expect(alice.getByText(line, { exact: true })).toHaveCount(0);
   await rsvp(alice, "Yes");
-  const heading = alice.getByRole("heading", { name: prompt, exact: true });
-  await expect(heading).toBeVisible();
+  const reminder = alice.getByRole("group", { name: "Usual times", exact: true });
+  await expect(reminder.getByText(line, { exact: true })).toBeVisible();
+  await reminder.getByRole("link", { name: "Set usual times", exact: true }).click();
+  await expect(alice).toHaveURL(/\/account\/usual-times$/);
+  await expect(alice.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await expect(alice.getByText("These times apply in every community you belong to.", { exact: true })).toBeVisible();
   await expect(alice.getByText("Organizers see how many members a time suits, never who.", { exact: true })).toBeVisible();
-  await expect(alice.getByText("Tap a day or a time of day to fill or clear all of it.", { exact: true })).toBeVisible();
 
   const monday = grid(alice).getByRole("button", { name: "Monday, all day", exact: true });
   await monday.click();
@@ -122,49 +133,36 @@ test("a first RSVP offers the grid once, and saved times show on the profile pag
 
   await alice.getByRole("button", { name: "Save times", exact: true }).click();
   await expect(alice.getByText(saved, { exact: true })).toBeVisible();
-  await expect(heading).toHaveCount(0);
-  await rsvp(alice, "Maybe");
-  await expect(heading).toHaveCount(0);
-
-  await alice.goto("/c/" + first.slug + "/profile");
-  await expect(alice.getByRole("heading", { name: "Usual Times", exact: true })).toBeVisible();
-  await alice.getByRole("link", { name: "Edit usual times", exact: true }).click();
-  await expect(alice.getByRole("heading", { name: prompt, level: 1 })).toBeVisible();
-  await expect(alice.getByRole("button", { name: "Not now", exact: true })).toHaveCount(0);
+  await alice.reload();
   await expect(pressed(alice)).toHaveCount(8);
   await expect(grid(alice).getByRole("button", { name: "Monday morning", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expectUsable(alice);
 
-  await grid(alice).getByRole("button", { name: "Monday morning", exact: true }).click();
-  await grid(alice).getByRole("button", { name: "Friday morning", exact: true }).click();
-  await alice.getByRole("button", { name: "Save times", exact: true }).click();
-  await expect(alice.getByText(saved, { exact: true })).toBeVisible();
-  await alice.reload();
-  await expect(grid(alice).getByRole("button", { name: "Friday morning", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(grid(alice).getByRole("button", { name: "Monday morning", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await alice.goto(firstMeetup);
+  await openFromMenu(alice);
   await expect(pressed(alice)).toHaveCount(8);
-  await alice.getByRole("link", { name: "Back to Profile", exact: true }).click();
-  await expect(alice.getByRole("heading", { name: "Edit Profile", exact: true })).toBeVisible();
+  await alice.goto(firstMeetup);
+  await rsvp(alice, "Maybe");
+  await expect(alice.getByRole("group", { name: "Usual times", exact: true })).toHaveCount(0);
 });
 
-test("Not now answers the prompt for good and leaves an empty grid", async () => {
+test("Not now answers the reminder and leaves an empty grid", async () => {
   await bob.goto(firstMeetup);
   await rsvp(bob, "Yes");
-  await expect(bob.getByRole("heading", { name: prompt, exact: true })).toBeVisible();
+  await expect(bob.getByText(line, { exact: true })).toBeVisible();
   await bob.getByRole("button", { name: "Not now", exact: true }).click();
-  await expect(bob.getByRole("heading", { name: prompt, exact: true })).toHaveCount(0);
-  await expect(bob.getByText(saved, { exact: true })).toHaveCount(0);
+  await expect(bob.getByText(line, { exact: true })).toHaveCount(0);
   await rsvp(bob, "Maybe");
-  await expect(bob.getByRole("heading", { name: prompt, exact: true })).toHaveCount(0);
-  await bob.goto("/c/" + first.slug + "/profile/usual-times");
+  await expect(bob.getByText(line, { exact: true })).toHaveCount(0);
+  await openFromMenu(bob);
   await expect(grid(bob)).toBeVisible();
   await expect(pressed(bob)).toHaveCount(0);
 });
 
-test("the same account has its own empty grid in another community", async () => {
-  await alice.goto("/c/" + second.slug + "/profile/usual-times");
-  await expect(grid(alice)).toBeVisible();
-  await expect(pressed(alice)).toHaveCount(0);
-  await alice.goto("/c/" + first.slug + "/profile/usual-times");
+test("the grid is account-wide: the same in another community, empty for another account", async () => {
+  await alice.goto("/c/" + second.slug + "/home");
+  await openFromMenu(alice);
   await expect(pressed(alice)).toHaveCount(8);
+  await owner.goto("/account/usual-times");
+  await expect(grid(owner)).toBeVisible();
+  await expect(pressed(owner)).toHaveCount(0);
 });

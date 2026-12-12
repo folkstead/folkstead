@@ -16,5 +16,7 @@ export const usualTimeSlotsSchema = z.array(usualTimeSlotSchema).max(usualDays.l
 export const saveUsualTimesSchema = z.strictObject({ slots: usualTimeSlotsSchema });
 export type SaveUsualTimes = z.infer<typeof saveUsualTimesSchema>;
 
-export const selfUsualTimesSchema = z.strictObject({ slots: usualTimeSlotsSchema, promptDue: z.boolean() });
+export const usualTimesReminderSchema = z.enum(["setup", "confirm"]);
+export type UsualTimesReminder = z.infer<typeof usualTimesReminderSchema>;
+export const selfUsualTimesSchema = z.strictObject({ slots: usualTimeSlotsSchema, reminder: usualTimesReminderSchema.nullable() });
 export type SelfUsualTimes = z.infer<typeof selfUsualTimesSchema>;

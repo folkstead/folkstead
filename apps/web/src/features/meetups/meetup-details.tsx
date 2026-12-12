@@ -12,7 +12,7 @@ import { formatMeetupCalendar } from "./meetup-calendar";
 import { answerLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
 import { useDeviceCalendar } from "./device-calendar/use-device-calendar";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
-import { UsualTimesPrompt } from "../usual-times/usual-times-prompt";
+import { UsualTimesReminderLine } from "../usual-times/usual-times-reminder";
 import { RsvpControls } from "./rsvp-controls";
 
 type Transition = "confirm" | "cancel";
@@ -187,9 +187,9 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
           </div>
           <RsvpControls meetup={meetup} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess}
             onAnswered={() => setAnsweredRsvps((count) => count + 1)} />
+          <UsualTimesReminderLine check={answeredRsvps} />
         </section>
       </div>
-      <UsualTimesPrompt communityId={community.id} check={answeredRsvps} />
     </>
   );
 }

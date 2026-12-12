@@ -685,16 +685,11 @@ export const profileDateEntry = sqliteTable("profile_date_entry", {
   index("profile_date_entry_field").on(table.communityId, table.fieldId),
 ]);
 
-export const memberUsualTimes = sqliteTable("member_usual_times", {
-  communityId: text("community_id").notNull(),
-  membershipId: text("membership_id").notNull(),
+export const accountUsualTimes = sqliteTable("account_usual_times", {
+  accountId: text("account_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
   slots: text("slots").notNull(),
-  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
-}, (table) => [
-  primaryKey({ columns: [table.communityId, table.membershipId] }),
-  foreignKey({ columns: [table.communityId, table.membershipId], foreignColumns: [membership.communityId, membership.id] })
-    .onDelete("cascade"),
-]);
+  checkedAt: integer("checked_at", { mode: "timestamp_ms" }).notNull(),
+});
 
 export const profileDateGrant = sqliteTable("profile_date_grant", {
   communityId: text("community_id").notNull(),

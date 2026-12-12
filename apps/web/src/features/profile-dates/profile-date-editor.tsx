@@ -1,5 +1,4 @@
 import { useContext, useState } from "react";
-import type { ReactNode } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { allowsCommunityMembers, allowsSelectedMembers, isProfileDateValue, selfProfileDatesSchema } from "../../../../../libs/contracts/src/profile-dates";
 import type { SelfProfileDates } from "../../../../../libs/contracts/src/profile-dates";
@@ -17,8 +16,6 @@ type ProfileDateEditorProps = {
   community: Community;
   initial: SelfProfileDates;
   onAccessDenied?: () => void | Promise<void>;
-  /** A panel shown below the profile fields, such as a link to another page about the member. */
-  footer?: ReactNode;
 };
 
 type ActiveField = Extract<SelfProfileDates["fields"][number], { type: "date" }>;
@@ -43,7 +40,7 @@ export function ProfileDateEditor(props: ProfileDateEditorProps) {
   return <MemberDateEditor key={props.community.id + "/" + props.initial.membershipId} {...props} />;
 }
 
-function MemberDateEditor({ community, initial, onAccessDenied, footer }: ProfileDateEditorProps) {
+function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEditorProps) {
   const path = communityPath(community.id) + "/profile-dates/me";
   const [snapshot, setSnapshot] = useState<{ base: SelfProfileDates; data: SelfProfileDates }>();
   const profile = snapshot?.base === initial ? snapshot.data : initial;
@@ -381,7 +378,6 @@ function MemberDateEditor({ community, initial, onAccessDenied, footer }: Profil
           </li>)}
         </ul>
       </section>}
-      {footer}
     </div>
   </>;
 }

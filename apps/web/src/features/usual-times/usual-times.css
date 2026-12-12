@@ -10,7 +10,6 @@
 .usual-check { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .usual-header:disabled, .usual-cell:disabled { cursor: default; opacity: .6; }
 .usual-times > .hint { margin: var(--space-3) 0 0; }
-.usual-prompt { margin-top: var(--space-4); }
 /* On narrow phones the day column and gaps tighten so "Afternoon" fits on one line at 320px. */
 @media (max-width: 440px) {
   .usual-grid { grid-template-columns: 44px repeat(3, minmax(0, 1fr)); gap: 4px; }

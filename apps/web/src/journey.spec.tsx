@@ -280,7 +280,7 @@ it("opens the account menu with the email and account actions, and closes it wit
   expect(trigger.getAttribute("aria-controls")).toBe("account-menu");
   expect(menu.querySelector(".account-identity")?.textContent).toBe("Signed in asnorth@example.test");
   // Communities live in the header switcher, not here.
-  expect(menu.querySelectorAll("a")).toHaveLength(0);
+  expect(Array.from(menu.querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")])).toEqual([["Usual Times", "/account/usual-times"]]);
   expect(menu.querySelector("hr")).toBeNull();
   expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Sign out", `Folkstead v${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`]);
   expect(menu.querySelector("button.account-version")?.getAttribute("aria-label")).toBe(`Open changelog, version ${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`);
@@ -3129,12 +3129,13 @@ function mockStaff(staff: boolean, handler: Handler = () => Response.json({})) {
   return mockApi((path, options) => path === "/api/staff/session" ? Response.json({ staff }) : handler(path, options));
 }
 
-it("adds Staff Reports to the account menu for staff only", async () => {
+it("adds Usual Times to the account menu, and Staff Reports for staff only", async () => {
   mockStaff(true, () => Response.json([first]));
   await visit("/communities");
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
   await act(() => Promise.resolve());
   expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["Usual Times", "/account/usual-times"],
     ["Staff Reports", "/staff/reports"],
   ]);
   act(() => root.unmount());
@@ -3143,7 +3144,7 @@ it("adds Staff Reports to the account menu for staff only", async () => {
   await visit("/communities");
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
   await act(() => Promise.resolve());
-  expect(element("#account-menu", HTMLElement).querySelectorAll("a")).toHaveLength(0);
+  expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => link.textContent)).toEqual(["Usual Times"]);
 });
 
 it("shows staff the reports about only owners with the community, and resolves with staff outcomes", async () => {
