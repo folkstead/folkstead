@@ -323,6 +323,17 @@ named zone keep their own rule.
 
 ## Slice 5: Chat thread parts
 
+Status: implemented in #163.
+
+**As implemented** `chat.tsx` had grown to 1005 lines, and the move took it
+to 579. `newerMessage` and `attachmentQuote` moved to `thread-messages.ts`
+with the merge they serve. The photo refusal messages and the touch-keyboard
+check moved to `chat-composer.tsx`, and `useComposerDraft` also owns the
+photo error. `PinnedMessages` takes the feed's API path as a `feedBase` prop
+instead of calling `chatPath`, so no new file imports a value from `chat.tsx`;
+they import only the `ThreadSource` type. `ChatThread` computes the reply
+preview from its message cache and passes it to `ChatComposer`.
+
 **Scope** Move code out of `features/chat/chat.tsx` (886 lines) without
 changing it:
 

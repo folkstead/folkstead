@@ -1,0 +1,113 @@
+import type { ChatMessage } from "@folkstead/contracts/chat";
+import type { Community } from "@folkstead/contracts/community";
+import type { SharedThread } from "@folkstead/contracts/conversation";
+import type { SharedMeetup } from "@folkstead/contracts/meetup";
+import { urls } from "../../native";
+import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
+import { MessageBubble } from "./chat-message";
+import { ChatPhoto } from "./chat-photo";
+import { ReportMessageForm } from "./chat-reports";
+import { SenderCard } from "./sender-card";
+import { clientLink } from "./chat-links";
+import { MessageText } from "./message-text";
+import { attachmentQuote } from "./thread-messages";
+import type { ChatDraftAttachment } from "./draft-store";
+import type { ThreadSource } from "./chat";
+
+type ChatCardProps = {
+  slug: string;
+  navigate: ((url: string) => void) | undefined;
+  id?: string | undefined;
+};
+
+function ChatMeetupCard({ meetup, slug, navigate, id }: ChatCardProps & { meetup: SharedMeetup }) {
+  return <div className="chat-card" id={id}>
+    <span className="chat-card-kind">Meetup</span>
+    <a href={`/c/${encodeURIComponent(slug)}/meetups/${encodeURIComponent(meetup.id)}`} onClick={clientLink(navigate)}>{meetup.title}</a>
+    <MeetupTime meetup={meetup} />
+    <MeetupStatus meetup={meetup} />
+  </div>;
+}
+
+function ChatThreadCard({ thread, slug, navigate, id }: ChatCardProps & { thread: SharedThread }) {
+  if (!thread.available) {
+    return <div className="chat-card" id={id} data-unavailable>
+      <span className="chat-card-kind">Discussion</span>
+      <p>This discussion is unavailable.</p>
+    </div>;
+  }
+  return <div className="chat-card" id={id}>
+    <span className="chat-card-kind">Discussion</span>
+    <a href={`/c/${encodeURIComponent(slug)}/conversations/${encodeURIComponent(thread.id)}`} onClick={clientLink(navigate)}>{thread.title}</a>
+  </div>;
+}
+
+export function ChatAttachmentCard({ attachment, ...props }: ChatCardProps & { attachment: ChatDraftAttachment }) {
+  if (attachment.kind === "photo") {
+    const stored = attachment.uploaded;
+    return <div className="chat-photo chat-photo-pending" style={stored ? { aspectRatio: stored.width + " / " + stored.height } : undefined}>
+      {attachment.previewUrl && <img src={attachment.previewUrl} alt="Photo" />}
+    </div>;
+  }
+  return attachment.kind === "meetup"
+    ? <ChatMeetupCard meetup={attachment.meetup} {...props} />
+    : <ChatThreadCard thread={{ available: true, ...attachment.thread }} {...props} />;
+}
+
+/** An activity notice: a small centered pill in the feed's order, with no actions, reactions, or read tracking. */
+export function ChatNotice({ message, slug, navigate }: { message: ChatMessage; slug: string; navigate: ((url: string) => void) | undefined }) {
+  const { notice } = message;
+  if (!notice) return null;
+  const name = message.author?.displayName ?? "A member";
+  return <p className="chat-join-notice" id={"message-" + message.id} data-notice={notice.kind}>
+    {notice.kind === "member-joined"
+      ? <>{name} joined the community.</>
+      : <>{name} is attending <a href={`/c/${encodeURIComponent(slug)}/meetups/${encodeURIComponent(notice.meetup.id)}`} onClick={clientLink(navigate)}>{notice.meetup.title}</a>!</>}
+  </p>;
+}
+
+export function ChatMessageRow({ message, community, source, navigate, highlighted, grouped, onReply, onChanged }: {
+  message: ChatMessage;
+  community: Community;
+  source: ThreadSource;
+  navigate: ((url: string) => void) | undefined;
+  highlighted: boolean;
+  grouped: boolean;
+  onReply: () => void;
+  onChanged: (message: ChatMessage) => void;
+}) {
+  const name = message.author?.displayName ?? "Former member";
+  const markers = <>{message.edited && !message.removed && <span className="meta"> · Edited</span>}{message.pinned && !message.removed && <span className="meta"> · Pinned</span>}</>;
+  const owner = community.membership.role === "owner";
+  const quotation = message.quote && <blockquote className="chat-quote"><a href={source.messageUrl(message.quote.messageId)} onClick={clientLink(navigate)}>
+    <p>{message.quote.unavailable ? "Original message unavailable" : message.quote.body}</p>
+    {message.quote.edited && !message.quote.unavailable && <span className="meta">Edited</span>}
+  </a></blockquote>;
+  return <MessageBubble message={message} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)}
+    parseMessage={source.parse.message} shareLink={urls.share(source.messageUrl(message.id))} fallbackText={attachmentQuote(message)}
+    canPost={source.canPost} canReact={source.canReact} canPin={source.pins && owner} canRemove={message.isOwn || (source.ownerRemoval && owner)}
+    report={!message.isOwn && message.author
+      ? (close) => <ReportMessageForm community={community} thread={{ base: source.base, direct: source.kind === "direct", pageSchema: source.parse.page }} message={message} onChanged={onChanged} onLink={clientLink(navigate)} onClose={close} />
+      : undefined}
+    mentions={source.kind === "feed" ? { communityId: community.id, everyone: owner } : undefined}
+    highlighted={highlighted} grouped={grouped} onReply={onReply} onChanged={onChanged}>
+    {grouped && quotation}
+    {grouped ? <>
+      <span className="sr-only">{name}</span>
+      {(message.edited || message.pinned) && !message.removed && <p className="chat-message-meta">{markers}</p>}
+    </> : <p className="chat-message-meta">
+      {message.author && !message.isOwn
+        ? <SenderCard community={community.id} slug={community.slug} membershipId={message.author.id} name={name} navigate={navigate} />
+        : <>
+          <span className="avatar" aria-hidden="true">{Array.from(name)[0]}</span>
+          <span className="author">{name}</span>
+        </>}
+      {markers}
+    </p>}
+    {!grouped && quotation}
+    {!message.removed && message.photo && <ChatPhoto message={message} photo={message.photo} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)} name={name} />}
+    {message.removed ? <p className="reading-text">Message removed</p> : message.body && <MessageText body={message.body} mentions={message.mentions} />}
+    {!message.removed && message.meetup && <ChatMeetupCard meetup={message.meetup} slug={community.slug} navigate={navigate} />}
+    {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
+  </MessageBubble>;
+}
