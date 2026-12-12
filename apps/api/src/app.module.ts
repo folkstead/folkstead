@@ -204,14 +204,16 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
       const end = admission?.begin(request);
       try { await authHandler(request, response); } finally { end?.(); }
     });
-    mountDemo(server, config, database.db, auth, inbox, admission?.begin);
+    mountDemo(server, config, database.db, auth, inbox, admission);
     // Development and the hosted demo capture mail here; production SMTP never does.
     if ((config.local || config.demo) && inbox) {
-      server.get("/api/dev/inbox", (request, response) => {
+      server.get("/api/dev/inbox", async (request, response) => {
         if (request.socket.remoteAddress !== "127.0.0.1" || request.get("sec-fetch-site") === "cross-site") {
           response.sendStatus(404);
           return;
         }
+        // Mail is sent in the background; wait for it so the previous request's message is already captured.
+        await flushMail();
         response.json({ messages: inbox.messages });
       });
     }

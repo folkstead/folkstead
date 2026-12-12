@@ -357,3 +357,32 @@ it("clears every table on reset, so new tables cannot break it with a foreign ke
   expect(tables.length).toBeGreaterThan(0);
   expect(tables.filter((table) => !demoResetTables.includes(table))).toEqual([]);
 });
+
+it("lets reset and ordinary requests run while a Chat event stream is open", async () => {
+  await app.register("stream-reset@example.test");
+  const cookie = await app.signIn("stream-reset@example.test");
+  const created = await app.request("/api/communities", {
+    cookie, headers: { "idempotency-key": randomUUID() },
+    json: { name: "Stream reset", purpose: "Stream", guidelines: "Kind", theme: "ink", displayName: "Streamer" },
+  });
+  expect(created.status).toBe(201);
+  const id = z.object({ id: z.string() }).parse(await created.json()).id;
+  const stream = await app.request("/api/communities/" + id + "/chat-arrivals", { cookie, signal: AbortSignal.timeout(10_000) });
+  try {
+    expect(stream.status).toBe(200);
+    expect((await app.request("/api/health", { signal: AbortSignal.timeout(5_000) })).status).toBe(200);
+    expect((await app.request("/api/dev/demo/reset", { method: "POST", json: {}, signal: AbortSignal.timeout(5_000) })).status).toBe(200);
+  } finally {
+    await stream.body?.cancel();
+  }
+});
+
+it("returns mail sent by the request just before, without a queue between requests", async () => {
+  const email = "mail-order@example.test";
+  await app.register(email, false);
+  expect((await app.request("/api/auth/send-verification-email", { json: { email, callbackURL: "/sign-in" } })).status).toBe(200);
+  const inbox = await app.request("/api/dev/inbox");
+  expect(inbox.status).toBe(200);
+  const body = z.object({ messages: z.array(z.object({ to: z.string() })) }).parse(await inbox.json());
+  expect(body.messages.some((message) => message.to === email)).toBe(true);
+});

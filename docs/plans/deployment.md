@@ -84,7 +84,10 @@ development and accepted that it is public. With `FOLKSTEAD_DEMO=1` in
   and ordinary mode refuses marked directories;
 - mounts the demo endpoints with Secure, demo-specific session cookies;
 - captures mail in memory for the test inbox and never delivers it, so seeded
-  `.test` addresses cannot hurt the sending reputation of `folkstead.app`.
+  `.test` addresses cannot hurt the sending reputation of `folkstead.app`;
+- runs ordinary requests concurrently. Demo seed and reset run alone, waiting for
+  in-flight requests while later requests wait behind them. Event streams never
+  hold that lock.
 
 Production web builds include the demo pages and show **Debug → Local Demo** and
 the test inbox only when the API serves `/api/dev/demo`. Ordinary production

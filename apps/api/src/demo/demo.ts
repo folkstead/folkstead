@@ -15,6 +15,7 @@ import { demoPersonas, demoPersonaSchema } from "../../../../libs/contracts/src/
 import type { DemoPersona } from "../../../../libs/contracts/src/demo.js";
 import { communities, demoUsualTimes, people } from "./demo-communities.js";
 import type { ChoiceExample, DemoCommunity } from "./demo-communities.js";
+import type { DemoAdmission } from "./admission.js";
 import { demoTimeZone, seedContent } from "./demo-content.js";
 import type { SeededDateField } from "./demo-content.js";
 
@@ -31,7 +32,7 @@ export const demoResetTables = [
   schema.session, schema.account, schema.verification, schema.user,
 ];
 
-export function mountDemo(server: ReturnType<typeof express>, config: AppConfig, db: AppDatabase, auth: PlatformAuth, inbox: TestInbox | undefined, begin: ((request: Request) => () => void) | undefined) {
+export function mountDemo(server: ReturnType<typeof express>, config: AppConfig, db: AppDatabase, auth: PlatformAuth, inbox: TestInbox | undefined, admission: DemoAdmission | undefined) {
   // Local demos and the operator-enabled hosted demo (see config.ts) only.
   if (!config.demo) return;
   const password = randomBytes(48).toString("base64url");
@@ -208,12 +209,14 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
   }
   function action(handler: (request: Request, response: Response) => Promise<void>) {
     return async (request: Request, response: Response) => {
-      const end = begin?.(request);
+      const end = admission?.begin(request);
       try { await handler(request, response); } finally { end?.(); }
     };
   }
-  router.post("/seed", action(async (_request, response) => { await seed(false); response.json({ seeded: true }); }));
-  router.post("/reset", action(async (_request, response) => { await seed(true); response.json({ seeded: true }); }));
+  // Seed and reset rewrite every table and delete logo files, so they run with sole access.
+  function alone(request: Request, task: () => Promise<void>) { return admission ? admission.exclusive(request, task) : task(); }
+  router.post("/seed", action(async (request, response) => { await alone(request, () => seed(false)); response.json({ seeded: true }); }));
+  router.post("/reset", action(async (request, response) => { await alone(request, () => seed(true)); response.json({ seeded: true }); }));
   router.post("/enter/:persona", action(async (request, response) => {
     const parsed = demoPersonaSchema.safeParse(request.params.persona);
     const selected = parsed.success ? identity(parsed.data) : undefined;
