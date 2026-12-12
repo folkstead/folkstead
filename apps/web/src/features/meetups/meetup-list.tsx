@@ -37,9 +37,6 @@ function useChosenView(slug: string, view: MeetupView): MeetupView {
   });
 }
 
-/** The Upcoming and Past switch cross-fades, unless the viewer prefers reduced motion. */
-const prefersReducedMotion = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 function MeetupsFrame({ community, view, upcomingTab, refresh, children }: {
   community: Community;
   view: MeetupView;
@@ -57,7 +54,7 @@ function MeetupsFrame({ community, view, upcomingTab, refresh, children }: {
         <div className="row spread meetup-toolbar">
           <nav className="segmented" aria-label="Meetup views">
             {(["upcoming", "past"] as const).map((option) => (
-              <Link key={option} ref={option === "upcoming" ? upcomingTab : undefined} to="/c/$slug/meetups" params={params} search={{ view: option }} preload="intent" viewTransition={!prefersReducedMotion()}
+              <Link key={option} ref={option === "upcoming" ? upcomingTab : undefined} to="/c/$slug/meetups" params={params} search={{ view: option }} preload="intent"
                 aria-current={view === option ? "page" : undefined}>{option === "upcoming" ? "Upcoming" : "Past"}</Link>
             ))}
           </nav>

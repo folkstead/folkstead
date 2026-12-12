@@ -19,7 +19,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed with two owner policies; passkey spike re-verified against `master` on Dec 11, 2026; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
-| [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices, Meet again, and time ballot merged; instant Upcoming and Past switching merged in PR #76; optional cross-fade implemented | Reviewing Meetup change notices or starting the next Meetup follow-up |
+| [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices, Meet again, and time ballot merged; instant Upcoming and Past switching merged in PR #76; optional cross-fade tried and not kept | Reviewing Meetup change notices or starting the next Meetup follow-up |
 | [Meeting slot discovery](plans/meeting-slot-discovery.md) | Proposed; direction chosen, not designed or authorized | Planning time preferences, decline reasons, or suggested Meetup times |
 | [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout, history setting, and Slices 4–5 implemented | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
@@ -61,9 +61,8 @@ screens it touches:
 8. [Meetup follow-ups](plans/meetup-follow-ups.md) 4, Meet again. Implemented.
 9. [Meetup follow-ups](plans/meetup-follow-ups.md) 5, time ballot. Implemented.
 10. [Meetup follow-ups](plans/meetup-follow-ups.md) 6, instant Upcoming and Past
-    switching. Merged in PR #76.
-11. [Meetup follow-ups](plans/meetup-follow-ups.md) 7, the optional Upcoming and
-    Past cross-fade. Implemented in its own PR.
+    switching. Merged in PR #76. Slice 7, the optional cross-fade, was tried in
+    PR #80 and removed.
 
 The [Community Chat](plans/community-chat.md) history setting, Slice 4
 (member reporting), and Slice 5 (direct messages) are implemented. Also
