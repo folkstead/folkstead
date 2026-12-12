@@ -1,0 +1,36 @@
+/* Imported from styles.css at this block's place in the cascade; see the comment there. */
+/* Direct messages: the rail group and Messages tab, the header icons and actions, the notices that replace the composer, and the list and picker. */
+.chat-messages-tab { display: none; }
+.chat-dm-group { display: flex; flex-direction: column; gap: 4px; margin-top: var(--space-3); }
+.chat-dm-link { display: flex; align-items: center; gap: var(--space-2); color: inherit; text-decoration: none; }
+.chat-feeds .chat-dm-link:hover { background: var(--muted); }
+.chat-dm-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-dm-muted { flex: none; color: var(--muted-foreground); }
+.chat-dm-note { margin: 0; padding-inline: 12px; }
+.chat-new-message { order: 3; display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-inline-start: auto; border-radius: var(--radius-md); color: var(--muted-foreground); }
+.chat-new-message:hover { background: var(--muted); color: var(--foreground); }
+.chat-new-message + .chat-search-link { margin-inline-start: 0; }
+.chat-dm-back { display: none; place-items: center; flex: none; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--muted-foreground); }
+.chat-dm-back:hover { background: var(--muted); color: var(--foreground); }
+.chat-dm-actions { order: 4; position: relative; flex: none; }
+.chat-dm-actions .button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.chat-dm-menu { position: absolute; top: 100%; right: 0; z-index: 20; display: grid; min-width: 10rem; padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--popover); box-shadow: var(--elevation-3); }
+.chat-dm-menu button { display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.chat-dm-menu button:hover, .chat-dm-menu button:focus-visible { background: var(--muted); }
+.chat-dm-header-notices { order: 5; flex-basis: 100%; display: grid; gap: var(--space-2); padding: 0 20px var(--space-3) 20px; }
+.chat-dm-confirm:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: var(--radius-md); }
+.chat-panel > .chat-dm-notice { flex: none; margin: var(--space-2) 20px var(--space-3); }
+.chat-dm-list { display: none; }
+.chat-dm-choose { flex: 1; display: grid; align-content: center; }
+.chat-dm-items { list-style: none; margin: 0; padding: 0; }
+.chat-dm-items > li + li { border-top: 1px solid var(--border); }
+.chat-dm-items .chat-dm-link { min-height: 52px; padding: var(--space-2) var(--space-4); }
+.chat-dm-items .chat-dm-link:hover { background: var(--muted); }
+.chat-dm-picker { display: grid; align-content: start; gap: var(--space-3); min-height: 0; padding: var(--space-4) 20px; overflow-y: auto; }
+.chat-dm-picker .chat-dm-items { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); }
+.chat-dm-pick { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: var(--space-2) var(--space-4); border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.chat-dm-pick:hover { background: var(--muted); }
+.chat-dm-pick[aria-disabled="true"] { cursor: default; }
+.chat-dm-pending { flex: none; display: grid; place-items: center; width: 24px; height: 24px; }
+.chat-dm-profile-action { display: grid; gap: var(--space-2); justify-items: start; }
+.chat-page[data-thread="direct"] .chat-header > h2, .chat-page[data-thread="direct-new"] .chat-header > h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }

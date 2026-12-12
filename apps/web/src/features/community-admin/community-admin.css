@@ -1,0 +1,24 @@
+/* Imported from styles.css at this block's place in the cascade; see the comment there. */
+.admin-prose { display: grid; gap: var(--space-2); }
+.admin-prose h2, .admin-prose .panel-heading { margin-bottom: 0; }
+.admin-prose p { max-width: 65ch; }
+.admin-prose p:last-child a { display: inline-flex; align-items: center; min-height: 44px; }
+.logo-current { display: flex; align-items: center; gap: 12px; }
+.logo-current .mark { margin: 0; }
+.appearance-preview { display: grid; gap: var(--space-3); min-width: 0; }
+.appearance-preview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.appearance-preview-head h2 { margin: 0; }
+/* A nested mode scope paints its own canvas and text color; the accent top edge comes from .preview. */
+.appearance-sample { background: var(--background); color: var(--foreground); border-color: var(--border); border-top-color: var(--primary); overflow-wrap: anywhere; }
+.appearance-sample-identity { display: flex; align-items: center; gap: 12px; }
+.appearance-sample-identity .mark { width: 44px; height: 44px; margin: 0; border-radius: 12px; font-size: 22px; }
+.appearance-sample-identity .preview-title { margin: 0; }
+.appearance-sample-identity p { color: var(--muted-foreground); font-size: .875rem; }
+.appearance-sample-body { display: grid; gap: var(--space-3); margin-top: var(--space-4); pointer-events: none; }
+.appearance-sample-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+.appearance-sample-tabs span { margin-bottom: -1px; padding: 8px 10px; border-bottom: 2px solid transparent; color: var(--muted-foreground); font-size: .875rem; font-weight: 600; }
+.appearance-sample-tabs span[data-current] { border-bottom-color: var(--primary); color: var(--primary); }
+.appearance-sample-featured { display: grid; gap: 6px; padding: 14px; border-top: 3px solid var(--primary); border-radius: var(--radius-md); background: var(--secondary); }
+.appearance-sample-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); box-shadow: var(--elevation-1); }
+.appearance-sample-link { color: var(--primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+.appearance-sample-body .button { min-height: 36px; padding: 6px 12px; font-size: .875rem; cursor: default; }

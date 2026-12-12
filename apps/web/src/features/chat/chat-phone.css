@@ -1,0 +1,38 @@
+/* Imported from styles.css at this block's place in the cascade; see the comment there. */
+@media (max-width: 620px) {
+  .chat-workspace { display: flex; flex-direction: column; gap: 12px; }
+  .chat-feeds { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; border-bottom: 1px solid var(--border); }
+  .chat-feeds a { min-width: 0; justify-content: center; text-align: center; font-size: clamp(12px, 3.6vw, 14px); border-radius: 0; padding-inline: 2px; border-bottom: 2px solid transparent; }
+  .chat-feeds a[aria-current="page"] { border-bottom-color: var(--primary); background: transparent; }
+  .chat-community-name { display: none; }
+  .chat-panel { flex: 1; }
+  /* The feed tabs already name the current feed; keep the heading for assistive technology. */
+  .chat-header > h2 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .chat-context { margin: 10px 14px; }
+  .chat-panel > .button { margin-inline: 14px; }
+  .chat-timeline, .chat-composer { padding-inline: 14px; }
+  .chat-composer > .mention-list { inset-inline-start: 14px; max-width: calc(100% - 28px); }
+  .chat-header { padding-inline: 0; }
+  /* The feed page: two natural-width tabs with search at the right end, and a panel that runs to the screen edges. */
+  .chat-page:not(.chat-search-page) .chat-workspace { gap: 0; }
+  .chat-page:not(.chat-search-page) .chat-feeds { align-self: stretch; display: flex; flex-direction: row; padding-inline-end: 48px; }
+  .chat-page:not(.chat-search-page) .chat-feeds a { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; padding-inline: 6px; font-size: .875rem; line-height: 42px; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-page:not(.chat-search-page) .chat-panel { position: static; margin-inline: calc(-1 * max(14px, env(safe-area-inset-left))) calc(-1 * max(14px, env(safe-area-inset-right))); border: 0; border-radius: 0; box-shadow: none; }
+  .chat-search-link { position: absolute; z-index: 1; top: 0; right: 0; margin: 0; }
+  /* Messages is a third tab here; the group of conversations is its own page. */
+  .chat-page:not(.chat-search-page) .chat-feeds .chat-messages-tab { display: flex; align-items: center; gap: 4px; }
+  .chat-dm-group { display: none; }
+  .chat-new-message:not([data-phone]) { display: none; }
+  .chat-new-message[data-phone] { position: absolute; z-index: 1; top: 0; right: 0; margin: 0; }
+  .chat-dm-list { display: block; flex: 1; overflow-y: auto; }
+  .chat-dm-list > .hint, .chat-dm-list > .row { padding: var(--space-4) 14px; margin: 0; }
+  .chat-dm-choose { display: none; }
+  /* A conversation or the picker runs full width: a back control takes the tabs' place. */
+  .chat-page[data-thread="direct"] .chat-feeds, .chat-page[data-thread="direct-new"] .chat-feeds { display: none; }
+  .chat-page[data-thread="direct"] .chat-header > h2, .chat-page[data-thread="direct-new"] .chat-header > h2 { position: static; width: auto; height: auto; margin: 0; padding-block: 8px; overflow: visible; clip-path: none; white-space: normal; }
+  .chat-dm-back { display: grid; }
+  .chat-header > .chat-dm-back { margin-inline-start: 4px; }
+  .chat-dm-header-notices { padding-inline: 14px; }
+  .chat-panel > .chat-dm-notice { margin-inline: 14px; }
+  .chat-dm-picker { padding: var(--space-3) 14px; }
+}

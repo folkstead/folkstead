@@ -220,6 +220,34 @@ file a Meetup slice edits.
 - The cascade order must not change. Verify with the browser journeys, plus a
   manual pass of each screen at desktop and phone width in light and dark.
 
+Status: implemented in #154.
+
+As implemented, each single-feature block of `styles.css` moved to a file
+beside its feature: `changelog.css`; `routes/communities-dashboard.css`,
+`communities.css`, `community-home.css`, `conversations.css`, and
+`members.css`; `features/chat/chat-page.css`,
+`direct-messages.css`, `chat-phone.css`, and `reports.css`;
+`features/community-admin/community-admin.css`; `features/meetups/meetups.css`;
+and `features/profile-dates/profile-date-settings.css` and `profile.css`. The
+shell rules, the rules several features share (theme options, member rows,
+`.button[aria-disabled]`, `.author`, `.item-title`), and the two `libs/ui`
+imports stay in `styles.css`.
+
+- `styles.css` imports each feature file with `@import` at the place its block
+  held, instead of each feature's entry importing it. Tailwind inlines an
+  import where it stands, so the built stylesheet keeps one rule order. Two
+  reasons: a component import is emitted before `styles.css` (`main.tsx`
+  imports the router first), so a feature rule would lose to shell and shared
+  rules it overrides today; and it keeps this slice out of feature entry files
+  that parallel slices edit. The existing `chat.css` and `usual-times.css`
+  component imports are unchanged.
+- Proof: the production build's CSS, split one rule per line, matches the
+  previous build except that `.button[aria-disabled=true]` now comes five rules
+  earlier, ahead of the Discussions rules. None of those five sets `opacity` or
+  `cursor`, so no computed style changes. The phone-width Chat rules sit in
+  their own `@media` block in `chat-phone.css`, and the minifier merges it with
+  its neighbour, so the output there is unchanged.
+
 **6. Journey spec and demo seed by feature.**
 
 - Split `journey.spec.tsx` into one spec per feature beside that feature, with
