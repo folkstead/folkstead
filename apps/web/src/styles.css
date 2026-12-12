@@ -193,18 +193,20 @@ main { padding-top: 16px; }
 .menu-popover .account-version:hover { color: var(--foreground); text-decoration: underline; }
 .account-identity { display: grid; gap: 2px; padding: 6px 10px 10px; margin: 0 0 4px; border-bottom: 1px solid var(--border); font-size: .875rem; overflow-wrap: anywhere; }
 
-/* Community switcher: a pill in the header that opens a menu, or a bottom sheet on phones. */
-.community-switcher { display: flex; position: relative; min-width: 0; }
-.community-switcher-trigger { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: min(20rem, 100%); min-height: 44px; padding-inline: 12px 8px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--card); color: var(--foreground); font: 600 .9375rem/1.2 var(--font-sans); cursor: pointer; }
+/* Community switcher: a pill in the header that opens a menu, or a bottom sheet on phones. The pill is a fixed 18rem (it shrinks only when the header is short of room) and its menu matches it edge to edge. */
+.community-switcher { display: flex; position: relative; flex: 0 1 auto; width: 18rem; min-width: 0; }
+.community-switcher-trigger { display: inline-flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline: 12px 8px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--card); color: var(--foreground); font: 600 .9375rem/1.2 var(--font-sans); cursor: pointer; }
 .community-switcher[data-current-community] .community-switcher-trigger { padding-inline-start: 8px; }
 .community-switcher-trigger:hover, .community-switcher-trigger[aria-expanded="true"] { background: var(--muted); }
 .community-switcher-trigger .chevron { color: var(--muted-foreground); transform: rotate(90deg); }
 .community-switcher-trigger[aria-expanded="true"] .chevron { transform: rotate(-90deg); }
 .community-switcher-name, .community-switcher-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The name takes the slack, so the chevron sits at the pill's right end. */
+.community-switcher-name { flex: 1; text-align: start; }
 /* A community's mark wears its own palette; the surrounding text and menu keep the platform's. */
 .community-switcher-mark { display: grid; flex: none; }
 .community-switcher-mark .mark { width: 24px; height: 24px; margin: 0; border-radius: 7px; font-size: 13px; }
-.community-switcher-menu { left: 0; right: auto; display: flex; flex-direction: column; gap: 0; width: 280px; min-width: 0; max-height: min(80dvh, 44rem); }
+.community-switcher-menu { left: 0; right: 0; display: flex; flex-direction: column; gap: 0; width: auto; min-width: 0; max-width: none; max-height: min(80dvh, 44rem); }
 .community-switcher-nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .community-switcher-heading { flex: none; margin: 0; padding: 4px 10px 6px; }
 .community-switcher-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
@@ -576,7 +578,7 @@ main { padding-top: 16px; }
   /* The switcher fills the room the wordmark leaves (the pill spans to the header's actions, its name taking the slack so the chevron sits at the right); the wordmark stays for assistive technology. */
   .topbar { column-gap: 4px; }
   .header-brand:has(.community-switcher) { flex: 1 1 0; gap: 2px; }
-  .community-switcher { flex: 1 1 0; }
+  .community-switcher { flex: 1 1 0; width: auto; }
   .community-switcher-trigger { flex: 1 1 0; max-width: none; }
   .community-switcher-name { flex: 1; text-align: start; }
   /* Every pixel counts beside the three header buttons: a short name must not truncate at 360px. */
@@ -590,6 +592,11 @@ main { padding-top: 16px; }
   /* The menu becomes a bottom sheet above the bottom bar (2) and the toast (5), over a dimmed page. */
   .community-switcher-scrim { display: block; position: fixed; z-index: 5; inset: 0; background: color-mix(in srgb, var(--foreground) 40%, transparent); }
   .menu-popover.community-switcher-menu { position: fixed; top: auto; right: 0; bottom: 0; left: 0; width: auto; max-width: none; max-height: 75dvh; padding: 8px 12px max(12px, env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; }
+  /* The sheet slides up from the bottom edge and the scrim fades in; there is no exit animation. */
+  @media (prefers-reduced-motion: no-preference) {
+    .menu-popover.community-switcher-menu { animation: community-sheet-enter var(--duration-slow) var(--ease-standard); }
+    .community-switcher-scrim { animation: community-scrim-enter var(--duration-slow) var(--ease-standard); }
+  }
   .community-switcher-grab { display: block; flex: none; width: 36px; height: 4px; margin: 0 auto 8px; border-radius: var(--radius-full); background: var(--border-strong); }
   .community-mobile-nav { position: fixed; z-index: 2; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--border); background: color-mix(in srgb, var(--card) 86%, transparent); -webkit-backdrop-filter: saturate(1.5) blur(16px); backdrop-filter: saturate(1.5) blur(16px); box-shadow: 0 -6px 20px rgb(var(--shadow-color) / 7%); }
   @supports not (backdrop-filter: blur(1px)) {
@@ -597,6 +604,14 @@ main { padding-top: 16px; }
   }
   .community-mobile-nav > a, .community-mobile-more > button { overflow-wrap: normal; }
   .shell:has(.community-mobile-nav) > .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+
+@keyframes community-sheet-enter {
+  from { transform: translateY(100%); }
+}
+
+@keyframes community-scrim-enter {
+  from { opacity: 0; }
 }
 
 /* Members directory */

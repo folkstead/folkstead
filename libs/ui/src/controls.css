@@ -204,7 +204,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
   .toast:empty { transition: none; }
   .spinner-ring { animation: spinner-rotate 800ms linear infinite; }
   .skeleton { background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 7%, transparent), transparent); background-size: 200% 100%; background-repeat: no-repeat; animation: loading-reveal 0s linear var(--loading-delay) both, skeleton-shimmer 1.4s linear infinite; }
-  .menu-popover, .community-more-menu, .date-add-menu-popup { animation: menu-enter var(--duration-base) var(--ease-standard); }
+  .menu-popover, .community-more-menu, .date-add-menu-popup { animation: menu-enter var(--duration-slow) var(--ease-standard); }
 }
 
 @keyframes spinner-rotate { to { transform: rotate(360deg); } }

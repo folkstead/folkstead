@@ -80,7 +80,9 @@ test("a member of two communities switches between them from the header on deskt
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.9);
     }
     const [menuBox, triggerBox] = [await menu.boundingBox(), await trigger.boundingBox()];
-    expect(Math.round(menuBox?.width ?? 0)).toBe(280);
+    // The pill is a fixed 18rem whatever the name, and the menu lines up with it edge to edge.
+    expect(Math.round(triggerBox?.width ?? 0)).toBe(288);
+    expect(Math.abs((menuBox?.width ?? 0) - (triggerBox?.width ?? 0))).toBeLessThanOrEqual(1);
     expect(Math.abs((menuBox?.x ?? -100) - (triggerBox?.x ?? 0))).toBeLessThanOrEqual(1);
     expect(menuBox?.y ?? 0).toBeGreaterThanOrEqual((triggerBox?.y ?? 0) + (triggerBox?.height ?? 0));
     await expect(menu.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveAttribute("href", "/communities/dashboard");
@@ -95,6 +97,8 @@ test("a member of two communities switches between them from the header on deskt
     await expect(member).toHaveURL(new RegExp(`/c/${northSlug}/chat$`));
     await expect(menu).toHaveCount(0);
     await expect(trigger).toHaveAccessibleName(`${north}, switch community`);
+    // A short name does not shrink the pill.
+    expect(Math.round((await trigger.boundingBox())?.width ?? 0)).toBe(288);
     await expect(member.getByText("Fresh news from the north.", { exact: true })).toBeVisible();
 
     // Reading the message cleared its count; the current community is marked, and the way back is one more choice.
@@ -113,6 +117,14 @@ test("a member of two communities switches between them from the header on deskt
     await expect(account.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
     await member.keyboard.press("Escape");
 
+    // Just above the phone breakpoint the pill gives way before the header overflows.
+    for (const width of [621, 700, 800]) {
+      await member.setViewportSize({ width, height: 800 });
+      await expect(trigger).toBeVisible();
+      expect(await fitsHorizontally(member), `the header overflows at ${width}px`).toBe(true);
+      expect((await trigger.boundingBox())?.width ?? 0).toBeLessThanOrEqual(288.5);
+    }
+
     // Phone: the header stays on one row with a very long name, and the list opens as a sheet above the bottom bar.
     await member.setViewportSize({ width: 360, height: 740 });
     await expect(trigger).toBeVisible();
@@ -128,7 +140,7 @@ test("a member of two communities switches between them from the header on deskt
     expect(narrow.gap, `at 360px the trigger leaves room to spare (${JSON.stringify(narrow)})`).toBeLessThanOrEqual(6);
 
     const sheet = await openCommunitySwitcher(member);
-    // Measure once the menu's short entrance has finished.
+    // Measure once the sheet has finished sliding up.
     await expect(sheet).toHaveCSS("transform", "none");
     expect(await fitsHorizontally(member)).toBe(true);
     const viewport = member.viewportSize();
