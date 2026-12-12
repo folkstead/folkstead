@@ -16,19 +16,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ci:
-    name: CI
+  hygiene:
+    name: Hygiene
     runs-on: ubuntu-latest
     outputs:
       docs_only: ${{ steps.hygiene.outputs.docs_only }}
-    env:
-      # Keep the Nx cache and its task database inside the checkout under a fixed
-      # name. Nx otherwise names the database after the machine ID, which changes
-      # on every runner, and ignores restored outputs it has no record of.
-      NX_CACHE_DIRECTORY: .nx/cache
-      NX_WORKSPACE_DATA_DIRECTORY: .nx/workspace-data
-      NX_DB_NAME: ci
-      NX_MAX_CACHE_SIZE: 1GB
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -51,8 +43,8 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" || "$GITHUB_EVENT_NAME" == "merge_group" ]]; then
             diff_status=0
             # No build, test, or lint step reads Markdown or the images under docs/,
-            # so a change that touches only those files skips the application
-            # checks below. Images under apps/ ship in builds and still run them.
+            # so a change that touches only those files skips the checks and
+            # journeys jobs. Images under apps/ ship in builds and still run them.
             git diff --quiet --no-renames "$base" HEAD -- . \
               ':(exclude,glob)**/*.md' \
               ':(exclude,glob)docs/**/*.png' \
@@ -109,36 +101,41 @@ jobs:
           esac
           exit "$status"
 
+  checks:
+    name: Lint, type check, test, and build
+    needs: hygiene
+    if: needs.hygiene.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    env:
+      # Keep the Nx cache and its task database inside the checkout under a fixed
+      # name. Nx otherwise names the database after the machine ID, which changes
+      # on every runner, and ignores restored outputs it has no record of.
+      NX_CACHE_DIRECTORY: .nx/cache
+      NX_WORKSPACE_DATA_DIRECTORY: .nx/workspace-data
+      NX_DB_NAME: ci
+      NX_MAX_CACHE_SIZE: 1GB
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        if: steps.hygiene.outputs.docs_only != 'true'
         with:
           node-version-file: .node-version
           package-manager-cache: false
       - name: Locate pnpm store
         id: pnpm-store
-        if: steps.hygiene.outputs.docs_only != 'true'
         shell: bash
         run: echo "path=$(npx --yes pnpm@12.26.0 store path --silent)" >> "$GITHUB_OUTPUT"
       - name: Cache pnpm store
-        if: steps.hygiene.outputs.docs_only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-store-${{ runner.os }}-
       - name: Install locked dependencies
-        if: steps.hygiene.outputs.docs_only != 'true'
         run: npx --yes pnpm@12.26.0 install --frozen-lockfile
-      # Chromium is installed by the e2e task itself, only when it is not cached.
-      - name: Cache Playwright browsers
-        if: steps.hygiene.outputs.docs_only != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: playwright-${{ runner.os }}-
       - name: Compute app version
-        if: steps.hygiene.outputs.docs_only != 'true'
         shell: bash
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -151,39 +148,138 @@ jobs:
             echo "FOLKSTEAD_PR_NUMBER=$PR_NUMBER" >> "$GITHUB_ENV"
           fi
           echo "App version: $version"
-      # Restores the newest Nx cache this run can read: its own branch first, then
+      # Restores the newest Nx cache this job can read: its own branch first, then
       # the base branch. Pull request caches are scoped to the pull request, so they
       # never reach master or other branches. Saved only when the job succeeds.
+      # Each job keeps its own key prefix, so no job restores another job's cache.
       - name: Cache Nx task outputs
-        if: steps.hygiene.outputs.docs_only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .nx/cache
             .nx/workspace-data/ci*.db
-          key: nx-${{ runner.os }}-${{ github.sha }}
-          restore-keys: nx-${{ runner.os }}-
-      # Unchanged tasks are restored from the Nx cache. The browser journeys run in a
-      # step of their own, after the unit tests: run together on this 4-core runner,
-      # the API tests' password hashing and the Playwright workers compete for CPU and
-      # push both past their timeouts.
+          key: nx-${{ runner.os }}-checks-${{ github.sha }}
+          restore-keys: nx-${{ runner.os }}-checks-
+      # Unchanged tasks are restored from the Nx cache.
       - name: Lint, type check, test, and build
-        if: steps.hygiene.outputs.docs_only != 'true'
         run: npx --yes pnpm@12.26.0 exec nx run-many -t lint typecheck test build
+
+  # The browser journeys run as four Playwright shards on runners of their own, in
+  # parallel with the checks job: on one 4-core runner, the API tests' password
+  # hashing and the Playwright workers compete for CPU and push both past their
+  # timeouts. Each shard is its own Nx task, cached on its own inputs.
+  journeys:
+    name: Browser journeys (${{ matrix.shard }}/4)
+    needs: hygiene
+    if: needs.hygiene.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      # Every shard finishes, so each failing shard reports and uploads its traces.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      # Keep the Nx cache and its task database inside the checkout under a fixed
+      # name. Nx otherwise names the database after the machine ID, which changes
+      # on every runner, and ignores restored outputs it has no record of.
+      NX_CACHE_DIRECTORY: .nx/cache
+      NX_WORKSPACE_DATA_DIRECTORY: .nx/workspace-data
+      NX_DB_NAME: ci
+      NX_MAX_CACHE_SIZE: 1GB
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Locate pnpm store
+        id: pnpm-store
+        shell: bash
+        run: echo "path=$(npx --yes pnpm@12.26.0 store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+      - name: Install locked dependencies
+        run: npx --yes pnpm@12.26.0 install --frozen-lockfile
+      - name: Compute app version
+        shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          version=$(node tools/app-version.ts)
+          echo "FOLKSTEAD_APP_VERSION=$version" >> "$GITHUB_ENV"
+          if [[ -n "$PR_NUMBER" ]]; then
+            # The newest release of a PR build is GitHub's test merge, which has no page of its own.
+            echo "FOLKSTEAD_PR_NUMBER=$PR_NUMBER" >> "$GITHUB_ENV"
+          fi
+          echo "App version: $version"
+      # Chromium is installed by the e2e task itself, only when it is not cached.
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: playwright-${{ runner.os }}-
+      - name: Cache Nx task outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data/ci*.db
+          key: nx-${{ runner.os }}-e2e-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: nx-${{ runner.os }}-e2e-${{ matrix.shard }}-
       - name: Browser journeys and community isolation
-        if: steps.hygiene.outputs.docs_only != 'true'
-        run: npx --yes pnpm@12.26.0 exec nx run-many -t e2e
+        run: npx --yes pnpm@12.26.0 exec nx run web-e2e:e2e --shard=${{ matrix.shard }}/4
       # Playwright keeps a trace and error context for each failing browser test
       # (fixture accounts only; the e2e data directory lives outside test-results).
       # Open a trace with `npx playwright show-trace trace.zip` or trace.playwright.dev.
       - name: Upload Playwright failure traces
-        if: failure() && steps.hygiene.outputs.docs_only != 'true'
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-traces-${{ github.run_attempt }}
+          name: playwright-traces-${{ matrix.shard }}-${{ github.run_attempt }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The required check. It passes only when hygiene passed and the checks job and
+  # every journey shard succeeded; a docs-only pull request or merge group, which
+  # skips both, passes on hygiene alone. Any other skipped, cancelled, or failed
+  # job fails it.
+  ci:
+    name: CI
+    needs: [hygiene, checks, journeys]
+    if: always()
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ needs.hygiene.outputs.docs_only }}
+    steps:
+      - name: Require hygiene, checks, and every journey shard
+        shell: bash
+        env:
+          HYGIENE: ${{ needs.hygiene.result }}
+          DOCS_ONLY: ${{ needs.hygiene.outputs.docs_only }}
+          CHECKS: ${{ needs.checks.result }}
+          JOURNEYS: ${{ needs.journeys.result }}
+        run: |
+          set -euo pipefail
+          echo "hygiene=$HYGIENE docs_only=$DOCS_ONLY checks=$CHECKS journeys=$JOURNEYS"
+          [[ "$HYGIENE" == success ]] || { echo "Hygiene did not succeed."; exit 1; }
+          if [[ "$DOCS_ONLY" == true ]]; then
+            expected=skipped
+          else
+            expected=success
+          fi
+          [[ "$CHECKS" == "$expected" && "$JOURNEYS" == "$expected" ]] || {
+            echo "Expected checks and journeys to be $expected."; exit 1
+          }
 
   # Builds the Linux x64 release archive from source, restarts it with production
   # settings, and tests the VM deployment, backup, and network policy scripts.
