@@ -610,6 +610,8 @@ suspension is not enough.
   account or any other community.
 - The admin picks a reason: abuse, impersonation, at the member's request, or
   other. The removal is written to the activity log.
+- Their posts stay, shown as "Former member", as when someone leaves
+  (decision 50). An admin can still remove single messages.
 - The person can be invited again later and starts as a new member.
 - Asks for confirmation and names what is kept and what is deleted.
 - On for admins unless the owner turns it off (decision 22).
@@ -618,8 +620,7 @@ suspension is not enough.
 untouched; the log entry; and that an admin cannot remove the owner or an
 admin.
 
-Closes parity row AD3. See the open question on what happens to the removed
-member's posts.
+Closes parity row AD3.
 
 ## Slice 14 · Reminders to Members
 
@@ -653,20 +654,15 @@ community, to notice who has drifted away.
 **Prerequisites** Slice 10.
 
 - The member access list shows a last active date for this community only.
-- It is a date, not a time, and members are told in the privacy policy that
-  admins can see it.
+- It is a date, not a time. Members are told in the Privacy Policy that
+  admins can see it, and cannot turn it off (decision 51).
 
 **Verify** That activity in one community never updates another, and that
 members cannot see each other's dates.
 
-Closes parity row A5 and part of AD2. See the open question below.
+Closes parity row A5 and part of AD2.
 
 ### Open questions for Slices 10 to 15
 
-- **A removed member's posts.** This plan assumes they stay, shown as
-  "Former member", as for someone who leaves. Virtue Crew's operator deletes
-  the member outright. The user has not chosen.
-- **Last active.** Whether members should be able to see, or switch off, what
-  admins see about their activity.
 - **Guided setup.** Virtue Crew lets an admin ask a member to repeat setup
   (parity row J3). It is not planned here.

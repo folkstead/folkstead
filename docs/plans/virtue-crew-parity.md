@@ -1,6 +1,6 @@
 # Virtue Crew parity
 
-Status: Tracking plan with forty-nine parity decisions confirmed on Dec 11 and 12, 2026.
+Status: Tracking plan with fifty-two parity decisions confirmed on Dec 11 and 12, 2026.
 Every gap now has a slice in the plan for its product area; see [Build order](#build-order).
 First audit on Dec 11, 2026 compared Virtue Crew at `129cfe1` with Folkstead
 `master` at `8bb5ac6`. This document records gaps and decisions. It does not
@@ -118,6 +118,10 @@ implementation.
 | 47 | Photo upload limit? | 30 photos an hour for each member in a community | None | C8 |
 | 48 | Sign-in without an email? | A username and password, as in Virtue Crew, so migrated members sign in as they do today. A passkey is an option | Passkey first ([sign-in and email](community-email-policy.md#sign-in-options)) | A1 |
 | 49 | Where do plans live, and when does building start? | Slices go in the existing plan for their product area, so each area has one list of slices whether or not they come from parity. A new plan is created only where none exists. All plans are written and ordered before building resumes | One new plan for each parity area | All |
+| 50 | A removed member's posts? | Kept, shown as "Former member", as when someone leaves. Single messages can still be removed | None | AD3 |
+| 51 | Can admins see when a member was last active? | Yes, as a date. Members are told in the Privacy Policy and cannot turn it off | None | A5, AD2 |
+| 52 | Does a Google address count as a verified email? | Yes, for communities that require one | None | A2 |
+
 The sign-in answer selected every option offered, including keeping email only.
 It is recorded here as every method being available, with email and password
 remaining one of them.
@@ -378,9 +382,9 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | Step | Slice | Waits on | Rows |
 | --- | --- | --- | --- |
 | 28 | [Community Admin](community-admin.md) 11, activity log | Step 2 | S4 |
-| 29 | [Community Admin](community-admin.md) 13, remove a member for good | Step 28; an open question | AD3 |
+| 29 | [Community Admin](community-admin.md) 13, remove a member for good | Step 28 | AD3 |
 | 30 | [Community Admin](community-admin.md) 14, reminders to members | Step 2 | AD6, H7, N7 |
-| 31 | [Community Admin](community-admin.md) 15, last active | Step 2; an open question | A5, AD2 |
+| 31 | [Community Admin](community-admin.md) 15, last active | Step 2 | A5, AD2 |
 | 32 | [Community Admin](community-admin.md) 12, add a member directly | Steps 2 and 5 | J2 |
 | 33 | [Sign-in options](community-email-policy.md#sign-in-options) 2, reset link from an owner or admin | Steps 2 and 5 | A3 |
 | 34 | [Sign-in options](community-email-policy.md#sign-in-options) 3, sign in with Google | A Google project and network rule | A2, X3 |

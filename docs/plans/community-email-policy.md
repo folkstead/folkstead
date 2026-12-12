@@ -385,9 +385,8 @@ Google, or connect Google to the account they already have.
   another fresh proof. Folkstead never links two accounts because their email
   addresses match.
 - Removing Google is allowed only while another way to sign in remains.
-- The Google address is used for sign-in. It satisfies a community's verified
-  email requirement only if the user confirms that is acceptable; see the open
-  question.
+- A Google address counts as a verified email for communities that require
+  one (decision 52), because Google has verified it.
 - The server needs a Google client and an outbound HTTPS rule for Google's
   sign-in addresses in the deployment's network policy. The Android app needs
   its own Google sign-in flow ([native app](native-app-and-calendar.md)).
@@ -413,7 +412,5 @@ Closes parity row A8.
 
 ### Open questions for sign-in
 
-- Whether a Google address counts as a verified email for communities that
-  require one.
 - Whether Virtue Crew's stored passwords can be checked by Folkstead on first
   sign-in. The [migration plan](virtue-crew-migration.md) has the fallback.
