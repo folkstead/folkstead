@@ -435,7 +435,10 @@ main { padding-top: 16px; }
 }
 
 @media (max-width: 620px) {
-  html:has(.community-mobile-nav) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  /* An installed web app does not draw under Android's navigation bar; Chrome fills it with the page's canvas color.
+     Give the canvas the bottom nav's color so the nav appears to run to the screen edge, and keep the page itself on the body. */
+  html:has(.community-mobile-nav) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); background: var(--card); }
+  html:has(.community-mobile-nav) body { min-height: 100dvh; background: var(--background); }
   .shell:has(.community-mobile-nav) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .community-nav { display: none; }
   .shell { padding-top: 4px; }
