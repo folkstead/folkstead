@@ -2,11 +2,12 @@
 
 Status: Slice 1 was authorized on Dec 12, 2026 and its mockup approved the same
 day. Its build is paused until the remaining plans are written and put in one
-build order. Slice 9 (community time zone and notice switches) is implemented
-in PR #131. Slice 7 (Chat sounds) is implemented in PR #134, except its
-push part. Slice 13 (sender profile card) is implemented. Slice 8's three
-reactions are implemented in PR #136; its photo double tap follows Slice 1.
-Slices 2 to 6 and 10 to 12 are proposed. Product decisions are listed below.
+build order. Slice 4 (formatting) is implemented ([PR #132](https://github.com/folkstead/folkstead/pull/132)).
+Slice 9 (community time zone and notice switches) is implemented in PR #131.
+Slice 7 (Chat sounds) is implemented in PR #134, except its push part. Slice
+13 (sender profile card) is implemented. Slice 8's three reactions are
+implemented in PR #136; its photo double tap follows Slice 1. Slices 2, 3, 5,
+6, and 10 to 12 are proposed. Product decisions are listed below.
 
 This is the one plan for Chat slices still to build. It combines the earlier
 Chat content plan with the earlier list of Chat follow-ups, so photos, polls,
@@ -206,10 +207,92 @@ Depends on Slice 1.
 
 ### Slice 4 · Formatting
 
+Status: implemented in [PR #132](https://github.com/folkstead/folkstead/pull/132), authorized Dec 12, 2026.
+
 - Markdown rendering in Chat, direct messages, Announcements, and Discussions.
 - Plain-text previews everywhere a message is summarized.
 
 Depends on nothing.
+
+#### Implementation plan
+
+**Library.** The [unified](https://unifiedjs.com/) stack, as Virtue Crew uses
+it: `remark-parse` builds a syntax tree and `react-markdown` turns that tree
+into React elements, so no HTML string reaches the page and nothing uses
+`dangerouslySetInnerHTML`. Both are widely used, typed, and maintained. GitHub
+extensions are added one by one (`micromark-extension-gfm-strikethrough` and
+`micromark-extension-gfm-autolink-literal` with their `mdast-util-*`
+partners) rather than through `remark-gfm`, so tables, footnotes, and task
+lists stay plain text. `remark-breaks` keeps a single line break a line
+break, as messages show today. Strikethrough needs two tildes, so `~5 people`
+stays as typed.
+
+**One parser, two consumers.** `libs/contracts/src/message-markdown.ts` holds
+the parser and plain-text extraction. It has no React, so the API and the web
+app share it:
+
+- `parseMessageMarkdown(body)` returns the syntax tree with source positions.
+  Raw HTML becomes literal text there, so `<b>` and `<script>` show as typed
+  instead of vanishing. Slice 5 walks this same tree to find mentions and
+  skips link and code nodes.
+- `messagePlainText(body)` flattens the tree: text, code, and link text are
+  kept; image syntax keeps its alt text; whitespace collapses to single
+  spaces.
+
+`apps/web/src/features/chat/message-text.tsx` (`MessageText`) renders the
+tree for Chat, direct messages, Announcements, Discussions, their replies, and
+a Discussion outcome:
+
+- Allowed: paragraphs, line breaks, bold, italics, strikethrough, inline code,
+  code blocks, quotes, ordered and unordered lists, links, and a thematic break.
+- A heading renders as a bold paragraph at body size.
+- Image syntax renders as a link to the address with the alt text, never as an
+  image. Remote images are never fetched.
+- Links keep `http:`, `https:`, and `mailto:` only. Any other scheme,
+  including `javascript:` and `data:`, renders as its text with no link. Links
+  open in a new tab with `rel="noopener noreferrer nofollow"`.
+- Bare `https://…`, `www.…`, and email addresses become links.
+- Styling uses existing theme tokens; code uses the monospace token and wraps
+  rather than widening a bubble.
+
+**Plain-text places.** Everywhere a message is summarized uses
+`messagePlainText`:
+
+- Quotes: the API flattens the quoted message before cutting it to the quote
+  length, so a cut never leaves half a `**`. This covers Community Chat,
+  Announcements, and direct messages, and the client's own optimistic quote.
+- Search results, the pinned-messages strip and list, the "Replying to" line,
+  the message excerpt in the remove and report dialogs, and the Discussions
+  list excerpt.
+- Home shows unread counts, not message text, and Folkstead has no push
+  notifications yet, so neither needs a change. When notification previews
+  arrive they use `messagePlainText`.
+- A report keeps the text exactly as typed, Markdown included, in the member's
+  report confirmation and in the reviewer's evidence. Reviewers then see a
+  link's real address rather than its label.
+- Search still matches the stored text, so `bold` finds `**bold**`.
+
+**Existing messages.** Messages are stored unchanged, with no migration.
+Characters that now mean formatting: `*`, `_`, and `~~` pairs, backticks, a
+line starting with `>`, `-`, `*`, `+`, `1.`, or `#`, four leading spaces, and
+`[text](address)`. Several blank lines in a row now show as one paragraph
+break.
+
+Sample check, Dec 12, 2026, using local data only (no Virtue Crew data): 200
+thread, reply, Community Chat, and Announcements bodies from the demo seed
+(`apps/api/src/demo/demo-communities.ts`), and every string literal in the
+end-to-end suite (`apps/web-e2e/src`, 1,638) and the API test helpers
+(`apps/api/src/testing`, 68). No demo or existing fixture message changes:
+its plain text equals the text as typed and it parses as paragraphs only. The
+only formatted literals are the new formatting journey's. Bare email addresses
+in sign-up fixtures would become links, but they are never message bodies.
+The demo seed has no direct-message bodies.
+
+**Tests.** Parser and plain-text unit tests, run by the API suite (each
+element, raw HTML, image syntax, schemes, bare addresses, nesting, positions);
+renderer component tests in the web app; API tests that quotes are plain text;
+and a browser journey that posts a formatted message, sees it rendered, and
+sees a plain-text quote and search result.
 
 ### Slice 5 · Mentions
 
@@ -592,8 +675,9 @@ Source inspected, not run.
 | Photos served only to the conversation's readers | `server/src/chat.ts` (`photos/:messageId`) | Yes | Also checks the community and its history setting |
 | Retry attaches the same photo once | `server/src/chat.ts` (`clientId`) | Yes | None |
 | Profile photo: square JPEG, re-encoded, versioned address | `server/src/profile-photo.ts` | Yes | One for each community membership; 320 px |
-| Markdown with bare links | `server/src/chat-markdown.mts`, `client/src/chat-message-body.tsx` | Yes | Also used by Discussions |
-| Plain text for excerpts | `server/src/chat-markdown.mts` (`markdownPlainText`) | Yes | None |
+| Markdown with bare links | [`server/src/chat-markdown.mts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat-markdown.mts), [`client/src/chat-message-body.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat-message-body.tsx) | Yes: the same unified, `remark-parse`, and `react-markdown` stack, one shared parser, autolinked bare addresses, line breaks kept, images never shown | Also used by Discussions. Adds strikethrough. Raw HTML shows as typed rather than being dropped. Headings render at body size. Links allow only http, https, and mailto, always open in a new tab, and add `nofollow`; Virtue Crew opens its own pages in place, and Folkstead has no public site to match yet |
+| Plain text for excerpts | [`server/src/chat-markdown.mts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat-markdown.mts) (`markdownPlainText`) | Yes | Quotes are flattened before they are cut. Reports keep the text as typed |
+| Mentions found by the Markdown parser, never inside a link | [`server/src/chat-markdown.mts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat-markdown.mts) (`remarkChatMentions`) | Slice 5 | Slice 4 exports the shared parser it will extend |
 | Mentions by a handle built from the display name | `server/src/mention-handles.ts` | Partly | Suggestions match display names, which are unique in a community; no separate handle to learn |
 | Mentions saved as positions tied to the message text | `server/src/chat-mentions.ts` | Yes | None |
 | Mention of everyone limited to admins | `server/src/chat.ts` (`resolveMentions`) | Yes | Owner and admins |

@@ -376,7 +376,7 @@ describe("a conversation", () => {
     expect(post?.headers.get("idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
     expect(text()).toContain("Plain");
 
-    const row = (body: string) => [...container.querySelectorAll("article")].find((article) => article.querySelector(".reading-text")?.textContent === body);
+    const row = (body: string) => [...container.querySelectorAll("article")].find((article) => article.querySelector(".message-text")?.textContent === body);
     const replySheet = await openSheet(row("Hello from River"));
     await interact(() => sheetButton(replySheet, "Reply").click());
     expect(text()).toContain("Replying to River: Hello from River");

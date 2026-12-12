@@ -697,6 +697,25 @@ it("renders shared discussions in the feed, an unavailable placeholder, and no c
   expect(rows[2]?.querySelector(".chat-card")).toBeNull();
 });
 
+it("renders a formatted message and summarizes it as plain text in pins and the reply line", async () => {
+  const formatted: ChatMessage = { ...firstMessage, body: "**Bold** with [a link](https://example.com/secret) and <b>tags</b>", pinned: true, pinRevision: 1 };
+  vi.stubGlobal("fetch", vi.fn((input: string) => input.endsWith("/pins")
+    ? Promise.resolve(Response.json({ items: [formatted], nextCursor: null, changeCursor: 1 }))
+    : Promise.resolve(Response.json({}))));
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView community={community} feed="community" initial={{ ...initial, items: [formatted], hasOlder: false }} contextMessageId={undefined} />,
+  )));
+  const body = container.querySelector("article .message-text");
+  expect(body?.querySelector("strong")?.textContent).toBe("Bold");
+  expect(body?.querySelector("a")?.getAttribute("href")).toBe("https://example.com/secret");
+  expect(body?.querySelector("b")).toBeNull();
+  expect(body?.textContent).toBe("Bold with a link and <b>tags</b>");
+  expect(container.querySelector(".chat-pin-preview")?.textContent).toBe("Bold with a link and <b>tags</b>");
+  expect(container.querySelector(".chat-pin .reading-text")?.textContent).toBe("Bold with a link and <b>tags</b>");
+  await interact(() => button("Reply").click());
+  expect(container.querySelector(".chat-replying")?.textContent).toContain("Replying to River: Bold with a link and <b>tags</b>");
+});
+
 it("quotes and pins a caption-less discussion share with its own fallback text", async () => {
   vi.stubGlobal("fetch", vi.fn((input: string) => input.endsWith("/pins")
     ? Promise.resolve(Response.json({ items: [{ ...sharedMessage, pinned: true, pinRevision: 1 }], nextCursor: null, changeCursor: 1 }))
@@ -1240,12 +1259,12 @@ describe("message bubbles and actions", () => {
     const reply: ChatMessage = { ...firstMessage, id: "b3a0f1c2-7d4e-4f55-8a11-2c9d3e4f5a66", sequence: 6, body: "Thanks!", createdAt: "2026-12-10T19:00:00.000Z", quote };
     const follow: ChatMessage = { ...reply, id: "c4b1a2d3-8e5f-4066-9b22-3dae4f506b77", sequence: 7, body: "Second thought", createdAt: "2026-12-10T19:01:00.000Z" };
     await render([reply, follow]);
-    const order = (message: ChatMessage) => [...bubble(message).children].map((child) => child.classList.contains("chat-message-meta") ? "author" : child.classList.contains("chat-quote") ? "quote" : child.classList.contains("reading-text") ? "body" : "");
+    const order = (message: ChatMessage) => [...bubble(message).children].map((child) => child.classList.contains("chat-message-meta") ? "author" : child.classList.contains("chat-quote") ? "quote" : child.classList.contains("message-text") ? "body" : "");
     expect(order(reply).filter(Boolean)).toEqual(["author", "quote", "body"]);
     const grouped = { ...follow, quote };
     await render([reply, grouped]);
     expect(bubble(grouped).hasAttribute("data-grouped")).toBe(true);
-    const names = [...bubble(grouped).children].map((child) => child.classList.contains("chat-quote") ? "quote" : child.classList.contains("sr-only") ? "name" : child.classList.contains("reading-text") ? "body" : "");
+    const names = [...bubble(grouped).children].map((child) => child.classList.contains("chat-quote") ? "quote" : child.classList.contains("sr-only") ? "name" : child.classList.contains("message-text") ? "body" : "");
     expect(names.filter(Boolean)).toEqual(["quote", "name", "body"]);
   });
 

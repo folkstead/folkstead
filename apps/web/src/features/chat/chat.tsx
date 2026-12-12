@@ -11,10 +11,12 @@ import { ApiError, api, communityPath } from "../../api";
 import { accessDenied, useLoad } from "../../state";
 import { openEventStream, urls } from "../../native";
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
+import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 import { ChatActionsHint, MessageBubble } from "./chat-message";
 import { ReportMessageForm } from "./chat-reports";
 import { SenderCard } from "./sender-card";
 import { clientLink, feedUrl } from "./chat-links";
+import { MessageText } from "./message-text";
 import { ChatRail, NewMessageLink } from "./chat-rail";
 import { chatUnreadChanged } from "./chat-nav-unread";
 import type { RailSelection } from "./chat-rail";
@@ -145,7 +147,7 @@ export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[], s
       merged.set(id, { ...loaded, quote: {
         messageId: source.id,
         version: source.version,
-        body: source.removed ? null : source.body?.slice(0, chatQuoteExcerptLength) ?? attachmentQuote(source),
+        body: source.removed ? null : source.body === null ? attachmentQuote(source) : messageExcerpt(source.body, chatQuoteExcerptLength),
         edited: source.edited,
         unavailable: source.removed,
       } });
@@ -246,7 +248,7 @@ function ChatMessageRow({ message, community, source, navigate, highlighted, gro
       {markers}
     </p>}
     {!grouped && quotation}
-    {(message.removed || message.body) && <p className="reading-text">{message.removed ? "Message removed" : message.body}</p>}
+    {message.removed ? <p className="reading-text">Message removed</p> : message.body && <MessageText body={message.body} />}
     {!message.removed && message.meetup && <ChatMeetupCard meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
   </MessageBubble>;
@@ -283,7 +285,7 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
       {loaded && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
       {loaded && items.map((item) => <div className="chat-pin" key={item.id}>
         <p className="meta"><span className="author">{item.author?.displayName ?? "Former member"}</span> · <time dateTime={item.createdAt}>{formatTime(item.createdAt)}</time></p>
-        <p className="reading-text">{item.body?.slice(0, 180) ?? attachmentQuote(item)}</p>
+        <p className="reading-text">{item.body === null ? attachmentQuote(item) : messageExcerpt(item.body, 180)}</p>
         <a href={feedUrl(community.slug, feed, item.id)} onClick={clientLink(navigate)}>View in conversation</a>
       </div>)}
       <div className="row">{loaded && pageCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(null)}>Back to newest pins</Button>}
@@ -293,7 +295,7 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
         reload();
       }}>Retry pinned messages</Button></div>}
     </div>
-  </details>{loaded && items[0] && <p className="chat-pin-preview">{items[0].body?.slice(0, 100) ?? attachmentQuote(items[0])}</p>}</div>;
+  </details>{loaded && items[0] && <p className="chat-pin-preview">{items[0].body === null ? attachmentQuote(items[0]) : messageExcerpt(items[0].body, 100)}</p>}</div>;
 }
 
 // Touch keyboards have no Shift, so Enter stays a line break there and only the Send button sends.
@@ -768,7 +770,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
           })
             : <EmptyState title="No messages yet" headingLevel={3}>Start the conversation when you’re ready.</EmptyState>}
           {outbound && <article className="chat-message own-message chat-outbound" aria-busy={outbound.status === "sending"}>
-            <p className="chat-message-meta"><span className="avatar" aria-hidden="true">{Array.from(community.membership.displayName)[0]}</span><span className="author">{community.membership.displayName}</span></p>{outbound.body && <p className="reading-text">{outbound.body}</p>}
+            <p className="chat-message-meta"><span className="avatar" aria-hidden="true">{Array.from(community.membership.displayName)[0]}</span><span className="author">{community.membership.displayName}</span></p>{outbound.body && <MessageText body={outbound.body} />}
             {outbound.attachment && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
             {outbound.status === "failed" && <div className="row"><p className="error">Failed to send</p><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => setOutbound(undefined)}>Discard</Button></div>}
           </article>}
@@ -782,7 +784,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
         <ChatActionsHint messages={shown.some((message) => !message.notice)} />
         {!canPost && !contextMessageId && source.composerNotice}
         {canPost && !contextMessageId && <form className="chat-composer" data-release-editing={Boolean(draft || attachment || incoming || outbound) || undefined} onSubmit={(event) => void send(event)}>
-          {replySource && <div className="chat-replying"><p className="hint">Replying to {replySource.author?.displayName ?? "Former member"}: {replySource.removed ? "Original message unavailable" : replySource.body ?? attachmentQuote(replySource)}</p><Button type="button" variant="quiet" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}
+          {replySource && <div className="chat-replying"><p className="hint">Replying to {replySource.author?.displayName ?? "Former member"}: {replySource.removed ? "Original message unavailable" : replySource.body === null ? attachmentQuote(replySource) : messageExcerpt(replySource.body, chatQuoteExcerptLength)}</p><Button type="button" variant="quiet" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}
           {attachment && incoming && <div className="chat-attachment-choice" role="group" aria-labelledby={promptId} tabIndex={-1} ref={choice}>
             <p id={promptId}>A message can have one attachment. Choose which to keep.</p>
             <ul className="stack-tight">

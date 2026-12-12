@@ -4,6 +4,7 @@ import { BadRequestException, ConflictException, HttpException, HttpStatus, Inje
 import { and, asc, count, desc, eq, gt, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { chatQuoteExcerptLength } from "../../../../libs/contracts/src/chat.js";
 import type { ChatChangesQuery, ChatMessagesQuery, ChatReadPosition, EditChatMessage, SetChatReaction } from "../../../../libs/contracts/src/chat.js";
+import { messageExcerpt } from "../../../../libs/contracts/src/message-markdown.js";
 import { directConversationDailyLimit } from "../../../../libs/contracts/src/direct-message.js";
 import type {
   CreateDirectMessage, DirectChanges, DirectConversation, DirectConversationList, DirectConversationsQuery, DirectMessage, DirectMessagePage,
@@ -552,7 +553,7 @@ export class DirectMessagesService {
       quote: row.removedAt ? null : row.quoteMessageId ? {
         messageId: row.quoteMessageId,
         version: quoteRow?.version ?? 1,
-        body: !quoteRow || quoteRow.removedAt ? null : quoteRow.body?.slice(0, chatQuoteExcerptLength) ?? null,
+        body: !quoteRow || quoteRow.removedAt ? null : quoteRow.body === null ? null : messageExcerpt(quoteRow.body, chatQuoteExcerptLength),
         edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt,
         unavailable: !quoteRow || quoteRow.removedAt !== null,
       } : null,
