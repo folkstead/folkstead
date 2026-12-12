@@ -321,10 +321,16 @@ jobs:
   # Builds the Linux x64 release archive from source, restarts it with production
   # settings, and tests the VM deployment, backup, and network policy scripts.
   # See deploy/gce/README.md.
+  #
+  # An `if` without a status function gets an implicit `success()`, which is
+  # false when any job upstream was skipped, even one that CI accepted, such as
+  # the checks and journey jobs on a master push the merge queue verified. So
+  # this job and deploy state their own conditions: run unless the workflow
+  # was cancelled, and only when the job they need succeeded.
   production:
     name: Production release
     needs: ci
-    if: needs.ci.outputs.docs_only != 'true'
+    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.ci.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
@@ -423,7 +429,8 @@ jobs:
     name: Deploy Folkstead
     needs: production
     if: >-
-      ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+      ${{ !cancelled() && needs.production.result == 'success' &&
+          github.event_name == 'push' && github.ref == 'refs/heads/master' &&
           vars.FOLKSTEAD_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
