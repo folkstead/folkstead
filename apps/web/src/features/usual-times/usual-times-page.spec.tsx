@@ -1,0 +1,106 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SelfUsualTimes } from "../../../../../libs/contracts/src/usual-times";
+import { NoticeContext } from "../../state";
+import { UsualTimesPage } from "./usual-times-page";
+
+const notice = vi.fn<(message: string) => void>();
+const signedOut = vi.fn<() => void>();
+const respond = vi.fn<(init: RequestInit | undefined) => Promise<Response>>();
+const requestBody = (init: RequestInit | undefined) => typeof init?.body === "string" ? init.body : "";
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((_input, init) => respond(init)));
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+  vi.resetAllMocks();
+});
+
+async function show(initial: SelfUsualTimes = { slots: [], reminder: "setup" }) {
+  await act(async () => {
+    root.render(<NoticeContext.Provider value={notice}><UsualTimesPage initial={initial} onSignedOut={signedOut} /></NoticeContext.Provider>);
+    await Promise.resolve();
+  });
+}
+
+const named = (name: string) => {
+  const control = [...container.querySelectorAll("button")].find((item) => item.getAttribute("aria-label") === name || item.textContent === name);
+  if (!control) throw new Error("Missing button " + name);
+  return control;
+};
+const tap = (name: string) => act(async () => { named(name).click(); await Promise.resolve(); });
+const text = () => container.textContent;
+
+describe("UsualTimesPage", () => {
+  it("shows the heading, scope and privacy lines, and saved cells", async () => {
+    await show({ slots: [{ day: "fri", part: "evening" }], reminder: null });
+    expect(container.querySelector("h1")?.textContent).toBe("When Are You Usually Free?");
+    expect(text()).toContain("Organizers see how many members a time suits, never who.");
+    expect(text()).toContain("These times apply in every community you belong to.");
+    expect(container.querySelector("a")).toBeNull();
+    expect(named("Friday evening").getAttribute("aria-pressed")).toBe("true");
+    expect(text()).not.toContain("Not now");
+  });
+
+  it("saves the draft, toasts, and uses the saved grid as the new baseline", async () => {
+    const mon = { day: "mon", part: "morning" };
+    respond.mockResolvedValue(Response.json({ slots: [mon], reminder: null }));
+    await show();
+    await tap("Monday morning");
+    expect(container.querySelector("form")?.hasAttribute("data-release-editing")).toBe(true);
+    await tap("Save times");
+    const init = respond.mock.calls[0]?.[0];
+    expect(init?.method).toBe("PUT");
+    expect(JSON.parse(requestBody(init))).toEqual({ slots: [mon] });
+    expect(notice).toHaveBeenCalledWith("Usual times saved.");
+    expect(container.querySelector("form")?.hasAttribute("data-release-editing")).toBe(false);
+    expect(named("Monday morning").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("keeps the draft and offers a retry when saving fails", async () => {
+    respond.mockResolvedValueOnce(Response.json({}, { status: 500 }));
+    await show();
+    await tap("Monday morning");
+    await tap("Save times");
+    expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn’t save your usual times. Try again.");
+    expect(named("Monday morning").getAttribute("aria-pressed")).toBe("true");
+    expect(notice).not.toHaveBeenCalled();
+    respond.mockResolvedValueOnce(Response.json({ slots: [{ day: "mon", part: "morning" }], reminder: null }));
+    await tap("Save times");
+    expect(notice).toHaveBeenCalledWith("Usual times saved.");
+    expect(container.querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("does not submit twice while a save is pending", async () => {
+    let finish: (response: Response) => void = () => undefined;
+    respond.mockReturnValue(new Promise<Response>((resolve) => { finish = resolve; }));
+    await show();
+    await tap("Save times");
+    const button = named("Save times");
+    expect(button.disabled).toBe(true);
+    await tap("Save times");
+    await act(async () => { container.querySelector("form")?.requestSubmit(); await Promise.resolve(); });
+    expect(respond).toHaveBeenCalledOnce();
+    await act(async () => { finish(Response.json({ slots: [], reminder: null })); await Promise.resolve(); });
+    expect(named("Save times").disabled).toBe(false);
+  });
+
+  it("re-checks the session when it has ended", async () => {
+    respond.mockResolvedValue(Response.json({}, { status: 401 }));
+    await show();
+    await tap("Monday morning");
+    await tap("Save times");
+    expect(signedOut).toHaveBeenCalledOnce();
+    expect(named("Monday morning").getAttribute("aria-pressed")).toBe("true");
+  });
+});

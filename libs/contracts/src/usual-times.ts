@@ -1,0 +1,22 @@
+import { z } from "zod";
+
+export const usualDays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export const usualParts = ["morning", "afternoon", "evening"] as const;
+export const usualDaySchema = z.enum(usualDays);
+export const usualPartSchema = z.enum(usualParts);
+export type UsualDay = z.infer<typeof usualDaySchema>;
+export type UsualPart = z.infer<typeof usualPartSchema>;
+
+export const usualTimeSlotSchema = z.strictObject({ day: usualDaySchema, part: usualPartSchema });
+export type UsualTimeSlot = z.infer<typeof usualTimeSlotSchema>;
+
+export const usualTimeSlotsSchema = z.array(usualTimeSlotSchema).max(usualDays.length * usualParts.length)
+  .refine((slots) => new Set(slots.map(({ day, part }) => day + ":" + part)).size === slots.length, "Choose each time once.");
+
+export const saveUsualTimesSchema = z.strictObject({ slots: usualTimeSlotsSchema });
+export type SaveUsualTimes = z.infer<typeof saveUsualTimesSchema>;
+
+export const usualTimesReminderSchema = z.enum(["setup", "confirm"]);
+export type UsualTimesReminder = z.infer<typeof usualTimesReminderSchema>;
+export const selfUsualTimesSchema = z.strictObject({ slots: usualTimeSlotsSchema, reminder: usualTimesReminderSchema.nullable() });
+export type SelfUsualTimes = z.infer<typeof selfUsualTimesSchema>;

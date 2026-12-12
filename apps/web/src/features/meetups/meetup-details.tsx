@@ -12,6 +12,7 @@ import { formatMeetupCalendar } from "./meetup-calendar";
 import { answerLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
 import { useDeviceCalendar } from "./device-calendar/use-device-calendar";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
+import { UsualTimesReminderLine } from "../usual-times/usual-times-reminder";
 import { RsvpControls } from "./rsvp-controls";
 
 type Transition = "confirm" | "cancel";
@@ -26,6 +27,7 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
   const router = useRouter();
   const calendarHint = useId();
   const [expiredStart, setExpiredStart] = useState<number>();
+  const [answeredRsvps, setAnsweredRsvps] = useState(0);
   const phone = useDeviceCalendar(account, community, meetup, unavailable, refresh);
   const params = { slug: community.slug, meetupId: meetup.id };
   const writeBlocked = action.pending || refreshing || !!refreshError;
@@ -183,7 +185,9 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
               <li key={index}>{person.displayName} <span className="hint">· {answerLabels[person.answer]} · {modeLabels[person.participationMode]}</span></li>
             ))}</ul>}
           </div>
-          <RsvpControls meetup={meetup} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess} />
+          <RsvpControls meetup={meetup} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess}
+            onAnswered={() => setAnsweredRsvps((count) => count + 1)} />
+          <UsualTimesReminderLine check={answeredRsvps} />
         </section>
       </div>
     </>

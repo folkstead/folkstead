@@ -44,6 +44,7 @@ export function AccountMenu({ email }: { email: string }) {
         </button>
         {open && <div className="menu-popover" id="account-menu">
           <p className="account-identity"><span className="meta">Signed in as</span><span>{email}</span></p>
+          <Link to="/account/usual-times">Usual Times</Link>
           {staff?.email === email && staff.staff && <>
             <Link to="/staff/reports">Staff Reports</Link>
             <hr />

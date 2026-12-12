@@ -10,6 +10,7 @@ import { meetupBallotDetailSchema, meetupBallotListSchema } from "../../../libs/
 import { chatPageSchema } from "../../../libs/contracts/src/chat";
 import { directConversationSchema, directMessagePageSchema } from "../../../libs/contracts/src/direct-message";
 import { chatReportDetailSchema, chatReportListSchema, chatReportMineSchema, chatReportSummarySchema, staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "../../../libs/contracts/src/chat-report";
+import { selfUsualTimesSchema } from "../../../libs/contracts/src/usual-times";
 import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../libs/contracts/src/profile-dates";
 import { memberDirectorySchema } from "../../../libs/contracts/src/members";
 import { BackLink, Button, PageHeader, Toast } from "../../../libs/ui/src/controls";
@@ -35,6 +36,7 @@ import { ChatSearchPage } from "./features/chat/chat-search";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
+import { UsualTimesPage } from "./features/usual-times/usual-times-page";
 import { HeaderChangelog, ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
 import { AuthPage } from "./routes/auth";
@@ -359,6 +361,16 @@ const communities = createRoute({
   loader: ({ abortController }) => api("/api/me/communities", communitiesSchema, { signal: abortController.signal }),
   component: function Communities() {
     return <CommunitiesPage communities={communities.useLoaderData()} />;
+  },
+});
+
+const usualTimes = createRoute({
+  getParentRoute: () => secure,
+  path: "/account/usual-times",
+  loader: ({ abortController }) => api("/api/account/usual-times", selfUsualTimesSchema, { signal: abortController.signal, cache: "no-store" }),
+  component: function UsualTimes() {
+    const router = useRouter();
+    return <UsualTimesPage initial={usualTimes.useLoaderData()} onSignedOut={() => router.invalidate()} />;
   },
 });
 
@@ -938,7 +950,7 @@ function devRoutes() {
 export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([communities, communitiesDashboard, createCommunity, community.addChildren([
+    secure.addChildren([communities, communitiesDashboard, usualTimes, createCommunity, community.addChildren([
       home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, directMessages, newDirectMessage, directConversation, searchMessages, myReports, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport]), legacyProfileDateSettings,
     ]), staffArea.addChildren([staffReports, staffReport])]),
