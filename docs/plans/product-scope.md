@@ -80,14 +80,13 @@ Do not add automated achievements, custom-field builders, or a rules engine.
 
 ## Name and explicit exclusions
 
-Folkstead remains the accepted working name. `folkstead.app` is only a domain
-candidate; a prior registry lookup suggested availability, but neither ownership
-nor current price/availability is established. Recheck before any purchase.
+Folkstead is the product's name, and `folkstead.app` is owned and serves the
+hosted demo. Both were confirmed on Dec 11, 2026.
 Known existing uses include a handmade clothing/textile brand at folkstead.com,
 a FolkStead homesteading Telegram community, and “Moshi Folkstead” trading sites.
 Prior research was preliminary, not trademark clearance. Do not restart naming
 without a material new conflict.
 
 No duplicate repository, reference-app renaming or modification, reference-data
-migration, domain purchase, license selection, merge, or deployment is authorized
+migration, license selection, merge, or deployment is authorized
 by this planning record. Repository governance work does not authorize the app.

@@ -134,6 +134,10 @@ Set `FOLKSTEAD_DEPLOY_ENABLED=true` only after these steps.
 
 ## Open items
 
+- Backup lifetime. Backups are kept for 30 days, confirmed on Dec 11, 2026 in
+  [accounts](accounts-and-owner-access.md#confirmed-retention-and-lifecycle-decisions).
+  Set a 30-day deletion rule on the backup bucket and check it in the monthly
+  restore check (operator).
 - Required-check configuration for `Production release` (operator).
 - The Virtue Crew runbook's December 2026 recovery note says `medspread-dev` hosts
   only Virtue Crew. Its maintainers should record the shared tenancy, and may add

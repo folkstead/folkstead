@@ -1,7 +1,9 @@
 # Community Chat implementation plan
 
 Status: Slice 1 merged in PR #18. Slice 2 merged in PR #25. Slice 3 merged in
-PR #28. Member reporting is deferred. Slice 4 remains proposed.
+PR #28. Policy decisions for Slice 4 (member reporting) and Slice 5 (direct
+messages) were confirmed on Dec 11, 2026, and both are authorized for
+implementation, in that order.
 
 [Planning index](../plans.md) · [Meetups and Chat roadmap](meetups-and-chat.md) ·
 [Account boundaries](accounts-and-owner-access.md) ·
@@ -78,28 +80,10 @@ PR, and CI.
   reason, and time. Normal reads show only a removal placeholder. Preserve
   shared history on departure and follow the account-deletion attribution rule.
 
-### Deferred member reporting and retention
+### Member reporting
 
-- Include a report action on another member's message. Before submission, show
-  what will be shared with current owners, including the reported version, the
-  reporter's community identity, and their optional reason. A changed or removed
-  message requires review before submitting. Deduplicate reports by reporter and
-  message and enforce a server-side rate limit. Owners can review and resolve
-  reports within the community. Reporting does not remove the message or notify
-  its author automatically.
-- Store the reported text separately from the live message. Only the reporting
-  and owner review flows may use report records. Removal clears the live text
-  and quotes while preserving already-submitted evidence until its expiry.
-  Exclude report evidence from the timeline and live events. When reporting is
-  approved, test disclosure, duplicate and rate-limited reports, edit and removal
-  races, cross-community denial, expiry, and review access after role changes.
-- Before authorizing reporting, confirm the report policy. The proposed pilot
-  policy is a 30-day evidence window from submission, with
-  expired evidence unavailable to reviewers and purged from active storage.
-  Confirm backup handling, visibility for reports about an owner, and the
-  process for personal-information removal before enabling reports for members.
-  Review those decisions against the existing account and retention plan. Virtue
-  Crew's 90-day policy is reference evidence.
+Reporting did not ship with Slice 1. Its design and confirmed policy are in
+[Slice 4](#slice-4--member-reporting).
 
 ### Data, routes, and live updates
 
@@ -184,9 +168,11 @@ Add an owner-managed setting under **Admin → Privacy & Access** to control whe
 members can see retained messages from before they joined. Preserve Slice 1's
 visibility rule as the default for existing communities. Apply the selected rule
 on the server to both shared feeds, including timeline pages, message links,
-quoted excerpts, and live catch-up. Reflect the setting in the invitation preview
-and confirm what happens to existing memberships, cached messages, and open
-timelines when an owner changes it. Test tenant isolation and the visibility
+quoted excerpts, and live catch-up. Reflect the setting in the invitation preview.
+Confirmed on Dec 11, 2026: a change applies to people who join after it.
+Existing members keep the history they could already read, so their cached
+messages and open timelines need no change. Record on each membership which
+rule applied when it joined. Test tenant isolation and the visibility
 boundary on every read path.
 
 ## Slice 2 — Meetup links and reactions
@@ -288,21 +274,178 @@ Verify with the layout journey in `apps/web-e2e/src/chat.spec.ts` at 320px and
 the pin strip appears only after a message is pinned, and the top bar names the
 community without wrapping.
 
-## Slice 4 — Community-local direct messages
+## Slice 4 — Member reporting
 
-- Add 1:1 messages and a current-community member picker. Require participant
-  authorization on every operation, including links, read state, and live
-  updates. Community owners receive no general access to private conversations.
-- Follow the [Compact Chat layout](#compact-chat-layout) for direct messages
-  and for starting a new one, on phones and desktop: no visible page title
-  block, conversations listed in the desktop rail and the phone tab row, the
-  start-a-chat action as an icon beside search, and the one-row composer.
-- Before approval, establish who can review submitted evidence, blocking and
-  unblocking behavior, retention, and what happens to history on departure or
-  account deletion. Explain that blocking DMs leaves shared-feed posts visible.
-  Include private mute settings and decide notification preferences before adding
-  delivery. Test third-party and owner denial, revoked participants, and limits
-  on report access and evidence.
+Status: Policy confirmed and implementation authorized on Dec 11, 2026.
+Slice 5 depends on this slice.
+
+A member can report another member's message so someone with authority in the
+community can review it. Virtue Crew keeps report evidence for 90 days.
+Folkstead keeps it for 30, as explained below.
+
+### Reporting and review
+
+- Include a report action on another member's message. Before submission, show
+  what will be shared and with whom, including the reported version, the
+  reporter's community identity, their optional reason, and the date the
+  evidence expires. A changed or removed message requires review before
+  submitting. Reporting does not remove the message or notify its author.
+- Store the reported text separately from the live message. Only the reporting
+  and review flows may use report records. Removal clears the live text and
+  quotes while preserving already-submitted evidence until its expiry. Exclude
+  report evidence from the timeline, search, and live events.
+- Reviewers can read the evidence and resolve the report within the community.
+  The reporter can see whether their report is open or resolved.
+- Allow one open report per reporter and message. Start with a server-side
+  limit of 10 reports per member, per community, per day, and adjust it from
+  pilot evidence.
+
+### Confirmed policy
+
+- **Evidence window.** Evidence expires 30 days after submission, whether or
+  not the report is resolved. Expired evidence is unavailable to reviewers and
+  purged from active storage. The window is shorter than Virtue Crew's because
+  reviewers belong to the same small community and can act within days, and
+  the evidence can hold text its author has since removed.
+- **After expiry.** Keep a record without message content: the scoped reporter
+  and reported member, the feed, the outcome, who resolved it, and when. Treat
+  it like an owner removal audit entry.
+- **Backups.** Backups are kept for 30 days, so a backup can hold evidence for
+  up to 30 days after it expires. The disclosure says so. Never restore a
+  backup to recover expired evidence. After any restore, run the expiry purge
+  before the app serves requests.
+- **Who reviews.** Current owners of the community review reports. Access
+  follows the current role, so a former owner loses it and a new owner gains
+  unexpired reports. An owner who is the subject of a report cannot see that
+  report, its reporter, or that it exists.
+- **Reports about the only owner.** When the reported member is the community's
+  only owner, the report goes to Folkstead platform staff, and the disclosure
+  names that audience before submission. Staff see that report only: the
+  reported version, the reporter's community identity, the reason, and the
+  community name. They get no other access to the community. Staff can resolve
+  the report and can act only through community or platform suspension. The
+  same 30-day window applies. See the
+  [account plan](accounts-and-owner-access.md#confirmed-support-access-for-reports).
+- **Removing personal information.** An author can remove their own message at
+  any time. A member named in someone else's message can report it, and an
+  owner can remove it with a reason. Evidence of a removed message still
+  expires on schedule and is never kept longer.
+- **Account deletion.** Evidence expires on its original schedule. A deleted
+  reporter or author appears as “Deleted member.” Explain this before the
+  account is deleted.
+
+### Before enabling
+
+- Name the platform staff who review sole-owner reports. Build their review
+  view with a log of each access, and keep it separate from community
+  administration.
+- Apply the 30-day backup lifetime recorded in the
+  [deployment plan](deployment.md#open-items).
+
+### Verification
+
+Test the disclosure, duplicate and rate-limited reports, edit and removal
+races, cross-community denial, expiry and purge, and review access after role
+changes. Test that a reported owner cannot see the report, that a sole-owner
+report reaches staff and nobody in the community, and that staff cannot read
+anything else in the community.
+
+## Slice 5 — Community-local direct messages
+
+Status: Decisions confirmed and implementation authorized on Dec 11, 2026.
+Depends on Slice 4.
+
+Two active members of the same community can message each other privately.
+Virtue Crew at `59f08a4f1139973cdc8a1db63acb170598594282` has 1:1 direct
+messages with participant checks and blocking, as recorded in the
+[reference findings](reference-findings.md). Re-inspect that source when
+implementation starts. Folkstead differs in three ways. Conversations belong to
+one community and one pair of memberships, so nothing links a person's
+identities across communities. Owners moderate shared feeds and have no access
+to private conversations. Owners can turn direct messages off.
+[Direct messages in the reference](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L669)
+· [Participants and blocking](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L978)
+
+### Member experience
+
+- Add **Direct messages** below the shared feeds in the Chat feed list. **New
+  message** opens a picker of the community's active members, the same people
+  the Members directory lists. Each pair has one conversation, and picking a
+  member with an existing conversation opens it. Group messages stay out of
+  scope.
+- Follow the [Compact Chat layout](#compact-chat-layout) on phones and desktop:
+  no visible page title block, conversations listed in the desktop rail and the
+  phone tab row, **New message** as an icon beside search, and the one-row
+  composer.
+- Reuse the shared timeline: the 2,000-character plain-text composer, quoted
+  replies within the conversation, editing and removing your own messages,
+  reactions, unread resume, and safe retries. Meetup and Discussion sharing,
+  pins, and Announcements remain shared-feed features. Search never includes
+  direct messages.
+- Show unread counts in the conversation list and on the Chat navigation item.
+  Home and the Communities Dashboard do not show direct messages in this slice.
+  There is no email or push delivery. That waits for the separate decision on
+  opt-in notifications.
+- A member can mute a conversation. A muted conversation still shows as unread
+  in the list and does not count toward the Chat navigation item. The other
+  member is not told.
+
+### Access
+
+- Only the two participants can read or write a conversation, follow its links,
+  update its read state, or receive its live updates. Check this on every
+  operation. Owners and platform staff have no access. Anyone else gets the
+  same response as for a conversation that does not exist.
+- An owner can turn **Direct messages** off under **Admin → Privacy & Access**.
+  The setting is on by default, including for existing communities. When it is
+  off, members cannot start conversations or send messages. Existing
+  conversations stay readable, and blocking and reporting still work. Owners
+  cannot see who messages whom.
+- Limit how many new conversations a member can start per day. Set the number
+  from pilot evidence.
+
+### Blocking
+
+- Either participant can block the other from the conversation. While a block
+  is in place, neither can send. Both can still read the history.
+- The blocked member is not notified. They see a neutral notice that messages
+  cannot be sent in this conversation, the same notice shown when the other
+  member is no longer active. The member who blocked sees that they did, with
+  an **Unblock** action. Unblocking restores sending without a notification.
+- A block applies in one community, is private to the member who set it, and
+  is invisible to owners. Explain when blocking that the other member's posts
+  in shared feeds stay visible.
+
+### Retention and lifecycle
+
+- Keep direct messages as long as the community exists, like shared feeds.
+  There is no automatic expiry. Any future retention period is a launch
+  decision in the [account plan](accounts-and-owner-access.md).
+- Leaving or suspension ends access at once, including open live connections.
+  The other participant keeps the history and cannot send. A restored
+  membership regains its conversations and read positions.
+- After account deletion, the other participant keeps the conversation. The
+  deleted person appears as “Deleted member” with no profile link, matching
+  shared conversations. Explain this before the account is deleted.
+
+### Reporting
+
+- A participant can report a message the other member sent. The evidence is
+  that message only. Reviewers never receive the rest of the conversation.
+  Reports follow [Slice 4](#slice-4--member-reporting), including the rule for
+  reports about the only owner.
+- Reviewers cannot remove a direct message. They act through
+  [member access](community-admin.md#slice-2--suspend-and-restore-member-access).
+
+### Verification
+
+Test that a third member, an owner, and a member of another community are all
+denied on reads, writes, links, read state, and live updates. Test revoked and
+restored participants, both sides of a block and an unblock, the owner setting
+in an open conversation, and mute. Test that the same login keeps separate
+conversations in two communities, that a report shares one message and nothing
+else, and that search and dashboards never show direct messages. At phone
+width, start a conversation, send, block, and unblock using the keyboard.
 
 ## Later candidates and launch decisions
 

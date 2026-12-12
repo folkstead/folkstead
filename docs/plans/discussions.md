@@ -107,8 +107,9 @@ is the behavior existing shares should fall back to.
 
 ## Pilot and follow-up slices
 
-After Slices 1 and 2, run a small, agreed pilot with a community that has a way
-to handle inappropriate content. Post a real question as a discussion, share
+Confirmed on Dec 11, 2026: gather this evidence in the
+[organizer pilot](monetization.md#pilot-and-decision), not in a separate one.
+With each pilot community that has a way to handle inappropriate content, post a real question as a discussion, share
 it once in Community Chat, invite replies over several days, and post the outcome
 as a normal reply. Check whether members find the topic from Chat, return to
 contribute, and can find the outcome later. Ask where they looked first when

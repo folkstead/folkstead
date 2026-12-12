@@ -1,6 +1,6 @@
 # Accounts and owner access
 
-Status: Shared login, community identities, and lifecycle defaults confirmed; retention and operational details open.
+Status: Shared login, community identities, lifecycle defaults, retention defaults, and support access for reports confirmed; operational details open.
 
 [Planning index](../plans.md)
 
@@ -63,14 +63,51 @@ Status: Agreed direction for a future onboarding improvement.
 - Community suspension blocks access only to that community. Platform suspension
   blocks the shared login and access everywhere. Neither automatically deletes data.
 
+## Confirmed retention and lifecycle decisions
+
+Confirmed on Dec 11, 2026.
+
+- **Leaving a community.** Posts keep the display name the person posted under.
+  Their profile and profile links are removed. Account deletion still replaces
+  the name with “Deleted member.”
+- **Backups.** Keep database backups for 30 days, then delete them. Removed
+  content, deleted profiles, and expired report evidence can remain in a backup
+  for up to that long. After any restore, reapply deletions and expiries made
+  since the backup before the app serves requests.
+- **Community closure.** When the last owner closes a community, tell its
+  members. The community becomes read-only for 30 days, and an owner can reopen
+  it during that time. After 30 days its data is deleted from active storage and
+  ages out of backups within the following 30 days.
+- **Ownership transfer.** After the recipient accepts, the previous owner
+  becomes a regular member and can then leave. See
+  [Community Admin Slice 4](community-admin.md#slice-4--ownership-transfer).
+
+## Confirmed support access for reports
+
+Confirmed on Dec 11, 2026. Platform staff review a member's report only when it
+concerns the community's only owner, because nobody else in that community can
+review it. Staff see that report alone: the reported message version, the
+reporter's community identity, the reason, and the community name. They cannot
+browse the community or read anything else in it. They can resolve the report
+and can act only through community or platform suspension. Evidence expires
+after 30 days. Each staff access is logged. This is the only approved support
+power over community content. See
+[Community Chat Slice 4](community-chat.md#slice-4--member-reporting).
+
+Direct messages follow the lifecycle defaults above. Leaving or suspension ends
+access, and the other participant keeps the history. After account deletion the
+other participant keeps the conversation with “Deleted member” attribution. See
+[Community Chat Slice 5](community-chat.md#slice-5--community-local-direct-messages).
+
 ## Details still to design
 
 Define handling of personal information within retained posts and attachments,
-deletion requests, backup retention and deletion after restore, and profile removal
-or attribution when someone only leaves a community. Also specify community closure,
-credential recovery, session revocation mechanics, and platform support powers.
-Resolve these details before implementing the affected flows; no retention duration
-or unrestricted support access is approved by the defaults above. Flows that end or
+deletion requests, and how deletions are reapplied after a restore. Also specify
+credential recovery, session revocation mechanics, and any platform support power
+beyond the report review above. Resolve these details before implementing the
+affected flows. No unrestricted support access is approved by this plan. The
+confirmed durations are the 30-day report evidence window, the 30-day backup
+lifetime, and the 30-day read-only period after closure. Flows that end or
 pause access, including leaving a community and platform suspension, must withdraw
 Profile Dates shared with that membership through
 [Selected Members](community-admin.md#slice-8--share-with-selected-members).

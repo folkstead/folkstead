@@ -120,6 +120,13 @@ Verify that only the intended active recipient can accept, the current owner
 retains access while a transfer is pending, and the community always retains an
 active owner. Ownership changes apply only to that community.
 
+Confirmed on Dec 11, 2026: after the recipient accepts, the previous owner
+becomes a regular member and can then leave. Attribution after leaving, backup
+lifetime, and community closure are now recorded in the
+[account plan](accounts-and-owner-access.md#confirmed-retention-and-lifecycle-decisions).
+The acceptance flow itself, including who can be offered ownership, how long
+an offer lasts, and how it is cancelled, still needs design review.
+
 ## Slice 5 · Personal Dark Mode
 
 **Status** Merged in PR #35 with the shared dark palette.
