@@ -5,6 +5,9 @@
   "targets": {
     "lint": { "command": "eslint tools" },
     "typecheck": { "command": "tsc -p tools --noEmit" },
-    "test": { "command": "vitest run --config tools/vitest.config.ts" }
+    "test": {
+      "command": "vitest run --config tools/vitest.config.ts",
+      "inputs": ["default", "{workspaceRoot}/apps/api/migrations/**/*"]
+    }
   }
 }

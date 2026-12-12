@@ -15,7 +15,8 @@
     "test": "nx run-many -t test",
     "build": "nx run-many -t build",
     "e2e": "tsx apps/web-e2e/run.ts",
-    "db:generate": "drizzle-kit generate --config apps/api/drizzle.config.ts"
+    "db:generate": "drizzle-kit generate --config apps/api/drizzle.config.ts",
+    "db:renumber": "node tools/migration-journal.ts renumber"
   },
   "dependencies": {
     "@capacitor/android": "9.1.1",

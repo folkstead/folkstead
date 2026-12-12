@@ -122,6 +122,63 @@ journal conflict.
   release smoke test and the backup and restore test passing, and a migration
   run against a copy of a database created by the current release.
 
+Status: implemented in #151.
+
+**Spike result (Dec 12, 2026).** v1 is not stable, so the slice keeps 0.x
+and adds the renumber script. Revisit v1 when it is released as stable.
+
+- **Is v1 stable?** No. On npm, `latest` is `drizzle-orm` 0.45.4 and
+  `drizzle-kit` 0.31.11. v1 is published only under the `rc` tag
+  (`1.0.0-rc.6`, Nov 20, 2026), and the upgrade guide installs `@rc`.
+- **Does the runtime migrator accept the deployed history unchanged?**
+  Partly verified, on a copy of a database created by the current release
+  (never the deployed one). `drizzle-kit up` converted the 34 migrations to
+  timestamped folders. The v1 `rc.6` migrator then applied nothing and
+  reported "migrate ok"; `__drizzle_migrations` kept 34 rows. It did change
+  that table by adding `name` and `applied_at` columns and filling `name`.
+  After that, v1 matches migrations by folder name rather than by timestamp,
+  so folder names must never change. Not verified: rolling a migrated database
+  back to a 0.x release. The old migrator reads only `hash` and `created_at`,
+  so the extra columns should be harmless, but this was not run.
+- **Does `drizzle-kit check` catch two branches that alter the same table?**
+  Only some cases. Tried with v1 `rc.6` on a small schema, with two branches'
+  folders side by side. Both branches adding a column to `user`: no warning,
+  exit 0. One adding a column while the other rebuilt `user` (a NOT NULL
+  change): reported as non-commutative, exit 1. Renames were not tried; they
+  need interactive answers.
+- **On 0.x** the migrator applies a journal entry only when its `when` is
+  later than the newest applied migration. A migration renumbered by hand
+  without a new `when` would be skipped silently on the deployed database.
+  That is why the script below regenerates rather than renames.
+
+**How a branch uses it.** After rebasing onto `origin/master`, resolve
+`schema.ts` first, then run `pnpm db:renumber` (default base
+`origin/master`) and `git add apps/api/migrations`. The script:
+
+- restores `apps/api/migrations` to the base's state, setting aside the
+  branch's own SQL files;
+- regenerates each branch migration, in order, with
+  `drizzle-kit generate --name <its name>`. drizzle-kit writes the number,
+  `when`, and snapshot; nothing edits a snapshot by hand. A migration with
+  no schema change (a data backfill) is regenerated with `--custom`, and its
+  SQL is kept verbatim;
+- stops with an error, and leaves the branch's original as `<tag>.sql.orig`,
+  when the regenerated SQL differs from the branch's. This usually means both
+  branches changed the same table. Review the regenerated SQL, carry over
+  any hand-written statements, and delete the `.orig` file.
+
+`node tools/migration-journal.ts check` checks the folder. It runs in the
+`tools` test target, whose inputs include `apps/api/migrations`, so the
+required `CI` gate reruns it whenever a migration changes. It fails on:
+
+- an entry numbered out of order, duplicated, or not matching its tag;
+- a `when` that is not later than the previous entry's;
+- a missing SQL file or snapshot, or a stray file such as a `.orig`;
+- a snapshot whose `prevId` does not point to the previous snapshot.
+
+A rebase still reports a text conflict in the journal. The script turns
+resolving it into one command and makes a wrong resolution fail CI.
+
 **3. Schema by feature.** A slice that adds a Chat table no longer edits the
 file a Meetup slice edits.
 
