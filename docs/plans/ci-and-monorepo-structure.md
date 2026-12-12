@@ -1,8 +1,10 @@
 # CI conflicts and monorepo structure
 
 Status: Proposed on Dec 12, 2026, from a review of `master` at `ccebf01`. The
-user asked for every idea here to be explored. No slice is authorized for
-implementation yet.
+user asked for every idea here to be explored and settled the open questions
+the same day (see [Decisions](#decisions)). No slice is authorized for
+implementation yet. Once a slice is authorized, its PR merges when local
+checks, a smoke check, and CI pass, without a separate testing pause.
 
 | Slice | Status |
 | --- | --- |
@@ -83,8 +85,7 @@ Step times from a successful `master` run at `ccebf01`:
 
 One PR per slice, each from fresh `master`. Slices 1–7 are independent of each
 other. Slices 3–6 touch files the [React reuse cleanup](react-reuse-cleanup.md)
-is still changing, so start each one after the cleanup slice that touches the
-same file has merged.
+is still changing, so they start after that cleanup is complete.
 
 ### Conflicts
 
@@ -102,14 +103,16 @@ same file has merged.
 **2. Migration journal.** Two PRs that each add a migration merge without a
 journal conflict.
 
-- Spike first, with a written result in this plan. Drizzle v1 replaces
+- Spike first, with a written result in this plan. If Drizzle v1 is stable
+  for SQLite, move to it; if it is still in beta, use the script below and
+  revisit v1 later. Drizzle v1 replaces
   `meta/_journal.json` with one timestamped folder per migration, and
   `drizzle-kit up` converts an existing folder
   ([upgrade guide](https://orm.drizzle.team/docs/upgrade-v1)). The spike
-  answers: is v1 stable for SQLite at the time, does the runtime migrator
+  answers: is v1 stable, does the runtime migrator
   accept the deployed database's migration history unchanged, and does
   `drizzle-kit check` catch two branches that alter the same table.
-- Fallback if v1 is not ready: keep 0.x and add a `tools/` script that
+- While v1 is in beta: keep 0.x and add a `tools/` script that
   renumbers a branch's new migration onto the current journal, with a CI check
   that the journal is in order.
 - This touches how the deployed database is migrated. The PR must show the
@@ -212,7 +215,7 @@ runs that feature's journeys and the cross-feature ones.
   libraries plus the shell and shared libraries. Isolation, first community,
   and other cross-feature journeys always run.
 - The merge queue keeps running every journey, so the required gate is not
-  weakened; only PR runs are scoped. Open decision 2 covers the alternative.
+  weakened; only PR runs are scoped.
 - Depends on Slices 9 and 11: scoping is only safe when lint guarantees the
   declared dependencies are the real ones.
 
@@ -231,41 +234,46 @@ results for the same commit instead of repeating them.
     Nx is reported to have deprecated the plugins and to recommend a server
     that implements its remote cache API. The spike confirms their status with
     Nx 24.
-- Proposed shape: a Google Cloud Storage bucket, because the deploy job
-  already signs in to Google Cloud without stored keys. Only merge queue and
-  `master` runs can write; PR runs read. A deletion rule keeps the bucket
-  small. The production release job keeps building without any cache.
-- With writes limited that way, the gain is the `master` run and the
-  untouched projects in PR runs. Queue runs cannot reuse a PR's own results.
-  Open decision 1 covers letting PR runs write.
-- Not proposed: running a cache server on the shared VM.
+- Shape: a Google Cloud Storage bucket, because the deploy job already signs
+  in to Google Cloud without stored keys. PR, merge queue, and `master` runs
+  all read and write, so the queue reuses a PR's results and the `master` run
+  reuses the queue's. A deletion rule keeps the bucket small.
+- Accepted risk: a PR run could store a wrong passing result that a later run
+  trusts. Two limits hold it: fork PRs never receive credentials, and the
+  production release job keeps building without any cache. The cache
+  service account can reach this bucket and nothing else.
 - Creating the bucket, the service account, and its access is hosting work
   and needs its own authorization.
 
 ## Order
 
-1. Slice 1 now. It is documentation only and removes the most frequent
-   conflict.
-2. Slice 7 next. It is the largest time saving and touches only the workflow.
-3. Slices 3–6 as the React reuse cleanup releases each file; Slice 2's spike
-   in parallel.
-4. Slices 8 and 9, then the Slice 10 pilot and its decision.
-5. Slices 11–13 according to that decision.
+1. Slice 1. It is documentation only and removes the most frequent conflict.
+2. Slice 7. It is the largest time saving and touches only the workflow.
+3. Slice 2's spike, alongside the React reuse cleanup.
+4. Slices 3–6 once the React reuse cleanup is complete.
+5. Slices 8 and 9, then the Slice 10 pilot and its decision.
+6. Slices 11–13 according to that decision.
 
-## Open decisions
+## Decisions
 
-1. **May PR runs write to the remote cache?** Recommended: no. Fork PRs never
-   receive credentials, and releases never use the cache, so the remaining
-   risk is a wrongly cached passing test. Allowing it lets the queue reuse PR
-   results, which matters only after Slice 11.
-2. **Should the merge queue also scope journeys by feature?** Recommended: no,
-   keep the full suite there.
-3. **Feature library layout.** Recommended: `libs/<feature>/{web,api,contracts}`.
-   The alternative keeps one `contracts` project, which is simpler but makes
-   every contract change rerun everything.
+Confirmed by the user on Dec 12, 2026.
+
+| Question | Decision |
+| --- | --- |
+| Merging | Authorized slices merge on green CI without a testing pause |
+| Order against the React reuse cleanup | Cleanup first; Slices 1, 2, and 7 may run alongside it |
+| "Current work" list in the index | Deleted in Slice 1 |
+| Migration journal while Drizzle v1 is in beta | Renumber script on 0.x |
+| Browser journey shards | Four |
+| Pilot feature | Usual Times |
+| Feature library layout | `libs/<feature>/{web,api,contracts}` |
+| Remote cache storage | Google Cloud Storage, in the existing project |
+| Remote cache writes | PR runs write as well as queue and `master` runs |
+| Merge queue journeys after Slice 12 | The queue runs every journey; only PR runs are scoped |
 
 ## Not pursued
 
 - Web build caching: the build takes 7 seconds.
 - `merge=union` for the planning index: Slice 1 removes the cause.
 - Nx Cloud: the free tier's limits are the reason for Slice 13.
+- An S3 bucket, or a cache server on the shared VM.
