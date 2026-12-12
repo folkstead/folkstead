@@ -95,6 +95,15 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
     // The label stays on one line (it truncates before it wraps), so the tab never grows past its 44px row.
     await expect.poll(async () => (await feeds.getByRole("link", { name: "Announcements" }).boundingBox())?.height).toBeLessThanOrEqual(46);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const [actionsBox, fieldBox, sendBox] = await Promise.all([
+      page.getByRole("button", { name: "Chat actions", exact: true }).boundingBox(),
+      page.getByLabel("Message", { exact: true }).boundingBox(),
+      page.getByRole("button", { name: "Send", exact: true }).boundingBox(),
+    ]);
+    if (!actionsBox || !fieldBox || !sendBox) throw new Error("Expected the composer controls");
+    expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(fieldBox.x);
+    expect(fieldBox.x + fieldBox.width).toBeLessThanOrEqual(sendBox.x);
+    for (const box of [actionsBox, sendBox]) expect(Math.abs(box.y + box.height - (fieldBox.y + fieldBox.height))).toBeLessThanOrEqual(1);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect.poll(async () => {
       const send = await page.getByRole("button", { name: "Send", exact: true }).boundingBox();
