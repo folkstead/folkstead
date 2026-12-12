@@ -232,7 +232,7 @@ As implemented: Status: implemented in [#156](https://github.com/folkstead/folks
   release history).
 - Verified: `libs/ui` change, `api` lint, type check, test, and build read
   from cache; `libs/contracts` change, both apps rerun. `web-e2e` reruns
-  for either through `web`. Unit tests unchanged: web 787, API 595, tools 3,
+  for either through `web`. Unit tests unchanged: web 787, API 595, tools 27,
   deploy 11.
 
 **9. Module boundary lint.** The dependency rules are enforced before
