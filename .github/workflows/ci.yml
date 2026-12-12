@@ -19,8 +19,13 @@ jobs:
   hygiene:
     name: Hygiene
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Reads the merge queue's runs for the pushed commit; see the last step.
+      actions: read
     outputs:
       docs_only: ${{ steps.hygiene.outputs.docs_only }}
+      queue_verified: ${{ steps.queue.outputs.verified }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -101,10 +106,36 @@ jobs:
           esac
           exit "$status"
 
+      # Every commit on master arrives through the merge queue, which runs this
+      # workflow on that exact commit. When the queue's CI job already passed for
+      # the pushed commit, the push skips the checks job and the journey shards,
+      # and the CI job accepts that. Without that verdict, or if the lookup fails
+      # or times out, the push runs everything. The production release still
+      # builds from source without any cache. See tools/merge-queue-verdict.ts.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Look up the merge queue's verdict
+        id: queue
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          verified=false
+          if verdict=$(timeout 60 node tools/merge-queue-verdict.ts) && [[ "$verdict" == true ]]; then
+            verified=true
+          fi
+          echo "Reuse the merge queue's verdict: $verified"
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
+
   checks:
     name: Lint, type check, test, and build
     needs: hygiene
-    if: needs.hygiene.outputs.docs_only != 'true'
+    if: needs.hygiene.outputs.docs_only != 'true' && needs.hygiene.outputs.queue_verified != 'true'
     runs-on: ubuntu-latest
     env:
       # Keep the Nx cache and its task database inside the checkout under a fixed
@@ -171,7 +202,7 @@ jobs:
   journeys:
     name: Browser journeys (${{ matrix.shard }}/4)
     needs: hygiene
-    if: needs.hygiene.outputs.docs_only != 'true'
+    if: needs.hygiene.outputs.docs_only != 'true' && needs.hygiene.outputs.queue_verified != 'true'
     runs-on: ubuntu-latest
     strategy:
       # Every shard finishes, so each failing shard reports and uploads its traces.
@@ -251,8 +282,9 @@ jobs:
 
   # The required check. It passes only when hygiene passed and the checks job and
   # every journey shard succeeded; a docs-only pull request or merge group, which
-  # skips both, passes on hygiene alone. Any other skipped, cancelled, or failed
-  # job fails it.
+  # skips both, passes on hygiene alone, and so does a master push whose commit
+  # the merge queue's CI job already passed. Any other skipped, cancelled, or
+  # failed job fails it.
   ci:
     name: CI
     needs: [hygiene, checks, journeys]
@@ -266,13 +298,18 @@ jobs:
         env:
           HYGIENE: ${{ needs.hygiene.result }}
           DOCS_ONLY: ${{ needs.hygiene.outputs.docs_only }}
+          QUEUE_VERIFIED: ${{ needs.hygiene.outputs.queue_verified }}
+          IS_MASTER_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
           CHECKS: ${{ needs.checks.result }}
           JOURNEYS: ${{ needs.journeys.result }}
         run: |
           set -euo pipefail
-          echo "hygiene=$HYGIENE docs_only=$DOCS_ONLY checks=$CHECKS journeys=$JOURNEYS"
+          echo "hygiene=$HYGIENE docs_only=$DOCS_ONLY queue_verified=$QUEUE_VERIFIED checks=$CHECKS journeys=$JOURNEYS"
           [[ "$HYGIENE" == success ]] || { echo "Hygiene did not succeed."; exit 1; }
           if [[ "$DOCS_ONLY" == true ]]; then
+            expected=skipped
+          elif [[ "$IS_MASTER_PUSH" == true && "$QUEUE_VERIFIED" == true ]]; then
+            echo "The merge queue's CI job already passed for $GITHUB_SHA."
             expected=skipped
           else
             expected=success
