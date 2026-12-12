@@ -61,7 +61,8 @@ from platform login and recovery credentials.
 | Status | Active or archived |
 
 The first slice implemented **Date** only. [Community Admin Slice 9](community-admin.md#slice-9--community-visible-fields)
-added **Choice** with multiple selection only. The other rows guide future design and
+added **Choice** with multiple selection, and [Additional widgets](#additional-widgets)
+PR 1 added **Text**, **Link**, and single-select **Choice**. The other rows guide future design and
 do not require database variants, custom-field controls, or an extension API in
 this slice. Number and yes/no remain candidates for concrete future uses. Consent
 is a dedicated action. The first slice leaves reminders, calculated durations,
@@ -69,8 +70,9 @@ anniversary posts, and celebration consent for a separate design.
 
 ## Additional widgets
 
-**Status:** Decisions confirmed (2026-12-11); implementation plan and
-implementation authorization pending.
+**Status:** Decisions confirmed (2026-12-11). PR 1 (Text, Link, and
+single-select Choice) implemented. PR 2 (Phone, Email, and Required) awaits its
+implementation plan and authorization.
 
 Owners will be able to add **Text**, **Link**, **Phone**, and **Email** widgets,
 and **Choice** gains single selection. Number and yes/no remain candidates.
@@ -108,6 +110,59 @@ and **Choice** gains single selection. Number and yes/no remain candidates.
 
 1. **PR 1:** Text, Link, and single-select Choice.
 2. **PR 2:** Phone, Email, and Required.
+
+### PR 1 implementation plan
+
+**Status:** Implemented. Authorized for PR 1 only on 2026-12-12.
+
+**Reference.** Virtue Crew's *About Me* is a fixed multiline field
+([`client/src/profile.tsx#L216`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L216))
+shown with preserved line breaks and wrapping
+([`client/src/crew-profile.tsx#L70`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/crew-profile.tsx#L70)).
+Folkstead carries forward the textarea and the preserved line breaks. Owners
+define their own Text fields instead of one fixed bio, and Virtue Crew has no
+Link or single-select fields to compare.
+
+**Data.** No new tables. Text and Link values live in the existing entry `value`
+column, and single-select Choice reuses the option and choice rows. The field's
+`format` column records the fixed setting: `short` or `multiline` for Text,
+`single` or `multiple` for Choice, and `https` for Link. The column has no
+database constraint, so no SQL migration is needed. Existing Choice fields
+remain `multiple`.
+
+**Contracts** (`libs/contracts/src/profile-dates.ts`):
+
+- Text fields carry `format: "short" | "multiline"`, Choice fields carry
+  `selection: "single" | "multiple"`, and Link fields carry no setting. All three
+  are `community-visible`. The server rejects a changed setting the same way as a
+  changed date format.
+- Text values are trimmed. Short values turn any line breaks into spaces;
+  multiline values keep line breaks as `\n`. Limits count characters after
+  trimming. Empty values are cleared with the existing delete request.
+- Link values are trimmed, `https://` is added when no scheme is given, and any
+  scheme other than `https` is rejected. The host must contain a dot, and
+  credentials are rejected. The stored value is the normalized URL, up to 2,000
+  characters. Shared profiles show the host without a leading `www.`.
+- A single-select save accepts exactly one option.
+- Saves use the Community Visible confirmation: a value is shown only when the
+  member confirms in the same save, and changing the value clears the
+  confirmation. Archiving hides values, members can view and delete them under
+  **Manage Saved Details**, and restoring keeps them as drafts.
+
+**Web.** The Widget Toolbox and add menu offer Date, Text, Link, and Choice.
+The Property Inspector shows a fixed-at-creation select for Text length and
+Choice selection, and the Sample Member View describes each type. Edit Profile
+adds a Text form (an input or a textarea with a character count) and a Link
+form, both with the Community Visible confirmation, and a single-select Choice
+uses radio buttons. Shared profiles keep multiline line breaks and show links
+as the domain, opening in a new tab with `rel="noopener noreferrer nofollow"`.
+
+**Verification.** Contract tests for normalization and limits; API tests for
+validation, fixed settings, confirmation, archive behavior, owner-only
+settings, and community isolation; component tests for the inspector, editor,
+and shared profile; and a Playwright journey where an owner adds each widget,
+a member fills them in, and another member views the result, including at
+phone width.
 
 ### Open details for the implementation plan
 

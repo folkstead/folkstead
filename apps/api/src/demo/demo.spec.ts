@@ -10,7 +10,7 @@ import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { communitiesSchema, communitySchema, communityThemeSchema } from "../../../../libs/contracts/src/community.js";
 import { suggestedTimesSchema, usualTimeSlotsSchema } from "../../../../libs/contracts/src/usual-times.js";
 import { memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
-import { profileDateSettingsSchema } from "../../../../libs/contracts/src/profile-dates.js";
+import { profileDateSettingsSchema, sharedMemberProfileSchema } from "../../../../libs/contracts/src/profile-dates.js";
 import { community, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import { demoResetTables } from "./demo.js";
@@ -33,14 +33,14 @@ const seededPicks = [
   { name: "Val M", options: ["Can host", "Can set up"], shared: true },
 ];
 
-/** Every seeded Volunteer interests entry with its membership's display name and chosen option labels. */
-function volunteerPicks(testApp: TestApp) {
+/** Every seeded entry of the named Choice field with its membership's display name and chosen option labels. */
+function volunteerPicks(testApp: TestApp, fieldName = "Volunteer interests") {
   const entries = testApp.db.select({ name: schema.membership.displayName, shared: schema.profileDateEntry.shared, value: schema.profileDateEntry.value, version: schema.profileDateEntry.version,
     membershipId: schema.profileDateEntry.membershipId, fieldId: schema.profileDateEntry.fieldId })
     .from(schema.profileDateEntry).innerJoin(schema.membership, eq(schema.membership.id, schema.profileDateEntry.membershipId))
     .innerJoin(schema.profileDateField, and(eq(schema.profileDateField.communityId, schema.profileDateEntry.communityId),
       eq(schema.profileDateField.id, schema.profileDateEntry.fieldId)))
-    .where(eq(schema.profileDateField.type, "choice")).all();
+    .where(and(eq(schema.profileDateField.type, "choice"), eq(schema.profileDateField.name, fieldName))).all();
   expect(entries.every(({ value, version }) => value === null && version === 1)).toBe(true);
   return entries.map(({ name, shared, membershipId, fieldId }) => ({
     name, shared,
@@ -135,18 +135,52 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   const social = rows.find((row) => row.name === "Social Group 1");
   if (!social) throw new Error("Expected Social Group 1");
   const socialDates = await dateSettings(app, social.id, await enter("debbie-n"));
-  expect(socialDates.fields.map((field) => field.type === "date"
-    ? { name: field.name, type: field.type, format: field.format }
-    : { name: field.name, type: field.type, sharing: field.sharing, helpText: field.helpText, options: field.options.map(({ label }) => label) })).toEqual([
+  const namesIn = (ids: string[]) => ids.map((id) => socialDates.fields.find((field) => field.id === id)?.name);
+  expect(socialDates.fields.map((field) => {
+    switch (field.type) {
+      case "date": return { name: field.name, type: field.type, format: field.format };
+      case "choice": return { name: field.name, type: field.type, selection: field.selection, options: field.options.map(({ label }) => label) };
+      case "text": return { name: field.name, type: field.type, format: field.format };
+      case "link": return { name: field.name, type: field.type };
+      default: return field satisfies never;
+    }
+  })).toEqual(expect.arrayContaining([
     { name: "Birthday", type: "date", format: "month-day" },
     { name: "Joined", type: "date", format: "full-date" },
-    {
-      name: "Volunteer interests", type: "choice", sharing: "community-visible", helpText: "Tick anything you\u2019re happy to help with.",
-      options: ["Can host", "Can drive", "Can set up", "Can bring food"],
-    },
-  ]);
-  expect(socialDates.layout.sections).toMatchObject([{ name: "Dates", fieldIds: socialDates.fields.map(({ id }) => id) }]);
+    { name: "Volunteer interests", type: "choice", selection: "multiple", options: ["Can host", "Can drive", "Can set up", "Can bring food"] },
+    { name: "Home town", type: "text", format: "short" },
+    { name: "About me", type: "text", format: "multiline" },
+    { name: "Website", type: "link" },
+    { name: "Preferred contact", type: "choice", selection: "single", options: ["Chat", "Phone", "Email"] },
+  ]));
+  expect(socialDates.fields).toHaveLength(7);
+  const [datesSection, aboutSection] = socialDates.layout.sections;
+  expect(socialDates.layout.sections).toHaveLength(2);
+  expect([datesSection?.name, namesIn(datesSection?.fieldIds ?? [])]).toEqual(["Dates", ["Birthday", "Joined", "Volunteer interests"]]);
+  expect([aboutSection?.name, namesIn(aboutSection?.fieldIds ?? [])]).toEqual(["About", ["Home town", "About me", "Website", "Preferred contact"]]);
   expect(volunteerPicks(app)).toEqual(seededPicks);
+  expect(volunteerPicks(app, "Preferred contact")).toEqual([
+    { name: "Dylan H", shared: false, options: ["Phone"] },
+    { name: "Lisa M", shared: true, options: ["Email"] },
+    { name: "Val M", shared: true, options: ["Chat"] },
+  ]);
+  // A neighbor sees what Val M confirmed, and nothing Dylan H left as a draft.
+  const members = app.db.select({ id: schema.membership.id, name: schema.membership.displayName }).from(schema.membership)
+    .where(eq(schema.membership.communityId, social.id)).all();
+  const profileOf = async (name: string) => {
+    const memberId = members.find((member) => member.name === name)?.id;
+    if (!memberId) throw new Error("Missing " + name);
+    const response = await app.request("/api/communities/" + social.id + "/members/" + memberId + "/profile", { cookie: await enter("debbie-n") });
+    expect(response.status).toBe(200);
+    return sharedMemberProfileSchema.parse(await response.json());
+  };
+  const val = await profileOf("Val M");
+  expect(val.fields.map((field) => field.name)).toEqual(
+    expect.arrayContaining(["Volunteer interests", "Home town", "About me", "Website", "Preferred contact"]));
+  const about = val.fields.find((field) => field.type === "text" && field.format === "multiline");
+  expect(about?.type === "text" && about.value.includes("\n")).toBe(true);
+  expect(val.fields.find((field) => field.type === "link")).toMatchObject({ value: "https://example.com/val" });
+  expect((await profileOf("Dylan H")).fields.filter((field) => field.type !== "date")).toEqual([]);
   const kyleRows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: kyle })).json());
   expect(kyleRows.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Mahjong 1", "Samba 1"]);
   expect((await app.request("/api/dev/demo/enter/other", { method: "POST" })).status).toBe(404);

@@ -28,6 +28,77 @@ const choiceOptionsSchema = z.array(choiceOptionSchema).min(1, "Add at least one
   .refine((options) => new Set(options.map(({ label }) => comparableOptionLabel(label))).size === options.length,
     "Use a different label for each option.");
 
+export const profileChoiceSelectionSchema = z.enum(["single", "multiple"]);
+export type ProfileChoiceSelection = z.infer<typeof profileChoiceSelectionSchema>;
+export const profileTextFormatSchema = z.enum(["short", "multiline"]);
+export type ProfileTextFormat = z.infer<typeof profileTextFormatSchema>;
+/** Characters allowed after normalization, counted as UTF-16 units like the browser's `maxLength`. */
+export const profileTextLimits = { short: 100, multiline: 1000 } as const;
+export const profileLinkLimit = 2000;
+
+/** Trims, turns line endings into `\n`, and, for a short value, turns every line break into one space. */
+export function normalizeProfileText(format: ProfileTextFormat, raw: string) {
+  const text = raw.replace(/\r\n?/g, "\n").trim();
+  return format === "short" ? text.replace(/\s*\n\s*/g, " ") : text;
+}
+
+/** Validates a text value for its field's format; the parsed value is the normalized text to store. */
+export function profileTextValueSchema(format: ProfileTextFormat) {
+  const limit = profileTextLimits[format];
+  return z.string().transform((raw) => normalizeProfileText(format, raw))
+    .pipe(z.string().min(1, "Enter some text.").refine((text) => text.length <= limit, "Use " + limit + " characters or fewer."));
+}
+
+type LinkResult = { href: string } | { message: string };
+/** A scheme is a name and a colon, but `example.com:8080` is a host and a port. */
+const schemePattern = /^[a-z][a-z0-9+.-]*:(?!\d)/i;
+const invalidLink = { message: "Enter a valid link." };
+
+function checkProfileLink(raw: string): LinkResult {
+  const text = raw.trim();
+  if (text === "") return { message: "Enter a link." };
+  let candidate = "https://" + text;
+  if (/^https:\/\//i.test(text)) candidate = text;
+  else if (text.startsWith("//")) candidate = "https:" + text;
+  else if (schemePattern.test(text)) return { message: "Use a link that starts with https://." };
+  let url: URL;
+  try {
+    url = new URL(candidate);
+  } catch {
+    return invalidLink;
+  }
+  const { hostname } = url;
+  if (url.protocol !== "https:" || !hostname.includes(".") || hostname.startsWith(".") || hostname.endsWith(".")) return invalidLink;
+  // The URL parser turns "1.2" and "0x7f.1" into IPv4 addresses; a real domain ends in a name, not a number.
+  if (/^\d+$/.test(hostname.slice(hostname.lastIndexOf(".") + 1))) return invalidLink;
+  if (url.username !== "" || url.password !== "") return { message: "Enter a valid link without a username or password." };
+  if (url.href.length > profileLinkLimit) return { message: "Use " + profileLinkLimit + " characters or fewer." };
+  return { href: url.href };
+}
+
+/** The `https` URL to store for what a member typed, or undefined when it is not an acceptable link. */
+export function normalizeProfileLink(raw: string): string | undefined {
+  const result = checkProfileLink(raw);
+  return "href" in result ? result.href : undefined;
+}
+
+/** Validates a link; the parsed value is the normalized `https` URL, so a stored link parses to itself. */
+export const profileLinkSchema = z.string().transform((raw, ctx) => {
+  const result = checkProfileLink(raw);
+  if ("href" in result) return result.href;
+  ctx.issues.push({ code: "custom", message: result.message, input: raw });
+  return z.NEVER;
+});
+
+/** The link text shown for a link: its host without a leading `www.`. */
+export function profileLinkDomain(href: string) {
+  try {
+    return new URL(href).hostname.replace(/^www\./, "");
+  } catch {
+    return href;
+  }
+}
+
 const fieldBase = {
   id: stableIdSchema,
   name: nameSchema,
@@ -38,9 +109,14 @@ const dateFieldSchema = z.strictObject({
   ...fieldBase, type: z.literal("date"), format: profileDateFormatSchema, sharing: profileDateSharingSchema,
 });
 const choiceFieldSchema = z.strictObject({
-  ...fieldBase, type: z.literal("choice"), sharing: communityVisibleSchema, options: choiceOptionsSchema,
+  ...fieldBase, type: z.literal("choice"), sharing: communityVisibleSchema, selection: profileChoiceSelectionSchema.default("multiple"),
+  options: choiceOptionsSchema,
 });
-const profileFieldSchema = z.discriminatedUnion("type", [dateFieldSchema, choiceFieldSchema]);
+const textFieldSchema = z.strictObject({
+  ...fieldBase, type: z.literal("text"), sharing: communityVisibleSchema, format: profileTextFormatSchema,
+});
+const linkFieldSchema = z.strictObject({ ...fieldBase, type: z.literal("link"), sharing: communityVisibleSchema });
+const profileFieldSchema = z.discriminatedUnion("type", [dateFieldSchema, choiceFieldSchema, textFieldSchema, linkFieldSchema]);
 
 const subsectionSchema = z.strictObject({
   id: stableIdSchema,
@@ -98,18 +174,29 @@ const selfDateFieldSchema = savedEntrySchema.extend({
 const selfChoiceFieldSchema = choiceFieldSchema.omit({ archived: true }).extend({
   selectedOptionIds: z.array(stableIdSchema), shared: z.boolean(), version: revisionSchema,
 });
-const inactiveChoiceSchema = z.strictObject({
-  id: stableIdSchema, name: nameSchema, helpText: fieldBase.helpText, type: z.literal("choice"),
-  choices: z.array(optionLabelSchema).min(1), version: revisionSchema,
+const savedTextValueSchema = z.string().min(1).max(profileTextLimits.multiline);
+const selfTextFieldSchema = textFieldSchema.omit({ archived: true }).extend({
+  value: savedTextValueSchema.nullable(), shared: z.boolean(), version: revisionSchema,
 });
+const selfLinkFieldSchema = linkFieldSchema.omit({ archived: true }).extend({
+  value: profileLinkSchema.nullable(), shared: z.boolean(), version: revisionSchema,
+});
+const inactiveBase = { id: stableIdSchema, name: nameSchema, helpText: fieldBase.helpText, version: revisionSchema };
+const inactiveChoiceSchema = z.strictObject({
+  ...inactiveBase, type: z.literal("choice"), choices: z.array(optionLabelSchema).min(1),
+});
+const inactiveTextSchema = z.strictObject({
+  ...inactiveBase, type: z.literal("text"), format: profileTextFormatSchema, value: savedTextValueSchema,
+});
+const inactiveLinkSchema = z.strictObject({ ...inactiveBase, type: z.literal("link"), value: profileLinkSchema });
 
 export const selfProfileDatesSchema = z.strictObject({
   revision: revisionSchema,
   membershipId: stableIdSchema,
   displayName: displayNameSchema,
-  fields: z.array(z.discriminatedUnion("type", [selfDateFieldSchema, selfChoiceFieldSchema])),
+  fields: z.array(z.discriminatedUnion("type", [selfDateFieldSchema, selfChoiceFieldSchema, selfTextFieldSchema, selfLinkFieldSchema])),
   layout: layoutSchema,
-  inactiveEntries: z.array(z.discriminatedUnion("type", [savedEntrySchema, inactiveChoiceSchema])),
+  inactiveEntries: z.array(z.discriminatedUnion("type", [savedEntrySchema, inactiveChoiceSchema, inactiveTextSchema, inactiveLinkSchema])),
 });
 
 export const sharedMemberProfileSchema = z.strictObject({
@@ -122,6 +209,14 @@ export const sharedMemberProfileSchema = z.strictObject({
     z.strictObject({
       id: stableIdSchema, name: nameSchema, type: z.literal("choice"),
       choices: z.array(optionLabelSchema).min(1), audience: z.literal("community-members"),
+    }),
+    z.strictObject({
+      id: stableIdSchema, name: nameSchema, type: z.literal("text"), format: profileTextFormatSchema,
+      value: savedTextValueSchema, audience: z.literal("community-members"),
+    }),
+    z.strictObject({
+      id: stableIdSchema, name: nameSchema, type: z.literal("link"),
+      value: profileLinkSchema, audience: z.literal("community-members"),
     }),
   ])),
   layout: layoutSchema,
@@ -145,6 +240,17 @@ export const putProfileChoiceEntrySchema = deleteProfileDateEntrySchema.extend({
   /** The member's confirmation for exactly these choices; there is no default. */
   shared: z.boolean(),
 });
+
+/**
+ * What the member typed. The server normalizes and validates it against the saved field's format (text) or as a
+ * link, then stores the normalized value.
+ */
+export const putProfileTextEntrySchema = deleteProfileDateEntrySchema.extend({
+  value: z.string(),
+  /** The member's confirmation for exactly this value; there is no default. */
+  shared: z.boolean(),
+});
+export const putProfileLinkEntrySchema = putProfileTextEntrySchema;
 
 export type ProfileDateFormat = z.infer<typeof profileDateFormatSchema>;
 export type ProfileDateSettings = z.infer<typeof profileDateSettingsSchema>;

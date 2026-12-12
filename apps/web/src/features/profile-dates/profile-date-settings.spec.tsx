@@ -363,7 +363,7 @@ const withChoice: ProfileDateSettings = {
   fields: [
     ...initial.fields,
     {
-      id: volunteer, type: "choice", name: "Volunteer interests", helpText: "Tick what you like.", archived: false, sharing: "community-visible",
+      id: volunteer, type: "choice", name: "Volunteer interests", helpText: "Tick what you like.", archived: false, sharing: "community-visible", selection: "multiple",
       options: [{ id: optionIds[0] ?? "", label: "Can host" }, { id: optionIds[1] ?? "", label: "Can drive" }, { id: optionIds[2] ?? "", label: "Can set up" }],
     },
   ],

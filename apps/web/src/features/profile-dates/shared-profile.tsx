@@ -30,7 +30,9 @@ export function SharedProfile({ profile, communityName, actions }: {
               <dd>{field.type === "date" ? <>
                 <ProfileDateValue format={field.format} value={field.value} />
                 {field.audience === "selected-members" && <> <Chip tone="accent">Shared with selected members</Chip></>}
-              </> : <ul className="choice-list">{field.choices.map((label) => <li key={label}><Chip>{label}</Chip></li>)}</ul>}
+              </> : field.type === "choice"
+                ? <ul className="choice-list">{field.choices.map((label) => <li key={label}><Chip>{label}</Chip></li>)}</ul>
+                : field.value /* Placeholder until Text and Link have their own display. */}
               </dd>
             </div>;
           })}

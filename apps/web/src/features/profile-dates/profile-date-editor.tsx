@@ -360,6 +360,8 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.map((id) => {
           const field = fields.get(id);
           if (!field) return null;
+          // Placeholder until Text and Link have editors.
+          if (field.type === "text" || field.type === "link") return null;
           return field.type === "choice" ? showChoice(field) : showField(field);
         })} />
       </> : <p className="hint">There are no profile fields to edit yet.</p>}
@@ -369,7 +371,8 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         <ul className="item-rows">
           {profile.inactiveEntries.map((field) => <li className="stack-tight inactive-date" key={field.id}>
             <p className="font-semibold reading-text">{field.name}</p>
-            <p>{field.type === "date" ? <ProfileDateValue format={field.format} value={field.value} /> : field.choices.join(", ")}</p>
+            <p>{field.type === "date" ? <ProfileDateValue format={field.format} value={field.value} />
+              : field.type === "choice" ? field.choices.join(", ") : field.value}</p>
             {mutation?.id === field.id && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
             <div><Button type="button" variant="danger" disabled={needsRefresh || action.pending}
               pending={action.pending && mutation?.id === field.id}

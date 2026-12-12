@@ -19,7 +19,7 @@ import { dateFormatLabels, dateSharingLabels, fieldDetail, MoveControls, MoveFie
 function emptyField(kind: WidgetKind): NewField {
   return kind === "date"
     ? { type: "date", name: "", helpText: "", format: "month-day", sharing: "selected-or-community" }
-    : { type: "choice", name: "", helpText: "", sharing: "community-visible", options: [newOption()] };
+    : { type: "choice", name: "", helpText: "", sharing: "community-visible", selection: "multiple", options: [newOption()] };
 }
 type Selection = { kind: "field" | "group"; id: string };
 type PendingField = { field: NewField; placement: DatePlacement; launcher: string };
@@ -353,6 +353,8 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   function fieldInspector() {
     const field = newField?.field ?? selectedField;
     if (!field) return null;
+    // Placeholder until the Text and Link inspectors exist.
+    if (field.type === "text" || field.type === "link") return null;
     const kind = field.type === "date" ? "Date" : "Choice";
     const savedField = lastSaved.fields.find(({ id }) => id === selectedField?.id);
     const savedOptions = savedField?.type === "choice" ? savedField.options : [];
