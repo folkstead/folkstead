@@ -251,7 +251,10 @@ describe("starting a conversation", () => {
     await visit("/c/sunday-table/chat/messages/new");
     const [river, sage] = [...container.querySelectorAll<HTMLButtonElement>(".chat-dm-pick")];
     await interact(() => river?.click());
-    expect(river?.querySelector(".chat-dm-pending")?.textContent).toBe("Opening…");
+    const opening = river?.querySelector(".chat-dm-pending [role=status]");
+    expect(opening?.textContent).toBe("Opening conversation");
+    expect(opening?.querySelector(".sr-only")?.textContent).toBe("Opening conversation");
+    expect(sage?.querySelector(".chat-dm-pending")?.childElementCount).toBe(0);
     expect(container.querySelector(".chat-dm-picker")?.getAttribute("aria-busy")).toBe("true");
     await interact(() => sage?.click());
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);

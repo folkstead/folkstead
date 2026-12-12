@@ -152,6 +152,9 @@ it("keeps the composer stable and preserves a newer draft while an earlier send 
   expect(container.textContent).toContain("New messages");
   await interact(() => write("First message"));
   await interact(() => button("Send").click());
+  const sendingStatus = container.querySelector('[data-testid="chat-status"] [role=status]');
+  expect(sendingStatus?.textContent).toBe("Sending message");
+  expect(container.querySelector('[data-testid="chat-status"]')?.textContent).not.toContain("First message");
   await interact(() => write("Newer draft"));
   expect(container.querySelector("textarea")?.value).toBe("Newer draft");
   expect(container.querySelector("textarea")?.disabled).toBe(false);
@@ -769,7 +772,8 @@ it("shows earlier-message loading inside the feed and keeps the status region mo
   await interact(() => load.click());
   expect(button("Load earlier messages").disabled).toBe(true);
   expect(container.querySelector('[data-testid="chat-status"]')).toBe(status);
-  expect(status?.textContent).toBe("Loading earlier messages…");
+  expect(status?.querySelector("[role=status]")?.textContent).toBe("Loading earlier messages");
+  expect(status?.querySelector(".spinner svg")?.getAttribute("aria-hidden")).toBe("true");
 });
 
 it("offers exactly one primary action in the Chat view", async () => {
@@ -1027,6 +1031,8 @@ it("holds the Send report button busy and blocks a second submission while sendi
   await interact(() => button("Send report").click());
   expect(reportForm()?.getAttribute("aria-busy")).toBe("true");
   expect(button("Send report").disabled).toBe(true);
+  expect(button("Send report").getAttribute("aria-busy")).toBe("true");
+  expect(button("Send report").textContent).toBe("Send report");
   await interact(() => button("Send report").click());
   expect(calls.filter((call) => call.url.endsWith("/reports"))).toHaveLength(1);
   await interact(() => sending.resolve(Response.json(reportReceipt, { status: 201 })));

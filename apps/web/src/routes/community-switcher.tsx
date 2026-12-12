@@ -4,10 +4,11 @@ import { communitiesSchema } from "../../../../libs/contracts/src/community";
 import type { Community } from "../../../../libs/contracts/src/community";
 import { communityUnreadTotalsSchema } from "../../../../libs/contracts/src/communities-dashboard";
 import type { CommunityUnreadTotals } from "../../../../libs/contracts/src/communities-dashboard";
-import { Button, ChevronIcon, UnreadCount } from "../../../../libs/ui/src/controls";
+import { Button, ChevronIcon, Skeleton, SkeletonList, UnreadCount } from "../../../../libs/ui/src/controls";
 import { ApiError, api } from "../api";
 import { useDisclosure } from "../menu";
 import { CommunityMark, communityLogo } from "./communities";
+import { rememberCount, skeletonCount } from "../list-memory";
 
 const menuId = "community-switcher-menu";
 const headingId = "community-switcher-heading";
@@ -82,6 +83,7 @@ function Switcher({ current }: { current: Community | undefined }) {
     setStatus((previous) => previous === "failed" || previous === "retrying" ? "retrying" : "loading");
     api("/api/me/communities", communitiesSchema, init).then((list) => {
       if (controller.signal.aborted) return;
+      rememberCount("switcher", undefined, list.length);
       setCommunities(list);
       setStatus("idle");
     }).catch((error: unknown) => {
@@ -130,10 +132,15 @@ function Switcher({ current }: { current: Community | undefined }) {
                 </li>
               ))}
             </ul> : <p className="hint community-switcher-hint">No communities yet.</p>)}
-            {communities === undefined && !failed && <p className="hint community-switcher-hint" role="status">Loading communities…</p>}
+            {communities === undefined && !failed && <SkeletonList label="Loading communities" count={skeletonCount("switcher", undefined)} className="community-switcher-list">
+              {(row) => <a className="community-switcher-row" aria-hidden="true">
+                <span className="community-switcher-mark"><Skeleton width={28} height={28} /></span>
+                <span className="community-switcher-row-name"><Skeleton shape="inline" width={row % 2 ? "7rem" : "9rem"} /></span>
+              </a>}
+            </SkeletonList>}
             {failed && <div className="community-switcher-failure">
               <p className="error" role="alert">We couldn’t load your communities.</p>
-              <Button variant="secondary" disabled={retrying} aria-busy={retrying} onClick={() => setAttempt((count) => count + 1)}>Try again</Button>
+              <Button variant="secondary" pending={retrying} onClick={() => setAttempt((count) => count + 1)}>Try again</Button>
             </div>}
             <hr />
             <div className="community-switcher-links">

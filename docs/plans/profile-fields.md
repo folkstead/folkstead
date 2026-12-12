@@ -67,6 +67,55 @@ this slice. Number and yes/no remain candidates for concrete future uses. Consen
 is a dedicated action. The first slice leaves reminders, calculated durations,
 anniversary posts, and celebration consent for a separate design.
 
+## Additional widgets
+
+**Status:** Decisions confirmed (2026-12-11); implementation plan and
+implementation authorization pending.
+
+Owners will be able to add **Text**, **Link**, **Phone**, and **Email** widgets,
+and **Choice** gains single selection. Number and yes/no remain candidates.
+
+### Confirmed decisions
+
+- **Default sharing by type.** Text, Link, and Choice (single or multiple) use
+  the **Community Visible** policy, as Choice does today. Phone and Email are
+  sensitive, so they use the Date policies: the owner sets the permitted audiences
+  and each member chooses one, starting at **Only me**.
+- **Type-specific settings are fixed at creation**, as with the Date format:
+  Text short or multiline, and Choice single or multiple selection. A cosmetic
+  rename keeps the field ID. For a different setting, archive the field and create
+  a new one, so saved values never become invalid.
+- **Phone** uses `libphonenumber-js` with a country picker that defaults to the
+  browser's region (communities have no country setting). Store values in
+  E.164 and display them in the member's chosen country's format.
+- **Owners can mark any field type Required**, Phone and Email included.
+  Required means the member has supplied a value; it never forces sharing, and
+  a required value still follows its field's sharing policy.
+- **Required nudges and never blocks.** Members missing required values keep
+  full community access. A persistent prompt on their profile and in Edit
+  Profile asks them to complete the fields, and a dismissible card on community
+  Home links there. New members see the fields on joining. This includes members
+  who joined before the field became required.
+- **Owners see only a count** of members who haven't completed each required
+  field, never names or values.
+- **Text** allows up to 100 characters for short fields and 1,000 for multiline
+  fields. Multiline keeps line breaks; there is no rich text or Markdown.
+- **Link** accepts `https` URLs only and adds `https://` when the scheme is
+  missing. Shared profiles show the domain as the link text and open it in a new
+  tab with `rel="noopener noreferrer nofollow"`.
+
+### Delivery
+
+1. **PR 1:** Text, Link, and single-select Choice.
+2. **PR 2:** Phone, Email, and Required.
+
+### Open details for the implementation plan
+
+- Making an existing field required, or archiving a required field, should
+  leave every saved value and sharing choice unchanged. Confirm this in tests.
+- Decide whether dismissing the Home card lasts for the session or until the
+  set of required fields changes.
+
 ## First slice behavior
 
 ### Community settings

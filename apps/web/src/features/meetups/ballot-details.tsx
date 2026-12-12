@@ -105,7 +105,7 @@ function VoteForm({ ballot, path, refreshing, refresh, refreshError, denyAccess 
           onClick={() => void action.retry()}>Retry saving times</Button></div>
       </div>}
       <div className="row">
-        <Button type="submit" aria-busy={action.pending} disabled={blocked || !draft}>Save my times</Button>
+        <Button type="submit" pending={action.pending} disabled={blocked || !draft}>Save my times</Button>
         {saved.length > 0 && <Button type="button" variant="secondary" disabled={blocked} onClick={() => save(true)}>Clear my times</Button>}
       </div>
     </form>
@@ -161,7 +161,7 @@ function ChooseTime({ ballot, slug, path, option, onClose, refreshing, refresh, 
         {action.status.message && <p role="alert" className="error">{action.status.message}</p>}
         {action.uncertain && <p className="hint">The change may have gone through. Try the same request again to check.</p>}
         <div className="row">
-          <Button type="submit" aria-busy={action.pending} disabled={blocked && !action.uncertain}>Propose meetup</Button>
+          <Button type="submit" pending={action.pending} disabled={blocked && !action.uncertain}>Propose meetup</Button>
           <Button type="button" variant="secondary" disabled={action.pending} onClick={onClose}>Cancel</Button>
         </div>
       </form>
@@ -221,7 +221,7 @@ export function BallotDetails({ community, initial }: { community: Community; in
     <>
       <div className="page-toolbar">
         <BackLink><Link to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }}>Back to Meetups</Link></BackLink>
-        <Button variant="quiet" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>
+        <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>
       </div>
       <PageHeader eyebrow={community.name} title={ballot.title} />
       {refreshError && <p className="error meetup-page-error" role="alert">{refreshError}</p>}

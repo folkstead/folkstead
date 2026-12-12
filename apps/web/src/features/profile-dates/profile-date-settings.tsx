@@ -523,7 +523,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                   {action.status.fields.fields?.[0] ?? action.status.fields.layout?.[0] ?? action.status.message}
                 </p>}
                 <div className="row">
-                  <Button type="submit" disabled={action.pending || conflict || !!newField} aria-busy={action.pending}>Save changes</Button>
+                  <Button type="submit" pending={action.pending} disabled={conflict || !!newField}>Save changes</Button>
                 </div>
               </div>
               <SettingsPreview layout={layout} definitions={definitions} />

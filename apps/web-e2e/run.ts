@@ -17,7 +17,7 @@ function runPlaywright(args: string[], env: NodeJS.ProcessEnv) {
 
 try {
   // CI installs the browser here rather than in a workflow step, so runs that
-  // restore this task from the Nx Cloud cache skip the download entirely.
+  // restore this task from the Nx cache skip the download entirely.
   const installed = process.env.CI
     ? await runPlaywright(["install", "--only-shell", "chromium"], process.env)
     : 0;
