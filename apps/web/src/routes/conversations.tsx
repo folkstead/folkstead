@@ -113,7 +113,7 @@ export function ConversationsPage({ community, initial }: {
   const hasTopics = page.items.length > 0;
   return (
     <>
-      <PageHeader eyebrow={community.name} title="Discussions" actions={hasTopics
+      <PageHeader eyebrow={community.name} title="Discussions" barAction="plus" actions={hasTopics
         ? <Button asChild variant="secondary"><a href="#start-discussion">Start a discussion</a></Button> : undefined}>Ask a question, share an idea, or decide something together.</PageHeader>
       <div className="layout">
         {hasTopics ? <section className="panel discussion-list" aria-labelledby="recent-discussions" aria-busy={more.pending || refreshing}>

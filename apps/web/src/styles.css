@@ -9,6 +9,57 @@ main:focus { outline: none; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; min-height: 56px; padding: 6px 0; }
 .topbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; margin-inline-start: auto; }
 .header-brand { display: flex; align-items: center; gap: 4px; min-width: 0; }
+
+/*
+ * Sticky header. The slot keeps the bar's full height, so shrinking the bar never moves the page. Nothing here may put
+ * a filter, backdrop-filter, transform or will-change on the slot or the bar: the phone community switcher opens a
+ * position: fixed sheet from inside it. Stacking: the slot (7) sits above the docked tabs (4), the toast and the
+ * switcher scrim (5), and the bottom bar (2), and under the route progress line (20); the account menu (6) and the
+ * switcher sheet live inside it. A chat page keeps its own header: the slot there generates no box.
+ */
+:root { --topbar-height: 56px; --topbar-compact: 44px; --community-nav-height: 44px; }
+.topbar-slot { display: contents; }
+.shell:not(:has(.chat-page)) .topbar-slot { display: block; position: sticky; top: 0; z-index: 7; height: var(--topbar-height); pointer-events: none; }
+.shell:not(:has(.chat-page)) .topbar { pointer-events: auto; height: var(--topbar-height); min-height: 0; background: var(--background); box-shadow: inset 0 -1px 0 transparent; }
+.shell[data-scrolled]:not(:has(.chat-page)) .topbar { height: var(--topbar-compact); padding-block: 0; box-shadow: inset 0 -1px 0 var(--border); }
+/* The brand mark shrinks and the name folds away; the name stays in the accessibility tree as the link's name. */
+.shell:not(:has(.chat-page)) .brand-mark { width: 28px; height: 28px; }
+.shell:not(:has(.chat-page)) .brand-name { display: inline-block; max-width: 8rem; overflow: hidden; }
+.shell[data-scrolled]:not(:has(.chat-page)) .brand { gap: 0; }
+.shell[data-scrolled]:not(:has(.chat-page)) .brand-mark { width: 22px; height: 22px; }
+.shell[data-scrolled]:not(:has(.chat-page)) .brand-name { max-width: 0; opacity: 0; }
+/* The switcher's pill is drawn by ::before so that it can shrink while the button keeps its 44px hit target. */
+.shell:not(:has(.chat-page)) .community-switcher-trigger { position: relative; isolation: isolate; border-color: transparent; background: transparent; }
+.shell:not(:has(.chat-page)) .community-switcher-trigger::before { content: ""; position: absolute; z-index: -1; inset: 0; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--card); }
+.shell:not(:has(.chat-page)) .community-switcher-trigger:is(:hover, [aria-expanded="true"]) { background: transparent; }
+.shell:not(:has(.chat-page)) .community-switcher-trigger:is(:hover, [aria-expanded="true"])::before { background: var(--muted); }
+.shell:not(:has(.chat-page)) .community-switcher-trigger:focus-visible { outline: none; }
+.shell:not(:has(.chat-page)) .community-switcher-trigger:focus-visible::before { outline: 3px solid var(--ring); outline-offset: 2px; }
+.shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger { font-size: .8125rem; }
+.shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger::before { inset: 6px 0; }
+.shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger .community-switcher-mark .mark { width: 20px; height: 20px; border-radius: 6px; font-size: 11px; }
+/* The display mode, account and debug buttons keep their 44px boxes; only the icons shrink. */
+.shell[data-scrolled]:not(:has(.chat-page)) .display-mode svg { width: 17px; height: 17px; }
+.shell[data-scrolled]:not(:has(.chat-page)) .account-trigger svg { width: 18px; height: 18px; }
+.shell[data-scrolled]:not(:has(.chat-page)) .debug-trigger svg { width: 16px; height: 16px; }
+/* Scrolled anchors, focus and scrollIntoView land below the bar, and below the docked tabs on a desktop. */
+:root:has(.topbar):not(:has(.chat-page)) { scroll-padding-top: calc(var(--topbar-compact) + 8px); }
+@media (min-width: 621px) {
+  .shell:not(:has(.chat-page)) .community-nav { position: sticky; top: var(--topbar-compact); z-index: 4; background: var(--background); }
+  .shell[data-scrolled]:not(:has(.chat-page)) .community-nav a { padding-inline: 10px; font-size: .84375rem; }
+  :root:has(.community-nav):not(:has(.chat-page)) { scroll-padding-top: calc(var(--topbar-compact) + var(--community-nav-height) + 8px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell:not(:has(.chat-page)) .topbar { transition: height 160ms var(--ease-standard), padding 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard); }
+  .shell:not(:has(.chat-page)) .brand { transition: gap 160ms var(--ease-standard); }
+  .shell:not(:has(.chat-page)) .brand-mark { transition: width 160ms var(--ease-standard), height 160ms var(--ease-standard); }
+  .shell:not(:has(.chat-page)) .brand-name { transition: max-width 160ms var(--ease-standard), opacity 120ms var(--ease-standard); }
+  .shell:not(:has(.chat-page)) .community-switcher-trigger { transition: font-size 160ms var(--ease-standard); }
+  .shell:not(:has(.chat-page)) .community-switcher-trigger::before { transition: inset 160ms var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+  .shell:not(:has(.chat-page)) .community-switcher-trigger .community-switcher-mark .mark { transition: width 160ms var(--ease-standard), height 160ms var(--ease-standard), font-size 160ms var(--ease-standard); }
+  .shell:not(:has(.chat-page)) :is(.display-mode, .account-trigger, .debug-trigger) svg { transition: width 160ms var(--ease-standard), height 160ms var(--ease-standard); }
+  .shell:not(:has(.chat-page)) .community-nav a { transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard), font-size 160ms var(--ease-standard), padding 160ms var(--ease-standard); }
+}
 .changelog-dialog { position: fixed; inset: 0; margin: auto; width: min(88vw, 960px); height: 86dvh; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); box-shadow: var(--elevation-3); }
 .changelog-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .changelog-dialog::backdrop { background: rgb(0 0 0 / 70%); }
@@ -591,6 +642,20 @@ main { padding-top: 16px; }
   .header-brand:has(.community-switcher) .brand { flex: none; min-width: 44px; justify-content: center; }
   .header-brand:has(.community-switcher) .brand-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .topbar-actions { flex: none; }
+  :root { --topbar-height: 52px; }
+  /* Once the page's title has scrolled under the bar, the bar shows it, with the page's opted-in action as a plus button.
+     The row is [mark] [title] [switcher, shrinking to fit] [action] [account]; the display mode and debug buttons step aside so it never overflows at 320px. */
+  .topbar-title { flex: 0 1 auto; min-width: 0; max-width: 7rem; margin-inline: 4px 2px; overflow: hidden; color: var(--foreground); font: 700 1.0625rem/1.2 var(--font-heading); text-overflow: ellipsis; white-space: nowrap; }
+  .topbar[data-titled] .community-switcher { min-width: 4rem; }
+  .topbar[data-titled] :is(.display-mode, .debug-menu) { display: none; }
+  .topbar-action { position: relative; isolation: isolate; display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--primary-foreground); cursor: pointer; touch-action: manipulation; }
+  .topbar-action::before { content: ""; position: absolute; z-index: -1; inset: 6px; border-radius: var(--radius-full); background: var(--primary); }
+  .topbar-action:hover::before { opacity: .88; }
+  .topbar-action:focus-visible { outline: none; }
+  .topbar-action:focus-visible::before { outline: 3px solid var(--ring); outline-offset: 2px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .topbar-title { animation: topbar-title-enter var(--duration-base) var(--ease-standard); }
+  }
   /* Inside a community the switcher names it, so the page's eyebrow (the same name) stays for assistive technology only. */
   .shell:has(.community-switcher[data-current-community]) .eyebrow { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* The menu becomes a bottom sheet above the bottom bar (2) and the toast (5), over a dimmed page. */
@@ -616,6 +681,10 @@ main { padding-top: 16px; }
 
 @keyframes community-scrim-enter {
   from { opacity: 0; }
+}
+
+@keyframes topbar-title-enter {
+  from { opacity: 0; transform: translateY(6px); }
 }
 
 /* Members directory */

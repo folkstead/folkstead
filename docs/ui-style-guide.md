@@ -100,6 +100,13 @@ face for page titles and mark initials only. Use weights 400, 600, and 700.
   phones are 440px or less: panels tighten and rows stack. A feature may add
   its own breakpoint only for a layout no other page has, with a comment that
   says why. Design the phone layout first.
+- The top bar stays at the top of the screen. Once the page scrolls, it
+  shrinks to 44px: the brand name folds into the mark and its controls look
+  smaller while keeping 44px targets. On wider screens the community tabs dock
+  under it. On phones, once the page title scrolls under the bar, the bar shows
+  the title, and a page can opt in to showing its main action there as an icon
+  button. Chat keeps its own full-height layout and a header that does not
+  shrink.
 - A form reads best at 28rem or narrower. Do not stretch a short form to the
   page width.
 - Interactive targets are at least 44px in both dimensions. A title that

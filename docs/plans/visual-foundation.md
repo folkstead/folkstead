@@ -121,8 +121,22 @@ Virtue Crew, read-only, commit
   title face.
 - [L56-L102](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L56-L102):
   borderless top bar with a brand mark; underlined tabs with muted labels and an
-  accent current tab. Carried forward. Different: the header is not sticky, to
-  keep phone height for content.
+  accent current tab. Carried forward. The header was first left static to keep
+  phone height for content; that decision is superseded below.
+- [L13-L15](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L13-L15),
+  [L56-L57](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L56-L57),
+  and [L2031-L2063](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L2031-L2063):
+  a sticky top bar with a bottom edge, its desktop tabs inside it, and
+  `scroll-padding-top` on the root so anchors and focus land below it. Carried
+  forward: the sticky bar, tabs that stay reachable on desktop, and the root
+  scroll padding. Different: Folkstead's bar shrinks to 44px once the page
+  scrolls, keeping the full-size bar at the top of the page; on phones the bar
+  takes over the page title (and, where a page opts in, its main action) once
+  the title scrolls away, so the pinned height carries what the member is
+  looking at. Chat keeps its own fixed layout. Verify by scrolling a long
+  community page at desktop width and at 390px and 320px: the bar stays
+  pinned, the tabs dock on desktop, the title appears in the bar on phones,
+  and nothing scrolls sideways.
 - [L211-L213](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L211-L213)
   and [L1006-L1009](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L1006-L1009):
   bordered card panels; quiet empty states. Carried forward. Different: light
