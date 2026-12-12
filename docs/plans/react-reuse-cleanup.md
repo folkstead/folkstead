@@ -266,6 +266,10 @@ assertions cover the call sites.
 title, load Home with the API stopped, join without accepting the guidelines,
 and send a Chat message while offline. Each error appears in place.
 
+**Docs** In the [UI style guide](../ui-style-guide.md) Feedback and States
+section, name `InlineError` for inline errors: announced as an alert, except a
+background refresh error, which stays polite in a live region.
+
 ## Slice 4: Date formats
 
 **Add**
@@ -295,6 +299,10 @@ instant and carry no zone name.
 
 **Smoke** Compare times on pins, search results, a discussion, Home, the
 Communities Dashboard, and a reschedule notice before and after.
+
+**Docs** In the [UI style guide](../ui-style-guide.md), name `formatPostedAt`
+and `formatMeetupStart`, with no zone label on either; times computed in a
+named zone keep their own rule.
 
 ## Slice 5: Chat thread parts
 
@@ -355,6 +363,11 @@ mirror the hook boundaries.
 new messages, earlier messages load, unread counts clear on reading, and the
 thread catches up after going offline and back.
 
+**Docs** In [engineering principles](../engineering-principles.md) Structure
+and ownership, add when to split: a component holding several independent
+state machines (`ChatThread` held 16 `useState`, 21 refs, and 8 effects) moves
+each into its own hook or part, rather than meeting a line limit.
+
 ## Slice 7: Profile Fields settings
 
 **Scope** `SettingsForm` in `features/profile-dates/profile-date-settings.tsx`.
@@ -395,6 +408,11 @@ match what members see. The contract (`conversation`), API paths, routes, and
 exported component names stay as they are; renaming those is out of scope.
 
 **Tests** None. **Smoke** Open Discussions, post, and reply.
+
+**Docs** In [engineering principles](../engineering-principles.md) Structure
+and ownership, state that feature code lives in `features/<name>`, named for
+what members see, with its API path helpers; `routes/` holds route wrappers
+and the shell.
 
 ## Not proposed
 
