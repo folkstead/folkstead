@@ -136,6 +136,8 @@ test("mobile community navigation stays reachable and reserves content space", a
   await nav.getByRole("link", { name: "Admin", exact: true }).press("Tab");
   await expect(page.getByRole("link", { name: "Start a discussion", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("region", { name: "Recent Discussions" }).getByRole("button", { name: "Refresh", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Existing Discussion", exact: true })).toBeFocused();
   await expect(more).toHaveAttribute("aria-expanded", "false");
 

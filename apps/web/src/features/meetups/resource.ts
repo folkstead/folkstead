@@ -1,10 +1,10 @@
 import { useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { z } from "zod";
 import { meetupWriteResultSchema } from "../../../../../libs/contracts/src/meetup";
 import type { meetupPageSchema } from "../../../../../libs/contracts/src/meetup";
 import { api, ApiError, communityPath } from "../../api";
-import { useAction, useCreateOperation } from "../../state";
+import { accessDenied, useAction, useCreateOperation, useRefreshedResource } from "../../state";
 
 export type MeetupView = "upcoming" | "past";
 
@@ -35,75 +35,10 @@ function includesCode(codes: string[], error: ApiError) {
   return error.code !== undefined && codes.includes(error.code);
 }
 
-export function meetupAccessDenied(error: unknown) {
-  return error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404);
-}
+export const meetupAccessDenied = accessDenied;
 
 export function useMeetupResource<T>(initial: T, path: string, schema: z.ZodType<T>) {
-  const router = useRouter();
-  const [snapshot, setSnapshot] = useState<{ base: T; data: T }>();
-  const [unavailable, setUnavailable] = useState(false);
-  const seed = useRef(initial);
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshError, setRefreshError] = useState("");
-  const mounted = useRef(false);
-  const request = useRef<AbortController>();
-  useEffect(() => {
-    seed.current = initial;
-    mounted.current = true;
-    setUnavailable(false);
-    setRefreshing(false);
-    setRefreshError("");
-    return () => {
-      mounted.current = false;
-      request.current?.abort();
-    };
-  }, [initial, path]);
-
-  async function denyAccess() {
-    setUnavailable(true);
-    await router.invalidate();
-  }
-
-  async function refresh() {
-    if (!mounted.current) return;
-    const base = seed.current;
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    const isCurrent = () => mounted.current && !controller.signal.aborted;
-    setRefreshing(true);
-    setRefreshError("");
-    try {
-      const data = await api(path, schema, { signal: controller.signal });
-      if (isCurrent()) setSnapshot({ base, data });
-    } catch (error) {
-      if (!isCurrent()) return;
-      if (meetupAccessDenied(error)) {
-        await denyAccess();
-      } else {
-        setRefreshError("We couldn’t refresh the meetup information. Try refreshing again.");
-      }
-    } finally {
-      if (isCurrent()) setRefreshing(false);
-    }
-  }
-
-  const refreshRef = useRef(refresh);
-  useEffect(() => { refreshRef.current = refresh; });
-  useEffect(() => {
-    const onFocus = () => { void refreshRef.current(); };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, []);
-  return {
-    data: snapshot?.base === initial ? snapshot.data : initial,
-    unavailable,
-    refreshing,
-    refreshError,
-    refresh,
-    denyAccess,
-  };
+  return useRefreshedResource(initial, path, schema, { failureMessage: "We couldn’t refresh the meetup information. Try refreshing again." });
 }
 
 export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => Promise<void>) {

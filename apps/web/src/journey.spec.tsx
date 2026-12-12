@@ -1,7 +1,7 @@
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeetupChangeNotice, MeetupDetail, MeetupListSummary } from "../../../libs/contracts/src/meetup";
 import type { MeetupBallotDetail, MeetupBallotSummary } from "../../../libs/contracts/src/meetup-ballot";
 import { setDisplayMode } from "./display-mode";
@@ -1029,7 +1029,7 @@ it("presents the topic list as Discussions with community context and clear brow
     if (path === "/api/communities/" + first.slug) return Response.json(first);
     return Response.json({ items: [{
       id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Choosing a garden day", body: "How about Saturday?",
-      authorDisplayName: "Another member", createdAt: "2026-12-12T00:00:00Z",
+      authorDisplayName: "Another member", createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
     }], nextCursor: null });
   });
   await visit("/c/sunday-table/conversations");
@@ -1059,7 +1059,7 @@ it("offers no browse or start links before the first discussion and shows the sh
 
 const topicRow = {
   id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Choosing a garden day", body: "How about Saturday?",
-  authorDisplayName: "Another member", createdAt: "2026-12-12T00:00:00Z",
+  authorDisplayName: "Another member", createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
 };
 
 it("confirms a posted discussion in the toast and moves focus to the list heading", async () => {
@@ -1103,7 +1103,7 @@ it("shows a form error under the form and a load-more error under the list", asy
 it("refreshes teammates' conversations, resets loaded pages, and preserves the draft", async () => {
   const path = "/api/communities/" + first.id + "/threads";
   const list = {
-    authorDisplayName: "Another member", body: "Hello from the table.", createdAt: "2026-12-12T00:00:00Z",
+    authorDisplayName: "Another member", body: "Hello from the table.", createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
   };
   const original = { ...list, id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Original topic" };
   const older = { ...list, id: "67c23dde-cf67-4470-80de-1365f81917c2", title: "Earlier topic" };
@@ -1132,6 +1132,150 @@ it("refreshes teammates' conversations, resets loaded pages, and preserves the d
   expect(container.textContent).not.toContain(older.title);
   await interact(() => button("Load more discussions")?.click());
   expect(Array.from(container.querySelectorAll("article h3"), (item) => item.textContent)).toEqual([fresh.title, original.title, older.title]);
+});
+
+describe("discussion activity", () => {
+  const listPath = "/api/communities/" + first.id + "/threads";
+  const base = { authorDisplayName: "Another member", body: "Hello from the table.", createdAt: "2026-12-12T00:00:00Z" };
+  const alpha = { ...base, id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Alpha topic", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z" };
+  const beta = { ...base, id: "67c23dde-cf67-4470-80de-1365f81917c2", title: "Beta topic", replyCount: 0, lastActivityAt: "2026-12-11T00:00:00Z" };
+  const repliedBeta = { ...beta, replyCount: 1, lastActivityAt: "2026-12-13T00:00:00Z" };
+  const busyBeta = { ...beta, replyCount: 3, lastActivityAt: "2026-12-13T00:00:00Z" };
+  const titles = () => Array.from(container.querySelectorAll("article h3"), (item) => item.textContent);
+  const status = () => Array.from(container.querySelectorAll('[role="status"]'), (item) => item.textContent).join("|");
+
+  function serve(pages: () => Response | Promise<Response>) {
+    return mockApi((url) => {
+      if (url === "/api/communities/" + first.slug) return Response.json(first);
+      return pages();
+    });
+  }
+
+  it("describes replies and recent activity on each row", async () => {
+    serve(() => Response.json({ items: [busyBeta, repliedBeta, alpha], nextCursor: null }));
+    await visit("/c/sunday-table/conversations");
+    const metas = Array.from(container.querySelectorAll("article .meta"), (item) => item.textContent ?? "");
+    expect(metas[0]).toMatch(/^Another member · 3 replies · Last reply /);
+    expect(metas[1]).toMatch(/^Another member · 1 reply · Last reply /);
+    expect(metas[2]).toMatch(/^Another member · No replies yet · Started /);
+    expect(container.querySelector("article time")?.getAttribute("dateTime")).toBe(busyBeta.lastActivityAt);
+    expect(container.querySelector("article h3")?.nextElementSibling?.classList.contains("meta")).toBe(true);
+    expect(container.querySelector(".discussion-list .hint")?.textContent).toBe("Latest activity first.");
+  });
+
+  it("re-sorts on Refresh, keeps the draft and the focus on the button, and announces the change", async () => {
+    let items = [alpha, beta];
+    const fetcher = serve(() => Response.json({ items, nextCursor: null }));
+    await visit("/c/sunday-table/conversations");
+    expect(titles()).toEqual(["Alpha topic", "Beta topic"]);
+    await interact(() => write("[name=title]", "Draft in progress"));
+    const refresh = button("Refresh");
+    refresh?.focus();
+    items = [repliedBeta, alpha];
+    await interact(() => refresh?.click());
+    expect(titles()).toEqual(["Beta topic", "Alpha topic"]);
+    expect(element("[name=title]", HTMLInputElement).value).toBe("Draft in progress");
+    expect(document.activeElement).toBe(button("Refresh"));
+    expect(button("Refresh")?.hasAttribute("disabled")).toBe(false);
+    expect(status()).toContain("Discussions updated.");
+    await interact(() => button("Refresh")?.click());
+    expect(status()).toContain("No new activity.");
+    expect(fetcher.mock.calls.filter(([url]) => url === listPath)).toHaveLength(3);
+  });
+
+  it("blocks repeat refreshes without disabling the focused controls", async () => {
+    const pending = Promise.withResolvers<Response>();
+    let calls = 0;
+    serve(() => (++calls === 1 ? Response.json({ items: [alpha], nextCursor: alpha.id }) : pending.promise));
+    await visit("/c/sunday-table/conversations");
+    const refresh = button("Refresh");
+    refresh?.focus();
+    await interact(() => refresh?.click());
+    expect(refresh?.getAttribute("aria-busy")).toBe("true");
+    expect(refresh?.getAttribute("aria-disabled")).toBe("true");
+    expect(refresh?.hasAttribute("disabled")).toBe(false);
+    expect(button("Load more discussions")?.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(refresh);
+    await interact(() => refresh?.click());
+    await interact(() => button("Load more discussions")?.click());
+    expect(calls).toBe(2);
+    await interact(() => pending.resolve(Response.json({ items: [alpha], nextCursor: alpha.id })));
+    expect(button("Refresh")?.getAttribute("aria-busy")).toBe("false");
+    expect(button("Load more discussions")?.getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("keeps a focused topic link on its topic when the list reorders", async () => {
+    let items = [alpha, beta];
+    serve(() => Response.json({ items, nextCursor: null }));
+    await visit("/c/sunday-table/conversations");
+    const link = Array.from(container.querySelectorAll("article h3 a")).find((item) => item.textContent === "Beta topic");
+    if (!(link instanceof HTMLElement)) throw new Error("Missing topic link");
+    link.focus();
+    items = [repliedBeta, alpha];
+    await interact(() => button("Refresh")?.click());
+    expect(titles()).toEqual(["Beta topic", "Alpha topic"]);
+    expect(document.activeElement?.textContent).toBe("Beta topic");
+    expect(document.activeElement?.tagName).toBe("A");
+  });
+
+  it("moves focus to the list heading when the focused topic leaves the list", async () => {
+    let items = [alpha, beta];
+    serve(() => Response.json({ items, nextCursor: null }));
+    await visit("/c/sunday-table/conversations");
+    const link = Array.from(container.querySelectorAll("article h3 a")).find((item) => item.textContent === "Beta topic");
+    if (!(link instanceof HTMLElement)) throw new Error("Missing topic link");
+    link.focus();
+    items = [alpha];
+    await interact(() => button("Refresh")?.click());
+    expect(document.activeElement).toBe(element("#recent-discussions", HTMLElement));
+  });
+
+  it("refreshes when the window regains focus, keeping older pages when nothing changed", async () => {
+    let items = [alpha];
+    mockApi((url) => {
+      if (url === "/api/communities/" + first.slug) return Response.json(first);
+      if (url === listPath + "?cursor=" + alpha.id) return Response.json({ items: [beta], nextCursor: null });
+      return Response.json({ items, nextCursor: alpha.id });
+    });
+    await visit("/c/sunday-table/conversations");
+    await interact(() => button("Load more discussions")?.click());
+    expect(titles()).toEqual(["Alpha topic", "Beta topic"]);
+    await interact(() => { window.dispatchEvent(new Event("focus")); });
+    expect(titles()).toEqual(["Alpha topic", "Beta topic"]);
+    expect(status()).not.toContain("No new activity.");
+    expect(container.textContent).not.toContain("Showing the latest discussions");
+    items = [{ ...alpha, replyCount: 1, lastActivityAt: "2026-12-14T00:00:00Z" }];
+    await interact(() => { window.dispatchEvent(new Event("focus")); });
+    expect(titles()).toEqual(["Alpha topic"]);
+    expect(element(".discussion-list .hint[role=status]", HTMLElement).textContent).toBe("Showing the latest discussions. Load older discussions again.");
+    expect(status()).toContain("Discussions updated.");
+  });
+
+  it("shows an inline error and keeps the list when a refresh fails", async () => {
+    let fail = false;
+    serve(() => fail ? new Response(null, { status: 500 }) : Response.json({ items: [alpha], nextCursor: null }));
+    await visit("/c/sunday-table/conversations");
+    fail = true;
+    await interact(() => button("Refresh")?.click());
+    expect(element(".discussion-list [role=alert]", HTMLElement).textContent).toBe("We couldn’t refresh discussions. Try again.");
+    expect(titles()).toEqual(["Alpha topic"]);
+  });
+
+  it("revalidates the route when a refresh is denied", async () => {
+    let denied = false;
+    const fetcher = serve(() => {
+      if (denied) {
+        denied = false;
+        return new Response(null, { status: 404 });
+      }
+      return Response.json({ items: [alpha], nextCursor: null });
+    });
+    await visit("/c/sunday-table/conversations");
+    denied = true;
+    await interact(() => button("Refresh")?.click());
+    expect(fetcher.mock.calls.filter(([url]) => url === listPath).length).toBeGreaterThanOrEqual(3);
+    expect(titles()).toEqual(["Alpha topic"]);
+  });
 });
 
 it("revalidates replies and invitations while preserving each open draft", async () => {
