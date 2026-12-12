@@ -26,7 +26,7 @@ const initial: ProfileDateSettings = {
   layout: {
     fieldIds: [birthday],
     sections: [{
-      id: "30000000-0000-4000-8000-000000000001", name: "Milestones", fieldIds: [firstMeeting, anniversary],
+      id: "30000000-0000-4000-8000-000000000001", name: "Milestones", icon: null, fieldIds: [firstMeeting, anniversary],
       subsections: [{ id: "30000000-0000-4000-8000-000000000002", name: "Recovery", fieldIds: [soberDate] }],
     }],
   },
@@ -207,6 +207,58 @@ it("compares sharing warnings with the last saved policy, not the policy loaded 
       await Promise.resolve();
     });
     expect(choose("member-chooses")).toContain("Saving this clears members\u2019 Selected Members choices for this field.");
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("lets the owner choose a section icon and saves it with the layout", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const requests: RequestInit[] = [];
+  vi.stubGlobal("fetch", vi.fn((_path: string, init?: RequestInit) => {
+    if (init) requests.push(init);
+    return Promise.resolve(Response.json(initial));
+  }));
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const named = (name: string) => {
+    const found = Array.from(container.querySelectorAll("button")).find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent?.trim()) === name);
+    if (!found) throw new Error("Missing button " + name);
+    return found;
+  };
+  const picker = () => container.querySelector('[role="group"][aria-labelledby]');
+  try {
+    act(() => root.render(<ProfileDateSettingsPage community={community} initial={initial} />));
+    expect(picker()).toBeNull();
+    act(() => named("Edit section Milestones").click());
+    const group = picker();
+    if (!group) throw new Error("Missing icon picker");
+    const label = group.getAttribute("aria-labelledby");
+    expect(document.getElementById(label ?? "")?.textContent).toBe("Icon");
+    const buttons = Array.from(group.querySelectorAll("button"));
+    expect(buttons).toHaveLength(16);
+    expect(buttons.slice(0, 3).map((item) => item.getAttribute("aria-label"))).toEqual(["Calendar", "Cake", "Heart"]);
+    expect(buttons.map((item) => item.getAttribute("aria-label"))).toContain("Graduation cap");
+    expect(buttons.every((item) => item.getAttribute("aria-pressed") !== null)).toBe(true);
+    expect(buttons.filter((item) => item.getAttribute("aria-pressed") === "true").map((item) => item.getAttribute("aria-label"))).toEqual(["Calendar"]);
+    expect(container.textContent).toContain("Shown beside the section name on member profiles.");
+
+    act(() => named("Graduation cap").click());
+    expect(buttons.filter((item) => item.getAttribute("aria-pressed") === "true").map((item) => item.getAttribute("aria-label"))).toEqual(["Graduation cap"]);
+    act(() => named("Graduation cap").click());
+    expect(named("Graduation cap").getAttribute("aria-pressed")).toBe("true");
+
+    await act(() => { named("Save changes").click(); return Promise.resolve(); });
+    const body = requests.find(({ method }) => method === "PUT")?.body;
+    if (typeof body !== "string") throw new Error("Missing settings update");
+    expect(updateProfileDateSettingsSchema.parse(JSON.parse(body)).layout.sections[0]).toMatchObject({ name: "Milestones", icon: "graduation-cap" });
+
+    act(() => named("Edit section Milestones").click());
+    act(() => named("Add subsection").click());
+    expect(picker()).toBeNull();
   } finally {
     act(() => root.unmount());
     container.remove();

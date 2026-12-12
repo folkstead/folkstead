@@ -2,6 +2,7 @@ import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Community } from "../../../../libs/contracts/src/community";
 import { Button, ChevronIcon, Chip, EmptyState, PageHeader } from "../../../../libs/ui/src/controls";
+import { Icon } from "../../../../libs/ui/src/icons";
 import { communityPath } from "../api";
 import { enterChatCommunity } from "../features/chat/draft-store";
 
@@ -148,11 +149,5 @@ export function CommunityFrame({ community }: { community: Community }) {
 }
 
 function NavIcon({ name }: { name: "home" | "calendar" | "chat" | "more" }) {
-  const paths = {
-    home: <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z" />,
-    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18" /></>,
-    chat: <><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.5-.7L4 20l1.4-3.8A7.3 7.3 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z" /><path d="M8 12h.01M12 12h.01M16 12h.01" /></>,
-    more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
-  } as const;
-  return <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+  return <Icon name={name} size={19} />;
 }

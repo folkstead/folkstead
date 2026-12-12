@@ -18,7 +18,7 @@ const birthday = { id: birthdayId, name: "Birthday", format: "month-day" as cons
 const birthdayField = { ...birthday, helpText: "", shared: true, version: 1, sharing: "member-chooses" as const, recipients: [] };
 const groupedLayout = {
   fieldIds: [],
-  sections: [{ id: sectionId, name: "Celebrations", fieldIds: [],
+  sections: [{ id: sectionId, name: "Celebrations", icon: "cake" as const, fieldIds: [],
     subsections: [{ id: subsectionId, name: "Personal dates", fieldIds: [birthdayId] }] }],
 };
 const selfProfile = {
@@ -195,6 +195,24 @@ it("marks dates shared with selected members and explains the choice once", () =
   }} />));
   expect(container.querySelector(".chip")).toBeNull();
   expect(container.textContent).not.toContain("chose who can see");
+});
+
+it("shows the chosen section icon beside the section heading only, and the calendar when none is chosen", () => {
+  const headingIcons = () => [...container.querySelectorAll(".panel-heading")]
+    .map((heading) => [heading.querySelector("h2, h3")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
+  const profile = { displayName: "Rae", isViewer: false, layout: groupedLayout, fields: [{ ...birthday, audience: "community-members" as const }] };
+  act(() => root.render(<SharedProfile profile={profile} />));
+  expect(headingIcons()).toEqual([["Celebrations", "cake"]]);
+  expect(container.querySelector(".icon-tile")?.getAttribute("aria-hidden")).toBe("true");
+  expect(container.querySelector("h3")?.closest(".panel-heading")).toBeNull();
+
+  const [section] = groupedLayout.sections;
+  if (!section) throw new Error("Missing section");
+  const unset = { ...groupedLayout, sections: [{ ...section, icon: null }] };
+  act(() => root.render(<SharedProfile profile={{ ...profile, layout: unset }} />));
+  expect(headingIcons()).toEqual([["Celebrations", "calendar"]]);
+  act(() => root.render(<ProfileDateEditor community={community} initial={selfProfile} />));
+  expect(headingIcons()).toEqual([["Celebrations", "cake"]]);
 });
 
 it("explains an empty own profile, offers Edit Profile, and says what other members see", () => {

@@ -128,6 +128,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .settings-list a:hover { background: var(--muted); }
 .settings-list a:hover > svg { color: var(--foreground); }
 .settings-list .hint { margin-top: 2px; }
+.settings-list .item-rows > li > a:has(> .icon-tile) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.settings-list .item-rows > li > a:has(> .icon-tile) > * { grid-column: 2; }
+.settings-list .item-rows > li > a:has(> .icon-tile) > .icon-tile { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+.settings-list .item-rows > li > a:has(> .icon-tile) > svg { grid-column: 3; }
+
+/* Icon tile: a decorative icon in a tinted square. Large beside settings rows, small beside panel headings. */
+.icon-tile { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--secondary); color: var(--primary); }
+.icon-tile[data-size="sm"] { width: 32px; height: 32px; border-radius: 8px; }
+.panel-heading { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
+.panel-heading > :is(h2, h3) { margin: 0; min-width: 0; }
 
 /* Panel groups: several short sections in one panel, divided by a rule. */
 .panel-groups > * + * { border-top: 1px solid var(--border); padding-top: var(--space-4); }

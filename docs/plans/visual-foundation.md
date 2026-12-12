@@ -36,6 +36,25 @@ No backend changes and no per-feature screen redesign. The rules live in the
 - No cascade layers. File order is the cascade contract: tokens, base and
   shared controls, shell, features.
 
+## Card icons
+
+Cards and panel headings carry a small decorative icon in a tinted tile:
+`IconTile` and `PanelHeading` in `libs/ui/src/icons.tsx`. The tile is the
+secondary color with a primary-color icon, so it follows each community theme and
+display mode. Icons are hand-drawn 24px line icons with no new dependency, always
+`aria-hidden` and beside visible text.
+
+- Large tile (40px): the leading column of Admin landing rows, beside the title
+  and description.
+- Small tile (32px): beside panel headings on Community Home, the Communities
+  Dashboard, Admin Privacy & Access, and member profile sections. Meetup
+  details use bare 16px icons for time, location, and meeting link.
+- Profile sections use an owner-chosen icon from a fixed set; see
+  [Profile fields](profile-fields.md). A section with none shows the calendar.
+- Deliberately without icons: the desktop community tabs, the Members list, the
+  Your Communities cards, and buttons. Navigation labels and actions stay
+  text-only on desktop; the phone bottom bar keeps its existing icons.
+
 ## Checklist for later slices
 
 Each slice applies the guide to its screens, moves page actions into

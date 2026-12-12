@@ -72,10 +72,10 @@ async function memberDates(name: string) {
   const birthday = { id: randomUUID(), name: "Birthday", format: "month-day", helpText: "", archived: false, sharing: memberChooses };
   const milestone = { id: randomUUID(), name: "Milestone", format: "full-date", helpText: "Personal milestone", archived: false,
     sharing: memberChooses };
-  const visibleGroup = { id: randomUUID(), name: "About me", fieldIds: [], subsections: [
+  const visibleGroup = { id: randomUUID(), name: "About me", icon: null, fieldIds: [], subsections: [
     { id: randomUUID(), name: "Celebrations", fieldIds: [birthday.id] },
   ] };
-  const privateGroup = { id: randomUUID(), name: "Private heading", fieldIds: [milestone.id], subsections: [] };
+  const privateGroup = { id: randomUUID(), name: "Private heading", icon: null, fieldIds: [milestone.id], subsections: [] };
   const layout = { fieldIds: [], sections: [visibleGroup, privateGroup] };
   const fields = [birthday, milestone];
   async function settings(expectedRevision: number, archive: "birthday" | "all" | "none" = "none") {
@@ -344,6 +344,55 @@ it("owner settings start empty and atomically preserve field identities when fla
   expect(await (await app.request(settingsPath(otherCommunityId), { cookie: owner })).json()).toEqual({
     revision: 0, fields: [], layout: emptyLayout,
   });
+});
+
+it("section icons are saved per community and shown in settings, own profile, and shared profile", async () => {
+  const { id, membershipId, birthday } = await memberDates("Section icons");
+  const section = { id: randomUUID(), name: "Celebrations", fieldIds: [birthday.id], icon: "cake",
+    subsections: [{ id: randomUUID(), name: "Family", fieldIds: [] }] };
+  const unset = { id: randomUUID(), name: "Other dates", fieldIds: [], subsections: [] };
+  const input = { expectedRevision: 0, fields: [birthday], layout: { fieldIds: [], sections: [section, unset] } };
+  const response = await put(input, id);
+  expect(response.status).toBe(200);
+  const saved = profileDateSettingsSchema.parse(await response.json());
+  expect(saved.layout.sections.map(({ icon }) => icon)).toEqual(["cake", null]);
+  expect(saved.layout.sections[0]?.subsections).toEqual(section.subsections);
+
+  const reloaded = profileDateSettingsSchema.parse(await (await app.request(settingsPath(id), { cookie: owner })).json());
+  expect(reloaded.layout.sections.map(({ icon }) => icon)).toEqual(["cake", null]);
+  const own = selfProfileDatesSchema.parse(await (await memberProfile(id)).json());
+  expect(own.layout.sections[0]).toMatchObject({ name: "Celebrations", icon: "cake" });
+
+  expect((await mutateEntry(id, birthday.id, { expectedRevision: 1, expectedVersion: 0, value: "03-14", shared: true })).status).toBe(204);
+  const shared = sharedMemberProfileSchema.parse(await (await sharedProfile(id, membershipId)).json());
+  expect(shared.layout.sections.map(({ name, icon }) => ({ name, icon }))).toEqual([{ name: "Celebrations", icon: "cake" }]);
+
+  const changed = await put({ ...input, expectedRevision: 1, layout: { fieldIds: [], sections: [{ ...section, icon: "heart" }, unset] } }, id);
+  expect(profileDateSettingsSchema.parse(await changed.json()).layout.sections.map(({ icon }) => icon)).toEqual(["heart", null]);
+  const cleared = await put({ ...input, expectedRevision: 2, layout: { fieldIds: [], sections: [{ ...section, icon: null }, unset] } }, id);
+  expect(profileDateSettingsSchema.parse(await cleared.json()).layout.sections.map(({ icon }) => icon)).toEqual([null, null]);
+
+  const other = profileDateSettingsSchema.parse(await (await app.request(settingsPath(otherCommunityId), { cookie: owner })).json());
+  expect(other.layout.sections).toEqual([]);
+});
+
+it("rejects unknown section icons and leaves saved icons unchanged", async () => {
+  const id = await createCommunity("Invalid section icons");
+  const section = { id: randomUUID(), name: "Celebrations", fieldIds: [], icon: "star", subsections: [] };
+  const input = { expectedRevision: 0, fields: [], layout: { fieldIds: [], sections: [section] } };
+  expect((await put(input, id)).status).toBe(200);
+  for (const icon of ["skull", "", 7, ["star"]]) {
+    const response = await put({ ...input, expectedRevision: 1, layout: { fieldIds: [], sections: [{ ...section, icon }] } }, id);
+    expect(response.status).toBe(400);
+  }
+  const subsection = { id: randomUUID(), name: "Kids", fieldIds: [], icon: "star" };
+  expect((await put({ ...input, expectedRevision: 1, layout: { fieldIds: [], sections: [{ ...section, subsections: [subsection] }] } }, id)).status).toBe(400);
+  const after = profileDateSettingsSchema.parse(await (await app.request(settingsPath(id), { cookie: owner })).json());
+  expect(after).toMatchObject({ revision: 1, layout: { sections: [{ icon: "star" }] } });
+  // Older clients that omit the icon leave a section without one.
+  const withoutIcon = { id: section.id, name: section.name, fieldIds: section.fieldIds, subsections: section.subsections };
+  const legacy = await put({ ...input, expectedRevision: 1, layout: { fieldIds: [], sections: [withoutIcon] } }, id);
+  expect(profileDateSettingsSchema.parse(await legacy.json()).layout.sections[0]?.icon).toBeNull();
 });
 
 it("owner settings migration preserves an existing community without creating a settings row", () => {

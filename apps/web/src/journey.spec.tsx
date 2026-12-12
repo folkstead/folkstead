@@ -1673,6 +1673,8 @@ it("lists the Admin sections as linked rows with the community as the eyebrow", 
     expect(description?.textContent).toBeTruthy();
     expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   }
+  expect(links.map((link) => link.querySelector(".icon-tile")?.getAttribute("data-icon"))).toEqual(["info", "palette", "shield", "users", "list"]);
+  expect(links.every((link) => link.firstElementChild?.classList.contains("icon-tile") && link.lastElementChild?.classList.contains("chevron"))).toBe(true);
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   expect(container.querySelector("h1")?.textContent).toBe("Admin");
 });
@@ -1684,6 +1686,8 @@ it("gives Admin pages a back link with a decorative chevron", async () => {
   expect(back?.textContent).toBe("Back to Admin");
   expect(back?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
+  const headings = Array.from(container.querySelectorAll(".panel-heading"), (heading) => [heading.querySelector("h2")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
+  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Profile Dates", "calendar"]]);
 });
 
 it("shows member access as a switch with avatar rows, status chips, and an in-row confirmation", async () => {

@@ -4,6 +4,7 @@ import type { Community } from "../../../../../libs/contracts/src/community";
 import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedMeetupSchema } from "../../../../../libs/contracts/src/meetup";
 import type { MeetupDetail } from "../../../../../libs/contracts/src/meetup";
 import { BackLink, Button, Notice, PageHeader } from "../../../../../libs/ui/src/controls";
+import { Icon } from "../../../../../libs/ui/src/icons";
 import { NoticeContext } from "../../state";
 import { stageChatMeetup } from "../chat/draft-store";
 import { formatMeetupCalendar } from "./meetup-calendar";
@@ -85,12 +86,12 @@ export function MeetupDetails({ community, initial }: { community: Community; in
         <section className="panel stack meetup-info" aria-label="Meetup details">
           <MeetupStatus meetup={meetup} />
           {meetup.description && <p className="reading-text">{meetup.description}</p>}
-          <MeetupTime meetup={meetup} />
+          <div className="meetup-fact-icon"><Icon name="clock" size={16} /><MeetupTime meetup={meetup} /></div>
           <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
           {(meetup.location || meetup.meetingUrl) && <dl className="meetup-facts">
-            {meetup.location && <div><dt>Location</dt><dd className="reading-text">{meetup.location}</dd></div>}
+            {meetup.location && <div><dt><Icon name="map-pin" size={16} />Location</dt><dd className="reading-text">{meetup.location}</dd></div>}
             {meetup.meetingUrl && <div>
-              <dt>Meeting URL</dt>
+              <dt><Icon name="link" size={16} />Meeting URL</dt>
               <dd className="reading-text">{meetup.meetingUrl}</dd>
               {joinUrl && <dd>
                 {refreshing || refreshError ? <Button disabled>Join online</Button>

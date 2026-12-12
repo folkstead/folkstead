@@ -25,7 +25,7 @@ type DemoCommunity = {
   mainDates: DateExample[];
   /** Directory-only members (verified, no credentials) so the member picker has people to search and tell apart. */
   neighbors?: string[];
-  nestedDate?: { section: string; subsection: string; field: DateExample };
+  nestedDate?: { section: string; icon: typeof schema.profileDateSection.$inferInsert["icon"]; subsection: string; field: DateExample };
 };
 
 const examples: DemoCommunity[] = [
@@ -39,7 +39,7 @@ const examples: DemoCommunity[] = [
     community: { slug: "trail-companions", name: "Trail Companions", purpose: "Explore nearby paths together.", guidelines: "Look after one another.", theme: "clay" },
     owner: "blair", companion: "alex", companionName: "A. Rivers",
     mainDates: [{ name: "First Hike", format: "full-date" }],
-    nestedDate: { section: "Trail milestones", subsection: "Traditions", field: { name: "Trail Anniversary", format: "month-day" } },
+    nestedDate: { section: "Trail milestones", icon: "flag", subsection: "Traditions", field: { name: "Trail Anniversary", format: "month-day" } },
   },
 ];
 
@@ -91,7 +91,7 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
         if (nestedDate) {
           const sectionId = randomUUID();
           const subsectionId = randomUUID();
-          tx.insert(schema.profileDateSection).values({ id: sectionId, communityId, name: nestedDate.section, position: 0 }).run();
+          tx.insert(schema.profileDateSection).values({ id: sectionId, communityId, name: nestedDate.section, icon: nestedDate.icon, position: 0 }).run();
           tx.insert(schema.profileDateSection).values({ id: subsectionId, communityId, parentId: sectionId, name: nestedDate.subsection, position: 0 }).run();
           tx.insert(schema.profileDateField).values({ ...nestedDate.field, id: randomUUID(), communityId, sectionId: subsectionId,
             helpText: "", archived: false, position: 0 }).run();

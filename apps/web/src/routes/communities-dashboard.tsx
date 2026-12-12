@@ -4,6 +4,8 @@ import type { ZodType } from "zod";
 import { communitiesDashboardSchema, dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard";
 import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard";
 import { BackLink, Button, EmptyState, PageHeader } from "../../../../libs/ui/src/controls";
+import { PanelHeading } from "../../../../libs/ui/src/icons";
+import type { IconName } from "../../../../libs/ui/src/icons";
 import { ApiError, api, sessionSchema } from "../api";
 import { localZone } from "../features/meetups/meetup-time";
 
@@ -11,8 +13,9 @@ import { localZone } from "../features/meetups/meetup-time";
 type SectionLoad<T> = { status: "loading" | "error" | "retrying" } | { status: "ready"; data: T };
 const dashboardPath = "/api/me/communities/dashboard";
 
-function MeetupSection({ id, title, entries, empty }: {
+function MeetupSection({ id, icon, title, entries, empty }: {
   id: string;
+  icon: IconName;
   title: string;
   entries: DashboardMeetup[];
   empty: string;
@@ -23,7 +26,7 @@ function MeetupSection({ id, title, entries, empty }: {
   });
   return (
     <section className="stack-tight" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+      <PanelHeading icon={icon}><h2 id={id}>{title}</h2></PanelHeading>
       {entries.length ? <ul className="item-rows dashboard-rows">
         {entries.map(({ id, title, startAt, communityName, communitySlug }) => (
           <li key={id}>
@@ -36,8 +39,9 @@ function MeetupSection({ id, title, entries, empty }: {
   );
 }
 
-function UnreadSection({ id, feedName, to, load, retry }: {
+function UnreadSection({ id, icon, feedName, to, load, retry }: {
   id: string;
+  icon: IconName;
   feedName: "Announcements" | "Community Chat";
   to: "/c/$slug/chat/announcements" | "/c/$slug/chat";
   load: SectionLoad<DashboardUnreadCommunities>;
@@ -46,7 +50,7 @@ function UnreadSection({ id, feedName, to, load, retry }: {
   const subject = feedName.toLowerCase();
   return (
     <section className="stack-tight" aria-labelledby={id}>
-      <h2 id={id}>Unread {feedName}</h2>
+      <PanelHeading icon={icon}><h2 id={id}>Unread {feedName}</h2></PanelHeading>
       {load.status === "loading" && <p className="hint" role="status">Loading {subject}…</p>}
       {(load.status === "error" || load.status === "retrying") && <div className="row">
         <p className="error" role="alert">We couldn’t load unread {subject}.</p>
@@ -208,14 +212,14 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
             <Button variant="secondary" onClick={() => void refresh()}>Try again</Button>
           </div>}
           {meetups.status === "ready" && <>
-            <MeetupSection id="upcoming-meetups" title="Upcoming Meetups" entries={meetups.data.upcoming} empty="No upcoming meetups." />
-            <MeetupSection id="needs-your-reply" title="Needs Your Reply" entries={meetups.data.needsReply} empty="No meetups need your reply." />
+            <MeetupSection id="upcoming-meetups" icon="calendar" title="Upcoming Meetups" entries={meetups.data.upcoming} empty="No upcoming meetups." />
+            <MeetupSection id="needs-your-reply" icon="reply" title="Needs Your Reply" entries={meetups.data.needsReply} empty="No meetups need your reply." />
           </>}
         </div>
         <div className="panel stack panel-groups">
-          <UnreadSection id="unread-announcements" feedName="Announcements" to="/c/$slug/chat/announcements"
+          <UnreadSection id="unread-announcements" icon="megaphone" feedName="Announcements" to="/c/$slug/chat/announcements"
             load={announcements} retry={() => void refresh("announcements")} />
-          <UnreadSection id="unread-community-chat" feedName="Community Chat" to="/c/$slug/chat"
+          <UnreadSection id="unread-community-chat" icon="chat" feedName="Community Chat" to="/c/$slug/chat"
             load={chat} retry={() => void refresh("chat")} />
         </div>
       </div>}

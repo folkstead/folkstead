@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
+import { profileSectionIcons } from "../../../../libs/contracts/src/profile-dates.js";
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
@@ -332,6 +333,7 @@ export const profileDateSection = sqliteTable("profile_date_section", {
   communityId: text("community_id").notNull().references(() => profileDateSettings.communityId, { onDelete: "cascade" }),
   parentId: text("parent_id"),
   name: text("name").notNull(),
+  icon: text("icon", { enum: profileSectionIcons }),
   position: integer("position").notNull(),
 }, (table) => [
   unique("profile_date_section_community_id").on(table.communityId, table.id),

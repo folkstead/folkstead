@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { Avatar, BackLink, Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Toast, UnreadCount } from "../../../libs/ui/src/controls";
+import { IconTile, PanelHeading } from "../../../libs/ui/src/icons";
 
 function render(element: ReactElement) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -225,5 +226,29 @@ it("renders a BackLink as one link with a decorative chevron before its label", 
     expect(view.container.querySelectorAll("a")).toHaveLength(1);
   } finally {
     view.cleanup();
+  }
+});
+
+it("renders decorative icons and tiles that never join the accessible name, and keeps the heading inside a panel heading", () => {
+  const view = render(<PanelHeading icon="megaphone"><h2 id="news" tabIndex={-1}>Announcements</h2></PanelHeading>);
+  try {
+    const heading = view.container.querySelector(".panel-heading");
+    const tile = heading?.querySelector(".icon-tile");
+    expect(tile?.getAttribute("aria-hidden")).toBe("true");
+    expect(tile?.getAttribute("data-size")).toBe("sm");
+    expect(tile?.getAttribute("data-icon")).toBe("megaphone");
+    expect(tile?.querySelector("svg")?.getAttribute("width")).toBe("18");
+    expect(tile?.nextElementSibling?.id).toBe("news");
+    expect(heading?.querySelector("h2")?.getAttribute("tabindex")).toBe("-1");
+  } finally {
+    view.cleanup();
+  }
+  const large = render(<IconTile name="info" />);
+  try {
+    expect(large.container.querySelector(".icon-tile")?.getAttribute("data-size")).toBe("md");
+    expect(large.container.querySelector("svg")?.getAttribute("width")).toBe("20");
+    expect(large.container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  } finally {
+    large.cleanup();
   }
 });

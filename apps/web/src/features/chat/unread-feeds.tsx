@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from "react";
 import { chatUnreadSummarySchema } from "../../../../../libs/contracts/src/chat";
 import type { ChatUnreadSummary } from "../../../../../libs/contracts/src/chat";
 import { Button, UnreadCount } from "../../../../../libs/ui/src/controls";
+import { PanelHeading } from "../../../../../libs/ui/src/icons";
 import { api, ApiError, communityPath } from "../../api";
 
 type Load = { status: "loading" | "error" | "retrying" } | { status: "ready"; data: ChatUnreadSummary };
@@ -56,7 +57,7 @@ export function UnreadFeeds({ communityId, slug }: { communityId: string; slug: 
   const errorId = id + "-error";
   return (
     <section aria-labelledby="community-home-unread">
-      <h2 id="community-home-unread">Announcements & Chat</h2>
+      <PanelHeading icon="megaphone"><h2 id="community-home-unread">Announcements & Chat</h2></PanelHeading>
       <ul className="item-rows" aria-busy={load.status === "loading"}>
         {feeds.map(({ feed, name, to, one, many }) => {
           const count = load.status === "ready" ? load.data[feed] : undefined;

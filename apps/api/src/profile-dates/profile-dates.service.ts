@@ -4,7 +4,7 @@ import {
   allowsCommunityMembers, allowsSelectedMembers, deleteProfileDateEntrySchema, isProfileDateValue, putProfileDateEntrySchema, updateProfileDateSettingsSchema,
 } from "../../../../libs/contracts/src/profile-dates.js";
 import type {
-  ProfileDateSettings, SelfProfileDates, SharedMemberProfile, UpdateProfileDateSettings,
+  ProfileDateSettings, ProfileSectionIcon, SelfProfileDates, SharedMemberProfile, UpdateProfileDateSettings,
 } from "../../../../libs/contracts/src/profile-dates.js";
 import { activeCommunityMember, MembershipGuard, missingCommunity } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
@@ -58,13 +58,13 @@ function layoutRows(communityId: string, { fields, layout }: UpdateProfileDateSe
     });
   }
 
-  function placeSection(section: { id: string; name: string; fieldIds: string[] }, position: number, parentId: string | null) {
+  function placeSection(section: { id: string; name: string; fieldIds: string[]; icon?: ProfileSectionIcon | null }, position: number, parentId: string | null) {
     if (sectionIds.has(section.id) || definitions.has(section.id)) {
       throw settingsError("layout", "Use a unique ID for each section.");
     }
     sectionIds.add(section.id);
-    const { id, name } = section;
-    sections.push({ id, communityId, name, parentId, position });
+    const { id, name, icon = null } = section;
+    sections.push({ id, communityId, name, icon, parentId, position });
     placeFields(section.fieldIds, id);
   }
 
@@ -119,9 +119,9 @@ export class ProfileDatesService {
       tx.insert(profileDateSettings).values({ communityId, revision })
         .onConflictDoUpdate({ target: profileDateSettings.communityId, set: { revision } }).run();
       for (const section of sections) {
-        const { name, parentId, position } = section;
+        const { name, icon, parentId, position } = section;
         tx.insert(profileDateSection).values(section).onConflictDoUpdate({
-          target: profileDateSection.id, set: { name, parentId, position },
+          target: profileDateSection.id, set: { name, icon, parentId, position },
         }).run();
       }
       for (const field of input.fields) {
@@ -293,8 +293,8 @@ export class ProfileDatesService {
       fields: fields.map(({ id, name, helpText, format, archived, sharing }) => ({ id, name, helpText, format, archived, sharing })),
       layout: {
         fieldIds: fieldsBySection.get(null) ?? [],
-        sections: sections.filter(({ parentId }) => parentId === null).map(({ id, name }) => ({
-          id, name, fieldIds: fieldsBySection.get(id) ?? [], subsections: subsectionsByParent.get(id) ?? [],
+        sections: sections.filter(({ parentId }) => parentId === null).map(({ id, name, icon }) => ({
+          id, name, icon, fieldIds: fieldsBySection.get(id) ?? [], subsections: subsectionsByParent.get(id) ?? [],
         })),
       },
     };

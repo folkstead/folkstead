@@ -1,0 +1,53 @@
+import type { ReactNode } from "react";
+
+/** Hand-drawn 24x24 line icons. Names match the profile section icon contract where they overlap. */
+const paths = {
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 16v-4M12 8h.01" /></>,
+  palette: <><path d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.4-4-7.6-9-7.6Z" /><circle cx="7.5" cy="11.5" r=".6" /><circle cx="10" cy="7.5" r=".6" /><circle cx="14.5" cy="7.5" r=".6" /><circle cx="17" cy="11" r=".6" /></>,
+  shield: <><path d="M12 21s7-3.5 7-9V5.5L12 3 5 5.5V12c0 5.5 7 9 7 9Z" /><path d="m9 12 2 2 4-4" /></>,
+  users: <><circle cx="9" cy="8" r="3.5" /><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-3.5-5.4" /></>,
+  list: <><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 9h18M8 13h8M8 17h5" /></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18" /></>,
+  reply: <><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 6 6v5" /></>,
+  megaphone: <><path d="M3 11v3a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z" /><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12" /></>,
+  compass: <><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5Z" /></>,
+  scroll: <><path d="M8 21h10a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14a2 2 0 0 1-4 0v-3h4" /><path d="M10 8h6M10 12h6" /></>,
+  cake: <path d="M4 21v-8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8M3 21h18M4 16c1.5 1 3 1 4 0s2.5-1 4 0 2.5 1 4 0 3-1 4 0M12 8v3M12 4.5c.8.7 1 1.6 0 2.5-1-.9-.8-1.8 0-2.5Z" />,
+  heart: <path d="M12 20s-8-4.6-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.4 12 20 12 20Z" />,
+  star: <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9Z" />,
+  gift: <><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13M12 8S10.5 3 8 4s0 4 4 4Zm0 0s1.5-5 4-4 0 4-4 4Z" /></>,
+  home: <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z" />,
+  "graduation-cap": <><path d="m2 9 10-5 10 5-10 5Z" /><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6" /></>,
+  briefcase: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18" /></>,
+  plane: <path d="M10.5 13.5 4 11l1.5-1.5 8 1L17 7c1-1 3-1.5 3.5-1s0 2.5-1 3.5l-3.5 3.5 1 8L15.5 22 13 15.5 9.5 19l.5 2.5L8.5 23 7 19l-4-1.5L4.5 16H7Z" />,
+  sparkles: <path d="M10 3 11.8 8.2 17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8ZM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8Z" />,
+  leaf: <><path d="M5 19c0-9 5-14 15-15 0 10-5 15-14 15Z" /><path d="M5 19 14 10" /></>,
+  flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  "paw-print": <><circle cx="6" cy="10" r="1.8" /><circle cx="10" cy="6" r="1.8" /><circle cx="14" cy="6" r="1.8" /><circle cx="18" cy="10" r="1.8" /><path d="M12 12c-3 0-6 4-6 6.5 0 1.5 1.5 2 3 1.5s2-.7 3-.7 1.5.2 3 .7 3 0 3-1.5C18 16 15 12 12 12Z" /></>,
+  trophy: <path d="M8 4h8v6a4 4 0 0 1-8 0ZM8 6H5a2 2 0 0 0 0 1.5A3.5 3.5 0 0 0 8 11M16 6h3a2 2 0 0 1 0 1.5A3.5 3.5 0 0 1 16 11M12 14v4M8 21h8M9 21v-1a3 3 0 0 1 6 0v1" />,
+  "map-pin": <><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11Z" /><circle cx="12" cy="10" r="2.5" /></>,
+  clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
+  chat: <><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.5-.7L4 20l1.4-3.8A7.3 7.3 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z" /><path d="M8 12h.01M12 12h.01M16 12h.01" /></>,
+  more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof paths;
+
+/** A decorative line icon in the current text color. Always pair it with visible text. */
+export function Icon({ name, size = 20, className }: { name: IconName; size?: number; className?: string | undefined }) {
+  return (
+    <svg className={className} aria-hidden="true" focusable="false" viewBox="0 0 24 24" width={size} height={size} fill="none"
+      stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
+  );
+}
+
+/** An icon in a tinted rounded square, for settings rows (md) and panel headings (sm). */
+export function IconTile({ name, size = "md" }: { name: IconName; size?: "md" | "sm" }) {
+  return <span className="icon-tile" data-size={size} data-icon={name} aria-hidden="true"><Icon name={name} size={size === "sm" ? 18 : 20} /></span>;
+}
+
+/** A panel heading with a tinted icon tile beside it. Wrap the heading element: `<PanelHeading icon="calendar"><h2>…</h2></PanelHeading>`. */
+export function PanelHeading({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return <div className="panel-heading"><IconTile name={icon} size="sm" />{children}</div>;
+}

@@ -66,6 +66,7 @@ main { padding-top: 16px; }
 .community-home-header .intro { margin-bottom: 0; min-width: 0; }
 .community-home { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--space-4); overflow-wrap: anywhere; }
 .community-home-next, .meetup-next { background: var(--secondary); border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent); border-top: 3px solid var(--primary); box-shadow: none; }
+.community-home-next .icon-tile, .meetup-next .icon-tile { background: var(--card); }
 .community-home-updates { display: grid; gap: var(--space-3); }
 .community-home-updates h2 { margin-bottom: var(--space-1); }
 .community-home-event-title { font-size: 1.25rem; font-weight: 700; line-height: 1.3; margin: var(--space-2) 0 var(--space-1); }
@@ -85,7 +86,7 @@ main { padding-top: 16px; }
   .theme-option { flex-direction: column; justify-content: center; gap: 6px; padding: 10px 6px; text-align: center; }
 }
 .admin-prose { display: grid; gap: var(--space-2); }
-.admin-prose h2 { margin-bottom: 0; }
+.admin-prose h2, .admin-prose .panel-heading { margin-bottom: 0; }
 .admin-prose p { max-width: 65ch; }
 .admin-prose p:last-child a { display: inline-flex; align-items: center; min-height: 44px; }
 .logo-current { display: flex; align-items: center; gap: 12px; }
@@ -209,7 +210,10 @@ main { padding-top: 16px; }
 .meetup-info, .meetup-review { min-width: 0; overflow-wrap: anywhere; }
 .meetup-facts { display: grid; gap: var(--space-3); }
 .meetup-facts > div { display: grid; gap: 2px; }
-.meetup-facts dt { color: var(--muted-foreground); font-size: .8125rem; font-weight: 600; }
+.meetup-facts dt { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: .8125rem; font-weight: 600; }
+.meetup-fact-icon { display: flex; align-items: flex-start; gap: 6px; }
+.meetup-fact-icon > div { min-width: 0; }
+.meetup-fact-icon > svg { flex: none; margin-top: 4px; color: var(--muted-foreground); }
 .meetup-facts dd { margin: 0; }
 .meetup-facts .button { margin-top: var(--space-2); }
 .meetup-section { border-top: 1px solid var(--border); padding-top: var(--space-4); }
@@ -308,6 +312,11 @@ main { padding-top: 16px; }
 .date-structure-header h2, .date-preview h2, .date-inspector h2 { margin: 0; }
 .date-inspector h3, .date-toolbox h3 { font-size: .875rem; font-weight: 600; }
 .date-inspector { gap: 12px; }
+.field-label { font-size: .875rem; font-weight: 600; }
+.icon-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+.icon-picker button { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--card); color: var(--foreground); cursor: pointer; }
+.icon-picker button:hover { background: var(--muted); }
+.icon-picker button[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary); color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .date-toolbox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; background: var(--secondary); border-radius: var(--radius-md); margin-top: 8px; }
 .date-toolbox-widget, .date-drag-preview { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); color: var(--primary); font-size: .875rem; font-weight: 600; }
 .date-toolbox-widget:not(:disabled), .date-drag-handle { cursor: grab; touch-action: none; }

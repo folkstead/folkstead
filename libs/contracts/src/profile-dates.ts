@@ -29,7 +29,19 @@ const subsectionSchema = z.strictObject({
   name: nameSchema,
   fieldIds: z.array(stableIdSchema),
 });
-const sectionSchema = subsectionSchema.extend({ subsections: z.array(subsectionSchema) });
+
+/** Icons an owner can choose for a profile section, in picker order. A section without one shows the calendar. */
+export const profileSectionIcons = [
+  "calendar", "cake", "heart", "star", "gift", "home", "users", "graduation-cap",
+  "briefcase", "plane", "sparkles", "leaf", "flag", "paw-print", "trophy", "info",
+] as const;
+export const profileSectionIconSchema = z.enum(profileSectionIcons);
+export type ProfileSectionIcon = z.infer<typeof profileSectionIconSchema>;
+
+const sectionSchema = subsectionSchema.extend({
+  icon: profileSectionIconSchema.nullable().default(null),
+  subsections: z.array(subsectionSchema),
+});
 
 const layoutSchema = z.strictObject({
   fieldIds: z.array(stableIdSchema),
