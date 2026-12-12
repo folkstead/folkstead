@@ -17,7 +17,7 @@ creating the Slice 13 bucket needs separate hosting authorization.
 | 4. Routes by feature | Authorized |
 | 5. Styles by feature | Authorized |
 | 6. Journey spec and demo seed by feature | Authorized |
-| 7. Browser journeys on parallel runners | Authorized |
+| 7. Browser journeys on parallel runners | Implemented ([#149](https://github.com/folkstead/folkstead/pull/149)) |
 | 8. `contracts` and `ui` as Nx projects | Authorized |
 | 9. Module boundary lint | Authorized |
 | 10. Feature library pilot | Authorized |
@@ -173,6 +173,21 @@ file a Meetup slice edits.
   time of three extra jobs.
 - Verify: a deliberately failing journey in any shard fails `CI`; the total
   count of journeys run equals today's.
+
+As implemented ([#149](https://github.com/folkstead/folkstead/pull/149)):
+
+- Jobs: Hygiene, then the checks job and four journey shards in parallel. A
+  final `CI` job runs with `if: always()` and passes only when Hygiene
+  succeeded and the checks job and every shard succeeded, or, for a docs-only
+  change, were both skipped.
+- Each shard runs `nx run web-e2e:e2e --shard=N/4` with its own Nx cache key.
+  The checks job has its own key too, so no job restores another's cache.
+- Journeys: 71 before. Shards ran 18 + 20 + 16 + 17 = 71.
+- Measured on the first PR run: the journey step went from 415 seconds
+  (`master` at `3724041`) to 127 seconds in the slowest shard. `CI` reported
+  3 minutes 21 seconds after the run started, against about 10 minutes
+  before. The checks job is now the slowest, at about 3 minutes from a cold
+  Nx cache.
 
 ### Granular projects
 
