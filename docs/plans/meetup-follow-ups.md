@@ -1,7 +1,7 @@
 # Meetup Follow-ups Implementation Plan
 
 Status: Upcoming Meetup priorities and calendar download merged in PRs #15 and
-#19. Meetup change notices merged in PR #23. Meet again and the time ballot are implemented.
+#19. Meetup change notices merged in PR #23. Meet again and the time ballot are implemented. Instant Upcoming and Past switching and an optional cross-fade are proposed.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
@@ -30,6 +30,8 @@ PR. Hands-on testing and explicit merge approval apply separately to each PR.
 | 3 | [Meetup change notices](#3-meetup-change-notices) | 1 for placement in Upcoming |
 | 4 | [Meet again](#4-meet-again) | Shipped Meetups. Coordinate details-page edits with 2 |
 | 5 | [Time ballot](#5-time-ballot) | 1 for the Upcoming page. Coordinate proposal-form changes with 4 |
+| 6 | [Instant Upcoming and Past switching](#6-instant-upcoming-and-past-switching) | 1 and 5 for the Upcoming page. Proposed |
+| 7 | [Upcoming and Past cross-fade](#7-upcoming-and-past-cross-fade) | 6. Optional, its own PR so it can be reverted alone |
 
 The order is a priority recommendation. Avoid concurrent editing of the same
 Meetup files. Each section below defines a complete user outcome and the tests
@@ -219,6 +221,86 @@ through the existing community router.
   member, converts an option as organizer, and completes a fresh RSVP and
   confirmation. Include keyboard navigation, errors that preserve input, and
   denial from a second community.
+
+## 6. Instant Upcoming and Past switching
+
+Status: Proposed.
+
+Switching between **Upcoming** and **Past** on the Meetups page feels like a
+full page load. The router already navigates on the client, but the route
+caches nothing (`defaultGcTime: 0`) and preloads nothing, so every switch
+refetches the list, plus the ballots for Upcoming. The old view and its active
+tab stay on screen until the fetch finishes, with the route progress bar after
+150 ms. Then `key={view}` remounts the whole page, including the header and
+toolbar. Make the switch feel immediate without serving stale data.
+
+- **Preload on intent.** Set `preload="intent"` on both view links. Give the
+  Meetups route a short `staleTime` and a `gcTime` long enough that switching
+  back within that window reuses the loaded result. The Refresh button,
+  mutations, and community changes still load fresh data. Keep the cache scoped
+  by community, and clear it on community change and sign-out.
+- **Select the tab right away.** Set `aria-current` and the selected style on
+  the chosen tab when it is pressed, before its data arrives. Keep the tab
+  labels and sizes fixed, and keep the previous list visible but marked busy in
+  a fixed slot, following the pending-indicator rules in [AGENTS.md](../../AGENTS.md).
+  A failed load shows the existing inline error with a retry and keeps the
+  chosen tab.
+- **Change only the list.** Remove `key={view}` from `MeetupList`, or move it to
+  the part that depends on the view, so the page header, **Find a time**, and
+  the toolbar stay mounted. The list's resource, older-page state, and pending
+  actions must still reset when the view changes, so an older page from Past
+  can never be added to Upcoming.
+
+**Reference.** Virtue Crew at `129cfe19776d396367aba4bea42b42416d7152ee` has no
+view toggle. Upcoming Meetups and Meetup History are sections of one page,
+filled from a single `/meetups` request, so moving between them never fetches
+again.
+[Single resource](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L247)
+· [Upcoming and History groups](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L359-L365)
+Folkstead keeps separate, paginated views and a shareable `?view=` URL, and
+adds caching and preloading to reach the same immediacy.
+
+**Checks.** Journey tests cover these cases:
+
+- Switching to a view preloaded within `staleTime` makes no new request.
+- The chosen tab is current before the data arrives.
+- The header and toolbar keep their DOM nodes, and focus stays on the chosen tab.
+- **Load more** pages never mix between views.
+- Refresh refetches.
+- A cached view never shows across a community change or sign-out.
+
+Run the existing Meetups list, change-notice, and ballot regressions.
+
+**Verify at phone width.** Open Meetups and switch to Past, back to Upcoming,
+and to Past again. Expected: the tab highlights as soon as it is tapped, the
+header does not flash, and returning to a recently seen view shows it at once
+with no progress bar. Press Refresh and confirm the list updates.
+
+## 7. Upcoming and Past cross-fade
+
+Status: Proposed. Optional.
+
+Add a light cross-fade when the list changes between **Upcoming** and **Past**.
+Keep it in its own PR so reverting it leaves Slice 6 intact.
+
+- Use the View Transitions API through the router's view-transition option, on
+  this switch only. Don't turn it on for every route.
+- Give the list region its own `view-transition-name`, so only the list fades.
+  The header and tabs stay still.
+- Keep it short: about 150 ms, opacity only. The browser's default size change
+  for the list region smooths the height difference between the views.
+- Skip it under `prefers-reduced-motion`. In browsers without the API, the
+  switch stays an immediate swap with no errors.
+- Keep the change to the view links and a small CSS block, so reverting it
+  touches nothing else.
+
+**Checks.** A journey test confirms the switch still works when
+`document.startViewTransition` is missing. Slice 6's checks still pass.
+
+**Verify at phone width.** Switch views several times. Expected: only the list
+fades, briefly, with no flash of the header or tabs and no visible delay. With
+reduced motion on, the swap is immediate. Keep this slice only if it looks
+better than Slice 6 alone.
 
 ## Later candidates and boundaries
 
