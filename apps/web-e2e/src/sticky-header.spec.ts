@@ -28,6 +28,22 @@ async function documentTop(locator: Locator) {
   return locator.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
 }
 
+/**
+ * Taps an action that the phone bar shows only while the page title is scrolled under it. Playwright's click first
+ * scrolls its target into view, and Chrome scrolls even for this always-visible sticky button, which can bring the
+ * title back, withdraw the action, and leave the click waiting for a button that no longer exists. A member's tap
+ * scrolls nothing, so wait for the compact bar to settle, check that the button is what receives a tap at its
+ * centre, and tap there.
+ */
+async function tapBarAction(page: Page, action: Locator) {
+  const header = page.getByRole("banner");
+  await expect.poll(async () => (await box(header)).height).toBe(44);
+  const { x, y, width, height } = await box(action);
+  const point = { x: x + width / 2, y: y + height / 2 };
+  await expect.poll(() => action.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point)).toBe(true);
+  await page.mouse.click(point.x, point.y);
+}
+
 async function scrollPadding(page: Page) {
   return page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop));
 }
@@ -133,7 +149,7 @@ test("on a phone the page title and its opted-in action move into the bar once t
   expect(switcher.height).toBeGreaterThanOrEqual(43.9);
   expect(switcher.x + switcher.width).toBeLessThanOrEqual(action.x + 1);
 
-  await barAction.click();
+  await tapBarAction(page, barAction);
   await expect(page).toHaveURL(/\/c\/sticky-phone\/meetups\/new$/);
   await expect(page.getByRole("heading", { name: "Propose a Meetup", exact: true })).toBeVisible();
 
@@ -151,7 +167,7 @@ test("on a phone the page title and its opted-in action move into the bar once t
   await scrollTo(page, 600);
   await expect(barTitle).toHaveText("Your Communities");
   await expect(header.getByRole("button", { name: "Create a community", exact: true })).toHaveCount(1);
-  await header.getByRole("button", { name: "Create a community", exact: true }).click();
+  await tapBarAction(page, header.getByRole("button", { name: "Create a community", exact: true }));
   await expect(page).toHaveURL(/\/communities\/new$/);
 
   // A page that is not opted in hands over its title only, even though its header has an action.
