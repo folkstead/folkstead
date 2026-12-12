@@ -154,6 +154,11 @@ it("has Chat history, Announcements, pins, shares, and Discussions to browse", a
   // Seeded outcomes: the topic's author marked a reply, and members see it on the topic.
   const rummikub = required((await communityIds(mary)).get("Rummikub"), "Rummikub");
   const racks = required((await read(`/api/communities/${rummikub}/threads`, mary, threadPageSchema)).items.find(({ title }) => title === "Who has the extra racks?"), "racks thread");
+  const rummikubChat = await read(`/api/communities/${rummikub}/chat/community/messages?afterSequence=0&limit=50`, mary, chatPageSchema);
+  // Seeded activity notices: a join, one shared attendance, and one that does not name the member.
+  expect(rummikubChat.items.flatMap(({ notice, author }) => notice ? [[notice.kind, author?.displayName ?? null]] : [])).toEqual([
+    ["member-joined", "Kamila P"], ["meetup-attendance", "Carol S"], ["meetup-attendance", null],
+  ]);
   const detail = await read(`/api/communities/${rummikub}/threads/${racks.id}`, mary, threadDetailSchema);
   expect(detail.outcome?.body).toBe("I have four in my garage.");
   expect(app.db.select().from(schema.threadOutcome).all().length).toBeGreaterThanOrEqual(2);

@@ -609,10 +609,17 @@ owner's reason when removing another member's message, keeps versioned edits
 and conflict review, keeps grouped consecutive messages (author line hidden),
 adds owner Pin or Unpin to the sheet, and keeps its three reactions. Virtue
 Crew's photo double-tap, poll cards, daily tips, and roundups have no Folkstead
-equivalent. Virtue Crew delays attendance notices by 10 seconds through a
-background publisher; Folkstead posts them in the RSVP transaction and removes
-them on withdrawal, because it has no scheduler. Folkstead keeps an
-anonymized notice for unshared attendance, like Virtue Crew's "Crew member".
+equivalent. Like Virtue Crew, Folkstead waits 10 seconds before an attendance notice
+appears, so a quick change of mind posts nothing. The RSVP transaction records
+when the Yes comes due, or clears it if the answer leaves Yes first; an
+in-process publisher keeps one timer for the earliest due time, re-arms after
+each RSVP write and publish, and publishes anything overdue at startup so a
+restart loses nothing. It re-checks that the answer is still Yes for the
+current time proposal and that the membership is active, then posts the
+notice in one transaction. Withdrawal after posting removes the notice at
+once, and a later Yes posts a new notice at the end of the feed. Folkstead
+keeps an anonymized notice for unshared attendance, like Virtue Crew's "Crew
+member".
 
 Verify with `apps/web/src/features/chat/chat.spec.tsx` (alignment classes,
 hold timing and cancellation, following and smooth scroll, jump to bottom, sheet contents and focus return, keyboard
