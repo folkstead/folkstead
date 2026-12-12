@@ -64,11 +64,16 @@ it("keeps aborted active and queued requests behind the running operation", asyn
   }
 });
 
-it("does not queue ordinary requests behind an open direct-message event stream", async () => {
+it.each([
+  "/communities/c1/direct-messages/events",
+  "/communities/c1/chat/community/events",
+  "/communities/c1/chat/announcements/events",
+  "/communities/c1/chat-arrivals",
+])("does not queue ordinary requests behind an open event stream at %s", async (streamPath) => {
   const app = express();
   const admission = demoAdmission(() => Promise.resolve());
   app.use(admission.middleware);
-  app.get("/communities/:communityId/direct-messages/events", (_request, response) => {
+  app.get(streamPath, (_request, response) => {
     response.setHeader("Content-Type", "text/event-stream");
     response.flushHeaders();
   });
@@ -80,7 +85,7 @@ it("does not queue ordinary requests behind an open direct-message event stream"
   const origin = "http://127.0.0.1:" + address.port;
   const streamAbort = new AbortController();
   try {
-    const stream = await fetch(origin + "/communities/c1/direct-messages/events", { signal: streamAbort.signal });
+    const stream = await fetch(origin + streamPath, { signal: streamAbort.signal });
     expect(stream.status).toBe(200);
     const summary = await fetch(origin + "/communities/c1/direct-messages/summary", { signal: AbortSignal.timeout(2000) });
     expect(summary.status).toBe(200);

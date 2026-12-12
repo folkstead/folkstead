@@ -4,10 +4,10 @@ import { finalize } from "rxjs";
 
 interface PendingRequest { active: number; ended: boolean; complete(): void }
 
-// Long-lived SSE streams must bypass the demo queue or they block every later request.
+// Long-lived SSE streams must bypass the demo queue or they block every later request. List every stream route here.
 function isEventStream(request: express.Request) {
   if (request.method !== "GET") return false;
-  if (/^\/communities\/[^/]+\/direct-messages\/events\/?$/.test(request.path)) return true;
+  if (/^\/communities\/[^/]+\/(?:direct-messages\/events|chat-arrivals)\/?$/.test(request.path)) return true;
   const match = /^\/communities\/([^/]+)\/chat\/([^/]+)\/events\/?$/.exec(request.path);
   if (!match) return false;
   try {
