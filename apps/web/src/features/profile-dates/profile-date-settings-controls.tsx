@@ -1,8 +1,8 @@
 import { useId, useState } from "react";
 import { Button, Field } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { profileSectionIcons } from "@folkstead/contracts/profile-dates";
-import type { ProfileDateFormat, ProfileSectionIcon } from "@folkstead/contracts/profile-dates";
+import { profileSectionIcons, profileTextLimits } from "@folkstead/contracts/profile-dates";
+import type { ProfileChoiceSelection, ProfileDateFormat, ProfileSectionIcon, ProfileTextFormat } from "@folkstead/contracts/profile-dates";
 import type { DateField, DateLayout, SettingsField } from "./profile-date-layout";
 
 function GlyphIcon({ path }: { path: string }) {
@@ -18,9 +18,37 @@ export const dateFormatLabels: Record<ProfileDateFormat, string> = {
   "full-date": "Full date",
 };
 
+export const textFormatLabels: Record<ProfileTextFormat, string> = { short: "Short", multiline: "Multiline" };
+export const textLimitLabels: Record<ProfileTextFormat, string> = {
+  short: `Up to ${profileTextLimits.short.toLocaleString("en-US")} characters`,
+  multiline: `Up to ${profileTextLimits.multiline.toLocaleString("en-US")} characters`,
+};
+/** Multiple first: it is the default and what existing fields use. */
+export const choiceSelectionOptions: ProfileChoiceSelection[] = ["multiple", "single"];
+export const choiceSelectionLabels: Record<ProfileChoiceSelection, string> = { multiple: "Multiple", single: "Single" };
+export const choiceSelectionHints: Record<ProfileChoiceSelection, string> = { multiple: "members pick any", single: "members pick one" };
+
 /** The row detail for any field, shown on the canvas and in the sample member view. */
 export function fieldDetail(field: SettingsField) {
-  return field.type === "date" ? `${dateFormatLabels[field.format]} · ${dateSharingLabels[field.sharing]}` : "Choice · Community Visible";
+  switch (field.type) {
+    case "date": return `${dateFormatLabels[field.format]} · ${dateSharingLabels[field.sharing]}`;
+    case "text": return `${textFormatLabels[field.format]} text · Community Visible`;
+    case "link": return "Link · Community Visible";
+    case "choice": return `${field.selection === "single" ? "Single choice" : "Choice"} · Community Visible`;
+  }
+}
+
+/** What the sample member view says about the control a member will see, beyond the field's name and help text. */
+function sampleLine(field: SettingsField) {
+  switch (field.type) {
+    case "date": return null;
+    case "text": return textLimitLabels[field.format];
+    case "link": return "Shown as the website\u2019s domain";
+    case "choice": {
+      const labels = field.options.map(({ label }) => label.trim() || "Untitled option").join(", ");
+      return `Options members can pick${field.selection === "single" ? " one of" : ""}: ${labels}`;
+    }
+  }
 }
 
 export const dateSharingLabels: Record<DateField["sharing"], string> = {
@@ -89,12 +117,13 @@ export function SettingsPreview({ layout, definitions }: { layout: DateLayout; d
       {ids.map((id) => {
         const field = definitions.get(id);
         if (!field) return null;
+        const line = sampleLine(field);
         return <div key={id}>
           <dt>{field.name.trim() || `Untitled ${field.type}`}</dt>
           <dd className="hint">
             {fieldDetail(field)}
             {field.helpText.trim() && <p>{field.helpText}</p>}
-            {field.type === "choice" && <p>Options members can pick: {field.options.map(({ label }) => label.trim() || "Untitled option").join(", ")}</p>}
+            {line && <p>{line}</p>}
           </dd>
         </div>;
       })}

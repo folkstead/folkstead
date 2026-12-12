@@ -50,7 +50,7 @@ async function createCommunity(name: string) {
 const option = (label: string, id = randomUUID()) => ({ id, label });
 const choiceField = (options = [option("Can host"), option("Can drive"), option("Can set up")], extra: object = {}) => ({
   id: randomUUID(), type: "choice", name: "Volunteer interests", helpText: "Tick what you like.",
-  archived: false, sharing: "community-visible", options, ...extra,
+  archived: false, sharing: "community-visible", selection: "multiple", options, ...extra,
 });
 const dateField = (extra: object = {}) => ({
   id: randomUUID(), type: "date", name: "Birthday", helpText: "", format: "month-day", archived: false, sharing: "member-chooses", ...extra,

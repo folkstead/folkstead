@@ -1,0 +1,289 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { Community } from "@folkstead/contracts/community";
+import type { SelfProfileDates } from "@folkstead/contracts/profile-dates";
+import { NoticeContext } from "../../state";
+import { ProfileDateEditor } from "./profile-date-editor";
+
+const community: Community = {
+  id: "10000000-0000-4000-8000-000000000001", slug: "grove", name: "The Grove",
+  purpose: "A place to gather", guidelines: "Be kind", theme: "grove", hasLogo: false,
+  membership: { displayName: "Rae", role: "member" },
+};
+const textId = "10000000-0000-4000-8000-000000000010";
+const linkId = "10000000-0000-4000-8000-000000000011";
+const bioId = "10000000-0000-4000-8000-000000000012";
+
+type Entry = SelfProfileDates["fields"][number];
+type TextEntry = Extract<Entry, { type: "text" }>;
+type LinkEntry = Extract<Entry, { type: "link" }>;
+const textField = (extra: Partial<TextEntry> = {}): TextEntry => ({
+  id: textId, type: "text", format: "short", name: "Home town", helpText: "Where you grew up.", sharing: "community-visible",
+  value: null, shared: false, version: 0, ...extra,
+});
+const bioField = (extra: Partial<TextEntry> = {}): TextEntry => textField({ id: bioId, format: "multiline", name: "About me", helpText: "", ...extra });
+const linkField = (extra: Partial<LinkEntry> = {}): LinkEntry => ({
+  id: linkId, type: "link", name: "Website", helpText: "", sharing: "community-visible", value: null, shared: false, version: 0, ...extra,
+});
+const profile = (fields: Entry[], revision = 1, inactiveEntries: SelfProfileDates["inactiveEntries"] = []): SelfProfileDates => ({
+  revision, membershipId: "10000000-0000-4000-8000-000000000002", displayName: "Rae", fields,
+  layout: { sections: [{ id: "10000000-0000-4000-8000-000000000009", name: "About", icon: null, fieldIds: fields.map(({ id }) => id), subsections: [] }] },
+  inactiveEntries,
+});
+
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+let notices: string[];
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  notices = [];
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+function render(initial: SelfProfileDates) {
+  act(() => root.render(<NoticeContext.Provider value={(message) => notices.push(message)}>
+    <ProfileDateEditor community={community} initial={initial} /></NoticeContext.Provider>));
+}
+
+function serve(current: () => SelfProfileDates, status = 204, code?: string) {
+  const writes: { method: string; body: unknown }[] = [];
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((_path, init) => {
+    if (init?.method === "PUT" || init?.method === "DELETE") {
+      writes.push({ method: init.method, body: JSON.parse(typeof init.body === "string" ? init.body : "{}") });
+      return Promise.resolve(status === 204 ? new Response(null, { status }) : Response.json({ code }, { status }));
+    }
+    return Promise.resolve(Response.json(current()));
+  }));
+  return writes;
+}
+
+const form = (name: string) => {
+  const found = container.querySelector<HTMLFormElement>(`form[aria-label="${name}"]`);
+  if (!found) throw new Error("Missing form " + name);
+  return found;
+};
+const button = (label: string) => {
+  const found = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === label);
+  if (!found) throw new Error("Missing button " + label);
+  return found;
+};
+const textbox = (name: string) => {
+  const found = form(name).querySelector("input:not([type=checkbox]), textarea");
+  if (!(found instanceof HTMLInputElement || found instanceof HTMLTextAreaElement)) throw new Error("Missing textbox " + name);
+  return found;
+};
+const confirmation = (name: string) => {
+  const found = form(name).querySelector("input[type=checkbox]");
+  if (!(found instanceof HTMLInputElement)) throw new Error("Missing confirmation " + name);
+  return found;
+};
+const type = (field: HTMLInputElement | HTMLTextAreaElement, value: string) => act(() => {
+  const prototype = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(field, value);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+});
+const press = (label: string) => act(() => { button(label).click(); return Promise.resolve(); });
+const describedBy = (field: HTMLElement) => (field.getAttribute("aria-describedby") ?? "").split(" ")
+  .map((id) => document.getElementById(id)?.textContent ?? "");
+
+it("labels a short Text field's audience before the input, limits it to 100 characters, and counts them", async () => {
+  let stored = profile([textField()]);
+  const writes = serve(() => stored);
+  render(stored);
+  const input = textbox("Home town");
+  expect(input).toBeInstanceOf(HTMLInputElement);
+  expect(input.maxLength).toBe(100);
+  expect(form("Home town").querySelector("label")?.textContent).toBe("Home town");
+  expect(form("Home town").textContent).toContain("Where you grew up.");
+  const audience = form("Home town").querySelector(".hint");
+  expect(audience?.textContent).toBe("Community Visible Community Members can see this text once you confirm below.");
+  expect(audience?.compareDocumentPosition(input)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(describedBy(input)).toContain("0 / 100");
+  expect(confirmation("Home town").disabled).toBe(true);
+  expect(button("Save Home town").disabled).toBe(true);
+  expect(container.textContent).not.toContain("Clear Home town");
+
+  type(input, "  Springfield ");
+  expect(describedBy(input)).toContain("11 / 100");
+  expect(confirmation("Home town").disabled).toBe(false);
+  expect(confirmation("Home town").checked).toBe(false);
+  expect(form("Home town").textContent).toContain("Leave this unchecked to save a draft only you can see.");
+  stored = profile([textField({ value: "Springfield", version: 1 })]);
+  await press("Save Home town");
+  expect(writes).toEqual([{ method: "PUT", body: { expectedRevision: 1, expectedVersion: 0, value: "Springfield", shared: false } }]);
+  expect(notices).toEqual(["Home town saved as a draft."]);
+  expect(form("Home town").textContent).toContain("Saved as a draft. Not shown on your profile yet.");
+  expect(button("Clear Home town")).toBeTruthy();
+});
+
+it("uses a textarea for multiline text with a 1,000 character limit and keeps its line breaks", async () => {
+  let stored = profile([bioField()]);
+  const writes = serve(() => stored);
+  render(stored);
+  const area = textbox("About me");
+  expect(area).toBeInstanceOf(HTMLTextAreaElement);
+  expect(area.maxLength).toBe(1000);
+  expect(describedBy(area)).toContain("0 / 1,000");
+  type(area, "One\r\nTwo\n\nThree");
+  act(() => confirmation("About me").click());
+  expect(form("About me").textContent).toContain("Members of The Grove will see this text.");
+  stored = profile([bioField({ value: "One\nTwo\n\nThree", shared: true, version: 1 })]);
+  await press("Save About me");
+  expect(writes).toEqual([{ method: "PUT", body: { expectedRevision: 1, expectedVersion: 0, value: "One\nTwo\n\nThree", shared: true } }]);
+  expect(notices).toEqual(["About me saved and shown on your profile."]);
+  expect(form("About me").textContent).toContain("Shown on your profile");
+  expect(textbox("About me").value).toBe("One\nTwo\n\nThree");
+});
+
+it("clears the confirmation when the text changes and compares normalized values for changes", () => {
+  render(profile([textField({ value: "Springfield", shared: true, version: 2 })]));
+  const input = textbox("Home town");
+  expect(confirmation("Home town").checked).toBe(true);
+  expect(form("Home town").textContent).toContain("Shown on your profile");
+  type(input, " Springfield\n");
+  expect(confirmation("Home town").checked).toBe(true);
+  expect(button("Save Home town").disabled).toBe(true);
+  type(input, "Shelbyville");
+  expect(confirmation("Home town").checked).toBe(false);
+  expect(form("Home town").textContent).toContain("Your text changed. Check this again to keep showing it.");
+  expect(button("Save Home town").disabled).toBe(false);
+  act(() => confirmation("Home town").click());
+  type(input, "Shelbyville ");
+  expect(confirmation("Home town").checked).toBe(true);
+  type(input, "   ");
+  expect(confirmation("Home town").disabled).toBe(true);
+  expect(button("Save Home town").disabled).toBe(true);
+});
+
+it("clears a saved text value and reports it", async () => {
+  let stored = profile([textField({ value: "Springfield", shared: true, version: 2 })]);
+  const writes = serve(() => stored);
+  render(stored);
+  stored = profile([textField({ version: 3 })]);
+  await press("Clear Home town");
+  expect(writes).toEqual([{ method: "DELETE", body: { expectedRevision: 1, expectedVersion: 2 } }]);
+  expect(notices).toEqual(["Home town cleared."]);
+  expect(textbox("Home town").value).toBe("");
+});
+
+it("shows the server's text error inline and keeps the draft", async () => {
+  const stored = profile([textField()]);
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((_path, init) => Promise.resolve(init?.method === "PUT"
+    ? Response.json({ code: "INVALID_INPUT", fieldErrors: { value: ["Use 100 characters or fewer."] } }, { status: 400 })
+    : Response.json(stored))));
+  render(stored);
+  type(textbox("Home town"), "Springfield");
+  await press("Save Home town");
+  const alert = form("Home town").querySelector('[role="alert"]');
+  expect(alert?.textContent).toBe("Use 100 characters or fewer.");
+  expect(describedBy(textbox("Home town"))).toContain("Use 100 characters or fewer.");
+  expect(textbox("Home town").value).toBe("Springfield");
+  expect(textbox("Home town").getAttribute("aria-invalid")).toBe("true");
+});
+
+it("keeps a text draft after a conflict and offers the latest version", async () => {
+  const latest = profile([textField({ value: "Capital City", shared: true, version: 5 })], 2);
+  let stored = profile([textField({ value: "Springfield", shared: true, version: 4 })]);
+  const writes = serve(() => stored, 409, "PROFILE_DATE_ENTRY_STALE");
+  render(stored);
+  type(textbox("Home town"), "Shelbyville");
+  act(() => confirmation("Home town").click());
+  stored = latest;
+  await press("Save Home town");
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/Refresh/);
+  expect(button("Save Home town").disabled).toBe(true);
+  await press("Refresh");
+  expect(form("Home town").textContent).toContain("Latest saved text · Capital City · Shown on your profile");
+  expect(textbox("Home town").value).toBe("Shelbyville");
+  act(() => button("Use latest version with my draft").click());
+  expect(textbox("Home town").value).toBe("Shelbyville");
+  expect(confirmation("Home town").checked).toBe(false);
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((_path, init) => Promise.resolve(init?.method === "PUT"
+    ? new Response(null, { status: 204 }) : Response.json(latest))));
+  await press("Save Home town");
+  expect(writes).toHaveLength(1);
+});
+
+it("accepts a link without a scheme and sends its normalized https form", async () => {
+  let stored = profile([linkField()]);
+  const writes = serve(() => stored);
+  render(stored);
+  const input = textbox("Website");
+  expect(input).toBeInstanceOf(HTMLInputElement);
+  expect(input.type).toBe("url");
+  expect(input.inputMode).toBe("url");
+  expect(input.autocomplete).toBe("url");
+  expect(input.maxLength).toBe(2000);
+  expect(form("Website").noValidate).toBe(true);
+  expect(form("Website").textContent).toContain("Community Members can see this link once you confirm below.");
+  type(input, " Example.com/me ");
+  act(() => confirmation("Website").click());
+  expect(form("Website").textContent).toContain("Members of The Grove will see this link.");
+  stored = profile([linkField({ value: "https://example.com/me", shared: true, version: 1 })]);
+  await press("Save Website");
+  expect(writes).toEqual([{ method: "PUT", body: { expectedRevision: 1, expectedVersion: 0, value: "https://example.com/me", shared: true } }]);
+  expect(notices).toEqual(["Website saved and shown on your profile."]);
+  expect(textbox("Website").value).toBe("https://example.com/me");
+  expect(form("Website").textContent).toContain("Shown on your profile");
+});
+
+it("rejects other link schemes inline without sending a request", async () => {
+  const writes = serve(() => profile([linkField()]));
+  render(profile([linkField()]));
+  const input = textbox("Website");
+  type(input, "http://x.y");
+  await press("Save Website");
+  expect(form("Website").querySelector('[role="alert"]')?.textContent).toBe("Use a link that starts with https://.");
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  type(input, "javascript:alert(1)");
+  expect(form("Website").querySelector('[role="alert"]')).toBeNull();
+  await press("Save Website");
+  expect(form("Website").querySelector('[role="alert"]')?.textContent).toBe("Use a link that starts with https://.");
+  type(input, "localhost");
+  await press("Save Website");
+  expect(form("Website").querySelector('[role="alert"]')?.textContent).toBe("Enter a valid link.");
+  expect(writes).toEqual([]);
+});
+
+it("clears the link confirmation when the link changes", () => {
+  render(profile([linkField({ value: "https://example.com/", shared: true, version: 1 })]));
+  expect(confirmation("Website").checked).toBe(true);
+  type(textbox("Website"), "example.com");
+  expect(confirmation("Website").checked).toBe(true);
+  expect(button("Save Website").disabled).toBe(true);
+  type(textbox("Website"), "example.org");
+  expect(confirmation("Website").checked).toBe(false);
+  expect(form("Website").textContent).toContain("Your link changed. Check this again to keep showing it.");
+});
+
+it("explains Community Visible when only text and link fields exist", () => {
+  render(profile([textField(), linkField()]));
+  expect(container.querySelector(".profile-help")?.textContent).toContain("Community Visible");
+});
+
+it("lists saved text and link values from archived fields and deletes them", async () => {
+  const inactive = profile([], 2, [
+    { id: bioId, name: "About me", helpText: "", type: "text", format: "multiline", value: "One\nTwo", version: 3 },
+    { id: linkId, name: "Website", helpText: "", type: "link", value: "https://www.example.com/me", version: 4 },
+  ]);
+  let stored = inactive;
+  const writes = serve(() => stored);
+  render(inactive);
+  const rows = Array.from(container.querySelectorAll(".inactive-date"));
+  const text = rows[0]?.querySelector(".profile-text");
+  expect(text?.textContent).toBe("One\nTwo");
+  expect(rows[1]?.textContent).toContain("example.com");
+  expect(rows[1]?.textContent).toContain("https://www.example.com/me");
+  stored = { ...inactive, inactiveEntries: [] };
+  await press("Delete Website");
+  expect(writes).toEqual([{ method: "DELETE", body: { expectedRevision: 2, expectedVersion: 4 } }]);
+});

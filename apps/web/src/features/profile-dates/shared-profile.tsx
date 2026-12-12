@@ -1,7 +1,15 @@
 import type { ReactNode } from "react";
+import { profileLinkDomain, profileLinkSchema } from "@folkstead/contracts/profile-dates";
 import type { SharedMemberProfile } from "@folkstead/contracts/profile-dates";
 import { Avatar, Chip, EmptyState, PageHeader } from "@folkstead/ui/controls";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
+
+/** A stored link is shown only when it is still an acceptable `https` link, like a stored date. */
+function ProfileLinkValue({ value }: { value: string }) {
+  const link = profileLinkSchema.safeParse(value);
+  if (!link.success || link.data !== value) return <span className="hint">Link unavailable</span>;
+  return <a className="profile-link" href={value} target="_blank" rel="noopener noreferrer nofollow">{profileLinkDomain(value)}</a>;
+}
 
 export function SharedProfile({ profile, communityName, actions }: {
   profile: SharedMemberProfile;
@@ -30,7 +38,10 @@ export function SharedProfile({ profile, communityName, actions }: {
               <dd>{field.type === "date" ? <>
                 <ProfileDateValue format={field.format} value={field.value} />
                 {field.audience === "selected-members" && <> <Chip tone="accent">Shared with selected members</Chip></>}
-              </> : <ul className="choice-list">{field.choices.map((label) => <li key={label}><Chip>{label}</Chip></li>)}</ul>}
+              </> : field.type === "choice"
+                ? <ul className="choice-list">{field.choices.map((label) => <li key={label}><Chip>{label}</Chip></li>)}</ul>
+                : field.type === "text" ? <span className="profile-text">{field.value}</span>
+                  : <ProfileLinkValue value={field.value} />}
               </dd>
             </div>;
           })}
@@ -39,7 +50,7 @@ export function SharedProfile({ profile, communityName, actions }: {
       {selective && <p className="hint">{profile.displayName} chose who can see dates marked “Shared with selected members.”</p>}
     </div> : profile.isViewer
       ? <EmptyState title="Nothing shared with the community yet" action={actions}>
-        Dates and choices you share with Community Members appear here. Dates you share with Selected Members appear only for the people you chose.
+        Details you share with Community Members appear here. Dates you share with Selected Members appear only for the people you chose.
       </EmptyState>
       : <EmptyState title="Nothing shared with you yet">{profile.displayName} hasn’t shared any profile details with you.</EmptyState>}
   </>;

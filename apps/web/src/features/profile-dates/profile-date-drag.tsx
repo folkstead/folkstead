@@ -5,9 +5,17 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { PlusIcon } from "./profile-date-settings-controls";
 
-export const dateTemplate = "date-template";
-export const choiceTemplate = "choice-template";
-export type WidgetKind = "date" | "choice";
+export const widgetKinds = ["date", "text", "link", "choice"] as const;
+export type WidgetKind = (typeof widgetKinds)[number];
+export const widgetLabels: Record<WidgetKind, string> = { date: "Date", text: "Text", link: "Link", choice: "Choice" };
+const widgetTemplates: Record<WidgetKind, string> = {
+  date: "date-template", text: "text-template", link: "link-template", choice: "choice-template",
+};
+
+/** The widget a toolbox template creates, or undefined when the dragged item is an existing field. */
+export function templateKind(id: string) {
+  return widgetKinds.find((kind) => widgetTemplates[kind] === id);
+}
 
 export interface DatePlacement {
   container: string;
@@ -100,24 +108,23 @@ export function DateDragCanvas({ children, onDrop, onDragStart, announce }: {
   </DragDropProvider>;
 }
 
-function ToolboxWidget({ template, kind, id, disabled, onAdd }: {
-  template: string; kind: WidgetKind; id: string; disabled: boolean; onAdd: () => void;
+function ToolboxWidget({ kind, id, disabled, onAdd }: {
+  kind: WidgetKind; id: string; disabled: boolean; onAdd: () => void;
 }) {
-  const label = kind === "date" ? "Date" : "Choice";
-  const drag = useDraggable({ id: template, disabled, data: { name: label } });
+  const label = widgetLabels[kind];
+  const drag = useDraggable({ id: widgetTemplates[kind], disabled, data: { name: label } });
   return <button type="button" id={id} className="date-toolbox-widget" ref={drag.ref} disabled={disabled}
     aria-label={`Add ${kind}`} data-dragging={drag.isDragging || undefined} onClick={onAdd}>
     <span aria-hidden="true">⠿</span> {label}
   </button>;
 }
 
-export function DateToolbox({ dateId, choiceId, disabled, onAdd }: {
-  dateId: string; choiceId: string; disabled: boolean; onAdd: (kind: WidgetKind) => void;
+export function DateToolbox({ ids, disabled, onAdd }: {
+  ids: Record<WidgetKind, string>; disabled: boolean; onAdd: (kind: WidgetKind) => void;
 }) {
   return <section className="date-toolbox" aria-label="Widget Toolbox">
     <h3>Widgets</h3>
-    <ToolboxWidget template={dateTemplate} kind="date" id={dateId} disabled={disabled} onAdd={() => onAdd("date")} />
-    <ToolboxWidget template={choiceTemplate} kind="choice" id={choiceId} disabled={disabled} onAdd={() => onAdd("choice")} />
+    {widgetKinds.map((kind) => <ToolboxWidget key={kind} kind={kind} id={ids[kind]} disabled={disabled} onAdd={() => onAdd(kind)} />)}
     <p className="hint">Drag a widget into the layout, or select it to add one.</p>
   </section>;
 }
@@ -169,8 +176,8 @@ export function DateAddMenu({ name, id, disabled, onAdd }: { name: string; id: s
       <PlusIcon />
     </button>
     {open && !disabled && <div className="date-add-menu-popup" id={popupId}>
-      <button type="button" className="date-text-button" ref={option} onClick={() => { setOpen(false); onAdd("date"); }}>Date</button>
-      <button type="button" className="date-text-button" onClick={() => { setOpen(false); onAdd("choice"); }}>Choice</button>
+      {widgetKinds.map((kind, index) => <button type="button" className="date-text-button" key={kind} ref={index === 0 ? option : undefined}
+        onClick={() => { setOpen(false); onAdd(kind); }}>{widgetLabels[kind]}</button>)}
     </div>}
   </div>;
 }

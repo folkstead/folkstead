@@ -428,7 +428,8 @@ field type and use case. Profile Dates remain member-controlled or private.
 Owners can add a **Choice** field, such as **Volunteer interests**, in
 **Admin → Profile Fields**. Members tick any of the options the owner defines,
 for example *Can host*, *Can drive*, or *Can set up*. Choice supports multiple
-selection only. Single selection and the other baseline types are not built.
+selection only. Single selection, Text, and Link later followed in
+[Additional widgets](profile-fields.md#additional-widgets) PR 1 with the same policy.
 
 ### Confirmed decisions
 

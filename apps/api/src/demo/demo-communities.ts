@@ -5,13 +5,19 @@ import type { CommunityContent, DateSeed } from "./demo-content.js";
 
 type DateExample = { name: string; format: ProfileDateFormat; sharing?: ProfileDateSharing };
 
-type ChoiceExample = {
+export type ChoiceExample = {
   name: string;
   helpText: string;
+  selection: "single" | "multiple";
   options: string[];
   /** Picks by member display name; `shared: false` is a draft only that member can see. */
   picks: Record<string, { options: string[]; shared: boolean }>;
 };
+
+/** Picks by member display name; `shared: false` is a draft only that member can see. */
+type ValueExample = Record<string, { value: string; shared: boolean }>;
+type TextExample = { name: string; helpText: string; format: "short" | "multiline"; values: ValueExample };
+type LinkExample = { name: string; helpText: string; values: ValueExample };
 
 export type DemoCommunity = {
   community: Pick<typeof schema.community.$inferInsert, "slug" | "name" | "purpose" | "guidelines" | "theme">;
@@ -20,8 +26,10 @@ export type DemoCommunity = {
   /** A member whose access is suspended, so Community Admin has someone to restore. */
   suspended?: string;
   mainDates: DateExample[];
-  /** A Community Visible Choice field, placed after the dates in the first section. */
-  choice?: ChoiceExample;
+  /** Community Visible Choice fields, placed after the dates in the first section. */
+  choices?: ChoiceExample[];
+  /** Community Visible Text, Link, and Choice fields in their own "About" section after the dates. */
+  about?: { texts: TextExample[]; links: LinkExample[]; choices: ChoiceExample[] };
   nestedDate?: { section: string; icon: typeof schema.profileDateSection.$inferInsert["icon"]; subsection: string; field: DateExample };
   content: CommunityContent;
 };
@@ -585,14 +593,37 @@ export const communities: DemoCommunity[] = [
     members: pokerMembers, mainDates: [birthday, joined], content: poker },
   { community: { slug: "social-group-1", name: "Social Group 1", purpose: "Coffee, dinners, and day trips for neighbors.", guidelines: "Everyone is welcome and every plan is optional.", theme: "grove" },
     members: social1Members, mainDates: [birthday, joined], content: social1,
-    choice: {
-      name: "Volunteer interests", helpText: "Tick anything you’re happy to help with.",
+    choices: [{
+      name: "Volunteer interests", helpText: "Tick anything you’re happy to help with.", selection: "multiple",
       options: ["Can host", "Can drive", "Can set up", "Can bring food"],
       picks: {
         "Val M": { options: ["Can host", "Can set up"], shared: true },
         "Lisa M": { options: ["Can drive"], shared: true },
         "Dylan H": { options: ["Can set up"], shared: false },
       },
+    }],
+    about: {
+      texts: [
+        { name: "Home town", helpText: "A few words.", format: "short", values: {
+          "Val M": { value: "Exampleville", shared: true }, "Lisa M": { value: "Sample Springs", shared: true },
+          "Dylan H": { value: "Testburg", shared: false },
+        } },
+        { name: "About me", helpText: "Share as much or as little as you like.", format: "multiline", values: {
+          "Val M": { value: "I like tea and long walks.\nCome say hello at the next coffee morning.", shared: true },
+          "Lisa M": { value: "New here and happy to meet everyone.", shared: true },
+        } },
+      ],
+      links: [
+        { name: "Website", helpText: "A page you would like to share.", values: {
+          "Val M": { value: "https://example.com/val", shared: true }, "Lisa M": { value: "https://www.example.org/", shared: true },
+        } },
+      ],
+      choices: [{
+        name: "Preferred contact", helpText: "How should neighbors reach you?", selection: "single", options: ["Chat", "Phone", "Email"],
+        picks: {
+          "Val M": { options: ["Chat"], shared: true }, "Lisa M": { options: ["Email"], shared: true }, "Dylan H": { options: ["Phone"], shared: false },
+        },
+      }],
     } },
   { community: { slug: "social-group-2", name: "Social Group 2", purpose: "Brunches and movie nights.", guidelines: "Be welcoming and reply to plans so we can book.", theme: "plum" },
     members: social2Members, mainDates: [birthday, joined], content: social2 },

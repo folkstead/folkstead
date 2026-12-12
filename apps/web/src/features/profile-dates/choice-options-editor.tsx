@@ -1,4 +1,5 @@
 import { comparableOptionLabel, profileChoiceOptionLimit } from "@folkstead/contracts/profile-dates";
+import type { ProfileChoiceSelection } from "@folkstead/contracts/profile-dates";
 import { Button, Input } from "@folkstead/ui/controls";
 import { moveBy } from "./profile-date-layout";
 import { MoveControls } from "./profile-date-settings-controls";
@@ -19,7 +20,8 @@ export function optionsError(options: ChoiceOptionDraft[]) {
 export const newOption = (): ChoiceOptionDraft => ({ id: crypto.randomUUID(), label: "" });
 
 /** Edits a Choice field's options. `saved` holds the options members may already have picked. */
-export function ChoiceOptionsEditor({ options, saved, error, addId, onChange }: {
+export function ChoiceOptionsEditor({ selection, options, saved, error, addId, onChange }: {
+  selection: ProfileChoiceSelection;
   options: ChoiceOptionDraft[];
   saved: ChoiceOptionDraft[];
   error: string | undefined;
@@ -31,7 +33,7 @@ export function ChoiceOptionsEditor({ options, saved, error, addId, onChange }: 
   const removed = saved.filter(({ id }) => !kept.has(id));
   return <fieldset className="choice-options">
     <legend>Options</legend>
-    <p className="hint">Members can pick any that apply. Rename an option only to fix its wording. For a different meaning, remove it and add a new one.</p>
+    <p className="hint">{selection === "single" ? "Members pick one." : "Members can pick any that apply."} Rename an option only to fix its wording. For a different meaning, remove it and add a new one.</p>
     <ul className="choice-list">
       {options.map((option, index) => {
         const name = option.label.trim() || `option ${index + 1}`;

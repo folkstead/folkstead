@@ -243,7 +243,41 @@ it("shows published choices in option order beside shared dates", () => {
 it("words the empty profile messages for dates and choices", () => {
   const empty = { displayName: "Rae", isViewer: true, fields: [], layout: { sections: [] } };
   act(() => root.render(<SharedProfile profile={empty} />));
-  expect(container.textContent).toContain("Dates and choices you share with Community Members appear here.");
+  expect(container.textContent).toContain("Details you share with Community Members appear here.");
   act(() => root.render(<SharedProfile profile={{ ...empty, isViewer: false }} />));
   expect(container.textContent).toContain("Rae hasn\u2019t shared any profile details with you.");
+});
+
+const longText = "x".repeat(300);
+const textValue = (value: string) => ({ id: "10000000-0000-4000-8000-000000000030", name: "About me", type: "text" as const, format: "multiline" as const,
+  value, audience: "community-members" as const });
+const linkValue = (value: string) => ({ id: "10000000-0000-4000-8000-000000000031", name: "Website", type: "link" as const,
+  value, audience: "community-members" as const });
+const widgetLayout = (...ids: string[]) => ({ sections: [{ id: sectionId, name: "About", icon: null, fieldIds: ids, subsections: [] }] });
+
+it("shows multiline text with its line breaks and wraps long unbroken strings", () => {
+  const text = textValue("First line\n\nSecond " + longText);
+  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, layout: widgetLayout(text.id), fields: [text] }} />));
+  const value = container.querySelector(".profile-facts dd .profile-text");
+  expect(value?.textContent).toBe("First line\n\nSecond " + longText);
+  expect(value?.closest("dd")).not.toBeNull();
+  expect(container.querySelector(".profile-facts dt")?.textContent).toBe("About me");
+});
+
+it("shows a link as its domain that opens in a new tab with a nofollow rel", () => {
+  const link = linkValue("https://www.example.com/me?x=1");
+  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, layout: widgetLayout(link.id), fields: [link] }} />));
+  const anchor = container.querySelector<HTMLAnchorElement>(".profile-facts dd a");
+  expect(anchor?.getAttribute("href")).toBe("https://www.example.com/me?x=1");
+  expect(anchor?.target).toBe("_blank");
+  expect(anchor?.getAttribute("rel")).toBe("noopener noreferrer nofollow");
+  expect(anchor?.textContent).toBe("example.com");
+  expect(anchor?.classList.contains("profile-link")).toBe(true);
+});
+
+it("falls back to plain text when a stored link is not an acceptable https link", () => {
+  const link = linkValue("javascript:alert(1)");
+  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, layout: widgetLayout(link.id), fields: [link] }} />));
+  expect(container.querySelector(".profile-facts dd a")).toBeNull();
+  expect(container.querySelector(".profile-facts dd")?.textContent).toBe("Link unavailable");
 });
