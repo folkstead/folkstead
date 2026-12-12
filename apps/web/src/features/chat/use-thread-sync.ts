@@ -1,0 +1,259 @@
+import { useEffect, useRef, useState } from "react";
+import type { MutableRefObject } from "react";
+import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
+import { api } from "../../api";
+import type { ThreadSource } from "./chat";
+import { mergeMessages, newerMessage } from "./thread-messages";
+
+/**
+ * What the sync needs from the timeline and the read position. `ChatThread` fills it in after `useChatScroll` and
+ * `useReadPosition`, which themselves need the sync's messages; the sync reads it only from effects and callbacks.
+ */
+export type ThreadSyncLinks = {
+  /** Remembers the reader's place; called just before every change to the messages. */
+  captureAnchor: () => void;
+  following: () => boolean;
+  followLatest: (value: boolean) => void;
+  timeline: () => HTMLElement | null;
+  /** Raises the read position to a sequence the server reported. */
+  raiseRead: (sequence: number) => void;
+  refreshRead: () => Promise<void>;
+  advanceRead: () => Promise<void>;
+};
+
+/**
+ * The messages of one thread and how they stay current: the newest version of each message, the change cursor, older and
+ * newer pages, catch-up, reloading the window after a reset, and the live connection with its focus, online, and
+ * visibility handlers.
+ */
+export function useThreadSync({ source, initial, contextMessageId, links }: {
+  source: ThreadSource;
+  initial: ChatPage;
+  contextMessageId: string | undefined;
+  links: MutableRefObject<ThreadSyncLinks | undefined>;
+}) {
+  const base = source.base;
+  const [messages, setMessages] = useState(initial.items);
+  const [olderPending, setOlderPending] = useState(false);
+  const [hasOlder, setHasOlder] = useState(initial.hasOlder);
+  const [hasNewer, setHasNewer] = useState(initial.hasNewer);
+  const [cursor, setCursor] = useState(initial.changeCursor);
+  const [catchupError, setCatchupError] = useState("");
+  const [pinRefresh, setPinRefresh] = useState(0);
+  const mounted = useRef(true);
+  const catching = useRef(false);
+  const catchAgain = useRef(false);
+  const cursorRef = useRef(cursor);
+  const hasNewerRef = useRef(hasNewer);
+  const messagesRef = useRef(messages);
+  const contextRef = useRef(contextMessageId);
+  const reads = useRef(new AbortController());
+  const catchUpRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const connectRef = useRef(source.connect);
+  connectRef.current = source.connect;
+  const quoteSources = useRef(new Map<string, ChatMessage>());
+  const known = useRef(new Map(initial.items.map((message) => [message.id, message])));
+  cursorRef.current = cursor;
+  hasNewerRef.current = hasNewer;
+  messagesRef.current = messages;
+  contextRef.current = contextMessageId;
+  const captureAnchor = () => { links.current?.captureAnchor(); };
+
+  useEffect(() => {
+    mounted.current = true;
+    reads.current = new AbortController();
+    return () => { mounted.current = false; reads.current.abort(); };
+  }, [base]);
+  useEffect(() => {
+    remember(initial.items);
+    updateMessages((current) => safeMerge(current, initial.items));
+    setHasOlder((current) => current || initial.hasOlder);
+    hasNewerRef.current = initial.hasNewer;
+    setHasNewer(initial.hasNewer);
+    // A bounded snapshot cannot account for missed changes to retained history.
+    if (initial.changeCursor > cursorRef.current) void catchUpRef.current();
+  }, [initial]);
+
+  function remember(incoming: ChatMessage[]) {
+    for (const message of incoming) {
+      known.current.set(message.id, newerMessage(known.current.get(message.id), message));
+    }
+  }
+
+  /** Merges messages without letting an older copy replace a newer version already seen. */
+  function safeMerge(current: ChatMessage[], incoming: ChatMessage[]) {
+    remember(incoming);
+    const protectedIncoming = incoming.map((message) => known.current.get(message.id) ?? message);
+    return mergeMessages(current, protectedIncoming, quoteSources.current);
+  }
+
+  /** Captures the scroll anchor, then replaces the messages with `update(current)`. */
+  function updateMessages(update: (current: ChatMessage[]) => ChatMessage[]) {
+    captureAnchor();
+    setMessages((current) => {
+      const next = update(current);
+      messagesRef.current = next;
+      return next;
+    });
+  }
+
+  function refreshPins() {
+    setPinRefresh((value) => value + 1);
+  }
+
+  async function reloadWindow() {
+    const host = links.current?.timeline();
+    const firstId = host?.querySelector<HTMLElement>("article[id]")?.id.replace(/^message-/, "");
+    const around = contextRef.current ?? firstId;
+    const query = around ? "?around=" + encodeURIComponent(around) : "";
+    const page = await api(base + "/messages" + query, source.parse.page, { signal: reads.current.signal });
+    if (!mounted.current) return;
+    captureAnchor();
+    remember(page.items);
+    cursorRef.current = page.changeCursor;
+    setCursor(page.changeCursor);
+    const next = safeMerge([], page.items);
+    setMessages(next);
+    messagesRef.current = next;
+    hasNewerRef.current = page.hasNewer;
+    setHasNewer(page.hasNewer);
+    setHasOlder(page.hasOlder);
+    links.current?.raiseRead(page.readSequence);
+    refreshPins();
+  }
+
+  async function catchUp() {
+    if (catching.current) {
+      catchAgain.current = true;
+      return;
+    }
+    catching.current = true;
+    setCatchupError("");
+    let after = cursorRef.current;
+    let through: number | undefined;
+    try {
+      do {
+        const query = new URLSearchParams({ after: String(after) });
+        if (through !== undefined) query.set("through", String(through));
+        const page = await api(base + "/changes?" + query.toString(), source.parse.changes, { signal: reads.current.signal });
+        through = page.capturedCursor;
+        if (!mounted.current) return;
+        if (page.resetRequired) {
+          await reloadWindow();
+          return;
+        }
+        const changes = page.changes;
+        if (changes.some((change) => change.kind === "pin-updated" || change.kind === "edited" || change.kind === "removed")) refreshPins();
+        remember(changes.map((change) => change.message));
+        const currentMessages = messagesRef.current;
+        const loaded = new Set(currentMessages.map((message) => message.id));
+        const unseen = changes.some((change) => change.kind === "created" && !loaded.has(change.message.id) && change.message.sequence > (currentMessages.at(-1)?.sequence ?? 0));
+        const hadGap = hasNewerRef.current;
+        if (unseen && (!(links.current?.following() ?? true) || hadGap)) {
+          hasNewerRef.current = true;
+          setHasNewer(true);
+        }
+        updateMessages((current) => {
+          const allowed = new Set(current.map((message) => message.id));
+          for (const change of changes) if (
+            change.kind === "created" && !hadGap && change.message.sequence > (current.at(-1)?.sequence ?? 0)
+          ) allowed.add(change.message.id);
+          return safeMerge(current, changes.map((change) => change.message)).filter((message) => allowed.has(message.id));
+        });
+        after = page.nextCursor;
+        cursorRef.current = after;
+        setCursor(after);
+        if (!page.hasMore) break;
+      } while (mounted.current);
+    } catch (error) {
+      if (mounted.current && !(error instanceof DOMException && error.name === "AbortError")) setCatchupError("We couldn’t catch up. Try again.");
+    } finally {
+      catching.current = false;
+      if (catchAgain.current && mounted.current) {
+        catchAgain.current = false;
+        void catchUp();
+      }
+    }
+  }
+  catchUpRef.current = catchUp;
+
+  useEffect(() => {
+    let close: (() => void) | undefined;
+    let pinRecheck: ReturnType<typeof setTimeout> | undefined;
+    const readAgain = () => { void links.current?.refreshRead().then(() => links.current?.advanceRead()); };
+    const wake = () => { void catchUpRef.current(); };
+    const opened = () => { void catchUpRef.current(); readAgain(); };
+    const failed = () => {
+      if (!pinRecheck) pinRecheck = setTimeout(() => { pinRecheck = undefined; refreshPins(); }, 500);
+    };
+    const connect = () => {
+      close?.();
+      close = connectRef.current({ wake, opened, failed });
+    };
+    connect();
+    const focus = () => { if (!contextRef.current) { void catchUpRef.current(); readAgain(); } };
+    const online = () => {
+      reads.current.abort();
+      reads.current = new AbortController();
+      connect();
+      focus();
+    };
+    const visibility = () => { if (document.visibilityState === "visible") focus(); };
+    window.addEventListener("focus", focus);
+    window.addEventListener("online", online);
+    document.addEventListener("visibilitychange", visibility);
+    return () => { close?.(); if (pinRecheck) clearTimeout(pinRecheck); window.removeEventListener("focus", focus); window.removeEventListener("online", online); document.removeEventListener("visibilitychange", visibility); };
+  }, [base, contextMessageId]);
+
+  async function loadOlder() {
+    const first = messages[0];
+    if (!first) return;
+    // The reader keeps their place instead of following new messages.
+    links.current?.followLatest(false);
+    setOlderPending(true);
+    try {
+      const page = await api(base + "/messages?" + new URLSearchParams({ beforeSequence: String(first.sequence) }).toString(), source.parse.page, { signal: reads.current.signal });
+      if (!mounted.current) return;
+      updateMessages((current) => safeMerge(current, page.items));
+      setHasOlder(page.hasOlder);
+    } catch (error) {
+      if (mounted.current && !(error instanceof DOMException && error.name === "AbortError")) setCatchupError("We couldn’t load earlier messages. Try again.");
+    } finally {
+      if (mounted.current) setOlderPending(false);
+    }
+  }
+
+  async function loadNewer() {
+    const last = messages.at(-1);
+    if (!last) return;
+    let after = last.sequence;
+    let more = true;
+    try {
+      while (more && mounted.current) {
+        const page = await api(base + "/messages?" + new URLSearchParams({ afterSequence: String(after) }).toString(), source.parse.page, { signal: reads.current.signal });
+        if (!mounted.current) return;
+        updateMessages((current) => safeMerge(current, page.items));
+        const newest = page.items.at(-1);
+        if (newest) after = newest.sequence;
+        more = page.hasNewer && !!newest;
+        hasNewerRef.current = more;
+        setHasNewer(more);
+      }
+    } catch (error) {
+      if (mounted.current && !(error instanceof DOMException && error.name === "AbortError")) setCatchupError("We couldn’t load newer messages. Try again.");
+    }
+  }
+
+  return {
+    messages, hasOlder, hasNewer, olderPending, cursor, catchupError, pinRefresh,
+    /** False once the thread unmounts or changes base. */
+    mounted,
+    /** Aborted on unmount and when the connection comes back online. */
+    reads,
+    /** The newest version seen of each message, by id. */
+    known,
+    currentMessages: () => messagesRef.current,
+    hasNewerNow: () => hasNewerRef.current,
+    safeMerge, updateMessages, refreshPins, catchUp, loadOlder, loadNewer,
+  };
+}
