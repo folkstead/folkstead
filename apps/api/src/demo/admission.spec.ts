@@ -63,3 +63,30 @@ it("keeps aborted active and queued requests behind the running operation", asyn
     await new Promise<void>((done) => server.close(() => done()));
   }
 });
+
+it("does not queue ordinary requests behind an open direct-message event stream", async () => {
+  const app = express();
+  const admission = demoAdmission(() => Promise.resolve());
+  app.use(admission.middleware);
+  app.get("/communities/:communityId/direct-messages/events", (_request, response) => {
+    response.setHeader("Content-Type", "text/event-stream");
+    response.flushHeaders();
+  });
+  app.get("/communities/:communityId/direct-messages/summary", (_request, response) => { response.json({ ok: true }); });
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((done) => server.once("listening", done));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Missing admission listener");
+  const origin = "http://127.0.0.1:" + address.port;
+  const streamAbort = new AbortController();
+  try {
+    const stream = await fetch(origin + "/communities/c1/direct-messages/events", { signal: streamAbort.signal });
+    expect(stream.status).toBe(200);
+    const summary = await fetch(origin + "/communities/c1/direct-messages/summary", { signal: AbortSignal.timeout(2000) });
+    expect(summary.status).toBe(200);
+  } finally {
+    streamAbort.abort();
+    server.closeAllConnections();
+    await new Promise<void>((done) => server.close(() => done()));
+  }
+});
