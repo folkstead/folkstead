@@ -14,6 +14,8 @@ export interface AppConfig {
   local: boolean;
   /** Exact WebView origins of the native app that may make credentialed cross-origin calls. */
   nativeOrigins: readonly string[];
+  /** Lowercase emails of verified platform accounts that may review sole-owner reports. */
+  staffEmails: readonly string[];
   demo?: { cookiePrefix: string };
 }
 
@@ -30,6 +32,15 @@ function readNativeOrigins(value: string | undefined, local: boolean): string[] 
     }
   }
   return [...new Set(origins)];
+}
+
+function readStaffEmails(value: string | undefined): string[] {
+  if (value === undefined || value.trim() === "") return [];
+  const emails = value.split(",").map((entry) => entry.trim().toLowerCase());
+  if (!emails.every((entry) => z.email().safeParse(entry).success)) {
+    throw new Error("FOLKSTEAD_STAFF_EMAILS must be a comma-separated list of email addresses.");
+  }
+  return [...new Set(emails)];
 }
 
 export function readConfig(env: NodeJS.ProcessEnv) {
@@ -64,6 +75,7 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     origin: configuredUrl.origin,
     local,
     nativeOrigins: readNativeOrigins(env.FOLKSTEAD_NATIVE_ORIGINS, local),
+    staffEmails: readStaffEmails(env.FOLKSTEAD_STAFF_EMAILS),
     ...(demo ? { demo: { cookiePrefix: demo.cookiePrefix } } : {}),
     secret,
     databasePath: resolve(dataDirectory, "folkstead.sqlite"),

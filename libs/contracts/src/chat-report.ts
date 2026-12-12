@@ -1,0 +1,125 @@
+import { z } from "zod";
+import { chatFeedSchema } from "./chat.js";
+
+// Report evidence is kept for 30 days after submission, and backups for 30 more.
+export const chatReportEvidenceDays = 30;
+export const chatReportBackupDays = 30;
+// Each member may submit this many reports per community in any rolling 24 hours.
+export const chatReportDailyLimit = 10;
+export const chatReportReasonMaxLength = 500;
+export const chatReportNoteMaxLength = 500;
+export const chatReportMineLimit = 50;
+
+export const chatReportStatusSchema = z.enum(["open", "resolved"]);
+export type ChatReportStatus = z.infer<typeof chatReportStatusSchema>;
+
+export const chatReportAudienceSchema = z.enum(["owners", "staff", "unavailable"]);
+export type ChatReportAudience = z.infer<typeof chatReportAudienceSchema>;
+
+export const chatReportPreviewSchema = z.strictObject({
+  audience: chatReportAudienceSchema,
+  messageVersion: z.number().int().positive(),
+  hasOpenReport: z.boolean(),
+  evidenceDays: z.literal(chatReportEvidenceDays),
+  backupDays: z.literal(chatReportBackupDays),
+});
+export type ChatReportPreview = z.infer<typeof chatReportPreviewSchema>;
+
+export const createChatReportSchema = z.strictObject({
+  expectedMessageVersion: z.number().int().positive(),
+  reason: z.string().trim().max(chatReportReasonMaxLength).optional(),
+});
+export type CreateChatReport = z.infer<typeof createChatReportSchema>;
+
+// What the reporter sees of their own report: its status and dates only.
+export const chatReportReceiptSchema = z.strictObject({
+  id: z.uuid(),
+  feed: chatFeedSchema,
+  messageId: z.uuid(),
+  submittedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  status: chatReportStatusSchema,
+});
+export type ChatReportReceipt = z.infer<typeof chatReportReceiptSchema>;
+
+export const chatReportMineSchema = z.strictObject({ items: z.array(chatReportReceiptSchema) });
+export type ChatReportMine = z.infer<typeof chatReportMineSchema>;
+
+export const chatReportEvidenceSchema = z.strictObject({
+  text: z.string().nullable(),
+  attachment: z.strictObject({ kind: z.enum(["meetup", "discussion"]), title: z.string() }).nullable(),
+});
+
+export const communityChatReportOutcomeSchema = z.enum(["no-action", "message-removed", "member-action"]);
+export const staffChatReportOutcomeSchema = z.enum(["no-action", "community-suspended", "account-suspended"]);
+export const chatReportOutcomeSchema = z.enum(["no-action", "message-removed", "member-action", "community-suspended", "account-suspended"]);
+export type ChatReportOutcome = z.infer<typeof chatReportOutcomeSchema>;
+
+// Display names are community-scoped and null for a member who has left.
+const reportFields = {
+  id: z.uuid(),
+  feed: chatFeedSchema,
+  messageId: z.uuid(),
+  messageVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  submittedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  expired: z.boolean(),
+  status: chatReportStatusSchema,
+  outcome: chatReportOutcomeSchema.nullable(),
+  resolvedAt: z.iso.datetime().nullable(),
+  note: z.string().nullable(),
+  reporterDisplayName: z.string().nullable(),
+  reportedDisplayName: z.string().nullable(),
+  reason: z.string().nullable(),
+  evidence: chatReportEvidenceSchema.nullable(),
+};
+
+export const chatReportItemSchema = z.strictObject(reportFields);
+export type ChatReportItem = z.infer<typeof chatReportItemSchema>;
+
+export const chatReportDetailSchema = z.strictObject({
+  ...reportFields,
+  liveMessage: z.strictObject({ feed: chatFeedSchema, messageId: z.uuid(), state: z.enum(["available", "removed", "unavailable"]) }),
+});
+export type ChatReportDetail = z.infer<typeof chatReportDetailSchema>;
+
+export const chatReportListQuerySchema = z.strictObject({
+  cursor: z.string().min(1).max(2_000).optional(),
+  limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(50)).default(20),
+});
+export type ChatReportListQuery = z.infer<typeof chatReportListQuerySchema>;
+
+export const chatReportListSchema = z.strictObject({ items: z.array(chatReportItemSchema), nextCursor: z.string().nullable() });
+export type ChatReportList = z.infer<typeof chatReportListSchema>;
+
+export const chatReportSummarySchema = z.strictObject({ open: z.number().int().nonnegative() });
+export type ChatReportSummary = z.infer<typeof chatReportSummarySchema>;
+
+const resolveNoteSchema = z.string().trim().max(chatReportNoteMaxLength).optional();
+export const resolveChatReportSchema = z.strictObject({
+  outcome: communityChatReportOutcomeSchema,
+  note: resolveNoteSchema,
+  expectedVersion: z.number().int().positive(),
+});
+export type ResolveChatReport = z.infer<typeof resolveChatReportSchema>;
+
+export const staffChatReportItemSchema = z.strictObject({
+  ...reportFields,
+  communityId: z.uuid(),
+  communityName: z.string(),
+});
+export type StaffChatReportItem = z.infer<typeof staffChatReportItemSchema>;
+
+export const staffChatReportListSchema = z.strictObject({ items: z.array(staffChatReportItemSchema), nextCursor: z.string().nullable() });
+export type StaffChatReportList = z.infer<typeof staffChatReportListSchema>;
+
+export const resolveStaffChatReportSchema = z.strictObject({
+  outcome: staffChatReportOutcomeSchema,
+  note: resolveNoteSchema,
+  expectedVersion: z.number().int().positive(),
+});
+export type ResolveStaffChatReport = z.infer<typeof resolveStaffChatReportSchema>;
+
+export const staffSessionSchema = z.strictObject({ staff: z.boolean() });
+export type StaffSession = z.infer<typeof staffSessionSchema>;

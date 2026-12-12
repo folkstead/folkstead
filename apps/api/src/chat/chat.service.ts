@@ -23,7 +23,7 @@ type ReadDatabase = Pick<AppDatabase, "select">;
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 type Member = typeof membership.$inferSelect;
 
-function fingerprint(value: object) {
+export function fingerprint(value: object) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
@@ -113,8 +113,18 @@ export class ChatService {
     return this.wakeups.subscribe(communityId, feed, listener);
   }
 
-  access(accountId: string, communityId: string) {
-    return requireMember(this.db, accountId, communityId);
+  access(accountId: string, communityId: string, db: ReadDatabase = this.db) {
+    return requireMember(db, accountId, communityId);
+  }
+
+  // The message as this member would read it in the timeline, or null when it is missing, in another
+  // community, or at or below the member's history floor. Reports use it so they see exactly what a read sees.
+  visibleMessage(db: ReadDatabase, member: Member, feed: ChatFeed, messageId: string): ChatMessage | null {
+    const floors = historyFloors(db, member.communityId, member.id);
+    const row = db.select().from(chatMessage).where(and(
+      eq(chatMessage.communityId, member.communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId), visible(floors),
+    )).get();
+    return row ? this.project(db, member, floors, row) : null;
   }
 
   head(accountId: string, communityId: string, feed: ChatFeed) {

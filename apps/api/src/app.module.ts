@@ -30,6 +30,8 @@ import { MembersService } from "./members/members.service.js";
 import { MAIL } from "./mail/mail.service.js";
 import type { MailService, TestInbox } from "./mail/mail.service.js";
 import { ChatModule } from "./chat/chat.module.js";
+import { purgeExpiredChatReports } from "./chat/chat-report-records.js";
+import { StaffModule } from "./staff/staff.module.js";
 
 @Controller("api")
 class PlatformController {
@@ -58,7 +60,7 @@ class AppModule {
     const conversations = ConversationsModule.register(database.db, auth);
     return {
       module: AppModule,
-      imports: [meetups, conversations, ChatModule.register(database.db, auth, meetups, conversations)],
+      imports: [meetups, conversations, ChatModule.register(database.db, auth, config, meetups, conversations), StaffModule.register(database.db, auth, config)],
       controllers: [PlatformController, CommunitiesController, InvitationsController, ProfileDatesController, MembersController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -131,6 +133,8 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
   });
 
   try {
+    // Report evidence that expired while the app was down, or that a restore brought back, goes before any request is served.
+    purgeExpiredChatReports(database.db);
     const auth = createAuth(config, database.db, mail, (task) => {
       backgroundMail.add(task);
       void task.then(

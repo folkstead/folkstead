@@ -415,6 +415,56 @@ export const chatModerationAction = sqliteTable("chat_moderation_action", {
   index("chat_moderation_message").on(table.communityId, table.feed, table.messageId),
 ]);
 
+// Evidence for a member report, stored apart from the live message so removal does not erase it.
+// The evidence text, attachment note, reason, and resolution note are purged once expiresAt passes.
+export const chatMessageReport = sqliteTable("chat_message_report", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
+  messageId: text("message_id").notNull(),
+  messageVersion: integer("message_version").notNull(),
+  reporterId: text("reporter_id").notNull(),
+  reportedId: text("reported_id").notNull(),
+  // Who may review it, decided at submission from the roles then and shown to the reporter beforehand. It never changes.
+  audience: text("audience", { enum: ["owners", "staff"] }).notNull(),
+  operationKey: text("operation_key").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  evidenceText: text("evidence_text"),
+  attachmentKind: text("attachment_kind", { enum: ["meetup", "discussion"] }),
+  attachmentTitle: text("attachment_title"),
+  reason: text("reason"),
+  submittedAt: integer("submitted_at", { mode: "timestamp_ms" }).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  status: text("status", { enum: ["open", "resolved"] }).notNull().default("open"),
+  version: integer("version").notNull().default(1),
+  outcome: text("outcome", { enum: ["no-action", "message-removed", "member-action", "community-suspended", "account-suspended"] }),
+  note: text("note"),
+  resolvedAt: integer("resolved_at", { mode: "timestamp_ms" }),
+  resolverId: text("resolver_id"),
+  resolvedByStaffId: text("resolved_by_staff_id").references(() => user.id),
+  resolveOperationKey: text("resolve_operation_key"),
+  resolveFingerprint: text("resolve_fingerprint"),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
+  foreignKey({ columns: [table.communityId, table.reporterId], foreignColumns: [membership.communityId, membership.id] }),
+  foreignKey({ columns: [table.communityId, table.reportedId], foreignColumns: [membership.communityId, membership.id] }),
+  foreignKey({ columns: [table.communityId, table.resolverId], foreignColumns: [membership.communityId, membership.id] }),
+  uniqueIndex("chat_message_report_operation").on(table.communityId, table.reporterId, table.operationKey),
+  uniqueIndex("chat_message_report_open").on(table.communityId, table.feed, table.messageId, table.reporterId).where(sql`${table.status} = 'open'`),
+  index("chat_message_report_review").on(table.communityId, table.submittedAt, table.id),
+  index("chat_message_report_reporter").on(table.communityId, table.reporterId, table.submittedAt),
+  index("chat_message_report_expiry").on(table.expiresAt),
+]);
+
+// One row per platform staff review request, kept for as long as the report record.
+export const staffAccessLog = sqliteTable("staff_access_log", {
+  id: text("id").primaryKey(),
+  staffAccountId: text("staff_account_id").notNull().references(() => user.id),
+  reportId: text("report_id").references(() => chatMessageReport.id),
+  action: text("action", { enum: ["list", "view", "resolve"] }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [index("staff_access_log_staff").on(table.staffAccountId, table.createdAt)]);
+
 export const profileDateSettings = sqliteTable("profile_date_settings", {
   communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),
   revision: integer("revision").notNull(),
