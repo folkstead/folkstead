@@ -36,9 +36,10 @@ export const people = [
 const slot = (day: UsualTimeSlot["day"], part: UsualTimeSlot["part"]): UsualTimeSlot => ({ day, part });
 const usualTimePatterns = [
   [slot("thu", "evening"), slot("sat", "afternoon"), slot("sun", "morning")],
-  [slot("thu", "evening"), slot("fri", "evening"), slot("sat", "afternoon")],
+  [slot("fri", "evening"), slot("sat", "afternoon"), slot("sun", "afternoon")],
   [slot("tue", "evening"), slot("thu", "evening"), slot("sat", "morning"), slot("sat", "afternoon")],
-  [slot("wed", "evening"), slot("thu", "evening"), slot("sun", "afternoon")],
+  [slot("wed", "evening"), slot("fri", "evening"), slot("sun", "morning")],
+  [slot("mon", "morning"), slot("sat", "afternoon"), slot("sun", "morning")],
 ];
 
 /**

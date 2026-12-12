@@ -93,10 +93,13 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   expect(directory.members).toHaveLength(12);
   const suggested = suggestedTimesSchema.parse(await (await app.request("/api/communities/" + first.id + "/suggested-times", { cookie: mary })).json());
   expect(suggested.membersTotal).toBe(12);
-  expect(suggested.membersShared).toBeGreaterThan(0);
-  expect(suggested.membersShared).toBeLessThan(suggested.membersTotal);
-  expect(suggested.suggestions[0]).toMatchObject({ day: "thu", part: "evening" });
-  expect(new Set(suggested.suggestions.map(({ suits }) => suits)).size).toBeGreaterThan(1);
+  expect(suggested).toEqual({
+    membersTotal: 12, membersShared: 9,
+    suggestions: [
+      { day: "sat", part: "afternoon", suits: 7 }, { day: "sun", part: "morning", suits: 6 }, { day: "thu", part: "evening", suits: 4 },
+      { day: "fri", part: "evening", suits: 3 }, { day: "mon", part: "morning", suits: 2 },
+    ],
+  });
   const folded = directory.members.map(({ displayName }) => displayName.trim().toLowerCase());
   expect(new Set(folded).size).toBe(folded.length);
   expect(directory.members.filter(({ owner }) => owner).map(({ displayName }) => displayName)).toEqual(["Mary B"]);
