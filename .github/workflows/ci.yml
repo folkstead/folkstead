@@ -20,7 +20,7 @@ jobs:
     name: CI
     runs-on: ubuntu-latest
     outputs:
-      plan_only: ${{ steps.hygiene.outputs.plan_only }}
+      docs_only: ${{ steps.hygiene.outputs.docs_only }}
     env:
       # Keep the Nx cache and its task database inside the checkout under a fixed
       # name. Nx otherwise names the database after the machine ID, which changes
@@ -47,14 +47,15 @@ jobs:
           fi
           git diff --check "$base" HEAD --
 
-          plan_only=false
+          docs_only=false
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" || "$GITHUB_EVENT_NAME" == "merge_group" ]]; then
             diff_status=0
+            # No build, test, or lint step reads Markdown, so a change that touches
+            # only .md files skips the application checks below.
             git diff --quiet --no-renames "$base" HEAD -- . \
-              ':(exclude,glob)docs/plans.md' \
-              ':(exclude,glob)docs/plans/*.md' || diff_status=$?
+              ':(exclude,glob)**/*.md' || diff_status=$?
             case "$diff_status" in
-              0) plan_only=true ;;
+              0) docs_only=true ;;
               1) ;;
               *)
                 echo "Unable to determine whether the pull request is docs-only (git diff status $diff_status)." >&2
@@ -63,7 +64,7 @@ jobs:
             esac
           fi
 
-          echo "plan_only=$plan_only" >> "$GITHUB_OUTPUT"
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
 
       - name: Check Conventional Commit subjects
         shell: bash
@@ -101,35 +102,35 @@ jobs:
           exit "$status"
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        if: steps.hygiene.outputs.plan_only != 'true'
+        if: steps.hygiene.outputs.docs_only != 'true'
         with:
           node-version-file: .node-version
           package-manager-cache: false
       - name: Locate pnpm store
         id: pnpm-store
-        if: steps.hygiene.outputs.plan_only != 'true'
+        if: steps.hygiene.outputs.docs_only != 'true'
         shell: bash
         run: echo "path=$(npx --yes pnpm@12.26.0 store path --silent)" >> "$GITHUB_OUTPUT"
       - name: Cache pnpm store
-        if: steps.hygiene.outputs.plan_only != 'true'
+        if: steps.hygiene.outputs.docs_only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-store-${{ runner.os }}-
       - name: Install locked dependencies
-        if: steps.hygiene.outputs.plan_only != 'true'
+        if: steps.hygiene.outputs.docs_only != 'true'
         run: npx --yes pnpm@12.26.0 install --frozen-lockfile
       # Chromium is installed by the e2e task itself, only when it is not cached.
       - name: Cache Playwright browsers
-        if: steps.hygiene.outputs.plan_only != 'true'
+        if: steps.hygiene.outputs.docs_only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-${{ runner.os }}-
       - name: Compute app version
-        if: steps.hygiene.outputs.plan_only != 'true'
+        if: steps.hygiene.outputs.docs_only != 'true'
         shell: bash
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -146,7 +147,7 @@ jobs:
       # the base branch. Pull request caches are scoped to the pull request, so they
       # never reach master or other branches. Saved only when the job succeeds.
       - name: Cache Nx task outputs
-        if: steps.hygiene.outputs.plan_only != 'true'
+        if: steps.hygiene.outputs.docs_only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -155,7 +156,7 @@ jobs:
           key: nx-${{ runner.os }}-${{ github.sha }}
           restore-keys: nx-${{ runner.os }}-
       - name: Lint, type check, test, build, browser journey, and community isolation
-        if: steps.hygiene.outputs.plan_only != 'true'
+        if: steps.hygiene.outputs.docs_only != 'true'
         # One invocation lets Nx schedule all targets in parallel; unchanged tasks are
         # restored from the Nx cache.
         run: npx --yes pnpm@12.26.0 exec nx run-many -t lint typecheck test build e2e
@@ -163,7 +164,7 @@ jobs:
       # (fixture accounts only; the e2e data directory lives outside test-results).
       # Open a trace with `npx playwright show-trace trace.zip` or trace.playwright.dev.
       - name: Upload Playwright failure traces
-        if: failure() && steps.hygiene.outputs.plan_only != 'true'
+        if: failure() && steps.hygiene.outputs.docs_only != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-traces-${{ github.run_attempt }}
@@ -177,7 +178,7 @@ jobs:
   production:
     name: Production release
     needs: ci
-    if: needs.ci.outputs.plan_only != 'true'
+    if: needs.ci.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
