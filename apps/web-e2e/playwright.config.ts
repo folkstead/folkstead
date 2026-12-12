@@ -27,6 +27,8 @@ export default defineConfig({
   workers: process.env.CI ? 4 : 1,
   forbidOnly: Boolean(process.env.CI),
   timeout: 45_000,
+  // One line per test with its duration, in CI too, so slow tests and timeout budgets can be read from the log.
+  reporter: "list",
   use: {
     ...devices["Desktop Chrome"],
     baseURL: origin,
