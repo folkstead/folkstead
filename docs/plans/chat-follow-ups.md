@@ -4,8 +4,8 @@ Status: Slice 1 was authorized on Dec 12, 2026 and its mockup approved the same
 day. Its build is paused until the remaining plans are written and put in one
 build order. Slice 9 (community time zone and notice switches) is implemented
 in PR #131. Slice 7 (Chat sounds) is implemented in PR #134, except its
-push part. Slices 2 to 6, 8, and 10 to 13 are proposed. Product decisions are
-listed below.
+push part. Slice 13 (sender profile card) is implemented. Slices 2 to 6, 8,
+and 10 to 12 are proposed. Product decisions are listed below.
 
 This is the one plan for Chat slices still to build. It combines the earlier
 Chat content plan with the earlier list of Chat follow-ups, so photos, polls,
@@ -464,6 +464,66 @@ Depends on Slice 9. Closes parity row D5.
 - It shows only fields shared with the viewer.
 
 Depends on nothing. Better after Slice 3, so the card has a photo.
+
+Status: implemented, authorized Dec 12, 2026. It was built before Slice 3, so
+the card shows the initial avatar Chat already uses. The photo follows Slice 3.
+
+**Implementation details settled for this slice**
+
+- *Surfaces.* The card belongs to the shared Chat message row, so it serves
+  Community Chat, Announcements, and direct messages. Discussions render their
+  own author lines from a name alone, with no membership ID, so they are not
+  part of this slice. Pinned Messages and search results keep plain names.
+- *Trigger.* In a message's author line, the initial avatar and the name are
+  one button named "View profile for {name}". Grouped messages have no author
+  line and no trigger. A long press that starts on the button still opens the
+  message actions, as on the rest of the bubble.
+- *Who gets a card.* Other members' messages only. Your own messages keep the
+  plain name, since your profile is under **Profile**. A message whose author
+  is gone ("Former member") and activity notices keep plain text, as before.
+- *Data.* The card loads the existing shared profile endpoint
+  (`GET /api/communities/:id/members/:membershipId/profile`) each time it
+  opens. That endpoint already requires active membership in the community,
+  applies each field's sharing on the server (Community Members, Selected
+  Members, not shared), and answers not found for a member outside the
+  community. The response gains `owner`, the subject's current Owner role in
+  this community, which the directory already shows. Nothing is cached between
+  opens, so there is no community state to clear on a switch or sign-out.
+- *Summary.* The display name, the **Owner** label when it applies, and the
+  first three shared fields in the community's field order (the layout's
+  sections, then their subsections), rendered as the full profile renders
+  them. Then **View full profile**, which opens the member's page in the
+  Members directory. The full profile page also shows the **Owner** label.
+- *A member who is no longer active.* Chat still shows the name of a suspended
+  or removed member's messages, but the endpoint answers not found for them,
+  as the directory and profile page already do. The card then says
+  "This profile isn’t available." with no link. It does not say why.
+- *Blocked members.* Blocking applies to direct messages only. The directory
+  and profile pages ignore it, and so does the card.
+- *Control.* Chat's existing modal dialog (`chat-dialog`, as for removing or
+  reporting a message), with a Close button. Escape and a backdrop press close
+  it, and focus returns to the name. While loading it shows a skeleton in
+  place; a failed load shows an inline error with **Retry**.
+
+**Reference record.** Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee),
+source inspected, not run.
+
+| Behavior | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| The sender's avatar and name are one button that opens their profile | [`client/src/chat.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L2255-L2259) (`chat-sender`, `onAuthor`) | Yes | Not on your own messages |
+| The profile opens in a dialog over Chat | [`client/src/chat.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L1804) (`CrewProfileDialog`), `client/src/crew-profile.tsx` | Partly | A short summary with a link to the full profile, since Folkstead's profiles have owner-defined sections that are long on a phone |
+
+**Verification.** API tests: the response carries `owner`; a field shared with
+Community Members, with the viewer as a selected member, with someone else as
+a selected member, and not shared; a non-member and a member of another
+community get not found. Web tests: only the fields the response holds appear,
+at most three, in layout order; the link targets the member's profile; the
+dialog opens from the keyboard, closes on Escape, and returns focus to the
+name; your own messages and Former member have no button. A browser journey:
+open a sender's card from Community Chat, see the shared field, and follow
+**View full profile** to their page. At phone width the card fits without
+horizontal scrolling.
 
 ## Not in this plan
 

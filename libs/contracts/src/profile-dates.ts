@@ -261,6 +261,7 @@ const sharedAudienceSchema = z.enum(["selected-members", "community-members"]);
 export const sharedMemberProfileSchema = z.strictObject({
   displayName: displayNameSchema,
   isViewer: z.boolean(),
+  owner: z.boolean(),
   fields: z.array(z.discriminatedUnion("type", [
     memberDateFieldSchema.omit({ helpText: true }).extend({
       value: dateValueSchema, audience: z.enum(["selected-members", "community-members"]),
