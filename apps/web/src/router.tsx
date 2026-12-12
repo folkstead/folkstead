@@ -124,9 +124,12 @@ function Shell() {
         <header className="topbar">
           <div className="header-brand">
             <Link to="/" className="brand">
-              <svg className="brand-mark" aria-hidden="true" viewBox="0 0 64 64" width="28" height="28">
-                <rect className="brand-mark-tile" width="64" height="64" rx="12" />
-                <path className="brand-mark-glyph" d="M39 15h-6a9 9 0 0 0-9 9v5h-5v6h5v14h7V35h8v-6h-8v-5a3 3 0 0 1 3-3h5z" />
+              {/* The house from public/icons/folkstead.svg, drawn with theme tokens. */}
+              <svg className="brand-mark" aria-hidden="true" viewBox="0 0 80 80" width="28" height="28">
+                <rect className="brand-mark-tile" width="80" height="80" rx="20" />
+                <path className="brand-mark-roof" d="M18 42 L40 22 L62 42 M24 37 V62 H56 V37" />
+                <rect className="brand-mark-glyph" x="35" y="47" width="10" height="15" rx="3" />
+                <circle className="brand-mark-glyph" cx="40" cy="36" r="3.5" />
               </svg>
               <span className="brand-name">folkstead</span>
             </Link>
