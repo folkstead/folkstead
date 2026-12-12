@@ -204,8 +204,17 @@ Depends on Slice 1.
   a crop to a square.
 - The photo appears in the directory, on profiles, and beside Chat messages,
   with initials when there is none.
+- **Demo seed photos** (decided Dec 12, 2026): 20 of the 25 seeded people (80%)
+  get a photorealistic AI-generated face of someone who does not exist. Each
+  face matches the gender usually associated with the first name, so Jan and
+  Yuki are women. Val M, Leeanne K, Kamila P, Cheryl A, and Sue G keep their
+  initials, which keeps the no-photo case visible, and every person who can
+  sign in from the demo page has a photo. The same face is used in every
+  community the person belongs to. The images are bundled with the demo seed
+  and stored through the same protected upload path as member photos, so they
+  pass the same access checks. Only the demo seed adds them.
 
-Depends on Slice 1.
+Depends on Slice 1 ([PR #126](https://github.com/folkstead/folkstead/pull/126)).
 
 ### Slice 4 · Formatting
 
@@ -842,3 +851,5 @@ Each slice starts with failing checks for its acceptance cases. Across slices:
 
 - The hour and editions of the daily roundup that an owner can choose.
 - Who writes Folkstead's tip library, and its first wording.
+- Where the demo seed's AI-generated faces come from, and whether their license
+  allows bundling them in the repository (Slice 3).
