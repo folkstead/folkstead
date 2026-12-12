@@ -641,7 +641,8 @@ describe("unread on the Chat navigation item", () => {
   it("opens no direct-message stream away from Chat", async () => {
     mockApi({});
     await visit("/c/sunday-table/home");
-    expect(streams).toHaveLength(0);
+    // The community frame keeps only the Chat sound stream.
+    expect(streams.map((stream) => stream.url)).toEqual([base.replace("/direct-messages", "") + "/chat-arrivals"]);
   });
 });
 

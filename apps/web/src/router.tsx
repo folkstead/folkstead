@@ -37,12 +37,14 @@ import { useLiveDirectInbox } from "./features/chat/direct-inbox";
 import { MyReportsPage } from "./features/chat/chat-reports";
 import { ChatSearchPage } from "./features/chat/chat-search";
 import { forgetAccount } from "./account";
+import { listenForChatSoundUnlock } from "./features/chat/chat-sounds";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
 import { UsualTimesPage } from "./features/usual-times/usual-times-page";
 import { ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
+import { NotificationsPage } from "./routes/notifications";
 import { AuthPage } from "./routes/auth";
 import { CommunitiesPage, CommunityFrame } from "./routes/communities";
 import { CommunitiesDashboardPage } from "./routes/communities-dashboard";
@@ -97,6 +99,7 @@ function Shell() {
     titleStore.report(handoff);
   }, [titleStore]);
   useCalendarSyncOnOpen(email);
+  useEffect(listenForChatSoundUnlock, []);
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
     // A tab that opens Sign in or Sign up while signed out acts as whoever signs in next.
@@ -437,6 +440,12 @@ const usualTimes = createRoute({
     const router = useRouter();
     return <UsualTimesPage initial={usualTimes.useLoaderData()} onSignedOut={() => router.invalidate()} />;
   },
+});
+
+const notifications = createRoute({
+  getParentRoute: () => secure,
+  path: "/account/notifications",
+  component: NotificationsPage,
 });
 
 const communitiesDashboard = createRoute({
@@ -1029,7 +1038,7 @@ function devRoutes() {
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([index, communities, communitiesDashboard, usualTimes, createCommunity, community.addChildren([
+    secure.addChildren([index, communities, communitiesDashboard, usualTimes, notifications, createCommunity, community.addChildren([
       home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, directMessages, newDirectMessage, directConversation, searchMessages, myReports, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, automaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport]), legacyProfileDateSettings,
     ]), staffArea.addChildren([staffReports, staffReport])]),

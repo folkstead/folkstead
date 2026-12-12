@@ -3,7 +3,8 @@
 Status: Slice 1 was authorized on Dec 12, 2026 and its mockup approved the same
 day. Its build is paused until the remaining plans are written and put in one
 build order. Slice 9 (community time zone and notice switches) is implemented
-in PR #131. Slices 2 to 8 and 10 to 13 are proposed. Product decisions are
+in PR #131. Slice 7 (Chat sounds) is implemented in PR #134, except its
+push part. Slices 2 to 6, 8, and 10 to 13 are proposed. Product decisions are
 listed below.
 
 This is the one plan for Chat slices still to build. It combines the earlier
@@ -230,6 +231,83 @@ Depends on nothing. Needs a mockup review of the poll card.
 - The tone, the per-device switch, and the one-sound rule across tabs and push.
 
 Depends on nothing; the push part follows the notifications plan.
+
+Status: implemented without the push part, authorized Dec 12, 2026. The rule
+that a push notification and the open page make one sound, not two, remains
+and ships with [notifications](notifications.md) Slice 2, which brings Chat
+pushes. Parity row C16 is Partial until then.
+
+**Implementation details settled for this slice**
+
+- *Which messages play.* A new message from another member in Community Chat,
+  Announcements, or one of the member's direct conversations. Nothing plays
+  for the member's own messages, edits, reactions, removals, or automated
+  posts (join and attendance notices and later scheduled posts), which send
+  no notifications.
+- *Who decides.* The server, as in Virtue Crew, because it owns the facts:
+  the author, direct-message participants, and mutes. After a message
+  commits, Chat and Direct Messages publish an in-process arrival. A new
+  stream, `GET /api/communities/:id/chat-arrivals`, built on the existing
+  wakeup stream (session and membership rechecked before every delivery),
+  sends the member an event naming only the message id, and only when they
+  are not the author, the message is in a shared feed or a direct
+  conversation they are part of, and they have not muted that conversation.
+  An arrival missed while a stream reconnects makes no sound; sounds are a
+  courtesy, and unread counts remain the record.
+- *Muted community.* Folkstead has no community mute yet. It arrives with
+  notifications Slice 1, which must add it to the arrival check.
+- *Where it listens.* The community frame holds the stream, so any page in a
+  community plays for that community only. Switching community closes it and
+  opens the new one; signing out closes it. Platform pages outside a
+  community play nothing.
+- *Interaction gate.* A trusted pointer or key press creates or resumes one
+  Web Audio context. An incoming message never starts or resumes it, so
+  nothing plays until the member has interacted with the page.
+- *One tab, and at most once in five seconds.* The tab that plays takes the
+  Web Lock `folkstead:chat-sound` with `ifAvailable` and holds it for five
+  seconds. Every tab of the device receives the same arrival at about the
+  same time; only one gets the lock, and further arrivals in those five
+  seconds are quiet in every tab. A browser without Web Locks plays only in a
+  visible tab, with the same five-second limit inside that tab. Chosen over a
+  BroadcastChannel leader because a lock needs no election and cannot be
+  left held by a closed tab.
+- *The tone.* Original: two short sine notes generated with Web Audio, about
+  a quarter second, soft attack and decay. No audio file ships.
+- *The setting.* On by default. Stored on the device in `localStorage` as
+  `folkstead:chat-sounds` (`on` or `off`; anything else, or unreadable
+  storage, counts as on). It belongs to the device, not the account or a
+  community, so signing out keeps it. Other open tabs follow a change.
+- *Notifications page.* No Notifications page existed, so this slice adds a
+  minimal **Notifications** page at `/account/notifications`, linked from the
+  account menu after Usual Times. It holds one **Chat Sounds** panel with On
+  and Off radios, the same pattern as Admin's on/off settings, a hint, and a
+  **Play sound** button to hear the tone. A choice saves at once, because it
+  stays on the device, and confirms with the shared toast. Notifications
+  Slice 1 still owns its mockup review for the whole page, and adds its
+  sections around this one.
+
+**Reference record.** Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee),
+source inspected, not run.
+
+| Behavior | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| A short generated tone, on by default, stored on the device | [`client/src/chat-sounds.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat-sounds.ts) | Yes | Folkstead's own two-note tone |
+| A trusted click or key press unlocks audio; messages never resume it | `client/src/chat-sounds.ts` (`listenForChatSoundGestures`) | Yes | Pointer down instead of click, so a tap counts at once |
+| The server sends a sound event to recipients only, skipping muted conversations | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts) (`chat:incoming`) | Yes | A per-community stream; the event carries only the message id |
+| One sound across tabs and push, with a five-second cooldown | [`client/src/chat-sound-receipts.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat-sound-receipts.ts) (IndexedDB receipts) | Partly | A Web Lock replaces the receipts while there is no push; the push half follows notifications Slice 2 |
+| The switch and a Play sound button in notification settings | [`client/src/notifications.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/notifications.tsx) (`ChatSoundsSetting`) | Yes | On and Off radios on a minimal Notifications page |
+
+**Verification.** API tests: the arrival stream sends nothing for the
+member's own message, a notice, a direct conversation they are not part of,
+or a muted conversation, and sends the id otherwise; it closes when the
+membership ends. Unit tests for the player: nothing before an interaction,
+nothing when off, one tone when two tabs race for the lock, nothing again
+within five seconds, and the visible-tab fallback. Web tests for the
+Notifications page. A browser journey with the tone stubbed: after a click,
+another member's Community Chat message plays once; the member's own message
+does not; with the switch off, nothing plays. At phone width the page fits
+without horizontal scrolling.
 
 ### Slice 8 · Three more reactions
 

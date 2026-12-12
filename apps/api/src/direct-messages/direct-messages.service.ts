@@ -10,6 +10,7 @@ import type {
   DirectSendBlockedReason, DirectUnreadSummary, OpenDirectConversation, RemoveDirectMessage,
 } from "../../../../libs/contracts/src/direct-message.js";
 import { fingerprint } from "../chat/chat.service.js";
+import { ChatArrivals } from "../chat/feed-changes.js";
 import { encodePageCursor, pageCursor } from "../chat/page-cursor.js";
 import { activeCommunityMember, missingCommunity } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
@@ -117,6 +118,7 @@ export class DirectMessagesService {
   constructor(
     @Inject(DATABASE) private readonly db: AppDatabase,
     @Inject(DirectMessageWakeups) private readonly wakeups: DirectMessageWakeups,
+    @Inject(ChatArrivals) private readonly arrivals: ChatArrivals,
   ) {}
 
   subscribe(communityId: string, memberId: string, listener: (conversationId: string) => void) {
@@ -307,7 +309,14 @@ export class DirectMessagesService {
       recordChange(tx, conversation, "created", row);
       return { message: this.project(tx, member.id, row), participant };
     }, { behavior: "immediate" });
-    if (result.participant) this.notifyBoth(result.participant);
+    if (result.participant) {
+      this.notifyBoth(result.participant);
+      const { member, conversation } = result.participant;
+      this.arrivals.publish({
+        communityId, messageId: result.message.id, authorMemberId: member.id,
+        conversation: { id: conversation.id, memberIds: [conversation.lowMemberId, conversation.highMemberId] },
+      });
+    }
     return result.message;
   }
 

@@ -334,7 +334,9 @@ it("opens the account menu with the email and account actions, and closes it wit
   expect(trigger.getAttribute("aria-controls")).toBe("account-menu");
   expect(menu.querySelector(".account-identity")?.textContent).toBe("Signed in asnorth@example.test");
   // Communities live in the header switcher, not here.
-  expect(Array.from(menu.querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")])).toEqual([["Usual Times", "/account/usual-times"]]);
+  expect(Array.from(menu.querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["Usual Times", "/account/usual-times"], ["Notifications", "/account/notifications"],
+  ]);
   expect(menu.querySelector("hr")).toBeNull();
   expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Sign out", `Folkstead v${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`]);
   expect(menu.querySelector("button.account-version")?.getAttribute("aria-label")).toBe(`Open changelog, version ${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`);
@@ -3215,6 +3217,7 @@ it("adds Usual Times to the account menu, and Staff Reports for staff only", asy
   await act(() => Promise.resolve());
   expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")])).toEqual([
     ["Usual Times", "/account/usual-times"],
+    ["Notifications", "/account/notifications"],
     ["Staff Reports", "/staff/reports"],
   ]);
   act(() => root.unmount());
@@ -3223,7 +3226,7 @@ it("adds Usual Times to the account menu, and Staff Reports for staff only", asy
   await visit("/communities");
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
   await act(() => Promise.resolve());
-  expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => link.textContent)).toEqual(["Usual Times"]);
+  expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => link.textContent)).toEqual(["Usual Times", "Notifications"]);
 });
 
 it("shows staff the reports about only owners with the community, and resolves with staff outcomes", async () => {
