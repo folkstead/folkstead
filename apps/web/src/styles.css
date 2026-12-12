@@ -456,6 +456,7 @@ main { padding-top: 16px; }
 .member-list > li > a:hover { background: var(--muted); }
 .member-list .member-name { flex: 1; min-width: 0; font-weight: 600; }
 .member-list .member-you { color: var(--muted-foreground); font-weight: 400; }
+.member-list > li > a > .chip { flex: none; }
 .member-list > li > a > svg { flex: none; color: var(--muted-foreground); }
 .member-list ~ .hint { margin-top: var(--space-3); }
 

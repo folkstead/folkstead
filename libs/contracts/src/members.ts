@@ -3,6 +3,7 @@ import { z } from "zod";
 export const memberDirectoryEntrySchema = z.strictObject({
   membershipId: z.uuid(),
   displayName: z.string().min(1),
+  owner: z.boolean(),
 });
 
 export const memberDirectorySchema = z.strictObject({

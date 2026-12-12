@@ -1861,3 +1861,61 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
   await interact(() => { void app.navigate({ to: "/communities" }); });
   expect(container.querySelector(".toast")?.textContent).toBe("");
 });
+
+it("labels each current owner in the Members directory, beside You when the viewer owns the community", async () => {
+  const ownerId = "10000000-0000-4000-8000-000000000001";
+  const memberId = "10000000-0000-4000-8000-000000000002";
+  const coOwnerId = "10000000-0000-4000-8000-000000000003";
+  mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (path === "/api/communities/" + first.id + "/members") {
+      return Response.json({ viewerMembershipId: ownerId, members: [
+        { membershipId: ownerId, displayName: "Alder", owner: true },
+        { membershipId: memberId, displayName: "Birch", owner: false },
+        { membershipId: coOwnerId, displayName: "Cedar", owner: true },
+      ] });
+    }
+    return Response.json({});
+  });
+  await visit("/c/sunday-table/members");
+  const items = Array.from(container.querySelectorAll(".member-list > li"));
+  expect(items.map((item) => item.textContent)).toEqual(["AAlder (You)Owner", "BBirch", "CCedarOwner"]);
+  const alder = items[0];
+  expect(alder?.querySelector('.chip')?.textContent).toBe("Owner");
+  expect(alder?.querySelector("a")?.textContent).toContain("Alder (You)");
+  expect(alder?.querySelector("a .chip")).not.toBeNull();
+  expect(items[1]?.querySelector(".chip")).toBeNull();
+  expect(items[2]?.querySelector(".chip")?.textContent).toBe("Owner");
+});
+
+it("keeps the typed name and shows the server's duplicate-name error inline when joining", async () => {
+  const message = "That name is already used in this community. Choose a different one.";
+  let accepts = 0;
+  mockApi((path, options) => {
+    if (path === "/api/invitations/abc" && !options?.method) return Response.json({ name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone." });
+    if (path === "/api/invitations/abc/accept") {
+      accepts++;
+      return accepts === 1
+        ? Response.json({ code: "INVALID_INPUT", fieldErrors: { displayName: [message] } }, { status: 400 })
+        : Response.json(first, { status: 201 });
+    }
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    return Response.json({ nextConfirmed: null, needsReply: [], changeNotices: [] });
+  });
+  const app = await visit("/invitations/abc");
+  await interact(() => write("[name=displayName]", "ALDER"));
+  await interact(() => {
+    const consent = container.querySelector("[name=guidelinesAccepted]");
+    if (consent instanceof HTMLInputElement) consent.click();
+  });
+  await interact(submit);
+  const field = element("[name=displayName]", HTMLInputElement);
+  expect(field.value).toBe("ALDER");
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  expect(container.querySelector(".field .error, .error")?.textContent).toContain(message);
+  expect(app.state.location.pathname).toBe("/invitations/abc");
+  await interact(() => write("[name=displayName]", "Alder Two"));
+  await interact(submit);
+  expect(accepts).toBe(2);
+  expect(app.state.location.pathname).toBe("/c/sunday-table/home");
+});

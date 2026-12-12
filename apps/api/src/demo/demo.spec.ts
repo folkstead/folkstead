@@ -46,7 +46,9 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   if (!first || !second) throw new Error("Expected both communities");
   const directory = memberDirectorySchema.parse(await (await app.request("/api/communities/" + first.id + "/members", { cookie: alex })).json());
   expect(directory.members).toHaveLength(11);
-  expect(directory.members.filter(({ displayName }) => displayName === "Jo")).toHaveLength(2);
+  const folded = directory.members.map(({ displayName }) => displayName.trim().toLowerCase());
+  expect(new Set(folded).size).toBe(folded.length);
+  expect(directory.members.filter(({ owner }) => owner).map(({ displayName }) => displayName)).toEqual(["Alex"]);
   const tableDates = await dateSettings(app, first.id, alex);
   expect(tableDates.fields.map(({ name, format }) => ({ name, format }))).toEqual([
     { name: "Birthday", format: "month-day" }, { name: "Joined the Table", format: "full-date" },

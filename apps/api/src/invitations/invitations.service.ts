@@ -3,6 +3,7 @@ import { BadGatewayException, ConflictException, Inject, Injectable, NotFoundExc
 import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
 import type { AcceptInvitation, Invitation } from "../../../../libs/contracts/src/invitation.js";
 import { CommunitiesService } from "../communities/communities.service.js";
+import { assertDisplayNameAvailable } from "../communities/display-names.js";
 import { MembershipGuard } from "../communities/membership.guard.js";
 import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
@@ -161,6 +162,7 @@ export class InvitationsService {
       )).get();
       if (existing) throw new ConflictException({ code: "ALREADY_MEMBER" });
       if (link.guidelines !== guidelines) throw new ConflictException({ code: "INVITATION_GUIDELINES_CHANGED" });
+      assertDisplayNameAvailable(tx, link.communityId, displayName);
       const now = new Date();
       const membershipId = randomUUID();
       tx.insert(membership).values({

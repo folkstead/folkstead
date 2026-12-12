@@ -151,7 +151,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member.getByText(/^2 members\./)).toBeVisible();
     await expect(member.locator(".intro .eyebrow")).toHaveText("North Dates");
     await expect(member.getByRole("link", { name: "North member (You)", exact: true })).toBeVisible();
-    await expect(member.getByRole("link", { name: "North owner", exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: "North owner Owner", exact: true })).toBeVisible();
     await member.getByRole("link", { name: "North member (You)", exact: true }).click();
     await expect(member.getByRole("heading", { name: "North member", exact: true })).toBeVisible();
     await (await backLink(member, "Back to Members")).click();
@@ -259,7 +259,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member.getByText(/^2 members\./)).toBeVisible();
     await expect(member.locator(".intro .eyebrow")).toHaveText("South Dates");
     await expect(member.getByRole("link", { name: "South member (You)", exact: true })).toBeVisible();
-    await expect(member.getByRole("link", { name: "South owner", exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: "South owner Owner", exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "North member (You)", exact: true })).toHaveCount(0);
     await member.getByRole("link", { name: "Profile", exact: true }).click();
     await expect(member.getByText("There are no Profile Dates available to edit.", { exact: true })).toBeVisible();

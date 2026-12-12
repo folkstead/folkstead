@@ -16,8 +16,8 @@ const id = (n: number) => "20000000-0000-4000-8000-" + String(n).padStart(12, "0
 const names = ["Ana", "Ben", "Cy", "Dee", "Eli", "Fay", "Gus", "Hal", "Ivy", "Jo", "Jo", "Kit"];
 const directory = {
   viewerMembershipId: viewerId,
-  members: [{ membershipId: viewerId, displayName: "Rae" },
-    ...names.map((displayName, index) => ({ membershipId: id(index + 1), displayName }))],
+  members: [{ membershipId: viewerId, displayName: "Rae", owner: false },
+    ...names.map((displayName, index) => ({ membershipId: id(index + 1), displayName, owner: false }))],
 };
 const emptyField: SelfProfileDates["fields"][number] = {
   id: fieldId, name: "Birthday", helpText: "", format: "month-day", value: null, version: 0, shared: false,
