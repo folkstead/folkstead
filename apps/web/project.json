@@ -11,6 +11,16 @@
       "command": "vite build --config apps/web/vite.config.ts",
       "inputs": ["default", "^default", { "env": "FOLKSTEAD_APP_VERSION" }, { "env": "FOLKSTEAD_PR_NUMBER" }, { "runtime": "git rev-parse HEAD" }],
       "outputs": ["{workspaceRoot}/dist/web"]
+    },
+    "build-native": {
+      "command": "vite build --config apps/web/vite.config.ts --mode native",
+      "inputs": ["default", "^default", { "env": "FOLKSTEAD_APP_VERSION" }, { "env": "FOLKSTEAD_PR_NUMBER" }, { "runtime": "git rev-parse HEAD" }],
+      "outputs": ["{workspaceRoot}/dist/native"]
+    },
+    "build-native-debug": {
+      "command": "vite build --config apps/web/vite.config.ts --mode native-debug",
+      "inputs": ["default", "^default", { "env": "FOLKSTEAD_APP_VERSION" }, { "env": "FOLKSTEAD_PR_NUMBER" }, { "env": "FOLKSTEAD_NATIVE_BACKEND" }, { "runtime": "git rev-parse HEAD" }],
+      "outputs": ["{workspaceRoot}/dist/native-debug"]
     }
   }
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Button, PageHeader } from "../../../../libs/ui/src/controls";
 import { api, apiAction } from "../api";
 import { hostedBuild } from "../hosted-demo";
+import { flushSession } from "../native";
 import { NoticeContext, useAction } from "../state";
 
 
@@ -30,6 +31,8 @@ export function DevDemoPage() {
   function enter(persona: string) {
     return run(async () => {
       await apiAction("/api/dev/demo/enter/" + persona, { method: "POST" });
+      // The native app saves the new session cookie to disk before the page reloads.
+      await flushSession();
       // Reload clears all client state belonging to the previous demo session.
       window.location.assign("/communities");
     });

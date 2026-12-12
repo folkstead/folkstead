@@ -14,16 +14,17 @@ interface RequestOptions {
   json?: object;
   body?: BodyInit;
   headers?: HeadersInit;
+  signal?: AbortSignal;
 }
 
-export async function openTestApp(options: { demo?: boolean; local?: boolean } = {}) {
+export async function openTestApp(options: { demo?: boolean; local?: boolean; nativeOrigins?: readonly string[] } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "folkstead-api-"));
   const origin = "http://127.0.0.1:5173";
   const inbox = await openLocalInbox();
   const transport = createMailService(inbox.url, "folkstead@example.test");
   let mailUnavailable = false;
   const runtime = await createApp(
-    { origin, databasePath: join(directory, "test.sqlite"), secret: randomBytes(32).toString("hex"), local: options.local ?? true, ...(options.demo ? { demo: { cookiePrefix: "folkstead-demo-test" } } : {}) },
+    { origin, databasePath: join(directory, "test.sqlite"), secret: randomBytes(32).toString("hex"), local: options.local ?? true, nativeOrigins: options.nativeOrigins ?? [], ...(options.demo ? { demo: { cookiePrefix: "folkstead-demo-test" } } : {}) },
     {
       async send(message) {
         if (mailUnavailable) throw new Error("Local test transport unavailable");
@@ -42,6 +43,7 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean } =
     if (options.cookie) headers.set("cookie", options.cookie);
     if (options.json) headers.set("content-type", "application/json");
     const init: RequestInit = { method: options.method ?? (options.json || options.body ? "POST" : "GET"), headers };
+    if (options.signal) init.signal = options.signal;
     if (options.json) init.body = JSON.stringify(options.json);
     else if (options.body) init.body = options.body;
     return fetch(url + path, init);

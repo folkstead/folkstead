@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Folkstead</string>
+    <string name="title_activity_main">Folkstead</string>
+    <string name="package_name">app.folkstead</string>
+    <string name="custom_url_scheme">app.folkstead</string>
+</resources>

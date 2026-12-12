@@ -81,7 +81,7 @@ npx --yes pnpm@12.26.0 dev:demo
 
 Open the **Demo preview** URL printed in the terminal and choose **Seed examples**. Then enter as **Alex**, **Blair**, or **Casey** to explore two example communities from different members' points of view. No sign-up is needed. Use a second browser profile to see both sides of an RSVP or a chat.
 
-To run the ordinary development stack with sign-up, email verification, and a local test inbox, see the [development guide](docs/development.md).
+To run the ordinary development stack with sign-up, email verification, and a local test inbox, see the [development guide](docs/development.md). To build and test the Android app, see the [Android app guide](docs/android-app.md).
 
 ## Architecture
 

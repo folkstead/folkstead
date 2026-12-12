@@ -66,14 +66,25 @@ function changelog(): Plugin {
   };
 }
 
-export default defineConfig({
+/**
+ * The native shell lays the WebView out inside the system bars itself (Capacitor `SystemBars` with native insets handling),
+ * so the page must not also pad for them: `cover` would add the safe-area insets a second time.
+ */
+function nativeViewport(): Plugin {
+  return { name: "folkstead-native-viewport", transformIndexHtml: (html) => html.replace("viewport-fit=cover", "viewport-fit=contain") };
+}
+
+export default defineConfig(({ mode }) => ({
   root,
   define: {
     "import.meta.env.VITE_FOLKSTEAD_DEMO": JSON.stringify(process.env.FOLKSTEAD_DEMO === "1"),
     "import.meta.env.VITE_FOLKSTEAD_APP_VERSION": JSON.stringify(appVersion),
+    // Only the debug app calls a backend other than the public one. The name has no VITE_ prefix, so Vite never reads it from
+    // the environment or a .env file: a release build cannot be repointed, and only this define can set it.
+    ...(mode === "native-debug" ? { "import.meta.env.FOLKSTEAD_NATIVE_BACKEND": JSON.stringify(process.env.FOLKSTEAD_NATIVE_BACKEND ?? "http://localhost:3001") } : {}),
   },
-  plugins: [react(), tailwind(), changelog()],
-  build: { outDir: "../../dist/web", emptyOutDir: true },
+  plugins: [react(), tailwind(), changelog(), ...(mode === "native" || mode === "native-debug" ? [nativeViewport()] : [])],
+  build: { outDir: mode === "native" || mode === "native-debug" ? `../../dist/${mode}` : "../../dist/web", emptyOutDir: true },
   server: {
     host: "127.0.0.1",
     port: Number(process.env.FOLKSTEAD_WEB_PORT ?? "5173"),
@@ -81,4 +92,4 @@ export default defineConfig({
     proxy: { "/api": "http://127.0.0.1:" + backendPort },
   },
   test: { include: ["src/**/*.spec.ts?(x)"], environment: "jsdom", setupFiles: ["src/test-setup.ts"] },
-});
+}));

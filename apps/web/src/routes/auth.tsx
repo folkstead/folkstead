@@ -3,6 +3,7 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Field, Notice, PageHeader } from "../../../../libs/ui/src/controls";
 import { auth } from "../auth-client";
+import { flushSession } from "../native";
 import { formText, NoticeContext, useAction } from "../state";
 
 type Mode = "signin" | "signup" | "recover" | "reset";
@@ -38,6 +39,7 @@ export function useSignOut(next?: string) {
     signOut: () => void run(async () => {
       const result = await auth.signOut();
       if (result.error) throw new Error("Sign-out failed");
+      await flushSession();
       setNotice("");
       router.clearCache();
       await router.navigate({ to: "/sign-in", search: next ? { next } : {}, replace: true });
@@ -93,6 +95,7 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
         case "signin": {
           const result = await auth.signIn.email({ email, password });
           if (!result.error) {
+            await flushSession();
             if (isCurrent()) location.assign(next ?? "/communities");
           } else if (result.error.code === "EMAIL_NOT_VERIFIED") {
             setUnverifiedEmail(email);

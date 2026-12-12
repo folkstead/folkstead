@@ -10,6 +10,7 @@ import type { Invitation } from "../../../../libs/contracts/src/invitation";
 import type { Community } from "../../../../libs/contracts/src/community";
 import { Button, Chip, Field } from "../../../../libs/ui/src/controls";
 import { ApiError, api, apiAction, communityPath, jsonPost } from "../api";
+import { isNative, urls } from "../native";
 import { useAction } from "../state";
 import { CommunityPreview, communityLogo } from "./communities";
 
@@ -37,8 +38,15 @@ interface InvitationList {
   rows: Invitation[];
 }
 
+/** The app is not served from the website's origin, so a link made for people to open elsewhere points at the website. */
+export function shareInvitationUrl(url: string) {
+  if (!isNative) return url;
+  const { pathname, search } = new URL(url);
+  return urls.share(pathname + search);
+}
+
 function invitationMessage(community: Community, generated: { invitation: Invitation; url: string }) {
-  return `You’re invited to join ${community.name} on Folkstead.\n\nJoin: ${generated.url}\n\nThis invitation is for ${generated.invitation.email} and expires ${new Date(generated.invitation.expiresAt).toLocaleDateString()}.`;
+  return `You’re invited to join ${community.name} on Folkstead.\n\nJoin: ${shareInvitationUrl(generated.url)}\n\nThis invitation is for ${generated.invitation.email} and expires ${new Date(generated.invitation.expiresAt).toLocaleDateString()}.`;
 }
 
 let invitationRead = 0;

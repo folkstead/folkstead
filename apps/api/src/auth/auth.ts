@@ -20,7 +20,7 @@ export function createAuth(
     baseURL: config.origin,
     secret: config.secret,
     database: drizzleAdapter(db, { provider: "sqlite" }),
-    trustedOrigins: [config.origin],
+    trustedOrigins: [config.origin, ...config.nativeOrigins],
     logger: { disabled: true },
     advanced: { ...(config.demo ? { cookiePrefix: config.demo.cookiePrefix } : {}), useSecureCookies: !config.local, backgroundTasks: { handler: runInBackground } },
     rateLimit: { enabled: !config.local },

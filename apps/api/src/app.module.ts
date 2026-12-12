@@ -89,7 +89,24 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
   });
   server.use("/api", (request, response, next) => {
     response.set("Cache-Control", "no-store");
-    if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && request.get("origin") !== config.origin) {
+    const origin = request.get("origin");
+    // The dev inbox holds verification and reset links, so no origin but the web app may read it.
+    const native = origin !== undefined && config.nativeOrigins.includes(origin) && !/^\/dev\/inbox(?:\/|$)/i.test(request.path);
+    if (config.nativeOrigins.length > 0) response.vary("Origin");
+    if (native) {
+      response.set("Access-Control-Allow-Origin", origin);
+      response.set("Access-Control-Allow-Credentials", "true");
+      if (request.method === "OPTIONS" && request.get("access-control-request-method")) {
+        response.set({
+          "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, PATCH, DELETE",
+          "Access-Control-Allow-Headers": "content-type, idempotency-key, x-expected-logo-version",
+          "Access-Control-Max-Age": "600",
+        });
+        response.status(204).end();
+        return;
+      }
+    }
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && origin !== config.origin && !native) {
       response.status(403).json({ code: "INVALID_ORIGIN" });
       return;
     }

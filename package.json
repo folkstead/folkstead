@@ -18,6 +18,10 @@
     "db:generate": "drizzle-kit generate --config apps/api/drizzle.config.ts"
   },
   "dependencies": {
+    "@capacitor/android": "9.1.1",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/browser": "9.0.2",
+    "@capacitor/core": "9.1.1",
     "@dnd-kit/collision": "0.5.3",
     "@dnd-kit/dom": "0.5.3",
     "@dnd-kit/react": "0.5.3",
@@ -42,6 +46,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@capacitor/cli": "9.1.1",
     "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.3.5",
     "@types/better-sqlite3": "9.6.0",

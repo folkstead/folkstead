@@ -5,6 +5,7 @@ import type { ChatFeed, ChatMessage } from "../../../../../libs/contracts/src/ch
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
+import { openEventStream } from "../../native";
 import "./chat.css";
 
 function link(event: MouseEvent<HTMLAnchorElement>, navigate: (url: string) => void) {
@@ -92,7 +93,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
       if (head === undefined || head > seen.current[feed]) invalidate();
     };
     for (const feed of ["community", "announcements"] as const) {
-      const stream = new EventSource(base + "/" + feed + "/events");
+      const stream = openEventStream(base + "/" + feed + "/events");
       stream.addEventListener("wakeup", (event) => wake(feed, event));
       stream.addEventListener("open", () => { if (pending.current) invalidate(); pending.current = true; });
       stream.addEventListener("error", () => {

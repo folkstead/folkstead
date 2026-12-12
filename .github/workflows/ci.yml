@@ -125,6 +125,22 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-${{ runner.os }}-
+      # The Android debug build needs a JDK for Gradle. The runner image already
+      # provides the Android SDK (platform 36 and build-tools) through ANDROID_HOME.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.hygiene.outputs.plan_only != 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Cache Gradle dependencies
+        if: steps.hygiene.outputs.plan_only != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('apps/native/android/**/*.gradle*', 'apps/native/android/gradle/wrapper/gradle-wrapper.properties', 'pnpm-lock.yaml') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Compute app version
         if: steps.hygiene.outputs.plan_only != 'true'
         shell: bash
@@ -144,6 +160,10 @@ jobs:
         # One invocation lets Nx schedule all targets in parallel; unchanged tasks are
         # restored from the Nx Cloud remote cache.
         run: npx --yes pnpm@12.26.0 exec nx run-many -t lint typecheck test build e2e
+      - name: Build the Android debug app
+        if: steps.hygiene.outputs.plan_only != 'true'
+        # Runs after the browser journey: Gradle and the Playwright workers together starve the runner.
+        run: npx --yes pnpm@12.26.0 exec nx run native:android-debug
 
   # Builds the Linux x64 release archive from source, restarts it with production
   # settings, and tests the VM deployment, backup, and network policy scripts.

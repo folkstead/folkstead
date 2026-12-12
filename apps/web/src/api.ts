@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ZodType } from "zod";
+import { isNative, urls } from "./native";
 
 const errorPayload = z.object({
   code: z.string().optional(),
@@ -21,7 +22,7 @@ export class ApiError extends Error {
 }
 
 async function request(path: string, init?: RequestInit) {
-  const response = await fetch(path, init);
+  const response = await (isNative ? fetch(urls.api(path), { ...init, credentials: "include" }) : fetch(path, init));
   if (!response.ok) {
     const payload: unknown = await response.json().catch(() => null);
     const parsed = errorPayload.safeParse(payload);

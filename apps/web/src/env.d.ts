@@ -1,5 +1,7 @@
 interface ImportMetaEnv {
   readonly VITE_FOLKSTEAD_APP_VERSION: string;
+  /** The backend origin of a `native-debug` build; unset in every other build. */
+  readonly FOLKSTEAD_NATIVE_BACKEND?: string;
 }
 
 declare module "virtual:folkstead-changelog" {
