@@ -79,7 +79,7 @@ npx --yes pnpm@12.26.0 install --frozen-lockfile
 npx --yes pnpm@12.26.0 dev:demo
 ```
 
-Open the **Demo preview** URL printed in the terminal and choose **Seed examples**. Then pick a person (Dylan H, Mary B, Kyle G, Jan G, John C, Debbie N, Val M, or Lisa M) and choose **Enter as** to explore nine lived-in communities, such as Rummycube, Mahjong, Samba, Poker Night, and three social groups, with Meetups, Chat, Discussions, and shared Profile Dates. Owners are listed in the [development guide](docs/development.md#local-demo). No sign-up is needed. Choose **Reset and reseed** to load the latest examples into an existing sandbox. Use a second browser profile to see both sides of an RSVP or a chat.
+Open the **Demo preview** URL printed in the terminal and choose **Seed examples**. Then pick a person (Dylan H, Mary B, Kyle G, Jan G, John C, Debbie N, Val M, or Lisa M) and choose **Enter as** to explore nine lived-in communities, such as Rummikub, Mahjong, Samba, Poker Night, and three social groups, with Meetups, Chat, Discussions, and shared Profile Dates. Owners are listed in the [development guide](docs/development.md#local-demo). No sign-up is needed. Choose **Reset and reseed** to load the latest examples into an existing sandbox. Use a second browser profile to see both sides of an RSVP or a chat.
 
 To run the ordinary development stack with sign-up, email verification, and a local test inbox, see the [development guide](docs/development.md). To build and test the Android app, see the [Android app guide](docs/android-app.md).
 

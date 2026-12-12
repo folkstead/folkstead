@@ -3,7 +3,7 @@ import { Button, Field } from "../../../../../libs/ui/src/controls";
 import { Icon } from "../../../../../libs/ui/src/icons";
 import { profileSectionIcons } from "../../../../../libs/contracts/src/profile-dates";
 import type { ProfileDateFormat, ProfileSectionIcon } from "../../../../../libs/contracts/src/profile-dates";
-import type { DateField, DateLayout } from "./profile-date-layout";
+import type { DateField, DateLayout, SettingsField } from "./profile-date-layout";
 
 function GlyphIcon({ path }: { path: string }) {
   return <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
@@ -17,6 +17,11 @@ export const dateFormatLabels: Record<ProfileDateFormat, string> = {
   "month-day": "Month and day",
   "full-date": "Full date",
 };
+
+/** The row detail for any field, shown on the canvas and in the sample member view. */
+export function fieldDetail(field: SettingsField) {
+  return field.type === "date" ? `${dateFormatLabels[field.format]} · ${dateSharingLabels[field.sharing]}` : "Choice · Community Visible";
+}
 
 export const dateSharingLabels: Record<DateField["sharing"], string> = {
   "only-me": "Only Me",
@@ -78,17 +83,18 @@ export function MoveFieldTo({ destinations, onMove }: { destinations: { id: stri
   </div>;
 }
 
-export function SettingsPreview({ layout, definitions }: { layout: DateLayout; definitions: Map<string, DateField> }) {
+export function SettingsPreview({ layout, definitions }: { layout: DateLayout; definitions: Map<string, SettingsField> }) {
   function dates(ids: string[]) {
     return <dl className="date-preview-list">
       {ids.map((id) => {
         const field = definitions.get(id);
         if (!field) return null;
         return <div key={id}>
-          <dt>{field.name.trim() || "Untitled date"}</dt>
+          <dt>{field.name.trim() || `Untitled ${field.type}`}</dt>
           <dd className="hint">
-            {dateFormatLabels[field.format]} · {dateSharingLabels[field.sharing]}
+            {fieldDetail(field)}
             {field.helpText.trim() && <p>{field.helpText}</p>}
+            {field.type === "choice" && <p>Options members can pick: {field.options.map(({ label }) => label.trim() || "Untitled option").join(", ")}</p>}
           </dd>
         </div>;
       })}
@@ -97,7 +103,7 @@ export function SettingsPreview({ layout, definitions }: { layout: DateLayout; d
 
   return <aside className="preview date-preview" aria-label="Sample Member View">
     <h2>Sample Member View</h2>
-    <p className="hint">Dates are optional and private by default.</p>
+    <p className="hint">Fields are optional. Members choose what to share.</p>
     {layout.sections.map((section) => <section key={section.id}>
       <h3>{section.name.trim() || "Untitled section"}</h3>
       {section.fieldIds.length > 0 && dates(section.fieldIds)}
@@ -106,6 +112,6 @@ export function SettingsPreview({ layout, definitions }: { layout: DateLayout; d
         {subsection.fieldIds.length > 0 && dates(subsection.fieldIds)}
       </section>)}
     </section>)}
-    {!layout.sections.some(({ fieldIds, subsections }) => fieldIds.length > 0 || subsections.some((item) => item.fieldIds.length > 0)) && <p className="hint">Add a date to see it here.</p>}
+    {!layout.sections.some(({ fieldIds, subsections }) => fieldIds.length > 0 || subsections.some((item) => item.fieldIds.length > 0)) && <p className="hint">Add a field to see it here.</p>}
   </aside>;
 }

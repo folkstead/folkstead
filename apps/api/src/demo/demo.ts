@@ -24,7 +24,7 @@ export const demoResetTables = [
   schema.chatReaction, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatMessage, schema.chatFeedHead,
   schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,
   schema.meetupChangeNotice, schema.meetupMutation, schema.meetupRsvp, schema.meetup, schema.threadOutcome, schema.reply, schema.thread,
-  schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
+  schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
   schema.communityLogo, schema.invitation, schema.membership, schema.community,
   schema.session, schema.account, schema.verification, schema.user,
 ];
@@ -62,25 +62,45 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
       ? (await readdir(logoDirectory)).filter((file) => file.endsWith(".webp") && z.uuid().safeParse(file.slice(0, -5)).success)
       : [];
     db.transaction((tx) => {
-      function seedDates(communityId: string, { mainDates, nestedDate }: DemoCommunity) {
+      function seedDates(communityId: string, { mainDates, nestedDate, choice }: DemoCommunity, members: ReadonlyMap<string, string> = new Map()) {
         const seeded = new Map<string, SeededDateField>();
         const result = tx.insert(schema.profileDateSettings).values({ communityId, revision: 1 })
           .onConflictDoNothing({ target: schema.profileDateSettings.communityId }).run();
         if (!result.changes) return seeded;
         const datesSectionId = randomUUID();
-        if (mainDates.length) tx.insert(schema.profileDateSection).values({ id: datesSectionId, communityId, name: "Dates", position: 0 }).run();
+        if (mainDates.length || choice) tx.insert(schema.profileDateSection).values({ id: datesSectionId, communityId, name: "Dates", position: 0 }).run();
         const rows = mainDates.map((field, position) => ({
-          ...field, id: randomUUID(), communityId, sectionId: datesSectionId, sharing: field.sharing ?? "selected-or-community", helpText: "", archived: false, position,
+          ...field, id: randomUUID(), communityId, sectionId: datesSectionId, type: "date" as const, sharing: field.sharing ?? "selected-or-community", helpText: "", archived: false, position,
         }));
         if (rows.length) tx.insert(schema.profileDateField).values(rows).run();
         for (const { name, id, format, sharing = "selected-or-community" } of rows) seeded.set(name, { id, format, sharing });
+        if (choice) {
+          const fieldId = randomUUID();
+          tx.insert(schema.profileDateField).values({
+            id: fieldId, communityId, sectionId: datesSectionId, type: "choice", name: choice.name, helpText: choice.helpText, format: "multiple",
+            archived: false, sharing: "community-visible", position: mainDates.length,
+          }).run();
+          const optionIds = new Map(choice.options.map((label) => [label, randomUUID()]));
+          for (const [position, [label, id]] of [...optionIds].entries()) {
+            tx.insert(schema.profileFieldOption).values({ id, communityId, fieldId, label, position }).run();
+          }
+          for (const [displayName, pick] of Object.entries(choice.picks)) {
+            const membershipId = members.get(displayName);
+            if (!membershipId) continue;
+            tx.insert(schema.profileDateEntry).values({ communityId, membershipId, fieldId, value: null, shared: pick.shared, version: 1 }).run();
+            for (const label of pick.options) {
+              const optionId = optionIds.get(label);
+              if (optionId) tx.insert(schema.profileFieldChoice).values({ communityId, membershipId, fieldId, optionId }).run();
+            }
+          }
+        }
         if (nestedDate) {
           const sectionId = randomUUID();
           const subsectionId = randomUUID();
-          tx.insert(schema.profileDateSection).values({ id: sectionId, communityId, name: nestedDate.section, icon: nestedDate.icon, position: rows.length ? 1 : 0 }).run();
+          tx.insert(schema.profileDateSection).values({ id: sectionId, communityId, name: nestedDate.section, icon: nestedDate.icon, position: rows.length || choice ? 1 : 0 }).run();
           tx.insert(schema.profileDateSection).values({ id: subsectionId, communityId, parentId: sectionId, name: nestedDate.subsection, position: 0 }).run();
           const nestedId = randomUUID();
-          tx.insert(schema.profileDateField).values({ ...nestedDate.field, id: nestedId, communityId, sectionId: subsectionId, sharing: nestedDate.field.sharing ?? "selected-or-community",
+          tx.insert(schema.profileDateField).values({ ...nestedDate.field, id: nestedId, communityId, sectionId: subsectionId, type: "date" as const, sharing: nestedDate.field.sharing ?? "selected-or-community",
             helpText: "", archived: false, position: 0 }).run();
           const { name, format, sharing = "selected-or-community" } = nestedDate.field;
           seeded.set(name, { id: nestedId, format, sharing });
@@ -140,7 +160,7 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
         }
         example.members.forEach((name, index) => join(name, index === 0 ? "owner" : "member"));
         if (example.suspended) join(example.suspended, "member", { status: "suspended", accessVersion: 1 });
-        seedContent(tx, now, id, members, seedDates(id, example), example.content);
+        seedContent(tx, now, id, members, seedDates(id, example, members), example.content);
       }
     }, { behavior: "immediate" });
     if (reset) inbox?.messages.splice(0);

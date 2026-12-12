@@ -363,7 +363,7 @@ two forms in one title.
 
 | UI element | Examples |
 | --- | --- |
-| Page titles that name a place or task, navigation items, tabs, and section titles | Community Details, Members & Invitations, Create Your Account, Manage Saved Dates |
+| Page titles that name a place or task, navigation items, tabs, and section titles | Community Details, Members & Invitations, Create Your Account, Manage Saved Details |
 | Sentence headlines | Your people are here. This invitation is unavailable. |
 | Back links | Back to Meetups, Back to Your Communities |
 | Empty-state titles, status chips, field labels, action buttons, help text, and messages | No discussions yet, Link generated, Community name, Save changes, Membership is invitation-only. |

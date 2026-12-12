@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import * as schema from "../db/schema.js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { eq, is, sql } from "drizzle-orm";
+import { and, eq, is, sql } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { communitiesSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
 import { memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
@@ -26,6 +26,30 @@ async function enter(persona: string) {
   return value.split(";", 1).join("");
 }
 
+const seededPicks = [
+  { name: "Dylan H", options: ["Can set up"], shared: false },
+  { name: "Lisa M", options: ["Can drive"], shared: true },
+  { name: "Val M", options: ["Can host", "Can set up"], shared: true },
+];
+
+/** Every seeded Volunteer interests entry with its membership's display name and chosen option labels. */
+function volunteerPicks(testApp: TestApp) {
+  const entries = testApp.db.select({ name: schema.membership.displayName, shared: schema.profileDateEntry.shared, value: schema.profileDateEntry.value, version: schema.profileDateEntry.version,
+    membershipId: schema.profileDateEntry.membershipId, fieldId: schema.profileDateEntry.fieldId })
+    .from(schema.profileDateEntry).innerJoin(schema.membership, eq(schema.membership.id, schema.profileDateEntry.membershipId))
+    .innerJoin(schema.profileDateField, and(eq(schema.profileDateField.communityId, schema.profileDateEntry.communityId),
+      eq(schema.profileDateField.id, schema.profileDateEntry.fieldId)))
+    .where(eq(schema.profileDateField.type, "choice")).all();
+  expect(entries.every(({ value, version }) => value === null && version === 1)).toBe(true);
+  return entries.map(({ name, shared, membershipId, fieldId }) => ({
+    name, shared,
+    options: testApp.db.select({ label: schema.profileFieldOption.label }).from(schema.profileFieldChoice)
+      .innerJoin(schema.profileFieldOption, eq(schema.profileFieldOption.id, schema.profileFieldChoice.optionId))
+      .where(sql`${schema.profileFieldChoice.membershipId} = ${membershipId} and ${schema.profileFieldChoice.fieldId} = ${fieldId}`).all()
+      .map(({ label }) => label).sort(),
+  })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 async function dateSettings(testApp: TestApp, communityId: string, cookie: string) {
   const response = await testApp.request(`/api/communities/${communityId}/profile-dates/settings`, { cookie });
   expect(response.status).toBe(200);
@@ -41,11 +65,11 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   const mary = await enter("mary-b");
   const rows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: mary })).json());
   expect(rows).toHaveLength(9);
-  expect(rows.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Rummycube", "Samba 2"]);
+  expect(rows.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Rummikub", "Samba 2"]);
   const dylanRows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: await enter("dylan-h") })).json());
   expect(dylanRows).toHaveLength(9);
   expect(dylanRows.every((row) => row.membership.role === "member" && row.membership.displayName === "Dylan H")).toBe(true);
-  const first = rows.find((row) => row.name === "Rummycube");
+  const first = rows.find((row) => row.name === "Rummikub");
   const second = rows.find((row) => row.name === "Samba 1");
   if (!first || !second) throw new Error("Expected both communities");
   const directory = memberDirectorySchema.parse(await (await app.request("/api/communities/" + first.id + "/members", { cookie: mary })).json());
@@ -54,7 +78,7 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   expect(new Set(folded).size).toBe(folded.length);
   expect(directory.members.filter(({ owner }) => owner).map(({ displayName }) => displayName)).toEqual(["Mary B"]);
   const tableDates = await dateSettings(app, first.id, mary);
-  expect(tableDates.fields.map(({ name, format }) => ({ name, format }))).toEqual([
+  expect(tableDates.fields.map((field) => ({ name: field.name, format: field.type === "date" ? field.format : field.type }))).toEqual([
     { name: "Birthday", format: "month-day" }, { name: "Joined", format: "full-date" },
   ]);
   expect(tableDates.layout.sections).toMatchObject([{ name: "Dates", icon: null, fieldIds: tableDates.fields.map(({ id }) => id), subsections: [] }]);
@@ -75,13 +99,28 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   expect((await app.request("/api/communities/mahjong-2", { cookie: await enter("lisa-m") })).status).toBe(404);
   const kyle = await enter("kyle-g");
   const sambaDates = await dateSettings(app, second.id, kyle);
-  const firstParade = sambaDates.fields.find(({ name, format }) => name === "First Parade" && format === "full-date");
+  const firstParade = sambaDates.fields.find((field) => field.name === "First Parade" && field.type === "date" && field.format === "full-date");
   if (!firstParade) throw new Error("Expected First Parade");
   expect(sambaDates.layout.sections).toMatchObject([{ name: "Dates" }, {
     name: "Samba journey", icon: "star", fieldIds: [], subsections: [{ name: "Milestones", fieldIds: [firstParade.id] }],
   }]);
   expect(sambaDates.layout.sections[0]?.fieldIds).toHaveLength(2);
   expect(app.db.select().from(schema.profileDateEntry).all().length).toBeGreaterThan(0);
+  const social = rows.find((row) => row.name === "Social Group 1");
+  if (!social) throw new Error("Expected Social Group 1");
+  const socialDates = await dateSettings(app, social.id, await enter("debbie-n"));
+  expect(socialDates.fields.map((field) => field.type === "date"
+    ? { name: field.name, type: field.type, format: field.format }
+    : { name: field.name, type: field.type, sharing: field.sharing, helpText: field.helpText, options: field.options.map(({ label }) => label) })).toEqual([
+    { name: "Birthday", type: "date", format: "month-day" },
+    { name: "Joined", type: "date", format: "full-date" },
+    {
+      name: "Volunteer interests", type: "choice", sharing: "community-visible", helpText: "Tick anything you\u2019re happy to help with.",
+      options: ["Can host", "Can drive", "Can set up", "Can bring food"],
+    },
+  ]);
+  expect(socialDates.layout.sections).toMatchObject([{ name: "Dates", fieldIds: socialDates.fields.map(({ id }) => id) }]);
+  expect(volunteerPicks(app)).toEqual(seededPicks);
   const kyleRows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: kyle })).json());
   expect(kyleRows.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Mahjong 1", "Samba 1"]);
   expect((await app.request("/api/dev/demo/enter/other", { method: "POST" })).status).toBe(404);
@@ -185,6 +224,7 @@ it("resets created domain data, removes old logos, and rejects old invitation to
     expect(app.db.select().from(table).all()).toEqual([]);
   }
   const next = await enter("mary-b");
+  expect(volunteerPicks(app)).toEqual(seededPicks);
   const fresh = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: next })).json())
     .find((row) => row.membership.role === "owner");
   if (!fresh) throw new Error("Expected fresh owner community");
@@ -212,12 +252,12 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
   try {
     await existing.register("mary-b@demo.example.test");
     const cookie = await existing.signIn("mary-b@demo.example.test");
-    const draft = { name: "Rummycube", purpose: "My own community", guidelines: "My own rules", displayName: "Original owner", theme: "ink" };
+    const draft = { name: "Rummikub", purpose: "My own community", guidelines: "My own rules", displayName: "Original owner", theme: "ink" };
     expect((await existing.request("/api/communities", { cookie, json: draft, headers: { "idempotency-key": randomUUID() } })).status).toBe(201);
     expect((await existing.request("/api/dev/demo/seed", { method: "POST" })).status).toBe(200);
     expect(existing.db.select().from(user).all()).toHaveLength(26);
     expect(existing.db.select().from(community).all()).toHaveLength(10);
-    expect(existing.db.select().from(community).where(eq(community.slug, "rummycube")).get()?.purpose).toBe("My own community");
+    expect(existing.db.select().from(community).where(eq(community.slug, "rummikub")).get()?.purpose).toBe("My own community");
     const entered = await existing.request("/api/dev/demo/enter/mary-b", { method: "POST" });
     expect(entered.status).toBe(200);
     const session = entered.headers.getSetCookie().find((value) => value.startsWith("folkstead-demo-test.session_token="));
@@ -226,13 +266,13 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
     const rows = communitiesSchema.parse(await (await existing.request("/api/me/communities", { cookie: demoCookie })).json());
     expect(rows).toHaveLength(9);
     expect(rows.some((row) => row.purpose === "My own community")).toBe(false);
-    const fixture = rows.find((row) => row.name === "Rummycube");
+    const fixture = rows.find((row) => row.name === "Rummikub");
     if (!fixture) throw new Error("Expected demo fixture community");
-    expect(fixture.slug).toBe("rummycube-" + fixture.id);
+    expect(fixture.slug).toBe("rummikub-" + fixture.id);
     const lookalike = communitySchema.parse(await (await existing.request("/api/communities", {
       cookie: demoCookie, json: draft, headers: { "idempotency-key": randomUUID() },
     })).json());
-    expect(lookalike.slug).toBe("rummycube-" + lookalike.id);
+    expect(lookalike.slug).toBe("rummikub-" + lookalike.id);
     const dylan = existing.db.select().from(schema.verification).where(eq(schema.verification.identifier, "demo:dylan-h")).get();
     if (!dylan) throw new Error("Expected Dylan fixture identity");
     existing.db.insert(schema.membership).values({ id: randomUUID(), communityId: lookalike.id, accountId: dylan.value,
@@ -242,7 +282,7 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
     expect(existing.db.select().from(user).all()).toHaveLength(26);
     expect((await dateSettings(existing, fixture.id, demoCookie)).fields.map(({ name }) => name))
       .toEqual(["Birthday", "Joined"]);
-    const unrelated = existing.db.select().from(community).where(eq(community.slug, "rummycube")).get();
+    const unrelated = existing.db.select().from(community).where(eq(community.slug, "rummikub")).get();
     if (!unrelated) throw new Error("Expected user's original community");
     expect(await dateSettings(existing, unrelated.id, cookie)).toEqual({ revision: 0, fields: [], layout: { sections: [] } });
     expect(await dateSettings(existing, lookalike.id, demoCookie)).toEqual(await dateSettings(existing, unrelated.id, cookie));

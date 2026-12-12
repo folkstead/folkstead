@@ -19,10 +19,10 @@ const datesSection = "30000000-0000-4000-8000-000000000009";
 const initial: ProfileDateSettings = {
   revision: 7,
   fields: [
-    { id: birthday, name: "Birthday", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
-    { id: firstMeeting, name: "First meeting", helpText: "", format: "full-date", archived: false, sharing: "member-chooses" },
-    { id: soberDate, name: "Sober date", helpText: "", format: "full-date", archived: false, sharing: "only-me" },
-    { id: anniversary, name: "Anniversary", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
+    { id: birthday, name: "Birthday", helpText: "", type: "date", format: "month-day", archived: false, sharing: "member-chooses" },
+    { id: firstMeeting, name: "First meeting", helpText: "", type: "date", format: "full-date", archived: false, sharing: "member-chooses" },
+    { id: soberDate, name: "Sober date", helpText: "", type: "date", format: "full-date", archived: false, sharing: "only-me" },
+    { id: anniversary, name: "Anniversary", helpText: "", type: "date", format: "month-day", archived: false, sharing: "member-chooses" },
   ],
   layout: {
     sections: [{ id: datesSection, name: "Dates", icon: null, fieldIds: [birthday], subsections: [] }, {
@@ -114,7 +114,7 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     act(() => button(container, "Edit section Milestones").click());
     expect(inspector.querySelector("input")?.value).toBe("Milestones");
     act(() => button(inspector, "Remove section Milestones").click());
-    expect(container.querySelector('[role="status"]')?.textContent).toBe("Milestones removed. Its dates moved to Dates.");
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Milestones removed. Its fields moved to Dates.");
     expect(document.activeElement).toBe(button(container, "Edit section Dates"));
     expect(previewOrder()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
     await act(() => { button(container, "Save changes").click(); return Promise.resolve(); });
@@ -137,7 +137,7 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
 
 it("offers four sharing policies and warns only when saving removes an audience the saved policy allowed", () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const both = { ...initial, fields: initial.fields.map((field) => field.id === birthday
+  const both = { ...initial, fields: initial.fields.map((field) => field.type === "date" && field.id === birthday
     ? { ...field, sharing: "selected-or-community" as const } : field) };
   const container = document.createElement("div");
   document.body.append(container);
@@ -319,9 +319,9 @@ it("moves a removed first section's dates to the next section and restores archi
   const { container, named, sectionNames, cleanup } = render({
     revision: 1,
     fields: [
-      { id: birthday, name: "Birthday", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
-      { id: anniversary, name: "Anniversary", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
-      { id: soberDate, name: "Sober date", helpText: "", format: "full-date", archived: true, sharing: "only-me" },
+      { id: birthday, type: "date", name: "Birthday", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
+      { id: anniversary, type: "date", name: "Anniversary", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
+      { id: soberDate, type: "date", name: "Sober date", helpText: "", format: "full-date", archived: true, sharing: "only-me" },
     ],
     layout: { sections: [
       { id: datesSection, name: "Dates", icon: null, fieldIds: [birthday], subsections: [] },
@@ -353,5 +353,172 @@ it("starts a newly added date at the most open sharing policy", () => {
     expect(select.selectedOptions[0]?.textContent).toBe("Only Me, Selected Members, or Community Members");
   } finally {
     cleanup();
+  }
+});
+
+const volunteer = "40000000-0000-4000-8000-000000000001";
+const optionIds = ["50000000-0000-4000-8000-000000000001", "50000000-0000-4000-8000-000000000002", "50000000-0000-4000-8000-000000000003"];
+const withChoice: ProfileDateSettings = {
+  revision: 3,
+  fields: [
+    ...initial.fields,
+    {
+      id: volunteer, type: "choice", name: "Volunteer interests", helpText: "Tick what you like.", archived: false, sharing: "community-visible",
+      options: [{ id: optionIds[0] ?? "", label: "Can host" }, { id: optionIds[1] ?? "", label: "Can drive" }, { id: optionIds[2] ?? "", label: "Can set up" }],
+    },
+  ],
+  layout: { sections: initial.layout.sections.map((section, index) => index === 0 ? { ...section, fieldIds: [...section.fieldIds, volunteer] } : section) },
+};
+
+const previewDetail = (container: ParentNode) => Array.from(container.querySelectorAll('aside[aria-label="Sample Member View"] div'))
+  .find((row) => row.querySelector("dt")?.textContent === "Volunteer interests")?.querySelector("dd")?.textContent;
+
+function mount(settings: ProfileDateSettings, stored: () => ProfileDateSettings = () => settings) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const requests: RequestInit[] = [];
+  vi.stubGlobal("fetch", vi.fn((_path: string, init?: RequestInit) => {
+    if (init) requests.push(init);
+    return Promise.resolve(Response.json(stored()));
+  }));
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  act(() => root.render(<ProfileDateSettingsPage community={community} initial={settings} />));
+  const button = (name: string, scope: ParentNode = container) => {
+    const found = Array.from(scope.querySelectorAll("button")).find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent?.trim()) === name);
+    if (!found) throw new Error("Missing button " + name);
+    return found;
+  };
+  const input = (label: string) => {
+    const found = container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
+      ?? Array.from(container.querySelectorAll("input")).find((candidate) => candidate.labels?.[0]?.textContent === label);
+    if (!found) throw new Error("Missing input " + label);
+    return found;
+  };
+  const type = (field: HTMLInputElement, value: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const inspector = () => {
+    const found = container.querySelector('[aria-label="Property Inspector"]');
+    if (!found) throw new Error("Missing Property Inspector");
+    return found;
+  };
+  const dispose = () => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); };
+  return { container, requests, button, input, type, inspector, dispose };
+}
+
+it("offers Community Visible only while adding a choice field and never for dates", () => {
+  const view = mount(withChoice);
+  try {
+    expect(Array.from(view.container.querySelectorAll('[aria-label="Widget Toolbox"] button'), (item) => item.getAttribute("aria-label")))
+      .toEqual(["Add date", "Add choice"]);
+    expect(view.container.querySelector('[aria-label="Widget Toolbox"]')?.textContent).toContain("Drag a widget into the layout, or select it to add one.");
+    act(() => view.button("Add choice").click());
+    expect(view.container.querySelector('[aria-label="Pending choice widget"]')?.textContent).toBe("New choice Pending");
+    const inspector = view.inspector();
+    expect(inspector.querySelector("h3")?.textContent).toBe("Add Choice Field");
+    expect(inspector.textContent).toContain("Community Visible");
+    expect(inspector.textContent).toContain("Sharing is fixed when you add the field.");
+    expect(Array.from(inspector.querySelectorAll("select"))).toEqual([]);
+    act(() => view.button("Cancel").click());
+    act(() => view.button("Add date").click());
+    const select = Array.from(inspector.querySelectorAll("select")).find((item) => item.labels?.[0]?.textContent === "Sharing options");
+    expect(Array.from(select?.options ?? [], (option) => option.textContent).join("|")).not.toContain("Community Visible");
+    expect(inspector.textContent).not.toContain("Community Visible");
+    act(() => view.button("Cancel").click());
+    act(() => view.button("Edit Birthday").click());
+    expect(inspector.textContent).not.toContain("Community Visible");
+    act(() => view.button("Edit Volunteer interests").click());
+    expect(inspector.querySelector("h3")?.textContent).toBe("Choice Field");
+    expect(inspector.textContent).toContain("Community Visible · Sharing fixed");
+    expect(Array.from(inspector.querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Move to"]);
+    act(() => view.button("Add widget to Dates").click());
+    expect(Array.from(view.container.querySelectorAll(".date-add-menu-popup button"), (item) => item.textContent)).toEqual(["Date", "Choice"]);
+  } finally {
+    view.dispose();
+  }
+});
+
+it("edits, reorders, and removes options and warns that removal drops members' choices", async () => {
+  const view = mount(withChoice);
+  try {
+    act(() => view.button("Edit Volunteer interests").click());
+    const inspector = view.inspector();
+    expect(inspector.textContent).toContain("Members can pick any that apply.");
+    expect(["Option 1", "Option 2", "Option 3"].map((label) => view.input(label).value)).toEqual(["Can host", "Can drive", "Can set up"]);
+    expect(inspector.textContent).not.toContain("Saving removes");
+    view.type(view.input("Option 1"), "Can lead");
+    act(() => view.button("Move Can lead down", inspector).click());
+    expect(["Option 1", "Option 2", "Option 3"].map((label) => view.input(label).value)).toEqual(["Can drive", "Can lead", "Can set up"]);
+    expect(previewDetail(view.container)).toContain("Options members can pick: Can drive, Can lead, Can set up");
+    act(() => view.button("Remove Can drive", inspector).click());
+    expect(inspector.textContent).toContain("Saving removes “Can drive” from members’ profiles.");
+    await act(() => { view.button("Save changes").click(); return Promise.resolve(); });
+    const body = view.requests.find(({ method }) => method === "PUT")?.body;
+    if (typeof body !== "string") throw new Error("Missing settings update");
+    const saved = updateProfileDateSettingsSchema.parse(JSON.parse(body)).fields.find(({ id }) => id === volunteer);
+    expect(saved).toMatchObject({ type: "choice", options: [{ id: optionIds[0], label: "Can lead" }, { id: optionIds[2], label: "Can set up" }] });
+  } finally {
+    view.dispose();
+  }
+});
+
+it("limits a field to twenty options", () => {
+  const view = mount(withChoice);
+  try {
+    act(() => view.button("Edit Volunteer interests").click());
+    for (let count = 3; count < 20; count += 1) act(() => view.button("Add option").click());
+    expect(view.container.querySelectorAll('input[aria-label^="Option "]')).toHaveLength(20);
+    expect(view.button("Add option").disabled).toBe(true);
+    expect(view.inspector().textContent).toContain("A field can have up to 20 options.");
+  } finally {
+    view.dispose();
+  }
+});
+
+it("requires a name and distinct options before adding", async () => {
+  const view = mount(withChoice);
+  try {
+    act(() => view.button("Add choice").click());
+    act(() => view.button("Add field").click());
+    expect(view.inspector().textContent).toContain("Enter a field name.");
+    view.type(view.input("Field name"), "Skills");
+    act(() => view.button("Add field").click());
+    expect(view.inspector().textContent).toContain("Enter a label for each option.");
+    view.type(view.input("Option 1"), "Cooking");
+    act(() => view.button("Add option").click());
+    view.type(view.input("Option 2"), " cooking ");
+    act(() => view.button("Add field").click());
+    expect(view.inspector().textContent).toContain("Use a different label for each option.");
+    act(() => view.button("Remove Cooking").click());
+    act(() => view.button("Remove cooking").click());
+    act(() => view.button("Add field").click());
+    expect(view.inspector().textContent).toContain("Add at least one option.");
+    act(() => view.button("Add option").click());
+    view.type(view.input("Option 1"), "Cooking");
+    act(() => view.button("Add field").click());
+    expect(view.container.querySelector('[aria-label="Pending choice widget"]')).toBeNull();
+    expect(view.container.querySelector('[aria-label="Skills"]')).not.toBeNull();
+    await act(() => { view.button("Save changes").click(); return Promise.resolve(); });
+    const body = view.requests.find(({ method }) => method === "PUT")?.body;
+    if (typeof body !== "string") throw new Error("Missing settings update");
+    const added = updateProfileDateSettingsSchema.parse(JSON.parse(body)).fields.at(-1);
+    expect(added).toMatchObject({ type: "choice", name: "Skills", sharing: "community-visible", archived: false, options: [{ label: "Cooking" }] });
+  } finally {
+    view.dispose();
+  }
+});
+
+it("shows the options in the sample member view", () => {
+  const view = mount(withChoice);
+  try {
+    const preview = view.container.querySelector('aside[aria-label="Sample Member View"]');
+    expect(preview?.textContent).toContain("Fields are optional. Members choose what to share.");
+    expect(previewDetail(view.container))
+      .toBe("Choice · Community VisibleTick what you like.Options members can pick: Can host, Can drive, Can set up");
+    expect(view.button("Edit Volunteer interests").textContent).toContain("Choice · Community Visible");
+  } finally {
+    view.dispose();
   }
 });

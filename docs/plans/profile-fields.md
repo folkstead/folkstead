@@ -5,6 +5,8 @@
 > owns integration, Git, the pull request, and CI.
 
 **Status:** First slice merged in PR #7. Per-field sharing followed in PR #26, and Selected Members in PR #52.
+The Choice type, limited to multiple selection, was added for
+[Community Admin Slice 9](community-admin.md#slice-9--community-visible-fields).
 
 **Goal:** A community owner can offer and arrange several Profile Dates, and
 members can record and share each date independently within that community.
@@ -58,7 +60,8 @@ from platform login and recovery credentials.
 | Placement | Optional section and subsection plus display order |
 | Status | Active or archived |
 
-The first slice implements **Date** only. The other rows guide future design and
+The first slice implemented **Date** only. [Community Admin Slice 9](community-admin.md#slice-9--community-visible-fields)
+added **Choice** with multiple selection only. The other rows guide future design and
 do not require database variants, custom-field controls, or an extension API in
 this slice. Number and yes/no remain candidates for concrete future uses. Consent
 is a dedicated action. The first slice leaves reminders, calculated durations,

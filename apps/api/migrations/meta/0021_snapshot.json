@@ -1,8 +1,8 @@
 {
-  "id": "1f2dd2dd-1409-4996-ad95-bbcdff47008c",
-  "prevId": "14b9206c-0718-4af3-8c89-28db7edadfc7",
   "version": "6",
   "dialect": "sqlite",
+  "id": "05f739ee-ec77-4674-8ae2-82c4f1b8a0c7",
+  "prevId": "14b9206c-0718-4af3-8c89-28db7edadfc7",
   "tables": {
     "account": {
       "name": "account",
@@ -112,15 +112,15 @@
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -188,34 +188,34 @@
         "chat_change_community_id_feed_chat_feed_head_community_id_feed_fk": {
           "name": "chat_change_community_id_feed_chat_feed_head_community_id_feed_fk",
           "tableFrom": "chat_change",
+          "tableTo": "chat_feed_head",
           "columnsFrom": [
             "community_id",
             "feed"
           ],
-          "tableTo": "chat_feed_head",
           "columnsTo": [
             "community_id",
             "feed"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "chat_change_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
           "name": "chat_change_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
           "tableFrom": "chat_change",
+          "tableTo": "chat_message",
           "columnsFrom": [
             "community_id",
             "feed",
             "message_id"
           ],
-          "tableTo": "chat_message",
           "columnsTo": [
             "community_id",
             "feed",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -270,15 +270,15 @@
         "chat_feed_head_community_id_community_id_fk": {
           "name": "chat_feed_head_community_id_community_id_fk",
           "tableFrom": "chat_feed_head",
+          "tableTo": "community",
           "columnsFrom": [
             "community_id"
           ],
-          "tableTo": "community",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -474,34 +474,34 @@
         "chat_message_community_id_author_id_membership_community_id_id_fk": {
           "name": "chat_message_community_id_author_id_membership_community_id_id_fk",
           "tableFrom": "chat_message",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "author_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "chat_message_community_id_feed_quote_message_id_chat_message_community_id_feed_id_fk": {
           "name": "chat_message_community_id_feed_quote_message_id_chat_message_community_id_feed_id_fk",
           "tableFrom": "chat_message",
+          "tableTo": "chat_message",
           "columnsFrom": [
             "community_id",
             "feed",
             "quote_message_id"
           ],
-          "tableTo": "chat_message",
           "columnsTo": [
             "community_id",
             "feed",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -554,34 +554,34 @@
         "chat_message_meetup_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
           "name": "chat_message_meetup_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
           "tableFrom": "chat_message_meetup",
+          "tableTo": "chat_message",
           "columnsFrom": [
             "community_id",
             "feed",
             "message_id"
           ],
-          "tableTo": "chat_message",
           "columnsTo": [
             "community_id",
             "feed",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "chat_message_meetup_community_id_meetup_id_meetup_community_id_id_fk": {
           "name": "chat_message_meetup_community_id_meetup_id_meetup_community_id_id_fk",
           "tableFrom": "chat_message_meetup",
+          "tableTo": "meetup",
           "columnsFrom": [
             "community_id",
             "meetup_id"
           ],
-          "tableTo": "meetup",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -801,8 +801,8 @@
             "message_id",
             "reporter_id"
           ],
-          "where": "\"chat_message_report\".\"status\" = 'open'",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"chat_message_report\".\"status\" = 'open'"
         },
         "chat_message_report_review": {
           "name": "chat_message_report_review",
@@ -834,77 +834,77 @@
         "chat_message_report_resolved_by_staff_id_user_id_fk": {
           "name": "chat_message_report_resolved_by_staff_id_user_id_fk",
           "tableFrom": "chat_message_report",
+          "tableTo": "user",
           "columnsFrom": [
             "resolved_by_staff_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "chat_message_report_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
           "name": "chat_message_report_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
           "tableFrom": "chat_message_report",
+          "tableTo": "chat_message",
           "columnsFrom": [
             "community_id",
             "feed",
             "message_id"
           ],
-          "tableTo": "chat_message",
           "columnsTo": [
             "community_id",
             "feed",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "chat_message_report_community_id_reporter_id_membership_community_id_id_fk": {
           "name": "chat_message_report_community_id_reporter_id_membership_community_id_id_fk",
           "tableFrom": "chat_message_report",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "reporter_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "chat_message_report_community_id_reported_id_membership_community_id_id_fk": {
           "name": "chat_message_report_community_id_reported_id_membership_community_id_id_fk",
           "tableFrom": "chat_message_report",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "reported_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "chat_message_report_community_id_resolver_id_membership_community_id_id_fk": {
           "name": "chat_message_report_community_id_resolver_id_membership_community_id_id_fk",
           "tableFrom": "chat_message_report",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "resolver_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -957,34 +957,34 @@
         "chat_message_thread_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
           "name": "chat_message_thread_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
           "tableFrom": "chat_message_thread",
+          "tableTo": "chat_message",
           "columnsFrom": [
             "community_id",
             "feed",
             "message_id"
           ],
-          "tableTo": "chat_message",
           "columnsTo": [
             "community_id",
             "feed",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "chat_message_thread_community_id_thread_id_thread_community_id_id_fk": {
           "name": "chat_message_thread_community_id_thread_id_thread_community_id_id_fk",
           "tableFrom": "chat_message_thread",
+          "tableTo": "thread",
           "columnsFrom": [
             "community_id",
             "thread_id"
           ],
-          "tableTo": "thread",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1080,49 +1080,49 @@
         "chat_moderation_action_community_id_actor_id_membership_community_id_id_fk": {
           "name": "chat_moderation_action_community_id_actor_id_membership_community_id_id_fk",
           "tableFrom": "chat_moderation_action",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "actor_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "chat_moderation_action_community_id_target_id_membership_community_id_id_fk": {
           "name": "chat_moderation_action_community_id_target_id_membership_community_id_id_fk",
           "tableFrom": "chat_moderation_action",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "target_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "chat_moderation_action_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
           "name": "chat_moderation_action_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
           "tableFrom": "chat_moderation_action",
+          "tableTo": "chat_message",
           "columnsFrom": [
             "community_id",
             "feed",
             "message_id"
           ],
-          "tableTo": "chat_message",
           "columnsTo": [
             "community_id",
             "feed",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1187,34 +1187,34 @@
         "chat_mutation_community_id_member_id_membership_community_id_id_fk": {
           "name": "chat_mutation_community_id_member_id_membership_community_id_id_fk",
           "tableFrom": "chat_mutation",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "member_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "chat_mutation_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
           "name": "chat_mutation_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
           "tableFrom": "chat_mutation",
+          "tableTo": "chat_message",
           "columnsFrom": [
             "community_id",
             "feed",
             "message_id"
           ],
-          "tableTo": "chat_message",
           "columnsTo": [
             "community_id",
             "feed",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1275,34 +1275,34 @@
         "chat_reaction_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
           "name": "chat_reaction_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
           "tableFrom": "chat_reaction",
+          "tableTo": "chat_message",
           "columnsFrom": [
             "community_id",
             "feed",
             "message_id"
           ],
-          "tableTo": "chat_message",
           "columnsTo": [
             "community_id",
             "feed",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "chat_reaction_community_id_member_id_membership_community_id_id_fk": {
           "name": "chat_reaction_community_id_member_id_membership_community_id_id_fk",
           "tableFrom": "chat_reaction",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "member_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1377,17 +1377,17 @@
         "chat_read_position_community_id_member_id_membership_community_id_id_fk": {
           "name": "chat_read_position_community_id_member_id_membership_community_id_id_fk",
           "tableFrom": "chat_read_position",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "member_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1516,30 +1516,30 @@
         "community_logo_community_id_community_id_fk": {
           "name": "community_logo_community_id_community_id_fk",
           "tableFrom": "community_logo",
+          "tableTo": "community",
           "columnsFrom": [
             "community_id"
           ],
-          "tableTo": "community",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "community_logo_community_id_uploader_id_membership_community_id_id_fk": {
           "name": "community_logo_community_id_uploader_id_membership_community_id_id_fk",
           "tableFrom": "community_logo",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "uploader_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1635,15 +1635,15 @@
         "invitation_community_id_community_id_fk": {
           "name": "invitation_community_id_community_id_fk",
           "tableFrom": "invitation",
+          "tableTo": "community",
           "columnsFrom": [
             "community_id"
           ],
-          "tableTo": "community",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1815,17 +1815,17 @@
         "meetup_community_id_organizer_id_membership_community_id_id_fk": {
           "name": "meetup_community_id_organizer_id_membership_community_id_id_fk",
           "tableFrom": "meetup",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "organizer_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1982,32 +1982,32 @@
         "meetup_ballot_community_id_organizer_id_membership_community_id_id_fk": {
           "name": "meetup_ballot_community_id_organizer_id_membership_community_id_id_fk",
           "tableFrom": "meetup_ballot",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "organizer_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "meetup_ballot_community_id_meetup_id_meetup_community_id_id_fk": {
           "name": "meetup_ballot_community_id_meetup_id_meetup_community_id_id_fk",
           "tableFrom": "meetup_ballot",
+          "tableTo": "meetup",
           "columnsFrom": [
             "community_id",
             "meetup_id"
           ],
-          "tableTo": "meetup",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2063,32 +2063,32 @@
         "meetup_ballot_mutation_community_id_ballot_id_meetup_ballot_community_id_id_fk": {
           "name": "meetup_ballot_mutation_community_id_ballot_id_meetup_ballot_community_id_id_fk",
           "tableFrom": "meetup_ballot_mutation",
+          "tableTo": "meetup_ballot",
           "columnsFrom": [
             "community_id",
             "ballot_id"
           ],
-          "tableTo": "meetup_ballot",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "meetup_ballot_mutation_community_id_member_id_membership_community_id_id_fk": {
           "name": "meetup_ballot_mutation_community_id_member_id_membership_community_id_id_fk",
           "tableFrom": "meetup_ballot_mutation",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "member_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2161,17 +2161,17 @@
         "meetup_ballot_option_community_id_ballot_id_meetup_ballot_community_id_id_fk": {
           "name": "meetup_ballot_option_community_id_ballot_id_meetup_ballot_community_id_id_fk",
           "tableFrom": "meetup_ballot_option",
+          "tableTo": "meetup_ballot",
           "columnsFrom": [
             "community_id",
             "ballot_id"
           ],
-          "tableTo": "meetup_ballot",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2215,32 +2215,32 @@
         "meetup_ballot_response_community_id_ballot_id_meetup_ballot_community_id_id_fk": {
           "name": "meetup_ballot_response_community_id_ballot_id_meetup_ballot_community_id_id_fk",
           "tableFrom": "meetup_ballot_response",
+          "tableTo": "meetup_ballot",
           "columnsFrom": [
             "community_id",
             "ballot_id"
           ],
-          "tableTo": "meetup_ballot",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "meetup_ballot_response_community_id_member_id_membership_community_id_id_fk": {
           "name": "meetup_ballot_response_community_id_member_id_membership_community_id_id_fk",
           "tableFrom": "meetup_ballot_response",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "member_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2303,36 +2303,36 @@
         "meetup_ballot_selection_community_id_ballot_id_member_id_meetup_ballot_response_community_id_ballot_id_member_id_fk": {
           "name": "meetup_ballot_selection_community_id_ballot_id_member_id_meetup_ballot_response_community_id_ballot_id_member_id_fk",
           "tableFrom": "meetup_ballot_selection",
+          "tableTo": "meetup_ballot_response",
           "columnsFrom": [
             "community_id",
             "ballot_id",
             "member_id"
           ],
-          "tableTo": "meetup_ballot_response",
           "columnsTo": [
             "community_id",
             "ballot_id",
             "member_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "meetup_ballot_selection_community_id_ballot_id_option_id_meetup_ballot_option_community_id_ballot_id_id_fk": {
           "name": "meetup_ballot_selection_community_id_ballot_id_option_id_meetup_ballot_option_community_id_ballot_id_id_fk",
           "tableFrom": "meetup_ballot_selection",
+          "tableTo": "meetup_ballot_option",
           "columnsFrom": [
             "community_id",
             "ballot_id",
             "option_id"
           ],
-          "tableTo": "meetup_ballot_option",
           "columnsTo": [
             "community_id",
             "ballot_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2418,32 +2418,32 @@
         "meetup_change_notice_community_id_meetup_id_meetup_community_id_id_fk": {
           "name": "meetup_change_notice_community_id_meetup_id_meetup_community_id_id_fk",
           "tableFrom": "meetup_change_notice",
+          "tableTo": "meetup",
           "columnsFrom": [
             "community_id",
             "meetup_id"
           ],
-          "tableTo": "meetup",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "meetup_change_notice_community_id_member_id_membership_community_id_id_fk": {
           "name": "meetup_change_notice_community_id_member_id_membership_community_id_id_fk",
           "tableFrom": "meetup_change_notice",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "member_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2503,32 +2503,32 @@
         "meetup_mutation_community_id_meetup_id_meetup_community_id_id_fk": {
           "name": "meetup_mutation_community_id_meetup_id_meetup_community_id_id_fk",
           "tableFrom": "meetup_mutation",
+          "tableTo": "meetup",
           "columnsFrom": [
             "community_id",
             "meetup_id"
           ],
-          "tableTo": "meetup",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "meetup_mutation_community_id_member_id_membership_community_id_id_fk": {
           "name": "meetup_mutation_community_id_member_id_membership_community_id_id_fk",
           "tableFrom": "meetup_mutation",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "member_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2610,32 +2610,32 @@
         "meetup_rsvp_community_id_meetup_id_meetup_community_id_id_fk": {
           "name": "meetup_rsvp_community_id_meetup_id_meetup_community_id_id_fk",
           "tableFrom": "meetup_rsvp",
+          "tableTo": "meetup",
           "columnsFrom": [
             "community_id",
             "meetup_id"
           ],
-          "tableTo": "meetup",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "meetup_rsvp_community_id_member_id_membership_community_id_id_fk": {
           "name": "meetup_rsvp_community_id_member_id_membership_community_id_id_fk",
           "tableFrom": "meetup_rsvp",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "member_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2766,28 +2766,28 @@
         "membership_community_id_community_id_fk": {
           "name": "membership_community_id_community_id_fk",
           "tableFrom": "membership",
+          "tableTo": "community",
           "columnsFrom": [
             "community_id"
           ],
-          "tableTo": "community",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "membership_account_id_user_id_fk": {
           "name": "membership_account_id_user_id_fk",
           "tableFrom": "membership",
+          "tableTo": "user",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2854,32 +2854,32 @@
         "profile_date_entry_community_id_membership_id_membership_community_id_id_fk": {
           "name": "profile_date_entry_community_id_membership_id_membership_community_id_id_fk",
           "tableFrom": "profile_date_entry",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "membership_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "profile_date_entry_community_id_field_id_profile_date_field_community_id_id_fk": {
           "name": "profile_date_entry_community_id_field_id_profile_date_field_community_id_id_fk",
           "tableFrom": "profile_date_entry",
+          "tableTo": "profile_date_field",
           "columnsFrom": [
             "community_id",
             "field_id"
           ],
-          "tableTo": "profile_date_field",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2933,6 +2933,14 @@
           "notNull": true,
           "autoincrement": false
         },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'date'"
+        },
         "format": {
           "name": "format",
           "type": "text",
@@ -2977,30 +2985,30 @@
         "profile_date_field_community_id_profile_date_settings_community_id_fk": {
           "name": "profile_date_field_community_id_profile_date_settings_community_id_fk",
           "tableFrom": "profile_date_field",
+          "tableTo": "profile_date_settings",
           "columnsFrom": [
             "community_id"
           ],
-          "tableTo": "profile_date_settings",
           "columnsTo": [
             "community_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "profile_date_field_community_id_section_id_profile_date_section_community_id_id_fk": {
           "name": "profile_date_field_community_id_section_id_profile_date_section_community_id_id_fk",
           "tableFrom": "profile_date_field",
+          "tableTo": "profile_date_section",
           "columnsFrom": [
             "community_id",
             "section_id"
           ],
-          "tableTo": "profile_date_section",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3053,34 +3061,34 @@
         "profile_date_grant_community_id_membership_id_field_id_profile_date_entry_community_id_membership_id_field_id_fk": {
           "name": "profile_date_grant_community_id_membership_id_field_id_profile_date_entry_community_id_membership_id_field_id_fk",
           "tableFrom": "profile_date_grant",
+          "tableTo": "profile_date_entry",
           "columnsFrom": [
             "community_id",
             "membership_id",
             "field_id"
           ],
-          "tableTo": "profile_date_entry",
           "columnsTo": [
             "community_id",
             "membership_id",
             "field_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "profile_date_grant_community_id_recipient_id_membership_community_id_id_fk": {
           "name": "profile_date_grant_community_id_recipient_id_membership_community_id_id_fk",
           "tableFrom": "profile_date_grant",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "recipient_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3162,30 +3170,30 @@
         "profile_date_section_community_id_profile_date_settings_community_id_fk": {
           "name": "profile_date_section_community_id_profile_date_settings_community_id_fk",
           "tableFrom": "profile_date_section",
+          "tableTo": "profile_date_settings",
           "columnsFrom": [
             "community_id"
           ],
-          "tableTo": "profile_date_settings",
           "columnsTo": [
             "community_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "profile_date_section_community_id_parent_id_profile_date_section_community_id_id_fk": {
           "name": "profile_date_section_community_id_parent_id_profile_date_section_community_id_id_fk",
           "tableFrom": "profile_date_section",
+          "tableTo": "profile_date_section",
           "columnsFrom": [
             "community_id",
             "parent_id"
           ],
-          "tableTo": "profile_date_section",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3215,15 +3223,179 @@
         "profile_date_settings_community_id_community_id_fk": {
           "name": "profile_date_settings_community_id_community_id_fk",
           "tableFrom": "profile_date_settings",
+          "tableTo": "community",
           "columnsFrom": [
             "community_id"
           ],
-          "tableTo": "community",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "profile_field_choice": {
+      "name": "profile_field_choice",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "field_id": {
+          "name": "field_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "option_id": {
+          "name": "option_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "profile_field_choice_option": {
+          "name": "profile_field_choice_option",
+          "columns": [
+            "community_id",
+            "field_id",
+            "option_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "profile_field_choice_community_id_membership_id_field_id_profile_date_entry_community_id_membership_id_field_id_fk": {
+          "name": "profile_field_choice_community_id_membership_id_field_id_profile_date_entry_community_id_membership_id_field_id_fk",
+          "tableFrom": "profile_field_choice",
+          "tableTo": "profile_date_entry",
+          "columnsFrom": [
+            "community_id",
+            "membership_id",
+            "field_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "membership_id",
+            "field_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "profile_field_choice_community_id_field_id_option_id_profile_field_option_community_id_field_id_id_fk": {
+          "name": "profile_field_choice_community_id_field_id_option_id_profile_field_option_community_id_field_id_id_fk",
+          "tableFrom": "profile_field_choice",
+          "tableTo": "profile_field_option",
+          "columnsFrom": [
+            "community_id",
+            "field_id",
+            "option_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "field_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "profile_field_choice_community_id_membership_id_field_id_option_id_pk": {
+          "columns": [
+            "community_id",
+            "membership_id",
+            "field_id",
+            "option_id"
+          ],
+          "name": "profile_field_choice_community_id_membership_id_field_id_option_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "profile_field_option": {
+      "name": "profile_field_option",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "field_id": {
+          "name": "field_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "profile_field_option_field_id": {
+          "name": "profile_field_option_field_id",
+          "columns": [
+            "community_id",
+            "field_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "profile_field_option_community_id_field_id_profile_date_field_community_id_id_fk": {
+          "name": "profile_field_option_community_id_field_id_profile_date_field_community_id_id_fk",
+          "tableFrom": "profile_field_option",
+          "tableTo": "profile_date_field",
+          "columnsFrom": [
+            "community_id",
+            "field_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3318,32 +3490,32 @@
         "reply_community_id_thread_id_thread_community_id_id_fk": {
           "name": "reply_community_id_thread_id_thread_community_id_id_fk",
           "tableFrom": "reply",
+          "tableTo": "thread",
           "columnsFrom": [
             "community_id",
             "thread_id"
           ],
-          "tableTo": "thread",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "reply_community_id_author_id_membership_community_id_id_fk": {
           "name": "reply_community_id_author_id_membership_community_id_id_fk",
           "tableFrom": "reply",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "author_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3430,15 +3602,15 @@
         "session_user_id_user_id_fk": {
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3498,28 +3670,28 @@
         "staff_access_log_staff_account_id_user_id_fk": {
           "name": "staff_access_log_staff_account_id_user_id_fk",
           "tableFrom": "staff_access_log",
+          "tableTo": "user",
           "columnsFrom": [
             "staff_account_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "staff_access_log_report_id_chat_message_report_id_fk": {
           "name": "staff_access_log_report_id_chat_message_report_id_fk",
           "tableFrom": "staff_access_log",
+          "tableTo": "chat_message_report",
           "columnsFrom": [
             "report_id"
           ],
-          "tableTo": "chat_message_report",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3611,30 +3783,30 @@
         "thread_community_id_community_id_fk": {
           "name": "thread_community_id_community_id_fk",
           "tableFrom": "thread",
+          "tableTo": "community",
           "columnsFrom": [
             "community_id"
           ],
-          "tableTo": "community",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "thread_community_id_author_id_membership_community_id_id_fk": {
           "name": "thread_community_id_author_id_membership_community_id_id_fk",
           "tableFrom": "thread",
+          "tableTo": "membership",
           "columnsFrom": [
             "community_id",
             "author_id"
           ],
-          "tableTo": "membership",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3671,34 +3843,34 @@
         "thread_outcome_community_id_thread_id_thread_community_id_id_fk": {
           "name": "thread_outcome_community_id_thread_id_thread_community_id_id_fk",
           "tableFrom": "thread_outcome",
+          "tableTo": "thread",
           "columnsFrom": [
             "community_id",
             "thread_id"
           ],
-          "tableTo": "thread",
           "columnsTo": [
             "community_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "thread_outcome_community_id_thread_id_reply_id_reply_community_id_thread_id_id_fk": {
           "name": "thread_outcome_community_id_thread_id_reply_id_reply_community_id_thread_id_id_fk",
           "tableFrom": "thread_outcome",
+          "tableTo": "reply",
           "columnsFrom": [
             "community_id",
             "thread_id",
             "reply_id"
           ],
-          "tableTo": "reply",
           "columnsTo": [
             "community_id",
             "thread_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3853,9 +4025,9 @@
   "views": {},
   "enums": {},
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
+    "tables": {},
+    "columns": {}
   },
   "internal": {
     "indexes": {}

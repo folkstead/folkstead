@@ -5,8 +5,8 @@
 Slice 1 was tested and merged in PR #12 at `c8575d0`. Slice 2 merged in PR #21
 at `1544cc8`. Slice 7 merged in PR #26 and supersedes Slice 3. Slice 5 merged
 in PR #35. Slice 6 merged in PR #51. Slice 8 merged in PR #52. The designs for Slices 4
-and 9 were confirmed on Dec 11, 2026. Slice 9 is authorized for
-implementation. Slice 4 is paused.
+and 9 were confirmed on Dec 11, 2026. Slice 9 is implemented.
+Slice 4 is paused.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -397,29 +397,69 @@ Group-wide and role-based audiences need a separate design.
 
 ## Slice 9 · Community-Visible Fields
 
-**Status** Eligible field confirmed and implementation authorized on Dec 11,
-2026.
+**Status** Implemented. Volunteer interests was confirmed as the eligible field
+and the slice was authorized on Dec 11, 2026.
 
 **Prerequisites** Per-field sharing policies and an approved, low-sensitivity
 field type and use case. Profile Dates remain member-controlled or private.
 
-**Eligible field** **Volunteer interests**, confirmed on Dec 11, 2026. It is an
-optional field where members pick from options the owner defines, for example
-*Can host*, *Can drive*, or *Can set up*. It uses the multiple-selection
-**Choice** type from [profile fields](profile-fields.md#field-baseline). Only the
-Date type exists today, so this slice first adds that Choice type, limited to
-the multiple selection Volunteer interests needs. Date fields never become
-eligible for **Community Visible**.
+Owners can add a **Choice** field, such as **Volunteer interests**, in
+**Admin → Profile Fields**. Members tick any of the options the owner defines,
+for example *Can host*, *Can drive*, or *Can set up*. Choice supports multiple
+selection only. Single selection and the other baseline types are not built.
 
-Consider **Community Visible** for a field that serves a clear purpose on
-shared profiles, such as an optional volunteer-interest field. Label the
-audience before a member enters or edits the value. Saving a value for
-display requires clear confirmation of that audience. Members can leave an
-optional field blank. Whether a field is required is a separate decision from
-who may see it.
+### Confirmed decisions
 
-Offer this policy only when creating an eligible field. Existing private
-fields and stored values retain their previous visibility. Verify that eligible
-fields show the audience before save, reopening a draft requires explicit
-confirmation before publication, and settings and profile requests protect
-unshared values from other members, owners, and outsiders.
+- A Choice field is always **Community Visible**, and that policy exists only
+  on Choice fields. A field's type and this policy are fixed when the field is
+  added. Date fields never become eligible, and existing fields and values
+  keep their visibility.
+- The audience is labeled before the options. A value is shown to Community
+  Members only when the member confirms the audience in the same save. Any
+  other save is a draft only the member can see. Changing the choices clears
+  the confirmation, and a reopened draft stays unconfirmed.
+- Members can leave the field blank, hide a shown value by saving it
+  unconfirmed, or clear it. No field is required; required remains a separate
+  decision from audience.
+- A field has 1–20 options with distinct labels. Renaming, reordering, and
+  adding options keep members' choices, and renaming is for wording only.
+  Removing an option removes it from members' choices in the same
+  transaction. Remaining choices stay shown, and a value left empty is hidden.
+- Archiving hides values. Members can still view and delete them. Restoring
+  keeps them as drafts.
+- Owners see a value under the same rules as other members. Settings never
+  include member values. The Members directory is unchanged.
+- Choices are rows scoped to the community, membership, field, and option. The
+  database rejects a choice that crosses fields or communities. The migration
+  only adds tables and a `type` column that defaults to Date, so existing
+  fields, values, sharing choices, and grants are preserved. The
+  `profile_date_*` tables keep their names.
+
+### Reference
+
+Virtue Crew at `59f08a4f1139973cdc8a1db63acb170598594282`:
+
+- The [meetup areas checkbox group](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L403-L422)
+  and its [validation](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/members.ts#L235-L241)
+  are carried forward as an optional checkbox group that accepts only listed
+  options, de-duplicated.
+- The [About Me audience hint](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L216-L218)
+  and the [show-on-profile setting](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L449-L455)
+  are carried forward as an audience label before entry and a separate show
+  control with a sentence describing what is visible.
+- Folkstead differs: options are owner-defined per community with stable IDs,
+  stored as scoped rows rather than a JSON string, and showing a value needs
+  confirmation with a draft state. Virtue Crew has no owner-defined fields, no
+  multi-choice display on profiles, and no draft confirmation.
+
+### Verification
+
+API tests cover option limits and distinct labels, fixed type and policy,
+option IDs from another community or field, renaming, reordering, adding, and
+removing options, archiving and restoring, and drafts that other members,
+owners, settings, and other communities cannot read. They also cover showing a
+value only with confirmation in the same save, stale and unavailable writes,
+clearing, suspension and membership deletion, database constraints, and a
+migration that preserves existing fields, values, sharing choices, and grants.
+The `volunteer-interests` browser journey covers an owner, a member, a viewer,
+and an outsider, including the editor and inspector at phone width.

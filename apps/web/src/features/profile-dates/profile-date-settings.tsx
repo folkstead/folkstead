@@ -9,14 +9,20 @@ import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
 import { NoticeContext, useAction } from "../../state";
 import { moveBy, removeSection, removeSubsection, sectionReceiver, updateFieldOrder, updateSection, updateSubsection, withDefaultSection } from "./profile-date-layout";
-import type { DateField, DateLayout, DateSection, DateSubsection } from "./profile-date-layout";
-import { DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, dateTemplate, useDateCanvasMotion } from "./profile-date-drag";
-import type { DatePlacement } from "./profile-date-drag";
-import { dateFormatLabels, dateSharingLabels, MoveControls, MoveFieldTo, SectionIconPicker, SettingsPreview } from "./profile-date-settings-controls";
+import type { DateField, DateLayout, DateSection, DateSubsection, NewField, SettingsField } from "./profile-date-layout";
+import { choiceTemplate, DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, dateTemplate, useDateCanvasMotion } from "./profile-date-drag";
+import type { DatePlacement, WidgetKind } from "./profile-date-drag";
+import { ChoiceOptionsEditor, newOption, optionsError } from "./choice-options-editor";
+import type { ChoiceOptionDraft } from "./choice-options-editor";
+import { dateFormatLabels, dateSharingLabels, fieldDetail, MoveControls, MoveFieldTo, SectionIconPicker, SettingsPreview } from "./profile-date-settings-controls";
 
-const emptyField: Omit<DateField, "id" | "archived"> = { name: "", helpText: "", format: "month-day", sharing: "selected-or-community" };
+function emptyField(kind: WidgetKind): NewField {
+  return kind === "date"
+    ? { type: "date", name: "", helpText: "", format: "month-day", sharing: "selected-or-community" }
+    : { type: "choice", name: "", helpText: "", sharing: "community-visible", options: [newOption()] };
+}
 type Selection = { kind: "field" | "group"; id: string };
-type PendingField = { field: typeof emptyField; placement: DatePlacement; launcher: string };
+type PendingField = { field: NewField; placement: DatePlacement; launcher: string };
 
 function insertBefore(ids: string[], id: string, before: string | null) {
   const index = before === null ? -1 : ids.indexOf(before);
@@ -90,12 +96,12 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     focus("inspect-name");
   }
 
-  function startAdd(placement: DatePlacement, launcher: string) {
+  function startAdd(placement: DatePlacement, launcher: string, kind: WidgetKind) {
     if (dragDisabled) return;
     motion.capture();
-    setNewField({ field: emptyField, placement, launcher });
+    setNewField({ field: emptyField(kind), placement, launcher });
     setInvalidName(false);
-    announce(`Adding a date to ${destinations.find(({ id }) => id === placement.container)?.name}.`);
+    announce(`Adding a ${kind} to ${destinations.find(({ id }) => id === placement.container)?.name}.`);
     focus("inspect-name");
   }
 
@@ -104,14 +110,27 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     setDraft((current) => ({ ...current, layout: update(current.layout) }));
   }
 
-  function changeField(id: string, update: Partial<Pick<DateField, "name" | "helpText" | "sharing">>) {
+  function changeField(id: string, update: { name?: string; helpText?: string }) {
     setDraft((current) => ({ ...current, fields: current.fields.map((field) => field.id === id ? { ...field, ...update } : field) }));
   }
 
+  function changeSharing(id: string, sharing: DateField["sharing"]) {
+    setDraft((current) => ({
+      ...current, fields: current.fields.map((field) => field.id === id && field.type === "date" ? { ...field, sharing } : field),
+    }));
+  }
+
+  function changeOptions(id: string, options: ChoiceOptionDraft[]) {
+    setDraft((current) => ({
+      ...current, fields: current.fields.map((field) => field.id === id && field.type === "choice" ? { ...field, options } : field),
+    }));
+  }
+
   function addField() {
-    if (!newField || !newField.field.name.trim()) {
+    const problem = newField?.field.type === "choice" ? optionsError(newField.field.options) : undefined;
+    if (!newField || !newField.field.name.trim() || problem) {
       setInvalidName(true);
-      focus("inspect-name");
+      focus(newField?.field.name.trim() ? "inspect-options" : "inspect-name");
       return;
     }
     const { container, before } = newField.placement;
@@ -128,7 +147,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     focus(field.id);
   }
 
-  function moveField(field: DateField, source: string, { container, before }: DatePlacement, dropped = false) {
+  function moveField(field: SettingsField, source: string, { container, before }: DatePlacement, dropped = false) {
     const destination = destinations.find(({ id }) => id === container);
     if (!destination || before === field.id || (before !== null && !destination.fieldIds.includes(before))) return;
     const order = insertBefore(destination.fieldIds.filter((id) => id !== field.id), field.id, before);
@@ -146,8 +165,8 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   function dropField(source: string, placement: DatePlacement) {
     if (dragDisabled) return;
-    if (source === dateTemplate) {
-      startAdd(placement, `add:${placement.container}`);
+    if (source === dateTemplate || source === choiceTemplate) {
+      startAdd(placement, `add:${placement.container}`, source === dateTemplate ? "date" : "choice");
       return;
     }
     const field = definitions.get(source);
@@ -155,7 +174,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     if (field && origin) moveField(field, origin.id, placement, true);
   }
 
-  function changeArchiveStatus(field: DateField, container: string, archived: boolean) {
+  function changeArchiveStatus(field: SettingsField, container: string, archived: boolean) {
     setDraft((current) => ({
       ...current,
       fields: current.fields.map((item) => item.id === field.id ? { ...item, archived } : item),
@@ -192,7 +211,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         const latest = await api(path, profileDateSettingsSchema);
         if (isCurrent()) {
           resetSettings(latest);
-          announce("Latest Profile Dates settings loaded.");
+          announce("Latest profile fields loaded.");
           focus("add-date");
         }
       } catch (error) {
@@ -209,10 +228,14 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     const parsed = updateProfileDateSettingsSchema.safeParse({ ...settings, expectedRevision: revision });
     if (!parsed.success) {
       setValidateNames(true);
-      action.setStatus({ message: "Enter a name for each date, section, and subsection.", fields: {} });
       const unnamed = draft.fields.find(({ name }) => !name.trim());
+      const unlabeled = draft.fields.find((field) => field.type === "choice" && !field.archived && optionsError(field.options));
+      const optionProblem = unlabeled?.type === "choice" ? optionsError(unlabeled.options) : undefined;
+      action.setStatus({ message: !unnamed && optionProblem ? optionProblem : "Enter a name for each field, section, and subsection.", fields: {} });
       if (unnamed) {
         inspect("field", unnamed.id);
+      } else if (unlabeled) {
+        inspect("field", unlabeled.id);
       } else {
         const unnamedGroup = layout.sections.flatMap((section) => [section, ...section.subsections])
           .find(({ name }) => !name.trim());
@@ -227,7 +250,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         setDraft(saved);
         setLastSaved(saved);
         setValidateNames(false);
-        notice("Profile Dates settings saved.");
+        notice("Profile fields saved.");
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
           if (isCurrent()) {
@@ -255,12 +278,12 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   function fields(ids: string[], container: string) {
     const pendingBefore = newField?.placement.container === container ? newField.placement.before : undefined;
-    const pendingWidget = <li className="date-pending-widget" aria-label="Pending date widget">New date <span>Pending</span></li>;
+    const pendingWidget = <li className="date-pending-widget" aria-label={`Pending ${newField?.field.type} widget`}>New {newField?.field.type} <span>Pending</span></li>;
     return <>
       {(ids.length > 0 || pendingBefore !== undefined) && <ul className="date-list">{ids.map((id, index) => {
         const field = definitions.get(id);
         if (!field) return null;
-        const fieldName = field.name.trim() || "Untitled date";
+        const fieldName = field.name.trim() || `Untitled ${field.type}`;
         const selected = selection?.kind === "field" && selection.id === id && !newField;
         return <Fragment key={id}>
           {pendingBefore === id && pendingWidget}
@@ -270,7 +293,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
               aria-describedby={prefix + "details:" + id}
               onClick={() => inspect("field", id)}>
               <span>{fieldName}</span>
-              <span className="hint" id={prefix + "details:" + id}>{dateFormatLabels[field.format]} · {dateSharingLabels[field.sharing]}</span>
+              <span className="hint" id={prefix + "details:" + id}>{fieldDetail(field)}</span>
             </button>
             <MoveControls name={fieldName} index={index} count={ids.length} disabled={dragDisabled} onMove={(offset) => {
               changeLayout((current) => updateFieldOrder(current, container, (order) => moveBy(order, index, offset)));
@@ -306,7 +329,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         focus(group.id);
       }} />
       <DateAddMenu name={name} id={prefix + "add:" + group.id} disabled={dragDisabled}
-        onAdd={() => startAdd({ container: group.id, before: null }, "add:" + group.id)} />
+        onAdd={(kind) => startAdd({ container: group.id, before: null }, "add:" + group.id, kind)} />
     </div>;
   }
 
@@ -330,12 +353,16 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   function fieldInspector() {
     const field = newField?.field ?? selectedField;
     if (!field) return null;
+    const kind = field.type === "date" ? "Date" : "Choice";
+    const savedField = lastSaved.fields.find(({ id }) => id === selectedField?.id);
+    const savedOptions = savedField?.type === "choice" ? savedField.options : [];
+    const showErrors = newField ? invalidName : validateNames;
     return <>
       <div className="stack-tight">
-        <h3>{newField ? "Add Date Field" : "Date Field"}</h3>
+        <h3>{newField ? `Add ${kind} Field` : `${kind} Field`}</h3>
         <p className="hint">{newField ? creationContainer?.name : fieldContainer?.name}</p>
       </div>
-      <Field label="Field name" error={(newField ? invalidName : validateNames) && !field.name.trim() ? "Enter a field name." : undefined}
+      <Field label="Field name" error={showErrors && !field.name.trim() ? "Enter a field name." : undefined}
         controlProps={{ id: prefix + "inspect-name", value: field.name, maxLength: 60, required: true,
           onChange: (event) => {
             const name = event.target.value;
@@ -348,25 +375,38 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           if (newField) setNewField({ ...newField, field: { ...field, helpText } });
           else if (selectedField) changeField(selectedField.id, { helpText });
         } }} />
-      <Field as="select" label="Sharing options" hint={sharingHint(field.sharing, lastSaved.fields.find(({ id }) => id === selectedField?.id)?.sharing)}
+      {field.type === "date" ? <Field as="select" label="Sharing options"
+        hint={sharingHint(field.sharing, savedField?.type === "date" ? savedField.sharing : undefined)}
         controlProps={{
           value: field.sharing,
           onChange: (event) => {
             const sharing = profileDateSharingSchema.safeParse(event.target.value);
             if (!sharing.success) return;
             if (newField) setNewField({ ...newField, field: { ...field, sharing: sharing.data } });
-            else if (selectedField) changeField(selectedField.id, { sharing: sharing.data });
+            else if (selectedField) changeSharing(selectedField.id, sharing.data);
           },
           children: profileDateSharingSchema.options.map((value) => <option value={value} key={value}>{dateSharingLabels[value]}</option>),
-        }} />
+        }} /> : <>
+        <ChoiceOptionsEditor options={field.options} saved={newField ? [] : savedOptions} addId={prefix + "inspect-options"}
+          error={showErrors ? optionsError(field.options) : undefined}
+          onChange={(options) => {
+            if (newField) setNewField({ ...newField, field: { ...field, options } });
+            else if (selectedField) changeOptions(selectedField.id, options);
+          }} />
+        {newField ? <div className="field">
+          <span className="field-label">Sharing</span>
+          <span>Community Visible</span>
+          <span className="hint">Members see this before they choose. Their choices appear on their profile for Community Members only after they confirm. Sharing is fixed when you add the field.</span>
+        </div> : <p className="hint">Community Visible · Sharing fixed</p>}
+      </>}
       {newField ? <>
-        <Field as="select" label="Date format" hint="Format is fixed when you add the field." controlProps={{
+        {field.type === "date" && <Field as="select" label="Date format" hint="Format is fixed when you add the field." controlProps={{
           value: field.format, onChange: (event) => {
             const format = profileDateFormatSchema.safeParse(event.target.value);
             if (format.success) setNewField({ ...newField, field: { ...field, format: format.data } });
           },
           children: profileDateFormatSchema.options.map((value) => <option value={value} key={value}>{dateFormatLabels[value]}</option>),
-        }} />
+        }} />}
         <div className="row">
           <Button type="button" className="date-compact-button" onClick={addField}>Add field</Button>
           <button type="button" className="date-text-button" onClick={() => {
@@ -376,7 +416,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           }}>Cancel</button>
         </div>
       </> : selectedField && fieldContainer && <>
-        <p className="hint">{dateFormatLabels[field.format]} · Format fixed</p>
+        {field.type === "date" && <p className="hint">{dateFormatLabels[field.format]} · Format fixed</p>}
         <MoveFieldTo key={selectedField.id} destinations={destinations.filter(({ id }) => id !== fieldContainer.id)}
           onMove={(container) => moveField(selectedField, fieldContainer.id, { container, before: null })} />
         <div className="row spread">
@@ -415,7 +455,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
             ? updateSection(current, parent.id, (item) => removeSubsection(item, group))
             : removeSection(current, section));
           setSelection(undefined);
-          announce(`${name} removed. Its dates moved to ${receiver ? groupName(receiver) : "another section"}.`);
+          announce(`${name} removed. Its fields moved to ${receiver ? groupName(receiver) : "another section"}.`);
           focus(receiver?.id ?? "");
         }}>Remove {kind}</button>
         <button type="button" className="date-text-button" onClick={closeInspector}>Done</button>
@@ -426,19 +466,19 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   if (unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
   return <>
-    <PageHeader eyebrow={community.name} title="Profile Fields">Choose the dates members of {community.name} can add to their profiles.</PageHeader>
+    <PageHeader eyebrow={community.name} title="Profile Fields">Choose the fields members of {community.name} can add to their profiles.</PageHeader>
     <form className="stack" onSubmit={save} aria-busy={action.pending} data-release-editing={draft !== lastSaved || !!newField || action.pending || undefined} noValidate>
       <fieldset className="form-stack min-w-0" disabled={action.pending}>
         <DateDragCanvas onDrop={dropField} onDragStart={motion.stop} announce={announce}>
           <div className="layout date-settings-layout">
             <section ref={motion.scope} className="panel date-structure" aria-labelledby={prefix + "structure"}>
               <header className="row spread date-structure-header">
-                <h2 id={prefix + "structure"}>Date Fields and Sections</h2>
+                <h2 id={prefix + "structure"}>Fields and Sections</h2>
                 <button type="button" className="date-text-button" disabled={dragDisabled} onClick={() => addGroup()}>Add section</button>
               </header>
-              <DateToolbox id={prefix + "add-date"} disabled={dragDisabled} onAdd={() => startAdd({
+              <DateToolbox dateId={prefix + "add-date"} choiceId={prefix + "add-choice"} disabled={dragDisabled} onAdd={(kind) => startAdd({
                 container: selectedGroup?.group.id ?? fieldContainer?.id ?? firstSection?.id ?? "", before: null,
-              }, "add-date")} />
+              }, kind === "date" ? "add-date" : "add-choice", kind)} />
               {layout.sections.map((section, index) => <section className="date-group" aria-label={groupName(section)} key={section.id}>
                 {groupHeader(section, index, layout.sections.length, (offset) => {
                   changeLayout((current) => ({ ...current, sections: moveBy(current.sections, index, offset) }));
@@ -454,8 +494,8 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                 </section>)}
               </section>)}
               {archivedFields.length > 0 && <details className="date-archive">
-                <summary>{`Archived dates (${archivedFields.length})`}</summary>
-                <p className="hint">Restored dates return to the end of the first section. Saved dates stay private when restored.</p>
+                <summary>{`Archived fields (${archivedFields.length})`}</summary>
+                <p className="hint">Restored fields return to the end of the first section. Saved values stay private when restored.</p>
                 <ul className="date-list">
                   {archivedFields.map((field) => <li className="date-archived-row" key={field.id}>
                     <span>{field.name}</span>
@@ -470,12 +510,12 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                 <h2>Property Inspector</h2>
                 {newField || (selectedField && fieldContainer) ? fieldInspector()
                   : selectedGroup ? groupInspector(selectedGroup.group, selectedGroup.parent)
-                  : <p className="hint">Select a date, section, or subsection to edit its properties.</p>}
+                  : <p className="hint">Select a field, section, or subsection to edit its properties.</p>}
               </section>
               <div className="stack-tight">
                 {conflict && <>
                   <p className="error" role="alert" tabIndex={-1} id={prefix + "conflict"}>
-                    Profile Dates settings changed since you opened them. Your draft is still here.
+                    Profile fields changed since you opened them. Your draft is still here.
                   </p>
                   <div><Button type="button" variant="secondary" disabled={action.pending} onClick={reload}>Discard draft and reload</Button></div>
                 </>}

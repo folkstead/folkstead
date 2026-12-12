@@ -1,6 +1,9 @@
 import type { ProfileDateSettings } from "../../../../../libs/contracts/src/profile-dates";
 
-export type DateField = ProfileDateSettings["fields"][number];
+export type SettingsField = ProfileDateSettings["fields"][number];
+export type DateField = Extract<SettingsField, { type: "date" }>;
+export type ChoiceField = Extract<SettingsField, { type: "choice" }>;
+export type NewField = Omit<DateField, "id" | "archived"> | Omit<ChoiceField, "id" | "archived">;
 export type DateLayout = ProfileDateSettings["layout"];
 export type DateSection = DateLayout["sections"][number];
 export type DateSubsection = DateSection["subsections"][number];

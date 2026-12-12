@@ -15,7 +15,7 @@ import type { TestApp } from "../testing/test-app.js";
 
 // Community, owner, and active members.
 const table = [
-  ["Rummycube", "Mary B", 12], ["Mahjong 1", "Kyle G", 10], ["Mahjong 2", "Jan G", 8], ["Samba 1", "Kyle G", 18], ["Samba 2", "Mary B", 14],
+  ["Rummikub", "Mary B", 12], ["Mahjong 1", "Kyle G", 10], ["Mahjong 2", "Jan G", 8], ["Samba 1", "Kyle G", 18], ["Samba 2", "Mary B", 14],
   ["Poker Night", "John C", 6], ["Social Group 1", "Debbie N", 20], ["Social Group 2", "Val M", 11], ["Social Group 3", "Lisa M", 5],
 ] as const;
 
@@ -70,7 +70,7 @@ it("fills every community with 5 to 20 active members, the right owner, and a su
     if (name === "Social Group 1") expect(folded).toEqual(expect.arrayContaining(["debbie n", "debbie s"]));
   }
   const memberships = await read("/api/me/communities", mary, communitiesSchema);
-  expect(memberships.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Rummycube", "Samba 2"]);
+  expect(memberships.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Rummikub", "Samba 2"]);
 
   const dylan = await enter("dylan-h");
   const dylanRows = await read("/api/me/communities", dylan, communitiesSchema);
@@ -152,15 +152,15 @@ it("has Chat history, Announcements, pins, shares, and Discussions to browse", a
 
   const mary = await enter("mary-b");
   // Seeded outcomes: the topic's author marked a reply, and members see it on the topic.
-  const rummycube = required((await communityIds(mary)).get("Rummycube"), "Rummycube");
-  const racks = required((await read(`/api/communities/${rummycube}/threads`, mary, threadPageSchema)).items.find(({ title }) => title === "Who has the extra racks?"), "racks thread");
-  const detail = await read(`/api/communities/${rummycube}/threads/${racks.id}`, mary, threadDetailSchema);
+  const rummikub = required((await communityIds(mary)).get("Rummikub"), "Rummikub");
+  const racks = required((await read(`/api/communities/${rummikub}/threads`, mary, threadPageSchema)).items.find(({ title }) => title === "Who has the extra racks?"), "racks thread");
+  const detail = await read(`/api/communities/${rummikub}/threads/${racks.id}`, mary, threadDetailSchema);
   expect(detail.outcome?.body).toBe("I have four in my garage.");
   expect(app.db.select().from(schema.threadOutcome).all().length).toBeGreaterThanOrEqual(2);
   const threads = new Map<string, number>();
   for (const [name, id] of await communityIds(mary)) threads.set(name, (await read(`/api/communities/${id}/threads`, mary, threadPageSchema)).items.length);
   expect(Object.fromEntries(threads)).toEqual({
-    Rummycube: 3, "Mahjong 1": 2, "Mahjong 2": 2, "Samba 1": 4, "Samba 2": 3, "Poker Night": 1, "Social Group 1": 4, "Social Group 2": 2, "Social Group 3": 1,
+    Rummikub: 3, "Mahjong 1": 2, "Mahjong 2": 2, "Samba 1": 4, "Samba 2": 3, "Poker Night": 1, "Social Group 1": 4, "Social Group 2": 2, "Social Group 3": 1,
   });
 });
 

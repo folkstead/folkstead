@@ -1,7 +1,16 @@
+import type { ProfileDateFormat, ProfileDateSharing } from "../../../../libs/contracts/src/profile-dates.js";
 import type * as schema from "../db/schema.js";
 import type { CommunityContent, DateSeed } from "./demo-content.js";
 
-type DateExample = Pick<typeof schema.profileDateField.$inferInsert, "name" | "format" | "sharing">;
+type DateExample = { name: string; format: ProfileDateFormat; sharing?: ProfileDateSharing };
+
+type ChoiceExample = {
+  name: string;
+  helpText: string;
+  options: string[];
+  /** Picks by member display name; `shared: false` is a draft only that member can see. */
+  picks: Record<string, { options: string[]; shared: boolean }>;
+};
 
 export type DemoCommunity = {
   community: Pick<typeof schema.community.$inferInsert, "slug" | "name" | "purpose" | "guidelines" | "theme">;
@@ -10,6 +19,8 @@ export type DemoCommunity = {
   /** A member whose access is suspended, so Community Admin has someone to restore. */
   suspended?: string;
   mainDates: DateExample[];
+  /** A Community Visible Choice field, placed after the dates in the first section. */
+  choice?: ChoiceExample;
   nestedDate?: { section: string; icon: typeof schema.profileDateSection.$inferInsert["icon"]; subsection: string; field: DateExample };
   content: CommunityContent;
 };
@@ -17,7 +28,7 @@ export type DemoCommunity = {
 /** Every user has the same display name in each community. The first eight can sign in from the demo page. */
 export const people = [
   "Mary B", "Kyle G", "Jan G", "John C", "Debbie N", "Val M", "Lisa M", "Dylan H",
-  "Marica S", "Debbie S", "Amber A", "Leeanne K", "Suzy P", "Carol S", "Tina H", "Traci G", "Kamila P", "Caitlyn S",
+  "Marisa B", "Debbie S", "Amber A", "Leeanne K", "Suzy P", "Carol S", "Tina H", "Traci G", "Kamila P", "Caitlyn S",
   "Denise S", "Diane J", "Cheryl A", "Gloria C", "Julie W", "Sue G", "Yuki S",
 ] as const;
 
@@ -44,9 +55,9 @@ function dates(members: string[], selected: Record<string, string[]> = {}, extra
   return [...rows, ...extra];
 }
 
-const rummycubeMembers = ["Mary B", "John C", "Dylan H", "Marica S", "Debbie S", "Carol S", "Traci G", "Kamila P", "Diane J", "Cheryl A", "Julie W", "Sue G"];
-const mahjong1Members = ["Kyle G", "Mary B", "Jan G", "Marica S", "Carol S", "Denise S", "Diane J", "Yuki S", "Julie W", "Dylan H"];
-const mahjong2Members = ["Jan G", "Mary B", "Kyle G", "Marica S", "Carol S", "Denise S", "Diane J", "Dylan H"];
+const rummikubMembers = ["Mary B", "John C", "Dylan H", "Marisa B", "Debbie S", "Carol S", "Traci G", "Kamila P", "Diane J", "Cheryl A", "Julie W", "Sue G"];
+const mahjong1Members = ["Kyle G", "Mary B", "Jan G", "Marisa B", "Carol S", "Denise S", "Diane J", "Yuki S", "Julie W", "Dylan H"];
+const mahjong2Members = ["Jan G", "Mary B", "Kyle G", "Marisa B", "Carol S", "Denise S", "Diane J", "Dylan H"];
 const samba1Members = ["Kyle G", "Mary B", "Debbie N", "Dylan H", "Debbie S", "Amber A", "Leeanne K", "Suzy P", "Tina H", "Traci G", "Caitlyn S", "Gloria C",
   "Julie W", "Yuki S", "Jan G", "Diane J", "Sue G", "Lisa M"];
 const samba2Members = ["Mary B", "Debbie S", "Amber A", "Leeanne K", "Suzy P", "Tina H", "Caitlyn S", "Kamila P", "Denise S", "Gloria C", "Yuki S", "Dylan H",
@@ -57,11 +68,11 @@ const social1Members = ["Debbie N", "Debbie S", "Mary B", "Dylan H", "Val M", "L
 const social2Members = ["Val M", "Mary B", "Debbie S", "Amber A", "Leeanne K", "Dylan H", "Tina H", "Caitlyn S", "Gloria C", "Sue G", "Yuki S"];
 const social3Members = ["Lisa M", "Mary B", "Tina H", "Gloria C", "Dylan H"];
 
-const rummycube: CommunityContent = {
+const rummikub: CommunityContent = {
   threads: [
     { key: "rules", author: "Mary B", daysAgo: 22, title: "House rules we play by",
       body: "Jokers are wild, the first meld needs 30 points, and no one touches the tiles until the table agrees on the rules. Anything to add?",
-      replies: [["Marica S", 3, "Please add: a two-minute turn timer."], ["Carol S", 8, "Seconded. It keeps the evening moving."], ["Dylan H", 20, "As a beginner, I appreciate having the rules written down."]] },
+      replies: [["Marisa B", 3, "Please add: a two-minute turn timer."], ["Carol S", 8, "Seconded. It keeps the evening moving."], ["Dylan H", 20, "As a beginner, I appreciate having the rules written down."]] },
     { key: "racks", author: "Debbie S", daysAgo: 11, title: "Who has the extra racks?",
       body: "We were short two racks last week. Can anyone bring a spare set?", replies: [["John C", 4, "I have four in my garage."], ["Traci G", 9, "I can pick them up from John."]], outcome: 0 },
     { key: "scoring", author: "Diane J", daysAgo: 5, title: "Scoring sheet ideas",
@@ -69,44 +80,44 @@ const rummycube: CommunityContent = {
       replies: [["Kamila P", 6, "Love it. Could it have space for a joker count?"], ["Mary B", 12, "I will print twenty copies."], ["Sue G", 30, "Perfect for Monday."]] },
   ],
   meetups: [
-    { key: "past", state: "confirmed", title: "Rummycube Monday", organizer: "Mary B", inDays: -12, at: "13:00", durationMinutes: 150,
-      description: "Three tables of rummycube and tea. Beginners are welcome.", mode: "in-person", location: "Community hall, table 3", meetingUrl: "",
-      rsvps: [["John C", "yes", true], ["Dylan H", "yes", true], ["Marica S", "yes", true], ["Debbie S", "yes", false], ["Carol S", "yes", true], ["Traci G", "yes", true],
+    { key: "past", state: "confirmed", title: "Rummikub Monday", organizer: "Mary B", inDays: -12, at: "13:00", durationMinutes: 150,
+      description: "Three tables of rummikub and tea. Beginners are welcome.", mode: "in-person", location: "Community hall, table 3", meetingUrl: "",
+      rsvps: [["John C", "yes", true], ["Dylan H", "yes", true], ["Marisa B", "yes", true], ["Debbie S", "yes", false], ["Carol S", "yes", true], ["Traci G", "yes", true],
         ["Kamila P", "yes", false], ["Diane J", "yes", true], ["Cheryl A", "yes", true], ["Julie W", "maybe", false], ["Sue G", "no"]] },
-    { key: "monday", state: "confirmed", title: "Rummycube Monday", organizer: "Mary B", inDays: 4, at: "13:00", durationMinutes: 150,
+    { key: "monday", state: "confirmed", title: "Rummikub Monday", organizer: "Mary B", inDays: 4, at: "13:00", durationMinutes: 150,
       description: "Our usual tables. Table assignments are posted in Chat the night before.", mode: "in-person", location: "Community hall, table 3", meetingUrl: "",
-      rsvps: [["Marica S", "yes", true], ["Carol S", "yes", true], ["Traci G", "yes", false], ["Kamila P", "maybe", false], ["Diane J", "yes", true], ["Sue G", "no"]] },
-    { key: "tournament", state: "proposed", title: "Winter rummycube tournament", organizer: "Marica S", inDays: 16, at: "11:00", durationMinutes: 240,
+      rsvps: [["Marisa B", "yes", true], ["Carol S", "yes", true], ["Traci G", "yes", false], ["Kamila P", "maybe", false], ["Diane J", "yes", true], ["Sue G", "no"]] },
+    { key: "tournament", state: "proposed", title: "Winter rummikub tournament", organizer: "Marisa B", inDays: 16, at: "11:00", durationMinutes: 240,
       description: "A friendly tournament with a prize for the best sportsmanship. Tell us if you can play.", mode: "in-person", location: "Community hall", meetingUrl: "",
       rsvps: [["Carol S", "yes", true], ["Debbie S", "yes", false], ["Cheryl A", "maybe", false]] },
     { key: "lesson", state: "rescheduled", title: "Beginner lesson", organizer: "Kamila P", inDays: 10, at: "18:30", durationMinutes: 75,
-      description: "A gentle walk through the rules, online, for anyone who wants a refresher.", mode: "online", location: "", meetingUrl: "https://meet.example.test/rummycube-lesson",
+      description: "A gentle walk through the rules, online, for anyone who wants a refresher.", mode: "online", location: "", meetingUrl: "https://meet.example.test/rummikub-lesson",
       before: { inDays: 10, at: "14:00" },
       rsvps: [["Mary B", "yes", true], ["Dylan H", "maybe", false], ["John C", "yes", true], ["Debbie S", "yes", true], ["Traci G", "no"]],
       laterRsvps: [["Debbie S", "yes", true]] },
-    { key: "outdoor", state: "cancelled", title: "Outdoor rummycube day", organizer: "Julie W", inDays: 7, at: "12:00", durationMinutes: 180,
+    { key: "outdoor", state: "cancelled", title: "Outdoor rummikub day", organizer: "Julie W", inDays: 7, at: "12:00", durationMinutes: 180,
       description: "Cancelled because rain is forecast. We will try again in spring.", mode: "in-person", location: "Riverside pavilion", meetingUrl: "",
       rsvps: [["Mary B", "yes", true], ["Carol S", "yes", false], ["Sue G", "maybe", false]] },
   ],
   ballots: [
     { title: "Winter tournament date", description: "Pick each day that works for you.", organizer: "Mary B", durationMinutes: 240, mode: "in-person",
       options: [{ inDays: 18, at: "11:00" }, { inDays: 19, at: "11:00" }, { inDays: 25, at: "11:00" }],
-      responses: [["Marica S", [0, 1]], ["Carol S", [1]], ["Debbie S", [0, 1, 2]], ["Traci G", [2]]] },
+      responses: [["Marisa B", [0, 1]], ["Carol S", [1]], ["Debbie S", [0, 1, 2]], ["Traci G", [2]]] },
   ],
   chat: {
     messages: [
-      { author: "Marica S", hoursAgo: 230, body: "What a great Monday. Carol, your sequence of runs was unreal.", reactions: { celebrate: ["Carol S", "Mary B"] } },
+      { author: "Marisa B", hoursAgo: 230, body: "What a great Monday. Carol, your sequence of runs was unreal.", reactions: { celebrate: ["Carol S", "Mary B"] } },
       { author: "Carol S", hoursAgo: 228, body: "Pure luck. I drew three jokers." },
-      { author: "Mary B", hoursAgo: 200, body: "Reminder: the table assignments go up the night before each Monday.", pinned: true, reactions: { like: ["John C", "Dylan H", "Marica S", "Debbie S"] } },
+      { author: "Mary B", hoursAgo: 200, body: "Reminder: the table assignments go up the night before each Monday.", pinned: true, reactions: { like: ["John C", "Dylan H", "Marisa B", "Debbie S"] } },
       { key: "racks", author: "Debbie S", hoursAgo: 170, body: "Does anyone have a spare set of racks?" },
       { author: "John C", hoursAgo: 168, quote: "racks", body: "I will bring four from the garage." },
       { author: "Traci G", hoursAgo: 150, thread: "racks", body: "Started a thread about the racks so we can keep track." },
       { author: "Kamila P", hoursAgo: 130, body: "Learned a new trick for counting points quickly. Happy to share." },
       { author: "Dylan H", hoursAgo: 128, body: "Please do! I am still counting on my fingers.", reactions: { like: ["Kamila P", "Mary B"] } },
       { author: "Diane J", hoursAgo: 96, body: "Scoring sheets are ready. I left a stack in the hall cupboard." },
-      { author: "Mary B", hoursAgo: 72, meetup: "monday", body: "Monday is confirmed. Please RSVP so I can plan the tables.", reactions: { like: ["Marica S", "Carol S", "Diane J"] } },
+      { author: "Mary B", hoursAgo: 72, meetup: "monday", body: "Monday is confirmed. Please RSVP so I can plan the tables.", reactions: { like: ["Marisa B", "Carol S", "Diane J"] } },
       { key: "time", author: "Cheryl A", hoursAgo: 60, body: "Can we start at 12:30 instead?" },
-      { author: "Marica S", hoursAgo: 58, quote: "time", body: "The hall is only free from 1, sorry." },
+      { author: "Marisa B", hoursAgo: 58, quote: "time", body: "The hall is only free from 1, sorry." },
       { author: "Julie W", hoursAgo: 30, body: "Making lemon cake for Monday." },
       { author: "Sue G", hoursAgo: 12, body: "Yes please. I will bring the tea.", reactions: { love: ["Julie W"] } },
       { author: "Carol S", hoursAgo: 6, body: "Does anyone have a ride from the north side?" },
@@ -116,12 +127,12 @@ const rummycube: CommunityContent = {
   },
   announcements: {
     messages: [
-      { author: "Mary B", hoursAgo: 220, body: "Welcome to Rummycube! Check Meetups for the next table and say hello in Chat.", reactions: { love: ["Dylan H", "John C", "Marica S"] } },
+      { author: "Mary B", hoursAgo: 220, body: "Welcome to Rummikub! Check Meetups for the next table and say hello in Chat.", reactions: { love: ["Dylan H", "John C", "Marisa B"] } },
       { author: "Mary B", hoursAgo: 40, body: "A winter tournament is being planned. Vote for dates in Meetups.", pinned: true },
     ],
-    readBehind: { "John C": 1, "Dylan H": 2, "Marica S": 1, "Carol S": 1, "Cheryl A": 2 },
+    readBehind: { "John C": 1, "Dylan H": 2, "Marisa B": 1, "Carol S": 1, "Cheryl A": 2 },
   },
-  dates: dates(rummycubeMembers, { "Marica S": ["John C", "Dylan H", "Mary B"] }),
+  dates: dates(rummikubMembers, { "Marisa B": ["John C", "Dylan H", "Mary B"] }),
 };
 
 const mahjong1: CommunityContent = {
@@ -136,11 +147,11 @@ const mahjong1: CommunityContent = {
   meetups: [
     { key: "past", state: "confirmed", title: "Thursday mahjong", organizer: "Kyle G", inDays: -10, at: "14:00", durationMinutes: 180,
       description: "Two tables, tea and cookies.", mode: "in-person", location: "Library game room", meetingUrl: "",
-      rsvps: [["Mary B", "yes", true], ["Jan G", "yes", true], ["Marica S", "yes", false], ["Carol S", "yes", true], ["Denise S", "yes", true], ["Diane J", "yes", true],
+      rsvps: [["Mary B", "yes", true], ["Jan G", "yes", true], ["Marisa B", "yes", false], ["Carol S", "yes", true], ["Denise S", "yes", true], ["Diane J", "yes", true],
         ["Yuki S", "maybe", false]] },
     { key: "thursday", state: "confirmed", title: "Thursday mahjong", organizer: "Kyle G", inDays: 2, at: "14:00", durationMinutes: 180,
       description: "Table assignments will be posted the night before.", mode: "in-person", location: "Library game room", meetingUrl: "",
-      rsvps: [["Mary B", "yes", true], ["Marica S", "yes", true], ["Denise S", "yes", false], ["Diane J", "maybe", false], ["Yuki S", "yes", true], ["Julie W", "no"]] },
+      rsvps: [["Mary B", "yes", true], ["Marisa B", "yes", true], ["Denise S", "yes", false], ["Diane J", "maybe", false], ["Yuki S", "yes", true], ["Julie W", "no"]] },
     { key: "lesson", state: "cancelled", title: "Beginner lesson", organizer: "Carol S", inDays: 8, at: "10:30", durationMinutes: 120,
       description: "Cancelled because the room is booked. We will find a new date.", mode: "in-person", location: "Library game room", meetingUrl: "",
       rsvps: [["Jan G", "yes", true], ["Mary B", "yes", false], ["Denise S", "maybe", false], ["Yuki S", "no"]] },
@@ -154,7 +165,7 @@ const mahjong1: CommunityContent = {
       { author: "Denise S", hoursAgo: 200, body: "Thank you for hosting, Kyle. The jasmine tea was perfect.", reactions: { love: ["Kyle G"] } },
       { author: "Kyle G", hoursAgo: 198, body: "My pleasure. The bamboo set is on its last legs though." },
       { author: "Carol S", hoursAgo: 150, thread: "tiles", body: "Opened a thread about replacing the tile set.", reactions: { like: ["Kyle G", "Jan G"] } },
-      { author: "Marica S", hoursAgo: 120, body: "Table 2 tips: bring a cushion. Those chairs are hard." },
+      { author: "Marisa B", hoursAgo: 120, body: "Table 2 tips: bring a cushion. Those chairs are hard." },
       { author: "Kyle G", hoursAgo: 96, body: "Table assignments are in the thread. Please check yours.", pinned: true },
       { author: "Yuki S", hoursAgo: 60, body: "Can someone remind me what a kong scores?" },
       { author: "Diane J", hoursAgo: 58, body: "Four of a kind. I will bring the scoring card." },
@@ -165,7 +176,7 @@ const mahjong1: CommunityContent = {
   },
   announcements: {
     messages: [{ author: "Kyle G", hoursAgo: 60, body: "Thursday tables are set. Check the thread for your table and bring a snack to share.", reactions: { like: ["Mary B", "Jan G"] } }],
-    readBehind: { "Jan G": 1, "Marica S": 1 },
+    readBehind: { "Jan G": 1, "Marisa B": 1 },
   },
   dates: dates(mahjong1Members, { "Denise S": ["Jan G", "Kyle G"] }),
 };
@@ -174,7 +185,7 @@ const mahjong2: CommunityContent = {
   threads: [
     { key: "sets", author: "Jan G", daysAgo: 14, title: "Whose tile set do we use?",
       body: "We have two sets between us. Let us decide who brings which so the tables stay balanced.",
-      replies: [["Kyle G", 4, "I can bring the acrylic set."], ["Marica S", 9, "I have a travel set for a third table."]] },
+      replies: [["Kyle G", 4, "I can bring the acrylic set."], ["Marisa B", 9, "I have a travel set for a third table."]] },
     { key: "etiquette", author: "Carol S", daysAgo: 7, title: "Table etiquette reminders",
       body: "Gentle reminders: no phones at the table, and let a player finish their discard before you pick it up.",
       replies: [["Jan G", 2, "Thank you for saying this kindly."]] },
@@ -182,11 +193,11 @@ const mahjong2: CommunityContent = {
   meetups: [
     { key: "past", state: "confirmed", title: "Mahjong night", organizer: "Jan G", inDays: -9, at: "18:30", durationMinutes: 150,
       description: "Two tables, dessert, and a lot of laughing.", mode: "in-person", location: "Jan's dining room", meetingUrl: "",
-      rsvps: [["Mary B", "yes", true], ["Kyle G", "yes", true], ["Marica S", "yes", false], ["Carol S", "yes", true], ["Denise S", "yes", true], ["Diane J", "maybe", false]] },
+      rsvps: [["Mary B", "yes", true], ["Kyle G", "yes", true], ["Marisa B", "yes", false], ["Carol S", "yes", true], ["Denise S", "yes", true], ["Diane J", "maybe", false]] },
     { key: "night", state: "confirmed", title: "Mahjong night", organizer: "Jan G", inDays: 5, at: "18:30", durationMinutes: 150,
       description: "Same tables as last time. Bring a dessert if you can.", mode: "in-person", location: "Jan's dining room", meetingUrl: "",
       rsvps: [["Mary B", "yes", true], ["Kyle G", "yes", true], ["Carol S", "yes", false], ["Denise S", "maybe", false], ["Dylan H", "yes", true]] },
-    { key: "swap", state: "proposed", title: "Tile swap and table assignments", organizer: "Marica S", inDays: 12, at: "18:00", durationMinutes: 120,
+    { key: "swap", state: "proposed", title: "Tile swap and table assignments", organizer: "Marisa B", inDays: 12, at: "18:00", durationMinutes: 120,
       description: "Try a new rotation so each player meets everyone.", mode: "in-person", location: "Community room", meetingUrl: "",
       rsvps: [["Carol S", "yes", true], ["Diane J", "maybe", false]] },
   ],
@@ -197,8 +208,8 @@ const mahjong2: CommunityContent = {
       { author: "Dylan H", hoursAgo: 150, body: "I would love the recipe, Diane." },
       { author: "Diane J", hoursAgo: 148, body: "Posting it tonight." },
       { author: "Jan G", hoursAgo: 100, body: "Table assignments for Saturday: I will post them here the night before.", pinned: true },
-      { author: "Marica S", hoursAgo: 70, body: "Can I request a table with Carol? She teaches the best strategy." },
-      { author: "Carol S", hoursAgo: 50, body: "You are too kind.", reactions: { love: ["Marica S"] } },
+      { author: "Marisa B", hoursAgo: 70, body: "Can I request a table with Carol? She teaches the best strategy." },
+      { author: "Carol S", hoursAgo: 50, body: "You are too kind.", reactions: { love: ["Marisa B"] } },
       { author: "Denise S", hoursAgo: 24, body: "Running ten minutes late next time. Please start without me." },
       { author: "Diane J", hoursAgo: 4, body: "Anyone want to carpool?" },
     ],
@@ -206,7 +217,7 @@ const mahjong2: CommunityContent = {
   },
   announcements: {
     messages: [{ author: "Jan G", hoursAgo: 60, body: "Mahjong night is confirmed. Please RSVP so I know how many tables to set.", reactions: { like: ["Kyle G", "Mary B", "Carol S"] } }],
-    readBehind: { "Kyle G": 1, "Marica S": 1, "Denise S": 1 },
+    readBehind: { "Kyle G": 1, "Marisa B": 1, "Denise S": 1 },
   },
   dates: dates(mahjong2Members, { "Carol S": ["Kyle G", "Jan G"] }),
 };
@@ -536,8 +547,8 @@ const social3: CommunityContent = {
 };
 
 export const communities: DemoCommunity[] = [
-  { community: { slug: "rummycube", name: "Rummycube", purpose: "Friendly tables of rummycube and tea.", guidelines: "Be kind, play fair, and help newcomers learn.", theme: "clay" },
-    members: rummycubeMembers, mainDates: [birthday, joined], content: rummycube },
+  { community: { slug: "rummikub", name: "Rummikub", purpose: "Friendly tables of rummikub and tea.", guidelines: "Be kind, play fair, and help newcomers learn.", theme: "clay" },
+    members: rummikubMembers, mainDates: [birthday, joined], content: rummikub },
   { community: { slug: "mahjong-1", name: "Mahjong 1", purpose: "Thursday mahjong with rotating tables.", guidelines: "Respect each table and let every player finish a turn.", theme: "ink" },
     members: mahjong1Members, mainDates: [birthday, joined], content: mahjong1 },
   { community: { slug: "mahjong-2", name: "Mahjong 2", purpose: "A smaller mahjong group that meets on weekends.", guidelines: "Arrive on time and bring a dessert when you can.", theme: "ink" },
@@ -551,7 +562,16 @@ export const communities: DemoCommunity[] = [
   { community: { slug: "poker-night", name: "Poker Night", purpose: "A friendly game with a rotating host.", guidelines: "Keep stakes small and the mood light.", theme: "ink" },
     members: pokerMembers, mainDates: [birthday, joined], content: poker },
   { community: { slug: "social-group-1", name: "Social Group 1", purpose: "Coffee, dinners, and day trips for neighbors.", guidelines: "Everyone is welcome and every plan is optional.", theme: "grove" },
-    members: social1Members, mainDates: [birthday, joined], content: social1 },
+    members: social1Members, mainDates: [birthday, joined], content: social1,
+    choice: {
+      name: "Volunteer interests", helpText: "Tick anything you’re happy to help with.",
+      options: ["Can host", "Can drive", "Can set up", "Can bring food"],
+      picks: {
+        "Val M": { options: ["Can host", "Can set up"], shared: true },
+        "Lisa M": { options: ["Can drive"], shared: true },
+        "Dylan H": { options: ["Can set up"], shared: false },
+      },
+    } },
   { community: { slug: "social-group-2", name: "Social Group 2", purpose: "Brunches and movie nights.", guidelines: "Be welcoming and reply to plans so we can book.", theme: "grove" },
     members: social2Members, mainDates: [birthday, joined], content: social2 },
   { community: { slug: "social-group-3", name: "Social Group 3", purpose: "A small group for tea and crafts.", guidelines: "Keep it cozy and kind.", theme: "clay" },
