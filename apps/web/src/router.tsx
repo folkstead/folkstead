@@ -126,12 +126,15 @@ function Shell() {
             <HeaderChangelog />
           </div>
           <div className="topbar-actions">
-            <DisplayModeControl />
             {email !== undefined ? <nav className="account-nav" aria-label="Account">
               <Link to="/communities" className="account-nav-link" activeOptions={{ exact: true }}>Your Communities</Link>
               <DebugMenu />
+              <DisplayModeControl />
               <AccountMenu email={email} />
-            </nav> : <DebugMenu />}
+            </nav> : <>
+              <DebugMenu />
+              <DisplayModeControl />
+            </>}
           </div>
         </header>
         <RouteProgress />

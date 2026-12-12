@@ -105,7 +105,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
       const buttons = [...element.querySelectorAll("button")].map(button => button.getAttribute("aria-label") ?? button.textContent?.trim());
       return buttons;
     });
-    expect(topbarButtons).toEqual([expect.stringMatching(/^Switch to (light|dark) mode$/), "Debug", "Account menu"]);
+    expect(topbarButtons).toEqual(["Debug", expect.stringMatching(/^Switch to (light|dark) mode$/), "Account menu"]);
 
     // Desktop shows Your Communities in the header, so the menu does not repeat it.
     const desktopHeader = page.getByRole("banner");

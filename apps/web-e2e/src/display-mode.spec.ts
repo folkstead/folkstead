@@ -159,6 +159,11 @@ test("Display mode is an icon button that stays compact, keyboard-operable, and 
     expect(box.height).toBe(44);
     await expect(control).toHaveText("");
     await expect(control.locator("svg")).toBeVisible();
+    // Debug sits immediately to the left of the display mode button.
+    const debug = await page.getByRole("banner").getByRole("button", { name: "Debug", exact: true }).boundingBox();
+    if (!debug) throw new Error("Expected the Debug menu in development builds");
+    expect(debug.x + debug.width).toBeLessThanOrEqual(box.x);
+    expect(box.x - (debug.x + debug.width)).toBeLessThanOrEqual(8);
   }
 
   await control.focus();
