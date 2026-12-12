@@ -121,6 +121,6 @@ npx --yes pnpm@12.26.0 exec playwright install chromium
 npx --yes pnpm@12.26.0 e2e
 ```
 
-The browser suite starts and stops a test API and Vite server, and deletes its temporary SQLite and logo data on exit. It uses ports 5273 and 3273, configurable with `FOLKSTEAD_E2E_WEB_PORT` and `FOLKSTEAD_E2E_API_PORT`. Failed test traces in `test-results/` can contain test account or invitation data.
+The browser suite starts and stops a test API and Vite server, and deletes its temporary SQLite and logo data on exit. Locally it picks free web and API ports and prints them, so several runs can share a machine; set `FOLKSTEAD_E2E_WEB_PORT` and `FOLKSTEAD_E2E_API_PORT` to choose them. CI uses ports 5273 and 3273. Failed test traces in `test-results/` can contain test account or invitation data.
 
 The build places browser assets in `dist/web` and the API entry point in `dist/api/apps/api/src/main.js`. Run that entry point from the repository root so it can find the committed migrations and browser build. Production mode requires an HTTPS origin, an explicit auth secret, and TLS SMTP settings supplied through the environment. The [deployment plan](plans/deployment.md) and [VM runbook](../deploy/gce/README.md) cover the hosted release.
