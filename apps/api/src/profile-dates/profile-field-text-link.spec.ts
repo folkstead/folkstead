@@ -29,7 +29,7 @@ beforeAll(async () => {
 afterAll(async () => app?.close());
 
 const settingsPath = (id: string) => "/api/communities/" + id + "/profile-dates/settings";
-const base = { helpText: "", archived: false, sharing: "community-visible" };
+const base = { helpText: "", archived: false, required: false, sharing: "community-visible" };
 const textField = (format: "short" | "multiline" = "short", extra: object = {}) => ({
   ...base, id: randomUUID(), type: "text", name: format === "short" ? "Home town" : "About me", format, ...extra,
 });

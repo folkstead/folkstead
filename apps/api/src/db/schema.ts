@@ -700,6 +700,8 @@ export const profileDateField = sqliteTable("profile_date_field", {
   // Only choice, text, and link fields can be community-visible.
   format: text("format", { enum: ["month-day", "full-date", "single", "multiple", "short", "multiline", "https", "none"] }).notNull(),
   archived: integer("archived", { mode: "boolean" }).notNull(),
+  // Members missing a required value are nudged, never blocked.
+  required: integer("required", { mode: "boolean" }).notNull().default(false),
   sharing: text("sharing", { enum: ["only-me", "selected-members", "member-chooses", "selected-or-community", "community-visible"] }).notNull().default("member-chooses"),
   position: integer("position").notNull(),
 }, (table) => [
@@ -721,6 +723,19 @@ export const profileDateEntry = sqliteTable("profile_date_entry", {
   foreignKey({ columns: [table.communityId, table.fieldId], foreignColumns: [profileDateField.communityId, profileDateField.id] })
     .onDelete("cascade"),
   index("profile_date_entry_field").on(table.communityId, table.fieldId),
+]);
+
+/** The required fields a member was missing when they dismissed the Home card. */
+export const profileRequiredDismissal = sqliteTable("profile_required_dismissal", {
+  communityId: text("community_id").notNull(),
+  membershipId: text("membership_id").notNull(),
+  fieldId: text("field_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.membershipId, table.fieldId] }),
+  foreignKey({ columns: [table.communityId, table.membershipId], foreignColumns: [membership.communityId, membership.id] })
+    .onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.fieldId], foreignColumns: [profileDateField.communityId, profileDateField.id] })
+    .onDelete("cascade"),
 ]);
 
 export const accountUsualTimes = sqliteTable("account_usual_times", {

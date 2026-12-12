@@ -3,21 +3,22 @@ import { and, asc, eq, inArray, isNotNull, ne, notInArray, sql } from "drizzle-o
 import {
   allowsCommunityMembers, allowsSelectedMembers, deleteProfileDateEntrySchema, isProfileDateValue, profileLinkSchema, profileTextValueSchema,
   putProfileChoiceEntrySchema, putProfileDateEntrySchema, putProfileEmailEntrySchema, putProfileLinkEntrySchema, putProfilePhoneEntrySchema,
-  putProfileTextEntrySchema, updateProfileDateSettingsSchema,
+  putProfileTextEntrySchema, dismissRequiredProfileSchema, updateProfileDateSettingsSchema,
 } from "../../../../libs/contracts/src/profile-dates.js";
 import type {
-  ProfileChoiceSelection, ProfileDateFormat, ProfileDateSettings, ProfileDateSharing, ProfileField, ProfileSectionIcon, SelfProfileDates, SharedMemberProfile, UpdateProfileDateSettings,
+  ProfileChoiceSelection, ProfileDateFormat, ProfileDateSettings, ProfileDateSharing, ProfileField, ProfileSectionIcon, RequiredProfile, RequiredProfileCounts, SelfProfileDates, SharedMemberProfile, UpdateProfileDateSettings,
 } from "../../../../libs/contracts/src/profile-dates.js";
 import { activeCommunityMember, MembershipGuard, missingCommunity } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import {
-  membership, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldOption, user,
+  membership, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldOption, profileRequiredDismissal, user,
 } from "../db/schema.js";
 import { clearFieldGrants, replaceGrants, requireAvailableRecipients } from "./profile-date-grants.js";
 import type { Transaction } from "./profile-date-grants.js";
 import { readChoices, readOptions, replaceChoices, requireFieldOptions, saveOptions } from "./profile-field-choices.js";
 import type { ChoiceOption } from "./profile-field-choices.js";
+import { completions, readRequired, requiredFields } from "./profile-required.js";
 import { validation } from "../validation.js";
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: "base" });
@@ -51,29 +52,29 @@ type StoredFormat = typeof profileDateField.$inferSelect["format"];
 function toField(
   row: typeof profileDateField.$inferSelect, options: ChoiceOption[],
 ): ProfileField {
-  const { id, name, helpText, archived, sharing, format } = row;
+  const { id, name, helpText, archived, sharing, format, required } = row;
   switch (row.type) {
     case "choice":
       if (sharing !== "community-visible") throw new Error("A choice field must be Community Visible.");
       if (format !== "single" && format !== "multiple") throw new Error("A choice field must be single or multiple.");
-      return { id, type: "choice", name, helpText, archived, sharing, selection: format, options };
+      return { id, type: "choice", name, helpText, archived, required, sharing, selection: format, options };
     case "text":
       if (sharing !== "community-visible") throw new Error("A text field must be Community Visible.");
       if (format !== "short" && format !== "multiline") throw new Error("A text field must be short or multiline.");
-      return { id, type: "text", name, helpText, archived, sharing, format };
+      return { id, type: "text", name, helpText, archived, required, sharing, format };
     case "link":
       if (sharing !== "community-visible") throw new Error("A link field must be Community Visible.");
       if (format !== "https") throw new Error("A link field must be https.");
-      return { id, type: "link", name, helpText, archived, sharing };
+      return { id, type: "link", name, helpText, archived, required, sharing };
     case "date":
       if (sharing === "community-visible") throw new Error("A date field cannot be Community Visible.");
       if (format !== "month-day" && format !== "full-date") throw new Error("A date field must be a month and day or a full date.");
-      return { id, type: "date", name, helpText, archived, sharing, format };
+      return { id, type: "date", name, helpText, archived, required, sharing, format };
     case "phone":
     case "email":
       if (sharing === "community-visible") throw new Error("A " + row.type + " field cannot be Community Visible.");
       if (format !== "none") throw new Error("A " + row.type + " field has no format.");
-      return { id, type: row.type, name, helpText, archived, sharing };
+      return { id, type: row.type, name, helpText, archived, required, sharing };
     default:
       return unreachable(row.type);
   }
@@ -258,12 +259,12 @@ export class ProfileDatesService {
         }).run();
       }
       for (const field of input.fields) {
-        const { id, type, name, helpText, archived, sharing } = field;
+        const { id, type, name, helpText, archived, required, sharing } = field;
         const format = storedFormat(field);
         const { sectionId, position } = placements.get(field.id) ?? { sectionId: null, position: 0 };
-        tx.insert(profileDateField).values({ id, type, format, name, helpText, archived, sharing, communityId, sectionId, position })
+        tx.insert(profileDateField).values({ id, type, format, name, helpText, archived, required, sharing, communityId, sectionId, position })
           .onConflictDoUpdate({
-            target: profileDateField.id, set: { name, helpText, archived, sharing, sectionId, position },
+            target: profileDateField.id, set: { name, helpText, archived, required, sharing, sectionId, position },
           }).run();
         if (field.type === "choice") saveOptions(tx, communityId, field.id, field.options);
       }
@@ -271,6 +272,11 @@ export class ProfileDatesService {
         eq(profileDateSection.communityId, communityId), notInArray(profileDateSection.id, sectionIds),
       )).run();
 
+      // A field that stops being required is no longer a dismissed gap; requiring it again brings the card back.
+      tx.delete(profileRequiredDismissal).where(and(
+        eq(profileRequiredDismissal.communityId, communityId),
+        inArray(profileRequiredDismissal.fieldId, input.fields.filter((field) => field.archived || !field.required).map(({ id }) => id)),
+      )).run();
       const noCommunity = input.fields.filter((field) => field.archived || !allowsCommunityMembers(field.sharing)).map((field) => field.id);
       tx.update(profileDateEntry).set({ shared: false, version: sql`${profileDateEntry.version} + 1` })
         .where(and(
@@ -342,10 +348,10 @@ export class ProfileDatesService {
           case "date":
           case "phone":
           case "email": {
-            const { archived, sharing, ...rest } = field;
+            const { archived, required, sharing, ...rest } = field;
             if (!archived) {
               activeFields.push({
-                ...rest, sharing, value: entry?.value ?? null,
+                ...rest, required, sharing, value: entry?.value ?? null,
                 shared: allowsCommunityMembers(sharing) && (entry?.shared ?? false), version,
                 recipients: allowsSelectedMembers(sharing)
                   ? recipients.filter((recipient) => recipient.fieldId === field.id)
@@ -364,6 +370,43 @@ export class ProfileDatesService {
       return {
         revision, membershipId: actor.id, displayName: actor.displayName,
         fields: activeFields, layout: activeFields.length ? layout : emptyLayout, inactiveEntries,
+      };
+    });
+  }
+
+  required(accountId: string, communityId: string): RequiredProfile {
+    return this.db.transaction((tx) => {
+      const { membership: actor } = this.memberships.require(accountId, communityId);
+      return readRequired(tx, communityId, actor.id, this.readSettings(tx, communityId));
+    });
+  }
+
+  dismissRequired(accountId: string, communityId: string, body: unknown) {
+    this.db.transaction((tx) => {
+      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { fieldIds } = validation(dismissRequiredProfileSchema, body);
+      const asked = new Set(fieldIds);
+      const { missing } = readRequired(tx, communityId, actor.id, this.readSettings(tx, communityId));
+      tx.delete(profileRequiredDismissal).where(and(
+        eq(profileRequiredDismissal.communityId, communityId), eq(profileRequiredDismissal.membershipId, actor.id),
+      )).run();
+      for (const { id } of missing) {
+        if (asked.has(id)) tx.insert(profileRequiredDismissal).values({ communityId, membershipId: actor.id, fieldId: id }).run();
+      }
+    }, { behavior: "immediate" });
+  }
+
+  requiredCounts(accountId: string, communityId: string): RequiredProfileCounts {
+    return this.db.transaction((tx) => {
+      this.memberships.require(accountId, communityId, "owner");
+      const required = requiredFields(this.readSettings(tx, communityId));
+      const done = completions(tx, communityId, required.map(({ id }) => id));
+      const active = new Set(tx.select({ id: membership.id }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
+        .where(and(eq(membership.communityId, communityId), activeCommunityMember())).all().map(({ id }) => id));
+      return {
+        fields: required.map(({ id }) => ({
+          fieldId: id, missing: [...active].filter((membershipId) => !done.get(id)?.has(membershipId)).length,
+        })),
       };
     });
   }
@@ -500,6 +543,13 @@ export class ProfileDatesService {
       tx.insert(profileDateEntry).values({ ...scope, ...values }).onConflictDoUpdate({
         target: [profileDateEntry.communityId, profileDateEntry.membershipId, profileDateEntry.fieldId], set: values,
       }).run();
+      // A completed field is no longer a dismissed gap; clearing it later is a fresh gap.
+      if (input.kind !== "clear") {
+        tx.delete(profileRequiredDismissal).where(and(
+          eq(profileRequiredDismissal.communityId, communityId), eq(profileRequiredDismissal.membershipId, actor.id),
+          eq(profileRequiredDismissal.fieldId, fieldId),
+        )).run();
+      }
       replaceGrants(tx, scope, recipientIds);
       replaceChoices(tx, scope, optionIds);
     }, { behavior: "immediate" });

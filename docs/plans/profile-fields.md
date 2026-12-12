@@ -305,7 +305,9 @@ optional) and a `profile_required_dismissal` table of
 (`community_id`, `membership_id`, `field_id`) rows. The rows record the required
 fields the member was missing when they dismissed the Home card; they cascade
 with the membership and the field. The card shows when some missing required
-field has no row.
+field has no row. Saving a value removes that field's row, and making a field
+optional or archiving it removes its rows, so a field that later becomes a gap
+again (cleared, or required again) brings the card back.
 
 **Contracts and API** (`libs/contracts/src/profile-dates.ts`):
 

@@ -211,6 +211,13 @@
       "when": 1797071276840,
       "tag": "0029_meetup_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797074646101,
+      "tag": "0030_profile_required_fields",
+      "breakpoints": true
     }
   ]
 }

@@ -128,6 +128,8 @@ function mockApi(handler: Handler, unread?: Handler, { communities = false }: { 
       return Promise.resolve(Response.json({ members: [] }));
     }
     if (/^\/api\/communities\/[\w-]+\/direct-messages\/summary$/.test(path)) return Promise.resolve(Response.json({ unread: 0 }));
+    // Home's required-fields card has its own spec; here no member is missing a required field.
+    if (/^\/api\/communities\/[\w-]+\/profile-dates\/me\/required$/.test(path)) return Promise.resolve(Response.json({ missing: [], dismissed: false }));
     if (/^\/api\/communities\/[\w-]+\/chat\/unread$/.test(path)) {
       return Promise.resolve(unread ? unread(path, options) : Response.json({ announcements: 0, community: 0 }));
     }
