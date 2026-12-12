@@ -4,7 +4,8 @@ import { chatSearchPageSchema } from "@folkstead/contracts/chat";
 import type { ChatFeed, ChatMessage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Field, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
-import { ApiError, api, communityPath } from "../../api";
+import { api, communityPath } from "../../api";
+import { accessDenied } from "../../state";
 import { rememberCount, skeletonCount } from "../../list-memory";
 import { openEventStream } from "../../native";
 import "./chat.css";
@@ -69,7 +70,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
       setError("");
     }).catch((caught: unknown) => {
       if (controller.signal.aborted) return;
-      if (caught instanceof ApiError && (caught.status === 401 || caught.status === 403 || caught.status === 404)) {
+      if (accessDenied(caught)) {
         setItems([]);
         setNextCursor(null);
         setError("Search is unavailable for this community.");

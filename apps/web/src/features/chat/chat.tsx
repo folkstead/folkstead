@@ -8,6 +8,7 @@ import type { SharedThread } from "@folkstead/contracts/conversation";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import { Button, EmptyState, PageHeader, Spinner, Textarea } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath } from "../../api";
+import { accessDenied, useLoad } from "../../state";
 import { openEventStream, urls } from "../../native";
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
 import { ChatActionsHint, MessageBubble } from "./chat-message";
@@ -250,63 +251,44 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
   community: Community; feed: ChatFeed; navigate: ((url: string) => void) | undefined; refresh: number;
 }) {
   const base = chatPath(community.id, feed) + "/pins";
-  const [items, setItems] = useState<ChatMessage[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [pageCursor, setPageCursor] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadedBase, setLoadedBase] = useState("");
-  const [retry, setRetry] = useState(0);
-  const generation = useRef(0);
-  const denied = useRef(false);
-
-  useEffect(() => {
-    if (denied.current) return;
-    const controller = new AbortController();
-    const current = ++generation.current;
-    setLoading(true);
-    void api(base + (pageCursor ? "?cursor=" + encodeURIComponent(pageCursor) : ""), chatPinsPageSchema, { signal: controller.signal }).then((page) => {
-      if (generation.current !== current) return;
-      setItems(page.items);
-      setNextCursor(page.nextCursor);
-      setError(false);
-      setLoadedBase(base);
-      setLoading(false);
-    }).catch((caught: unknown) => {
-      if (generation.current === current && !(caught instanceof DOMException && caught.name === "AbortError")) {
-        if (caught instanceof ApiError && (caught.status === 401 || caught.status === 403 || caught.status === 404)) { denied.current = true; setItems([]); setNextCursor(null); }
-        setError(true);
-        setLoading(false);
-      }
-    });
-    return () => { controller.abort(); generation.current++; };
-  }, [base, pageCursor, refresh, retry]);
-
-  useEffect(() => {
-    const focus = () => setRetry((value) => value + 1);
-    window.addEventListener("focus", focus);
-    return () => window.removeEventListener("focus", focus);
-  }, []);
+  // Once access is denied, nothing reloads until the member asks to retry.
+  const [denied, setDenied] = useState(false);
+  const { state, data: page, reloading, reload } = useLoad(
+    (signal) => api(base + (pageCursor ? "?cursor=" + encodeURIComponent(pageCursor) : ""), chatPinsPageSchema, { signal }),
+    {
+      key: base,
+      revision: (pageCursor ?? "") + ":" + refresh,
+      enabled: !denied,
+      refreshOnFocus: true,
+      onError: (caught) => { if (accessDenied(caught)) setDenied(true); },
+    },
+  );
+  const error = state.status === "error";
+  const loading = state.status === "loading" || reloading;
+  const items = denied ? [] : page?.items ?? [];
+  const nextCursor = denied ? null : page?.nextCursor ?? null;
+  const loaded = page !== undefined;
 
   // Nothing to show: no strip while the first load is in flight, or when the first page is empty.
-  if (!error && (loadedBase !== base || (items.length === 0 && !pageCursor))) return null;
+  if (!error && (!loaded || (items.length === 0 && !pageCursor))) return null;
   return <div className="chat-pins-shell"><details className="chat-pins">
     <summary><svg className="chat-pin-icon" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 4H7l3-4z" /></svg>Pinned Messages</summary>
     <div className="chat-pins-content">
-      {loadedBase === base && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
-      {loadedBase === base && items.map((item) => <div className="chat-pin" key={item.id}>
+      {loaded && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
+      {loaded && items.map((item) => <div className="chat-pin" key={item.id}>
         <p className="meta"><span className="author">{item.author?.displayName ?? "Former member"}</span> · <time dateTime={item.createdAt}>{formatTime(item.createdAt)}</time></p>
         <p className="reading-text">{item.body?.slice(0, 180) ?? attachmentQuote(item)}</p>
         <a href={feedUrl(community.slug, feed, item.id)} onClick={clientLink(navigate)}>View in conversation</a>
       </div>)}
-      <div className="row">{loadedBase === base && pageCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(null)}>Back to newest pins</Button>}
-        {loadedBase === base && nextCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(nextCursor)}>Earlier pins</Button>}</div>
+      <div className="row">{loaded && pageCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(null)}>Back to newest pins</Button>}
+        {loaded && nextCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(nextCursor)}>Earlier pins</Button>}</div>
       {error && <div className="row"><p className="error" role="alert">We couldn’t load pinned messages.</p><Button variant="secondary" onClick={() => {
-        denied.current = false;
-        setRetry((value) => value + 1);
+        setDenied(false);
+        reload();
       }}>Retry pinned messages</Button></div>}
     </div>
-  </details>{loadedBase === base && items[0] && <p className="chat-pin-preview">{items[0].body?.slice(0, 100) ?? attachmentQuote(items[0])}</p>}</div>;
+  </details>{loaded && items[0] && <p className="chat-pin-preview">{items[0].body?.slice(0, 100) ?? attachmentQuote(items[0])}</p>}</div>;
 }
 
 // Touch keyboards have no Shift, so Enter stays a line break there and only the Send button sends.

@@ -3,13 +3,15 @@
 Status: Proposed on Dec 12, 2026, from an audit of `apps/web`, `libs/ui`, and
 `libs/contracts` at `163e4fc`. The four open questions were decided the same
 day (see [Decisions](#decisions)). On Dec 12, 2026, the user authorized all
-eight slices, one PR per slice, run in order. Merging each still needs the
-user's testing and approval.
+eight slices, one PR per slice, run in order. After Slice 1 merged, the user
+approved merging Slices 2–8 once local checks, a smoke check, and CI pass,
+without a separate testing pause.
 
 | Slice | Status |
 | --- | --- |
 | 1. Import aliases | Implemented |
-| 2–8 | Authorized |
+| 2. Access checks and `useLoad` | Implemented |
+| 3–8 | Authorized |
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
 
@@ -193,6 +195,18 @@ access checks alone.
 - Route loaders for these panels. They are menus and page sections, not
   routes.
 - A generic data layer.
+
+**As implemented** The references held on `086c684`, except the
+Profile Fields settings check, which is a local helper at line 33 and now
+calls `accessDenied`. `useLoad` was adopted in three sites: `UnreadFeeds`,
+`PinnedMessages`, and the switcher. It was built on PR #124's preload, which
+loads once on mount and refreshes on each open, with `enabled` true before the
+first open. The report preview stays bespoke. It maps 409, 404, and 400 to
+their own states, refreshes the thread on a newer message version, and
+overwrites its result after a submit, so it would need options beyond the
+sketch. Two small differences: `UnreadFeeds` returns to its loading state when
+the community changes, instead of briefly keeping the previous community's
+counts, and neither site reloads when the router object changes.
 
 **Tests** Add hook tests: abort on unmount; a superseded result is ignored;
 the result is kept across `revision` and `reload`; `enabled: false` sends

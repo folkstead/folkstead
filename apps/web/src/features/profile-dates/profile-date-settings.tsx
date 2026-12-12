@@ -8,7 +8,7 @@ import {
 import type { ProfileDateSettings } from "@folkstead/contracts/profile-dates";
 import { Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
-import { NoticeContext, useAction } from "../../state";
+import { accessDenied, NoticeContext, useAction } from "../../state";
 import { moveBy, removeSection, removeSubsection, sectionReceiver, updateFieldOrder, updateSection, updateSubsection, withDefaultSection } from "./profile-date-layout";
 import type { DateField, DateLayout, DateSection, DateSubsection, NewField, SettingsField } from "./profile-date-layout";
 import { DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, templateKind, useDateCanvasMotion, widgetLabels } from "./profile-date-drag";
@@ -35,10 +35,6 @@ type PendingField = { field: NewField; placement: DatePlacement; launcher: strin
 function insertBefore(ids: string[], id: string, before: string | null) {
   const index = before === null ? -1 : ids.indexOf(before);
   return index < 0 ? [...ids, id] : [...ids.slice(0, index), id, ...ids.slice(index)];
-}
-
-function settingsAccessDenied(error: unknown) {
-  return error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404);
 }
 
 export function ProfileDateSettingsPage(props: { community: Community; initial: ProfileDateSettings }) {
@@ -224,7 +220,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           focus("add-date");
         }
       } catch (error) {
-        if (isCurrent() && settingsAccessDenied(error)) setUnavailable(true);
+        if (isCurrent() && accessDenied(error)) setUnavailable(true);
         else throw error;
       }
     });
@@ -266,7 +262,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
             setConflict(true);
             focus("conflict");
           }
-        } else if (settingsAccessDenied(error)) {
+        } else if (accessDenied(error)) {
           if (isCurrent()) setUnavailable(true);
         } else throw error;
         return;
@@ -279,7 +275,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         }
       } catch (error) {
         if (!isCurrent()) return;
-        if (settingsAccessDenied(error)) setUnavailable(true);
+        if (accessDenied(error)) setUnavailable(true);
         else action.setStatus({ message: "Settings were saved. The latest settings couldn't be loaded.", fields: {} });
       }
     });

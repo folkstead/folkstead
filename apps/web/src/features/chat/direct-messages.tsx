@@ -9,7 +9,7 @@ import type { DirectConversation, DirectMessage, DirectMessagePage } from "@folk
 import type { MemberDirectory } from "@folkstead/contracts/members";
 import { Button, ChevronIcon, EmptyState, Field, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath } from "../../api";
-import { NoticeContext, useCreateOperation } from "../../state";
+import { accessDenied, NoticeContext, useCreateOperation } from "../../state";
 import { skeletonCount } from "../../list-memory";
 import { clientLink, conversationUrl, messagesUrl } from "./chat-links";
 import { ConversationLink, NewMessageLink, conversationName } from "./chat-rail";
@@ -202,7 +202,7 @@ export function DirectConversationPage({ community, initial, contextMessageId, n
       setConversation(await api(path, directConversationSchema, { cache: "no-store" }));
     } catch (error) {
       // Leaving the community, or the conversation going away, ends access: show the standard unavailable page.
-      if (error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404)) void router.invalidate();
+      if (accessDenied(error)) void router.invalidate();
     }
   }
   const refreshRef = useRef(refreshHeader);
