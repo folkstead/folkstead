@@ -20,6 +20,11 @@ services. Components own presentation and interaction; backend services own
 business operations. Split distinct responsibilities when needed rather than
 enforcing arbitrary file-length limits.
 
+Split a component when it holds several independent state machines, not when it
+reaches a line count. Move each into its own hook or part: `ChatThread` held 16
+`useState`, 21 refs, and 8 effects until message sync and the read position
+became `useThreadSync` and `useReadPosition`.
+
 ## Reuse and contracts
 
 Shared buttons, fields, dialogs, avatars, empty states, and save/error feedback

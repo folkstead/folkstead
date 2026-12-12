@@ -365,7 +365,17 @@ leave and return to find the draft.
 
 ## Slice 6: Chat thread hooks
 
+Status: implemented in #PRNUM.
+
 Depends on Slice 5.
+
+**As implemented** `chat.tsx` went from 579 to 313 lines. `ChatThread` keeps
+the outbound message, sending, and the composer. `useThreadSync` takes a
+`links` ref that `ChatThread` fills after `useChatScroll` and
+`useReadPosition`, which both need the sync's messages; the sync reads it only
+from effects and callbacks. Its `updateMessages` captures the scroll anchor and
+then merges, so sending and message changes in `ChatThread` use it too.
+`useReadPosition` owns raising the read sequence from a new initial page.
 
 **Add**
 
