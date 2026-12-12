@@ -219,8 +219,8 @@ Source: `server/src/members.ts`, `client/src/profile.tsx`, `client/src/crew-prof
 | ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
 | --- | --- | --- | --- | --- |
 | D1 | A directory and a profile page for each member | Same | Done | |
-| D2 | Profile photo and bio | Display name only | Missing | Text is in the [field baseline](profile-fields.md#field-baseline); photos need protected uploads |
-| D3 | Optional phone and email, shared with the crew or with chosen members | Date and choice fields; Selected Members sharing for dates | Partial | Phone and Email field types |
+| D2 | Profile photo and bio | Display name only | Missing | A bio is a Text field, decided in [profile fields](profile-fields.md#additional-widgets). A photo needs protected uploads and is unplanned |
+| D3 | Optional phone and email, shared with the crew or with chosen members | Date and choice fields; Selected Members sharing for dates | Partial | Phone and Email widgets with member-chosen audiences, decided in [profile fields](profile-fields.md#additional-widgets); implementation pending |
 | D4 | Preferred Meetup areas | Choice fields | Partial | Likely configuration, once confirmed |
 | D5 | A sobriety date with separate choices for showing it and celebrating it | Profile Dates with per-field sharing | Partial | Opt-in celebrations (decision 7) |
 | D6 | Send a private message from a profile | Direct messages | Done | *Check* the entry point on the profile |
@@ -295,7 +295,7 @@ The user asked on Dec 11, 2026 for the first four to be planned next, each as
 its own plan divided into slices where that fits:
 
 1. Notifications: Web Push first, then categories, timing, and Android.
-2. Profile fields: text, photo, phone, and email.
+2. Profile fields: text, phone, and email are decided in [profile fields](profile-fields.md#additional-widgets). A profile photo remains, and shares protected uploads with Chat photos.
 3. Chat content: photos, mentions, then polls and formatting.
 4. Migration design: map Virtue Crew's data onto Folkstead's model early, so
    later slices are built to receive it.
