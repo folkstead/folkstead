@@ -431,6 +431,22 @@ it("initializes an invited member at both feed tails while keeping retained hist
   expect(history.readSequence).toBe(communityTail);
 });
 
+// A blocked demo request waits until the blocker goes away, which an open SSE stream never does here. Reseeding
+// can take over a second on a slow runner, so this generous limit only turns a real deadlock into a clear failure.
+const deadlockMilliseconds = 15_000;
+
+async function unblocked<T>(pending: Promise<T>, failure: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      pending,
+      new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error(failure)), deadlockMilliseconds); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 it("does not let an open demo SSE stream block ordinary requests or reset chat data", async () => {
   const demo = await openTestApp({ demo: true });
   try {
@@ -445,33 +461,35 @@ it("does not let an open demo SSE stream block ordinary requests or reset chat d
       cookie, headers: { "idempotency-key": randomUUID() }, json: { body: "Reset me" },
     })).status).toBe(201);
     const eventsPath = `/api/communities/${id}/chat/commun%69ty/events/`;
-    const head = await Promise.race([
-      demo.request(`/api/communities/${id}/chat/community/events`, { cookie, method: "HEAD" }),
-      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("HEAD opened an SSE stream")), 1_000)),
-    ]);
+    const head = await unblocked(
+      demo.request(`/api/communities/${id}/chat/community/events`, { cookie, method: "HEAD" }), "HEAD opened an SSE stream",
+    );
     expect(head.status).toBe(204);
-    const afterHead = await Promise.race([
-      demo.request("/api/health"),
-      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("HEAD blocked demo admission")), 1_000)),
-    ]);
-    expect(afterHead.status).toBe(200);
+    expect((await unblocked(demo.request("/api/health"), "HEAD blocked demo admission")).status).toBe(200);
     const stream = await demo.request(eventsPath, { cookie });
     expect(stream.status).toBe(200);
-    const health = await Promise.race([
-      demo.request("/api/health"),
-      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("SSE blocked demo admission")), 1_000)),
-    ]);
-    expect(health.status).toBe(200);
-    const reset = await Promise.race([
-      demo.request("/api/dev/demo/reset", { method: "POST", json: {} }),
-      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("SSE blocked demo reset")), 1_000)),
-    ]);
+    const reader = stream.body?.getReader();
+    if (!reader) throw new Error("Expected an SSE body");
+    let streamOpen = true;
+    const drained = (async () => {
+      try {
+        while (!(await reader.read()).done);
+      } catch {
+        // Cancelling the reader below also ends the stream.
+      }
+      streamOpen = false;
+    })();
+    expect((await unblocked(demo.request("/api/health"), "SSE blocked demo admission")).status).toBe(200);
+    const reset = await unblocked(demo.request("/api/dev/demo/reset", { method: "POST", json: {} }), "SSE blocked demo reset");
     expect(reset.status).toBe(200);
-    await stream.body?.cancel();
+    // The reset finished without waiting for the stream to end: it is still open until the test cancels it.
+    expect(streamOpen).toBe(true);
+    await reader.cancel();
+    await drained;
   } finally {
     await demo.close();
   }
-});
+}, 4 * deadlockMilliseconds);
 
 it("revalidates session expiry and membership revocation on an idle heartbeat", async () => {
   const heartbeatApp = await openTestApp();
