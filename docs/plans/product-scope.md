@@ -63,6 +63,10 @@ provider OAuth, meeting creation integrations, or built-in video now.
 Later integrations may let organizers connect a supported service and create or
 attach a meeting, but generic external URLs must remain available. Keep the core
 meeting information provider-neutral without speculative integration machinery.
+On Dec 11, 2026 the user confirmed optional built-in video rooms per community,
+owner-written pages, and Virtue Crew data migration as
+[parity](virtue-crew-parity.md#confirmed-decisions) goals. None is authorized
+for implementation.
 
 ## Milestones and privacy
 
