@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { profileDateRecipientLimit } from "../../../../../libs/contracts/src/profile-dates";
 import { memberDirectorySchema } from "../../../../../libs/contracts/src/members";
-import { Avatar, Button, Field } from "../../../../../libs/ui/src/controls";
+import { Avatar, Button, Field, Skeleton, SkeletonRegion } from "../../../../../libs/ui/src/controls";
 import { api, communityPath } from "../../api";
 
 export type Recipient = { membershipId: string; displayName: string };
@@ -124,7 +124,15 @@ export function RecipientPicker({ fieldName, communitySlug, selected, directory,
         {selected.length} selected
       </p>
       <div className="member-picker-list">
-        {directory.status === "loading" && directory.members.length === 0 && <p className="hint" role="status">Loading members…</p>}
+        {directory.status === "loading" && directory.members.length === 0 && <SkeletonRegion label="Loading members">
+          <ul aria-hidden="true">
+            {[0, 1, 2].map((row) => <li key={row} className="member-picker-skeleton">
+              <Skeleton shape="block" width={18} height={18} />
+              <Skeleton shape="round" width={28} height={28} />
+              <Skeleton shape="line" width={row % 2 ? "35%" : "50%"} />
+            </li>)}
+          </ul>
+        </SkeletonRegion>}
         {directory.status === "error" && <div className="stack-tight">
           <p className="hint">We couldn’t load members.</p>
           <div><Button type="button" variant="quiet" onClick={onLoad}>Try again</Button></div>

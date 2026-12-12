@@ -30,6 +30,7 @@
   --duration-base: 180ms;
   --duration-slow: 280ms;
   --ease-standard: cubic-bezier(.2, .8, .2, 1);
+  --loading-delay: 200ms; /* Spinners and skeletons stay hidden this long, so fast responses never flash. */
 }
 
 /* Light neutrals, shared by every palette. */

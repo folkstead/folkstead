@@ -51,7 +51,7 @@ export function SignOut({ next, label = "Sign out", variant = "quiet" }: { next?
   const { pending, error, signOut } = useSignOut(next);
   return (
     <div className="stack-tight">
-      <Button type="button" variant={variant} disabled={pending} onClick={signOut}>{label}</Button>
+      <Button type="button" variant={variant} pending={pending} onClick={signOut}>{label}</Button>
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );

@@ -50,6 +50,7 @@
 .chat-search-form > :first-child { flex: 1; min-width: 0; }
 .chat-search-results { min-width: 0; overflow-wrap: anywhere; }
 .chat-search-result { display: grid; gap: 8px; padding: 16px 0; overflow-wrap: anywhere; }
+.chat-search-skeleton-link { display: grid; align-content: center; min-height: 44px; }
 .chat-search-result + .chat-search-result { border-top: 1px solid var(--border); }
 .chat-search-result p { margin: 0; }
 .chat-search-result a, .chat-pin a, .chat-search-reports a { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; }

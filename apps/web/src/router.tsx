@@ -12,7 +12,7 @@ import { directConversationSchema, directMessagePageSchema } from "../../../libs
 import { chatReportDetailSchema, chatReportListSchema, chatReportMineSchema, chatReportSummarySchema, staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "../../../libs/contracts/src/chat-report";
 import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../libs/contracts/src/profile-dates";
 import { memberDirectorySchema } from "../../../libs/contracts/src/members";
-import { BackLink, Button, PageHeader, Toast } from "../../../libs/ui/src/controls";
+import { BackLink, Button, PageHeader, Spinner, Toast } from "../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
 import { AdminSection, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
 import { CommunityReportPage, CommunityReportsPage } from "./features/community-admin/chat-reports-admin";
@@ -803,7 +803,7 @@ const profileDateSettings = createRoute({
     const current = profileDateSettings.useRouteContext().community;
     const initial = profileDateSettings.useLoaderData();
     return <AdminSection slug={current.slug}>
-      <Suspense fallback={<p className="hint" role="status">Loading profile fields…</p>}>
+      <Suspense fallback={<div className="loading-center"><Spinner size="lg" label="Loading profile fields" /></div>}>
         <ProfileDateSettingsPage community={current} initial={initial} />
       </Suspense>
     </AdminSection>;

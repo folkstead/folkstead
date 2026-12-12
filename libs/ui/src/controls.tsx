@@ -2,17 +2,104 @@ import { Slot, Slottable } from "@radix-ui/react-slot";
 import { forwardRef, useEffect, useId } from "react";
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
 
-interface ButtonProps extends ComponentPropsWithoutRef<"button"> {
-  asChild?: boolean;
+type ButtonProps = ComponentPropsWithoutRef<"button"> & {
   variant?: "primary" | "secondary" | "quiet" | "danger";
+} & (
+  | { asChild?: false; pending?: boolean | undefined }
+  | { asChild: true; pending?: never }
+);
+
+/**
+ * A button. While its own action is in flight, set `pending`: the button is disabled and busy, keeps its label and size,
+ * and a spinner covers the label once the loading delay has passed. A caller that passes `aria-disabled` keeps the button
+ * natively enabled, so keyboard focus stays on it; the caller then guards the click. `pending` is not available with `asChild`.
+ */
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { asChild, variant = "primary", className = "", pending, children, ...props }, ref,
+) {
+  const classes = `button button--${variant} ${className}`;
+  if (asChild) return <Slot ref={ref} className={classes} {...props}>{children}</Slot>;
+  if (pending === undefined) return <button ref={ref} className={classes} {...props}>{children}</button>;
+  return (
+    <button ref={ref} className={classes} aria-busy={pending || undefined} data-pending={pending || undefined} {...props} disabled={props.disabled || (pending && props["aria-disabled"] === undefined)}>
+      <span className="button-label">{children}</span>
+      {pending && <span className="button-spinner" aria-hidden="true"><SpinnerRing /></span>}
+    </button>
+  );
+});
+
+function SpinnerRing() {
+  return (
+    <svg className="spinner-ring" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="100%" height="100%"
+      fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+      <circle cx="12" cy="12" r="9" opacity=".25" />
+      <path d="M12 3a9 9 0 0 1 9 9" />
+    </svg>
+  );
 }
 
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { asChild, variant = "primary", className = "", ...props }, ref,
-) {
-  const Component = asChild ? Slot : "button";
-  return <Component ref={ref} className={`button button--${variant} ${className}`} {...props} />;
-});
+interface SpinnerProps {
+  /** What is loading, for assistive technology, such as "Loading members". Never shown as text. */
+  label: string;
+  size?: "lg";
+  className?: string | undefined;
+}
+
+/** A ring for a wait with no predictable shape. It appears after `--loading-delay` and holds still under reduced motion. */
+export function Spinner({ label, size, className = "" }: SpinnerProps) {
+  return (
+    <span className={`spinner ${className}`.trim()} data-size={size} role="status">
+      <SpinnerRing />
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+interface SkeletonProps extends Omit<ComponentProps<"span">, "children" | "role" | "aria-hidden"> {
+  width?: string | number | undefined;
+  height?: string | number | undefined;
+  /**
+   * `line` is a block one text line tall, for a stack of lines in a 1.55 line height; `inline` sits in the line of the text
+   * around it and takes that line's height; `round` is a circle or pill; `block` takes exactly the size given.
+   */
+  shape?: "block" | "line" | "inline" | "round";
+}
+
+/** A `muted` placeholder block, sized by the caller to match what it stands for. Decorative: pair it with a `SkeletonRegion`. */
+export function Skeleton({ width, height, shape = "block", className = "", style, ...props }: SkeletonProps) {
+  return <span className={`skeleton ${className}`.trim()} data-shape={shape} aria-hidden="true" style={{ width, height, ...style }} {...props} />;
+}
+
+interface SkeletonRegionProps extends Omit<ComponentProps<"div">, "role" | "aria-label"> {
+  /** What is loading, for assistive technology, such as "Loading conversations". Never shown as text. */
+  label: string;
+}
+
+/** A busy region of skeletons. It gives assistive technology one label and hides the placeholders themselves. */
+export function SkeletonRegion({ label, children, ...props }: SkeletonRegionProps) {
+  return (
+    <div role="status" {...props}>
+      <span className="sr-only">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/** Rows that match the height and rhythm of `.item-rows` links: a title line, and a meta line when `lines` is 2. */
+export function SkeletonRows({ label, count = 3, lines = 2, className = "" }: { label: string; count?: number; lines?: 1 | 2; className?: string | undefined }) {
+  return (
+    <SkeletonRegion label={label}>
+      <ul className={`item-rows skeleton-rows ${className}`.trim()} aria-hidden="true">
+        {Array.from({ length: count }, (_, index) => (
+          <li key={index}>
+            <Skeleton shape="line" width={index % 2 ? "48%" : "62%"} />
+            {lines === 2 && <Skeleton shape="line" className="meta" width={index % 2 ? "30%" : "40%"} />}
+          </li>
+        ))}
+      </ul>
+    </SkeletonRegion>
+  );
+}
 
 export function Input({ className = "", ...props }: ComponentProps<"input">) {
   return <input className={`input ${className}`} {...props} />;

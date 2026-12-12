@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { Avatar, BackLink, Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Toast, UnreadCount } from "../../../libs/ui/src/controls";
+import { Avatar, BackLink, Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Skeleton, SkeletonRegion, SkeletonRows, Spinner, Toast, UnreadCount } from "../../../libs/ui/src/controls";
 import { IconTile, PanelHeading } from "../../../libs/ui/src/icons";
 
 function render(element: ReactElement) {
@@ -251,4 +253,150 @@ it("renders decorative icons and tiles that never join the accessible name, and 
   } finally {
     large.cleanup();
   }
+});
+
+it("labels a Spinner for assistive technology and shows no visible loading text", () => {
+  const view = render(<><Spinner label="Loading members" /><Spinner size="lg" label="Checking community access" /></>);
+  try {
+    const [small, large] = Array.from(view.container.querySelectorAll<HTMLElement>(".spinner"));
+    expect(small?.getAttribute("role")).toBe("status");
+    expect(small?.textContent).toBe("Loading members");
+    expect(small?.querySelector(".sr-only")?.textContent).toBe("Loading members");
+    expect(small?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(small?.getAttribute("data-size")).toBeNull();
+    expect(large?.getAttribute("data-size")).toBe("lg");
+    expect(large?.querySelector(".sr-only")?.textContent).toBe("Checking community access");
+    expect(Array.from(view.container.querySelectorAll(".spinner")).every((spinner) => spinner.textContent?.match(/…|\.\.\./) === null)).toBe(true);
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("keeps a pending Button's label, disables it, marks it busy, and covers the label with a hidden spinner", () => {
+  const onClick = vi.fn();
+  const view = render(<Button pending onClick={onClick}>Save changes</Button>);
+  try {
+    const button = view.container.querySelector("button");
+    expect(button?.disabled).toBe(true);
+    expect(button?.getAttribute("aria-busy")).toBe("true");
+    expect(button?.hasAttribute("data-pending")).toBe(true);
+    expect(button?.textContent).toBe("Save changes");
+    expect(button?.querySelector(".button-label")?.textContent).toBe("Save changes");
+    expect(button?.querySelector(".button-spinner")?.getAttribute("aria-hidden")).toBe("true");
+    expect(button?.querySelector(".button-spinner [role=status]")).toBeNull();
+    button?.click();
+    expect(onClick).not.toHaveBeenCalled();
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("leaves a Button that is not pending ordinary, and honors its own disabled state while pending", () => {
+  const idle = render(<Button pending={false}>Save changes</Button>);
+  try {
+    const button = idle.container.querySelector("button");
+    expect(button?.disabled).toBe(false);
+    expect(button?.hasAttribute("aria-busy")).toBe(false);
+    expect(button?.querySelector(".button-spinner")).toBeNull();
+    expect(button?.textContent).toBe("Save changes");
+  } finally {
+    idle.cleanup();
+  }
+  const blocked = render(<Button pending={false} disabled>Save changes</Button>);
+  try {
+    expect(blocked.container.querySelector("button")?.disabled).toBe(true);
+  } finally {
+    blocked.cleanup();
+  }
+  const plain = render(<Button>Save changes</Button>);
+  try {
+    expect(plain.container.querySelector(".button-label")).toBeNull();
+  } finally {
+    plain.cleanup();
+  }
+});
+
+it("keeps a pending Button natively enabled when the caller passes aria-disabled, so focus stays", () => {
+  const onClick = vi.fn();
+  const view = render(<Button variant="quiet" pending aria-disabled onClick={onClick}>Refresh</Button>);
+  try {
+    const button = view.container.querySelector("button");
+    expect(button?.disabled).toBe(false);
+    expect(button?.getAttribute("aria-disabled")).toBe("true");
+    expect(button?.getAttribute("aria-busy")).toBe("true");
+    expect(button?.hasAttribute("data-pending")).toBe(true);
+    expect(button?.textContent).toBe("Refresh");
+    expect(button?.querySelector(".button-spinner")?.getAttribute("aria-hidden")).toBe("true");
+    act(() => button?.focus());
+    expect(document.activeElement).toBe(button);
+  } finally {
+    view.cleanup();
+  }
+  const settled = render(<Button pending={false} aria-disabled={false}>Refresh</Button>);
+  try {
+    const button = settled.container.querySelector("button");
+    expect(button?.disabled).toBe(false);
+    expect(button?.hasAttribute("aria-busy")).toBe(false);
+    expect(button?.querySelector(".button-spinner")).toBeNull();
+  } finally {
+    settled.cleanup();
+  }
+});
+
+it("renders Skeleton blocks as decorative, sized by the caller, inside one labelled region", () => {
+  const view = render(<SkeletonRegion label="Loading conversations" className="stack-tight">
+    <Skeleton width={28} height="1.5rem" shape="round" className="extra" />
+    <Skeleton shape="line" width="60%" />
+  </SkeletonRegion>);
+  try {
+    const region = view.container.firstElementChild;
+    expect(region?.getAttribute("role")).toBe("status");
+    expect(region?.className).toBe("stack-tight");
+    expect(region?.textContent).toBe("Loading conversations");
+    const [round, line] = Array.from(region?.querySelectorAll<HTMLElement>(".skeleton") ?? []);
+    expect(round?.getAttribute("aria-hidden")).toBe("true");
+    expect(round?.style.width).toBe("28px");
+    expect(round?.style.height).toBe("1.5rem");
+    expect(round?.getAttribute("data-shape")).toBe("round");
+    expect(round?.classList.contains("extra")).toBe(true);
+    expect(line?.getAttribute("data-shape")).toBe("line");
+    expect(line?.style.width).toBe("60%");
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("renders SkeletonRows with the requested count and lines, hidden from assistive technology behind one label", () => {
+  const view = render(<SkeletonRows label="Loading conversations" count={4} lines={2} className="dashboard-rows" />);
+  try {
+    expect(view.container.firstElementChild?.getAttribute("role")).toBe("status");
+    expect(view.container.textContent).toBe("Loading conversations");
+    const list = view.container.querySelector("ul");
+    expect(list?.getAttribute("aria-hidden")).toBe("true");
+    expect(list?.className).toBe("item-rows skeleton-rows dashboard-rows");
+    expect(list?.querySelectorAll("li")).toHaveLength(4);
+    expect(list?.querySelectorAll("li:first-child .skeleton")).toHaveLength(2);
+  } finally {
+    view.cleanup();
+  }
+  const single = render(<SkeletonRows label="Loading unread chat" count={2} lines={1} />);
+  try {
+    expect(single.container.querySelectorAll("li:first-child .skeleton")).toHaveLength(1);
+  } finally {
+    single.cleanup();
+  }
+});
+
+it("delays every indicator by the loading delay and animates only when motion is allowed", () => {
+  const read = (name: string) => readFileSync(fileURLToPath(new URL("../../../libs/ui/src/" + name, import.meta.url)), "utf8");
+  expect(read("tokens.css")).toContain("--loading-delay: 200ms;");
+  const css = read("controls.css");
+  expect(css).toMatch(/\.spinner, \.skeleton, \.button-spinner \{ animation: loading-reveal 0s linear var\(--loading-delay\) both; \}/);
+  expect(css).toMatch(/\.button\[data-pending\] > \.button-label \{ animation: loading-hide 0s linear var\(--loading-delay\) both; \}/);
+  const motion = css.slice(css.indexOf("@media (prefers-reduced-motion: no-preference)"));
+  const outside = css.slice(0, css.indexOf("@media (prefers-reduced-motion: no-preference)"));
+  expect(motion).toContain("animation: spinner-rotate");
+  expect(motion).toContain("skeleton-shimmer 1.4s");
+  expect(outside).not.toContain("spinner-rotate 800ms");
+  expect(outside).not.toContain("skeleton-shimmer 1.4s");
 });

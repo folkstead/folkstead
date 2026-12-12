@@ -86,7 +86,7 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
     <>
       <div className="page-toolbar">
         <BackLink><Link to="/c/$slug/meetups" params={{ slug: community.slug }} search={{ view: "upcoming" }}>Back to Meetups</Link></BackLink>
-        <Button variant="quiet" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>
+        <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>
       </div>
       <PageHeader eyebrow={community.name} title={meetup.title} />
       {refreshError && <p className="error meetup-page-error" role="alert">{refreshError}</p>}
@@ -117,8 +117,8 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
                 search={{ from: meetup.id }}>Meet again</Link></Button>}
               {showCalendar && <Button type="button" variant="secondary" aria-describedby={calendarHint} disabled={calendarBlocked}
                 onClick={downloadCalendar}>Download calendar file</Button>}
-              {showPhoneAdd && <Button type="button" variant="secondary" ref={phone.addButton} aria-describedby={calendarHint} aria-busy={phoneAdding}
-                disabled={calendarBlocked || phoneAdding} onClick={phone.start}>Add to phone calendar</Button>}
+              {showPhoneAdd && <Button type="button" variant="secondary" ref={phone.addButton} aria-describedby={calendarHint} pending={phoneAdding}
+                disabled={calendarBlocked} onClick={phone.start}>Add to phone calendar</Button>}
             </div>
             {showCalendar && <p className="hint" id={calendarHint}>This is a copy. If the meetup changes, update or remove it in your calendar.</p>}
             {showPhoneAdd && <p className="hint" id={calendarHint}>Adds this meetup to your phone’s calendar. Folkstead updates the event when you open the app.</p>}

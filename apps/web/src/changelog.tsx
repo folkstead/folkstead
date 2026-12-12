@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
-import { Button } from "../../../libs/ui/src/controls";
+import { Button, Skeleton, SkeletonRegion } from "../../../libs/ui/src/controls";
 import { isNative } from "./native";
 
 // A separate chunk, so the history stays out of the main bundle.
@@ -43,6 +43,24 @@ function ReleaseEntry({ release }: { release: Release }) {
   );
 }
 
+/** Placeholder entries shaped like a release: version, link and date, then the changes. */
+function ReleaseSkeleton() {
+  return (
+    <SkeletonRegion label="Loading changelog">
+      {[0, 1, 2].map((entry) => (
+        <div key={entry} className="changelog-release" aria-hidden="true">
+          <Skeleton shape="line" width="4rem" />
+          <Skeleton shape="line" className="meta" width="11rem" />
+          <div className="changelog-skeleton-changes">
+            <Skeleton shape="line" className="hint" width="85%" />
+            <Skeleton shape="line" className="hint" width="70%" />
+          </div>
+        </div>
+      ))}
+    </SkeletonRegion>
+  );
+}
+
 function ReleaseList({ releases }: { releases: Release[] }) {
   return <>{releases.map((release) => <ReleaseEntry key={release.version} release={release} />)}</>;
 }
@@ -63,7 +81,7 @@ function BundledReleases() {
   }, [attempt]);
   return (
     <>
-      {load.status === "loading" && <p className="hint" role="status">Loading changelog…</p>}
+      {load.status === "loading" && <ReleaseSkeleton />}
       {load.status === "error" && <div className="row">
         <p className="error" role="alert">We couldn’t load the changelog.</p>
         <Button variant="secondary" onClick={() => setAttempt((current) => current + 1)}>Try again</Button>

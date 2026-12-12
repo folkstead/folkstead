@@ -141,7 +141,9 @@ face for page titles and mark initials only. Use weights 400, 600, and 700.
   `@media (prefers-reduced-motion: no-preference)`. The interface must be
   complete without motion.
   Under reduced motion a spinner holds still and a skeleton stops shimmering;
-  both still read as loading.
+  both still read as loading. The one animation outside that block is the
+  zero-length step that reveals a spinner or skeleton after `--loading-delay`;
+  it moves nothing.
 
 ## Components
 

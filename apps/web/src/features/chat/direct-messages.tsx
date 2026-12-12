@@ -7,7 +7,7 @@ import {
 } from "../../../../../libs/contracts/src/direct-message";
 import type { DirectConversation, DirectMessage, DirectMessagePage } from "../../../../../libs/contracts/src/direct-message";
 import type { MemberDirectory } from "../../../../../libs/contracts/src/members";
-import { Button, ChevronIcon, EmptyState, Field, Notice, PageHeader } from "../../../../../libs/ui/src/controls";
+import { Button, ChevronIcon, EmptyState, Field, Notice, PageHeader, Skeleton, SkeletonRegion, Spinner } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
 import { NoticeContext, useCreateOperation } from "../../state";
 import { clientLink, conversationUrl, messagesUrl } from "./chat-links";
@@ -118,7 +118,7 @@ function ConversationHeader({ community, conversation, navigate, onChanged }: {
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
       onKeyDown={(event) => { if (event.key === "Escape" && menuOpen) { event.preventDefault(); closeMenu(true); } }}>
       <Button type="button" variant="quiet" className="chat-dm-actions-button" ref={trigger} aria-label="Conversation actions" title="Conversation actions"
-        aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined} aria-busy={pending} onClick={() => setMenuOpen((open) => !open)}>
+        aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined} pending={pending} aria-disabled={pending} onClick={() => { if (!pending) setMenuOpen((open) => !open); }}>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
       </Button>
       {menuOpen && <div className="chat-dm-menu" id={menuId}>
@@ -138,7 +138,7 @@ function ConversationHeader({ community, conversation, navigate, onChanged }: {
         <Notice tone="danger">
           <p id={confirmId}>Block {name}? Neither of you will be able to send messages here. {name} won’t be told. Their posts in Community Chat and Announcements stay visible.</p>
           <div className="row">
-            <Button type="button" variant="danger" disabled={pending} aria-busy={pending} onClick={() => void change(put("/block", "PUT"))}>Block</Button>
+            <Button type="button" variant="danger" pending={pending} onClick={() => void change(put("/block", "PUT"))}>Block</Button>
             <Button type="button" variant="quiet" disabled={pending} onClick={() => { setConfirming(false); trigger.current?.focus(); }}>Cancel</Button>
           </div>
         </Notice>
@@ -172,7 +172,7 @@ function ComposerNotice({ community, conversation, onChanged }: {
   if (conversation.blockedByMe) {
     return <Notice className="chat-dm-notice" role="status" aria-busy={pending}>
       <p>You blocked {name}.</p>
-      <div className="row"><Button type="button" variant="secondary" disabled={pending} onClick={() => void unblock()}>Unblock</Button></div>
+      <div className="row"><Button type="button" variant="secondary" pending={pending} onClick={() => void unblock()}>Unblock</Button></div>
       {error && <p className="error" role="alert">{error}</p>}
     </Notice>;
   }
@@ -257,7 +257,13 @@ export function DirectMessagesPage({ community, navigate }: { community: Communi
             <p className="error" role="alert">We couldn’t load your direct messages.</p>
             <Button variant="secondary" onClick={() => void loadDirectInbox(community.id)}>Try again</Button>
           </div>}
-          {inbox.status === "loading" && <p className="hint" role="status">Loading conversations…</p>}
+          {inbox.status === "loading" && <SkeletonRegion label="Loading conversations">
+            <ul className="chat-dm-items" aria-hidden="true">
+              {[0, 1, 2, 3].map((row) => <li key={row}><div className="chat-dm-link">
+                <Skeleton shape="line" width={row % 2 ? "40%" : "55%"} />
+              </div></li>)}
+            </ul>
+          </SkeletonRegion>}
           {inbox.status === "ready" && inbox.items.length > 0 && <ul className="chat-dm-items" aria-label="Conversations">
             {inbox.items.map((conversation) => <li key={conversation.id}><ConversationLink community={community} conversation={conversation} current={false} navigate={navigate} /></li>)}
           </ul>}
@@ -349,7 +355,7 @@ export function NewMessagePage({ community, directory, navigate }: { community: 
                     <button type="button" className="chat-dm-pick" aria-disabled={opener.pending !== undefined} onClick={() => { if (opener.pending === undefined) void opener.open(member.membershipId); }}>
                       <span className="avatar" aria-hidden="true">{Array.from(member.displayName.trim())[0] ?? "?"}</span>
                       <span className="chat-dm-name">{member.displayName}</span>
-                      <span className="meta chat-dm-pending">{opener.pending === member.membershipId ? "Opening…" : ""}</span>
+                      <span className="chat-dm-pending">{opener.pending === member.membershipId && <Spinner label="Opening conversation" />}</span>
                     </button>
                   </li>)}
                 </ul>}
@@ -369,7 +375,7 @@ export function MessageMemberAction({ community, membershipId, navigate }: { com
   }, [community.id, inbox.status]);
   if (inbox.status !== "ready" || !inbox.enabled) return null;
   return <div className="chat-dm-profile-action">
-    <Button type="button" variant="secondary" aria-busy={opener.pending !== undefined} aria-disabled={opener.pending !== undefined}
+    <Button type="button" variant="secondary" pending={opener.pending !== undefined} aria-disabled={opener.pending !== undefined}
       onClick={() => { if (opener.pending === undefined) void opener.open(membershipId); }}>Message</Button>
     {opener.error && <p className="error" role="alert">{opener.error}</p>}
   </div>;

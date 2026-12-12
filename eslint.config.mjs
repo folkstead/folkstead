@@ -1,5 +1,8 @@
 import tseslint from "typescript-eslint";
 
+/** Text that starts with a working-on-it word and ends with an ellipsis. */
+const loadingText = String.raw`=/^\s*(Loading|Checking|Searching|Opening|Sending)\b[^]*(…|\.\.\.)\s*$/`;
+
 export default tseslint.config(
   { ignores: ["dist/**", ".nx/**", "playwright-report/**", "test-results/**", "apps/native/android/**"] },
   {
@@ -11,6 +14,17 @@ export default tseslint.config(
       "@typescript-eslint/no-non-null-assertion": "error",
       "@typescript-eslint/no-unsafe-type-assertion": "error",
       "@typescript-eslint/consistent-type-imports": "error"
+    }
+  },
+  {
+    // Loading is shown with a spinner or skeleton, never with words. See docs/ui-style-guide.md, Feedback and States.
+    files: ["apps/web/src/**/*.tsx", "libs/ui/src/**/*.tsx"],
+    ignores: ["**/*.spec.tsx"],
+    rules: {
+      "no-restricted-syntax": ["error", ...["JSXText[value", "Literal[value", "TemplateElement[value.raw"].map((node) => ({
+        selector: node + loadingText + "]",
+        message: "Do not show loading text such as \"Loading…\". Use Spinner, Skeleton, or Button pending, and give it an accessible label (docs/ui-style-guide.md, Feedback and States)."
+      }))]
     }
   }
 );

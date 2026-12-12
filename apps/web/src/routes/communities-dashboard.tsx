@@ -3,31 +3,43 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ZodType } from "zod";
 import { communitiesDashboardSchema, dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard";
 import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard";
-import { BackLink, Button, EmptyState, PageHeader } from "../../../../libs/ui/src/controls";
+import { BackLink, Button, EmptyState, PageHeader, SkeletonRegion, SkeletonRows } from "../../../../libs/ui/src/controls";
 import { PanelHeading } from "../../../../libs/ui/src/icons";
 import type { IconName } from "../../../../libs/ui/src/icons";
 import { ApiError, api, sessionSchema } from "../api";
 import { localZone } from "../features/meetups/meetup-time";
 
 
-type SectionLoad<T> = { status: "loading" | "error" | "retrying" } | { status: "ready"; data: T };
+/** `refreshing` keeps the last data on screen while a newer copy loads; a skeleton shows only when there is none. */
+type SectionLoad<T> = { status: "loading" | "error" | "retrying" } | { status: "ready" | "refreshing"; data: T };
+
+function sectionData<T>(load: SectionLoad<T>): T | undefined {
+  return load.status === "ready" || load.status === "refreshing" ? load.data : undefined;
+}
+
+function keepData<T>(load: SectionLoad<T>): SectionLoad<T> {
+  return load.status === "ready" || load.status === "refreshing" ? { status: "refreshing", data: load.data } : { status: "loading" };
+}
+const loadingSection: SectionLoad<never> = { status: "loading" };
 const dashboardPath = "/api/me/communities/dashboard";
 
-function MeetupSection({ id, icon, title, entries, empty }: {
+function MeetupSection({ id, icon, title, entries, empty, busy }: {
   id: string;
   icon: IconName;
   title: string;
-  entries: DashboardMeetup[];
+  /** Undefined while the dashboard loads. */
+  entries: DashboardMeetup[] | undefined;
   empty: string;
+  busy: boolean;
 }) {
   const format = new Intl.DateTimeFormat(undefined, {
     timeZone: localZone(), weekday: "short", month: "short", day: "numeric", year: "numeric",
     hour: "numeric", minute: "2-digit",
   });
   return (
-    <section className="stack-tight" aria-labelledby={id}>
+    <section className="stack-tight" aria-labelledby={id} aria-busy={busy || undefined}>
       <PanelHeading icon={icon}><h2 id={id}>{title}</h2></PanelHeading>
-      {entries.length ? <ul className="item-rows dashboard-rows">
+      {entries === undefined ? <SkeletonRows label={`Loading ${title.toLowerCase()}`} count={2} className="dashboard-rows" /> : entries.length ? <ul className="item-rows dashboard-rows">
         {entries.map(({ id, title, startAt, communityName, communitySlug }) => (
           <li key={id}>
             <Link to="/c/$slug/meetups/$meetupId" params={{ slug: communitySlug, meetupId: id }}><span className="item-title">{title}</span></Link>
@@ -48,16 +60,17 @@ function UnreadSection({ id, icon, feedName, to, load, retry }: {
   retry: () => void;
 }) {
   const subject = feedName.toLowerCase();
+  const unread = sectionData(load);
   return (
-    <section className="stack-tight" aria-labelledby={id}>
+    <section className="stack-tight" aria-labelledby={id} aria-busy={load.status === "refreshing" || undefined}>
       <PanelHeading icon={icon}><h2 id={id}>Unread {feedName}</h2></PanelHeading>
-      {load.status === "loading" && <p className="hint" role="status">Loading {subject}…</p>}
+      {load.status === "loading" && <SkeletonRows label={`Loading unread ${subject}`} count={2} lines={1} className="dashboard-rows" />}
       {(load.status === "error" || load.status === "retrying") && <div className="row">
         <p className="error" role="alert">We couldn’t load unread {subject}.</p>
-        <Button variant="secondary" disabled={load.status === "retrying"} aria-busy={load.status === "retrying"} onClick={retry}>Try again</Button>
+        <Button variant="secondary" pending={load.status === "retrying"} onClick={retry}>Try again</Button>
       </div>}
-      {load.status === "ready" && (load.data.length ? <ul className="item-rows dashboard-rows">
-        {load.data.map(({ communityName, communitySlug }) => (
+      {unread !== undefined && (unread.length ? <ul className="item-rows dashboard-rows">
+        {unread.map(({ communityName, communitySlug }) => (
           <li key={communitySlug}>
             <Link to={to} params={{ slug: communitySlug }} aria-label={`${communityName}, ${feedName}`}>
               <span className="item-title">{communityName}</span>
@@ -94,9 +107,10 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
     if (scope === "announcements") setAnnouncements({ status: "retrying" });
     else if (scope === "chat") setChat({ status: "retrying" });
     else {
-      setMeetups({ status: "loading" });
-      setAnnouncements({ status: "loading" });
-      setChat({ status: "loading" });
+      // A refresh keeps what is on screen; only sections with nothing to show fall back to a skeleton.
+      setMeetups(keepData);
+      setAnnouncements(keepData);
+      setChat(keepData);
     }
 
     function abortAll() {
@@ -192,35 +206,39 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
     };
   }, [refresh]);
 
+  // The sections below wait for the meetups, so a dashboard with no communities never flashes unread rows.
+  const holding = meetups.status === "loading";
+  const meetupData = sectionData(meetups);
+  const refreshing = meetups.status === "refreshing";
   return (
     <>
       <div className="page-toolbar">
         <BackLink><Link to="/communities">Back to Your Communities</Link></BackLink>
-        <Button variant="quiet" disabled={meetups.status === "loading"} aria-busy={meetups.status === "loading"} onClick={() => void refresh()}>Refresh</Button>
+        <Button variant="quiet" pending={holding || refreshing} onClick={() => void refresh()}>Refresh</Button>
       </div>
       <PageHeader title="Communities Dashboard">What’s coming up and what’s new across your communities.</PageHeader>
-      {meetups.status === "loading" && <div className="panel"><p className="hint" role="status">Loading dashboard…</p></div>}
-      {meetups.status === "ready" && !meetups.data.hasCommunities && (
+      {holding && <SkeletonRegion label="Loading dashboard" />}
+      {meetupData && !meetupData.hasCommunities && (
         <EmptyState title="No communities yet" action={<Button asChild variant="secondary"><Link to="/communities">Your Communities</Link></Button>}>
           Join or create a community to see its meetups and messages here.
         </EmptyState>
       )}
-      {(meetups.status === "error" || (meetups.status === "ready" && meetups.data.hasCommunities)) && <div className="stack">
+      {(holding || meetups.status === "error" || (meetupData?.hasCommunities)) && <div className="stack" aria-hidden={holding || undefined}>
         <div className="panel stack panel-groups">
           {meetups.status === "error" && <div className="row">
             <p className="error" role="alert">We couldn’t load meetups.</p>
             <Button variant="secondary" onClick={() => void refresh()}>Try again</Button>
           </div>}
-          {meetups.status === "ready" && <>
-            <MeetupSection id="upcoming-meetups" icon="calendar" title="Upcoming Meetups" entries={meetups.data.upcoming} empty="No upcoming meetups." />
-            <MeetupSection id="needs-your-reply" icon="reply" title="Needs Your Reply" entries={meetups.data.needsReply} empty="No meetups need your reply." />
+          {(holding || meetupData) && <>
+            <MeetupSection id="upcoming-meetups" icon="calendar" title="Upcoming Meetups" entries={meetupData?.upcoming} empty="No upcoming meetups." busy={refreshing} />
+            <MeetupSection id="needs-your-reply" icon="reply" title="Needs Your Reply" entries={meetupData?.needsReply} empty="No meetups need your reply." busy={refreshing} />
           </>}
         </div>
         <div className="panel stack panel-groups">
           <UnreadSection id="unread-announcements" icon="megaphone" feedName="Announcements" to="/c/$slug/chat/announcements"
-            load={announcements} retry={() => void refresh("announcements")} />
+            load={holding ? loadingSection : announcements} retry={() => void refresh("announcements")} />
           <UnreadSection id="unread-community-chat" icon="chat" feedName="Community Chat" to="/c/$slug/chat"
-            load={chat} retry={() => void refresh("chat")} />
+            load={holding ? loadingSection : chat} retry={() => void refresh("chat")} />
         </div>
       </div>}
     </>

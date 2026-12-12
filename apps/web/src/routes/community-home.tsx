@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { Community } from "../../../../libs/contracts/src/community";
 import { meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup";
-import { Button, PageHeader } from "../../../../libs/ui/src/controls";
+import { Button, PageHeader, Skeleton, SkeletonRegion, Spinner } from "../../../../libs/ui/src/controls";
 import { PanelHeading } from "../../../../libs/ui/src/icons";
 import { api } from "../api";
 import { UnreadFeeds } from "../features/chat/unread-feeds";
@@ -111,7 +111,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
   }, [email, id, retry, role, router]);
 
   loaded.current = load.status === "ready";
-  if (load.status === "checking-access") return <p className="hint" role="status">Checking community access…</p>;
+  if (load.status === "checking-access") return <div className="loading-center"><Spinner size="lg" label="Checking community access" /></div>;
   if (load.status === "access-error") return <div className="panel row">
     <p className="error" role="alert">We couldn’t verify community access.</p>
     <Button variant="secondary" onClick={() => setRetry({ recheckAccess: true })}>Try again</Button>
@@ -135,10 +135,13 @@ export function CommunityHomePage({ community, email }: { community: Community; 
           </div>}
           <section className="panel community-home-next" aria-labelledby="community-home-next">
             <PanelHeading icon="calendar"><h2 id="community-home-next" tabIndex={-1} ref={nextHeading}>Next Meetup</h2></PanelHeading>
-            {load.status === "loading" && <p className="hint" role="status">Loading meetups…</p>}
+            {load.status === "loading" && <SkeletonRegion label="Loading meetups">
+              <div className="community-home-event-title" aria-hidden="true"><Skeleton height="1.625rem" width="60%" /></div>
+              <p className="hint" aria-hidden="true"><Skeleton shape="line" width="12rem" /></p>
+            </SkeletonRegion>}
             {(load.status === "error" || load.status === "retrying") && <div className="row">
               <p className="error" role="alert">We couldn’t load meetup priorities.</p>
-              <Button variant="secondary" disabled={load.status === "retrying"} aria-busy={load.status === "retrying"} onClick={() => {
+              <Button variant="secondary" pending={load.status === "retrying"} onClick={() => {
                 setLoad({ status: "retrying" });
                 setRetry({ recheckAccess: false });
               }}>Try again</Button>
@@ -160,7 +163,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
           <div className="panel stack panel-groups">
             <section aria-labelledby="community-home-replies">
               <PanelHeading icon="reply"><h2 id="community-home-replies">Needs Your Reply</h2></PanelHeading>
-              {load.status === "loading" && <p className="hint">Checking…</p>}
+              {load.status === "loading" && <SkeletonRegion label="Checking for replies you owe"><p className="hint" aria-hidden="true"><Skeleton shape="line" width="12rem" /></p></SkeletonRegion>}
               {(load.status === "error" || load.status === "retrying") && <p className="hint">Unavailable.</p>}
               {load.status === "ready" && (load.data.needsReply.length ? <ul className="item-rows">
                 {load.data.needsReply.map(({ id: meetupId, title, startAt }) => (

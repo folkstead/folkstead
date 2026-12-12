@@ -96,8 +96,8 @@ export function ProfileChoiceField({ field, communityName, draft, base, stale, b
     </div>}
     {error}
     <div className="row">
-      <Button type="submit" disabled={blocked || !dirty || draft.optionIds.length === 0} aria-busy={pending === "PUT"}>Save {field.name}</Button>
-      {hasSaved && <Button type="button" variant="quiet" disabled={blocked} aria-busy={pending === "DELETE"} onClick={onClear}>Clear {field.name}</Button>}
+      <Button type="submit" pending={pending === "PUT"} disabled={blocked || !dirty || draft.optionIds.length === 0}>Save {field.name}</Button>
+      {hasSaved && <Button type="button" variant="quiet" pending={pending === "DELETE"} disabled={blocked} onClick={onClear}>Clear {field.name}</Button>}
     </div>
   </form>;
 }

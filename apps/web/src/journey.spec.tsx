@@ -262,6 +262,33 @@ it("shows the dashboard as two grouped panels with four named sections", async (
   ]);
 });
 
+it("keeps the dashboard content on screen while Refresh loads, marking its sections busy", async () => {
+  const meetup = { id: "5f0f2bd5-8f0e-4a41-9d7c-6c1b7d2c3a11", title: "Garden swap", startAt: "2027-03-04T18:00:00.000Z", communityName: "Sunday Table", communitySlug: "sunday-table" };
+  const unread = [{ communityName: "Sunday Table", communitySlug: "sunday-table" }];
+  const second = Promise.withResolvers<Response>();
+  let meetupCalls = 0;
+  mockApi((path) => {
+    if (path === "/api/me/communities/dashboard") return ++meetupCalls === 1 ? Response.json({ hasCommunities: true, upcoming: [meetup], needsReply: [] }) : second.promise;
+    if (path.startsWith("/api/me/communities/dashboard/")) return Response.json(unread);
+    return new Response(null, { status: 404 });
+  });
+  await visit("/communities/dashboard");
+  expect(container.textContent).toContain("Garden swap");
+  expect(container.querySelector(".skeleton")).toBeNull();
+  await interact(() => button("Refresh")?.click());
+  expect(meetupCalls).toBe(2);
+  expect(container.textContent).toContain("Garden swap");
+  expect(container.querySelector(".skeleton")).toBeNull();
+  expect(button("Refresh")?.getAttribute("aria-busy")).toBe("true");
+  expect(button("Refresh")?.disabled).toBe(true);
+  expect(container.querySelector("#upcoming-meetups")?.closest("section")?.getAttribute("aria-busy")).toBe("true");
+  await interact(() => second.resolve(Response.json({ hasCommunities: true, upcoming: [{ ...meetup, title: "Seed swap" }], needsReply: [] })));
+  expect(container.textContent).toContain("Seed swap");
+  expect(container.textContent).not.toContain("Garden swap");
+  expect(container.querySelector("#upcoming-meetups")?.closest("section")?.hasAttribute("aria-busy")).toBe(false);
+  expect(button("Refresh")?.hasAttribute("aria-busy")).toBe(false);
+});
+
 it("names each page in the browser title", async () => {
   mockApi(() => Response.json([first]));
   await visit("/communities");
@@ -1232,7 +1259,7 @@ describe("discussion activity", () => {
     await interact(() => button("Load more discussions")?.click());
     expect(calls).toBe(2);
     await interact(() => pending.resolve(Response.json({ items: [alpha], nextCursor: alpha.id })));
-    expect(button("Refresh")?.getAttribute("aria-busy")).toBe("false");
+    expect(button("Refresh")?.hasAttribute("aria-busy")).toBe(false);
     expect(button("Load more discussions")?.getAttribute("aria-disabled")).toBe("false");
   });
 

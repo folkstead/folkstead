@@ -65,7 +65,7 @@ h2 a:hover, h3 a:hover, h2 a:focus-visible, h3 a:focus-visible { text-decoration
 .empty .button { margin-top: 16px; }
 
 /* Buttons */
-.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 1px solid transparent; border-radius: var(--radius-md); font: 600 .9375rem/1.2 var(--font-sans); text-align: center; text-decoration: none; cursor: pointer; }
+.button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 1px solid transparent; border-radius: var(--radius-md); font: 600 .9375rem/1.2 var(--font-sans); text-align: center; text-decoration: none; cursor: pointer; }
 .button--primary { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); box-shadow: var(--elevation-1); }
 .button--primary:not(:disabled):hover { background: color-mix(in srgb, var(--primary) 88%, var(--foreground)); border-color: color-mix(in srgb, var(--primary) 88%, var(--foreground)); }
 .button--secondary { background: var(--card); border-color: var(--border-strong); color: var(--foreground); }
@@ -75,6 +75,26 @@ h2 a:hover, h3 a:hover, h2 a:focus-visible, h3 a:focus-visible { text-decoration
 .button--danger { background: var(--card); border-color: color-mix(in srgb, var(--destructive) 45%, transparent); color: var(--destructive); }
 .button--danger:not(:disabled):hover { background: var(--destructive-surface); }
 .button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+.button-label { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.button-spinner { position: absolute; inset: 0; display: grid; place-items: center; }
+.button-spinner > .spinner-ring { width: 20px; height: 20px; }
+.button[data-pending]:disabled, .button[data-pending][aria-disabled="true"] { cursor: progress; }
+.button[data-pending][aria-disabled="true"] { opacity: .5; box-shadow: none; }
+
+/* Loading: spinners and skeletons reserve their space at once and become visible after --loading-delay. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.spinner { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; vertical-align: middle; }
+.spinner[data-size="lg"] { width: 24px; height: 24px; }
+.spinner > .spinner-ring { width: 100%; height: 100%; }
+.spinner, .skeleton, .button-spinner { opacity: 0; }
+/* A spinner centered in a region that keeps the size of what it replaces. */
+.loading-center { display: grid; place-items: center; min-height: 12rem; }
+.skeleton { display: block; flex: none; max-width: 100%; border-radius: var(--radius-sm); background-color: var(--muted); }
+.skeleton[data-shape="line"] { height: 1em; margin-block: .275em; }
+.skeleton[data-shape="inline"] { display: inline-block; height: .75em; vertical-align: baseline; }
+.skeleton[data-shape="round"] { border-radius: var(--radius-full); }
+.skeleton-rows > li { display: grid; align-content: center; min-height: 44px; padding-block: var(--space-2); line-height: 1.55; }
+.skeleton-rows .meta { font-size: .8125rem; }
 
 /* Fields */
 .field { display: grid; gap: 6px; align-content: start; }
@@ -167,7 +187,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
   .panel { padding: 16px; }
 }
 
-/* Motion: nothing animates outside this block. */
+/*
+ * Loading indicators appear in a zero-length step after --loading-delay. That is a delay, not motion,
+ * so it also runs when reduced motion is requested; the ring then holds still and the shimmer stops.
+ */
+@keyframes loading-reveal { from { opacity: 0; } to { opacity: 1; } }
+@keyframes loading-hide { from { opacity: 1; } to { opacity: 0; } }
+.spinner, .skeleton, .button-spinner { animation: loading-reveal 0s linear var(--loading-delay) both; }
+.button[data-pending] > .button-label { animation: loading-hide 0s linear var(--loading-delay) both; }
+
+/* Motion: nothing animates outside this block (apart from the loading reveal above). */
 @media (prefers-reduced-motion: no-preference) {
   .button, .input, .segmented > :is(button, a), .linked-card, .community-nav a, .community-switcher-trigger, .account-trigger, .menu-popover :is(a, button), .display-mode, .community-mobile-nav a, .community-mobile-nav button, .community-mobile-nav svg {
     transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
@@ -175,9 +204,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
   .button:not(:disabled):active { transform: translateY(1px); }
   .toast { transition: opacity var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-standard); }
   .toast:empty { transition: none; }
+  .spinner-ring { animation: spinner-rotate 800ms linear infinite; }
+  .skeleton { background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 7%, transparent), transparent); background-size: 200% 100%; background-repeat: no-repeat; animation: loading-reveal 0s linear var(--loading-delay) both, skeleton-shimmer 1.4s linear infinite; }
   .menu-popover, .community-more-menu, .date-add-menu-popup { animation: menu-enter var(--duration-base) var(--ease-standard); }
 }
 
+@keyframes spinner-rotate { to { transform: rotate(360deg); } }
+@keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes menu-enter {
   from { opacity: 0; transform: translateY(4px); }
 }
