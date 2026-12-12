@@ -164,7 +164,9 @@ export function MessageBubble({
   function startHold(event: PointerEvent<HTMLElement>) {
     if (!event.isPrimary) stopHold();
     if (!actionable || panel !== "none" || !event.isPrimary || event.pointerType === "mouse") return;
-    if (event.target instanceof Element && event.target.closest("button, a, input, textarea")) return;
+    // A control starts no hold, except one that opts in: a press on it still opens the actions.
+    const control = event.target instanceof Element ? event.target.closest("button, a, input, textarea") : null;
+    if (control && !control.hasAttribute("data-hold-through")) return;
     stopHold();
     const scroller = event.currentTarget.closest(".chat-timeline");
     if (!scroller) return;

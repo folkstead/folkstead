@@ -163,7 +163,7 @@ it("keeps the saved date read-only until a failed post-save refresh is retried",
 
 it("shows a shared leap day inside its headings and keeps a name-only profile available", () => {
   act(() => root.render(<SharedProfile profile={{
-    displayName: "Rae", isViewer: false, fields: [{ ...birthday, value: "02-29", audience: "community-members" as const }], layout: groupedLayout,
+    displayName: "Rae", isViewer: false, owner: false, fields: [{ ...birthday, value: "02-29", audience: "community-members" as const }], layout: groupedLayout,
   }} />));
   expect(container.querySelector("h1")?.textContent).toBe("Rae");
   expect(container.querySelector("h2")?.textContent).toBe("Celebrations");
@@ -171,7 +171,7 @@ it("shows a shared leap day inside its headings and keeps a name-only profile av
   expect(container.querySelector("dd")?.textContent).toBe("February 29");
 
   act(() => root.render(<SharedProfile profile={{
-    displayName: "Rae", isViewer: false, fields: [], layout: { sections: [] },
+    displayName: "Rae", isViewer: false, owner: false, fields: [], layout: { sections: [] },
   }} />));
   expect(container.querySelector("h1")?.textContent).toBe("Rae");
   expect(container.querySelector("h2")?.textContent).toBe("Nothing shared with you yet");
@@ -180,7 +180,7 @@ it("shows a shared leap day inside its headings and keeps a name-only profile av
 
 it("marks dates shared with selected members and explains the choice once", () => {
   act(() => root.render(<SharedProfile communityName="The Grove" actions={<a href="/edit">Edit Profile</a>} profile={{
-    displayName: "Rae", isViewer: false, layout: groupedLayout,
+    displayName: "Rae", isViewer: false, owner: false, layout: groupedLayout,
     fields: [{ ...birthday, audience: "selected-members" as const }],
   }} />));
   expect(container.querySelector(".chip")?.textContent).toBe("Shared with selected members");
@@ -189,7 +189,7 @@ it("marks dates shared with selected members and explains the choice once", () =
   expect(container.querySelector(".avatar--lg")?.textContent).toBe("R");
 
   act(() => root.render(<SharedProfile profile={{
-    displayName: "Rae", isViewer: false, layout: groupedLayout,
+    displayName: "Rae", isViewer: false, owner: false, layout: groupedLayout,
     fields: [{ ...birthday, audience: "community-members" as const }],
   }} />));
   expect(container.querySelector(".chip")).toBeNull();
@@ -199,7 +199,7 @@ it("marks dates shared with selected members and explains the choice once", () =
 it("shows the chosen section icon beside the section heading only, and the calendar when none is chosen", () => {
   const headingIcons = () => [...container.querySelectorAll(".panel-heading")]
     .map((heading) => [heading.querySelector("h2, h3")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
-  const profile = { displayName: "Rae", isViewer: false, layout: groupedLayout, fields: [{ ...birthday, audience: "community-members" as const }] };
+  const profile = { displayName: "Rae", isViewer: false, owner: false, layout: groupedLayout, fields: [{ ...birthday, audience: "community-members" as const }] };
   act(() => root.render(<SharedProfile profile={profile} />));
   expect(headingIcons()).toEqual([["Celebrations", "cake"]]);
   expect(container.querySelector(".icon-tile")?.getAttribute("aria-hidden")).toBe("true");
@@ -215,7 +215,7 @@ it("shows the chosen section icon beside the section heading only, and the calen
 });
 
 it("explains an empty own profile, offers Edit Profile, and says what other members see", () => {
-  const empty = { displayName: "Rae", isViewer: true, fields: [], layout: { sections: [] } };
+  const empty = { displayName: "Rae", isViewer: true, owner: false, fields: [], layout: { sections: [] } };
   act(() => root.render(<SharedProfile communityName="The Grove" actions={<a href="/edit">Edit Profile</a>} profile={empty} />));
   expect(container.querySelector("h2")?.textContent).toBe("Nothing shared with the community yet");
   expect(container.querySelectorAll('a[href="/edit"]')).toHaveLength(1);
@@ -231,7 +231,7 @@ it("shows published choices in option order beside shared dates", () => {
   const choices = { id: "10000000-0000-4000-8000-000000000020", name: "Volunteer interests", type: "choice" as const,
     choices: ["Can host", "Can drive"], audience: "community-members" as const };
   act(() => root.render(<SharedProfile profile={{
-    displayName: "Rae", isViewer: false, layout: { sections: [{ id: sectionId, name: "Dates", icon: null, fieldIds: [birthdayId, choices.id], subsections: [] }] },
+    displayName: "Rae", isViewer: false, owner: false, layout: { sections: [{ id: sectionId, name: "Dates", icon: null, fieldIds: [birthdayId, choices.id], subsections: [] }] },
     fields: [{ ...birthday, audience: "community-members" as const }, choices],
   }} />));
   const rows = [...container.querySelectorAll(".profile-facts > div")];
@@ -241,7 +241,7 @@ it("shows published choices in option order beside shared dates", () => {
 });
 
 it("words the empty profile messages for dates and choices", () => {
-  const empty = { displayName: "Rae", isViewer: true, fields: [], layout: { sections: [] } };
+  const empty = { displayName: "Rae", isViewer: true, owner: false, fields: [], layout: { sections: [] } };
   act(() => root.render(<SharedProfile profile={empty} />));
   expect(container.textContent).toContain("Details you share with Community Members appear here.");
   act(() => root.render(<SharedProfile profile={{ ...empty, isViewer: false }} />));
@@ -257,7 +257,7 @@ const widgetLayout = (...ids: string[]) => ({ sections: [{ id: sectionId, name: 
 
 it("shows multiline text with its line breaks and wraps long unbroken strings", () => {
   const text = textValue("First line\n\nSecond " + longText);
-  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, layout: widgetLayout(text.id), fields: [text] }} />));
+  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, owner: false, layout: widgetLayout(text.id), fields: [text] }} />));
   const value = container.querySelector(".profile-facts dd .profile-text");
   expect(value?.textContent).toBe("First line\n\nSecond " + longText);
   expect(value?.closest("dd")).not.toBeNull();
@@ -266,7 +266,7 @@ it("shows multiline text with its line breaks and wraps long unbroken strings", 
 
 it("shows a link as its domain that opens in a new tab with a nofollow rel", () => {
   const link = linkValue("https://www.example.com/me?x=1");
-  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, layout: widgetLayout(link.id), fields: [link] }} />));
+  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, owner: false, layout: widgetLayout(link.id), fields: [link] }} />));
   const anchor = container.querySelector<HTMLAnchorElement>(".profile-facts dd a");
   expect(anchor?.getAttribute("href")).toBe("https://www.example.com/me?x=1");
   expect(anchor?.target).toBe("_blank");
@@ -277,7 +277,7 @@ it("shows a link as its domain that opens in a new tab with a nofollow rel", () 
 
 it("falls back to plain text when a stored link is not an acceptable https link", () => {
   const link = linkValue("javascript:alert(1)");
-  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, layout: widgetLayout(link.id), fields: [link] }} />));
+  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, owner: false, layout: widgetLayout(link.id), fields: [link] }} />));
   expect(container.querySelector(".profile-facts dd a")).toBeNull();
   expect(container.querySelector(".profile-facts dd")?.textContent).toBe("Link unavailable");
 });
@@ -363,7 +363,7 @@ it("reopens a saved phone number on its own country and lists saved contact deta
 
 it("shows a shared phone number in international format as a tel link and an email as a mailto link", () => {
   act(() => root.render(<SharedProfile profile={{
-    displayName: "Rae", isViewer: false, layout: contactLayout,
+    displayName: "Rae", isViewer: false, owner: false, layout: contactLayout,
     fields: [
       { id: phoneId, name: "Phone", type: "phone" as const, value: "+14155550106", audience: "community-members" as const },
       { id: emailId, name: "Email", type: "email" as const, value: "rae@example.com", audience: "selected-members" as const },
@@ -390,4 +390,12 @@ it("prompts for missing required fields, labels each required field, and drops t
   act(() => root.render(<ProfileDateEditor community={community} initial={{ ...profile, fields: [{ ...required, value: "+14155550106" }, optional] }} />));
   expect(container.querySelector('[aria-label="Required profile fields"]')).toBeNull();
   expect(container.querySelector("form[aria-label='Phone']")?.textContent).toContain("Required. Include a country code.");
+});
+
+it("shows the Owner label on the full profile only for an owner", () => {
+  const profile = { displayName: "Rae", isViewer: false, owner: true, fields: [], layout: { sections: [] } };
+  act(() => root.render(<SharedProfile profile={profile} />));
+  expect(container.querySelector(".profile-header .chip")?.textContent).toBe("Owner");
+  act(() => root.render(<SharedProfile profile={{ ...profile, owner: false }} />));
+  expect(container.querySelector(".profile-header .chip")).toBeNull();
 });

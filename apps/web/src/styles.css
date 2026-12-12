@@ -388,6 +388,11 @@ main { padding-top: 16px; }
 .chat-message:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .chat-message-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); margin: 0; }
 .chat-message-meta .avatar { width: 28px; height: 28px; font-size: .75rem; }
+.chat-sender { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.chat-sender:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.chat-sender .avatar { width: 28px; height: 28px; font-size: .75rem; }
+.chat-sender-card-header { display: flex; align-items: center; gap: var(--space-3); }
+.chat-sender-card-header h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .chat-message > .reading-text { margin: 0; }
 .chat-message > .chat-card, .chat-message > .chat-quote { margin-block: var(--space-1); }
 .chat-message-time { color: var(--muted-foreground); font-size: .6875rem; line-height: 1.2; }

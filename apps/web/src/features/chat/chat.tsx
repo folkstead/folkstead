@@ -13,6 +13,7 @@ import { openEventStream, urls } from "../../native";
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
 import { ChatActionsHint, MessageBubble } from "./chat-message";
 import { ReportMessageForm } from "./chat-reports";
+import { SenderCard } from "./sender-card";
 import { clientLink, feedUrl } from "./chat-links";
 import { ChatRail, NewMessageLink } from "./chat-rail";
 import { chatUnreadChanged } from "./chat-nav-unread";
@@ -236,8 +237,12 @@ function ChatMessageRow({ message, community, source, navigate, highlighted, gro
       <span className="sr-only">{name}</span>
       {(message.edited || message.pinned) && !message.removed && <p className="chat-message-meta">{markers}</p>}
     </> : <p className="chat-message-meta">
-      <span className="avatar" aria-hidden="true">{Array.from(name)[0]}</span>
-      <span className="author">{name}</span>
+      {message.author && !message.isOwn
+        ? <SenderCard community={community.id} slug={community.slug} membershipId={message.author.id} name={name} navigate={navigate} />
+        : <>
+          <span className="avatar" aria-hidden="true">{Array.from(name)[0]}</span>
+          <span className="author">{name}</span>
+        </>}
       {markers}
     </p>}
     {!grouped && quotation}

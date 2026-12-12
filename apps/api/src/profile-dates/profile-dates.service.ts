@@ -414,7 +414,7 @@ export class ProfileDatesService {
   shared(accountId: string, communityId: string, membershipId: string): SharedMemberProfile {
     return this.db.transaction((tx) => {
       const { membership: viewer } = this.memberships.require(accountId, communityId);
-      const subject = tx.select({ displayName: membership.displayName }).from(membership)
+      const subject = tx.select({ displayName: membership.displayName, role: membership.role }).from(membership)
         .innerJoin(user, eq(user.id, membership.accountId)).where(and(
           eq(membership.communityId, communityId), eq(membership.id, membershipId), activeCommunityMember(),
         )).get();
@@ -474,7 +474,7 @@ export class ProfileDatesService {
         }
       }
       return {
-        ...subject, isViewer: viewer.id === membershipId, fields,
+        displayName: subject.displayName, owner: subject.role === "owner", isViewer: viewer.id === membershipId, fields,
         layout: visibleLayout(layout, new Set(fields.map(({ id }) => id))),
       };
     });

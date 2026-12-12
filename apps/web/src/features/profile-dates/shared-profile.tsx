@@ -11,6 +11,19 @@ function ProfileLinkValue({ value }: { value: string }) {
   return <a className="profile-link" href={value} target="_blank" rel="noopener noreferrer nofollow">{profileLinkDomain(value)}</a>;
 }
 
+/** One shared field's value, as the full profile and the Chat sender card both show it. */
+export function ProfileFieldValue({ field }: { field: SharedMemberProfile["fields"][number] }) {
+  return field.type === "choice"
+    ? <ul className="choice-list">{field.choices.map((label) => <li key={label}><Chip>{label}</Chip></li>)}</ul>
+    : field.type === "text" ? <span className="profile-text">{field.value}</span>
+      : field.type === "link" ? <ProfileLinkValue value={field.value} />
+        : <>
+          {field.type === "date" ? <ProfileDateValue format={field.format} value={field.value} />
+            : <ProfileContactValue type={field.type} value={field.value} />}
+          {field.audience === "selected-members" && <> <Chip tone="accent">Shared with selected members</Chip></>}
+        </>;
+}
+
 export function SharedProfile({ profile, communityName, actions }: {
   profile: SharedMemberProfile;
   communityName?: string;
@@ -26,6 +39,7 @@ export function SharedProfile({ profile, communityName, actions }: {
           actions={profile.fields.length > 0 || !profile.isViewer ? actions : undefined}>{profile.isViewer && profile.fields.length > 0
           ? "This is what other members see. Dates you share with Selected Members appear only for the people you chose."
           : undefined}</PageHeader>
+        {profile.owner && <Chip tone="accent">Owner</Chip>}
       </div>
     </div>
     {profile.fields.length > 0 ? <div className="stack">
@@ -35,16 +49,7 @@ export function SharedProfile({ profile, communityName, actions }: {
             const field = dates.get(id);
             return field && <div key={id}>
               <dt className="hint">{field.name}</dt>
-              <dd>{field.type === "choice"
-                ? <ul className="choice-list">{field.choices.map((label) => <li key={label}><Chip>{label}</Chip></li>)}</ul>
-                : field.type === "text" ? <span className="profile-text">{field.value}</span>
-                  : field.type === "link" ? <ProfileLinkValue value={field.value} />
-                    : <>
-                      {field.type === "date" ? <ProfileDateValue format={field.format} value={field.value} />
-                        : <ProfileContactValue type={field.type} value={field.value} />}
-                      {field.audience === "selected-members" && <> <Chip tone="accent">Shared with selected members</Chip></>}
-                    </>}
-              </dd>
+              <dd><ProfileFieldValue field={field} /></dd>
             </div>;
           })}
         </dl>
