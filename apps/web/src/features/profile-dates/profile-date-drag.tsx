@@ -5,11 +5,15 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { PlusIcon } from "./profile-date-settings-controls";
 
-export const widgetKinds = ["date", "text", "link", "choice"] as const;
+/** Widgets in toolbox and add-menu order. */
+export const widgetKinds = ["date", "text", "link", "choice", "phone", "email"] as const;
 export type WidgetKind = (typeof widgetKinds)[number];
-export const widgetLabels: Record<WidgetKind, string> = { date: "Date", text: "Text", link: "Link", choice: "Choice" };
+export const widgetLabels: Record<WidgetKind, string> = {
+  date: "Date", text: "Text", link: "Link", choice: "Choice", phone: "Phone", email: "Email",
+};
 const widgetTemplates: Record<WidgetKind, string> = {
   date: "date-template", text: "text-template", link: "link-template", choice: "choice-template",
+  phone: "phone-template", email: "email-template",
 };
 
 /** The widget a toolbox template creates, or undefined when the dragged item is an existing field. */

@@ -1,3 +1,5 @@
+import { parsePhoneNumberFromString } from "libphonenumber-js/min";
+import type { CountryCode } from "libphonenumber-js/min";
 import { z } from "zod";
 import { displayNameSchema } from "./community.js";
 
@@ -120,7 +122,11 @@ const textFieldSchema = z.strictObject({
   ...fieldBase, type: z.literal("text"), sharing: communityVisibleSchema, format: profileTextFormatSchema,
 });
 const linkFieldSchema = z.strictObject({ ...fieldBase, type: z.literal("link"), sharing: communityVisibleSchema });
-const profileFieldSchema = z.discriminatedUnion("type", [dateFieldSchema, choiceFieldSchema, textFieldSchema, linkFieldSchema]);
+const phoneFieldSchema = z.strictObject({ ...fieldBase, type: z.literal("phone"), sharing: profileDateSharingSchema });
+const emailFieldSchema = z.strictObject({ ...fieldBase, type: z.literal("email"), sharing: profileDateSharingSchema });
+const profileFieldSchema = z.discriminatedUnion("type", [
+  dateFieldSchema, choiceFieldSchema, textFieldSchema, linkFieldSchema, phoneFieldSchema, emailFieldSchema,
+]);
 
 const subsectionSchema = z.strictObject({
   id: stableIdSchema,
@@ -167,6 +173,40 @@ export function isProfileDateValue(format: ProfileDateFormat, value: string) {
   return (format === "month-day" ? monthDaySchema : fullDateSchema).safeParse(value).success;
 }
 
+/** Returns the E.164 form of a valid phone number, or null. Numbers without a leading `+` need a default country. */
+export function normalizeProfilePhone(input: string, defaultCountry?: CountryCode): string | null {
+  const parsed = parsePhoneNumberFromString(input.trim(), defaultCountry);
+  return parsed?.isValid() ? parsed.number : null;
+}
+/** Display form of a stored E.164 number: national for its own country, international when it has none; unparseable text is returned as stored. */
+export function formatProfilePhone(e164: string) {
+  const parsed = parsePhoneNumberFromString(e164);
+  if (!parsed) return e164;
+  return parsed.country ? parsed.formatNational() : parsed.formatInternational();
+}
+export const profilePhoneMessage = "Enter a valid phone number.";
+export const profileEmailMessage = "Enter a valid email address.";
+const emailAddressSchema = z.string().trim().max(254).pipe(z.email());
+/** Returns the trimmed email with a lowercase domain, or null. */
+export function normalizeProfileEmail(input: string) {
+  const parsed = emailAddressSchema.safeParse(input);
+  if (!parsed.success) return null;
+  const at = parsed.data.lastIndexOf("@");
+  return parsed.data.slice(0, at + 1) + parsed.data.slice(at + 1).toLowerCase();
+}
+const phoneValueSchema = z.string().transform((value, ctx) => {
+  const phone = normalizeProfilePhone(value);
+  if (phone === null) ctx.addIssue({ code: "custom", message: profilePhoneMessage });
+  return phone ?? "";
+});
+const emailValueSchema = z.string().transform((value, ctx) => {
+  const email = normalizeProfileEmail(value);
+  if (email === null) ctx.addIssue({ code: "custom", message: profileEmailMessage });
+  return email ?? "";
+});
+const storedPhoneSchema = z.string().regex(/^\+[1-9]\d{6,14}$/);
+const storedEmailSchema = z.string().max(254);
+
 const recipientSchema = z.strictObject({ membershipId: stableIdSchema, displayName: displayNameSchema });
 
 const memberDateFieldSchema = dateFieldSchema.omit({ archived: true, sharing: true });
@@ -175,6 +215,13 @@ const selfDateFieldSchema = savedEntrySchema.extend({
   value: dateValueSchema.nullable(), shared: z.boolean(), sharing: profileDateSharingSchema,
   recipients: z.array(recipientSchema),
 });
+const memberPhoneFieldSchema = phoneFieldSchema.omit({ archived: true, sharing: true });
+const memberEmailFieldSchema = emailFieldSchema.omit({ archived: true, sharing: true });
+const savedPhoneSchema = memberPhoneFieldSchema.extend({ value: storedPhoneSchema, version: revisionSchema });
+const savedEmailSchema = memberEmailFieldSchema.extend({ value: storedEmailSchema, version: revisionSchema });
+const selfContactExtras = { shared: z.boolean(), sharing: profileDateSharingSchema, recipients: z.array(recipientSchema) };
+const selfPhoneFieldSchema = savedPhoneSchema.extend({ value: storedPhoneSchema.nullable(), ...selfContactExtras });
+const selfEmailFieldSchema = savedEmailSchema.extend({ value: storedEmailSchema.nullable(), ...selfContactExtras });
 const selfChoiceFieldSchema = choiceFieldSchema.omit({ archived: true }).extend({
   selectedOptionIds: z.array(stableIdSchema), shared: z.boolean(), version: revisionSchema,
 });
@@ -198,10 +245,16 @@ export const selfProfileDatesSchema = z.strictObject({
   revision: revisionSchema,
   membershipId: stableIdSchema,
   displayName: displayNameSchema,
-  fields: z.array(z.discriminatedUnion("type", [selfDateFieldSchema, selfChoiceFieldSchema, selfTextFieldSchema, selfLinkFieldSchema])),
+  fields: z.array(z.discriminatedUnion("type", [
+    selfDateFieldSchema, selfChoiceFieldSchema, selfTextFieldSchema, selfLinkFieldSchema, selfPhoneFieldSchema, selfEmailFieldSchema,
+  ])),
   layout: layoutSchema,
-  inactiveEntries: z.array(z.discriminatedUnion("type", [savedEntrySchema, inactiveChoiceSchema, inactiveTextSchema, inactiveLinkSchema])),
+  inactiveEntries: z.array(z.discriminatedUnion("type", [
+    savedEntrySchema, inactiveChoiceSchema, inactiveTextSchema, inactiveLinkSchema, savedPhoneSchema, savedEmailSchema,
+  ])),
 });
+
+const sharedAudienceSchema = z.enum(["selected-members", "community-members"]);
 
 export const sharedMemberProfileSchema = z.strictObject({
   displayName: displayNameSchema,
@@ -222,6 +275,8 @@ export const sharedMemberProfileSchema = z.strictObject({
       id: stableIdSchema, name: nameSchema, type: z.literal("link"),
       value: profileLinkSchema, audience: z.literal("community-members"),
     }),
+    memberPhoneFieldSchema.omit({ helpText: true }).extend({ value: storedPhoneSchema, audience: sharedAudienceSchema }),
+    memberEmailFieldSchema.omit({ helpText: true }).extend({ value: storedEmailSchema, audience: sharedAudienceSchema }),
   ])),
   layout: layoutSchema,
 });
@@ -231,13 +286,17 @@ export const deleteProfileDateEntrySchema = z.strictObject({
   expectedVersion: revisionSchema,
 });
 
-export const putProfileDateEntrySchema = deleteProfileDateEntrySchema.extend({
-  value: dateValueSchema,
+const shareableEntry = <T extends z.ZodType>(value: T) => deleteProfileDateEntrySchema.extend({
+  value,
   shared: z.boolean().default(false),
   recipientIds: z.array(stableIdSchema).max(profileDateRecipientLimit).default([]),
 }).refine((input) => !(input.shared && input.recipientIds.length > 0), {
   path: ["recipientIds"], message: "Choose Community Members or selected members, not both.",
 });
+export const putProfileDateEntrySchema = shareableEntry(dateValueSchema);
+/** The value is the member's input or E.164; parsing yields the E.164 the server stores. */
+export const putProfilePhoneEntrySchema = shareableEntry(phoneValueSchema);
+export const putProfileEmailEntrySchema = shareableEntry(emailValueSchema);
 
 export const putProfileChoiceEntrySchema = deleteProfileDateEntrySchema.extend({
   optionIds: z.array(stableIdSchema).min(1, "Choose at least one option.").max(profileChoiceOptionLimit),

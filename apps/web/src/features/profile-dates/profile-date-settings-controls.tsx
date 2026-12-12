@@ -35,13 +35,17 @@ export function fieldDetail(field: SettingsField) {
     case "text": return `${textFormatLabels[field.format]} text · Community Visible`;
     case "link": return "Link · Community Visible";
     case "choice": return `${field.selection === "single" ? "Single choice" : "Choice"} · Community Visible`;
+    case "phone": return `Phone · ${dateSharingLabels[field.sharing]}`;
+    case "email": return `Email · ${dateSharingLabels[field.sharing]}`;
   }
 }
 
 /** What the sample member view says about the control a member will see, beyond the field's name and help text. */
 function sampleLine(field: SettingsField) {
   switch (field.type) {
-    case "date": return null;
+    case "date":
+    case "phone":
+    case "email": return null;
     case "text": return textLimitLabels[field.format];
     case "link": return "Shown as the website\u2019s domain";
     case "choice": {

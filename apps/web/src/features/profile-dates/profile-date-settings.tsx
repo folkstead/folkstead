@@ -27,6 +27,8 @@ function emptyField(kind: WidgetKind): NewField {
     case "text": return { ...base, type: "text", format: "short", sharing: "community-visible" };
     case "link": return { ...base, type: "link", sharing: "community-visible" };
     case "choice": return { ...base, type: "choice", sharing: "community-visible", selection: "multiple", options: [newOption()] };
+    case "phone":
+    case "email": return { ...base, type: kind, sharing: "selected-or-community" };
   }
 }
 type Selection = { kind: "field" | "group"; id: string };
@@ -109,7 +111,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     motion.capture();
     setNewField({ field: emptyField(kind), placement, launcher });
     setInvalidName(false);
-    announce(`Adding a ${kind} to ${destinations.find(({ id }) => id === placement.container)?.name}.`);
+    announce(`Adding ${widgetLabels[kind]} widget to ${destinations.find(({ id }) => id === placement.container)?.name}.`);
     focus("inspect-name");
   }
 
@@ -124,7 +126,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   function changeSharing(id: string, sharing: DateField["sharing"]) {
     setDraft((current) => ({
-      ...current, fields: current.fields.map((field) => field.id === id && field.type === "date" ? { ...field, sharing } : field),
+      ...current, fields: current.fields.map((field) => field.id === id && (field.type === "date" || field.type === "phone" || field.type === "email") ? { ...field, sharing } : field),
     }));
   }
 
@@ -173,9 +175,9 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   function dropField(source: string, placement: DatePlacement) {
     if (dragDisabled) return;
-    const template = templateKind(source);
-    if (template) {
-      startAdd(placement, `add:${placement.container}`, template);
+    const kind = templateKind(source);
+    if (kind) {
+      startAdd(placement, `add:${placement.container}`, kind);
       return;
     }
     const field = definitions.get(source);
@@ -347,10 +349,10 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     setSelection(undefined);
   }
 
-  function sharingHint(sharing: DateField["sharing"], saved: DateField["sharing"] | undefined) {
+  function sharingHint(sharing: DateField["sharing"], saved: DateField["sharing"] | undefined, noun: string) {
     if (sharing === "only-me") return "Saving Only Me clears existing sharing choices for this field.";
-    const base = sharing === "selected-members" ? "Members can choose Only Me or pick specific members for this date."
-      : sharing === "member-chooses" ? "Members can choose Only Me or Community Members for this date."
+    const base = sharing === "selected-members" ? `Members can choose Only Me or pick specific members for this ${noun}.`
+      : sharing === "member-chooses" ? `Members can choose Only Me or Community Members for this ${noun}.`
         : "Members can choose Only Me, pick specific members, or share with Community Members.";
     const removed = [
       saved && allowsSelectedMembers(saved) && !allowsSelectedMembers(sharing) ? " Saving this clears members\u2019 Selected Members choices for this field." : "",
@@ -388,8 +390,9 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           if (newField) setNewField({ ...newField, field: { ...field, helpText } });
           else if (selectedField) changeField(selectedField.id, { helpText });
         } }} />
-      {field.type === "date" && <Field as="select" label="Sharing options"
-        hint={sharingHint(field.sharing, savedField?.type === "date" ? savedField.sharing : undefined)}
+      {(field.type === "date" || field.type === "phone" || field.type === "email") && <Field as="select" label="Sharing options"
+        hint={sharingHint(field.sharing, savedField && savedField.sharing !== "community-visible" ? savedField.sharing : undefined,
+          field.type === "date" ? "date" : field.type === "phone" ? "number" : "email address")}
         controlProps={{
           value: field.sharing,
           onChange: (event) => {
@@ -511,10 +514,12 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                 <h2 id={prefix + "structure"}>Fields and Sections</h2>
                 <button type="button" className="date-text-button" disabled={dragDisabled} onClick={() => addGroup()}>Add section</button>
               </header>
-              <DateToolbox ids={{ date: prefix + "add-date", text: prefix + "add-text", link: prefix + "add-link", choice: prefix + "add-choice" }}
-                disabled={dragDisabled} onAdd={(kind) => startAdd({
-                  container: selectedGroup?.group.id ?? fieldContainer?.id ?? firstSection?.id ?? "", before: null,
-                }, "add-" + kind, kind)} />
+              <DateToolbox ids={{
+                date: prefix + "add-date", text: prefix + "add-text", link: prefix + "add-link", choice: prefix + "add-choice",
+                phone: prefix + "add-phone", email: prefix + "add-email",
+              }} disabled={dragDisabled} onAdd={(kind) => startAdd({
+                container: selectedGroup?.group.id ?? fieldContainer?.id ?? firstSection?.id ?? "", before: null,
+              }, "add-" + kind, kind)} />
               {layout.sections.map((section, index) => <section className="date-group" aria-label={groupName(section)} key={section.id}>
                 {groupHeader(section, index, layout.sections.length, (offset) => {
                   changeLayout((current) => ({ ...current, sections: moveBy(current.sections, index, offset) }));

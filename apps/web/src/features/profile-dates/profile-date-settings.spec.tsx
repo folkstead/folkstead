@@ -412,7 +412,7 @@ it("offers Community Visible only while adding a choice field and never for date
   const view = mount(withChoice);
   try {
     expect(Array.from(view.container.querySelectorAll('[aria-label="Widget Toolbox"] button'), (item) => item.getAttribute("aria-label")))
-      .toEqual(["Add date", "Add text", "Add link", "Add choice"]);
+      .toEqual(["Add date", "Add text", "Add link", "Add choice", "Add phone", "Add email"]);
     expect(view.container.querySelector('[aria-label="Widget Toolbox"]')?.textContent).toContain("Drag a widget into the layout, or select it to add one.");
     act(() => view.button("Add choice").click());
     expect(view.container.querySelector('[aria-label="Pending choice widget"]')?.textContent).toBe("New choice Pending");
@@ -434,7 +434,8 @@ it("offers Community Visible only while adding a choice field and never for date
     expect(inspector.textContent).toContain("Community Visible · Sharing fixed");
     expect(Array.from(inspector.querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Move to"]);
     act(() => view.button("Add widget to Dates").click());
-    expect(Array.from(view.container.querySelectorAll(".date-add-menu-popup button"), (item) => item.textContent)).toEqual(["Date", "Text", "Link", "Choice"]);
+    expect(Array.from(view.container.querySelectorAll(".date-add-menu-popup button"), (item) => item.textContent))
+      .toEqual(["Date", "Text", "Link", "Choice", "Phone", "Email"]);
   } finally {
     view.dispose();
   }
@@ -655,12 +656,53 @@ it("shows a saved multiple Choice's fixed selection and offers no selection sele
 it("adds each widget kind from a section's add menu", () => {
   const view = mount(initial);
   try {
-    for (const [kind, heading] of [["text", "Add Text Field"], ["link", "Add Link Field"], ["choice", "Add Choice Field"], ["date", "Add Date Field"]] as const) {
+    for (const [label, heading] of [
+      ["Text", "Add Text Field"], ["Link", "Add Link Field"], ["Choice", "Add Choice Field"], ["Date", "Add Date Field"],
+      ["Phone", "Add Phone Field"], ["Email", "Add Email Field"],
+    ] as const) {
       act(() => view.button("Add widget to Dates").click());
-      act(() => view.button(kind === "date" ? "Date" : kind === "text" ? "Text" : kind === "link" ? "Link" : "Choice", view.container.querySelector(".date-add-menu-popup") ?? view.container).click());
+      act(() => view.button(label, view.container.querySelector(".date-add-menu-popup") ?? view.container).click());
       expect(view.inspector().querySelector("h3")?.textContent).toBe(heading);
       act(() => view.button("Cancel").click());
     }
+  } finally {
+    view.dispose();
+  }
+});
+
+it("adds Phone and Email widgets with the Date sharing policies and shows them in the sample member view", () => {
+  const view = mount(initial);
+  try {
+    for (const [kind, label, noun] of [["phone", "Phone", "number"], ["email", "Email", "email address"]] as const) {
+      act(() => view.button(`Add ${kind}`).click());
+      expect(view.container.querySelector(`[aria-label="Pending ${kind} widget"]`)?.textContent).toBe(`New ${kind} Pending`);
+      const inspector = view.inspector();
+      expect(inspector.querySelector("h3")?.textContent).toBe(`Add ${label} Field`);
+      const select = Array.from(inspector.querySelectorAll("select")).find((item) => item.labels?.[0]?.textContent === "Sharing options");
+      expect(select?.value).toBe("selected-or-community");
+      expect(Array.from(select?.options ?? [], (option) => option.textContent))
+        .toEqual(["Only Me", "Only Me or Selected Members", "Only Me or Community Members", "Only Me, Selected Members, or Community Members"]);
+      expect(Array.from(inspector.querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Sharing options"]);
+      act(() => {
+        if (select) {
+          select.value = "selected-members";
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+      expect(inspector.textContent).toContain(`pick specific members for this ${noun}.`);
+      view.type(view.input("Field name"), label === "Phone" ? "Mobile" : "Contact email");
+      act(() => view.button("Add field").click());
+    }
+    expect(view.button("Edit Mobile").textContent).toContain("Phone · Only Me or Selected Members");
+    expect(view.button("Edit Contact email").textContent).toContain("Email · Only Me or Selected Members");
+    expect(Array.from(view.container.querySelectorAll('aside[aria-label="Sample Member View"] dt'), (node) => node.textContent))
+      .toContain("Mobile");
+    act(() => view.button("Edit Mobile").click());
+    expect(view.inspector().textContent).toContain("Phone Field");
+    expect(view.inspector().textContent).not.toContain("Format fixed");
+    act(() => view.button("Add widget to Dates").click());
+    expect(Array.from(view.container.querySelectorAll(".date-add-menu-popup button"), (item) => item.textContent))
+      .toEqual(["Date", "Text", "Link", "Choice", "Phone", "Email"]);
   } finally {
     view.dispose();
   }
