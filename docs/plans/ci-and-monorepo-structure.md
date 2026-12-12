@@ -258,6 +258,8 @@ runs that feature's journeys and the cross-feature ones.
 
 ### Remote cache
 
+Status: spike done in #PRNUM; awaiting hosting authorization.
+
 **13. Remote cache.** The `master` run after a merge reuses the queue's
 results for the same commit instead of repeating them.
 
@@ -281,6 +283,215 @@ results for the same commit instead of repeating them.
   service account can reach this bucket and nothing else.
 - Creating the bucket, the service account, and its access is hosting work
   and needs its own authorization.
+
+#### Spike result (Dec 12, 2026)
+
+The bucket plugin the shape above assumed cannot be used. Two options remain;
+the user chooses one before any hosting work (see
+[Decision needed](#decision-needed)). Option A keeps every confirmed decision
+but adds a service to build and run. Option B needs no cloud resources but is
+not a cache.
+
+**Plugin status.** Checked against `nx` 24.1.1 in `package.json`.
+
+- `@nx/gcs-cache` is deprecated. Its latest version, 5.0.7, is still on npm
+  and carries the npm deprecation notice. Its peer dependency is
+  `nx >= 18 < 23`, so it does not support Nx 24 (`npm view @nx/gcs-cache`).
+- Nx deprecated `@nx/s3-cache`, `@nx/gcs-cache`, `@nx/azure-cache`, and
+  `@nx/shared-fs-cache` on 2026-05-21: "The flaw is in their design and
+  cannot be patched." They "will not receive updates or security patches, and
+  may be removed in the future"
+  ([deprecation notice](https://nx.dev/docs/reference/deprecated/self-hosted-cache-packages)).
+- The plugins were free for everyone after an activation in the CLI
+  ([Nx blog, March 2025](https://nx.dev/blog/custom-runners-and-self-hosted-caching)).
+  This no longer matters.
+- Nx's replacement for self-hosting is a server that implements its remote
+  cache OpenAPI spec ([self-hosted caching](https://nx.dev/docs/kb/self-hosted-caching)).
+  Nx reads `NX_SELF_HOSTED_REMOTE_CACHE_SERVER` and
+  `NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN`, sends the token as a bearer
+  token, and calls `GET` and `PUT /v1/cache/{hash}`. A `PUT` for a hash that
+  already exists must return 409, and Nx then skips the upload; a 403 on `PUT`
+  means read-only, and Nx also skips the upload. That page mentions no
+  activation key or license. It does not state a minimum Nx version.
+- Nx's own recommendation is Nx Cloud or no remote cache. Nx Cloud is not
+  pursued (see [Not pursued](#not-pursued)).
+
+**Options.**
+
+| Option | Meets the decisions | `master` reuses the queue | Queue reuses the PR | What it adds |
+| --- | --- | --- | --- | --- |
+| A. Cache server on Cloud Run in front of the bucket | Yes | Yes | Yes, when the base has not changed | A small server in this repo, its container image, and seven cloud resources |
+| B. `master` reuses the queue's verdict | No conflict; no cache, so the storage decisions do not apply | Yes | No | One workflow step; no cloud resources |
+| C. GitHub Actions cache (today) | Not GCS | No | No | Nothing |
+| D. `@nx/gcs-cache` | Yes | Yes | Yes | Not usable: deprecated, and does not support Nx 24 |
+
+- **A. Cache server on Cloud Run.** A small HTTP service implements the two
+  endpoints and stores each entry as one object in the bucket. It runs in the
+  existing project as a managed serverless service, so nothing runs on the
+  shared VM. It returns 409 on an existing hash, and creates objects only when
+  none exists. Its service account has create and read rights on the bucket,
+  and no delete, so it cannot overwrite an entry. Cloud Run's built-in
+  invoker check does authentication: CI sends a Google ID token for the
+  service as the Nx access token. The service code would live in this repo.
+  Building its image and deploying it is hosting work. Do not use a
+  third-party cache server image: whoever publishes it could change what CI
+  trusts.
+- **B. `master` reuses the queue's verdict.** Every commit on `master` comes
+  through the merge queue, which tests that exact commit: the queue run for
+  #150 and the `master` push after it both ran at `6844ebf`. On a push to
+  `master`, the hygiene job checks with `GITHUB_TOKEN` that the commit already
+  has a successful `CI` check run from a `merge_group` run. If so, the checks
+  and journeys jobs skip, and `CI` accepts that. If not, for example on a
+  first run after a queue outage, everything runs as today. Production release
+  runs as today. B does not let the queue reuse a PR's results, but that gain
+  is small until the feature libraries land (see below).
+- **C. GitHub Actions cache.** "Workflow runs can restore caches created in
+  either the current branch or the default branch," and not those of sibling
+  branches ([dependency caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)).
+  A queue run's branch begins with `gh-readonly-queue/master`
+  ([merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)),
+  so the `master` run cannot read the queue's cache. `merge_group` is not
+  among the events that can write to the default branch's cache scope.
+- An option that copies the whole `.nx/cache` folder to the bucket with
+  `gcloud storage rsync` was rejected. Nx does not support it, parallel jobs
+  race on the same folder, and each job downloads the whole cache.
+
+**Recommendation.** B now: it delivers this slice's outcome without hosting
+work. Revisit A after Slice 12, when PR runs miss less and the queue would
+reuse more. If the user prefers A now, the resource list below is ready.
+
+**Authentication for A.** No stored keys:
+[google-github-actions/auth](https://github.com/google-github-actions/auth)
+exchanges the job's GitHub OIDC token through workload identity federation.
+
+- **Not the deploy pool.** The deploy service account trusts
+  `principalSet://…/workloadIdentityPools/POOL_ID/attribute.repository_id/REPO_ID`
+  ([runbook](../../deploy/gce/README.md#one-time-gcp-and-github-setup)). That
+  identifier names the pool and the repository, not a provider
+  ([principal identifiers](https://docs.cloud.google.com/iam/docs/workload-identity-federation)).
+  A second provider in the deploy pool that accepted PR tokens would then
+  be able to act as the deploy account. The cache therefore gets its own pool
+  and provider. This is read from the identifier format, which the page does
+  not spell out.
+- **Events.** The cache provider's attribute condition accepts `ci.yml` from
+  this repository for `pull_request`, `merge_group`, and `push` to `master`
+  only, using the numeric `repository_id` and `repository_owner_id` claims
+  ([GitHub OIDC claims](https://docs.github.com/en/actions/reference/security/oidc);
+  [Google's guidance](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)).
+  The deploy provider stays as it is: `master` pushes in the `production`
+  environment only.
+- **Forks.** For a fork PR, GitHub changes "any write permissions to read
+  only," and requesting an OIDC token needs `id-token: write`
+  ([permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)).
+  The docs do not say in one sentence that this covers `id-token`. As a second
+  guard, the auth step runs only when
+  `github.event.pull_request.head.repo.full_name == github.repository`, or the
+  event is not `pull_request`. Without the token, Nx runs with its local cache
+  only.
+- **Cannot deploy.** The cache identity is a different pool and service
+  account. Its only grant is the invoker role on the cache service. The
+  service's own account has rights on the cache bucket only. Neither has IAP,
+  Compute, or backup bucket access, and neither is in the `production`
+  environment.
+
+**Security.** CVE-2025-36852 (CREEP): when PR runs and protected branches
+share a cache, "whichever branch or PR first uploads a build artifact for a
+particular source file state will have its version used everywhere that source
+state appears"
+([advisory](https://nx.dev/blog/cve-2025-36852-critical-cache-poisoning-vulnerability-creep)).
+Nx adds that a server that allows overwrites is vulnerable "even without a
+race," so it must return 409 on existing keys
+([deprecation notice](https://nx.dev/docs/reference/deprecated/self-hosted-cache-packages)).
+
+- **Option A** blocks overwrites but keeps the first-write risk by design,
+  because PR runs write. Someone with push access could run a modified
+  workflow or task on a PR and store a wrong result for a task hash. A later
+  queue or `master` run with the same inputs would then report that task as
+  passed without running it. This is the accepted risk. Fork PRs never get a
+  token.
+- **Option B** reuses no outputs. It trusts the queue's `CI` result for the
+  same commit, which is the required check that gated the merge.
+- **Both:** the production release job builds with `--skip-nx-cache`, which
+  makes Nx rerun tasks rather than use the cache. The job also gets neither
+  the cache variables nor `id-token: write`, so released archives never come
+  from a cache. Branch protection, the merge queue, and the required checks are
+  unchanged.
+
+**Expected benefit.** Measured on the `master` push at `6844ebf`: Hygiene 10
+seconds, checks job 2 minutes 48 seconds (its Nx step 147 seconds), journey
+shards 1 minute 39 seconds to 2 minutes 35 seconds. `CI` passed 3 minutes 5
+seconds after the run started, and deploy finished at 4 minutes 34 seconds.
+
+- **With B:** `CI` would pass in about 20 seconds, and deploy would finish
+  about 2 minutes after the push. That saves about 10.5 runner minutes per
+  merge. These are estimates.
+- **With A:** every task is a cache hit, but five jobs still set up and
+  download outputs. `CI` would pass in about 1 minute, and deploy would finish
+  about 2.5 minutes after the push. These are estimates.
+- **PR runs before Slices 8–12:** little gain over today. PR runs can
+  already restore `master`'s GitHub cache. `libs/**/*` is a `shared` input,
+  and `web` and `api` are one project each, so any app change reruns that app's
+  tasks and every journey. The web build's hash includes `git rev-parse HEAD`
+  and the PR number, so it never hits across commits, but it takes about 7
+  seconds. With A, the queue reuses a PR's journeys and checks only when no
+  other app change merged after the PR's last run.
+
+**Resources to authorize for A.** Proposed names. The region is
+`us-west1`, as in the [runbook](../../deploy/gce/README.md#one-time-gcp-and-github-setup).
+The project is the existing one in `FOLKSTEAD_GCP_PROJECT`. "Console" means
+the user acts in the Google Cloud console or GitHub settings. "Thread" means a
+thread can run it with `gcloud` once authorized and given operator credentials.
+
+| # | Resource | Settings | Who |
+| --- | --- | --- | --- |
+| 1 | Bucket `folkstead-nx-cache` (or the same with a suffix, if taken) | `us-west1`, Standard class; uniform bucket-level access on, which federated principals require ([uniform access](https://docs.cloud.google.com/storage/docs/uniform-bucket-level-access)); public access prevention enforced ([public access](https://docs.cloud.google.com/storage/docs/public-access-prevention)); no versioning; soft delete off (retention 0), since soft-deleted objects are billed ([soft delete](https://docs.cloud.google.com/storage/docs/soft-delete)); lifecycle rule: Delete at age 7 days ([lifecycle](https://docs.cloud.google.com/storage/docs/lifecycle)) | Thread |
+| 2 | Service account `folkstead-nx-cache-server` | Runs the cache service. On bucket 1 only: `roles/storage.objectCreator` and `roles/storage.objectViewer`. No delete, so no overwrite | Thread |
+| 3 | Artifact Registry repository `folkstead-ci` | Docker, `us-west1`, holds the cache server image; delete untagged images after 30 days | Thread |
+| 4 | Cloud Run service `folkstead-nx-cache` | Image from 3, runs as 2, requires authentication (no `allUsers`), max instances 2, min 0, `NX_CACHE_BUCKET` set to 1 | Thread |
+| 5 | Service account `folkstead-nx-cache-ci` | CI identity. `roles/run.invoker` on service 4 only. Needed because ID tokens require a service account ([auth action](https://github.com/google-github-actions/auth)) | Thread |
+| 6 | Workload identity pool `folkstead-ci-cache` and GitHub OIDC provider `github` | Issuer `https://token.actions.githubusercontent.com`; map `google.subject=assertion.sub`, `attribute.repository_id=assertion.repository_id`; condition below. Separate from the deploy pool | Thread |
+| 7 | Binding on 5: `roles/iam.workloadIdentityUser` for `principalSet://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/folkstead-ci-cache/attribute.repository_id/REPO_ID` | | Thread |
+| 8 | GitHub repository variables `FOLKSTEAD_NX_CACHE_URL`, `FOLKSTEAD_NX_CACHE_WIF_PROVIDER`, `FOLKSTEAD_NX_CACHE_SERVICE_ACCOUNT` | Repository-level, not in the `production` environment. Not secrets: none is a credential | Console |
+| 9 | Nx key | None needed | — |
+
+Attribute condition for provider 6, with `REPO_ID` and `OWNER_ID` from
+`gh api repos/folkstead/folkstead --jq '[.id, .owner.id]'`:
+
+```cel
+assertion.repository_id == 'REPO_ID' &&
+assertion.repository_owner_id == 'OWNER_ID' &&
+assertion.workflow_ref.startsWith('folkstead/folkstead/.github/workflows/ci.yml@') &&
+(assertion.event_name in ['pull_request', 'merge_group'] ||
+ (assertion.event_name == 'push' && assertion.ref == 'refs/heads/master'))
+```
+
+Unverified until set up: that `roles/iam.workloadIdentityUser` alone lets
+the auth action mint an ID token for service account 5. The first
+implementation PR confirms it, and adds `roles/iam.serviceAccountOpenIdTokenCreator`
+on 5 if it does not.
+
+**Changes that follow** (not made in this spike):
+
+- B: one step in the hygiene job, on `push` to `master` only, that looks up
+  the commit's check runs and sets a `reuse` output. The checks and journeys
+  jobs skip when it is true, and `CI` accepts skipped jobs in that case.
+  `actions: read` or `checks: read` is added only to the hygiene job.
+- A: a `tools/nx-cache-server` project (strict TypeScript, tests for 409 on
+  an existing hash, 404, a rejected incomplete upload, and no overwrite), and
+  a manually run workflow, or an operator step, that builds and deploys it. In
+  `ci.yml`, the checks and journeys jobs get `id-token: write`, the guarded
+  auth step with `token_format: id_token` and the service URL as audience, and
+  `NX_SELF_HOSTED_REMOTE_CACHE_SERVER` and
+  `NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN` from its output. The
+  `Cache Nx task outputs` steps are removed. The production release and deploy
+  jobs are unchanged. `nx.json` needs no change: Nx reads the server from the
+  environment.
+
+#### Decision needed
+
+1. B (no hosting) or A (the resources above)?
+2. For A: authorization for resources 1–8, and for a thread to build and
+   deploy the cache server.
 
 ## Order
 
