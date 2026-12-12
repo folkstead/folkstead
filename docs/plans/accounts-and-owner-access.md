@@ -99,6 +99,80 @@ access, and the other participant keeps the history. After account deletion the
 other participant keeps the conversation with “Deleted member” attribution. See
 [Community Chat Slice 5](community-chat.md#slice-5--community-local-direct-messages).
 
+## Terms, privacy, and account deletion
+
+Status: proposed on Dec 12, 2026. None is authorized for implementation.
+
+The user confirmed these in the
+[parity decisions](virtue-crew-parity.md#confirmed-decisions) 26, 28, and 44.
+Reference: Virtue Crew's [`client/src/terms-of-service.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/terms-of-service.tsx),
+[`client/src/privacy-policy.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/privacy-policy.tsx),
+[`server/src/terms-version.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/terms-version.ts), and
+`DELETE me` in [`server/src/members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts) at
+`129cfe1`, inspected and not run. Each slice is its own PR.
+
+### Accounts Slice 1 · Terms, privacy, and deletion pages
+
+**Outcome** Anyone, signed in or not, can read Folkstead's Terms, its Privacy
+Policy, and how to delete an account.
+
+- Three public pages, linked from the sign-in pages, the account menu, and
+  the app store listing.
+- The wording is drafted from Virtue Crew's text and rewritten for a platform
+  with many communities, for the user's review (decision 44). Nothing is
+  published before the user approves it, and legal text still needs proper
+  legal review.
+- The Privacy Policy must describe what this plan and the others actually do:
+  what owners and admins can see, the 30-day report evidence, the 30-day
+  backups, the 90-day activity log, photos, and notifications.
+
+**Verify** The pages load signed out, at phone width, and from the native app.
+
+The wording is its own review before this slice is built. Closes parity row
+L2.
+
+### Accounts Slice 2 · Accepting the terms
+
+**Outcome** Everyone accepts the Terms and Privacy Policy once, and again when
+they change.
+
+- The terms have a version. A new account accepts it at sign-up. Folkstead
+  records the version and the time.
+- When the version changes, each person sees the new terms after signing in
+  and before anything else, with a summary of what changed.
+- A person who does not accept is signed out. Their account stays, and they
+  can accept later or delete it. The one exception is a migrated member's
+  first sign-in, where declining deletes the migrated account (decision 26).
+- Community guidelines are still accepted on joining each community, as today.
+- The check is made on the server for every request, not only on the page.
+
+**Verify** Sign-up, a version change with an open session, declining, an API
+call that skips the page, and the native app.
+
+Depends on Slice 1. Closes parity row A6.
+
+### Accounts Slice 3 · Delete my account
+
+**Outcome** A person deletes their own Folkstead account from the account
+menu, following the [lifecycle defaults](#confirmed-lifecycle-defaults).
+
+- It asks for fresh proof: the password, a passkey, or Google, whichever the
+  account has.
+- Before confirming, it says what is deleted and what stays: profiles,
+  photos, settings, and sign-in details are deleted; posts in shared
+  conversations stay readable as "Deleted member"; direct messages stay for
+  the other person.
+- The only owner of a community must transfer it or close it first.
+- It ends every session, removes device registrations for notifications, and
+  cancels scheduled work for that person.
+- Deletions are reapplied after any restore from backup.
+
+**Verify** Each kind of proof; the last-owner block; every community's data
+for that person; sessions ended on other devices; and a restore that does not
+bring the account back.
+
+Depends on Slice 1 for the public instructions. Closes parity row A7.
+
 ## Details still to design
 
 Define handling of personal information within retained posts and attachments,

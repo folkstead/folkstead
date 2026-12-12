@@ -185,6 +185,30 @@ before implementation.
 - The reason saves with the existing **Save RSVP** action.
 - The organizer sees totals per reason only.
 
+## Slice 4: Available to call
+
+Status: Proposed on Dec 12, 2026. Not authorized.
+
+Reference: the `available-to-call` topic in Virtue Crew's
+[`help-content.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx)
+at `129cfe1`. Virtue Crew shows the badge during a member's exact free hours.
+
+**Outcome** A member can choose to show an **Available to call** badge on
+their community profile and in the directory during their usual times.
+
+- Off by default. The member turns it on for each community separately
+  ([parity decision](virtue-crew-parity.md#confirmed-decisions) 4).
+- The badge follows usual times by day part, in the member's own time zone.
+  It never shows the usual times themselves.
+- The badge says nothing about a phone number. Who sees the number is the
+  member's choice on the Phone field in [profile fields](profile-fields.md#additional-widgets).
+- A block between two members hides the badge from both.
+
+**Verify** The badge at day-part boundaries and across time zones, the opt-in
+for each community, and that a blocked or suspended member sees nothing.
+
+Depends on Slice 1 and on the Phone field. Closes parity row P5.
+
 ## To do later
 
 **Learn from RSVP and attendance history.** Use past replies and attendance to

@@ -1,6 +1,7 @@
 # Meetup Follow-ups Implementation Plan
 
-Status: Upcoming Meetup priorities and calendar download merged in PRs #15 and
+Status: Slices 8 to 15, carried from Virtue Crew, were proposed on Dec 12,
+2026 and are not authorized. Upcoming Meetup priorities and calendar download merged in PRs #15 and
 #19. Meetup change notices merged in PR #23. Meet again and the time ballot are implemented. Instant Upcoming and Past
 switching merged in PR #76. The optional cross-fade was tried and not kept.
 
@@ -33,6 +34,14 @@ PR. Hands-on testing and explicit merge approval apply separately to each PR.
 | 5 | [Time ballot](#5-time-ballot) | 1 for the Upcoming page. Coordinate proposal-form changes with 4 |
 | 6 | [Instant Upcoming and Past switching](#6-instant-upcoming-and-past-switching) | 1 and 5 for the Upcoming page. Merged in PR #76 |
 | 7 | [Upcoming and Past cross-fade](#7-upcoming-and-past-cross-fade) | 6. Optional. Tried in PR #80, then removed |
+| 8 | [Arrival note](#8-arrival-note) | Shipped Meetups. Proposed |
+| 9 | [Welcome buddies](#9-welcome-buddies) | 8. Proposed |
+| 10 | [Private feedback](#10-private-feedback) | Shipped Meetups. Proposed |
+| 11 | [Quick invites](#11-quick-invites) | Shipped Meetups. Proposed |
+| 12 | [Activity ideas](#12-activity-ideas) | Shipped Meetups. Proposed |
+| 13 | [Shared Meetup photos](#13-shared-meetup-photos) | Protected uploads from [Chat follow-ups](chat-follow-ups.md) Slice 1. Proposed |
+| 14 | [Video rooms](#14-video-rooms) | A cost decision in [monetization](monetization.md). Proposed |
+| 15 | [Recurring Meetups](#15-recurring-meetups) | Design not started |
 
 The order is a priority recommendation. Avoid concurrent editing of the same
 Meetup files. Each section below defines a complete user outcome and the tests
@@ -328,7 +337,209 @@ fades, briefly, with no flash of the header or tabs and no visible delay. With
 reduced motion on, the swap is immediate. Keep this slice only if it looks
 better than Slice 6 alone.
 
+## Slices 8 to 15: carried from Virtue Crew
+
+Status: proposed on Dec 12, 2026. None is authorized for implementation.
+
+The user confirmed that these Virtue Crew features are carried into Folkstead
+([parity decisions](virtue-crew-parity.md#confirmed-decisions) 2, 17, 18, 25,
+and 41). That supersedes the earlier position in
+[Later candidates](#later-candidates-and-boundaries) of trying ideas and quick
+invites in Chat first and leaving photos, feedback, and built-in video out.
+
+Virtue Crew was inspected at `129cfe1`, from its server modules and Help text.
+It was not run. Before building a slice, inspect its screens, record what is
+kept and what differs, and confirm the scope with the user. Each slice is
+scoped to one community, and every read checks the member's access to that
+Meetup.
+
+## 8. Arrival note
+
+Reference: `welcome_note` in [`meetups.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts) and
+[`meetup-limits.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-limits.ts).
+
+**Outcome** The organizer of an in-person or hybrid Meetup adds a short note on
+how to find the group, such as "We are at the long table by the window."
+Members who can see the Meetup read it on the details page.
+
+- Up to 1,000 characters, plain text, optional.
+- Editing the note is a Meetup change and follows
+  [change notices](#3-meetup-change-notices).
+- Meet again copies the note.
+
+**Verify** The note saves, shows to members who can see the Meetup, is absent
+for online Meetups, and appears in the change summary when edited.
+
+Closes the first step of parity row M12.
+
+## 9. Welcome buddies
+
+Reference: [`meetup-welcome.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-welcome.ts).
+
+**Outcome** A member going to a confirmed in-person Meetup can offer to greet
+someone, and a member who would like a familiar face can ask one of the
+volunteers to look out for them.
+
+- Available from confirmation until the Meetup ends, to members who replied
+  Yes.
+- A member volunteers or steps back. A member sends one request to one
+  volunteer, who accepts or declines. Only the two of them see the request.
+- A change of time or place, a changed reply, a block between the two, or
+  either one losing access ends the request and tells the other person.
+- No request is shown to the organizer or the community.
+
+**Verify** Volunteering, requesting, accepting, and declining; that a request
+ends when the Meetup changes or a reply changes; that nobody else can read a
+request; and competing requests to one volunteer.
+
+Depends on Slice 8. Needs a mockup review of the details page section. Closes
+parity row M12.
+
+## 10. Private feedback
+
+Reference: the `feedback` routes in [`meetups.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts).
+
+**Outcome** After a Meetup, a member who replied can send the organizer a
+private note about how it went. Only the organizer reads it.
+
+- Up to 2,000 characters. The author can edit or delete it.
+- Available once the Meetup has started. Not available between two members
+  when either has blocked the other.
+- A Meetup that has feedback cannot be given a new time. The organizer uses
+  Meet again, so feedback stays with the occasion it describes.
+- Feedback is removed with the Meetup, and the author's name follows the
+  [account lifecycle](accounts-and-owner-access.md) when they leave.
+
+**Verify** Only the organizer and the author can read a note; edit and delete;
+the block rule; and that owners and admins cannot read it.
+
+Closes parity row M13.
+
+## 11. Quick invites
+
+Reference: [`spontaneous.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/spontaneous.ts) and the Anyone Free topics in
+[`help-content.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx).
+
+**Outcome** A member posts "Anyone free?" for something starting in the next 24
+hours, without the propose and confirm steps. Others say they are interested,
+and the organizer sees who.
+
+- Its own page under Meetups, and a shortcut on Home (decision 18).
+- A title of up to 120 characters, a start time within 24 hours, and either a
+  place (name, address, or both) or online.
+- **I'm interested** and its undo. Interest opens the option to message the
+  organizer.
+- The organizer edits or cancels. An invite expires at its start time and
+  moves to history.
+- A card in Community Chat when it is posted, kept current as a Meetup card
+  is. Active invites show on Home.
+- Notifications for a new invite, changed interest, an update, and a
+  cancellation join when [notifications](notifications.md) exist.
+
+**Verify** The 24-hour window at both edges, edit and cancel racing interest,
+expiry, history, isolation, and the Chat card after cancellation.
+
+Needs a mockup review of the page and the card. Closes parity rows P3 and H6,
+and the quick invite part of C13.
+
+## 12. Activity ideas
+
+Reference: [`activity-ideas.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/activity-ideas.ts).
+
+**Outcome** A member floats an idea before anyone picks a date. Others show
+interest, someone offers to organize, and the idea becomes a Meetup.
+
+- Its own page under Meetups (decision 18). A title and an optional
+  description.
+- **I'm interested** with a count, and **I can organize**.
+- **Create Meetup from idea** opens the Meetup form with the title and
+  description filled in, and links the Meetup back to the idea. Interest is
+  not a reply; members reply to the Meetup separately.
+- An idea closes when its author closes it, when it becomes a Meetup, or after
+  30 days.
+- Ideas gaining interest show on Home.
+
+**Verify** Interest and volunteering by competing members, conversion that
+links once, expiry at 30 days, and isolation.
+
+Needs a mockup review of the page. Closes parity rows P4 and H5.
+
+## 13. Shared Meetup photos
+
+Reference: [`meetup-photos.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-photos.ts).
+
+**Outcome** Once a confirmed Meetup has started, members who were invited can
+add photos to it and see each other's.
+
+- Uses the protected uploads, limits, and viewer from
+  [Chat follow-ups](chat-follow-ups.md#protected-uploads).
+- Each upload asks the member to confirm they have permission from the people
+  in the photo.
+- The uploader removes their own photo. The organizer, the owner, and admins
+  can remove any, and the organizer can close uploads.
+- A member can report a photo. Reports follow
+  [member reporting](community-chat.md#slice-4--member-reporting), with the
+  photo as evidence for 30 days.
+- A member can share a Meetup photo into Community Chat as a card.
+- The owner can turn Meetup photos off for the community.
+
+**Verify** No uploads before the start; the permission step; removal by each
+role; the report path; isolation; and a retry that uploads once.
+
+Depends on Chat follow-ups Slice 1. Needs a mockup review of the photo section.
+Closes parity rows M11 and S2, and the photo part of C13.
+
+## 14. Video rooms
+
+Reference: [`daily.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/daily.ts) and `virtualMeetupWindow` in
+[`meetup-limits.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-limits.ts).
+
+**Outcome** In a community that has video rooms turned on, an online Meetup can
+have its own private room, so the organizer does not need to paste a link.
+
+- Daily is the provider (decision 41). A pasted link stays the default, and
+  the organizer chooses the room for each Meetup (decision 2).
+- The room opens 15 minutes before the start and closes one hour after the
+  planned end. **Join video call** appears on the details page in that window.
+- Only members who can see the Meetup can join. Folkstead asks Daily for a
+  short-lived entry for that member, carrying their community display name
+  and nothing else about them.
+- The room is deleted when the Meetup is canceled or removed, and re-timed
+  when it moves.
+- The owner turns rooms on under Admin. The switch is available only where
+  the platform allows it, which waits on the cost decision (decision 25).
+- The server needs a Daily key kept with the other secrets and an outbound
+  HTTPS rule for Daily's address in the deployment's network policy. Rooms
+  are off in the hosted demo.
+
+**Verify** The window edges, access for a member who cannot see the Meetup,
+room removal on cancel, a Daily outage that leaves the Meetup usable, and that
+no key or room address reaches a member who may not join.
+
+Needs separate authorization for the provider account, the secret, and the
+network rule. Closes parity row M4.
+
+## 15. Recurring Meetups
+
+Reference: [`meetup-series.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-series.ts).
+
+Status: carried by decision 17, design not started. The user wants a simpler
+approach than Virtue Crew's and asked to explore it later.
+
+Virtue Crew has daily and weekly series that create dated Meetups eight weeks
+ahead, with edits to one date or to every later date. The design to explore
+starts from [Meet again](#4-meet-again): after a Meetup ends, offer the
+organizer the next one a week later with one tap, and only add standing series
+if that falls short.
+
+Whatever is built must be able to receive Virtue Crew's existing series; see
+the [migration plan](virtue-crew-migration.md). Closes parity row M9.
+
 ## Later candidates and boundaries
+
+Slices 8 to 15 above supersede the parts of this section about activity ideas,
+spontaneous invitations, arrival notes, buddies, weekly series, photos,
+feedback, and built-in video. The rest stands.
 
 Consider live Meetup cards after [base Chat](community-chat.md) lands. Keep them
 community-scoped and resolve their current state from Meetups. Try activity ideas and spontaneous
