@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { replyPageSchema, replySchema, threadPageSchema, threadSchema } from "../../../../libs/contracts/src/conversation.js";
-import { communityLogo, membership, reply, thread } from "../db/schema.js";
+import { replyPageSchema, replySchema, threadDetailSchema, threadPageSchema, threadSchema } from "../../../../libs/contracts/src/conversation.js";
+import { communityLogo, membership, reply, thread, threadOutcome, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
 
@@ -12,13 +12,17 @@ let cookie: string;
 let outsider: string;
 let first: string;
 let second: string;
+let member: string;
+let memberId: string;
 
 beforeAll(async () => {
   app = await openTestApp();
   await app.register("author@example.test");
   await app.register("outsider@example.test");
+  await app.register("member@example.test");
   cookie = await app.signIn("author@example.test");
   outsider = await app.signIn("outsider@example.test");
+  member = await app.signIn("member@example.test");
   async function create(name: string, displayName: string) {
     const response = await app.request("/api/communities", {
       cookie, headers: { "idempotency-key": randomUUID() }, json: { name, purpose: "Shared conversation", guidelines: "Respect everyone.", displayName, theme: "grove" },
@@ -28,6 +32,12 @@ beforeAll(async () => {
   }
   first = await create("First room", "First profile");
   second = await create("Second room", "Second profile");
+  const account = app.db.select().from(user).where(eq(user.email, "member@example.test")).get();
+  if (!account) throw new Error("Missing member account");
+  memberId = randomUUID();
+  app.db.insert(membership).values({
+    id: memberId, communityId: first, accountId: account.id, displayName: "Member profile", role: "member", createdAt: new Date(),
+  }).run();
 });
 afterAll(async () => app?.close());
 
@@ -52,7 +62,7 @@ it("persists plain-text topics and replies under the local membership", async ()
   const answer = replySchema.parse(await replyResponse.json());
   expect(answer).toMatchObject({ body: "A careful reply", authorDisplayName: "First profile" });
   const loaded = await app.request(path(first) + "/" + topic.id, { cookie });
-  expect(await loaded.json()).toEqual(topic);
+  expect(threadDetailSchema.parse(await loaded.json())).toEqual({ ...topic, canSetOutcome: true, outcome: null });
   const replies = await app.request(path(first) + "/" + topic.id + "/replies", { cookie });
   expect(replyPageSchema.parse(await replies.json()).items).toEqual([answer]);
 });
@@ -135,4 +145,119 @@ it("replays thread and reply creation and restricts operation keys to the curren
   const otherThread = await createThread(first, "Other topic");
   const otherReply = replySchema.parse(await (await send(path(first) + "/" + otherThread.id + "/replies", { body: "One logical reply" })).json());
   expect(otherReply.id).not.toBe(original?.id);
+});
+
+async function postReply(communityId: string, threadId: string, body: string, as = cookie) {
+  const response = await app.request(path(communityId) + "/" + threadId + "/replies", { cookie: as, headers: { "idempotency-key": randomUUID() }, json: { body } });
+  expect(response.status).toBe(201);
+  return replySchema.parse(await response.json());
+}
+
+function setOutcome(communityId: string, threadId: string, json: object, as = cookie) {
+  return app.request(path(communityId) + "/" + threadId + "/outcome", { method: "PUT", cookie: as, json });
+}
+
+async function detail(communityId: string, threadId: string, as = cookie) {
+  const response = await app.request(path(communityId) + "/" + threadId, { cookie: as });
+  expect(response.status).toBe(200);
+  return threadDetailSchema.parse(await response.json());
+}
+
+const outcomeRows = (threadId: string) => app.db.select().from(threadOutcome).where(eq(threadOutcome.threadId, threadId)).all();
+
+it("lets the topic author mark, replace, and clear the outcome", async () => {
+  const topic = await createThread(first, "Outcome topic");
+  const answer = await postReply(first, topic.id, "Meet on Friday", member);
+  const other = await postReply(first, topic.id, "Meet on Saturday");
+  const set = await setOutcome(first, topic.id, { replyId: answer.id });
+  expect(set.status).toBe(200);
+  expect(threadDetailSchema.parse(await set.json())).toEqual({ ...topic, canSetOutcome: true, outcome: answer });
+  expect(await detail(first, topic.id, member)).toEqual({ ...topic, canSetOutcome: false, outcome: answer });
+  expect((await setOutcome(first, topic.id, { replyId: answer.id })).status).toBe(200);
+  expect(outcomeRows(topic.id)).toHaveLength(1);
+  const replaced = await setOutcome(first, topic.id, { replyId: other.id });
+  expect(threadDetailSchema.parse(await replaced.json()).outcome).toEqual(other);
+  expect(outcomeRows(topic.id)).toHaveLength(1);
+  const cleared = await setOutcome(first, topic.id, { replyId: null });
+  expect(cleared.status).toBe(200);
+  expect(threadDetailSchema.parse(await cleared.json()).outcome).toBeNull();
+  expect((await setOutcome(first, topic.id, { replyId: null })).status).toBe(200);
+  expect(outcomeRows(topic.id)).toHaveLength(0);
+  expect((await postReply(first, topic.id, "Still open")).body).toBe("Still open");
+});
+
+it("rejects outcome changes from other members, outsiders, and an inactive author", async () => {
+  const topic = await createThread(first, "Guarded outcome");
+  const authorId = app.db.select({ authorId: thread.authorId }).from(thread).where(eq(thread.id, topic.id)).get()?.authorId;
+  const answer = await postReply(first, topic.id, "Answer");
+  const denied = await setOutcome(first, topic.id, { replyId: answer.id }, member);
+  expect(denied.status).toBe(404);
+  expect(await denied.json()).toMatchObject({ code: "THREAD_NOT_FOUND" });
+  expect(outcomeRows(topic.id)).toHaveLength(0);
+  expect((await setOutcome(first, topic.id, { replyId: answer.id }, outsider)).status).toBe(404);
+  expect((await setOutcome(first, topic.id, { replyId: answer.id })).status).toBe(200);
+  expect((await setOutcome(first, topic.id, { replyId: null }, member)).status).toBe(404);
+  expect((await detail(first, topic.id)).outcome).toEqual(answer);
+  try {
+    for (const status of ["suspended", "revoked"] as const) {
+      app.db.update(membership).set({ status }).where(eq(membership.id, authorId ?? "")).run();
+      expect((await setOutcome(first, topic.id, { replyId: null })).status).toBe(404);
+      expect((await detail(first, topic.id, member)).outcome).toEqual(answer);
+    }
+  } finally {
+    app.db.update(membership).set({ status: "active" }).where(eq(membership.communityId, first)).run();
+  }
+});
+
+it("answers identically for missing and foreign replies", async () => {
+  const topic = await createThread(first, "Reply scope");
+  const sibling = await createThread(first, "Sibling topic");
+  const foreignTopic = await createThread(second, "Elsewhere");
+  const bodies = [];
+  for (const replyId of [(await postReply(first, sibling.id, "Next door")).id, (await postReply(second, foreignTopic.id, "Far away")).id, randomUUID()]) {
+    const response = await setOutcome(first, topic.id, { replyId });
+    expect(response.status).toBe(404);
+    bodies.push(await response.json());
+  }
+  expect(bodies[0]).toMatchObject({ code: "REPLY_NOT_FOUND" });
+  expect(bodies[1]).toEqual(bodies[0]);
+  expect(bodies[2]).toEqual(bodies[0]);
+  expect(outcomeRows(topic.id)).toHaveLength(0);
+});
+
+it("validates outcome requests", async () => {
+  const topic = await createThread(first, "Validation");
+  const answer = await postReply(first, topic.id, "Answer");
+  for (const json of [{}, { replyId: "not-a-uuid" }, { replyId: answer.id, extra: true }]) {
+    expect((await setOutcome(first, topic.id, json)).status).toBe(400);
+  }
+});
+
+it("enforces outcome integrity in the database", async () => {
+  const topic = await createThread(first, "Integrity");
+  const sibling = await createThread(first, "Integrity sibling");
+  const foreign = await createThread(second, "Integrity foreign");
+  const answer = await postReply(first, topic.id, "Answer");
+  const siblingReply = await postReply(first, sibling.id, "Sibling answer");
+  const foreignReply = await postReply(second, foreign.id, "Foreign answer");
+  const insert = (communityId: string, threadId: string, replyId: string) => () =>
+    app.db.insert(threadOutcome).values({ communityId, threadId, replyId }).run();
+  expect(insert(first, topic.id, siblingReply.id)).toThrow(/FOREIGN KEY/);
+  expect(insert(first, topic.id, foreignReply.id)).toThrow(/FOREIGN KEY/);
+  expect(insert(second, topic.id, answer.id)).toThrow(/FOREIGN KEY/);
+  insert(first, topic.id, answer.id)();
+  const next = await postReply(first, topic.id, "Another");
+  expect(insert(first, topic.id, next.id)).toThrow(/UNIQUE|PRIMARY KEY/);
+});
+
+it("keeps the reply author's name on the outcome after suspension", async () => {
+  const topic = await createThread(first, "Suspended answerer");
+  const answer = await postReply(first, topic.id, "Answer", member);
+  expect((await setOutcome(first, topic.id, { replyId: answer.id })).status).toBe(200);
+  try {
+    app.db.update(membership).set({ status: "suspended" }).where(eq(membership.id, memberId)).run();
+    expect((await detail(first, topic.id)).outcome?.authorDisplayName).toBe("Member profile");
+  } finally {
+    app.db.update(membership).set({ status: "active" }).where(eq(membership.id, memberId)).run();
+  }
 });

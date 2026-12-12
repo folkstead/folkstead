@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, lt, or } from "drizzle-orm";
-import type { CreateReply, CreateThread, Reply, SharedThread, Thread } from "../../../../libs/contracts/src/conversation.js";
+import type { CreateReply, CreateThread, Reply, SetOutcome, SharedThread, Thread, ThreadDetail } from "../../../../libs/contracts/src/conversation.js";
 import { MembershipGuard } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { membership, reply, thread } from "../db/schema.js";
+import { membership, reply, thread, threadOutcome } from "../db/schema.js";
 
 const pageSize = 20;
 
@@ -19,6 +19,10 @@ function topicMissing() {
 
 const replyProjection = { id: reply.id, body: reply.body, createdAt: reply.createdAt, authorDisplayName: membership.displayName };
 const threadProjection = { id: thread.id, title: thread.title, body: thread.body, createdAt: thread.createdAt, authorDisplayName: membership.displayName };
+
+function replyMissing() {
+  return new NotFoundException({ code: "REPLY_NOT_FOUND" });
+}
 
 function displayed<T extends { createdAt: Date }>(row: T) {
   return { ...row, createdAt: row.createdAt.toISOString() };
@@ -72,9 +76,31 @@ export class ConversationsService {
     return toPage(rows);
   }
 
-  thread(accountId: string, communityId: string, threadId: string): Thread {
-    this.memberships.require(accountId, communityId);
-    return displayed(this.findThread(communityId, threadId));
+  thread(accountId: string, communityId: string, threadId: string): ThreadDetail {
+    const { membership } = this.memberships.require(accountId, communityId);
+    return this.detail(this.db, communityId, threadId, membership.id);
+  }
+
+  setOutcome(accountId: string, communityId: string, threadId: string, { replyId }: SetOutcome): ThreadDetail {
+    return this.db.transaction((tx) => {
+      const { membership } = this.memberships.require(accountId, communityId);
+      const topic = tx.select({ authorId: thread.authorId }).from(thread)
+        .where(and(eq(thread.communityId, communityId), eq(thread.id, threadId))).get();
+      if (topic?.authorId !== membership.id) throw topicMissing();
+      const scoped = and(eq(threadOutcome.communityId, communityId), eq(threadOutcome.threadId, threadId));
+      if (replyId === null) {
+        tx.delete(threadOutcome).where(scoped).run();
+      } else {
+        const found = tx.select({ id: reply.id }).from(reply).where(and(
+          eq(reply.communityId, communityId), eq(reply.threadId, threadId), eq(reply.id, replyId),
+        )).get();
+        if (!found) throw replyMissing();
+        tx.insert(threadOutcome).values({ communityId, threadId, replyId }).onConflictDoUpdate({
+          target: [threadOutcome.communityId, threadOutcome.threadId], set: { replyId },
+        }).run();
+      }
+      return this.detail(tx, communityId, threadId, membership.id);
+    }, { behavior: "immediate" });
   }
 
   addReply(accountId: string, communityId: string, threadId: string, operationKey: string, content: CreateReply): Reply {
@@ -129,8 +155,20 @@ export class ConversationsService {
       .where(and(eq(thread.communityId, communityId), eq(thread.id, threadId))).get();
   }
 
-  private findThread(communityId: string, threadId: string) {
-    const row = this.db.select(threadProjection).from(thread).innerJoin(membership, and(
+  private detail(db: Pick<AppDatabase, "select">, communityId: string, threadId: string, memberId: string): ThreadDetail {
+    const row = this.findThread(communityId, threadId, db);
+    const outcome = db.select(replyProjection).from(threadOutcome)
+      .innerJoin(reply, and(
+        eq(threadOutcome.communityId, reply.communityId), eq(threadOutcome.threadId, reply.threadId), eq(threadOutcome.replyId, reply.id),
+      ))
+      .innerJoin(membership, and(eq(reply.communityId, membership.communityId), eq(reply.authorId, membership.id)))
+      .where(and(eq(threadOutcome.communityId, communityId), eq(threadOutcome.threadId, threadId))).get();
+    const { authorId, ...topic } = row;
+    return { ...displayed(topic), canSetOutcome: authorId === memberId, outcome: outcome ? displayed(outcome) : null };
+  }
+
+  private findThread(communityId: string, threadId: string, db: Pick<AppDatabase, "select"> = this.db) {
+    const row = db.select({ ...threadProjection, authorId: thread.authorId }).from(thread).innerJoin(membership, and(
       eq(thread.communityId, membership.communityId), eq(thread.authorId, membership.id),
     )).where(and(eq(thread.communityId, communityId), eq(thread.id, threadId))).get();
     if (!row) throw topicMissing();
