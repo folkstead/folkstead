@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { communitySwitcherButton, createCommunity, goToYourCommunities, openAccountMenu, signUp } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, goToYourCommunities, openAccountMenu, signUp, waitForRouteToSettle } from "./fixtures.js";
 
 test("mobile community navigation stays reachable and reserves content space", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 500 });
@@ -126,6 +126,7 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(page.getByLabel("Topic", { exact: true })).toHaveValue("Keep my draft");
   await more.click();
   await expect(nav.getByRole("link", { name: "Discussions", exact: true })).toHaveAttribute("aria-current", "page");
+  await waitForRouteToSettle(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const barBox = await nav.boundingBox();
   const submitBox = await page.getByRole("button", { name: "Post discussion" }).boundingBox();

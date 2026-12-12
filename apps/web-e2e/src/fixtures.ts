@@ -221,6 +221,15 @@ export async function goToYourCommunities(page: Page) {
   await (await openCommunitySwitcher(page)).getByRole("link", { name: "Your Communities", exact: true }).click();
 }
 
+/**
+ * Waits for the current navigation to settle before a test scrolls the window. The router resets the window to the
+ * top as it settles, in the same step that ends the pending state shown by <main aria-busy>, and a page's content
+ * can appear before that. A scroll made earlier would be undone.
+ */
+export async function waitForRouteToSettle(page: Page) {
+  await expect(page.getByRole("main")).not.toHaveAttribute("aria-busy");
+}
+
 /** The shared back link, which must be a full-size touch target. */
 export async function backLink(page: Page, name: string) {
   const link = page.getByRole("main").getByRole("link", { name, exact: true });

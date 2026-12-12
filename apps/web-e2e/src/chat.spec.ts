@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { chatPageSchema } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, invite, join, openMessageActions, post, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, openMessageActions, post, signUp, waitForRouteToSettle } from "./fixtures.js";
 
 function message(page: Page, body: string) {
   return page.getByRole("article").filter({
@@ -99,6 +99,7 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
     expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(fieldBox.x);
     expect(fieldBox.x + fieldBox.width).toBeLessThanOrEqual(sendBox.x);
     for (const box of [actionsBox, sendBox]) expect(Math.abs(box.y + box.height - (fieldBox.y + fieldBox.height))).toBeLessThanOrEqual(1);
+    await waitForRouteToSettle(page);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect.poll(async () => {
       const send = await page.getByRole("button", { name: "Send", exact: true }).boundingBox();
@@ -159,6 +160,7 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   await page.locator(".chat-pins summary").click();
   await expect(page.locator(".chat-pin-preview")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await waitForRouteToSettle(page);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const composer = await page.getByRole("button", { name: "Send", exact: true }).boundingBox();
   const bottomNav = await page.getByRole("navigation", { name: "Community mobile" }).boundingBox();
@@ -170,6 +172,7 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   await page.getByRole("button", { name: "Search", exact: true }).click();
   const resultLink = page.getByRole("region", { name: "Search results" }).getByRole("link", { name: "View in conversation" });
   await expect(resultLink).toBeVisible();
+  await waitForRouteToSettle(page);
   await resultLink.evaluate((element) => element.scrollIntoView({ block: "center" }));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await expect.poll(async () => {
