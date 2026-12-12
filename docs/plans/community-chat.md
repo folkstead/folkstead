@@ -534,7 +534,8 @@ Status: authorized and in progress. This supersedes the Slice 1 inline
 **Actions** disclosure and the flat, divided message rows.
 
 Virtue Crew was re-inspected at `129cfe19776d396367aba4bea42b42416d7152ee`:
-[message row, hold gesture, and action sheet](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L2115-L2420)
+[scroll following](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L845-L1011)
+· [message row, hold gesture, and action sheet](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L2115-L2420)
 · [bubble and sheet styles](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L457-L800)
 · [press-and-hold hint](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L765-L771).
 
@@ -568,6 +569,21 @@ Carry forward:
   focus, so actions never require the gesture.
 - **Forms.** Edit opens inline in the bubble. Remove and Report open as
   dialogs with the message excerpt; remove uses an alert dialog.
+- **Following the latest message.** The timeline follows the latest message
+  while the reader is within 2 px of the bottom. When exactly one new message
+  arrives while following, the timeline scrolls smoothly to it; otherwise, and
+  under `prefers-reduced-motion: reduce`, it moves instantly. Scrolling up,
+  the mouse wheel up, ArrowUp, or PageUp interrupts a smooth scroll and stops
+  following. A resize of the timeline or its content (a keyboard opening, an
+  edit, a card loading) keeps the bottom pinned while following and keeps the
+  first visible message steady otherwise. Loading earlier messages stops
+  following and keeps the reader's place.
+- **Jump to bottom.** Whenever the reader is not following, a floating
+  **Jump to bottom** button sits above the composer, with an "N new" badge
+  when unread messages from others arrived. It loads any newer window first,
+  then goes to the bottom and resumes following. In the focused timeline,
+  End jumps to the bottom and Home goes to the top. Jumping to a quoted or
+  linked message centers it instantly and focuses it.
 - **Hint.** On touch devices, a one-time "Press and hold a message for
   actions." line with **Got it** sits above the composer until dismissed.
 
@@ -578,7 +594,7 @@ adds owner Pin or Unpin to the sheet, and keeps its three reactions. Virtue
 Crew's photo double-tap and poll cards have no Folkstead equivalent.
 
 Verify with `apps/web/src/features/chat/chat.spec.tsx` (alignment classes,
-hold timing and cancellation, sheet contents and focus return, keyboard
+hold timing and cancellation, following and smooth scroll, jump to bottom, sheet contents and focus return, keyboard
 access) and the Chat e2e journeys at 320px and 1024px. By hand at phone width:
 own messages sit right and tinted, holding a message opens the sheet, and
 scrolling while touching a message does not.
