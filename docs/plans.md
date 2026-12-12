@@ -15,7 +15,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | Document | Status | Read when |
 | --- | --- | --- |
 | [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
-| [Community Admin](plans/community-admin.md) | Slices 1–2 and 5–8 merged; Slice 3 superseded; Slices 4 and 9 designed, awaiting authorization | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
+| [Community Admin](plans/community-admin.md) | Slices 1–2 and 5–8 merged; Slice 3 superseded; Slice 9 authorized; Slice 4 designed and paused | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed with two owner policies; passkey spike passed; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
@@ -62,12 +62,12 @@ screens it touches:
 Decided and authorized on Dec 11, 2026, each in its own PR after the Meetup
 follow-ups: [Community Chat](plans/community-chat.md) Slice 4 (member
 reporting), then Slice 5 (direct messages). The Chat history setting is
-implemented. Also authorized on Dec 11,
-2026: [Discussions](plans/discussions.md) Slices 3 and 4, each in its own PR.
+implemented. Also authorized on Dec 11, 2026:
+[Discussions](plans/discussions.md) Slices 3 and 4 and
+[Community Admin](plans/community-admin.md) Slice 9 (community-visible
+Volunteer interests), each in its own PR.
 
-Designed and awaiting implementation authorization:
-[Community Admin](plans/community-admin.md) Slice 4 (ownership transfer) and
-Slice 9 (community-visible Volunteer interests).
+Designed and paused: Community Admin Slice 4 (ownership transfer).
 
 Deferred until their prerequisites exist: Community Dashboard Slice 4 (review
 Home in use) and email-free sign-in integration (re-verify the spike against

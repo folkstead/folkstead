@@ -5,8 +5,8 @@
 Slice 1 was tested and merged in PR #12 at `c8575d0`. Slice 2 merged in PR #21
 at `1544cc8`. Slice 7 merged in PR #26 and supersedes Slice 3. Slice 5 merged
 in PR #35. Slice 6 merged in PR #51. Slice 8 merged in PR #52. The designs for Slices 4
-and 9 were confirmed on Dec 11, 2026, and both await implementation
-authorization.
+and 9 were confirmed on Dec 11, 2026. Slice 9 is authorized for
+implementation. Slice 4 is paused.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -106,8 +106,8 @@ retires the original Profile Dates enable switch.
 
 ## Slice 4 · Ownership Transfer
 
-**Status** Design confirmed on Dec 11, 2026. Awaiting implementation
-authorization.
+**Status** Design confirmed on Dec 11, 2026. Implementation is paused until
+the user resumes it.
 
 **Prerequisites** The [account lifecycle rules](accounts-and-owner-access.md)
 and the confirmed acceptance flow below.
@@ -395,8 +395,8 @@ Group-wide and role-based audiences need a separate design.
 
 ## Slice 9 · Community-Visible Fields
 
-**Status** Eligible field confirmed on Dec 11, 2026. Awaiting implementation
-authorization.
+**Status** Eligible field confirmed and implementation authorized on Dec 11,
+2026.
 
 **Prerequisites** Per-field sharing policies and an approved, low-sensitivity
 field type and use case. Profile Dates remain member-controlled or private.
