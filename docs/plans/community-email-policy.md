@@ -12,7 +12,8 @@ On Dec 12, 2026 the user chose a username and password as the way to sign in
 without an email, with a passkey as an option, and confirmed usernames, Google
 sign-in, and reset links from an owner or admin. See
 [Sign-in options](#sign-in-options). Those slices are proposed and not
-authorized, and the username path has not been through the spike.
+authorized, except Slice 4 (the stale-tab check), which was authorized and
+implemented on Dec 12, 2026. The username path has not been through the spike.
 
 The spike and integration findings below were first recorded on Dec 6, 2026,
 against PR #3, and **re-verified on Dec 11, 2026 against `master` at `1e2d1af`**
