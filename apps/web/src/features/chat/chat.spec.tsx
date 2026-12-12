@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ChatPage } from "../../../../../libs/contracts/src/chat";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
@@ -118,7 +118,7 @@ function write(value: string) {
 }
 
 function button(name: string) {
-  const match = [...container.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === name);
+  const match = [...container.querySelectorAll("button")].find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent?.trim()) === name);
   if (!match) throw new Error("Missing button: " + name);
   return match;
 }
@@ -147,7 +147,7 @@ it("keeps the composer stable and preserves a newer draft while an earlier send 
   vi.stubGlobal("fetch", withPins(vi.fn(() => outgoing.promise)));
   await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community" initial={initial} contextMessageId={undefined} />)));
   expect(container.querySelector("h1")?.textContent).toBe("Chat");
-  expect(container.textContent).toContain("Posting as North in Sunday Table");
+  expect(container.textContent).not.toContain("Posting as");
   expect(container.textContent).toContain("New messages");
   await interact(() => write("First message"));
   await interact(() => button("Send").click());
@@ -382,6 +382,85 @@ it("unblocks a remounted feed when its pending send settles", async () => {
   expect(button("Send").disabled).toBe(false);
 });
 
+function pressEnter(init: KeyboardEventInit = {}) {
+  const input = container.querySelector("textarea[name=message]");
+  if (!(input instanceof HTMLTextAreaElement)) throw new Error("Missing message field");
+  const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init });
+  input.dispatchEvent(event);
+  return event;
+}
+
+function chatSendRequests(fetchMock: { mock: { calls: unknown[][] } }) {
+  return fetchMock.mock.calls.filter((call): call is [string, RequestInit] => typeof call[0] === "string" && !call[0].endsWith("/pins") && call[1] instanceof Object && "method" in call[1] && call[1].method === "POST");
+}
+
+function stubTouch(matches: boolean) {
+  vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: matches && query === "(hover: none), (pointer: coarse)", media: query })));
+}
+
+describe("keyboard sending", () => {
+  const sendMock = () => vi.fn(() => Promise.resolve(Response.json({ ...firstMessage, id: "a60f3249-b8c5-4c0b-a239-b1c87352fd29", body: "Hello there", isOwn: true })));
+
+  it("sends a typed draft on Enter and keeps the newline out of the draft", async () => {
+    const fetchMock = sendMock();
+    vi.stubGlobal("fetch", withPins(fetchMock));
+    await renderChat();
+    await interact(() => write("Hello there"));
+    let event: KeyboardEvent | undefined;
+    await interact(() => { event = pressEnter(); });
+    expect(event?.defaultPrevented).toBe(true);
+    const requests = chatSendRequests(fetchMock);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.[1].body).toEqual(expect.stringContaining("Hello there"));
+    expect(container.textContent).toContain("Hello there");
+  });
+
+  it("lets Shift+Enter add a line break without sending", async () => {
+    const fetchMock = sendMock();
+    vi.stubGlobal("fetch", withPins(fetchMock));
+    await renderChat();
+    await interact(() => write("Hello there"));
+    let event: KeyboardEvent | undefined;
+    await interact(() => { event = pressEnter({ shiftKey: true }); });
+    expect(event?.defaultPrevented).toBe(false);
+    expect(chatSendRequests(fetchMock)).toHaveLength(0);
+  });
+
+  it("does not send on Enter with an empty draft or with a modifier or during IME composition", async () => {
+    const fetchMock = sendMock();
+    vi.stubGlobal("fetch", withPins(fetchMock));
+    await renderChat();
+    await interact(() => { pressEnter(); });
+    await interact(() => write("Hello there"));
+    await interact(() => { pressEnter({ ctrlKey: true }); });
+    await interact(() => { pressEnter({ metaKey: true }); });
+    await interact(() => { pressEnter({ keyCode: 229 }); });
+    expect(chatSendRequests(fetchMock)).toHaveLength(0);
+  });
+
+  it("does not send on Enter on a touch keyboard and describes how to send", async () => {
+    stubTouch(true);
+    const fetchMock = sendMock();
+    vi.stubGlobal("fetch", withPins(fetchMock));
+    await renderChat();
+    await interact(() => write("Hello there"));
+    let event: KeyboardEvent | undefined;
+    await interact(() => { event = pressEnter(); });
+    expect(event?.defaultPrevented).toBe(false);
+    expect(chatSendRequests(fetchMock)).toHaveLength(0);
+    const hint = container.querySelector("#" + CSS.escape(container.querySelector("textarea")?.getAttribute("aria-describedby") ?? "none"));
+    expect(hint?.textContent).toBe("Enter adds a line break. Use the Send button to send.");
+  });
+
+  it("describes Enter and Shift+Enter on a desktop keyboard", async () => {
+    stubTouch(false);
+    vi.stubGlobal("fetch", withPins(sendMock()));
+    await renderChat();
+    const hint = container.querySelector("#" + CSS.escape(container.querySelector("textarea")?.getAttribute("aria-describedby") ?? "none"));
+    expect(hint?.textContent).toBe("Enter sends. Shift+Enter adds a line break.");
+  });
+});
+
 const topic = { id: "9a7c6f44-0b3e-4f6c-9d0f-5c2a1e7b3d10", title: "Planning the garden day" };
 const otherTopic = { id: "0d9f4e10-72f1-4a53-b4c5-3a8f6a0b2e11", title: "Seed swap" };
 const sharedTopic = { available: true as const, ...topic };
@@ -398,7 +477,7 @@ function renderChat(items: ChatMessage[] = [], overrides: Partial<ChatPage> = {}
 }
 
 function composerButton(name: string) {
-  const match = [...container.querySelectorAll(".chat-composer button")].find((candidate) => candidate.textContent?.trim().startsWith(name));
+  const match = [...container.querySelectorAll(".chat-composer button")].find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent?.trim() ?? "").startsWith(name));
   if (!(match instanceof HTMLButtonElement)) throw new Error("Missing composer button: " + name);
   return match;
 }
@@ -416,8 +495,8 @@ it("attaches a staged discussion to the composer, focuses the message field, and
   expect(link?.getAttribute("href")).toBe("/c/sunday-table/conversations/" + topic.id);
   const field = container.querySelector("textarea[name=message]");
   expect(document.activeElement).toBe(field);
-  expect(container.querySelector("label[for]")?.textContent).toBe("Message (optional)");
-  expect(field?.getAttribute("aria-describedby")).toBe(card?.id);
+  expect(field?.getAttribute("aria-label")).toBe("Message (optional)");
+  expect(field?.getAttribute("aria-describedby")?.split(" ")).toContain(card?.id);
   expect(composerStatus()).toBe("Discussion attached: " + topic.title + ".");
 });
 
@@ -643,7 +722,7 @@ it("shows earlier-message loading inside the feed and keeps the status region mo
 it("offers exactly one primary action in the Chat view", async () => {
   vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
   await renderChat([firstMessage], { hasNewer: true, hasOlder: true });
-  expect([...container.querySelectorAll(".button--primary")].map((item) => item.textContent)).toEqual(["Send"]);
+  expect([...container.querySelectorAll(".button--primary")].map((item) => item.getAttribute("aria-label"))).toEqual(["Send"]);
 });
 
 it("clears a pending choice when the attachment already in the draft is shared again", async () => {
@@ -662,4 +741,31 @@ it("clears a pending choice when the attachment already in the draft is shared a
   expect(container.querySelector('.chat-composer [role="group"]')).toBeNull();
   expect(container.querySelector(".chat-composer .chat-card-kind")?.textContent).toBe("Meetup");
   expect(composerButton("Send").disabled).toBe(false);
+});
+
+it("opens a Chat actions menu with share links and closes it with Escape", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  await renderChat();
+  expect(container.querySelector(".chat-composer-menu")).toBeNull();
+  const actions = button("Chat actions");
+  expect(actions.getAttribute("aria-expanded")).toBe("false");
+  await interact(() => actions.click());
+  expect(actions.getAttribute("aria-expanded")).toBe("true");
+  const links = [...container.querySelectorAll<HTMLAnchorElement>(".chat-composer-menu a")];
+  expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["Share a Meetup", "/c/sunday-table/meetups"],
+    ["Share a Discussion", "/c/sunday-table/conversations"],
+  ]);
+  expect(document.activeElement).toBe(links[0]);
+  await interact(() => { links[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(container.querySelector(".chat-composer-menu")).toBeNull();
+  expect(document.activeElement).toBe(actions);
+});
+
+it("omits Chat actions on the announcements feed", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="announcements" initial={{ ...initial, items: [] }} contextMessageId={undefined} />)));
+  expect(container.querySelector("textarea[name=message]")).not.toBeNull();
+  expect(container.querySelector('button[aria-label="Chat actions"]')).toBeNull();
+  expect(button("Send")).toBeDefined();
 });
