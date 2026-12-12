@@ -6,9 +6,10 @@ import { meetupPrioritiesSchema } from "@folkstead/contracts/meetup";
 import { Button, PageHeader, Skeleton, SkeletonRegion, SkeletonRows, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { api } from "../api";
+import { accessDenied } from "../state";
 import { UnreadFeeds } from "../features/chat/unread-feeds";
 import { MeetupUpdates } from "../features/meetups/meetup-updates";
-import { meetupAccessDenied, meetupPath } from "../features/meetups/resource";
+import { meetupPath } from "../features/meetups/resource";
 import { CommunityMark, communityLogo } from "./communities";
 import { rememberCount, skeletonCount } from "../list-memory";
 
@@ -76,7 +77,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
         }
       } catch (error) {
         if (!isCurrent()) return;
-        if (meetupAccessDenied(error)) {
+        if (accessDenied(error)) {
           if (await checkAccess(signal)) setLoad({ status: "error" });
         } else if (loaded.current && !recheck) {
           setRefreshError(true);

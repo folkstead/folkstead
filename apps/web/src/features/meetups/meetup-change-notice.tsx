@@ -5,9 +5,9 @@ import type { Community } from "@folkstead/contracts/community";
 import type { MeetupChangeField, MeetupChangeNotice } from "@folkstead/contracts/meetup";
 import { Button, Notice } from "@folkstead/ui/controls";
 import { apiAction, jsonPost } from "../../api";
-import { NoticeContext, useAction } from "../../state";
+import { accessDenied, NoticeContext, useAction } from "../../state";
 import { localZone } from "./meetup-time";
-import { meetupAccessDenied, meetupPath } from "./resource";
+import { meetupPath } from "./resource";
 
 const fieldLabels: Partial<Record<MeetupChangeField, string>> = {
   participation: "participation mode", location: "location", "meeting-link": "meeting link",
@@ -55,7 +55,7 @@ export function MeetupNoticeCard({ notice, community, stale, onDismissed, onDeni
           ...jsonPost({ version: notice.version }), method: "PUT",
         });
       } catch (error) {
-        if (isCurrent() && meetupAccessDenied(error)) await onDenied();
+        if (isCurrent() && accessDenied(error)) await onDenied();
         else throw error;
         return;
       }

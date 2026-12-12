@@ -1,13 +1,13 @@
 import { Link, useLinkProps, useRouter, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { communitiesSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { communityUnreadTotalsSchema } from "@folkstead/contracts/communities-dashboard";
-import type { CommunityUnreadTotals } from "@folkstead/contracts/communities-dashboard";
 import { Button, ChevronIcon, Skeleton, SkeletonList, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { ApiError, api } from "../api";
 import { useDisclosure } from "../menu";
+import { useLoad } from "../state";
 import { CommunityMark, communityLogo } from "./communities";
 import { rememberCount, skeletonCount } from "../list-memory";
 
@@ -33,8 +33,6 @@ export function switchDestination(pathname: string, target: Pick<Community, "slu
     default: return { to: "/c/$slug/home", params };
   }
 }
-
-type ListStatus = "idle" | "loading" | "failed" | "retrying";
 
 /** One community in the list. The current one is marked for assistive technology even when its link is not the open page. */
 function CommunityRow({ community, destination, current, count, onChoose }: {
@@ -66,53 +64,36 @@ function Switcher({ current }: { current: Community | undefined }) {
   const router = useRouter();
   const { href, pathname } = useRouterState({ select: (state) => state.location });
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
-  const [communities, setCommunities] = useState<Community[]>();
-  const [totals, setTotals] = useState<CommunityUnreadTotals>();
-  const [status, setStatus] = useState<ListStatus>("idle");
-  const [attempt, setAttempt] = useState(0);
-  const preloaded = useRef(false);
-
-  useEffect(() => {
-    // Preload once so the first open shows the list, counts, and logos without filling in; each open refreshes.
-    // The preload counts only once it settles, so an aborted one (StrictMode's remount) runs again.
-    if (!open && preloaded.current) return;
-    if (open) preloaded.current = true;
-    // The list and the counts are independent: each shows when it arrives, and a failed count shows no badge.
-    const controller = new AbortController();
-    const init: RequestInit = { signal: controller.signal, cache: "no-store" };
-    const expired = (error: unknown) => {
-      if (controller.signal.aborted) return true;
-      if (error instanceof ApiError && error.status === 401) void router.invalidate();
-      return false;
-    };
-    setStatus((previous) => previous === "failed" || previous === "retrying" ? "retrying" : "loading");
-    api("/api/me/communities", communitiesSchema, init).then((list) => {
-      if (controller.signal.aborted) return;
-      preloaded.current = true;
-      rememberCount("switcher", undefined, list.length);
-      for (const community of list) {
+  // Preload on mount so the first open shows the list, counts, and logos without filling in; each open refreshes.
+  const [opened, setOpened] = useState({ open, count: 0 });
+  if (opened.open !== open) setOpened({ open, count: opened.count + (open ? 1 : 0) });
+  // Closing the menu stops loading; before the first open only the preload runs.
+  const enabled = open || opened.count === 0;
+  const expired = (error: unknown) => {
+    if (error instanceof ApiError && error.status === 401) void router.invalidate();
+  };
+  // The list and the counts are independent: each shows when it arrives, and a failed count shows no badge.
+  const list = useLoad(async (signal) => {
+    const communities = await api("/api/me/communities", communitiesSchema, { signal, cache: "no-store" });
+    if (!signal.aborted) {
+      rememberCount("switcher", undefined, communities.length);
+      for (const community of communities) {
         const logo = communityLogo(community);
         if (logo) new Image().src = logo;
       }
-      setCommunities(list);
-      setStatus("idle");
-    }).catch((error: unknown) => {
-      if (expired(error)) return;
-      preloaded.current = true;
-      setStatus("failed");
-    });
-    api("/api/me/communities/unread", communityUnreadTotalsSchema, init).then((counts) => {
-      if (!controller.signal.aborted) setTotals(counts);
-    }).catch((error: unknown) => {
-      if (!expired(error)) setTotals(undefined);
-    });
-    return () => controller.abort();
-  }, [open, attempt, router]);
+    }
+    return communities;
+  }, { key: "list", revision: opened.count, enabled, onError: expired });
+  const totals = useLoad(
+    (signal) => api("/api/me/communities/unread", communityUnreadTotalsSchema, { signal, cache: "no-store" }),
+    { key: "totals", revision: opened.count, enabled, onError: expired },
+  );
 
   const close = () => setOpen(false);
-  const unread = new Map(totals?.map(({ communitySlug, unread: count }) => [communitySlug, count]));
-  const failed = communities === undefined && (status === "failed" || status === "retrying");
-  const retrying = status === "retrying";
+  const communities = list.data;
+  const unread = new Map(totals.state.status === "ready" ? totals.state.data.map(({ communitySlug, unread: count }) => [communitySlug, count]) : []);
+  const failed = communities === undefined && list.state.status === "error";
+  const retrying = failed && list.reloading;
 
   return (
     <>
@@ -152,7 +133,7 @@ function Switcher({ current }: { current: Community | undefined }) {
             </SkeletonList>}
             {failed && <div className="community-switcher-failure">
               <p className="error" role="alert">We couldn’t load your communities.</p>
-              <Button variant="secondary" pending={retrying} onClick={() => setAttempt((count) => count + 1)}>Try again</Button>
+              <Button variant="secondary" pending={retrying} onClick={() => { list.reload(); totals.reload(); }}>Try again</Button>
             </div>}
             <hr />
             <div className="community-switcher-links">

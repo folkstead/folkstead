@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { createContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { createOperationHeader } from "@folkstead/contracts/create-operation";
 import { api, ApiError, jsonPost } from "./api";
@@ -175,4 +175,83 @@ export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodT
     return () => window.removeEventListener("focus", onFocus);
   }, []);
   return { data, unavailable, refreshing, refreshError, refresh: () => run(true), denyAccess };
+}
+
+export type LoadState<T> =
+  | { status: "idle" | "loading" }
+  | { status: "ready"; data: T }
+  | { status: "error"; error: unknown };
+
+interface LoadOptions {
+  /** What is loaded. A new key discards the previous result. */
+  key: string;
+  /** Reloads when it changes, keeping the current result on screen. */
+  revision?: string | number | undefined;
+  /** False skips loading, such as while a menu is closed. */
+  enabled?: boolean | undefined;
+  refreshOnFocus?: boolean | undefined;
+  /** Runs for each failure that was not aborted or superseded. */
+  onError?: ((error: unknown) => void | Promise<void>) | undefined;
+}
+
+interface LoadResult<T> {
+  key: string;
+  revision: string | number | undefined;
+  attempt: number;
+  state: { status: "ready"; data: T } | { status: "error"; error: unknown };
+  data: T | undefined;
+}
+
+// One read keyed by what is loaded. A new key starts over; a new revision or reload keeps the current result on
+// screen. Each request aborts on unmount and when another supersedes it, and an aborted result is never applied.
+export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, options: LoadOptions) {
+  const { key, revision, enabled = true, refreshOnFocus = false } = options;
+  const [result, setResult] = useState<LoadResult<T>>();
+  const [resultKey, setResultKey] = useState(key);
+  const [attempt, setAttempt] = useState(0);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const onErrorRef = useRef(options.onError);
+  onErrorRef.current = options.onError;
+  if (resultKey !== key) {
+    setResultKey(key);
+    setResult(undefined);
+  }
+
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const data = await loadRef.current(controller.signal);
+        if (!controller.signal.aborted) setResult({ key, revision, attempt, state: { status: "ready", data }, data });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setResult((previous) => ({ key, revision, attempt, state: { status: "error", error }, data: previous?.key === key ? previous.data : undefined }));
+        try {
+          await onErrorRef.current?.(error);
+        } catch {
+          // A failing error handler must not become an unhandled rejection.
+        }
+      }
+    })();
+    return () => controller.abort();
+  }, [key, revision, enabled, attempt]);
+
+  useEffect(() => {
+    if (!enabled || !refreshOnFocus) return;
+    const onFocus = () => setAttempt((value) => value + 1);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [enabled, refreshOnFocus]);
+
+  const reload = useCallback(() => setAttempt((value) => value + 1), []);
+  const current = result?.key === key ? result : undefined;
+  const state: LoadState<T> = current?.state ?? { status: enabled ? "loading" : "idle" };
+  return {
+    state,
+    data: current?.data,
+    reloading: enabled && current !== undefined && (current.revision !== revision || current.attempt !== attempt),
+    reload,
+  };
 }

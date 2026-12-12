@@ -5,7 +5,7 @@ import type { SelfProfileDates } from "@folkstead/contracts/profile-dates";
 import { Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { api, apiAction, ApiError, communityPath, jsonPost } from "../../api";
 import { urls } from "../../native";
-import { NoticeContext, useAction } from "../../state";
+import { accessDenied, NoticeContext, useAction } from "../../state";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { ProfileChoiceField, sameChoices, savedChoice } from "./profile-choice-field";
 import type { ChoiceDraft, ChoiceEntry } from "./profile-choice-field";
@@ -76,7 +76,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
   }
 
   async function handleAccessDenied(error: unknown) {
-    if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+    if (accessDenied(error)) {
       await loseAccess();
       return true;
     }
