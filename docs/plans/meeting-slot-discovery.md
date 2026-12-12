@@ -192,6 +192,17 @@ show which days and times draw the most members in a community, and to rank
 suggested times before anyone has saved a preference. Needs enough Meetup
 history to be meaningful, so it follows the preferred direction.
 
+**Check suggested times against Meetups already planned.** Requested on Dec
+11, 2026 for a later slice; not yet authorized or designed. When counting who
+a suggested time suits, take into account the Meetups a member is already
+committed to at that time, so a time that clashes with a confirmed Meetup
+does not count as free for the members going to it. To decide when it is
+designed: which Meetups count (confirmed only, or proposed too), which
+replies count (Yes only, or Maybe too), whether Meetups in the member's
+other communities count, and how to do that without revealing those
+memberships, since totals must stay per community. A suggestion would need a
+date, not only a day of the week, for a clash to mean anything.
+
 ## Considered and set aside
 
 - **Asking only for times that never work.** Not chosen.
