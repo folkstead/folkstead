@@ -1,8 +1,7 @@
 # Native app and phone calendar
 
-Status: Approved. Slice 1 merged in PR #65; Slice 2 implemented, awaiting
-hands-on testing and merge; Slices 3–4 proposed, each needing its own
-implementation thread.
+Status: Approved. Slices 1 and 2 merged in PRs #65 and #73; Slices 3–4
+proposed, each needing its own implementation thread.
 
 [Planning index](../plans.md)
 
@@ -140,7 +139,9 @@ Status: Merged in PR #65 at `1e2d1af`.
   startup; sign-in from a native origin sets the same cookie attributes.
 - Web tests: URL rules for browser, release, and debug; rejection of unsafe
   backend origins and share paths; Back handling.
-- CI builds the debug APK so a broken Android project fails a pull request.
+- Build the debug APK locally for changes to the Android project. CI built it
+  on every pull request at first; that step was removed to save CI time
+  during early development and returns later.
 - On an emulator or device with demo data: sign in, force-stop and reopen
   signed in, live chat arrives without reload, community logos load, a copied
   link uses the website origin, external links leave the app, Back works, sign
@@ -153,7 +154,7 @@ splash branding, offline use, iOS.
 
 ## Slice 2 — Add to phone calendar
 
-Status: Implemented; awaiting hands-on testing and merge.
+Status: Merged in PR #73 at `c2596c0`.
 
 In the app, an upcoming confirmed Meetup offers **Add to phone calendar**
 instead of the file download. Folkstead creates the event, remembers it, and

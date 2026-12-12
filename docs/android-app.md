@@ -24,7 +24,7 @@ Run these from the repository root in PowerShell:
 npx --yes pnpm@12.26.0 exec nx run native:android-debug
 ```
 
-The target builds the debug web app (`web:build-native-debug` into `dist/native-debug`), copies it into the Android project with Capacitor (`native:sync-debug`), then runs `:app:assembleDebug` through the Gradle wrapper. The APK is written to `apps/native/android/app/build/outputs/apk/debug/app-debug.apk`. CI runs this target on every pull request. Nx never caches the native targets, so each run rebuilds the web app and the APK.
+The target builds the debug web app (`web:build-native-debug` into `dist/native-debug`), copies it into the Android project with Capacitor (`native:sync-debug`), then runs `:app:assembleDebug` through the Gradle wrapper. The APK is written to `apps/native/android/app/build/outputs/apk/debug/app-debug.apk`. CI does not build the app for now, so run this target before opening a pull request that changes the Android project or the code the app shares with the website. Nx never caches the native targets, so each run rebuilds the web app and the APK.
 
 The debug web build talks to `http://localhost:3001` unless `FOLKSTEAD_NATIVE_BACKEND` is set in the shell when you build:
 
