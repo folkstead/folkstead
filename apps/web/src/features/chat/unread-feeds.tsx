@@ -1,7 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useId } from "react";
 import { chatUnreadSummarySchema } from "@folkstead/contracts/chat";
-import { Button, Skeleton, SkeletonRegion, UnreadCount } from "@folkstead/ui/controls";
+import { Button, InlineError, Skeleton, SkeletonRegion, UnreadCount } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { api, communityPath } from "../../api";
 import { accessDenied, useLoad } from "../../state";
@@ -66,7 +66,7 @@ export function UnreadFeeds({ communityId, slug }: { communityId: string; slug: 
       </ul>
       {state.status === "loading" && <SkeletonRegion label="Checking unread activity" />}
       {failed && <div className="row">
-        <p id={errorId} className="error" role="alert">We couldn’t load unread activity.</p>
+        <InlineError id={errorId}>We couldn’t load unread activity.</InlineError>
         <Button variant="secondary" pending={reloading} aria-describedby={errorId} onClick={reload}>Try again</Button>
       </div>}
     </section>

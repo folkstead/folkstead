@@ -3,7 +3,7 @@ import type { MouseEvent, PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { sharedMemberProfileSchema } from "@folkstead/contracts/profile-dates";
 import type { SharedMemberProfile } from "@folkstead/contracts/profile-dates";
-import { Avatar, Button, Chip, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
+import { Avatar, Button, Chip, InlineError, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { ApiError, api, communityPath } from "../../api";
 import { useLoad } from "../../state";
@@ -78,7 +78,7 @@ function SenderCardDialog({ community, membershipId, name, slug, navigate, close
     </SkeletonRegion>}
     {unavailable && <p className="hint">This profile isn’t available.</p>}
     {failed && <div className="row">
-      <p className="error" role="alert">We couldn’t load this profile.</p>
+      <InlineError>We couldn’t load this profile.</InlineError>
       <Button variant="secondary" onClick={reload}>Retry</Button>
     </div>}
     {profile && <>

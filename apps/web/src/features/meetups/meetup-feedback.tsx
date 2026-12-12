@@ -2,7 +2,7 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { meetupFeedbackMaxLength, saveMeetupFeedbackSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupFeedback } from "@folkstead/contracts/meetup";
-import { Button, Field, Notice } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, Notice } from "@folkstead/ui/controls";
 import { NoticeContext } from "../../state";
 import { useMeetupWrite } from "./resource";
 
@@ -87,7 +87,7 @@ function AuthorNote({ feedback, meetup, path, refreshing, refresh, refreshError,
     </Notice>}
   </>;
   const problems = <>
-    {action.status.message && <p role="alert" className="error">{action.status.message}</p>}
+    <InlineError>{action.status.message}</InlineError>
     {action.uncertain && <div className="stack-tight">
       <p className="hint">Your feedback may have been saved. Retry the same request to check.</p>
       <div><Button type="button" variant="secondary" disabled={action.pending || refreshing || !!refreshError}

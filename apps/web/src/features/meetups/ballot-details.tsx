@@ -8,7 +8,7 @@ import {
   convertMeetupBallotSchema, meetupBallotDetailSchema, meetupBallotTransitionSchema, meetupBallotVoteSchema,
 } from "@folkstead/contracts/meetup-ballot";
 import type { MeetupBallotDetail, MeetupBallotState } from "@folkstead/contracts/meetup-ballot";
-import { BackLink, Button, Chip, Field, Notice, PageHeader } from "@folkstead/ui/controls";
+import { BackLink, Button, Chip, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { NoticeContext } from "../../state";
 import { localZone, modeLabels, timeRange } from "./meetup-time";
 import { ballotPath, useMeetupResource, useMeetupWrite } from "./resource";
@@ -98,7 +98,7 @@ function VoteForm({ ballot, path, refreshing, refresh, refreshError, denyAccess 
       </fieldset>
       <p className="hint" role="status">{saved.length ? `You chose ${saved.length === 1 ? "1 time" : `${saved.length} times`}.` : "You have not chosen any times yet."}</p>
       <p className="hint">The organizer sees how many members can make each time, not who chose it.</p>
-      {action.status.message && <p role="alert" className="error">{action.status.message}</p>}
+      <InlineError>{action.status.message}</InlineError>
       {action.uncertain && <div className="stack-tight">
         <p className="hint">Your times may have been saved. Retry the same request to check.</p>
         <div><Button type="button" variant="secondary" disabled={action.pending || refreshing || !!refreshError}
@@ -158,7 +158,7 @@ function ChooseTime({ ballot, slug, path, option, onClose, refreshing, refresh, 
           {ballot.mode !== "in-person" && <Field label="Meeting URL" error={fieldError("meetingUrl")} controlProps={{ name: "meetingUrl", type: "url",
             value: draft.meetingUrl, maxLength: 2048, required: true, disabled: action.pending, onChange: (event) => setDraft({ ...draft, meetingUrl: event.target.value }) }} />}
         </fieldset>
-        {action.status.message && <p role="alert" className="error">{action.status.message}</p>}
+        <InlineError>{action.status.message}</InlineError>
         {action.uncertain && <p className="hint">The change may have gone through. Try the same request again to check.</p>}
         <div className="row">
           <Button type="submit" pending={action.pending} disabled={blocked && !action.uncertain}>Propose meetup</Button>
@@ -224,7 +224,7 @@ export function BallotDetails({ community, initial }: { community: Community; in
         <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>
       </div>
       <PageHeader eyebrow={community.name} title={ballot.title} />
-      {refreshError && <p className="error meetup-page-error" role="alert">{refreshError}</p>}
+      <InlineError className="meetup-page-error">{refreshError}</InlineError>
       <div className="layout">
         <section className="panel stack meetup-info" aria-label="Ballot details">
           <div className="row"><Chip tone={stateTones[ballot.state]}>{stateLabels[ballot.state]}</Chip><span className="meta">{modeLabels[ballot.mode]}</span></div>
@@ -247,7 +247,7 @@ export function BallotDetails({ community, initial }: { community: Community; in
                 <Button type="button" variant="secondary" disabled={action.pending} onClick={() => setCancelling(false)}>Keep ballot</Button>
               </div>
             </Notice>}
-            {action.status.message && <p role="alert" className="error">{action.status.message}</p>}
+            <InlineError>{action.status.message}</InlineError>
             {action.uncertain && <div className="stack-tight">
               <p className="hint">The change may have gone through. Retry this action to check.</p>
               <div><Button type="button" variant="secondary" disabled={action.pending || refreshing || !!refreshError}

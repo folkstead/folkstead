@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useContext, useEffect, useState } from "react";
 import { selfUsualTimesSchema } from "@folkstead/contracts/usual-times";
 import type { UsualTimesReminder } from "@folkstead/contracts/usual-times";
-import { Button } from "@folkstead/ui/controls";
+import { Button, InlineError } from "@folkstead/ui/controls";
 import { api, apiAction } from "../../api";
 import { NoticeContext, useAction } from "../../state";
 import { usualTimesPath } from "./use-usual-times-save";
@@ -37,7 +37,7 @@ export function UsualTimesReminderLine({ check }: { check: number }) {
   return (
     <div className="stack-tight meetup-section" role="group" aria-label="Usual times" aria-busy={action.pending}>
       <p className="hint">{reminder === "setup" ? "Tell organizers when you’re usually free." : "Are your usual times still right?"}</p>
-      {action.status.message && <p role="alert" className="error">{action.status.message}</p>}
+      <InlineError>{action.status.message}</InlineError>
       <div className="row">
         {reminder === "setup" ? <>
           <Button asChild variant="quiet"><Link to="/account/usual-times">Set usual times</Link></Button>

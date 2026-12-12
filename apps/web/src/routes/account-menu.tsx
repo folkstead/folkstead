@@ -6,6 +6,7 @@ import { api } from "../api";
 import { useChangelogDialog } from "../changelog";
 import { useDisclosure } from "../menu";
 import { useSignOut } from "./auth";
+import { InlineError } from "@folkstead/ui/controls";
 
 /** Who is signed in, and the account actions that do not belong in the page header. Communities live in the switcher. */
 export function AccountMenu({ email }: { email: string }) {
@@ -51,7 +52,7 @@ export function AccountMenu({ email }: { email: string }) {
             <hr />
           </>}
           <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
-          {error && <p className="error" role="alert">{error}</p>}
+          <InlineError>{error}</InlineError>
           <button type="button" className="account-version" aria-label={`Open changelog, version ${version}`} aria-haspopup="dialog"
             onClick={() => {
               setOpen(false);

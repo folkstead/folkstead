@@ -6,7 +6,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { meetupModeSchema, meetupTimeOptions } from "@folkstead/contracts/meetup";
 import type { CreateMeetup } from "@folkstead/contracts/meetup";
 import { createMeetupBallotSchema, meetupBallotMaxOptions } from "@folkstead/contracts/meetup-ballot";
-import { BackLink, Button, Field, PageHeader } from "@folkstead/ui/controls";
+import { BackLink, Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { NoticeContext } from "../../state";
 import { SuggestedTimes } from "../usual-times/suggested-times";
 import { modeLabels } from "./meetup-time";
@@ -170,7 +170,7 @@ export function BallotForm({ community }: { community: Community }) {
                 setDraft((current) => ({ ...current, times: [...current.times, { localStart: "", utcOffsetMinutes: null }] }));
                 setFocusName("localStart3");
               }}>Add a third time</Button></div>}
-            {fieldError("options") && <p className="error" role="alert">{fieldError("options")}</p>}
+            {fieldError("options") && <InlineError>{fieldError("options")}</InlineError>}
             <p className="hint">The organizer sees how many members can make each time, not who chose it. In a small group, totals can sometimes reveal individual choices.</p>
           </section>
           <section className="form-stack meetup-form-group" aria-labelledby="ballot-participation-heading">
@@ -185,7 +185,7 @@ export function BallotForm({ community }: { community: Community }) {
             }} />
           </section>
         </fieldset>
-        {action.status.message && <p className="error" role="alert">{action.status.message}</p>}
+        <InlineError>{action.status.message}</InlineError>
         {action.uncertain && <p className="hint">The save may have gone through. Try the same save again to check.</p>}
         <div className="row">
           <Button type="submit" pending={action.pending} disabled={!!saved}>Share times</Button>

@@ -1,7 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Field, Notice, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { forgetAccount } from "../account";
 import { auth } from "../auth-client";
 import { forgetLastCommunity } from "../last-community";
@@ -58,7 +58,7 @@ export function SignOut({ next, label = "Sign out", variant = "quiet" }: { next?
   return (
     <div className="stack-tight">
       <Button type="button" variant={variant} pending={pending} onClick={signOut}>{label}</Button>
-      {error && <p className="error" role="alert">{error}</p>}
+      <InlineError>{error}</InlineError>
     </div>
   );
 }
@@ -165,7 +165,7 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
             }} />}
             <Button type="submit" disabled={pending}>{action}</Button>
           </>}
-          {(invalidReset || status.message) && <p className="error" role="alert">{invalidReset ? "This reset link is invalid or expired. Request a new one." : status.message}</p>}
+          {(invalidReset || status.message) && <InlineError>{invalidReset ? "This reset link is invalid or expired. Request a new one." : status.message}</InlineError>}
           {notice && <Notice role="status">{notice}</Notice>}
           {unverifiedEmail && (
             <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(async () => {

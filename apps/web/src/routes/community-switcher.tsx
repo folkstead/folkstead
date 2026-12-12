@@ -3,7 +3,7 @@ import { useState } from "react";
 import { communitiesSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { communityUnreadTotalsSchema } from "@folkstead/contracts/communities-dashboard";
-import { Button, ChevronIcon, Skeleton, SkeletonList, UnreadCount } from "@folkstead/ui/controls";
+import { Button, ChevronIcon, InlineError, Skeleton, SkeletonList, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { ApiError, api } from "../api";
 import { useDisclosure } from "../menu";
@@ -132,7 +132,7 @@ function Switcher({ current }: { current: Community | undefined }) {
               </a>}
             </SkeletonList>}
             {failed && <div className="community-switcher-failure">
-              <p className="error" role="alert">We couldn’t load your communities.</p>
+              <InlineError>We couldn’t load your communities.</InlineError>
               <Button variant="secondary" pending={retrying} onClick={() => { list.reload(); totals.reload(); }}>Try again</Button>
             </div>}
             <hr />

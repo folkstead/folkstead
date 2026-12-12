@@ -6,7 +6,7 @@ import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "@folkstead/co
 import type { Community } from "@folkstead/contracts/community";
 import type { SharedThread } from "@folkstead/contracts/conversation";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
-import { Button, EmptyState, PageHeader, Spinner, Textarea } from "@folkstead/ui/controls";
+import { Button, EmptyState, InlineError, PageHeader, Spinner, Textarea } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath } from "../../api";
 import { accessDenied, useLoad } from "../../state";
 import { openEventStream, urls } from "../../native";
@@ -321,7 +321,7 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
       </div>)}
       <div className="row">{loaded && pageCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(null)}>Back to newest pins</Button>}
         {loaded && nextCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(nextCursor)}>Earlier pins</Button>}</div>
-      {error && <div className="row"><p className="error" role="alert">We couldn’t load pinned messages.</p><Button variant="secondary" onClick={() => {
+      {error && <div className="row"><InlineError>We couldn’t load pinned messages.</InlineError><Button variant="secondary" onClick={() => {
         setDenied(false);
         reload();
       }}>Retry pinned messages</Button></div>}
@@ -879,7 +879,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
           {outbound && <article className="chat-message own-message chat-outbound" aria-busy={outbound.status === "sending"}>
             <p className="chat-message-meta"><span className="avatar" aria-hidden="true">{Array.from(community.membership.displayName)[0]}</span><span className="author">{community.membership.displayName}</span></p>{outbound.body && <MessageText body={outbound.body} />}
             {outbound.attachment && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
-            {outbound.status === "failed" && <div className="row"><p className="error">Failed to send</p><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => { releaseAttachment(outbound.attachment); setOutbound(undefined); }}>Discard</Button></div>}
+            {outbound.status === "failed" && <div className="row"><InlineError>Failed to send</InlineError><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => { releaseAttachment(outbound.attachment); setOutbound(undefined); }}>Discard</Button></div>}
           </article>}
           </div>
         </div>
@@ -917,7 +917,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
           {attachment && attachment.kind !== "photo" && !incoming && <div className="chat-attachment">
             <ChatAttachmentCard id={cardId} attachment={attachment} slug={community.slug} navigate={navigate} />
             <Button type="button" variant="quiet" onClick={removeAttachment}>Remove attachment</Button></div>}
-          {photoError && <p className="error" role="alert">{photoError}</p>}
+          <InlineError>{photoError}</InlineError>
           {source.sharing && <div className="chat-composer-actions" ref={actionsWrap}
             onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
             onKeyDown={(event) => { if (event.key === "Escape" && menuOpen) { event.preventDefault(); setMenuOpen(false); actionsButton.current?.focus(); } }}>

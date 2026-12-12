@@ -11,7 +11,8 @@ without a separate testing pause.
 | --- | --- |
 | 1. Import aliases | Implemented |
 | 2. Access checks and `useLoad` | Implemented |
-| 3–8 | Authorized |
+| 3. `InlineError` | Implemented |
+| 4–8 | Authorized |
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
 
@@ -257,6 +258,15 @@ not intended; each was decided on Dec 12, 2026:
 Add tests that the send failure and the consent error are announced as alerts.
 
 **Stays as is** `Field`'s error `span`.
+
+**As implemented** On `93ee0fe` there were 81 alert paragraphs in 39 files,
+up from 74 at the audit. A codemod converted them, keeping `id`, `tabIndex`,
+and the `meetup-page-error` class, and it can be rerun on a rebase. Where the
+condition was the message itself, as in `{error && …}`, the condition was
+dropped, because `InlineError` renders nothing without a message. The send
+failure and the consent error were converted by hand. The catch-up error stays
+a polite `span` in the status slot; it keeps the `error` class, and the lint
+rule rejects only a `p` with that class.
 
 **Tests** Add to `controls.spec.tsx`: role, class, pass-through props, and
 nothing rendered for an empty message. Add the two announcement tests above. The existing `[role="alert"]`

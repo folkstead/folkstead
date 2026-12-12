@@ -5,7 +5,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { meetupPageSchema } from "@folkstead/contracts/meetup";
 import type { MeetupListSummary } from "@folkstead/contracts/meetup";
 import type { MeetupBallotList } from "@folkstead/contracts/meetup-ballot";
-import { Button, Chip, EmptyState, PageHeader } from "@folkstead/ui/controls";
+import { Button, Chip, EmptyState, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { api } from "../../api";
 import { accessDenied, useAction, useOlderPages } from "../../state";
 import { BallotSection, useBallotList } from "./ballot-section";
@@ -71,7 +71,7 @@ export function MeetupListFailure({ community, view, retry }: { community: Commu
   return (
     <MeetupsFrame community={community} view={view} refresh={{ busy: false, disabled: false, run: retry }}>
       <div className="row">
-        <p className="error" role="alert">We couldn’t load these meetups. Try again.</p>
+        <InlineError>We couldn’t load these meetups. Try again.</InlineError>
         <Button variant="secondary" onClick={retry}>Try again</Button>
       </div>
     </MeetupsFrame>
@@ -102,7 +102,7 @@ export function MeetupList({ community, initial, ballots: initialBallots, view }
     }}>
       {/* The list keeps the previous view, marked busy, until the chosen view arrives; its own state resets per view. */}
       <div className="stack meetup-view" aria-busy={switching || undefined}>
-        {resource.refreshError && <p className="error" role="alert">{resource.refreshError}</p>}
+        <InlineError>{resource.refreshError}</InlineError>
         <MeetupViewList key={view} community={community} view={view} resource={resource} ballots={ballots} stale={switching}
           focusViews={() => upcomingTab.current?.focus({ preventScroll: true })} />
       </div>
@@ -166,7 +166,7 @@ function MeetupViewList({ community, view, resource, ballots, stale, focusViews 
             }
           }, "We couldn’t load more meetups. Try again.");
         }}>Load more meetups</Button>
-        {more.status.message && <p className="error" role="alert">{more.status.message}</p>}
+        <InlineError>{more.status.message}</InlineError>
       </div>}
     </>
   );

@@ -276,6 +276,9 @@ need the same thing.
   to enter, such as "Enter a community name." Report every problem in a form
   on the same submit. Show a form or load error where the result would have
   appeared, with a retry when retrying can help.
+- Show an inline error with `InlineError`, which announces it as an alert when
+  it appears. A background refresh error is the exception: it stays polite in
+  a live region so it does not interrupt what the member is doing.
 - Show loading with a spinner or a skeleton, never with words. Do not write
   "Loading…", "Checking…", "Searching…", "Opening…", or any other
   working-on-it text on screen. Give the spinner or the busy region an

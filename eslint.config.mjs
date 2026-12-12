@@ -24,7 +24,10 @@ export default tseslint.config(
       "no-restricted-syntax": ["error", ...["JSXText[value", "Literal[value", "TemplateElement[value.raw"].map((node) => ({
         selector: node + loadingText + "]",
         message: "Do not show loading text such as \"Loading…\". Use Spinner, Skeleton, or Button pending, and give it an accessible label (docs/ui-style-guide.md, Feedback and States)."
-      }))]
+      })), {
+        selector: "JSXOpeningElement[name.name=\"p\"] > JSXAttribute[name.name=\"className\"] > Literal[value=/^error( |$)/]",
+        message: "Use InlineError from @folkstead/ui/controls for inline errors (docs/ui-style-guide.md, Feedback and States)."
+      }]
     }
   },
   {

@@ -3,7 +3,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { ZodType } from "zod";
 import { communitiesDashboardSchema, dashboardMeetupLimit, dashboardUnreadCommunitiesSchema } from "@folkstead/contracts/communities-dashboard";
 import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "@folkstead/contracts/communities-dashboard";
-import { BackLink, Button, ChevronIcon, Chip, EmptyState, PageHeader, Skeleton, SkeletonList, SkeletonRegion } from "@folkstead/ui/controls";
+import { BackLink, Button, ChevronIcon, Chip, EmptyState, InlineError, PageHeader, Skeleton, SkeletonList, SkeletonRegion } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import type { IconName } from "@folkstead/ui/icons";
 import { ApiError, api, sessionSchema } from "../api";
@@ -122,7 +122,7 @@ function UnreadSection({ id, icon, feedName, to, load, retry }: {
         </a>}
       </SkeletonList>}
       {(load.status === "error" || load.status === "retrying") && <div className="row">
-        <p className="error" role="alert">We couldn’t load unread {subject}.</p>
+        <InlineError>We couldn’t load unread {subject}.</InlineError>
         <Button variant="secondary" pending={load.status === "retrying"} onClick={retry}>Try again</Button>
       </div>}
       {unread !== undefined && (unread.length ? <ul className="item-rows dashboard-rows">
@@ -292,7 +292,7 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
       {(holding || meetups.status === "error" || (meetupData?.hasCommunities)) && <div className="stack" aria-hidden={holding || undefined}>
         {meetups.status === "error" && <div className="panel">
           <div className="row">
-            <p className="error" role="alert">We couldn’t load meetups.</p>
+            <InlineError>We couldn’t load meetups.</InlineError>
             <Button variant="secondary" onClick={() => void refresh()}>Try again</Button>
           </div>
         </div>}

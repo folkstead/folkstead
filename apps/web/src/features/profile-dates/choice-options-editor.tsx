@@ -1,6 +1,6 @@
 import { comparableOptionLabel, profileChoiceOptionLimit } from "@folkstead/contracts/profile-dates";
 import type { ProfileChoiceSelection } from "@folkstead/contracts/profile-dates";
-import { Button, Input } from "@folkstead/ui/controls";
+import { Button, InlineError, Input } from "@folkstead/ui/controls";
 import { moveBy } from "./profile-date-layout";
 import { MoveControls } from "./profile-date-settings-controls";
 
@@ -48,7 +48,7 @@ export function ChoiceOptionsEditor({ selection, options, saved, error, addId, o
       })}
     </ul>
     {removed.map(({ id, label }) => <p className="hint" key={id}>Saving removes {"“"}{label}{"”"} from members{"’"} profiles.</p>)}
-    {error && <p className="error" role="alert">{error}</p>}
+    <InlineError>{error}</InlineError>
     <div>
       <Button type="button" variant="secondary" className="date-compact-button" id={addId} disabled={full}
         onClick={() => onChange([...options, newOption()])}>Add option</Button>

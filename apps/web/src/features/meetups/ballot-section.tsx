@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { meetupBallotListSchema } from "@folkstead/contracts/meetup-ballot";
 import type { MeetupBallotList } from "@folkstead/contracts/meetup-ballot";
-import { Button, Chip } from "@folkstead/ui/controls";
+import { Button, Chip, InlineError } from "@folkstead/ui/controls";
 import { api } from "../../api";
 import { ballotPath } from "./resource";
 
@@ -45,7 +45,7 @@ export function BallotSection({ slug, list, loading, retry }: {
       <h2 id="finding-a-time-heading">Finding a Time</h2>
       {list === null
         ? <div className="stack-tight">
-          <p className="error" role="alert">We couldn’t load the times being planned.</p>
+          <InlineError>We couldn’t load the times being planned.</InlineError>
           <div><Button variant="secondary" pending={loading} onClick={retry}>Try again</Button></div>
         </div>
         : <div className="panel">

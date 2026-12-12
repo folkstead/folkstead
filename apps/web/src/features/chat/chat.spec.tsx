@@ -604,7 +604,7 @@ it("retries the original discussion share while a later draft and discussion sta
   stageChatThread(community.id, otherTopic);
   await render("second");
   await interact(() => first.reject(new TypeError("Lost response")));
-  expect(container.textContent).toContain("Failed to send");
+  expect(container.querySelector("[role=alert]")?.textContent).toBe("Failed to send");
   await interact(() => button("Retry").click());
   expect(requests[0]?.body).toBe(JSON.stringify({ body: "", threadId: topic.id }));
   expect(requests[1]).toEqual(requests[0]);

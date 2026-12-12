@@ -7,7 +7,7 @@ import {
 } from "@folkstead/contracts/direct-message";
 import type { DirectConversation, DirectMessage, DirectMessagePage } from "@folkstead/contracts/direct-message";
 import type { MemberDirectory } from "@folkstead/contracts/members";
-import { Button, ChevronIcon, EmptyState, Field, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
+import { Button, ChevronIcon, EmptyState, Field, InlineError, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath } from "../../api";
 import { accessDenied, NoticeContext, useCreateOperation } from "../../state";
 import { skeletonCount } from "../../list-memory";
@@ -144,7 +144,7 @@ function ConversationHeader({ community, conversation, navigate, onChanged }: {
           </div>
         </Notice>
       </div>}
-      {error && <p className="error" role="alert">{error}</p>}
+      <InlineError>{error}</InlineError>
     </div>}
   </>;
 }
@@ -174,7 +174,7 @@ function ComposerNotice({ community, conversation, onChanged }: {
     return <Notice className="chat-dm-notice" role="status" aria-busy={pending}>
       <p>You blocked {name}.</p>
       <div className="row"><Button type="button" variant="secondary" pending={pending} onClick={() => void unblock()}>Unblock</Button></div>
-      {error && <p className="error" role="alert">{error}</p>}
+      <InlineError>{error}</InlineError>
     </Notice>;
   }
   return <Notice className="chat-dm-notice" role="status">
@@ -256,7 +256,7 @@ export function DirectMessagesPage({ community, navigate }: { community: Communi
         </header>
         <div className="chat-dm-list" aria-busy={inbox.status === "loading"}>
           {inbox.status === "error" && <div className="row">
-            <p className="error" role="alert">We couldn’t load your direct messages.</p>
+            <InlineError>We couldn’t load your direct messages.</InlineError>
             <Button variant="secondary" onClick={() => void loadDirectInbox(community.id)}>Try again</Button>
           </div>}
           {inbox.status === "loading" && <SkeletonList label="Loading conversations" count={skeletonCount("direct-conversations", community.id)} className="chat-dm-items">
@@ -343,7 +343,7 @@ export function NewMessagePage({ community, directory, navigate }: { community: 
         <div className="chat-dm-picker" aria-busy={opener.pending !== undefined}>
           {off ? <Notice className="chat-dm-notice" role="status"><p>{directOffNotice(community)}</p></Notice> : <>
             <Field label="Find a member" controlProps={{ value: filter, onChange: (event) => setFilter(event.target.value), autoComplete: "off", maxLength: 100 }} />
-            {opener.error && <p className="error" role="alert">{opener.error}</p>}
+            <InlineError>{opener.error}</InlineError>
             {others.length === 0
               ? <p className="hint">You’re the only member so far.</p>
               : shown.length === 0
@@ -375,6 +375,6 @@ export function MessageMemberAction({ community, membershipId, navigate }: { com
   return <div className="chat-dm-profile-action">
     <Button type="button" variant="secondary" pending={opener.pending !== undefined} aria-disabled={opener.pending !== undefined}
       onClick={() => { if (opener.pending === undefined) void opener.open(membershipId); }}>Message</Button>
-    {opener.error && <p className="error" role="alert">{opener.error}</p>}
+    <InlineError>{opener.error}</InlineError>
   </div>;
 }

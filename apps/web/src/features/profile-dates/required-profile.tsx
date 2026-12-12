@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { requiredProfileSchema } from "@folkstead/contracts/profile-dates";
 import type { SelfProfileDates } from "@folkstead/contracts/profile-dates";
-import { Button, Notice } from "@folkstead/ui/controls";
+import { Button, InlineError, Notice } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { api, apiAction, communityPath, jsonPost } from "../../api";
 import { accessDenied, useAction, useLoad } from "../../state";
@@ -84,7 +84,7 @@ export function RequiredProfileCard({ community }: { community: Community }): Re
   return <section className="panel stack-tight" aria-labelledby="community-home-required" aria-busy={action.pending}>
     <PanelHeading icon="info"><h2 id="community-home-required">Complete Your Profile</h2></PanelHeading>
     <p>{community.name} asks every member to add: {missingSummary(missing.map(({ name }) => name))}.</p>
-    {action.status.message && <p role="alert" className="error">{action.status.message}</p>}
+    <InlineError>{action.status.message}</InlineError>
     <div className="row">
       <Button asChild><Link to="/c/$slug/profile" params={{ slug: community.slug }}>Edit Profile</Link></Button>
       <Button type="button" variant="quiet" pending={action.pending} onClick={dismiss}>Not now</Button>

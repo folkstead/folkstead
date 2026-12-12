@@ -2516,6 +2516,22 @@ it("keeps the typed name and shows the server's duplicate-name error inline when
   expect(app.state.location.pathname).toBe("/c/sunday-table/home");
 });
 
+it("announces a missing guidelines consent and keeps it described by the checkbox", async () => {
+  const message = "Accept the guidelines to join.";
+  mockApi((path, options) => {
+    if (path === "/api/invitations/abc" && !options?.method) return Response.json({ name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone.", chatHistory: "all" });
+    if (path === "/api/invitations/abc/accept") return Response.json({ code: "INVALID_INPUT", fieldErrors: { guidelinesAccepted: [message] } }, { status: 400 });
+    return Response.json([]);
+  });
+  await visit("/invitations/abc");
+  await interact(() => write("[name=displayName]", "ALDER"));
+  await interact(submit);
+  const alert = element("[role=alert]", HTMLElement);
+  expect(alert.textContent).toBe(message);
+  expect(alert.id).toBe("join-consent-error");
+  expect(element("[name=guidelinesAccepted]", HTMLInputElement).getAttribute("aria-describedby")).toBe(alert.id);
+});
+
 it("tells the invitee which Chat history they will be able to read", async () => {
   const preview = (chatHistory: string) => Response.json({ name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone.", chatHistory });
   for (const [chatHistory, copy, other] of [
