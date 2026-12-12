@@ -1,7 +1,7 @@
 import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { Suspense, useContext, useEffect, useRef, useState } from "react";
-import { communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
+import { chatHistorySettingSchema, communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
 import type { Community } from "../../../libs/contracts/src/community";
 import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation";
 import { replyPageSchema, threadPageSchema, threadSchema } from "../../../libs/contracts/src/conversation";
@@ -589,9 +589,13 @@ const communityAppearance = createRoute({
 const privacyAndAccess = createRoute({
   getParentRoute: () => communityAdmin,
   path: "/privacy-and-access",
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/settings/chat-history", chatHistorySettingSchema, { signal: abortController.signal, cache: "no-store" },
+  ).catch(routeResourceError),
   component: function Privacy() {
     const current = privacyAndAccess.useRouteContext().community;
-    return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} /></AdminSection>;
+    const { chatHistory } = privacyAndAccess.useLoaderData();
+    return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} chatHistory={chatHistory} /></AdminSection>;
   },
 });
 

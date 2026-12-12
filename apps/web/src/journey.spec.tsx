@@ -1705,11 +1705,14 @@ it("shares a discussion from its page into the Community Chat composer", async (
   expect(document.activeElement).toBe(element("textarea[name=message]", HTMLTextAreaElement));
 });
 
-function mockAdmin() {
+function mockAdmin(chatHistory: { value: string; patch?: (body: unknown) => Response } = { value: "all" }) {
   const base = "/api/communities/" + first.id;
-  return mockApi((url) => {
+  return mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base + "/invitations") return Response.json([]);
+    if (url === base + "/settings/chat-history") {
+      return options?.method === "PATCH" && chatHistory.patch ? chatHistory.patch(JSON.parse(typeof options.body === "string" ? options.body : "null")) : Response.json({ chatHistory: chatHistory.value });
+    }
     throw new Error("Unexpected API path " + url);
   });
 }
@@ -1822,7 +1825,66 @@ it("gives Admin pages a back link with a decorative chevron", async () => {
   expect(back?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   const headings = Array.from(container.querySelectorAll(".panel-heading"), (heading) => [heading.querySelector("h2")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
-  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Profile Dates", "calendar"]]);
+  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Profile Dates", "calendar"]]);
+});
+
+const historyRadio = (name: string) => Array.from(container.querySelectorAll('input[type="radio"][name="chatHistory"]'))
+  .find((input): input is HTMLInputElement => input instanceof HTMLInputElement && input.parentElement?.textContent?.trim() === name);
+const afterJoin = "Only messages sent after they join";
+const chooseHistory = (name: string) => interact(() => historyRadio(name)?.click());
+
+it("shows the Chat history rule as a labelled radio group with its effect on current members", async () => {
+  mockAdmin();
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  const group = element("fieldset", HTMLFieldSetElement);
+  expect(group.querySelector("legend")?.textContent).toBe("Chat history for new members");
+  expect(Array.from(group.querySelectorAll("label"), (label) => label.textContent?.trim())).toEqual(["All messages", afterJoin]);
+  expect(historyRadio("All messages")?.checked).toBe(true);
+  expect(historyRadio(afterJoin)?.checked).toBe(false);
+  expect(container.textContent).toContain("Changing this applies to people who join from now on. Current members keep the history they can already read.");
+  expect(button("Save changes")?.disabled).toBe(true);
+});
+
+it("saves the Chat history rule, confirms with the shared toast, and shows the saved value", async () => {
+  const writes: unknown[] = [];
+  const state = { value: "all", patch: (body: unknown) => {
+    writes.push(body);
+    state.value = "after-join";
+    return Response.json({ chatHistory: state.value });
+  } };
+  mockAdmin(state);
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  await chooseHistory(afterJoin);
+  expect(button("Save changes")?.disabled).toBe(false);
+  await interact(submit);
+  expect(writes).toEqual([{ chatHistory: "after-join", expectedChatHistory: "all" }]);
+  expect(element(".toast", HTMLElement).textContent).toBe("Chat history setting saved.");
+  expect(historyRadio(afterJoin)?.checked).toBe(true);
+  expect(button("Save changes")?.disabled).toBe(true);
+});
+
+it("keeps the Chat history selection and offers a reload when the setting changed first", async () => {
+  mockAdmin({ value: "all", patch: () => Response.json({ code: "COMMUNITY_SETTINGS_CONFLICT" }, { status: 409 }) });
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  await chooseHistory(afterJoin);
+  await interact(submit);
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("These settings changed while you were editing.");
+  expect(historyRadio(afterJoin)?.checked).toBe(true);
+  expect(button("Save changes")?.disabled).toBe(true);
+  await interact(() => button("Discard draft and reload")?.click());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(historyRadio("All messages")?.checked).toBe(true);
+});
+
+it("keeps the Chat history selection and shows an inline error when saving fails", async () => {
+  mockAdmin({ value: "all", patch: () => Response.json({ code: "BOOM" }, { status: 500 }) });
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  await chooseHistory(afterJoin);
+  await interact(submit);
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/couldn.t complete your request/i);
+  expect(historyRadio(afterJoin)?.checked).toBe(true);
+  expect(button("Save changes")?.disabled).toBe(false);
+  expect(container.querySelector(".toast")?.textContent ?? "").toBe("");
 });
 
 it("shows member access as a switch with avatar rows, status chips, and an in-row confirmation", async () => {
@@ -1895,7 +1957,7 @@ it("keeps the typed name and shows the server's duplicate-name error inline when
   const message = "That name is already used in this community. Choose a different one.";
   let accepts = 0;
   mockApi((path, options) => {
-    if (path === "/api/invitations/abc" && !options?.method) return Response.json({ name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone." });
+    if (path === "/api/invitations/abc" && !options?.method) return Response.json({ name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone.", chatHistory: "all" });
     if (path === "/api/invitations/abc/accept") {
       accepts++;
       return accepts === 1
@@ -1921,6 +1983,20 @@ it("keeps the typed name and shows the server's duplicate-name error inline when
   await interact(submit);
   expect(accepts).toBe(2);
   expect(app.state.location.pathname).toBe("/c/sunday-table/home");
+});
+
+it("tells the invitee which Chat history they will be able to read", async () => {
+  const preview = (chatHistory: string) => Response.json({ name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone.", chatHistory });
+  for (const [chatHistory, copy, other] of [
+    ["all", "You’ll be able to read messages sent before you joined.", "You’ll see messages sent after you join."],
+    ["after-join", "You’ll see messages sent after you join.", "You’ll be able to read messages sent before you joined."],
+  ] as const) {
+    mockApi((path) => path === "/api/invitations/abc" ? preview(chatHistory) : Response.json([]));
+    await visit("/invitations/abc");
+    expect(container.querySelector("form")?.textContent).toContain(copy);
+    expect(container.querySelector("form")?.textContent).not.toContain(other);
+    await interact(() => root.render(<></>));
+  }
 });
 
 const ballotId = "6f1e9d5c-3b7a-4c8e-9a2d-1b4f7c0e8a35";

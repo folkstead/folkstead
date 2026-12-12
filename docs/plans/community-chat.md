@@ -1,7 +1,8 @@
 # Community Chat implementation plan
 
 Status: Slice 1 merged in PR #18. Slice 2 merged in PR #25. Slice 3 merged in
-PR #28. Policy decisions for Slice 4 (member reporting) and Slice 5 (direct
+PR #28. The history access setting is implemented. Policy decisions for Slice 4
+(member reporting) and Slice 5 (direct
 messages) were confirmed on Dec 11, 2026, and both are authorized for
 implementation, in that order.
 
@@ -162,7 +163,24 @@ preview using the [repository instructions](../../README.md#local-demo) before
 PR/CI. Verify desktop, mobile, keyboard, and API behavior and keep the preview
 running for the user's hands-on check.
 
-## Planned follow-up — Community history access setting
+## Community history access setting
+
+Status: Implemented.
+
+An owner chooses under **Admin → Privacy & Access** whether new members can
+read **All messages** or **Only messages sent after they join**. Each feed's
+boundary is stored with the membership when it joins, as a position in that
+feed, so a member with a boundary cannot reach an earlier message through the
+timeline, links, quotes, catch-up, search, pins, unread counts, or actions on
+a message. Virtue Crew at `59f08a4f1139973cdc8a1db63acb170598594282` has no
+equivalent: `server/src/chat.ts` filters history by thread and cursor only,
+and its read baseline affects unread counts, not what a member can read.
+
+Verify at phone width: switch the setting as an owner, join as a new member,
+and confirm both feeds start empty, an old message link is unavailable, and a
+member who joined earlier still sees the old messages.
+
+The original requirement follows.
 
 Add an owner-managed setting under **Admin → Privacy & Access** to control whether
 members can see retained messages from before they joined. Preserve Slice 1's
