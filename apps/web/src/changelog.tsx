@@ -126,22 +126,6 @@ export function useChangelogDialog(titleId: string, returnFocus: () => void) {
   return { open, element };
 }
 
-/** The app version beside the brand. It opens what changed in each version, from the git history the app was built from. */
-export function HeaderChangelog() {
-  const version = import.meta.env.VITE_FOLKSTEAD_APP_VERSION;
-  const trigger = useRef<HTMLButtonElement>(null);
-  const changelog = useChangelogDialog("header-changelog-title", () => trigger.current?.focus());
-  return (
-    <>
-      <button type="button" className="header-version" aria-label={`Open changelog, version ${version}`} aria-haspopup="dialog" ref={trigger}
-        onClick={changelog.open}>
-        v{version}
-      </button>
-      {changelog.element}
-    </>
-  );
-}
-
 /**
  * Offers a refresh when a release newer than this one exists. A build outside a release (`-dev`) has nothing to compare.
  * It never interrupts a modal dialog or a form with unsaved input; it appears once they are gone.

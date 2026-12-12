@@ -9,8 +9,6 @@ main:focus { outline: none; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; min-height: 56px; padding: 6px 0; }
 .topbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; margin-inline-start: auto; }
 .header-brand { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.header-version { min-height: 44px; padding-inline: 4px; border-radius: var(--radius-sm); color: var(--muted-foreground); font: 400 .6875rem/1 var(--font-sans); white-space: nowrap; cursor: pointer; }
-.header-version:hover, .header-version:focus-visible { color: var(--foreground); text-decoration: underline; }
 .changelog-dialog { position: fixed; inset: 0; margin: auto; width: min(88vw, 960px); height: 86dvh; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); box-shadow: var(--elevation-3); }
 .changelog-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .changelog-dialog::backdrop { background: rgb(0 0 0 / 70%); }
@@ -533,7 +531,7 @@ main { padding-top: 16px; }
   .topbar { min-height: 52px; padding-block: 4px; }
   main { padding-top: 12px; }
   .brand { font-size: 1.1875rem; gap: 8px; }
-  /* The switcher fills the room the wordmark and version leave (the pill spans to the header's actions, its name taking the slack so the chevron sits at the right); the wordmark stays for assistive technology. */
+  /* The switcher fills the room the wordmark leaves (the pill spans to the header's actions, its name taking the slack so the chevron sits at the right); the wordmark stays for assistive technology. */
   .topbar { column-gap: 4px; }
   .header-brand:has(.community-switcher) { flex: 1 1 0; gap: 2px; }
   .community-switcher { flex: 1 1 0; }
@@ -544,7 +542,6 @@ main { padding-top: 16px; }
   .community-switcher[data-current-community] .community-switcher-trigger { padding-inline-start: 6px; }
   .header-brand:has(.community-switcher) .brand { flex: none; min-width: 44px; justify-content: center; }
   .header-brand:has(.community-switcher) .brand-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .header-brand:has(.community-switcher) .header-version { display: none; }
   .topbar-actions { flex: none; }
   /* Inside a community the switcher names it, so the page's eyebrow (the same name) stays for assistive technology only. */
   .shell:has(.community-switcher[data-current-community]) .eyebrow { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
