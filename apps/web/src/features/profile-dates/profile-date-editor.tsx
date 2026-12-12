@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
-import { allowsCommunityMembers, allowsSelectedMembers, isProfileDateValue, selfProfileDatesSchema } from "@folkstead/contracts/profile-dates";
+import { allowsCommunityMembers, allowsSelectedMembers, isProfileDateValue, profileLinkDomain, selfProfileDatesSchema } from "@folkstead/contracts/profile-dates";
 import type { SelfProfileDates } from "@folkstead/contracts/profile-dates";
 import { Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { api, apiAction, ApiError, communityPath, jsonPost } from "../../api";
@@ -9,6 +9,8 @@ import { NoticeContext, useAction } from "../../state";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { ProfileChoiceField, sameChoices, savedChoice } from "./profile-choice-field";
 import type { ChoiceDraft, ChoiceEntry } from "./profile-choice-field";
+import { ProfileValueField, savedValue } from "./profile-text-field";
+import type { ValueDraft, ValueEntry } from "./profile-text-field";
 import { describeRecipients, RecipientPicker, useMemberDirectory } from "./recipient-picker";
 import type { Recipient } from "./recipient-picker";
 
@@ -46,6 +48,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
   const profile = snapshot?.base === initial ? snapshot.data : initial;
   const [drafts, setDrafts] = useState<Record<string, DateDraft>>({});
   const [choiceDrafts, setChoiceDrafts] = useState<Record<string, ChoiceDraft>>({});
+  const [valueDrafts, setValueDrafts] = useState<Record<string, ValueDraft>>({});
   const [mutation, setMutation] = useState<{ id: string; method: "PUT" | "DELETE" }>();
   const [saved, setSaved] = useState<{ id: string; message: string }>();
   const [needsRefresh, setNeedsRefresh] = useState(false);
@@ -65,12 +68,14 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
     };
     setDrafts(without);
     setChoiceDrafts(without);
+    setValueDrafts(without);
   }
 
   async function loseAccess() {
     setUnavailable(true);
     setDrafts({});
     setChoiceDrafts({});
+    setValueDrafts({});
     setCopyFallback("");
     await onAccessDenied?.();
   }
@@ -184,6 +189,34 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
       onChange={change}
       onSave={() => write(field.id, "PUT", {
         expectedRevision: draft.revision, expectedVersion: draft.version, optionIds, shared: draft.confirmed,
+      }, field.name + (draft.confirmed ? " saved and shown on your profile." : " saved as a draft."))}
+      onClear={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version }, field.name + " cleared.")} />;
+  }
+
+  function showValue(field: ValueEntry) {
+    const base = savedValue(field, profile.revision);
+    const draft = valueDrafts[field.id] ?? base;
+    const stale = draft.revision !== base.revision || draft.version !== base.version;
+    const isCurrentField = mutation?.id === field.id;
+    const error = isCurrentField ? action.status.fields.value?.[0] ?? (action.status.message || undefined) : undefined;
+    const change = (next: ValueDraft) => {
+      if (next.revision === base.revision && next.version === base.version && next.value === base.value && next.confirmed === base.confirmed) {
+        removeDraft(field.id);
+      } else {
+        setValueDrafts((current) => ({ ...current, [field.id]: next }));
+      }
+      if (isCurrentField && error && !needsRefresh) action.setStatus({ message: "", fields: {} });
+    };
+    return <ProfileValueField key={field.id} field={field} communityName={community.name} draft={draft} base={base} stale={stale}
+      blocked={needsRefresh || action.pending || stale} busy={needsRefresh || action.pending}
+      pending={action.pending && isCurrentField ? mutation.method : undefined} error={error}
+      onChange={change}
+      onInvalid={(message) => {
+        setMutation({ id: field.id, method: "PUT" });
+        action.setStatus({ message: "", fields: { value: [message] } });
+      }}
+      onSave={(value) => write(field.id, "PUT", {
+        expectedRevision: draft.revision, expectedVersion: draft.version, value, shared: draft.confirmed,
       }, field.name + (draft.confirmed ? " saved and shown on your profile." : " saved as a draft."))}
       onClear={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version }, field.name + " cleared.")} />;
   }
@@ -343,9 +376,9 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
           <summary>Who can see what</summary>
           <dl>
             <div><dt>Only Me</dt><dd>Only you can see the date.</dd></div>
-            {profile.fields.some(({ type }) => type === "choice") && <div>
+            {profile.fields.some(({ type }) => type !== "date") && <div>
               <dt>Community Visible</dt>
-              <dd>Shown to Community Members once you confirm. You can save a draft first, and hide or clear your choices at any time.</dd>
+              <dd>Shown to Community Members once you confirm. You can save a draft first, and hide or clear what you saved at any time.</dd>
             </div>}
             {profile.fields.some((field) => field.type === "date" && allowsCommunityMembers(field.sharing)) && <div>
               <dt>Community Members</dt>
@@ -360,9 +393,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.map((id) => {
           const field = fields.get(id);
           if (!field) return null;
-          // Placeholder until Text and Link have editors.
-          if (field.type === "text" || field.type === "link") return null;
-          return field.type === "choice" ? showChoice(field) : showField(field);
+          return field.type === "choice" ? showChoice(field) : field.type === "date" ? showField(field) : showValue(field);
         })} />
       </> : <p className="hint">There are no profile fields to edit yet.</p>}
       {profile.inactiveEntries.length > 0 && <section className="panel stack">
@@ -371,8 +402,10 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         <ul className="item-rows">
           {profile.inactiveEntries.map((field) => <li className="stack-tight inactive-date" key={field.id}>
             <p className="font-semibold reading-text">{field.name}</p>
-            <p>{field.type === "date" ? <ProfileDateValue format={field.format} value={field.value} />
-              : field.type === "choice" ? field.choices.join(", ") : field.value}</p>
+            {field.type === "date" ? <p><ProfileDateValue format={field.format} value={field.value} /></p>
+              : field.type === "choice" ? <p>{field.choices.join(", ")}</p>
+                : field.type === "text" ? <p className="profile-text">{field.value}</p>
+                  : <p className="profile-text">{profileLinkDomain(field.value)} · {field.value}</p>}
             {mutation?.id === field.id && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
             <div><Button type="button" variant="danger" disabled={needsRefresh || action.pending}
               pending={action.pending && mutation?.id === field.id}

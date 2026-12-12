@@ -706,6 +706,8 @@ main { padding-top: 16px; }
 .profile-facts > div + div { border-top: 1px solid var(--border); }
 .profile-facts dt { font-weight: 600; }
 .profile-facts dd { margin: 0; overflow-wrap: anywhere; }
+.profile-text { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.profile-link { overflow-wrap: anywhere; }
 @media (min-width: 480px) {
   .profile-facts > div { display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: var(--space-4); align-items: baseline; }
 }

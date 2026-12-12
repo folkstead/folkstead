@@ -16,6 +16,15 @@ describe("text normalization", () => {
     expect(normalizeProfileText("short", "\n  hello \n")).toBe("hello");
   });
 
+  it("collapses a long run of whitespace in linear time", () => {
+    const run = " ".repeat(50_000);
+    const started = performance.now();
+    expect(normalizeProfileText("short", "a" + run + "b\nc")).toBe("a" + run + "b c");
+    expect(normalizeProfileText("short", "a" + run + "\n" + run + "b")).toBe("a b");
+    expect(normalizeProfileText("short", "a\n\n \n b")).toBe("a b");
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it("counts characters after normalization against each limit", () => {
     expect(profileTextLimits).toEqual({ short: 100, multiline: 1000 });
     for (const format of ["short", "multiline"] as const) {

@@ -262,6 +262,20 @@ it("text entries enforce the character limit for the field's format", async () =
   expect(entryOf(f.communityId, f.memberId, f.short.id)).toMatchObject({ value: "x".repeat(100), version: 3 });
 });
 
+it("rejects a request value far over the limit before normalizing it", async () => {
+  const f = await filled("Widgets caps");
+  const text = await f.write(f.long.id, f.text(" ".repeat(50_000) + "x", true));
+  expect(text.status).toBe(400);
+  expect(await text.json()).toMatchObject({ code: "INVALID_INPUT", fieldErrors: { value: [expect.any(String)] } });
+  const link = await f.write(f.link.id, f.text("https://example.com/" + "a".repeat(5000), true));
+  expect(link.status).toBe(400);
+  expect(await link.json()).toMatchObject({ code: "INVALID_INPUT", fieldErrors: { value: [expect.any(String)] } });
+  const started = performance.now();
+  const spaces = await f.write(f.short.id, f.text("a" + " ".repeat(1900) + "\n" + " ".repeat(1900) + "b", true));
+  expect(spaces.status).toBe(204);
+  expect(performance.now() - started).toBeLessThan(2000);
+});
+
 it("link entries store an https URL and reject other schemes", async () => {
   const f = await filled("Widgets links");
   expect((await f.write(f.link.id, f.text("Example.com/me", true))).status).toBe(204);
@@ -336,10 +350,12 @@ it("archiving unpublishes text and link values, lists them privately, and restor
   expect((await f.save(archive(f.short.id, f.link.id))).status).toBe(200);
   const self = await f.me();
   expect(self.fields.some(({ id }) => id === f.short.id || id === f.link.id)).toBe(false);
-  expect(self.inactiveEntries).toEqual([
+  // Archived fields share a position, so their order is not defined.
+  expect(self.inactiveEntries).toHaveLength(2);
+  expect(self.inactiveEntries).toEqual(expect.arrayContaining([
     { id: f.short.id, name: "Home town", helpText: "", type: "text", format: "short", value: "Springfield", version: 2 },
     { id: f.link.id, name: "Website", helpText: "", type: "link", value: "https://example.com/", version: 2 },
-  ]);
+  ]));
   expect((await f.profile(f.memberId)).fields).toEqual([]);
   const revision = (await f.read()).revision;
   const saveArchived = await f.write(f.short.id, { expectedRevision: revision, expectedVersion: 2, value: "Nope", shared: true });

@@ -39,6 +39,8 @@ export function ProfileChoiceField({ field, communityName, draft, base, stale, b
   onClear: () => void;
 }) {
   const id = useId();
+  const single = field.selection === "single";
+  const noun = single ? "choice" : "choices";
   const audienceId = id + "-audience";
   const confirmHintId = id + "-confirm";
   const labelOf = (ids: string[]) => field.options.filter((option) => ids.includes(option.id)).map(({ label }) => label);
@@ -47,7 +49,7 @@ export function ProfileChoiceField({ field, communityName, draft, base, stale, b
   const dirty = changed || draft.confirmed !== base.confirmed;
   const hasSaved = base.optionIds.length > 0;
   const confirmHint = draft.confirmed ? `Members of ${communityName} will see: ${list.format(picked)}.`
-    : base.confirmed && changed ? "Your choices changed. Check this again to keep showing them."
+    : base.confirmed && changed ? single ? "Your choice changed. Check this again to keep showing it." : "Your choices changed. Check this again to keep showing them."
       : "Leave this unchecked to save a draft only you can see.";
   return <form aria-label={field.name} className="form-stack profile-field" noValidate
     data-release-editing={dirty || pending || undefined}
@@ -58,16 +60,19 @@ export function ProfileChoiceField({ field, communityName, draft, base, stale, b
     <fieldset className="theme-field" aria-describedby={audienceId} disabled={pending !== undefined}>
       <legend>{field.name}</legend>
       <div className="stack-tight">
-        <p className="hint" id={audienceId}><Chip>Community Visible</Chip> Community Members can see these choices once you confirm below.</p>
+        <p className="hint" id={audienceId}><Chip>Community Visible</Chip> Community Members can see {single ? "this choice" : "these choices"} once you confirm below.</p>
         {field.helpText && <p className="hint">{field.helpText}</p>}
         <ul className="choice-list choice-checks">
           {field.options.map((option) => <li key={option.id}>
             <label className="check check-row">
-              <input type="checkbox" checked={draft.optionIds.includes(option.id)} disabled={blocked}
-                onChange={(event) => onChange({
-                  ...draft, confirmed: false,
-                  optionIds: event.target.checked ? [...draft.optionIds, option.id] : draft.optionIds.filter((item) => item !== option.id),
-                })} />
+              {single
+                ? <input type="radio" name={id + "-pick"} checked={draft.optionIds.includes(option.id)} disabled={blocked}
+                  onChange={() => onChange({ ...draft, confirmed: false, optionIds: [option.id] })} />
+                : <input type="checkbox" checked={draft.optionIds.includes(option.id)} disabled={blocked}
+                  onChange={(event) => onChange({
+                    ...draft, confirmed: false,
+                    optionIds: event.target.checked ? [...draft.optionIds, option.id] : draft.optionIds.filter((item) => item !== option.id),
+                  })} />}
               <span>{option.label}</span>
             </label>
           </li>)}
@@ -76,7 +81,7 @@ export function ProfileChoiceField({ field, communityName, draft, base, stale, b
           <input type="checkbox" checked={draft.confirmed} aria-describedby={confirmHintId}
             disabled={blocked || draft.optionIds.length === 0}
             onChange={(event) => onChange({ ...draft, confirmed: event.target.checked })} />
-          <span>Show these choices on my profile for members of {communityName}</span>
+          <span>Show {single ? "this choice" : "these choices"} on my profile for members of {communityName}</span>
         </label>
         <p className="hint" id={confirmHintId}>{confirmHint}</p>
       </div>
@@ -86,8 +91,8 @@ export function ProfileChoiceField({ field, communityName, draft, base, stale, b
       : <p><Chip>Draft</Chip> <span className="hint">Saved as a draft. Not shown on your profile yet.</span></p>)}
     {stale && <div className="stack-tight">
       <p className="hint">
-        {hasSaved ? `Latest saved choices · ${list.format(labelOf(base.optionIds))} · ${base.confirmed ? "Shown on your profile" : "Draft"}`
-          : "There are no saved choices."}
+        {hasSaved ? `Latest saved ${noun} · ${list.format(labelOf(base.optionIds))} · ${base.confirmed ? "Shown on your profile" : "Draft"}`
+          : single ? "There is no saved choice." : "There are no saved choices."}
       </p>
       <div><Button type="button" variant="secondary" disabled={busy}
         onClick={() => onChange({

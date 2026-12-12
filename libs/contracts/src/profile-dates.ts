@@ -36,10 +36,14 @@ export type ProfileTextFormat = z.infer<typeof profileTextFormatSchema>;
 export const profileTextLimits = { short: 100, multiline: 1000 } as const;
 export const profileLinkLimit = 2000;
 
-/** Trims, turns line endings into `\n`, and, for a short value, turns every line break into one space. */
+/**
+ * Trims, turns line endings into `\n`, and, for a short value, turns every run of line breaks and the space around
+ * it into one space. It splits on lines instead of using a whitespace regex, so long runs of spaces stay linear.
+ */
 export function normalizeProfileText(format: ProfileTextFormat, raw: string) {
   const text = raw.replace(/\r\n?/g, "\n").trim();
-  return format === "short" ? text.replace(/\s*\n\s*/g, " ") : text;
+  if (format !== "short") return text;
+  return text.split("\n").map((line) => line.trim()).filter((line) => line !== "").join(" ");
 }
 
 /** Validates a text value for its field's format; the parsed value is the normalized text to store. */
@@ -246,11 +250,12 @@ export const putProfileChoiceEntrySchema = deleteProfileDateEntrySchema.extend({
  * link, then stores the normalized value.
  */
 export const putProfileTextEntrySchema = deleteProfileDateEntrySchema.extend({
-  value: z.string(),
+  /** Capped well above the field limits (which apply after trimming) so a huge body is rejected before normalizing. */
+  value: z.string().max(profileTextLimits.multiline * 4),
   /** The member's confirmation for exactly this value; there is no default. */
   shared: z.boolean(),
 });
-export const putProfileLinkEntrySchema = putProfileTextEntrySchema;
+export const putProfileLinkEntrySchema = putProfileTextEntrySchema.extend({ value: z.string().max(profileLinkLimit * 2) });
 
 export type ProfileDateFormat = z.infer<typeof profileDateFormatSchema>;
 export type ProfileDateSettings = z.infer<typeof profileDateSettingsSchema>;

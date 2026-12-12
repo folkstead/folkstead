@@ -412,7 +412,7 @@ it("offers Community Visible only while adding a choice field and never for date
   const view = mount(withChoice);
   try {
     expect(Array.from(view.container.querySelectorAll('[aria-label="Widget Toolbox"] button'), (item) => item.getAttribute("aria-label")))
-      .toEqual(["Add date", "Add choice"]);
+      .toEqual(["Add date", "Add text", "Add link", "Add choice"]);
     expect(view.container.querySelector('[aria-label="Widget Toolbox"]')?.textContent).toContain("Drag a widget into the layout, or select it to add one.");
     act(() => view.button("Add choice").click());
     expect(view.container.querySelector('[aria-label="Pending choice widget"]')?.textContent).toBe("New choice Pending");
@@ -420,7 +420,7 @@ it("offers Community Visible only while adding a choice field and never for date
     expect(inspector.querySelector("h3")?.textContent).toBe("Add Choice Field");
     expect(inspector.textContent).toContain("Community Visible");
     expect(inspector.textContent).toContain("Sharing is fixed when you add the field.");
-    expect(Array.from(inspector.querySelectorAll("select"))).toEqual([]);
+    expect(Array.from(inspector.querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Selection"]);
     act(() => view.button("Cancel").click());
     act(() => view.button("Add date").click());
     const select = Array.from(inspector.querySelectorAll("select")).find((item) => item.labels?.[0]?.textContent === "Sharing options");
@@ -434,7 +434,7 @@ it("offers Community Visible only while adding a choice field and never for date
     expect(inspector.textContent).toContain("Community Visible · Sharing fixed");
     expect(Array.from(inspector.querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Move to"]);
     act(() => view.button("Add widget to Dates").click());
-    expect(Array.from(view.container.querySelectorAll(".date-add-menu-popup button"), (item) => item.textContent)).toEqual(["Date", "Choice"]);
+    expect(Array.from(view.container.querySelectorAll(".date-add-menu-popup button"), (item) => item.textContent)).toEqual(["Date", "Text", "Link", "Choice"]);
   } finally {
     view.dispose();
   }
@@ -518,6 +518,149 @@ it("shows the options in the sample member view", () => {
     expect(previewDetail(view.container))
       .toBe("Choice · Community VisibleTick what you like.Options members can pick: Can host, Can drive, Can set up");
     expect(view.button("Edit Volunteer interests").textContent).toContain("Choice · Community Visible");
+  } finally {
+    view.dispose();
+  }
+});
+
+const selectOf = (scope: ParentNode, label: string) => {
+  const found = Array.from(scope.querySelectorAll("select")).find((item) => item.labels?.[0]?.textContent === label);
+  if (!found) throw new Error("Missing select " + label);
+  return found;
+};
+const choose = (select: HTMLSelectElement, value: string) => act(() => {
+  select.value = value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+});
+const savedFields = (view: ReturnType<typeof mount>) => {
+  const body = view.requests.find(({ method }) => method === "PUT")?.body;
+  if (typeof body !== "string") throw new Error("Missing settings update");
+  return updateProfileDateSettingsSchema.parse(JSON.parse(body)).fields;
+};
+
+it("adds a multiline Text field whose length is fixed once it is added", async () => {
+  const view = mount(initial);
+  try {
+    act(() => view.button("Add text").click());
+    expect(view.container.querySelector('[aria-label="Pending text widget"]')?.textContent).toBe("New text Pending");
+    const inspector = view.inspector();
+    expect(inspector.querySelector("h3")?.textContent).toBe("Add Text Field");
+    const length = selectOf(inspector, "Length");
+    expect(Array.from(length.options, (option) => option.textContent)).toEqual(["Short \u2014 up to 100 characters", "Multiline \u2014 up to 1,000 characters"]);
+    expect(length.value).toBe("short");
+    expect(inspector.textContent).toContain("Length is fixed when you add the field.");
+    expect(inspector.textContent).toContain("Community Visible");
+    expect(inspector.textContent).toContain("Sharing is fixed when you add the field.");
+    choose(length, "multiline");
+    view.type(view.input("Field name"), "About me");
+    act(() => view.button("Add field").click());
+    expect(view.container.querySelector('[aria-label="Pending text widget"]')).toBeNull();
+    expect(view.button("Edit About me").textContent).toContain("Multiline text \u00b7 Community Visible");
+    expect(inspector.querySelector("h3")?.textContent).toBe("Text Field");
+    expect(inspector.textContent).toContain("Multiline \u00b7 Length fixed");
+    expect(inspector.textContent).toContain("Community Visible \u00b7 Sharing fixed");
+    expect(Array.from(inspector.querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Move to"]);
+    const preview = view.container.querySelector('aside[aria-label="Sample Member View"]');
+    expect(preview?.textContent).toContain("Up to 1,000 characters");
+    await act(() => { view.button("Save changes").click(); return Promise.resolve(); });
+    expect(savedFields(view).at(-1)).toMatchObject({ type: "text", format: "multiline", name: "About me", sharing: "community-visible", archived: false });
+  } finally {
+    view.dispose();
+  }
+});
+
+it("adds a short Text field by default and previews its limit", async () => {
+  const view = mount(initial);
+  try {
+    act(() => view.button("Add text").click());
+    view.type(view.input("Field name"), "Home town");
+    act(() => view.button("Add field").click());
+    expect(view.button("Edit Home town").textContent).toContain("Short text \u00b7 Community Visible");
+    expect(view.inspector().textContent).toContain("Short \u00b7 Length fixed");
+    expect(view.container.querySelector('aside[aria-label="Sample Member View"]')?.textContent).toContain("Up to 100 characters");
+    await act(() => { view.button("Save changes").click(); return Promise.resolve(); });
+    expect(savedFields(view).at(-1)).toMatchObject({ type: "text", format: "short", name: "Home town" });
+  } finally {
+    view.dispose();
+  }
+});
+
+it("adds a Link field with Community Visible sharing and no other setting", async () => {
+  const view = mount(initial);
+  try {
+    act(() => view.button("Add link").click());
+    const inspector = view.inspector();
+    expect(view.container.querySelector('[aria-label="Pending link widget"]')?.textContent).toBe("New link Pending");
+    expect(inspector.querySelector("h3")?.textContent).toBe("Add Link Field");
+    expect(inspector.textContent).toContain("Members enter an https link.");
+    expect(inspector.textContent).toContain("Community Visible");
+    expect(inspector.textContent).toContain("Sharing is fixed when you add the field.");
+    expect(inspector.querySelectorAll("select")).toHaveLength(0);
+    view.type(view.input("Field name"), "Website");
+    act(() => view.button("Add field").click());
+    expect(view.button("Edit Website").textContent).toContain("Link \u00b7 Community Visible");
+    expect(inspector.querySelector("h3")?.textContent).toBe("Link Field");
+    expect(inspector.textContent).toContain("Community Visible \u00b7 Sharing fixed");
+    expect(view.container.querySelector('aside[aria-label="Sample Member View"]')?.textContent).toContain("Shown as the website\u2019s domain");
+    await act(() => { view.button("Save changes").click(); return Promise.resolve(); });
+    expect(savedFields(view).at(-1)).toMatchObject({ type: "link", name: "Website", sharing: "community-visible", archived: false });
+  } finally {
+    view.dispose();
+  }
+});
+
+it("adds a single-select Choice whose selection is fixed once it is added", async () => {
+  const view = mount(initial);
+  try {
+    act(() => view.button("Add choice").click());
+    const inspector = view.inspector();
+    const selection = selectOf(inspector, "Selection");
+    expect(Array.from(selection.options, (option) => option.textContent)).toEqual(["Multiple \u2014 members pick any", "Single \u2014 members pick one"]);
+    expect(selection.value).toBe("multiple");
+    expect(inspector.textContent).toContain("Selection is fixed when you add the field.");
+    expect(inspector.textContent).toContain("Members can pick any that apply.");
+    choose(selection, "single");
+    expect(inspector.textContent).toContain("Members pick one.");
+    expect(inspector.textContent).not.toContain("Members can pick any that apply.");
+    view.type(view.input("Field name"), "Preferred contact");
+    view.type(view.input("Option 1"), "Chat");
+    act(() => view.button("Add option").click());
+    view.type(view.input("Option 2"), "Phone");
+    act(() => view.button("Add field").click());
+    expect(view.button("Edit Preferred contact").textContent).toContain("Single choice \u00b7 Community Visible");
+    expect(inspector.textContent).toContain("Single selection \u00b7 Selection fixed");
+    expect(inspector.textContent).toContain("Members pick one.");
+    expect(Array.from(inspector.querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Move to"]);
+    const detail = Array.from(view.container.querySelectorAll('aside[aria-label="Sample Member View"] div'))
+      .find((row) => row.querySelector("dt")?.textContent === "Preferred contact")?.querySelector("dd")?.textContent;
+    expect(detail).toContain("Options members can pick one of: Chat, Phone");
+    await act(() => { view.button("Save changes").click(); return Promise.resolve(); });
+    expect(savedFields(view).at(-1)).toMatchObject({ type: "choice", selection: "single", name: "Preferred contact" });
+  } finally {
+    view.dispose();
+  }
+});
+
+it("shows a saved multiple Choice's fixed selection and offers no selection select", () => {
+  const view = mount(withChoice);
+  try {
+    act(() => view.button("Edit Volunteer interests").click());
+    expect(view.inspector().textContent).toContain("Multiple selection \u00b7 Selection fixed");
+    expect(Array.from(view.inspector().querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Move to"]);
+  } finally {
+    view.dispose();
+  }
+});
+
+it("adds each widget kind from a section's add menu", () => {
+  const view = mount(initial);
+  try {
+    for (const [kind, heading] of [["text", "Add Text Field"], ["link", "Add Link Field"], ["choice", "Add Choice Field"], ["date", "Add Date Field"]] as const) {
+      act(() => view.button("Add widget to Dates").click());
+      act(() => view.button(kind === "date" ? "Date" : kind === "text" ? "Text" : kind === "link" ? "Link" : "Choice", view.container.querySelector(".date-add-menu-popup") ?? view.container).click());
+      expect(view.inspector().querySelector("h3")?.textContent).toBe(heading);
+      act(() => view.button("Cancel").click());
+    }
   } finally {
     view.dispose();
   }

@@ -199,3 +199,32 @@ it("lists saved choices from an archived field and deletes them", async () => {
   expect(writes).toEqual([{ method: "DELETE", body: { expectedRevision: 2, expectedVersion: 3 } }]);
   expect(container.textContent).not.toContain("Manage Saved Details");
 });
+
+it("renders a single-select Choice as radio buttons that replace the pick and send exactly one option", async () => {
+  let stored = profile(choiceField({ name: "Preferred contact", selection: "single", selectedOptionIds: [] }));
+  const writes = serve(() => stored);
+  render(stored);
+  const form = () => {
+    const found = container.querySelector('form[aria-label="Preferred contact"]');
+    if (!found) throw new Error("Missing form");
+    return found;
+  };
+  const radios = () => Array.from(form().querySelectorAll<HTMLInputElement>("input[type=radio]"));
+  expect(form().querySelectorAll("input[type=checkbox]")).toHaveLength(1);
+  expect(radios().map((radio) => radio.closest("label")?.textContent)).toEqual(["Can host", "Can drive", "Can set up"]);
+  expect(new Set(radios().map((radio) => radio.name)).size).toBe(1);
+  expect(radios()[0]?.name).not.toBe("");
+  expect(form().textContent).toContain("Community Members can see this choice once you confirm below.");
+  expect(form().textContent).toContain("Show this choice on my profile for members of The Grove");
+  act(() => radios()[0]?.click());
+  act(() => radios()[2]?.click());
+  expect(radios().map((radio) => radio.checked)).toEqual([false, false, true]);
+  const confirm = Array.from(form().querySelectorAll<HTMLInputElement>("input[type=checkbox]"))[0];
+  if (!confirm) throw new Error("Missing confirmation");
+  act(() => confirm.click());
+  expect(form().textContent).toContain("Members of The Grove will see: Can set up.");
+  stored = profile(choiceField({ name: "Preferred contact", selection: "single", selectedOptionIds: [setup.id], shared: true, version: 1 }));
+  await act(() => { Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Save Preferred contact")?.click(); return Promise.resolve(); });
+  expect(writes).toEqual([{ method: "PUT", body: { expectedRevision: 1, expectedVersion: 0, optionIds: [setup.id], shared: true } }]);
+  expect(notices).toEqual(["Preferred contact saved and shown on your profile."]);
+});

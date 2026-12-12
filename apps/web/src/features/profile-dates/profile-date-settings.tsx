@@ -2,7 +2,8 @@ import { Fragment, useContext, useId, useLayoutEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import {
-  allowsCommunityMembers, allowsSelectedMembers, profileDateFormatSchema, profileDateSettingsSchema, profileDateSharingSchema, updateProfileDateSettingsSchema,
+  allowsCommunityMembers, allowsSelectedMembers, profileChoiceSelectionSchema, profileDateFormatSchema, profileDateSettingsSchema,
+  profileDateSharingSchema, profileTextFormatSchema, updateProfileDateSettingsSchema,
 } from "@folkstead/contracts/profile-dates";
 import type { ProfileDateSettings } from "@folkstead/contracts/profile-dates";
 import { Button, Field, PageHeader } from "@folkstead/ui/controls";
@@ -10,16 +11,23 @@ import { ApiError, api, communityPath, jsonPost } from "../../api";
 import { NoticeContext, useAction } from "../../state";
 import { moveBy, removeSection, removeSubsection, sectionReceiver, updateFieldOrder, updateSection, updateSubsection, withDefaultSection } from "./profile-date-layout";
 import type { DateField, DateLayout, DateSection, DateSubsection, NewField, SettingsField } from "./profile-date-layout";
-import { choiceTemplate, DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, dateTemplate, useDateCanvasMotion } from "./profile-date-drag";
+import { DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, templateKind, useDateCanvasMotion, widgetLabels } from "./profile-date-drag";
 import type { DatePlacement, WidgetKind } from "./profile-date-drag";
 import { ChoiceOptionsEditor, newOption, optionsError } from "./choice-options-editor";
 import type { ChoiceOptionDraft } from "./choice-options-editor";
-import { dateFormatLabels, dateSharingLabels, fieldDetail, MoveControls, MoveFieldTo, SectionIconPicker, SettingsPreview } from "./profile-date-settings-controls";
+import {
+  choiceSelectionHints, choiceSelectionLabels, choiceSelectionOptions, dateFormatLabels, dateSharingLabels, fieldDetail, MoveControls, MoveFieldTo, SectionIconPicker,
+  SettingsPreview, textFormatLabels, textLimitLabels,
+} from "./profile-date-settings-controls";
 
 function emptyField(kind: WidgetKind): NewField {
-  return kind === "date"
-    ? { type: "date", name: "", helpText: "", format: "month-day", sharing: "selected-or-community" }
-    : { type: "choice", name: "", helpText: "", sharing: "community-visible", selection: "multiple", options: [newOption()] };
+  const base = { name: "", helpText: "" };
+  switch (kind) {
+    case "date": return { ...base, type: "date", format: "month-day", sharing: "selected-or-community" };
+    case "text": return { ...base, type: "text", format: "short", sharing: "community-visible" };
+    case "link": return { ...base, type: "link", sharing: "community-visible" };
+    case "choice": return { ...base, type: "choice", sharing: "community-visible", selection: "multiple", options: [newOption()] };
+  }
 }
 type Selection = { kind: "field" | "group"; id: string };
 type PendingField = { field: NewField; placement: DatePlacement; launcher: string };
@@ -165,8 +173,9 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   function dropField(source: string, placement: DatePlacement) {
     if (dragDisabled) return;
-    if (source === dateTemplate || source === choiceTemplate) {
-      startAdd(placement, `add:${placement.container}`, source === dateTemplate ? "date" : "choice");
+    const template = templateKind(source);
+    if (template) {
+      startAdd(placement, `add:${placement.container}`, template);
       return;
     }
     const field = definitions.get(source);
@@ -353,15 +362,17 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   function fieldInspector() {
     const field = newField?.field ?? selectedField;
     if (!field) return null;
-    // Placeholder until the Text and Link inspectors exist.
-    if (field.type === "text" || field.type === "link") return null;
-    const kind = field.type === "date" ? "Date" : "Choice";
     const savedField = lastSaved.fields.find(({ id }) => id === selectedField?.id);
     const savedOptions = savedField?.type === "choice" ? savedField.options : [];
     const showErrors = newField ? invalidName : validateNames;
+    const communityVisible = newField ? <div className="field">
+      <span className="field-label">Sharing</span>
+      <span>Community Visible</span>
+      <span className="hint">Members see this before they enter anything. What they save appears on their profile for Community Members only after they confirm. Sharing is fixed when you add the field.</span>
+    </div> : <p className="hint">Community Visible · Sharing fixed</p>;
     return <>
       <div className="stack-tight">
-        <h3>{newField ? `Add ${kind} Field` : `${kind} Field`}</h3>
+        <h3>{newField ? `Add ${widgetLabels[field.type]} Field` : `${widgetLabels[field.type]} Field`}</h3>
         <p className="hint">{newField ? creationContainer?.name : fieldContainer?.name}</p>
       </div>
       <Field label="Field name" error={showErrors && !field.name.trim() ? "Enter a field name." : undefined}
@@ -377,7 +388,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           if (newField) setNewField({ ...newField, field: { ...field, helpText } });
           else if (selectedField) changeField(selectedField.id, { helpText });
         } }} />
-      {field.type === "date" ? <Field as="select" label="Sharing options"
+      {field.type === "date" && <Field as="select" label="Sharing options"
         hint={sharingHint(field.sharing, savedField?.type === "date" ? savedField.sharing : undefined)}
         controlProps={{
           value: field.sharing,
@@ -388,18 +399,20 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
             else if (selectedField) changeSharing(selectedField.id, sharing.data);
           },
           children: profileDateSharingSchema.options.map((value) => <option value={value} key={value}>{dateSharingLabels[value]}</option>),
-        }} /> : <>
-        <ChoiceOptionsEditor options={field.options} saved={newField ? [] : savedOptions} addId={prefix + "inspect-options"}
+        }} />}
+      {field.type === "choice" && <>
+        <ChoiceOptionsEditor selection={field.selection} options={field.options} saved={newField ? [] : savedOptions} addId={prefix + "inspect-options"}
           error={showErrors ? optionsError(field.options) : undefined}
           onChange={(options) => {
             if (newField) setNewField({ ...newField, field: { ...field, options } });
             else if (selectedField) changeOptions(selectedField.id, options);
           }} />
-        {newField ? <div className="field">
-          <span className="field-label">Sharing</span>
-          <span>Community Visible</span>
-          <span className="hint">Members see this before they choose. Their choices appear on their profile for Community Members only after they confirm. Sharing is fixed when you add the field.</span>
-        </div> : <p className="hint">Community Visible · Sharing fixed</p>}
+        {communityVisible}
+      </>}
+      {field.type === "text" && communityVisible}
+      {field.type === "link" && <>
+        {newField && <p className="hint">Members enter an https link. It appears on profiles as the website{"\u2019"}s domain.</p>}
+        {communityVisible}
       </>}
       {newField ? <>
         {field.type === "date" && <Field as="select" label="Date format" hint="Format is fixed when you add the field." controlProps={{
@@ -408,6 +421,24 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
             if (format.success) setNewField({ ...newField, field: { ...field, format: format.data } });
           },
           children: profileDateFormatSchema.options.map((value) => <option value={value} key={value}>{dateFormatLabels[value]}</option>),
+        }} />}
+        {field.type === "text" && <Field as="select" label="Length" hint="Length is fixed when you add the field." controlProps={{
+          value: field.format, onChange: (event) => {
+            const format = profileTextFormatSchema.safeParse(event.target.value);
+            if (format.success) setNewField({ ...newField, field: { ...field, format: format.data } });
+          },
+          children: profileTextFormatSchema.options.map((value) => (
+            <option value={value} key={value}>{textFormatLabels[value]} {"\u2014"} {textLimitLabels[value].toLowerCase()}</option>
+          )),
+        }} />}
+        {field.type === "choice" && <Field as="select" label="Selection" hint="Selection is fixed when you add the field." controlProps={{
+          value: field.selection, onChange: (event) => {
+            const selection = profileChoiceSelectionSchema.safeParse(event.target.value);
+            if (selection.success) setNewField({ ...newField, field: { ...field, selection: selection.data } });
+          },
+          children: choiceSelectionOptions.map((value) => (
+            <option value={value} key={value}>{choiceSelectionLabels[value]} {"\u2014"} {choiceSelectionHints[value]}</option>
+          )),
         }} />}
         <div className="row">
           <Button type="button" className="date-compact-button" onClick={addField}>Add field</Button>
@@ -419,6 +450,8 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         </div>
       </> : selectedField && fieldContainer && <>
         {field.type === "date" && <p className="hint">{dateFormatLabels[field.format]} · Format fixed</p>}
+        {field.type === "text" && <p className="hint">{textFormatLabels[field.format]} · Length fixed</p>}
+        {field.type === "choice" && <p className="hint">{choiceSelectionLabels[field.selection]} selection · Selection fixed</p>}
         <MoveFieldTo key={selectedField.id} destinations={destinations.filter(({ id }) => id !== fieldContainer.id)}
           onMove={(container) => moveField(selectedField, fieldContainer.id, { container, before: null })} />
         <div className="row spread">
@@ -478,9 +511,10 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                 <h2 id={prefix + "structure"}>Fields and Sections</h2>
                 <button type="button" className="date-text-button" disabled={dragDisabled} onClick={() => addGroup()}>Add section</button>
               </header>
-              <DateToolbox dateId={prefix + "add-date"} choiceId={prefix + "add-choice"} disabled={dragDisabled} onAdd={(kind) => startAdd({
-                container: selectedGroup?.group.id ?? fieldContainer?.id ?? firstSection?.id ?? "", before: null,
-              }, kind === "date" ? "add-date" : "add-choice", kind)} />
+              <DateToolbox ids={{ date: prefix + "add-date", text: prefix + "add-text", link: prefix + "add-link", choice: prefix + "add-choice" }}
+                disabled={dragDisabled} onAdd={(kind) => startAdd({
+                  container: selectedGroup?.group.id ?? fieldContainer?.id ?? firstSection?.id ?? "", before: null,
+                }, "add-" + kind, kind)} />
               {layout.sections.map((section, index) => <section className="date-group" aria-label={groupName(section)} key={section.id}>
                 {groupHeader(section, index, layout.sections.length, (offset) => {
                   changeLayout((current) => ({ ...current, sections: moveBy(current.sections, index, offset) }));
