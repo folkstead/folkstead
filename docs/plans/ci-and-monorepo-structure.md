@@ -655,11 +655,25 @@ commit instead of repeating the checks job and the journey shards.
   `merge_group` its logic is unchanged: Hygiene must succeed, and the checks
   job and every shard must succeed, or be skipped for a docs-only change. A
   skipped or cancelled shard still fails `CI` there.
-- **Release and deploy.** Unchanged. Production release still needs `CI`,
-  runs on every `master` push, and builds from source with
-  `--skip-nx-cache`. Deploy still needs Production release. A skipped
-  `master` run reaches deploy only when `CI` passed on the queue's verified
-  result for that SHA, or on the full run.
+- **Release and deploy.** Production release still needs `CI`, runs on
+  every `master` push, and builds from source with `--skip-nx-cache`.
+  Deploy still needs Production release. A skipped `master` run reaches
+  deploy only when `CI` passed on the queue's verified result for that SHA,
+  or on the full run.
+- **Fix after the merge.** On the first verified push (`1415721`,
+  [run 49018293749](https://github.com/folkstead/folkstead/actions/runs/49018293749)),
+  `CI` passed but Production release and Deploy were skipped. Their `if`
+  conditions had no status function, so GitHub added an implicit
+  `success()`, and that is false when any upstream job was skipped, here
+  the checks job and the shards. The fix in
+  [#161](https://github.com/folkstead/folkstead/pull/161) gives both jobs explicit
+  conditions. Production release runs when the workflow was not cancelled,
+  `CI` succeeded, and the change is not docs-only. Deploy runs when the
+  workflow was not cancelled, Production release succeeded, and the existing
+  `master` push and `FOLKSTEAD_DEPLOY_ENABLED` checks hold. A failed or
+  cancelled `CI` still stops both, and docs-only changes still skip them.
+  No release was built or deployed for `1415721`. The next `master` push
+  builds and deploys as before.
 - **Permissions.** Only the Hygiene job gains `actions: read`, used with the
   workflow's `GITHUB_TOKEN`. No new secrets or repository settings, and the
   required check is still named `CI`.
