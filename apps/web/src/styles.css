@@ -381,6 +381,13 @@ main { padding-top: 16px; }
 .date-field-name[aria-disabled="true"], .date-group-name[aria-disabled="true"] { cursor: default; }
 .date-field-name[aria-disabled="true"] > :first-child { color: var(--muted-foreground); }
 .date-move-controls { display: flex; }
+.choice-options { min-width: 0; display: grid; gap: var(--space-2); border: 0; padding: 0; margin: 0; }
+.choice-options legend { font-weight: 600; font-size: .9rem; padding: 0; margin-bottom: 4px; }
+.choice-list { list-style: none; margin: 0; padding: 0; }
+.choice-options .choice-list { display: grid; gap: var(--space-2); }
+.choice-option-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.choice-option-row > .input { flex: 1 1 100%; min-width: 0; }
+.profile-facts .choice-list { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .date-icon-button { display: grid; width: 44px; height: 44px; place-items: center; cursor: pointer; border-radius: var(--radius-md); color: var(--muted-foreground); font-size: 1rem; line-height: 1; }
 .date-icon-button:disabled { opacity: .4; cursor: default; }
 .date-text-button { min-height: 44px; padding-inline: 8px; border-radius: var(--radius-md); color: var(--primary); font-size: .875rem; font-weight: 600; cursor: pointer; }

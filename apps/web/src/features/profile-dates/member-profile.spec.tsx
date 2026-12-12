@@ -14,7 +14,7 @@ const membershipId = "10000000-0000-4000-8000-000000000002";
 const birthdayId = "10000000-0000-4000-8000-000000000003";
 const sectionId = "10000000-0000-4000-8000-000000000004";
 const subsectionId = "10000000-0000-4000-8000-000000000005";
-const birthday = { id: birthdayId, name: "Birthday", format: "month-day" as const, value: "01-01" };
+const birthday = { id: birthdayId, name: "Birthday", type: "date" as const, format: "month-day" as const, value: "01-01" };
 const birthdayField = { ...birthday, helpText: "", shared: true, version: 1, sharing: "member-chooses" as const, recipients: [] };
 const groupedLayout = {
   fieldIds: [],
@@ -121,7 +121,7 @@ it("deletes a member's saved date from an archived field and refreshes the list"
   vi.stubGlobal("fetch", remove);
   act(() => root.render(<ProfileDateEditor community={community} initial={inactive} />));
 
-  expect(container.textContent).toContain("Manage Saved Dates");
+  expect(container.textContent).toContain("Manage Saved Details");
   expect(container.textContent).toContain("January 1");
   await click("Delete Birthday");
 
@@ -226,4 +226,25 @@ it("explains an empty own profile, offers Edit Profile, and says what other memb
   }} />));
   expect(container.textContent).toContain("This is what other members see.");
   expect(container.querySelectorAll('a[href="/edit"]')).toHaveLength(1);
+});
+
+it("shows published choices in option order beside shared dates", () => {
+  const choices = { id: "10000000-0000-4000-8000-000000000020", name: "Volunteer interests", type: "choice" as const,
+    choices: ["Can host", "Can drive"], audience: "community-members" as const };
+  act(() => root.render(<SharedProfile profile={{
+    displayName: "Rae", isViewer: false, layout: { fieldIds: [birthdayId, choices.id], sections: [] },
+    fields: [{ ...birthday, audience: "community-members" as const }, choices],
+  }} />));
+  const rows = [...container.querySelectorAll(".profile-facts > div")];
+  expect(rows.map((row) => row.querySelector("dt")?.textContent)).toEqual(["Birthday", "Volunteer interests"]);
+  expect([...rows[1]?.querySelectorAll("ul.choice-list > li") ?? []].map((item) => item.textContent)).toEqual(["Can host", "Can drive"]);
+  expect(rows[1]?.querySelector(".chip")).not.toBeNull();
+});
+
+it("words the empty profile messages for dates and choices", () => {
+  const empty = { displayName: "Rae", isViewer: true, fields: [], layout: { fieldIds: [], sections: [] } };
+  act(() => root.render(<SharedProfile profile={empty} />));
+  expect(container.textContent).toContain("Dates and choices you share with Community Members appear here.");
+  act(() => root.render(<SharedProfile profile={{ ...empty, isViewer: false }} />));
+  expect(container.textContent).toContain("Rae hasn\u2019t shared any profile details with you.");
 });

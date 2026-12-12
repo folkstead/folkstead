@@ -19,11 +19,11 @@ const directory = {
   members: [{ membershipId: viewerId, displayName: "Rae", owner: false },
     ...names.map((displayName, index) => ({ membershipId: id(index + 1), displayName, owner: false }))],
 };
-const emptyField: SelfProfileDates["fields"][number] = {
-  id: fieldId, name: "Birthday", helpText: "", format: "month-day", value: null, version: 0, shared: false,
+const emptyField: Extract<SelfProfileDates["fields"][number], { type: "date" }> = {
+  id: fieldId, name: "Birthday", helpText: "", type: "date", format: "month-day", value: null, version: 0, shared: false,
   sharing: "selected-or-community", recipients: [],
 };
-const savedField: SelfProfileDates["fields"][number] = {
+const savedField: Extract<SelfProfileDates["fields"][number], { type: "date" }> = {
   ...emptyField, value: "01-02", version: 1, recipients: [
     { membershipId: id(1), displayName: "Ana" }, { membershipId: id(2), displayName: "Ben" }],
 };

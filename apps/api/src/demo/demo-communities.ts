@@ -1,7 +1,16 @@
+import type { ProfileDateFormat, ProfileDateSharing } from "../../../../libs/contracts/src/profile-dates.js";
 import type * as schema from "../db/schema.js";
 import type { CommunityContent, DateSeed } from "./demo-content.js";
 
-type DateExample = Pick<typeof schema.profileDateField.$inferInsert, "name" | "format" | "sharing">;
+type DateExample = { name: string; format: ProfileDateFormat; sharing?: ProfileDateSharing };
+
+type ChoiceExample = {
+  name: string;
+  helpText: string;
+  options: string[];
+  /** Picks by member display name; `shared: false` is a draft only that member can see. */
+  picks: Record<string, { options: string[]; shared: boolean }>;
+};
 
 export type DemoCommunity = {
   community: Pick<typeof schema.community.$inferInsert, "slug" | "name" | "purpose" | "guidelines" | "theme">;
@@ -10,6 +19,8 @@ export type DemoCommunity = {
   /** A member whose access is suspended, so Community Admin has someone to restore. */
   suspended?: string;
   mainDates: DateExample[];
+  /** A Community Visible Choice field, placed after the dates on the main list. */
+  choice?: ChoiceExample;
   nestedDate?: { section: string; icon: typeof schema.profileDateSection.$inferInsert["icon"]; subsection: string; field: DateExample };
   content: CommunityContent;
 };
@@ -551,7 +562,16 @@ export const communities: DemoCommunity[] = [
   { community: { slug: "poker-night", name: "Poker Night", purpose: "A friendly game with a rotating host.", guidelines: "Keep stakes small and the mood light.", theme: "ink" },
     members: pokerMembers, mainDates: [birthday, joined], content: poker },
   { community: { slug: "social-group-1", name: "Social Group 1", purpose: "Coffee, dinners, and day trips for neighbors.", guidelines: "Everyone is welcome and every plan is optional.", theme: "grove" },
-    members: social1Members, mainDates: [birthday, joined], content: social1 },
+    members: social1Members, mainDates: [birthday, joined], content: social1,
+    choice: {
+      name: "Volunteer interests", helpText: "Tick anything you’re happy to help with.",
+      options: ["Can host", "Can drive", "Can set up", "Can bring food"],
+      picks: {
+        "Val M": { options: ["Can host", "Can set up"], shared: true },
+        "Lisa M": { options: ["Can drive"], shared: true },
+        "Dylan H": { options: ["Can set up"], shared: false },
+      },
+    } },
   { community: { slug: "social-group-2", name: "Social Group 2", purpose: "Brunches and movie nights.", guidelines: "Be welcoming and reply to plans so we can book.", theme: "grove" },
     members: social2Members, mainDates: [birthday, joined], content: social2 },
   { community: { slug: "social-group-3", name: "Social Group 3", purpose: "A small group for tea and crafts.", guidelines: "Keep it cozy and kind.", theme: "clay" },

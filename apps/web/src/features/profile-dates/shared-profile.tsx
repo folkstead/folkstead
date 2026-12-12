@@ -27,8 +27,10 @@ export function SharedProfile({ profile, communityName, actions }: {
             const field = dates.get(id);
             return field && <div key={id}>
               <dt className="hint">{field.name}</dt>
-              <dd><ProfileDateValue format={field.format} value={field.value} />
+              <dd>{field.type === "date" ? <>
+                <ProfileDateValue format={field.format} value={field.value} />
                 {field.audience === "selected-members" && <> <Chip tone="accent">Shared with selected members</Chip></>}
+              </> : <ul className="choice-list">{field.choices.map((label) => <li key={label}><Chip>{label}</Chip></li>)}</ul>}
               </dd>
             </div>;
           })}
@@ -37,8 +39,8 @@ export function SharedProfile({ profile, communityName, actions }: {
       {selective && <p className="hint">{profile.displayName} chose who can see dates marked “Shared with selected members.”</p>}
     </div> : profile.isViewer
       ? <EmptyState title="Nothing shared with the community yet" action={actions}>
-        Dates you share with Community Members appear here. Dates you share with Selected Members appear only for the people you chose.
+        Dates and choices you share with Community Members appear here. Dates you share with Selected Members appear only for the people you chose.
       </EmptyState>
-      : <EmptyState title="Nothing shared with you yet">{profile.displayName} hasn’t shared any Profile Dates with you.</EmptyState>}
+      : <EmptyState title="Nothing shared with you yet">{profile.displayName} hasn’t shared any profile details with you.</EmptyState>}
   </>;
 }

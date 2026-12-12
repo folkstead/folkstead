@@ -7,6 +7,8 @@ import { api, apiAction, ApiError, communityPath, jsonPost } from "../../api";
 import { urls } from "../../native";
 import { NoticeContext, useAction } from "../../state";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
+import { ProfileChoiceField, sameChoices, savedChoice } from "./profile-choice-field";
+import type { ChoiceDraft, ChoiceEntry } from "./profile-choice-field";
 import { describeRecipients, RecipientPicker, useMemberDirectory } from "./recipient-picker";
 import type { Recipient } from "./recipient-picker";
 
@@ -16,7 +18,7 @@ type ProfileDateEditorProps = {
   onAccessDenied?: () => void | Promise<void>;
 };
 
-type ActiveField = SelfProfileDates["fields"][number];
+type ActiveField = Extract<SelfProfileDates["fields"][number], { type: "date" }>;
 type Audience = "only-me" | "selected" | "community";
 type DateDraft = {
   revision: number; version: number; baseValue: string; value: string; audience: Audience; recipients: Recipient[];
@@ -43,6 +45,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
   const [snapshot, setSnapshot] = useState<{ base: SelfProfileDates; data: SelfProfileDates }>();
   const profile = snapshot?.base === initial ? snapshot.data : initial;
   const [drafts, setDrafts] = useState<Record<string, DateDraft>>({});
+  const [choiceDrafts, setChoiceDrafts] = useState<Record<string, ChoiceDraft>>({});
   const [mutation, setMutation] = useState<{ id: string; method: "PUT" | "DELETE" }>();
   const [saved, setSaved] = useState<{ id: string; message: string }>();
   const [needsRefresh, setNeedsRefresh] = useState(false);
@@ -55,16 +58,19 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
   const fields = new Map(profile.fields.map((field) => [field.id, field]));
 
   function removeDraft(id: string) {
-    setDrafts((current) => {
+    const without = <T,>(current: Record<string, T>) => {
       const next = { ...current };
       delete next[id];
       return next;
-    });
+    };
+    setDrafts(without);
+    setChoiceDrafts(without);
   }
 
   async function loseAccess() {
     setUnavailable(true);
     setDrafts({});
+    setChoiceDrafts({});
     setCopyFallback("");
     await onAccessDenied?.();
   }
@@ -96,8 +102,8 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
       if (!isCurrent() || await handleAccessDenied(error)) return;
       setNeedsRefresh(true);
       action.setStatus({
-        message: committed ? "Your change was saved. Refresh to see the latest dates."
-          : "We couldn’t refresh your dates. Please try again.",
+        message: committed ? "Your change was saved. Refresh to see the latest details."
+          : "We couldn’t refresh your profile. Please try again.",
         fields: {},
       });
     }
@@ -120,13 +126,13 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
             if (!draft) return current;
             return { ...current, [id]: { ...draft, recipients: members ? draft.recipients.filter((r) => available.has(r.membershipId)) : draft.recipients } };
           });
-          setRecipientsMessage({ id, message: "Some selected members are no longer available. Review who can see " + (fields.get(id)?.name ?? "this date") + " and save again." });
+          setRecipientsMessage({ id, message: "Some selected members are no longer available. Review who can see " + (fields.get(id)?.name ?? "this field") + " and save again." });
           return;
         }
         if (error instanceof ApiError && (error.code === "PROFILE_DATE_ENTRY_STALE"
           || error.code === "PROFILE_DATE_ENTRY_UNAVAILABLE" || error.code === "PROFILE_DATE_SHARING_UNAVAILABLE")) {
           setNeedsRefresh(true);
-          action.setStatus({ message: "Your profile dates changed. Refresh and review the latest dates before saving again.", fields: {} });
+          action.setStatus({ message: "Your profile changed. Refresh and review the latest details before saving again.", fields: {} });
           return;
         }
         if (!(error instanceof ApiError) || error.status >= 500) {
@@ -153,6 +159,33 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
     } catch {
       setCopyFallback(url.href);
     }
+  }
+
+  function showChoice(field: ChoiceEntry) {
+    const base = savedChoice(field, profile.revision);
+    const draft = choiceDrafts[field.id] ?? base;
+    const stale = draft.revision !== base.revision || draft.version !== base.version;
+    const isCurrentField = mutation?.id === field.id;
+    const change = (next: ChoiceDraft) => {
+      if (next.revision === base.revision && next.version === base.version && sameChoices(next.optionIds, base.optionIds)
+        && next.confirmed === base.confirmed) {
+        removeDraft(field.id);
+      } else {
+        setChoiceDrafts((current) => ({ ...current, [field.id]: next }));
+      }
+      if (isCurrentField && action.status.message && !needsRefresh) action.setStatus({ message: "", fields: {} });
+    };
+    const optionIds = field.options.map(({ id }) => id).filter((id) => draft.optionIds.includes(id));
+    return <ProfileChoiceField key={field.id} field={field} communityName={community.name} draft={draft} base={base} stale={stale}
+      blocked={needsRefresh || action.pending || stale} busy={needsRefresh || action.pending}
+      pending={action.pending && isCurrentField ? mutation.method : undefined}
+      error={isCurrentField && action.status.fields.optionIds?.[0] ? <p className="error" role="alert">{action.status.fields.optionIds[0]}</p>
+        : isCurrentField && action.status.message ? <p className="error" role="alert">{action.status.message}</p> : null}
+      onChange={change}
+      onSave={() => write(field.id, "PUT", {
+        expectedRevision: draft.revision, expectedVersion: draft.version, optionIds, shared: draft.confirmed,
+      }, field.name + (draft.confirmed ? " saved and shown on your profile." : " saved as a draft."))}
+      onClear={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version }, field.name + " cleared.")} />;
   }
 
   function showField(field: ActiveField) {
@@ -296,7 +329,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
           if (directory.status !== "idle") void loadDirectory();
           void action.run((isCurrent) => refresh(isCurrent));
         }}>Refresh</Button>
-    </>}>Your name here is {profile.displayName}. Dates are optional and private until you share them.</PageHeader>
+    </>}>Your name here is {profile.displayName}. Every field is optional, and nothing is shown until you choose to share it.</PageHeader>
     <div className="stack">
       <p className="hint">Other members of {community.name} can open your profile link. They see only what you share with them.</p>
       {copyFallback && <div className="stack-tight">
@@ -310,11 +343,15 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
           <summary>Who can see what</summary>
           <dl>
             <div><dt>Only Me</dt><dd>Only you can see the date.</dd></div>
-            {profile.fields.some(({ sharing }) => allowsCommunityMembers(sharing)) && <div>
+            {profile.fields.some(({ type }) => type === "choice") && <div>
+              <dt>Community Visible</dt>
+              <dd>Shown to Community Members once you confirm. You can save a draft first, and hide or clear your choices at any time.</dd>
+            </div>}
+            {profile.fields.some((field) => field.type === "date" && allowsCommunityMembers(field.sharing)) && <div>
               <dt>Community Members</dt>
               <dd>Community Members are people who are signed in and have an active membership in {community.name}.</dd>
             </div>}
-            {profile.fields.some(({ sharing }) => allowsSelectedMembers(sharing)) && <div>
+            {profile.fields.some((field) => field.type === "date" && allowsSelectedMembers(field.sharing)) && <div>
               <dt>Selected Members</dt>
               <dd>Selected Members are the people you choose. Only you can see your list, and you can change it at any time.</dd>
             </div>}
@@ -322,16 +359,17 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         </details>
         <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.map((id) => {
           const field = fields.get(id);
-          return field && showField(field);
+          if (!field) return null;
+          return field.type === "choice" ? showChoice(field) : showField(field);
         })} />
-      </> : <p className="hint">There are no Profile Dates available to edit.</p>}
+      </> : <p className="hint">There are no profile fields to edit yet.</p>}
       {profile.inactiveEntries.length > 0 && <section className="panel stack">
-        <h2>Manage Saved Dates</h2>
-        <p className="hint">Only you can see these inactive dates.</p>
+        <h2>Manage Saved Details</h2>
+        <p className="hint">Only you can see these. Their fields are no longer active.</p>
         <ul className="item-rows">
           {profile.inactiveEntries.map((field) => <li className="stack-tight inactive-date" key={field.id}>
             <p className="font-semibold reading-text">{field.name}</p>
-            <p><ProfileDateValue format={field.format} value={field.value} /></p>
+            <p>{field.type === "date" ? <ProfileDateValue format={field.format} value={field.value} /> : field.choices.join(", ")}</p>
             {mutation?.id === field.id && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
             <div><Button type="button" variant="danger" disabled={needsRefresh || action.pending}
               aria-busy={action.pending && mutation?.id === field.id}
