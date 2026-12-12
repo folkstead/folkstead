@@ -17,6 +17,7 @@ import { AppearancePage, CommunityDetailsPage } from "./features/community-admin
 import { MeetupDetails } from "./features/meetups/meetup-details";
 import { EditMeetup, MeetupForm } from "./features/meetups/meetup-form";
 import { MeetupList } from "./features/meetups/meetup-list";
+import { meetupCompleted } from "./features/meetups/meetup-time";
 import { meetupListPath, meetupPath } from "./features/meetups/resource";
 import type { MeetupView } from "./features/meetups/resource";
 import { ChatPageView, chatPath } from "./features/chat/chat";
@@ -206,6 +207,8 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   if (typeof next !== "string") return {};
   const chatDestination = /^\/c\/[\w-]+\/chat(?:\/announcements)?(?:\?message=([a-fA-F\d-]+))?$/.exec(next);
   if (chatDestination && (chatDestination[1] === undefined || chatSearch({ message: chatDestination[1] }).message)) return { next };
+  const meetAgain = /^\/c\/[\w-]+\/meetups\/new\?from=([\w-]+)$/.exec(next);
+  if (meetAgain && idSearch(meetAgain[1])) return { next };
   if (/^\/c\/[\w-]+\/chat\/search$/.test(next)) return { next };
   if (/^\/c\/[\w-]+\/chat\/search\?q=[^&#]+$/.test(next)
     && chatSearchQuery({ q: new URLSearchParams(next.slice(next.indexOf("?") + 1)).get("q") }).q) return { next };
@@ -288,7 +291,8 @@ const secure = createRoute({
         const view = /^\/c\/[\w-]+\/meetups$/.test(location.pathname) && query.get("view");
         const message = /^\/c\/[\w-]+\/chat(?:\/announcements)?$/.test(location.pathname) && chatSearch({ message: query.get("message") }).message;
         const search = /^\/c\/[\w-]+\/chat\/search$/.test(location.pathname) && chatSearchQuery({ q: query.get("q") }).q;
-        const next = location.pathname + (view === "upcoming" || view === "past" ? "?view=" + view : message ? "?message=" + message : search ? "?q=" + encodeURIComponent(search) : "");
+        const from = /^\/c\/[\w-]+\/meetups\/new$/.test(location.pathname) && query.get("from");
+        const next = location.pathname + (from && idSearch(from) ? "?from=" + from : view === "upcoming" || view === "past" ? "?view=" + view : message ? "?message=" + message : search ? "?q=" + encodeURIComponent(search) : "");
         redirect({ to: "/sign-in", search: nextSearch({ next }), throw: true });
       }
       throw error;
@@ -403,10 +407,12 @@ const meetups = createRoute({
   },
 });
 
+function idSearch(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
 function chatSearch(search: Record<string, unknown>): { message?: string } {
-  return typeof search.message === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(search.message)
-    ? { message: search.message }
-    : {};
+  return idSearch(search.message) ? { message: search.message } : {};
 }
 
 function chatSearchQuery(search: Record<string, unknown>): { q?: string; cursor?: string } {
@@ -469,8 +475,20 @@ const searchMessages = createRoute({
 const newMeetup = createRoute({
   getParentRoute: () => community,
   path: "/meetups/new",
+  validateSearch: (search: Record<string, unknown>): { from?: string } =>
+    idSearch(search.from) ? { from: search.from } : {},
+  loaderDeps: ({ search }) => ({ from: idSearch(search.from) ? search.from : undefined }),
+  loader: async ({ context, deps, abortController }) => {
+    if (!deps.from) return undefined;
+    const source = await api(
+      meetupPath(context.community.id, deps.from), meetupDetailSchema, { signal: abortController.signal },
+    ).catch(routeResourceError);
+    if (!meetupCompleted(source)) notFound({ throw: true });
+    return source;
+  },
   component: function NewMeetup() {
-    return <MeetupForm community={newMeetup.useRouteContext().community} />;
+    const source = newMeetup.useLoaderData();
+    return <MeetupForm key={source?.id ?? "new"} community={newMeetup.useRouteContext().community} {...(source ? { source } : {})} />;
   },
 });
 

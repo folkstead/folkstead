@@ -1269,6 +1269,7 @@ it("loads meetup views from the URL", async () => {
 it.each([
   "/c/sunday-table/meetups?view=past",
   "/c/sunday-table/meetups/new",
+  "/c/sunday-table/meetups/new?from=32fefb6c-9f10-4216-ad72-e182c2e36d02",
   "/c/sunday-table/meetups/32fefb6c-9f10-4216-ad72-e182c2e36d02/edit",
 ])("keeps the protected meetup destination %s after sign-in", async (path) => {
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(null, { status: 401 }))));
@@ -1547,6 +1548,96 @@ it("asks before cancelling with a danger action", async () => {
   expect(Array.from(confirmation.querySelectorAll("button"), (item) => item.textContent)).toEqual(["Yes, cancel meetup", "Keep meetup"]);
   await interact(() => button("Keep meetup")?.click());
   expect(container.querySelector(".notice")).toBeNull();
+});
+
+const completedFixture: MeetupDetail = { ...meetupFixture, status: "confirmed", startAt: "2020-01-01T10:00:00.000Z", canEdit: false, canConfirm: false, canCancel: false, canRsvp: true };
+
+it.each([
+  ["completed", completedFixture, true],
+  ["proposed", { ...completedFixture, status: "proposed" as const }, false],
+  ["cancelled", { ...completedFixture, status: "cancelled" as const }, false],
+  ["upcoming confirmed", { ...completedFixture, startAt: "2030-06-15T17:00:00.000Z" }, false],
+  ["in progress", { ...completedFixture, startAt: new Date(Date.now() - 30 * 60_000).toISOString() }, false],
+])("offers Meet again only on a completed meetup (%s)", async (_name, detail, offered) => {
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    return url === meetupApi ? Response.json(detail) : new Response(null, { status: 404 });
+  });
+  await visit(meetupUrl);
+  const link = Array.from(container.querySelectorAll("a")).find((item) => item.textContent === "Meet again");
+  expect(link !== undefined).toBe(offered);
+  if (link) {
+    expect(link.getAttribute("href")).toBe("/c/" + first.slug + "/meetups/new?from=" + meetupId);
+    expect(container.textContent).toContain("Start a new proposal with the same details and a new date.");
+  }
+});
+
+it("seeds a new proposal from a completed meetup without its date, place, or link", async () => {
+  const fetcher = mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === meetupsBase && options?.method === "POST") return Response.json({ id: "9a1d7a1e-1f0b-4b6e-8f3a-6f1d1c2b3a4d" });
+    return url === meetupApi ? Response.json(completedFixture) : new Response(null, { status: 404 });
+  });
+  await visit("/c/" + first.slug + "/meetups/new?from=" + meetupId);
+  expect(container.querySelector("h1")?.textContent).toBe("Propose a Meetup");
+  expect(element("[name=title]", HTMLInputElement).value).toBe("Recipe exchange");
+  expect(element("[name=description]", HTMLTextAreaElement).value).toBe("Bring a recipe.");
+  expect(element("[name=durationMinutes]", HTMLInputElement).value).toBe("60");
+  expect(element("[name=mode]", HTMLSelectElement).value).toBe("hybrid");
+  expect(element("[name=localStart]", HTMLInputElement).value).toBe("");
+  expect(element("[name=location]", HTMLInputElement).value).toBe("");
+  expect(element("[name=meetingUrl]", HTMLInputElement).value).toBe("");
+  expect(container.querySelector('a[href="' + meetupUrl + '"]')?.textContent).toBe("Back to Meetup");
+  expect(button("Propose meetup")).toBeDefined();
+  await interact(submit);
+  const messages = Array.from(container.querySelectorAll("form .error[role=alert]"), (error) => error.textContent);
+  expect(messages).toContain("Enter a date and time.");
+  expect(messages).toContain("Enter a physical location.");
+  expect(messages.length).toBeGreaterThanOrEqual(3);
+  expect(element("[name=title]", HTMLInputElement).value).toBe("Recipe exchange");
+  expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
+  await interact(() => {
+    write("[name=localStart]", "2030-07-01T18:00");
+    write("[name=location]", "Town hall");
+    write("[name=meetingUrl]", "https://example.test/new-room");
+  });
+  await interact(submit);
+  const post = fetcher.mock.calls.find(([url, options]) => url === meetupsBase && options?.method === "POST");
+  expect(post?.[1]?.body).toContain('"title":"Recipe exchange"');
+  expect(post?.[1]?.body).toContain('"location":"Town hall"');
+  expect(post?.[1]?.body).not.toContain("expectedVersion");
+});
+
+it("requires a new meeting URL when meeting again from an online source", async () => {
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    return url === meetupApi ? Response.json({ ...completedFixture, mode: "online", location: "" }) : new Response(null, { status: 404 });
+  });
+  await visit("/c/" + first.slug + "/meetups/new?from=" + meetupId);
+  expect(container.querySelector("[name=location]")).toBeNull();
+  expect(element("[name=meetingUrl]", HTMLInputElement).value).toBe("");
+  await interact(submit);
+  expect(element("[name=meetingUrl]", HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
+});
+
+it.each([
+  ["not completed", { ...completedFixture, status: "proposed" as const }, "?from=" + meetupId],
+  ["missing in this community", undefined, "?from=" + meetupId],
+])("does not prefill when the source is %s", async (_name, detail, query) => {
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    return url === meetupApi && detail ? Response.json(detail) : new Response(null, { status: 404 });
+  });
+  await visit("/c/" + first.slug + "/meetups/new" + query);
+  expect(container.querySelector("main h1")?.textContent).toBe("This page is unavailable.");
+  expect(container.querySelector("[name=title]")).toBeNull();
+});
+
+it("ignores an invalid from value on the new meetup route", async () => {
+  mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : new Response(null, { status: 404 }));
+  await visit("/c/" + first.slug + "/meetups/new?from=not-an-id");
+  expect(container.querySelector("h1")?.textContent).toBe("Propose a Meetup");
+  expect(element("[name=title]", HTMLInputElement).value).toBe("");
 });
 
 it("groups schedule and place fields", async () => {
