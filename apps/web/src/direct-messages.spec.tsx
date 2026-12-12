@@ -41,7 +41,7 @@ afterEach(() => {
 const communityId = "635e6d96-edfa-417a-976d-5e7df718e19f";
 const community = {
   id: communityId, slug: "sunday-table", name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone.",
-  theme: "clay", hasLogo: false, membership: { displayName: "North", role: "member" },
+  theme: "clay", timeZone: "UTC", hasLogo: false, membership: { displayName: "North", role: "member" },
 };
 const grove = { ...community, id: "f2bc488f-2120-4b20-b00d-cf188761c507", slug: "morning-grove", name: "Morning Grove" };
 const viewerId = "c622cd3a-0ef1-46fa-afae-10ca8f16b79a";

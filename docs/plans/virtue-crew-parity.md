@@ -157,7 +157,7 @@ Source: `server/src/members.ts`, `client/src/setup.tsx`, `client/src/crew-inform
 | J2 | An admin creates a member without an invitation | None | Missing | [Community Admin](community-admin.md) Slice 12 (decision 22) |
 | J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Display name and guidelines on joining; a usual-times reminder | Partial | A guided setup, once profile fields and notifications exist |
 | J4 | About pages: welcome, Crew Code, and commitment | Purpose, guidelines, and a welcome page | Partial | [Help and community pages](help-and-community-pages.md) Slice 3 |
-| J5 | A notice in Crew Chat when someone joins | Join notices in Community Chat (PR #91) | Partial | [Chat follow-ups](chat-follow-ups.md) Slice 9: the owner's switch (decision 7) |
+| J5 | A notice in Crew Chat when someone joins | Join notices in Community Chat (PR #91), with the owner's switch (decision 7) | Done | [Chat follow-ups](chat-follow-ups.md#slice-9--community-time-zone-and-notice-switches) Slice 9, PR #131 |
 | J6 | Display names unique across case and Unicode spelling | Unique names | Done | [Members directory](members-directory.md) |
 | J7 | Deactivate and reactivate a member | Suspend and restore access | Done | [Community Admin](community-admin.md) Slice 2 |
 
@@ -233,7 +233,7 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C12 | Meetup cards in Chat | Same | Done | Slice 2 |
 | C13 | Quick invite cards and shared Meetup photos in Chat | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slices 11 and 13 |
 | C14 | Mute Crew Chat or Announcements | Mute for direct messages | Partial | [Notifications](notifications.md) Slice 2 |
-| C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | Join and attendance notices (PR #91) | Partial | [Chat follow-ups](chat-follow-ups.md) Slices 9 to 12: owner switches, the roundup, the tip, and celebrations with member consent (decision 7) |
+| C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | Join and attendance notices (PR #91) with owner switches (Slice 9, PR #131) | Partial | [Chat follow-ups](chat-follow-ups.md) Slices 10 to 12: the tip, and celebrations with member consent (decision 7) |
 | C16 | Chat sounds | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 7 |
 
 Folkstead also has message search, pins, and Discussions.
@@ -342,7 +342,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | 1 | [Chat follow-ups](chat-follow-ups.md) 1, photos in Community Chat | Nothing. Authorized; mockup approved | C8 |
 | 2 | [Community Admin](community-admin.md) 10, admin role | Mockup review | AD1 |
 | 3 | [Notifications](notifications.md) 1, alerts for direct messages on this device | Mockup review; an outbound network rule | N1, N5 |
-| 4 | [Chat follow-ups](chat-follow-ups.md) 9, community time zone and notice switches | Nothing | J5 |
+| 4 | [Chat follow-ups](chat-follow-ups.md) 9, community time zone and notice switches. Done in PR #131 | Nothing | J5 |
 | 5 | [Sign-in and email](community-email-policy.md#implementation-sequence) steps 1 and 2, then [Sign-in options](community-email-policy.md#sign-in-options) 1, usernames | A repeat of the spike | A1 |
 | 6 | Wording for the Terms, the Privacy Policy, and Help, for the user's review | Nothing. No code | L1, L2 |
 

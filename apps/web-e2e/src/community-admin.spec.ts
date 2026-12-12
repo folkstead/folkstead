@@ -89,7 +89,7 @@ test("owners manage community settings without publishing drafts or changing com
   await expect(page.getByLabel("Community name", { exact: true })).toHaveValue("New Neighborhood Table");
   const summary = await page.request.get("/api/communities/neighborhood-table");
   expect(await summary.json()).toHaveProperty("name", "Neighborhood Table");
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page.getByRole("form", { name: "Community Details" }).getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByText("Community details saved.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Community name", { exact: true })).toHaveValue("New Neighborhood Table");

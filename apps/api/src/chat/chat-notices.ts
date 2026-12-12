@@ -23,8 +23,15 @@ function insertNotice(
   return row;
 }
 
+// Both writers must run in an immediate transaction, so checking for the notice before inserting cannot race. The unique
+// partial indexes remain the backstop, and a notice that already exists counts as posted: they return undefined.
+
 /** One notice per membership, ever: a suspended member who returns is not announced a second time. */
 export function recordMemberJoined(tx: Transaction, communityId: string, memberId: string, now: Date) {
+  const existing = tx.select({ id: chatMessage.id }).from(chatMessage).where(and(
+    eq(chatMessage.communityId, communityId), eq(chatMessage.authorId, memberId), eq(chatMessage.noticeKind, "member-joined"),
+  )).get();
+  if (existing) return undefined;
   return insertNotice(tx, communityId, memberId, now, { noticeKind: "member-joined", noticeMeetupId: null, noticeShared: null });
 }
 
@@ -37,6 +44,7 @@ export function liveAttendanceNotice(tx: Pick<AppDatabase, "select">, communityI
 
 /** A new attendance notice takes the next sequence, so live clients always append it. */
 export function recordAttendance(tx: Transaction, communityId: string, memberId: string, meetupId: string, shared: boolean, now: Date) {
+  if (liveAttendanceNotice(tx, communityId, memberId, meetupId)) return undefined;
   return insertNotice(tx, communityId, memberId, now, { noticeKind: "meetup-attendance", noticeMeetupId: meetupId, noticeShared: shared });
 }
 

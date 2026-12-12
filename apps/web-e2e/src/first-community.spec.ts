@@ -52,7 +52,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     try {
       await ownerSettings.goto("/c/the-sunday-table/admin/community-details");
       await ownerSettings.getByLabel("Community guidelines", { exact: true }).fill(updatedGuidelines);
-      await ownerSettings.getByRole("button", { name: "Save changes", exact: true }).click();
+      await ownerSettings.getByRole("form", { name: "Community Details" }).getByRole("button", { name: "Save changes", exact: true }).click();
       await expect(ownerSettings.getByText("Community details saved.", { exact: true })).toBeVisible();
     } finally {
       await ownerSettings.close();

@@ -3,8 +3,8 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { ZodType } from "zod";
-import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSchema, communitySchema, directMessagesModeSchema, directMessagesSettingSchema, noCommunityLogoVersion } from "@folkstead/contracts/community";
-import type { ChatHistoryAccess, Community, CommunityDetails, DirectMessagesMode } from "@folkstead/contracts/community";
+import { chatHistoryAccessSchema, chatHistorySettingSchema, chatNoticesSettingSchema, communityDetailsSchema, communitySchema, directMessagesModeSchema, directMessagesSettingSchema, noCommunityLogoVersion, noticeModeSchema } from "@folkstead/contracts/community";
+import type { ChatHistoryAccess, ChatNoticesSetting, Community, CommunityDetails, DirectMessagesMode, NoticeMode } from "@folkstead/contracts/community";
 import { Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
@@ -135,6 +135,63 @@ export function DirectMessagesForm({ community, directMessages }: { community: C
   </form>;
 }
 
+const noticeOptions: Record<NoticeMode, string> = { on: "On", off: "Off" };
+const noticeKinds = [
+  { key: "joinNotices", legend: "Join notices", hint: "Posts a notice in Community Chat when someone joins." },
+  { key: "attendanceNotices", legend: "Attendance notices", hint: "Posts a notice when someone says Yes to a Meetup. It names them only if they chose to share their attendance." },
+] as const;
+
+export function AutomaticPostsForm({ community, notices }: { community: Community; notices: ChatNoticesSetting }) {
+  const [draft, setDraft] = useState<{ expected: ChatNoticesSetting; values: ChatNoticesSetting }>();
+  const values = draft?.values ?? notices;
+  const action = useSettingsSave(communityPath(community.id) + "/settings/chat-notices", "Automatic posts saved.", () => setDraft(undefined), chatNoticesSettingSchema);
+  const changed = !!draft && noticeKinds.some(({ key }) => draft.values[key] !== draft.expected[key]);
+  return <form className="panel form-stack" aria-label="Automatic Posts" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+    event.preventDefault();
+    if (draft && changed) action.save({ ...draft.values, expected: draft.expected });
+  }}>
+    {noticeKinds.map(({ key, legend, hint }) => <fieldset key={key} className="theme-field" disabled={action.pending}>
+      <legend>{legend}</legend>
+      <div className="stack-tight">
+        {noticeModeSchema.options.map((option) => <label key={option} className="check check-row">
+          <input type="radio" name={key} value={option} checked={values[key] === option}
+            onChange={() => setDraft({ expected: draft?.expected ?? notices, values: { ...values, [key]: option } })} />
+          <span>{noticeOptions[option]}</span>
+        </label>)}
+      </div>
+      <p className="hint">{hint}</p>
+    </fieldset>)}
+    <p className="hint">Turning a notice off stops new ones. Notices already posted stay.</p>
+    <SettingsSave {...action} changed={changed} />
+  </form>;
+}
+
+/** Every IANA zone the browser knows, plus UTC and the saved value when the list lacks them. */
+function zoneChoices(current: string) {
+  const known = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+  return [...new Set([...known, "UTC", current])].sort((left, right) => left.localeCompare(right));
+}
+
+export function TimeZoneForm({ community }: { community: Community }) {
+  const [draft, setDraft] = useState<{ expected: string; value: string }>();
+  const value = draft?.value ?? community.timeZone;
+  const action = useSettingsSave(communityPath(community.id) + "/settings/time-zone", "Community time zone saved.", () => setDraft(undefined));
+  const changed = !!draft && draft.value !== draft.expected;
+  return <form className="panel form-stack" aria-labelledby="time-zone-heading" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+    event.preventDefault();
+    if (draft && changed) action.save({ timeZone: draft.value, expectedTimeZone: draft.expected });
+  }}>
+    <PanelHeading icon="clock"><h2 id="time-zone-heading">Time Zone</h2></PanelHeading>
+    <Field as="select" label="Community time zone" hint="Decides when a day starts for Chat’s scheduled posts, and is the starting zone for new Meetups."
+      error={action.status.fields.timeZone?.[0]} controlProps={{
+        name: "timeZone", value, disabled: action.pending,
+        onChange: (event) => setDraft({ expected: draft?.expected ?? community.timeZone, value: event.target.value }),
+        children: zoneChoices(community.timeZone).map((zone) => <option key={zone} value={zone}>{zone}</option>),
+      }} />
+    <SettingsSave {...action} changed={changed} />
+  </form>;
+}
+
 export function CommunityDetailsPage({ community }: { community: Community }) {
   const [draft, setDraft] = useState<{ expected: CommunityDetails; values: CommunityDetails }>();
   const current = { name: community.name, purpose: community.purpose, guidelines: community.guidelines };
@@ -169,7 +226,10 @@ export function CommunityDetailsPage({ community }: { community: Community }) {
           controlProps={{ name: "guidelines", value: details.guidelines, disabled: action.pending, required: true, maxLength: 1_000, onChange: (event) => update("guidelines", event.target.value) }} />
         <SettingsSave {...action} changed={changed} />
       </form>
-      <CommunityLogoForm community={community} />
+      <div className="stack">
+        <CommunityLogoForm community={community} />
+        <TimeZoneForm community={community} />
+      </div>
     </div>
   </>;
 }

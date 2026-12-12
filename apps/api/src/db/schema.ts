@@ -59,6 +59,9 @@ export const community = sqliteTable("community", {
   theme: text("theme", { enum: communityThemes }).notNull(),
   chatHistory: text("chat_history", { enum: ["all", "after-join"] }).notNull().default("all"),
   directMessages: text("direct_messages", { enum: ["on", "off"] }).notNull().default("on"),
+  timeZone: text("time_zone").notNull().default("UTC"),
+  joinNotices: text("join_notices", { enum: ["on", "off"] }).notNull().default("on"),
+  attendanceNotices: text("attendance_notices", { enum: ["on", "off"] }).notNull().default("on"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 

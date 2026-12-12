@@ -7,7 +7,7 @@ import { SharedProfile } from "./shared-profile";
 
 const community: Community = {
   id: "10000000-0000-4000-8000-000000000001", slug: "grove", name: "The Grove",
-  purpose: "A place to gather", guidelines: "Be kind", theme: "grove", hasLogo: false,
+  purpose: "A place to gather", guidelines: "Be kind", theme: "grove", timeZone: "UTC", hasLogo: false,
   membership: { displayName: "Rae", role: "member" },
 };
 const membershipId = "10000000-0000-4000-8000-000000000002";

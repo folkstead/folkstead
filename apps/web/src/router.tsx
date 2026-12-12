@@ -1,7 +1,7 @@
 import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ErrorComponentProps, ParsedLocation } from "@tanstack/react-router";
 import { Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { chatHistorySettingSchema, communitiesSchema, communitySchema, directMessagesSettingSchema } from "@folkstead/contracts/community";
+import { chatHistorySettingSchema, chatNoticesSettingSchema, communitiesSchema, communitySchema, directMessagesSettingSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { invitationPreviewSchema } from "@folkstead/contracts/invitation";
 import { replyPageSchema, threadDetailSchema, threadPageSchema } from "@folkstead/contracts/conversation";
@@ -18,7 +18,7 @@ import { Icon } from "@folkstead/ui/icons";
 import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
 import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
-import { AdminSection, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
+import { AdminSection, AutomaticPostsPage, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
 import { CommunityReportPage, CommunityReportsPage } from "./features/community-admin/chat-reports-admin";
 import { MemberAccess, requestMemberAccess } from "./features/community-admin/member-access";
 import { AppearancePage, CommunityDetailsPage } from "./features/community-admin/community-settings";
@@ -283,7 +283,7 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   if (reportLink) return idSearch(reportLink[1]) ? { next } : {};
   if (/^\/c\/[\w-]+\/chat\/search\?q=[^&#]+$/.test(next)
     && chatSearchQuery({ q: new URLSearchParams(next.slice(next.indexOf("?") + 1)).get("q") }).q) return { next };
-  return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
+  return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|automatic-posts|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
     ? { next }
     : {};
 }
@@ -813,6 +813,18 @@ const privacyAndAccess = createRoute({
   },
 });
 
+const automaticPosts = createRoute({
+  getParentRoute: () => communityAdmin,
+  path: "/automatic-posts",
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/settings/chat-notices", chatNoticesSettingSchema, { signal: abortController.signal, cache: "no-store" },
+  ).catch(routeResourceError),
+  component: function AutomaticPostsRoute() {
+    const current = automaticPosts.useRouteContext().community;
+    return <AdminSection slug={current.slug}><AutomaticPostsPage community={current} notices={automaticPosts.useLoaderData()} /></AdminSection>;
+  },
+});
+
 const membersAndInvitations = createRoute({
   getParentRoute: () => communityAdmin,
   path: "/members-and-invitations",
@@ -1019,7 +1031,7 @@ export const router = createRouter({
     signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([index, communities, communitiesDashboard, usualTimes, createCommunity, community.addChildren([
       home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, directMessages, newDirectMessage, directConversation, searchMessages, myReports, profile, members, memberProfile,
-      communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport]), legacyProfileDateSettings,
+      communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, automaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport]), legacyProfileDateSettings,
     ]), staffArea.addChildren([staffReports, staffReport])]),
     ...devRoutes(),
   ]),

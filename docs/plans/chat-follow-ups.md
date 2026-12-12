@@ -2,7 +2,9 @@
 
 Status: Slice 1 was authorized on Dec 12, 2026 and its mockup approved the same
 day. Its build is paused until the remaining plans are written and put in one
-build order. Slices 2 to 13 are proposed. Product decisions are listed below.
+build order. Slice 9 (community time zone and notice switches) is implemented
+in PR #131. Slices 2 to 8 and 10 to 13 are proposed. Product decisions are
+listed below.
 
 This is the one plan for Chat slices still to build. It combines the earlier
 Chat content plan with the earlier list of Chat follow-ups, so photos, polls,
@@ -262,6 +264,79 @@ when Slice 9 starts, and not before.
 - The scheduled-post publisher, with no new post type yet.
 
 Depends on nothing. Closes parity row J5.
+
+Status: implemented, authorized Dec 12, 2026.
+
+**Implementation details settled for this slice**
+
+- *Storage.* `community` gains `time_zone` (text, not null), `join_notices`
+  and `attendance_notices` (`on` or `off`, default `on`), following the
+  existing `direct_messages` switch.
+- *Existing communities.* A generated custom migration sets each existing
+  community's zone to the planning zone of its most recently created Meetup,
+  which an organizer already chose, and to `UTC` when it has none. `UTC` is
+  the column default. The owner can change it at any time.
+- *New communities.* The create form sends the creator's device zone. The
+  field is optional in the contract, so an older client still creates a
+  community, in `UTC`. The zone is not part of the create retry fingerprint:
+  it describes the device, not the request.
+- *Validation.* One shared Zod schema accepts at most 100 characters in IANA
+  form (letters, digits, `_+-/`) that `Intl.DateTimeFormat` accepts as a
+  `timeZone`. It is used by the create and settings contracts on the API and
+  in the browser. Values are stored as given, not canonicalized.
+- *Who sees it.* The zone is part of the community summary every member
+  already receives, because it is the default when planning a Meetup. New
+  Meetup and time ballot forms start with the community zone instead of the
+  device zone; editing keeps the Meetup's own zone. Only the owner can read
+  or change the notice switches.
+- *Admin.* The zone is a **Time Zone** panel on Community Details, with the
+  shared `Field` select listing `Intl.supportedValuesOf("timeZone")` plus
+  `UTC` and the current value when the list lacks them. A new Admin section,
+  **Automatic Posts**, holds one form with On and Off radio groups for join
+  and attendance notices, reusing the Direct Messages pattern. Both use the
+  existing expected-value conflict check and saved confirmations. The
+  Automatic Posts entry sits after Privacy & Access in the Admin list. Slices 10
+  to 12 add their switches to Automatic Posts.
+- *Turning a notice off* stops new notices only. Notices already posted stay,
+  as other messages do, and an attendance notice is still removed when its
+  Yes ends. A Yes still waiting for its short delay when the switch is turned
+  off is settled without posting.
+- *Publisher.* `ScheduledPosts` (`apps/api/src/chat/scheduled-posts.ts`, in
+  its own small module, since the Chat module already imports Meetups) owns one unref'd timer,
+  the startup run, and retries. A post source registers with it and supplies
+  its next due time and a `publishDue` step that runs in an immediate
+  transaction, re-reads the community switch there, and returns the
+  communities it posted to so their feeds wake. Attendance notices are the
+  first source. Each post kind keeps a partial unique index over the
+  community and its period (join: the membership; attendance: the member's
+  live notice for a Meetup), and a notice that already exists counts as
+  posted: the writer checks inside the immediate transaction and the index is
+  the backstop. One failing source does not stop another from posting.
+  Slice 10 adds a daily kind keyed by the community's local date.
+- *Unread and notifications.* Notices are already excluded from unread counts
+  and Home; tests keep that covered. Folkstead sends no push notifications yet.
+
+**Reference record.** Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee),
+source inspected, not run.
+
+| Behavior | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| Join and attendance notices in the Chat timeline | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts) (timeline kinds `member-joined`, `meetup-attendance`) | Yes, since PR #91 | None |
+| Each viewer hides attendance, tips, and roundups with request headers | `server/src/chat.ts` (`includesAttendance`, `includesDailyTips`) | No | Decision 7 makes these community choices by the owner, since Folkstead hosts many communities |
+| Scheduled posts use one fixed zone | [`server/src/schedule.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/schedule.ts) (`legacyTimeZone`), `server/src/chat-roundup.ts` | Partly | Each community has its own zone (decision 43) |
+| Zones are validated with `Intl` after a pattern check | `server/src/schedule.ts` (`parseTimeZone`) | Yes | Not canonicalized, so the stored value is what the owner chose |
+| A new account takes the device zone | `server/src/auth.ts` (`deviceTimeZone`) | Yes, for a new community | Folkstead stores the zone on the community, not the member |
+
+**Verification.** API tests: the zone and switch contracts reject invalid
+input; only the owner can read or change the switches, and only in their own
+community; a join or a due attendance notice is not posted when its switch is
+off, including when it is turned off after the Yes and before the delay ends;
+publishing twice posts once; a notice overdue at startup posts on bootstrap.
+Web tests for both forms. A browser journey: the owner sets the zone, sees it
+as the default on a new Meetup, turns join notices off, and a new member's
+join posts no notice. At phone width, the Time Zone select and Automatic Posts
+radios fit without horizontal scrolling.
 
 ### Slice 10 · Daily roundup
 
