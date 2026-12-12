@@ -1,7 +1,7 @@
 import { useId } from "react";
-import { normalizeProfileLink, normalizeProfileText, profileLinkLimit, profileLinkSchema, profileTextLimits, profileTextValueSchema } from "../../../../../libs/contracts/src/profile-dates";
-import type { SelfProfileDates } from "../../../../../libs/contracts/src/profile-dates";
-import { Button, Chip, Input, Textarea } from "../../../../../libs/ui/src/controls";
+import { normalizeProfileLink, normalizeProfileText, profileLinkLimit, profileLinkSchema, profileTextLimits, profileTextValueSchema } from "@folkstead/contracts/profile-dates";
+import type { SelfProfileDates } from "@folkstead/contracts/profile-dates";
+import { Button, Chip, Input, Textarea } from "@folkstead/ui/controls";
 
 type Entry = SelfProfileDates["fields"][number];
 export type ValueEntry = Extract<Entry, { type: "text" | "link" }>;
