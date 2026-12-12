@@ -16,6 +16,8 @@ const env = {
   FOLKSTEAD_API_PORT: String(apiPort),
   FOLKSTEAD_ORIGIN: origin,
   FOLKSTEAD_DATA_DIR: dataDirectory,
+  // The one account that may review reports about a community's only owner.
+  FOLKSTEAD_STAFF_EMAILS: "chat-reports-staff@example.test",
 };
 
 export default defineConfig({

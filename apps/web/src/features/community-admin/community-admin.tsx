@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import type { ChatHistoryAccess, Community } from "../../../../../libs/contracts/src/community";
-import { BackLink, ChevronIcon, PageHeader } from "../../../../../libs/ui/src/controls";
+import { BackLink, ChevronIcon, PageHeader, UnreadCount } from "../../../../../libs/ui/src/controls";
 import { IconTile, PanelHeading } from "../../../../../libs/ui/src/icons";
 import { ChatHistoryForm } from "./community-settings";
 
@@ -12,9 +12,10 @@ const adminSections = [
   { title: "Privacy & Access", icon: "shield", to: "/c/$slug/admin/privacy-and-access", description: "See who can join and what members can share." },
   { title: "Members & Invitations", icon: "users", to: "/c/$slug/admin/members-and-invitations", description: "Manage member access, invite people to join, and review outstanding invitations." },
   { title: "Profile Fields", icon: "list", to: "/c/$slug/admin/profile-fields", description: "Choose which dates members can add, organize them, and set the sharing options for each field." },
+  { title: "Reports", icon: "flag", to: "/c/$slug/admin/reports", description: "Review reports about messages in Chat." },
 ] as const;
 
-export function CommunityAdminPage({ community }: { community: Community }) {
+export function CommunityAdminPage({ community, openReports }: { community: Community; openReports: number }) {
   const id = useId();
   return <>
     <PageHeader eyebrow={community.name} title="Admin">Manage this community’s settings.</PageHeader>
@@ -23,7 +24,8 @@ export function CommunityAdminPage({ community }: { community: Community }) {
         {adminSections.map(({ title, icon, to, description }, index) => <li key={to}>
           <Link to={to} params={{ slug: community.slug }} aria-labelledby={id + "-title-" + index} aria-describedby={id + "-description-" + index}>
             <IconTile name={icon} />
-            <span className="item-title" id={id + "-title-" + index}>{title}</span>
+            <span className="item-title" id={id + "-title-" + index}>{title}{to.endsWith("/reports") && openReports > 0 && <>
+              <UnreadCount>{openReports > 99 ? "99+" : openReports}</UnreadCount><span className="sr-only">, {openReports} open</span></>}</span>
             <span className="hint" id={id + "-description-" + index}>{description}</span>
             <ChevronIcon />
           </Link>

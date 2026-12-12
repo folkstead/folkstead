@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ChatPage } from "../../../../../libs/contracts/src/chat";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
+import { NoticeContext } from "../../state";
 import { ChatPageView, groupsWithPrevious, mergeMessages } from "./chat";
 import { clearChatDrafts, stageChatMeetup, stageChatThread } from "./draft-store";
 
@@ -820,4 +821,215 @@ it("omits Chat actions on the announcements feed", async () => {
   expect(container.querySelector("textarea[name=message]")).not.toBeNull();
   expect(container.querySelector('button[aria-label="Chat actions"]')).toBeNull();
   expect(button("Send")).toBeDefined();
+});
+
+const reportBase = "/api/communities/" + community.id + "/chat/community/messages/" + firstMessage.id;
+const reportPreview = { audience: "owners", messageVersion: 1, hasOpenReport: false, evidenceDays: 30, backupDays: 30 };
+const reportReceipt = {
+  id: "8f1ac8a4-91c3-4fb8-a3c4-3f1a8d6c1a10", feed: "community", messageId: firstMessage.id, status: "open",
+  submittedAt: "2026-12-11T10:00:00.000Z", expiresAt: "2027-01-10T10:00:00.000Z",
+};
+
+type ReportCall = { url: string; init: RequestInit | undefined };
+type ReportReply = () => Response | Promise<Response>;
+
+/** Answers each report request from a queue, so a test can script a sequence of replies per endpoint. */
+function reportApi(replies: { preview?: ReportReply[]; submit?: ReportReply[]; around?: ReportReply[] }) {
+  const calls: ReportCall[] = [];
+  const queues = {
+    preview: [...(replies.preview ?? [() => Response.json(reportPreview)])],
+    submit: [...(replies.submit ?? [])],
+    around: [...(replies.around ?? [])],
+  };
+  vi.stubGlobal("fetch", withPins(vi.fn((url: string, init?: RequestInit) => {
+    calls.push({ url, init });
+    const key = url.endsWith("/report-preview") ? "preview" : url.endsWith("/reports") ? "submit" : url.includes("/messages?around=") ? "around" : undefined;
+    const queue = key ? queues[key] : undefined;
+    const reply = queue && (queue.length > 1 ? queue.shift() : queue[0]);
+    return Promise.resolve(reply ? reply() : Response.json({}));
+  })));
+  return calls;
+}
+
+async function renderReporting(notices: string[] = [], page: ChatPage = initial) {
+  await act(() => Promise.resolve(root.render(<NoticeContext.Provider value={(text) => { notices.push(text); }}>
+    <ChatPageView community={community} feed="community" initial={page} contextMessageId={undefined} /></NoticeContext.Provider>)));
+}
+
+const headerOf = (call: ReportCall | undefined, name: string) => new Headers(call?.init?.headers).get(name);
+const reportForm = () => container.querySelector("form[aria-label='Report message']");
+const reportButtons = () => [...reportForm()?.querySelectorAll("button") ?? []].map((item) => item.textContent);
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+function writeReason(value: string) {
+  const input = reportForm()?.querySelector("textarea");
+  if (!(input instanceof HTMLTextAreaElement)) throw new Error("Missing reason field");
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+async function openReport() {
+  await interact(() => button("Report message").click());
+  await settle();
+}
+
+it("offers Report message only on another member's message that is not removed", async () => {
+  const own = { ...firstMessage, id: "a60f3249-b8c5-4c0b-a239-b1c87352fd29", sequence: 5, isOwn: true };
+  const removed = { ...firstMessage, id: "0922a235-86a7-4b9f-8b69-bbd81dc6b17d", sequence: 6, body: null, removed: true };
+  const former = { ...firstMessage, id: "11ebc2cf-0cff-417b-94c8-394d56cae67e", sequence: 7, author: null };
+  reportApi({});
+  await renderReporting([], { ...initial, items: [firstMessage, own, removed, former] });
+  const found = [...container.querySelectorAll("button")].filter((item) => item.textContent === "Report message");
+  expect(found).toHaveLength(1);
+  expect(found[0]?.closest("article")?.id).toBe("message-" + firstMessage.id);
+});
+
+it("tells the member who receives the report, what is shared, and how long it is kept", async () => {
+  const calls = reportApi({});
+  await renderReporting();
+  expect(calls.some((call) => call.url.endsWith("/report-preview"))).toBe(false);
+  await openReport();
+  expect(calls.find((call) => call.url.endsWith("/report-preview"))?.url).toBe(reportBase + "/report-preview");
+  const form = reportForm();
+  expect(form?.textContent).toContain("This report goes to the owners of Sunday Table.");
+  expect(form?.querySelector("blockquote")?.textContent).toBe("Welcome to the table");
+  expect(form?.textContent).toContain("Your name in this community: North");
+  expect(form?.textContent).toContain("Your reason, if you add one");
+  expect(form?.textContent).toContain("Owners can read the reported text for 30 days. Backups can keep it for up to 30 more days.");
+  expect(form?.textContent).toContain("The author isn’t told, and the message isn’t removed.");
+  expect(form?.querySelector("label")?.textContent).toBe("Reason (optional)");
+  expect(form?.querySelector("textarea")?.maxLength).toBe(500);
+  expect(reportButtons()).toEqual(["Send report", "Cancel"]);
+  expect(form?.getAttribute("aria-busy")).toBe("false");
+});
+
+it("names Folkstead staff as the audience when the author is the only owner", async () => {
+  reportApi({ preview: [() => Response.json({ ...reportPreview, audience: "staff" })] });
+  await renderReporting();
+  await openReport();
+  const text = reportForm()?.textContent;
+  expect(text).toContain("This report goes to Folkstead staff, because the message is from this community’s only owner. Staff see this report only, not the rest of the community.");
+  expect(text).toContain("Staff can read the reported text for 30 days. Backups can keep it for up to 30 more days.");
+});
+
+it("offers only Close when nobody can review the report or it was already sent", async () => {
+  reportApi({ preview: [() => Response.json({ ...reportPreview, audience: "unavailable" })] });
+  await renderReporting();
+  await openReport();
+  expect(reportForm()?.textContent).toContain("Nobody is available to review a report about this message right now.");
+  expect(reportButtons()).toEqual(["Close"]);
+  expect(reportForm()?.querySelector("textarea")).toBeNull();
+  await interact(() => button("Close").click());
+  expect(reportForm()).toBeNull();
+  expect(document.activeElement?.textContent).toBe("Report message");
+
+  reportApi({ preview: [() => Response.json({ ...reportPreview, hasOpenReport: true })] });
+  await openReport();
+  expect(reportForm()?.textContent).toContain("You already reported this message.");
+  expect(reportButtons()).toEqual(["Close"]);
+  expect(reportForm()?.querySelector("a")?.getAttribute("href")).toBe("/c/sunday-table/chat/reports/mine");
+});
+
+it("sends the reported version and reason with one idempotency key, then confirms and returns focus", async () => {
+  const notices: string[] = [];
+  const calls = reportApi({ submit: [() => Response.json(reportReceipt, { status: 201 })] });
+  await renderReporting(notices);
+  await openReport();
+  await interact(() => writeReason("  Spreading rumors  "));
+  await interact(() => button("Send report").click());
+  await settle();
+  const submit = calls.find((call) => call.url.endsWith("/reports"));
+  expect(submit?.url).toBe(reportBase + "/reports");
+  expect(submit?.init?.method).toBe("POST");
+  expect(submit?.init?.body).toBe(JSON.stringify({ expectedMessageVersion: 1, reason: "Spreading rumors" }));
+  expect(headerOf(submit, "idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
+  expect(notices).toEqual(["Report sent."]);
+  expect(reportForm()).toBeNull();
+  expect(document.activeElement?.textContent).toBe("Report message");
+});
+
+it("omits an empty reason", async () => {
+  const calls = reportApi({ submit: [() => Response.json(reportReceipt, { status: 201 })] });
+  await renderReporting();
+  await openReport();
+  await interact(() => button("Send report").click());
+  await settle();
+  expect(calls.find((call) => call.url.endsWith("/reports"))?.init?.body).toBe(JSON.stringify({ expectedMessageVersion: 1 }));
+});
+
+it("keeps the reason, reloads the message, and asks for a new review when the message changed", async () => {
+  const changed = { ...firstMessage, version: 2, body: "Welcome, everyone", edited: true };
+  const calls = reportApi({
+    preview: [() => Response.json(reportPreview), () => Response.json({ ...reportPreview, messageVersion: 2 })],
+    submit: [() => Response.json({ code: "CHAT_VERSION_CONFLICT" }, { status: 409 }), () => Response.json(reportReceipt, { status: 201 })],
+    around: [() => Response.json({ ...initial, items: [changed] })],
+  });
+  await renderReporting();
+  await openReport();
+  await interact(() => writeReason("Please look"));
+  await interact(() => button("Send report").click());
+  await settle();
+  await settle();
+  expect(reportForm()?.querySelector("[role=alert]")?.textContent).toBe("This message changed. Review it, then send your report again.");
+  expect(reportForm()?.querySelector("textarea")?.value).toBe("Please look");
+  expect(reportForm()?.querySelector("blockquote")?.textContent).toBe("Welcome, everyone");
+  expect(calls.filter((call) => call.url.endsWith("/report-preview"))).toHaveLength(2);
+  await interact(() => button("Send report").click());
+  await settle();
+  const submits = calls.filter((call) => call.url.endsWith("/reports"));
+  expect(submits[1]?.init?.body).toBe(JSON.stringify({ expectedMessageVersion: 2, reason: "Please look" }));
+  expect(headerOf(submits[1], "idempotency-key")).not.toBe(headerOf(submits[0], "idempotency-key"));
+  expect(reportForm()).toBeNull();
+});
+
+it("explains that nobody can review the report when the audience disappears before sending", async () => {
+  reportApi({ submit: [() => Response.json({ code: "CHAT_REPORT_NO_REVIEWER" }, { status: 409 })] });
+  await renderReporting();
+  await openReport();
+  await interact(() => button("Send report").click());
+  await settle();
+  expect(reportForm()?.textContent).toContain("Nobody is available to review a report about this message right now.");
+  expect(reportButtons()).toEqual(["Close"]);
+});
+
+it("says when the daily report limit is reached and keeps the reason", async () => {
+  reportApi({ submit: [() => Response.json({ code: "CHAT_REPORT_RATE_LIMITED" }, { status: 429 })] });
+  await renderReporting();
+  await openReport();
+  await interact(() => writeReason("Because"));
+  await interact(() => button("Send report").click());
+  await settle();
+  expect(reportForm()?.querySelector("[role=alert]")?.textContent).toBe("You’ve sent the most reports allowed for today. Try again tomorrow.");
+  expect(reportForm()?.querySelector("textarea")?.value).toBe("Because");
+});
+
+it("keeps the reason after a lost response and retries with the same key", async () => {
+  const calls = reportApi({ submit: [() => { throw new TypeError("Lost response"); }, () => Response.json(reportReceipt, { status: 201 })] });
+  await renderReporting();
+  await openReport();
+  await interact(() => writeReason("Because"));
+  await interact(() => button("Send report").click());
+  await settle();
+  expect(reportForm()?.querySelector("[role=alert]")?.textContent).toBe("We couldn’t send your report. Your reason is still here; send it again.");
+  expect(reportForm()?.querySelector("textarea")?.value).toBe("Because");
+  await interact(() => button("Send report").click());
+  await settle();
+  const submits = calls.filter((call) => call.url.endsWith("/reports"));
+  expect(submits).toHaveLength(2);
+  expect(headerOf(submits[1], "idempotency-key")).toBe(headerOf(submits[0], "idempotency-key"));
+  expect(submits[1]?.init?.body).toBe(submits[0]?.init?.body);
+  expect(reportForm()).toBeNull();
+});
+
+it("holds the Send report button busy and blocks a second submission while sending", async () => {
+  const sending = Promise.withResolvers<Response>();
+  const calls = reportApi({ submit: [() => sending.promise] });
+  await renderReporting();
+  await openReport();
+  await interact(() => button("Send report").click());
+  expect(reportForm()?.getAttribute("aria-busy")).toBe("true");
+  expect(button("Send report").disabled).toBe(true);
+  await interact(() => button("Send report").click());
+  expect(calls.filter((call) => call.url.endsWith("/reports"))).toHaveLength(1);
+  await interact(() => sending.resolve(Response.json(reportReceipt, { status: 201 })));
+  await settle();
+  expect(reportForm()).toBeNull();
 });

@@ -18,6 +18,17 @@ import type { DemoCommunity } from "./demo-communities.js";
 import { seedContent } from "./demo-content.js";
 import type { SeededDateField } from "./demo-content.js";
 
+/** Every table, children before the rows they reference, so a reset never trips a foreign key. */
+export const demoResetTables = [
+  schema.staffAccessLog, schema.chatMessageReport, schema.chatModerationAction, schema.chatMutation, schema.chatChange, schema.chatReadPosition,
+  schema.chatReaction, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatMessage, schema.chatFeedHead,
+  schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,
+  schema.meetupChangeNotice, schema.meetupMutation, schema.meetupRsvp, schema.meetup, schema.threadOutcome, schema.reply, schema.thread,
+  schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
+  schema.communityLogo, schema.invitation, schema.membership, schema.community,
+  schema.session, schema.account, schema.verification, schema.user,
+];
+
 export function mountDemo(server: ReturnType<typeof express>, config: AppConfig, db: AppDatabase, auth: PlatformAuth, inbox: TestInbox | undefined, begin: ((request: Request) => () => void) | undefined) {
   // Local demos and the operator-enabled hosted demo (see config.ts) only.
   if (!config.demo) return;
@@ -92,14 +103,7 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
 
       if (reset) {
         // Children first: foreign keys are enforced, and only some of these rows cascade.
-        for (const table of [schema.chatModerationAction, schema.chatMutation, schema.chatChange, schema.chatReadPosition,
-          schema.chatReaction, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatMessage, schema.chatFeedHead,
-          schema.meetupChangeNotice, schema.meetupMutation, schema.meetupRsvp,
-          schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,
-          schema.meetup, schema.threadOutcome, schema.reply, schema.thread,
-          schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
-          schema.communityLogo, schema.invitation, schema.membership, schema.community,
-          schema.session, schema.account, schema.verification, schema.user]) tx.delete(table).run();
+        for (const table of demoResetTables) tx.delete(table).run();
       }
       const now = new Date();
       // Display name to platform user. Every person keeps the same name in each community they join.

@@ -1,4 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { staffSessionSchema } from "../../../../libs/contracts/src/chat-report";
+import { api } from "../api";
 import { useDisclosure } from "../menu";
 import { useSignOut } from "./auth";
 
@@ -8,6 +11,15 @@ export function AccountMenu({ email }: { email: string }) {
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
   const { pending, error, signOut } = useSignOut();
   const close = () => setOpen(false);
+  // Staff are known to the server only; ask when the menu opens, and show the item to nobody else.
+  const [staff, setStaff] = useState<{ email: string; staff: boolean }>();
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    void api("/api/staff/session", staffSessionSchema, { signal: controller.signal, cache: "no-store" })
+      .then((session) => setStaff({ email, staff: session.staff })).catch(() => undefined);
+    return () => controller.abort();
+  }, [open, email]);
   return (
     <div className="account-menu" ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
       <button
@@ -28,6 +40,7 @@ export function AccountMenu({ email }: { email: string }) {
         <p className="account-identity"><span className="meta">Signed in as</span><span>{email}</span></p>
         <Link to="/communities" className="account-menu-communities" activeOptions={{ exact: true }} onClick={close}>Your Communities</Link>
         <Link to="/communities/dashboard" onClick={close}>Communities Dashboard</Link>
+        {staff?.email === email && staff.staff && <Link to="/staff/reports" onClick={close}>Staff Reports</Link>}
         <hr />
         <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
         {error && <p className="error" role="alert">{error}</p>}

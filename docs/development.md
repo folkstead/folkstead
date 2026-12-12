@@ -19,6 +19,8 @@ Open **Meetups** after joining a community. Propose a meetup with a future date 
 
 The browser port defaults to 5173 and the API port defaults to 3001. Set `FOLKSTEAD_WEB_PORT`, `FOLKSTEAD_API_PORT`, and `FOLKSTEAD_DATA_DIR` in the launch shell to use an isolated stack. The [environment example](../.env.example) lists the settings read from the process environment. Stop only this stack with Ctrl+C in the terminal where you started it.
 
+`FOLKSTEAD_STAFF_EMAILS` is optional and holds a comma-separated list of platform staff emails. An account with a listed, verified email can review reports about a community's only owner at `/staff/reports` and has no other access to any community. Unset means there are no staff, and such reports cannot be submitted. Setting it on the hosted server is an operator decision.
+
 `FOLKSTEAD_NATIVE_ORIGINS` is optional and holds a comma-separated list of exact WebView origins of the [Android app](android-app.md) that may make credentialed API requests. Production accepts only `https://android.folkstead.app`; development also accepts `http://localhost`. Any other value stops the API at startup, and unset leaves behavior unchanged. Enabling it on the hosted server is a deployment change that needs separate approval.
 
 SQLite and logo files persist under `.folkstead/` by default. The API applies committed migrations on startup. To generate a migration after updating the Drizzle schema, run `npx --yes pnpm@12.26.0 db:generate --name describe_change` and review the generated SQL and metadata. Treat the configured data directory as private operator data.

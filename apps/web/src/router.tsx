@@ -8,11 +8,13 @@ import { replyPageSchema, threadDetailSchema, threadPageSchema } from "../../../
 import { meetupDetailSchema, meetupPageSchema } from "../../../libs/contracts/src/meetup";
 import { meetupBallotDetailSchema, meetupBallotListSchema } from "../../../libs/contracts/src/meetup-ballot";
 import { chatPageSchema } from "../../../libs/contracts/src/chat";
+import { chatReportDetailSchema, chatReportListSchema, chatReportMineSchema, chatReportSummarySchema, staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "../../../libs/contracts/src/chat-report";
 import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../libs/contracts/src/profile-dates";
 import { memberDirectorySchema } from "../../../libs/contracts/src/members";
 import { BackLink, Button, PageHeader, Toast } from "../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
 import { AdminSection, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
+import { CommunityReportPage, CommunityReportsPage } from "./features/community-admin/chat-reports-admin";
 import { MemberAccess, requestMemberAccess } from "./features/community-admin/member-access";
 import { AppearancePage, CommunityDetailsPage } from "./features/community-admin/community-settings";
 import { BallotDetails } from "./features/meetups/ballot-details";
@@ -25,6 +27,7 @@ import { meetupCompleted } from "./features/meetups/meetup-time";
 import { ballotPath, meetupListPath, meetupPath } from "./features/meetups/resource";
 import type { MeetupView } from "./features/meetups/resource";
 import { ChatPageView, chatPath } from "./features/chat/chat";
+import { MyReportsPage } from "./features/chat/chat-reports";
 import { ChatSearchPage } from "./features/chat/chat-search";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
@@ -42,6 +45,7 @@ import { InvitationsPage, requestInvitations } from "./routes/invitations";
 import { InvitationUnavailable, JoinPage } from "./routes/join";
 import { CommunityHomePage } from "./routes/community-home";
 import { MembersPage } from "./routes/members";
+import { StaffReportPage, StaffReportsPage } from "./routes/staff-reports";
 import { NoticeContext, useNotice } from "./state";
 import { setDisplayMode, useDisplayMode } from "./display-mode";
 import { hostedBuild, hostedDemo, useHostedDemo } from "./hosted-demo";
@@ -220,6 +224,9 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   const ballotLink = /^\/c\/[\w-]+\/meetups\/ballots\/([\w-]+)$/.exec(next);
   if (ballotLink) return idSearch(ballotLink[1]) ? { next } : {};
   if (/^\/c\/[\w-]+\/chat\/search$/.test(next)) return { next };
+  if (/^\/c\/[\w-]+\/chat\/reports\/mine$/.test(next) || /^\/(?:c\/[\w-]+\/admin|staff)\/reports$/.test(next)) return { next };
+  const reportLink = /^\/(?:c\/[\w-]+\/admin|staff)\/reports\/([\w-]+)$/.exec(next);
+  if (reportLink) return idSearch(reportLink[1]) ? { next } : {};
   if (/^\/c\/[\w-]+\/chat\/search\?q=[^&#]+$/.test(next)
     && chatSearchQuery({ q: new URLSearchParams(next.slice(next.indexOf("?") + 1)).get("q") }).q) return { next };
   return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
@@ -536,6 +543,18 @@ const searchMessages = createRoute({
   },
 });
 
+const myReports = createRoute({
+  getParentRoute: () => community,
+  path: "/chat/reports/mine",
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/chat/reports/mine", chatReportMineSchema, { signal: abortController.signal, cache: "no-store" },
+  ).catch(routeResourceError),
+  component: function MyChatReports() {
+    const appRouter = useRouter();
+    return <MyReportsPage community={myReports.useRouteContext().community} initial={myReports.useLoaderData()} navigate={(url) => appRouter.history.push(url)} />;
+  },
+});
+
 const newMeetup = createRoute({
   getParentRoute: () => community,
   path: "/meetups/new",
@@ -615,8 +634,12 @@ const communityAdmin = createRoute({
 const communityAdminHome = createRoute({
   getParentRoute: () => communityAdmin,
   path: "/",
+  // The count is a hint on a menu entry; the page must open without it.
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/chat/reports/summary", chatReportSummarySchema, { signal: abortController.signal, cache: "no-store" },
+  ).then(({ open }) => open).catch(() => 0),
   component: function Admin() {
-    return <CommunityAdminPage community={communityAdminHome.useRouteContext().community} />;
+    return <CommunityAdminPage community={communityAdminHome.useRouteContext().community} openReports={communityAdminHome.useLoaderData()} />;
   },
 });
 
@@ -677,6 +700,32 @@ const membersAndInvitations = createRoute({
         <InvitationsPage key={current.id + "-invitations"} community={current} initial={initial.invitations} setNotice={setNotice} />
       </div>
     </AdminSection>;
+  },
+});
+
+const communityReports = createRoute({
+  getParentRoute: () => communityAdmin,
+  path: "/reports",
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/chat/reports", chatReportListSchema, { signal: abortController.signal, cache: "no-store" },
+  ).catch(routeResourceError),
+  component: function Reports() {
+    const current = communityReports.useRouteContext().community;
+    return <AdminSection slug={current.slug}><CommunityReportsPage community={current} initial={communityReports.useLoaderData()} /></AdminSection>;
+  },
+});
+
+const communityReport = createRoute({
+  getParentRoute: () => communityAdmin,
+  path: "/reports/$reportId",
+  loader: ({ context, params, abortController }) => {
+    if (!idSearch(params.reportId)) notFound({ throw: true });
+    return api(
+      communityPath(context.community.id) + "/chat/reports/" + encodeURIComponent(params.reportId), chatReportDetailSchema, { signal: abortController.signal, cache: "no-store" },
+    ).catch(routeResourceError);
+  },
+  component: function Report() {
+    return <CommunityReportPage community={communityReport.useRouteContext().community} initial={communityReport.useLoaderData()} />;
   },
 });
 
@@ -750,6 +799,36 @@ const members = createRoute({
   },
 });
 
+const staffArea = createRoute({
+  getParentRoute: () => secure,
+  path: "/staff",
+  beforeLoad: async ({ abortController }) => {
+    const { staff } = await api("/api/staff/session", staffSessionSchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError);
+    if (!staff) notFound({ throw: true });
+  },
+});
+
+const staffReports = createRoute({
+  getParentRoute: () => staffArea,
+  path: "/reports",
+  loader: ({ abortController }) => api("/api/staff/chat-reports", staffChatReportListSchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError),
+  component: function StaffReports() {
+    return <StaffReportsPage initial={staffReports.useLoaderData()} />;
+  },
+});
+
+const staffReport = createRoute({
+  getParentRoute: () => staffArea,
+  path: "/reports/$reportId",
+  loader: ({ params, abortController }) => {
+    if (!idSearch(params.reportId)) notFound({ throw: true });
+    return api("/api/staff/chat-reports/" + encodeURIComponent(params.reportId), staffChatReportItemSchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError);
+  },
+  component: function StaffReportDetail() {
+    return <StaffReportPage initial={staffReport.useLoaderData()} />;
+  },
+});
+
 const invitation = createRoute({
   getParentRoute: () => root,
   path: "/invitations/$token",
@@ -797,9 +876,9 @@ export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([communities, communitiesDashboard, createCommunity, community.addChildren([
-      home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, searchMessages, profile, members, memberProfile,
-      communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings]), legacyProfileDateSettings,
-    ])]),
+      home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, searchMessages, myReports, profile, members, memberProfile,
+      communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport]), legacyProfileDateSettings,
+    ]), staffArea.addChildren([staffReports, staffReport])]),
     ...devRoutes(),
   ]),
   defaultErrorComponent: RouteFailure,

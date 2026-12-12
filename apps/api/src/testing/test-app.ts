@@ -17,14 +17,15 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
-export async function openTestApp(options: { demo?: boolean; local?: boolean; nativeOrigins?: readonly string[] } = {}) {
+export async function openTestApp(options: { demo?: boolean; local?: boolean; nativeOrigins?: readonly string[]; staffEmails?: readonly string[] } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "folkstead-api-"));
   const origin = "http://127.0.0.1:5173";
   const inbox = await openLocalInbox();
   const transport = createMailService(inbox.url, "folkstead@example.test");
   let mailUnavailable = false;
-  const runtime = await createApp(
-    { origin, databasePath: join(directory, "test.sqlite"), secret: randomBytes(32).toString("hex"), local: options.local ?? true, nativeOrigins: options.nativeOrigins ?? [], ...(options.demo ? { demo: { cookiePrefix: "folkstead-demo-test" } } : {}) },
+  const secret = randomBytes(32).toString("hex");
+  const start = () => createApp(
+    { origin, databasePath: join(directory, "test.sqlite"), secret, local: options.local ?? true, nativeOrigins: options.nativeOrigins ?? [], staffEmails: options.staffEmails ?? [], ...(options.demo ? { demo: { cookiePrefix: "folkstead-demo-test" } } : {}) },
     {
       async send(message) {
         if (mailUnavailable) throw new Error("Local test transport unavailable");
@@ -34,8 +35,9 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; na
     },
     inbox,
   );
+  let runtime = await start();
   await runtime.app.listen(0, "127.0.0.1");
-  const url = await runtime.app.getUrl();
+  let url = await runtime.app.getUrl();
 
   function request(path: string, options: RequestOptions = {}) {
     const headers = new Headers(options.headers);
@@ -67,13 +69,20 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; na
   }
 
   return {
-    db: runtime.db,
+    get db() { return runtime.db; },
     request,
     signIn,
     register,
     inbox,
     directory,
     setMailUnavailable(value: boolean) { mailUnavailable = value; },
+    // Stops the API and starts it again on the same database, as a restart or restore would.
+    async restart() {
+      await runtime.close();
+      runtime = await start();
+      await runtime.app.listen(0, "127.0.0.1");
+      url = await runtime.app.getUrl();
+    },
     async close() {
       await runtime.close();
       transport.close();
