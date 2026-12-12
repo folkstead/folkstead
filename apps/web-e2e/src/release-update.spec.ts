@@ -36,7 +36,9 @@ test("a newer release waits for unsaved input and other dialogs, then refreshes 
   await expect(update).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(update).toBeHidden();
-  await page.getByRole("button", { name: /^Open changelog, version / }).click();
+  // A signed-in phone's header has no version button; the account menu's version opens the same changelog.
+  await page.getByRole("banner").getByRole("button", { name: "Account menu", exact: true }).click();
+  await page.locator("#account-menu").getByRole("button", { name: /^Open changelog, version / }).click();
   const history = page.getByRole("dialog", { name: "Changelog", exact: true });
   await expect(history).toBeVisible();
   served = [release("1.11.0", "Release notes 0"), ...releases];
