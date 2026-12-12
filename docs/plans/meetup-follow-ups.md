@@ -525,8 +525,7 @@ Meet again.
 
 - A `meetup_feedback` table keyed by community, Meetup, and author holds the
   note, a version, and its times. Its Meetup foreign key cascades, so the
-  note is removed with the Meetup. Migration `0027_meetup_feedback`, or the
-  next free number when another migration merges first.
+  note is removed with the Meetup. Migration `0029_meetup_feedback`.
 - The detail response carries `feedback`: for the organizer of a confirmed
   Meetup that has started, `{ role: "organizer", notes }` with each note's
   author name, text, and update time; for a member who replied to a
