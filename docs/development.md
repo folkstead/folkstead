@@ -30,17 +30,34 @@ npx --yes pnpm@12.26.0 dev:demo
 ```
 
 Open the **Demo preview** URL printed in the terminal, ending in `/dev/demo`.
-The signed-out page offers **Seed examples**, **Reset and reseed**, and
-**Enter as Alex**, **Enter as Blair**, or **Enter as Casey**. No login details
-are needed. Alex owns The Sunday Table and belongs to Trail Companions under a
-different display name, A. Rivers. Blair owns Trail Companions; Casey belongs
-only to The Sunday Table. Use another browser profile to compare members.
-A fresh seed or reset also adds nine directory-only members to The Sunday Table (with
-no login) so the Selected Members picker has people to search, two named Jo, and one long name.
+The signed-out page offers **Seed examples** and **Reset and reseed**. Then choose a
+person from the list (Dylan H, Mary B, Kyle G, Jan G, John C, Debbie N, Val M, or Lisa M)
+and choose **Enter as**. No login details are needed. A fresh seed or reset creates nine
+lived-in communities that share 25 people, each with the same name everywhere:
 
-Both example communities include configured Profile Dates. As Alex or Blair,
-open the community you own and choose **Admin → Profile Fields** to explore the
-sample layout. Members can enter their own dates from **Profile**.
+| Community | Owner | Active members |
+| --- | --- | --- |
+| Rummycube | Mary B | 12 |
+| Mahjong 1 | Kyle G | 10 |
+| Mahjong 2 | Jan G | 8 |
+| Samba 1 | Kyle G | 18 (plus one suspended member to restore from **Admin**) |
+| Samba 2 | Mary B | 14 |
+| Poker Night | John C | 6 |
+| Social Group 1 | Debbie N | 20 (includes both Debbie N and Debbie S) |
+| Social Group 2 | Val M | 11 |
+| Social Group 3 | Lisa M | 5 |
+
+Mary B and Dylan H belong to all nine; Dylan H owns none. The other 17 people have no
+login and fill the member lists and the Selected Members picker. Each community has
+Discussions, Meetups (past, proposed, confirmed, cancelled, and rescheduled with change
+notices; open time ballots in the larger groups), Chat and Announcements with unread
+messages, reactions, quotes, pins, and shared items, plus Profile Dates shared with the
+community, with selected members, or kept private. Every person has something to reply
+to, unread messages, and a change notice. As an owner, choose **Admin → Profile Fields**
+to explore the layout; Samba 1 has a nested section. Use another browser profile to compare people.
+
+Plain **Seed examples** only fills in missing Profile Date settings in an existing sandbox.
+To load these examples there, choose **Reset and reseed**.
 
 Seeding is repeatable and keeps edits. Reset is immediate: it removes **every
 user and community in this checkout's demo sandbox**, including newly created

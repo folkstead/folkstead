@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
-import { Button, PageHeader } from "../../../../libs/ui/src/controls";
+import { demoPersonas } from "../../../../libs/contracts/src/demo";
+import { Button, Field, PageHeader } from "../../../../libs/ui/src/controls";
 import { api, apiAction } from "../api";
 import { hostedBuild } from "../hosted-demo";
 import { flushSession } from "../native";
@@ -12,6 +13,8 @@ const statusSchema = z.object({ seeded: z.boolean() });
 export function DevDemoPage() {
   const [seeded, setSeeded] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [persona, setPersona] = useState<string>(demoPersonas[0].key);
+  const selected = demoPersonas.find(({ key }) => key === persona) ?? demoPersonas[0];
   const { pending, status, run } = useAction();
   const notice = useContext(NoticeContext);
   function refresh() {
@@ -38,7 +41,7 @@ export function DevDemoPage() {
     });
   }
   return <section className="panel form-stack" aria-busy={pending}>
-    <PageHeader title="Local Demo">Explore two example communities with separate member profiles.</PageHeader>
+    <PageHeader title="Local Demo">Explore nine example communities as eight different people.</PageHeader>
     <p>{hostedBuild
       ? "This is a public demo. Anyone can reset it, so don’t enter real personal information."
       : "This .folkstead-demo sandbox belongs only to this checkout. It is separate from ordinary local data and other worktrees."}</p>
@@ -49,13 +52,11 @@ export function DevDemoPage() {
       <Button variant="secondary" disabled={pending || !loaded} onClick={() => void seed(true)}>Reset and reseed</Button>
     </div>
     <p className="hint">Seed keeps your edits. Reset permanently removes all users, communities, sessions, invitations, content, uploads, and inbox messages in {hostedBuild ? "this demo" : "this checkout’s demo sandbox"}, then recreates the examples.</p>
-    <div className="stack">
-      <div><h2>Alex</h2><p>Owns The Sunday Table. Joins Trail Companions as A. Rivers.</p>
-        <Button disabled={pending || !loaded || !seeded} onClick={() => void enter("alex")}>Enter as Alex</Button></div>
-      <div><h2>Blair</h2><p>Owns Trail Companions.</p>
-        <Button disabled={pending || !loaded || !seeded} onClick={() => void enter("blair")}>Enter as Blair</Button></div>
-      <div><h2>Casey</h2><p>Belongs only to The Sunday Table.</p>
-        <Button disabled={pending || !loaded || !seeded} onClick={() => void enter("casey")}>Enter as Casey</Button></div>
+    <div className="form-stack">
+      <Field as="select" label="Person" hint={selected.summary}
+        controlProps={{ value: persona, onChange: (event) => setPersona(event.target.value), disabled: pending || !loaded || !seeded,
+          children: demoPersonas.map(({ key, name }) => <option key={key} value={key}>{name}</option>) }} />
+      <Button disabled={pending || !loaded || !seeded} onClick={() => void enter(selected.key)}>Enter as {selected.name}</Button>
     </div>
   </section>;
 }

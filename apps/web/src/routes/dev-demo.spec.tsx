@@ -28,14 +28,15 @@ it("loads signed-out status without seeding, disables dependent actions, and ret
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(fetcher.mock.calls[0]?.[0]).toBe("/api/dev/demo");
     expect(button("Seed examples").disabled).toBe(true);
-    expect(button("Enter as Alex").disabled).toBe(true);
+    expect(button("Enter as Dylan H").disabled).toBe(true);
     await act(async () => { resolveStatus(Response.json({ seeded: false })); await status; });
     expect(button("Seed examples").disabled).toBe(false);
-    expect(button("Enter as Alex").disabled).toBe(true);
+    expect(button("Enter as Dylan H").disabled).toBe(true);
     await act(() => Promise.resolve(button("Seed examples").click()));
-    expect(button("Enter as Alex").disabled).toBe(false);
-    expect(button("Enter as Blair").disabled).toBe(false);
-    expect(button("Enter as Casey").disabled).toBe(false);
+    expect(button("Enter as Dylan H").disabled).toBe(false);
+    const options = [...container.querySelectorAll("option")].map((node) => node.textContent);
+    expect(options).toEqual(["Dylan H", "Mary B", "Kyle G", "Jan G", "John C", "Debbie N", "Val M", "Lisa M"]);
+    expect(container.querySelectorAll("button")).toHaveLength(3);
     await act(() => Promise.resolve(button("Reset and reseed").click()));
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
     expect(button("Reset and reseed").disabled).toBe(false);
@@ -74,10 +75,10 @@ it("saves the native session to disk before leaving the page when entering as a 
   const root = createRoot(container);
   try {
     await act(() => Promise.resolve(root.render(<Page />)));
-    const enter = [...container.querySelectorAll("button")].find((node) => node.textContent === "Enter as Alex");
-    if (!enter) throw new Error("Missing button: Enter as Alex");
+    const enter = [...container.querySelectorAll("button")].find((node) => node.textContent === "Enter as Dylan H");
+    if (!enter) throw new Error("Missing button: Enter as Dylan H");
     await act(() => Promise.resolve(enter.click()));
-    expect(order).toEqual(["/api/dev/demo", "/api/dev/demo/enter/alex", "flush", "assign /communities"]);
+    expect(order).toEqual(["/api/dev/demo", "/api/dev/demo/enter/dylan-h", "flush", "assign /communities"]);
   } finally {
     act(() => root.unmount());
     container.remove();
