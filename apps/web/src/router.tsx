@@ -37,7 +37,7 @@ import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
 import { UsualTimesPage } from "./features/usual-times/usual-times-page";
-import { HeaderChangelog, ReleaseUpdate } from "./changelog";
+import { ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
 import { AuthPage } from "./routes/auth";
 import { CommunitiesPage, CommunityFrame } from "./routes/communities";
@@ -144,7 +144,6 @@ function Shell() {
               </svg>
               <span className="brand-name">folkstead</span>
             </Link>
-            <HeaderChangelog />
             {email !== undefined && <CommunitySwitcher email={email} current={currentCommunity} />}
           </div>
           <div className="topbar-actions">

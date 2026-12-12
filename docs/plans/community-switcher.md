@@ -95,4 +95,5 @@ push notifications. Opening the last-used community on launch followed in
 
 The switcher takes the header space the version button used on phones, so the
 account menu's version line opens the changelog at every width. The header
-version button remains above phone width.
+version button has since been removed at every width; the account menu is the
+only way to open the changelog.

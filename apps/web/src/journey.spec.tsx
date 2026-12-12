@@ -359,22 +359,22 @@ it("names the current community in the header switcher on community routes only"
   expect(container.querySelector(".community-switcher[data-current-community]")).toBeNull();
 });
 
-it("opens the changelog from the version beside the brand, retrying when it fails to load", async () => {
+it("opens the changelog from the account menu's version, retrying when it fails to load, and returns focus to the account button", async () => {
   mockApi(() => Response.json([first]));
   changelogImport.fail = true;
   await visit("/communities");
-  const trigger = element("button.header-version", HTMLButtonElement);
-  expect(trigger.getAttribute("aria-label")).toBe(`Open changelog, version ${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`);
-  expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
-  expect(trigger.textContent).toMatch(/^v\d+\.\d+\.\d+/);
-  expect(trigger.previousElementSibling?.classList.contains("brand")).toBe(true);
-  const dialog = element("dialog", HTMLDialogElement);
-  expect(dialog.open).toBe(false);
-  expect(dialog.querySelector("article")).toBeNull();
+  expect(container.querySelector('header [aria-label^="Open changelog"]')).toBeNull();
+  const trigger = element('button[aria-label="Account menu"]', HTMLButtonElement);
   await interact(() => trigger.click());
+  const version = element("#account-menu button.account-version", HTMLButtonElement);
+  expect(version.getAttribute("aria-haspopup")).toBe("dialog");
+  await interact(() => version.click());
+  const dialog = document.querySelector("dialog:has(#account-changelog-title)");
+  if (!(dialog instanceof HTMLDialogElement)) throw new Error("Missing the account changelog dialog");
   expect(dialog.open).toBe(true);
-  expect(dialog.getAttribute("aria-labelledby")).toBe("header-changelog-title");
-  expect(dialog.querySelector("#header-changelog-title")?.textContent).toBe("Changelog");
+  expect(container.querySelector("#account-menu")).toBeNull();
+  expect(dialog.getAttribute("aria-labelledby")).toBe("account-changelog-title");
+  expect(dialog.querySelector("#account-changelog-title")?.textContent).toBe("Changelog");
   expect(dialog.contains(document.activeElement)).toBe(true);
   expect(dialog.querySelector('section[aria-label="Release history"]')?.getAttribute("tabindex")).toBe("0");
   await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toBe("We couldn\u2019t load the changelog."));
@@ -397,24 +397,6 @@ it("opens the changelog from the version beside the brand, retrying when it fail
   expect(commit?.getAttribute("href")).toBe("https://github.com/folkstead/folkstead/commit/ad6d0133ef63235e1efee10df3711623ef905676");
   expect(Array.from(root?.querySelectorAll("li") ?? []).map((item) => item.textContent)).toEqual(["Initial commit"]);
 
-  await interact(() => element('button[aria-label="Close changelog"]', HTMLButtonElement).click());
-  expect(dialog.open).toBe(false);
-  expect(document.activeElement).toBe(trigger);
-});
-
-it("opens the changelog from the account menu's version, closes the menu, and returns focus to the account button", async () => {
-  mockApi(() => Response.json([first]));
-  changelogImport.fail = false;
-  await visit("/communities");
-  const trigger = element('button[aria-label="Account menu"]', HTMLButtonElement);
-  await interact(() => trigger.click());
-  await interact(() => element("#account-menu button.account-version", HTMLButtonElement).click());
-  const dialog = document.querySelector("dialog:has(#account-changelog-title)");
-  if (!(dialog instanceof HTMLDialogElement)) throw new Error("Missing the account changelog dialog");
-  expect(dialog.open).toBe(true);
-  expect(container.querySelector("#account-menu")).toBeNull();
-  expect(dialog.getAttribute("aria-labelledby")).toBe("account-changelog-title");
-  await vi.waitFor(() => expect(dialog.querySelectorAll("article")).toHaveLength(2));
   const close = dialog.querySelector('button[aria-label="Close changelog"]');
   if (!(close instanceof HTMLButtonElement)) throw new Error("Missing close button");
   await interact(() => close.click());
