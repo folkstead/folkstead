@@ -315,7 +315,7 @@ runs that feature's journeys and the cross-feature ones.
 
 ### Remote cache
 
-Status: Option B implemented in [#154](https://github.com/folkstead/folkstead/pull/154).
+Status: Option B implemented in [#159](https://github.com/folkstead/folkstead/pull/159).
 The spike is in [#153](https://github.com/folkstead/folkstead/pull/153). On
 Dec 12, 2026 the user chose B now, then A, and authorized A's hosting
 resources to follow in their own slice (see [Decision](#decision) and
@@ -557,7 +557,7 @@ resources are authorized to follow in their own slice; B creates none.
 
 #### Option B as implemented
 
-[#154](https://github.com/folkstead/folkstead/pull/154). On a push to
+[#159](https://github.com/folkstead/folkstead/pull/159). On a push to
 `master`, the `master` run reuses the merge queue's verdict for the same
 commit instead of repeating the checks job and the journey shards.
 
