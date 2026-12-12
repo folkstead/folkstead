@@ -1,6 +1,6 @@
 # Virtue Crew parity
 
-Status: Tracking plan with forty parity decisions confirmed on Dec 11 and 12, 2026.
+Status: Tracking plan with forty-five parity decisions confirmed on Dec 11 and 12, 2026.
 First audit on Dec 11, 2026 compared Virtue Crew at `129cfe1` with Folkstead
 `master` at `8bb5ac6`. This document records gaps and decisions. It does not
 authorize implementation, data migration, or a cutover; each gap needs its own
@@ -108,6 +108,11 @@ implementation.
 | 38 | Activity log retention? | 90 days | None | S4 |
 | 39 | Keeping this plan current? | A PR that changes a row's status updates this plan in the same PR | None | All |
 | 40 | What is built first? | [Chat content](chat-content.md) Slice 1, photos in Community Chat. Authorized for implementation on Dec 12, 2026 | None | C8 |
+| 41 | Video provider? | Daily, as in Virtue Crew: a private room for each Meetup that opens 15 minutes early | None | M4 |
+| 42 | Recovery for an account with no email? | A community owner or admin issues a one-time reset link, only while the account has no email and belongs to that one community. A member who joins a second community must add an email or passkey for recovery, so no owner can reach another community through a reset | Self-service reset by email | A3 |
+| 43 | What clock do scheduled posts use? | A community time zone set by the owner, also the default when planning Meetups | None | C15, P2 |
+| 44 | Who writes terms, privacy, and Help wording? | The planner drafts from Virtue Crew's text for the user's review. Nothing is published before approval, and legal text still needs proper review | None | L1, L2 |
+| 45 | Which areas get detailed plans next? | All remaining ones, each its own plan and PR: the admin role and tools, sign-in options, owner pages and Help, terms and account deletion, quick invites and activity ideas, Meetup extras, automated Chat posts, and video rooms | None | Several |
 
 The sign-in answer selected every option offered, including keeping email only.
 It is recorded here as every method being available, with email and password
@@ -115,7 +120,7 @@ remaining one of them.
 
 Open details these decisions leave for their own plans:
 
-- The video provider and how a community turns rooms on.
+- How a community turns video rooms on.
 - What happens to the installed Virtue Crew Android app at
   cutover, since members move to the Folkstead app.
 - Whether reports older than 30 days are left behind on migration.
