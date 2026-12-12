@@ -123,7 +123,11 @@ export function useChatScroll({ messages, pending, contextMessageId, firstUnread
     if (anchor.bottom) {
       const oneNew = messages.length === before.length + 1 && messages.at(-1)?.id !== before.at(-1)?.id;
       scrollToBottom(host, oneNew);
-    } else restoreOffset(host, anchor);
+    } else {
+      restoreOffset(host, anchor);
+      // Content that doesn't overflow leaves the reader at the bottom, so they are still following.
+      if (!follow.current && host.scrollHeight - host.clientHeight - host.scrollTop <= 2) followLatest(true);
+    }
     rememberView(host);
   }, [messages, pending]);
 

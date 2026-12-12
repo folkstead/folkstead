@@ -1110,7 +1110,8 @@ describe("message bubbles and actions", () => {
     expect(target.dataset["selected"]).toBe("true");
     await interact(() => button("Close").click());
     expect(target.dataset["selected"]).toBeUndefined();
-    expect(document.activeElement).toBe(target.querySelector(".chat-message-more"));
+    // The touch button is invisible after a hold, so focus goes to the message itself.
+    expect(document.activeElement).toBe(target);
   });
 
   it.each([
@@ -1232,6 +1233,39 @@ describe("message bubbles and actions", () => {
     await pointer(dialog, "pointerdown", { clientX: -5, clientY: -5 });
     await click({ clientX: -5, clientY: -5 });
     expect(sheet()).toBeNull();
+  });
+
+  it("puts a quoted reply after the author line and before the body, and first when grouped", async () => {
+    const quote = { messageId: firstMessage.id, version: 1, body: "Welcome to the table", edited: false, unavailable: false };
+    const reply: ChatMessage = { ...firstMessage, id: "b3a0f1c2-7d4e-4f55-8a11-2c9d3e4f5a66", sequence: 6, body: "Thanks!", createdAt: "2026-12-10T19:00:00.000Z", quote };
+    const follow: ChatMessage = { ...reply, id: "c4b1a2d3-8e5f-4066-9b22-3dae4f506b77", sequence: 7, body: "Second thought", createdAt: "2026-12-10T19:01:00.000Z" };
+    await render([reply, follow]);
+    const order = (message: ChatMessage) => [...bubble(message).children].map((child) => child.classList.contains("chat-message-meta") ? "author" : child.classList.contains("chat-quote") ? "quote" : child.classList.contains("reading-text") ? "body" : "");
+    expect(order(reply).filter(Boolean)).toEqual(["author", "quote", "body"]);
+    const grouped = { ...follow, quote };
+    await render([reply, grouped]);
+    expect(bubble(grouped).hasAttribute("data-grouped")).toBe(true);
+    const names = [...bubble(grouped).children].map((child) => child.classList.contains("chat-quote") ? "quote" : child.classList.contains("sr-only") ? "name" : child.classList.contains("reading-text") ? "body" : "");
+    expect(names.filter(Boolean)).toEqual(["quote", "name", "body"]);
+  });
+
+  it("returns focus to the opener after a keyboard-opened sheet closes", async () => {
+    await render([firstMessage]);
+    await openSheet(firstMessage);
+    const opener = bubble(firstMessage).querySelector(".chat-message-toolbar button[aria-label='Message actions']");
+    await interact(() => button("Close").click());
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("focuses the composer when replying from the sheet or the toolbar", async () => {
+    await render([firstMessage]);
+    const field = container.querySelector("textarea[name=message]");
+    await openSheet(firstMessage);
+    await interact(() => sheetButton("Reply").click());
+    expect(document.activeElement).toBe(field);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    await interact(() => bubble(firstMessage).querySelector<HTMLButtonElement>(".chat-message-toolbar button[aria-label='Reply']")?.click());
+    expect(document.activeElement).toBe(field);
   });
 
   it("opens the sheet from the Message actions button with the keyboard path and reply closes it", async () => {
@@ -1415,6 +1449,17 @@ describe("dividers", () => {
     expect(labels.slice(1)).toEqual(["Yesterday", "Today"]);
     const first = container.querySelector("[role=separator]");
     expect(first?.textContent).toBe("December 9, 2026");
+  });
+
+  it("moves Today to Yesterday when the local day rolls over", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 10, 23, 59));
+    const items = [message(1, new Date(2026, 11, 10, 12).toISOString())];
+    await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community"
+      initial={{ ...initial, items, firstUnreadSequence: null }} contextMessageId={undefined} />)));
+    expect(separators()).toEqual(["Today"]);
+    await act(() => { vi.advanceTimersByTime(2 * 60_000); return Promise.resolve(); });
+    expect(separators()).toEqual(["Yesterday"]);
   });
 
   it("marks the first unread message with a separator in the same style", async () => {
@@ -1606,6 +1651,34 @@ describe("following the latest message", () => {
     expect(state.top).toBe(500);
     expect(jump()).toBeNull();
     expect(document.activeElement).toBe(timeline());
+  });
+
+  it("keeps following after earlier messages load when the timeline still does not overflow", async () => {
+    state.extra = -500;
+    const older: ChatMessage = { ...firstMessage, id: "0f1e2d3c-4b5a-4968-8a77-665544332211", sequence: 3, body: "Earlier hello", createdAt: "2026-12-10T17:00:00.000Z" };
+    vi.stubGlobal("fetch", withPins(vi.fn((input: string) => Promise.resolve(input.includes("beforeSequence")
+      ? Response.json({ ...initial, items: [older], hasOlder: false, hasNewer: false })
+      : Response.json({})))));
+    await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community"
+      initial={{ ...initial, items: [firstMessage], hasOlder: true, firstUnreadSequence: null }} contextMessageId={undefined} />)));
+    await interact(() => button("Load earlier messages").click());
+    await settle();
+    expect(container.textContent).toContain("Earlier hello");
+    expect(jump()).toBeNull();
+  });
+
+  it("shows Jump to bottom after earlier messages load when the reader is no longer at the bottom", async () => {
+    const older: ChatMessage = { ...firstMessage, id: "0f1e2d3c-4b5a-4968-8a77-665544332211", sequence: 3, body: "Earlier hello", createdAt: "2026-12-10T17:00:00.000Z" };
+    vi.stubGlobal("fetch", withPins(vi.fn((input: string) => Promise.resolve(input.includes("beforeSequence")
+      ? Response.json({ ...initial, items: [older], hasOlder: false, hasNewer: false })
+      : Response.json({})))));
+    await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community"
+      initial={{ ...initial, items: [firstMessage], hasOlder: true, firstUnreadSequence: null }} contextMessageId={undefined} />)));
+    await interact(() => { state.top = 0; timeline().dispatchEvent(new Event("scroll")); });
+    await interact(() => button("Load earlier messages").click());
+    await settle();
+    expect(container.textContent).toContain("Earlier hello");
+    expect(jump()).not.toBeNull();
   });
 
   it("interrupts a smooth scroll when the reader wheels up", async () => {

@@ -88,6 +88,7 @@ export function MessageBubble({
   const desktopMore = useRef<HTMLButtonElement>(null);
   const touchMore = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const heldOpen = useRef(false);
   const backdropPressed = useRef(false);
   const gesture = useRef<{ timer: ReturnType<typeof setTimeout>; scroller: Element; pointerId: number; x: number; y: number } | null>(null);
   const attempt = useRef<{ payload: string; key: string }>();
@@ -116,7 +117,9 @@ export function MessageBubble({
     } else if (opener.current) {
       const from = opener.current;
       opener.current = null;
-      restoreFocus(from);
+      // After a hold the touch button is invisible (no focus ring), so the message itself takes focus.
+      if (heldOpen.current) article.current?.focus({ preventScroll: true });
+      else restoreFocus(from);
     }
   }, [active]);
 
@@ -137,6 +140,7 @@ export function MessageBubble({
 
   function open(next: Exclude<Panel, "none">, from?: HTMLElement | null) {
     if (from !== undefined) opener.current = from;
+    heldOpen.current = false;
     backdropPressed.current = false;
     setError("");
     setCopyStatus("");
@@ -167,6 +171,7 @@ export function MessageBubble({
     const timer = setTimeout(() => {
       stopHold();
       open("sheet", touchMore.current);
+      heldOpen.current = true;
     }, holdDelay);
     scroller.addEventListener("scroll", stopHold, { passive: true });
     gesture.current = { timer, scroller, pointerId: event.pointerId, x: event.clientX, y: event.clientY };

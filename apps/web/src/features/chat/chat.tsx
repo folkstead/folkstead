@@ -83,6 +83,18 @@ export function dayDivider(previous: ChatMessage | undefined, message: ChatMessa
   return new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(day);
 }
 
+/** The current day, refreshed at the next local midnight so Today and Yesterday never go stale. */
+export function useToday() {
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    const next = new Date(today);
+    next.setHours(24, 0, 0, 0);
+    const timer = setTimeout(() => setToday(new Date()), Math.max(next.getTime() - Date.now(), 0) + 50);
+    return () => clearTimeout(timer);
+  }, [today]);
+  return today;
+}
+
 /** True when a message continues the previous author's run: no divider, no repeated header. */
 export function groupsWithPrevious(previous: ChatMessage | undefined, message: ChatMessage, unreadStart: number | null) {
   if (!previous || previous.removed || message.removed || previous.notice || message.notice) return false;
@@ -207,6 +219,10 @@ function ChatMessageRow({ message, community, source, navigate, highlighted, gro
   const name = message.author?.displayName ?? "Former member";
   const markers = <>{message.edited && !message.removed && <span className="meta"> · Edited</span>}{message.pinned && !message.removed && <span className="meta"> · Pinned</span>}</>;
   const owner = community.membership.role === "owner";
+  const quotation = message.quote && <blockquote className="chat-quote"><a href={source.messageUrl(message.quote.messageId)} onClick={clientLink(navigate)}>
+    <p>{message.quote.unavailable ? "Original message unavailable" : message.quote.body}</p>
+    {message.quote.edited && !message.quote.unavailable && <span className="meta">Edited</span>}
+  </a></blockquote>;
   return <MessageBubble message={message} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)}
     parseMessage={source.parse.message} shareLink={urls.share(source.messageUrl(message.id))} fallbackText={attachmentQuote(message)}
     canPost={source.canPost} canReact={source.canReact} canPin={source.pins && owner} canRemove={message.isOwn || (source.ownerRemoval && owner)}
@@ -214,10 +230,7 @@ function ChatMessageRow({ message, community, source, navigate, highlighted, gro
       ? (close) => <ReportMessageForm community={community} thread={{ base: source.base, direct: source.kind === "direct", pageSchema: source.parse.page }} message={message} onChanged={onChanged} onLink={clientLink(navigate)} onClose={close} />
       : undefined}
     highlighted={highlighted} grouped={grouped} onReply={onReply} onChanged={onChanged}>
-    {message.quote && <blockquote className="chat-quote"><a href={source.messageUrl(message.quote.messageId)} onClick={clientLink(navigate)}>
-      <p>{message.quote.unavailable ? "Original message unavailable" : message.quote.body}</p>
-      {message.quote.edited && !message.quote.unavailable && <span className="meta">Edited</span>}
-    </a></blockquote>}
+    {grouped && quotation}
     {grouped ? <>
       <span className="sr-only">{name}</span>
       {(message.edited || message.pinned) && !message.removed && <p className="chat-message-meta">{markers}</p>}
@@ -226,6 +239,7 @@ function ChatMessageRow({ message, community, source, navigate, highlighted, gro
       <span className="author">{name}</span>
       {markers}
     </p>}
+    {!grouped && quotation}
     {(message.removed || message.body) && <p className="reading-text">{message.removed ? "Message removed" : message.body}</p>}
     {!message.removed && message.meetup && <ChatMeetupCard meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
@@ -335,6 +349,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
     if (menuOpen) actionsWrap.current?.querySelector<HTMLAnchorElement>(".chat-composer-menu a")?.focus();
   }, [menuOpen]);
   const composerId = useId();
+  const today = useToday();
   const cardId = useId();
   const promptId = useId();
   const hintId = useId();
@@ -750,12 +765,12 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
           <div className="chat-messages" ref={content}>
           {hasOlder && <Button variant="quiet" disabled={olderPending} onClick={() => void loadOlder()}>Load earlier messages</Button>}
           {shown.length ? shown.map((message, index) => {
-            const label = dayDivider(shown[index - 1], message, new Date());
+            const label = dayDivider(shown[index - 1], message, today);
             return <Fragment key={message.id}>
               {label && <div className="chat-date-divider" role="separator" aria-label={label}>{label}</div>}
               {!contextMessageId && message.sequence === unreadStart.current && <div className="chat-unread-divider" role="separator" aria-label="New messages">New messages</div>}
               {message.notice ? <ChatNotice message={message} slug={community.slug} navigate={navigate} /> : <ChatMessageRow message={message} community={community} source={source} navigate={navigate}
-                highlighted={message.id === contextMessageId} grouped={groupsWithPrevious(shown[index - 1], message, contextMessageId ? null : unreadStart.current)} onReply={() => setReply(message)}
+                highlighted={message.id === contextMessageId} grouped={groupsWithPrevious(shown[index - 1], message, contextMessageId ? null : unreadStart.current)} onReply={() => { setReply(message); document.getElementById(composerId)?.focus({ preventScroll: true }); }}
                 onChanged={(changed) => { if (!mounted.current) return; const prior = known.current.get(changed.id); if (!prior || prior.pinRevision !== changed.pinRevision || prior.version !== changed.version || prior.removed !== changed.removed) setPinRefresh((value) => value + 1); captureAnchor(); setMessages((current) => {
                   const includesChanged = current.some(({ id }) => id === changed.id);
                   const next = safeMerge(current, [changed]).filter(({ id }) => includesChanged || id !== changed.id);
