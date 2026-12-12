@@ -3147,6 +3147,7 @@ it("returns to report pages after sign-in, and only to well-formed ones", async 
     const signupLink = container.querySelector('a[href^="/sign-up"]');
     expect(new URL(signupLink?.getAttribute("href") ?? "", location.origin).searchParams.get("next")).toBeNull();
   }
+});
 
 function meetupViewApi() {
   return mockApi((url) => {

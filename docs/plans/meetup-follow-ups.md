@@ -1,7 +1,8 @@
 # Meetup Follow-ups Implementation Plan
 
 Status: Upcoming Meetup priorities and calendar download merged in PRs #15 and
-#19. Meetup change notices merged in PR #23. Meet again, the time ballot, instant Upcoming and Past switching, and the optional cross-fade are implemented.
+#19. Meetup change notices merged in PR #23. Meet again and the time ballot are implemented. Instant Upcoming and Past
+switching merged in PR #76. The optional cross-fade is implemented.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
@@ -30,7 +31,7 @@ PR. Hands-on testing and explicit merge approval apply separately to each PR.
 | 3 | [Meetup change notices](#3-meetup-change-notices) | 1 for placement in Upcoming |
 | 4 | [Meet again](#4-meet-again) | Shipped Meetups. Coordinate details-page edits with 2 |
 | 5 | [Time ballot](#5-time-ballot) | 1 for the Upcoming page. Coordinate proposal-form changes with 4 |
-| 6 | [Instant Upcoming and Past switching](#6-instant-upcoming-and-past-switching) | 1 and 5 for the Upcoming page. Implemented |
+| 6 | [Instant Upcoming and Past switching](#6-instant-upcoming-and-past-switching) | 1 and 5 for the Upcoming page. Merged in PR #76 |
 | 7 | [Upcoming and Past cross-fade](#7-upcoming-and-past-cross-fade) | 6. Optional, its own PR so it can be reverted alone. Implemented |
 
 The order is a priority recommendation. Avoid concurrent editing of the same
@@ -224,7 +225,7 @@ through the existing community router.
 
 ## 6. Instant Upcoming and Past switching
 
-Status: Implemented.
+Status: Implemented. Merged in PR #76.
 
 Switching between **Upcoming** and **Past** on the Meetups page feels like a
 full page load. The router already navigates on the client, but the route
