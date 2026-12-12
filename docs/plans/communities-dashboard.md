@@ -11,8 +11,10 @@ Status: Slice 1 merged in PR #24. Slice 2 merged in PR #27. Slice 3 merged in PR
 Give signed-in members one place to see what is coming up and what needs their
 attention across their communities. **Your Communities** remains the list for
 browsing and opening communities. Add **Communities Dashboard** as a separate
-signed-in destination, linked from **Your Communities**. Keep the community list
-as the default landing page.
+signed-in destination, linked from **Your Communities**. The community list was
+the default landing page until
+[Open your last community on launch](last-community-on-launch.md), which opens
+the member's last community instead when one is remembered.
 
 Use the caller's active memberships as the initial meaning of “subscribed.”
 Include communities where the caller is a member or owner under the same

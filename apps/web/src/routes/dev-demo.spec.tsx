@@ -78,7 +78,7 @@ it("saves the native session to disk before leaving the page when entering as a 
     const enter = [...container.querySelectorAll("button")].find((node) => node.textContent === "Enter as Dylan H");
     if (!enter) throw new Error("Missing button: Enter as Dylan H");
     await act(() => Promise.resolve(enter.click()));
-    expect(order).toEqual(["/api/dev/demo", "/api/dev/demo/enter/dylan-h", "flush", "assign /communities"]);
+    expect(order).toEqual(["/api/dev/demo", "/api/dev/demo/enter/dylan-h", "flush", "assign /"]);
   } finally {
     act(() => root.unmount());
     container.remove();

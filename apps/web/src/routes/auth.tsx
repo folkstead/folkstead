@@ -3,6 +3,7 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Field, Notice, PageHeader } from "../../../../libs/ui/src/controls";
 import { auth } from "../auth-client";
+import { forgetLastCommunity } from "../last-community";
 import { clearListMemory } from "../list-memory";
 import { flushSession } from "../native";
 import { formText, NoticeContext, useAction } from "../state";
@@ -40,6 +41,7 @@ export function useSignOut(next?: string) {
     signOut: () => void run(async () => {
       const result = await auth.signOut();
       if (result.error) throw new Error("Sign-out failed");
+      forgetLastCommunity();
       await flushSession();
       setNotice("");
       clearListMemory();
@@ -98,7 +100,7 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
           const result = await auth.signIn.email({ email, password });
           if (!result.error) {
             await flushSession();
-            if (isCurrent()) location.assign(next ?? "/communities");
+            if (isCurrent()) location.assign(next ?? "/");
           } else if (result.error.code === "EMAIL_NOT_VERIFIED") {
             setUnverifiedEmail(email);
             setError("Verify your email address before signing in.");
