@@ -1,14 +1,16 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { ZodType } from "zod";
 import { communitiesDashboardSchema, dashboardMeetupLimit, dashboardUnreadCommunitiesSchema } from "@folkstead/contracts/communities-dashboard";
 import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "@folkstead/contracts/communities-dashboard";
-import { BackLink, Button, EmptyState, PageHeader, Skeleton, SkeletonList, SkeletonRegion, SkeletonRows } from "@folkstead/ui/controls";
+import { BackLink, Button, ChevronIcon, Chip, EmptyState, PageHeader, Skeleton, SkeletonList, SkeletonRegion } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import type { IconName } from "@folkstead/ui/icons";
 import { ApiError, api, sessionSchema } from "../api";
 import { localZone } from "../features/meetups/meetup-time";
 import { rememberCount, skeletonCount } from "../list-memory";
+import { CommunityMark, communityLogo } from "./communities";
+import { groupByDay } from "./dashboard-days";
 
 
 /** `refreshing` keeps the last data on screen while a newer copy loads; a skeleton shows only when there is none. */
@@ -24,7 +26,26 @@ function keepData<T>(load: SectionLoad<T>): SectionLoad<T> {
 const loadingSection: SectionLoad<never> = { status: "loading" };
 const dashboardPath = "/api/me/communities/dashboard";
 
-function MeetupSection({ id, icon, title, entries, empty, busy }: {
+function SectionCount({ count, singular, plural }: { count: number; singular: string; plural: string }) {
+  return (
+    <Chip className="dashboard-count">
+      <span aria-hidden="true">{count}</span>
+      <span className="sr-only">{count} {count === 1 ? singular : plural}</span>
+    </Chip>
+  );
+}
+
+/** The community's own mark in its palette, as in the community switcher. */
+function RowMark({ row }: { row: DashboardUnreadCommunities[number] }) {
+  const logo = communityLogo({ id: row.communityId, hasLogo: row.communityHasLogo, logoVersion: row.communityLogoVersion });
+  return (
+    <span className="community-mark" data-theme={row.communityTheme}>
+      <CommunityMark name={row.communityName} logo={logo} />
+    </span>
+  );
+}
+
+function MeetupSection({ id, icon, title, entries, empty, busy, reply }: {
   id: string;
   icon: IconName;
   title: string;
@@ -32,27 +53,48 @@ function MeetupSection({ id, icon, title, entries, empty, busy }: {
   entries: DashboardMeetup[] | undefined;
   empty: string;
   busy: boolean;
+  /** Marks each row as waiting for the member's answer. */
+  reply?: boolean;
 }) {
-  const format = new Intl.DateTimeFormat(undefined, {
-    timeZone: localZone(), weekday: "short", month: "short", day: "numeric", year: "numeric",
-    hour: "numeric", minute: "2-digit",
-  });
+  const zone = localZone();
+  const time = new Intl.DateTimeFormat(undefined, { timeZone: zone, hour: "numeric", minute: "2-digit" });
   return (
     <section className="stack-tight" aria-labelledby={id} aria-busy={busy || undefined}>
-      <PanelHeading icon={icon}><h2 id={id}>{title}</h2></PanelHeading>
+      <PanelHeading icon={icon}>
+        <h2 id={id}>{title}</h2>
+        {entries?.length ? <SectionCount count={entries.length} singular="meetup" plural="meetups" /> : undefined}
+      </PanelHeading>
       {entries === undefined ? <SkeletonList label={`Loading ${title.toLowerCase()}`} count={skeletonCount(id, undefined, dashboardMeetupLimit)} className="item-rows dashboard-rows">
-        {(index) => <>
-          <a aria-hidden="true"><span className="item-title"><Skeleton shape="inline" width={index % 2 ? "45%" : "60%"} /></span></a>
-          <p className="hint"><Skeleton shape="inline" width={index % 2 ? "55%" : "70%"} /></p>
-        </>}
-      </SkeletonList> : entries.length ? <ul className="item-rows dashboard-rows">
-        {entries.map(({ id, title, startAt, communityName, communitySlug }) => (
-          <li key={id}>
-            <Link to="/c/$slug/meetups/$meetupId" params={{ slug: communitySlug, meetupId: id }}><span className="item-title">{title}</span></Link>
-            <p className="hint"><span>{communityName}</span> · <time dateTime={startAt}>{format.format(new Date(startAt))}</time></p>
-          </li>
+        {(index) => <a aria-hidden="true" className="dashboard-row">
+          <span className="dashboard-time"><Skeleton shape="inline" width="80%" /></span>
+          <span className="community-mark"><Skeleton width={28} height={28} /></span>
+          <span className="dashboard-row-body">
+            <span className="dashboard-row-title"><Skeleton shape="inline" width={index % 2 ? "45%" : "60%"} /></span>
+            <span className="hint"><Skeleton shape="inline" width={index % 2 ? "30%" : "40%"} /></span>
+          </span>
+        </a>}
+      </SkeletonList> : entries.length ? <div className="dashboard-agenda">
+        {groupByDay(entries, zone, new Date()).map(({ heading, rows }, index) => (
+          <Fragment key={index}>
+            <h3 className="dashboard-day">{heading}</h3>
+            <ul className="item-rows dashboard-rows">
+              {rows.map((row) => (
+                <li key={row.id}>
+                  <Link className="dashboard-row" to="/c/$slug/meetups/$meetupId" params={{ slug: row.communitySlug, meetupId: row.id }}>
+                    <time className="dashboard-time" dateTime={row.startAt}>{time.format(new Date(row.startAt))}</time>
+                    <RowMark row={row} />
+                    <span className="dashboard-row-body">
+                      <span className="dashboard-row-title">{row.title}</span>
+                      <span className="hint">{row.communityName}</span>
+                    </span>
+                    {reply && <Chip tone="accent">Reply</Chip>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Fragment>
         ))}
-      </ul> : <p className="hint">{empty}</p>}
+      </div> : <p className="hint">{empty}</p>}
     </section>
   );
 }
@@ -69,17 +111,27 @@ function UnreadSection({ id, icon, feedName, to, load, retry }: {
   const unread = sectionData(load);
   return (
     <section className="stack-tight" aria-labelledby={id} aria-busy={load.status === "refreshing" || undefined}>
-      <PanelHeading icon={icon}><h2 id={id}>Unread {feedName}</h2></PanelHeading>
-      {load.status === "loading" && <SkeletonRows label={`Loading unread ${subject}`} count={skeletonCount(id, undefined)} lines={1} className="dashboard-rows" />}
+      <PanelHeading icon={icon}>
+        <h2 id={id}>Unread {feedName}</h2>
+        {unread?.length ? <SectionCount count={unread.length} singular="community" plural="communities" /> : undefined}
+      </PanelHeading>
+      {load.status === "loading" && <SkeletonList label={`Loading unread ${subject}`} count={skeletonCount(id, undefined)} className="item-rows dashboard-rows">
+        {(index) => <a aria-hidden="true" className="dashboard-row">
+          <span className="community-mark"><Skeleton width={28} height={28} /></span>
+          <span className="dashboard-row-body"><span className="dashboard-row-title"><Skeleton shape="inline" width={index % 2 ? "48%" : "62%"} /></span></span>
+        </a>}
+      </SkeletonList>}
       {(load.status === "error" || load.status === "retrying") && <div className="row">
         <p className="error" role="alert">We couldn’t load unread {subject}.</p>
         <Button variant="secondary" pending={load.status === "retrying"} onClick={retry}>Try again</Button>
       </div>}
       {unread !== undefined && (unread.length ? <ul className="item-rows dashboard-rows">
-        {unread.map(({ communityName, communitySlug }) => (
-          <li key={communitySlug}>
-            <Link to={to} params={{ slug: communitySlug }} aria-label={`${communityName}, ${feedName}`}>
-              <span className="item-title">{communityName}</span>
+        {unread.map((row) => (
+          <li key={row.communitySlug}>
+            <Link className="dashboard-row" to={to} params={{ slug: row.communitySlug }} aria-label={`${row.communityName}, ${feedName}`}>
+              <RowMark row={row} />
+              <span className="dashboard-row-body"><span className="dashboard-row-title">{row.communityName}</span></span>
+              <ChevronIcon />
             </Link>
           </li>
         ))}
@@ -238,16 +290,20 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
         </EmptyState>
       )}
       {(holding || meetups.status === "error" || (meetupData?.hasCommunities)) && <div className="stack" aria-hidden={holding || undefined}>
-        <div className="panel stack panel-groups">
-          {meetups.status === "error" && <div className="row">
+        {meetups.status === "error" && <div className="panel">
+          <div className="row">
             <p className="error" role="alert">We couldn’t load meetups.</p>
             <Button variant="secondary" onClick={() => void refresh()}>Try again</Button>
-          </div>}
-          {(holding || meetupData) && <>
+          </div>
+        </div>}
+        {(holding || meetupData) && <>
+          <div className="panel">
             <MeetupSection id="upcoming-meetups" icon="calendar" title="Upcoming Meetups" entries={meetupData?.upcoming} empty="No upcoming meetups." busy={refreshing} />
-            <MeetupSection id="needs-your-reply" icon="reply" title="Needs Your Reply" entries={meetupData?.needsReply} empty="No meetups need your reply." busy={refreshing} />
-          </>}
-        </div>
+          </div>
+          <div className="panel">
+            <MeetupSection id="needs-your-reply" icon="reply" title="Needs Your Reply" entries={meetupData?.needsReply} empty="No meetups need your reply." busy={refreshing} reply />
+          </div>
+        </>}
         <div className="panel stack panel-groups">
           <UnreadSection id="unread-announcements" icon="megaphone" feedName="Announcements" to="/c/$slug/chat/announcements"
             load={holding ? loadingSection : announcements} retry={() => void refresh("announcements")} />

@@ -1,6 +1,7 @@
 # Communities Dashboard
 
 Status: Slice 1 merged in PR #24. Slice 2 merged in PR #27. Slice 3 merged in PR #31.
+Slice 4 implemented in this PR, pending merge.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [First community journey](first-community-journey.md) ·
@@ -27,6 +28,7 @@ eligibility rules. The first slice needs no additional follow settings.
 | [1. Meetup overview](#slice-1--meetup-overview) | See upcoming Meetups and proposals that need a reply across communities | Existing community memberships and Meetup priorities |
 | [2. Unread Announcements](#slice-2--unread-announcements) | See which communities have new Announcements and open the relevant feed | Dashboard Slice 1 and Community Chat Slice 1 |
 | [3. Unread Community Chat](#slice-3--unread-community-chat) | See which communities have unread Chat activity and pick up where you left off | Dashboard Slice 2 and Community Chat Slice 1 |
+| [4. Agenda layout and community marks](#slice-4--agenda-layout-and-community-marks) | Read the week as a day-by-day agenda and tell communities apart by their mark | Dashboard Slice 3 |
 
 Deliver and review one slice at a time. Meetups shipped first, followed by
 Announcements. Slice 3 was approved for implementation after Slice 2 merged.
@@ -139,6 +141,86 @@ community names and links to keep messages inside the authorized feed. On a
 phone-width viewport, open a Chat link and check that the feed resumes at the
 unread divider. Return to the dashboard and check that only the feed you read
 has cleared.
+
+## Slice 4 — Agenda layout and community marks
+
+Status: implemented in this PR, pending merge. Approved as the "C · Agenda"
+design of a three-variant mockup review.
+
+Redesign the page so the week reads like an agenda and each row says which
+community it belongs to at a glance. Behavior, requests, loading, refresh, error,
+retry, and empty states from Slices 1–3 are unchanged.
+
+- **Three panels.** **Upcoming Meetups**, **Needs Your Reply**, and one panel
+  holding **Unread Announcements** and **Unread Community Chat**, which stay
+  divided as before.
+- **Count pills.** Each section heading keeps its icon tile and gains a small
+  muted count of the rows shown, once loaded. A section with no rows shows no
+  pill. The number is hidden from assistive technology and replaced by visually
+  hidden text such as "3 meetups" or "2 communities", so the section's accessible
+  name stays its title.
+- **Day groups.** Meetup rows keep the server's order and are grouped by day in the
+  viewer's local zone. Each day has a small uppercase muted `h3`: "Today",
+  "Tomorrow", otherwise a weekday and date such as "Monday, Dec 14", with the year
+  only when it is not the current year.
+- **Meetup row.** One link to the same Meetup detail as before: time (in a `time`
+  element, tabular numerals, fixed width), the community's mark, the title in
+  the normal text color (no longer the primary green) and the community name under
+  it. **Needs Your Reply** rows end with a small accent **Reply** chip; it is
+  visual, and the link stays the only interactive element. Rows keep a 44px or
+  larger touch target and wrap long titles.
+- **Unread row.** The community's mark, its name, and a trailing chevron. Links and
+  `aria-label`s are unchanged.
+- **Community mark.** The same mark the community switcher shows: the community's
+  logo, or its first initial on its palette color. It sits in an element with the
+  community's `data-theme`, so it uses design tokens and follows light and dark
+  mode. The switcher's `community-switcher-mark` class became the shared
+  `community-mark` class.
+- **Skeletons.** Loading rows have the same parts (time, mark, two lines), so the
+  list does not jump when data arrives.
+
+### Contract change
+
+Additive. Each row of the meetups dashboard (`upcoming`, `needsReply`) and of both
+unread lists gains `communityId`, `communityTheme`, `communityHasLogo`, and an
+optional `communityLogoVersion` (omitted when there is no logo). The server fills
+them in the existing dashboard queries from the same community theme and logo
+records the community projection uses, still limited to the caller's active
+memberships. The web app builds the logo URL with the same helper as the
+community list.
+
+### Virtue Crew reference
+
+Checked at
+[`59f08a4`](https://github.com/octadecimal/virtue-crew/tree/59f08a4f1139973cdc8a1db63acb170598594282/client/src).
+Virtue Crew has one crew, so it has no cross-community dashboard and no community
+marks, and its
+[Meetups list](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L347-L365)
+is grouped by status ("Unanswered Proposals", "Upcoming Meetups"), not by day,
+with the weekday and time in each row's hint. Its nearest day-grouping is the
+[Around the crew feed](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/home.tsx#L226-L238),
+which inserts a "Today", "Yesterday", or dated divider when the day changes.
+
+Carried forward: day labels that say "Today" before a date, and a weekday with each
+meetup time. Intentionally different: Folkstead groups upcoming meetups by day
+under real headings (looking ahead, so "Tomorrow" rather than "Yesterday"), shows
+the community because a member belongs to several, and does not mark replies with
+Virtue Crew's reply-status icon but with a **Reply** chip. This changes no
+[parity](virtue-crew-parity.md) row.
+
+### Verification
+
+- Unit tests cover day grouping across zones and the year rule, headings, the mark's
+  `data-theme`, the logo URL, the count pills and their hidden text, the **Reply**
+  chip only in **Needs Your Reply**, and the skeleton matching the loaded row.
+  API tests cover the new fields for communities with different themes and a logo.
+- Browser: on a phone-width viewport, sign in with a member of two communities with
+  different themes, a Meetup tomorrow, and a proposal awaiting a reply. Check
+  that the three panels fit without sideways scrolling, each count pill matches its rows,
+  the day headings read "Today" and "Tomorrow" then a dated heading, each row shows
+  time, mark, title, and community name, and a long title wraps. Check that
+  **Needs Your Reply** rows show **Reply**, rows open the same Meetup, unread rows
+  show a chevron and open the same feeds, and the marks follow dark mode.
 
 ## Out of scope
 

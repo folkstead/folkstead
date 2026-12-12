@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import sharp from "sharp";
 import { expect, it } from "vitest";
 import { chatMessageSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
 import { dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
@@ -19,16 +20,23 @@ it("summarizes unread chat feeds independently for active memberships without up
     const account = app.db.select({ id: user.id }).from(user).where(eq(user.email, viewerEmail)).get();
     if (!account) throw new Error("Missing dashboard viewer account");
 
-    async function createCommunity(name: string, cookie: string) {
+    async function createCommunity(name: string, cookie: string, theme = "grove") {
       const response = await app.request("/api/communities", {
         cookie, headers: { "idempotency-key": randomUUID() },
-        json: { name, purpose: "Talk together", guidelines: "Be kind", displayName: "Owner", theme: "grove" },
+        json: { name, purpose: "Talk together", guidelines: "Be kind", displayName: "Owner", theme },
       });
       expect(response.status).toBe(201);
       return communitySchema.parse(await response.json());
     }
     const west = await createCommunity("West group", owner);
-    const east = await createCommunity("East group", owner);
+    const east = await createCommunity("East group", owner, "berry");
+    const logoResponse = await app.request(`/api/communities/${east.id}/logo`, {
+      method: "PUT", cookie: owner, headers: { "content-type": "image/png" },
+      body: new Uint8Array(await sharp({ create: { width: 8, height: 8, channels: 3, background: "blue" } }).png().toBuffer()),
+    });
+    expect(logoResponse.status).toBe(204);
+    const eastLogoVersion = communitySchema.parse(await (await app.request(`/api/communities/${east.slug}`, { cookie: owner })).json()).logoVersion;
+    expect(eastLogoVersion).toMatch(/^[a-f0-9]{16}$/);
     const quiet = await createCommunity("Quiet group", owner);
     const own = await createCommunity("Own group", viewer);
     const privateGroup = await createCommunity("Private group", owner);
@@ -82,9 +90,11 @@ it("summarizes unread chat feeds independently for active memberships without up
     await catchUp(west.id, westAnnouncement.sequence, owner);
     const positions = app.db.select().from(chatReadPosition).all();
 
-    const eastEntry = { communityName: east.name, communitySlug: east.slug };
-    const quietEntry = { communityName: quiet.name, communitySlug: quiet.slug };
-    const westEntry = { communityName: west.name, communitySlug: west.slug };
+    const eastEntry = {
+      communityName: east.name, communitySlug: east.slug, communityId: east.id, communityTheme: "berry", communityHasLogo: true, communityLogoVersion: eastLogoVersion,
+    };
+    const quietEntry = { communityName: quiet.name, communitySlug: quiet.slug, communityId: quiet.id, communityTheme: "grove", communityHasLogo: false };
+    const westEntry = { communityName: west.name, communitySlug: west.slug, communityId: west.id, communityTheme: "grove", communityHasLogo: false };
     expect(await dashboard()).toEqual([eastEntry, westEntry]);
     expect(await dashboard(chatDashboardPath)).toEqual([quietEntry]);
     expect((await app.request(announcementDashboardPath)).status).toBe(401);

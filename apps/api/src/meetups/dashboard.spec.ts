@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import sharp from "sharp";
 import { expect, it } from "vitest";
 import { communitiesDashboardSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
@@ -22,16 +23,23 @@ it("returns private meetup priorities across active memberships, ordered before 
     const account = app.db.select({ id: user.id }).from(user).where(eq(user.email, viewerEmail)).get();
     if (!account) throw new Error("Missing dashboard fixture account");
 
-    async function createCommunity(name: string, cookie: string) {
+    async function createCommunity(name: string, cookie: string, theme = "grove") {
       const response = await app.request("/api/communities", {
         cookie, headers: { "idempotency-key": randomUUID() },
-        json: { name, purpose: "Make plans", guidelines: "Be kind", displayName: "Organizer", theme: "grove" },
+        json: { name, purpose: "Make plans", guidelines: "Be kind", displayName: "Organizer", theme },
       });
       expect(response.status).toBe(201);
       return communitySchema.parse(await response.json());
     }
     const north = await createCommunity("North dashboard group", owner);
-    const east = await createCommunity("East dashboard group", viewer);
+    const east = await createCommunity("East dashboard group", viewer, "plum");
+    const logoResponse = await app.request(`/api/communities/${east.id}/logo`, {
+      method: "PUT", cookie: viewer, headers: { "content-type": "image/png" },
+      body: new Uint8Array(await sharp({ create: { width: 8, height: 8, channels: 3, background: "blue" } }).png().toBuffer()),
+    });
+    expect(logoResponse.status).toBe(204);
+    const eastLogoVersion = communitySchema.parse(await (await app.request(`/api/communities/${east.slug}`, { cookie: viewer })).json()).logoVersion;
+    expect(eastLogoVersion).toMatch(/^[a-f0-9]{16}$/);
     const foreign = await createCommunity("Private dashboard group", owner);
     const organizers = new Map(app.db.select({ id: membership.id, communityId: membership.communityId }).from(membership).all()
       .map(({ id, communityId }) => [communityId, id]));
@@ -87,7 +95,9 @@ it("returns private meetup priorities across active memberships, ordered before 
     expect(page.upcoming.map(({ title }) => title)).toEqual(["East first", "North tie", "East tie", "Confirmed 4", "Confirmed 5"]);
     expect(page.upcoming[1]).toEqual({
       id: tiedNorth.id, title: tiedNorth.title, startAt: "2040-01-15T10:03:00.000Z", communityName: north.name, communitySlug: north.slug,
+      communityId: north.id, communityTheme: "grove", communityHasLogo: false,
     });
+    expect(page.upcoming[0]).toMatchObject({ communityId: east.id, communityTheme: "plum", communityHasLogo: true, communityLogoVersion: eastLogoVersion });
     expect(page.needsReply.map(({ title }) => title)).toEqual(["North plans", "East plans", "Proposal 4", "Proposal 5", "Proposal 6"]);
     const northPage = meetupPageSchema.parse(await (await app.request(`/api/communities/${north.id}/meetups`, { cookie: viewer })).json());
     expect(northPage.items.map(({ id }) => id)).not.toContain(firstProposal.id);
