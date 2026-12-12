@@ -301,6 +301,25 @@ reruns API tasks.
   change to `libs/ui` leaves `api` tasks cached; a change to `libs/contracts`
   reruns both apps.
 
+As implemented: Status: implemented in [#156](https://github.com/folkstead/folkstead/pull/156).
+
+- `libs/contracts` and `libs/ui` each have a `project.json` with lint and type
+  check targets and a `tsconfig.json` of their own: contracts are checked as
+  the API compiles them (`NodeNext`), the UI as the web app does (`Bundler`,
+  JSX, DOM). ESLint reads the lib configs first; its rules are unchanged. The
+  web app's lint no longer covers `libs`. Neither lib had specs, so neither
+  has a test target.
+- `nx.json` turns on source analysis (`pluginsConfig["@nx/js"]`), which infers
+  `api` → `contracts` and `web-e2e` → `contracts` from relative imports. The
+  web app imports the libs through aliases in its own `tsconfig.json`, which
+  Nx does not read, so `web` lists `ui` and `contracts` as implicit
+  dependencies. Analysis also found `web` → `tools` (the Vite config reads the
+  release history).
+- Verified: `libs/ui` change, `api` lint, type check, test, and build read
+  from cache; `libs/contracts` change, both apps rerun. `web-e2e` reruns
+  for either through `web`. Unit tests unchanged: web 787, API 595, tools 27,
+  deploy 11.
+
 **9. Module boundary lint.** The dependency rules are enforced before
 features are moved.
 

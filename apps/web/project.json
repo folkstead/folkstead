@@ -2,9 +2,10 @@
   "name": "web",
   "projectType": "application",
   "sourceRoot": "apps/web/src",
+  "implicitDependencies": ["ui", "contracts"],
   "targets": {
     "dev": { "command": "vite --config apps/web/vite.config.ts" },
-    "lint": { "command": "eslint apps/web libs" },
+    "lint": { "command": "eslint apps/web" },
     "typecheck": { "command": "tsc -p apps/web --noEmit" },
     "test": { "command": "vitest run --config apps/web/vite.config.ts" },
     "build": {
