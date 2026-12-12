@@ -3,7 +3,7 @@
 Status: Slice 1 was authorized on Dec 12, 2026 and its mockup approved the same
 day. Its build is paused until the remaining plans are written and put in one
 build order. Slice 9 (community time zone and notice switches) is implemented
-in PR #PRNUM. Slices 2 to 8 and 10 to 13 are proposed. Product decisions are
+in PR #131. Slices 2 to 8 and 10 to 13 are proposed. Product decisions are
 listed below.
 
 This is the one plan for Chat slices still to build. It combines the earlier
