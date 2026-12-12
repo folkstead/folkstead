@@ -1,5 +1,5 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, useState } from "react";
+import { act, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Community } from "@folkstead/contracts/community";
@@ -145,8 +145,8 @@ describe("switchDestination", () => {
 });
 
 describe("community switcher", () => {
-  it("reads Communities on platform pages and lists nothing until opened", async () => {
-    const fetcher = mockApi(standard());
+  it("reads Communities on platform pages and keeps the menu closed", async () => {
+    mockApi(standard());
     await visit("/communities");
     expect(trigger().textContent).toBe("Communities");
     expect(trigger().getAttribute("aria-label")).toBeNull();
@@ -155,7 +155,6 @@ describe("community switcher", () => {
     expect(trigger().querySelector(".mark")).toBeNull();
     expect(container.querySelector(".community-switcher")?.hasAttribute("data-current-community")).toBe(false);
     expect(menu()).toBeNull();
-    expect(requests(fetcher, unreadPath)).toHaveLength(0);
     expect(container.querySelector(".account-nav-link")).toBeNull();
     expect(container.querySelector(".brand-community")).toBeNull();
   });
@@ -166,16 +165,32 @@ describe("community switcher", () => {
     expect(container.querySelector(".community-switcher")).toBeNull();
   });
 
-  it("shows the current community's mark and name at once, without loading the list", async () => {
-    const fetcher = mockApi(standard());
+  it("shows the current community's mark and name at once", async () => {
+    mockApi(standard());
     await visit("/c/sunday-table/members");
     expect(trigger().getAttribute("aria-label")).toBe("Sunday Table, switch community");
     expect(trigger().querySelector(".community-switcher-name")?.textContent).toBe("Sunday Table");
     expect(trigger().querySelector("[data-theme]")?.getAttribute("data-theme")).toBe("clay");
     expect(trigger().querySelector(".mark")?.textContent).toBe("S");
     expect(container.querySelector(".community-switcher")?.getAttribute("data-current-community")).toBe("true");
-    expect(requests(fetcher, listPath)).toHaveLength(0);
-    expect(requests(fetcher, unreadPath)).toHaveLength(0);
+  });
+
+  it("preloads the list, counts, and logos so the first open shows them without filling in", async () => {
+    const images: string[] = [];
+    vi.stubGlobal("Image", class { set src(value: string) { images.push(value); } });
+    const fetcher = mockApi((path) => path === listPath
+      ? Response.json([sunday, { ...grove, hasLogo: true, logoVersion: "0123456789abcdef" }, hollow])
+      : standard([{ communitySlug: "morning-grove", unread: 3 }])(path));
+    await visit("/c/sunday-table/members");
+    expect(menu()).toBeNull();
+    expect(requests(fetcher, listPath)).toHaveLength(1);
+    expect(requests(fetcher, unreadPath)).toHaveLength(1);
+    expect(images).toEqual([`/api/communities/${grove.id}/logo?v=0123456789abcdef`]);
+    await interact(() => trigger().click());
+    expect(container.querySelector("#community-switcher-menu [role=status]")).toBeNull();
+    expect(rows()).toHaveLength(3);
+    expect(rows()[1]?.querySelector(".unread-count")?.textContent).toBe("3");
+    expect(requests(fetcher, listPath)).toHaveLength(2);
   });
 
   it("lists communities with unread counts and marks the current one", async () => {
@@ -245,11 +260,23 @@ describe("community switcher", () => {
     expect(rows().map((row) => row.getAttribute("href"))).toEqual(["/c/sunday-table/admin", "/c/morning-grove/home", "/c/quiet-hollow/admin"]);
   });
 
+  it("still preloads when StrictMode remounts it and aborts the first load", async () => {
+    const fetcher = mockApi(standard());
+    const app = createRouter({ ...router.options, history: createMemoryHistory({ initialEntries: ["/c/sunday-table/members"] }) });
+    await interact(() => root.render(<StrictMode><RouterProvider router={app} /></StrictMode>));
+    await act(() => Promise.resolve());
+    const lists = requests(fetcher, listPath).map(([, init]) => init?.signal?.aborted);
+    expect(lists.at(-1)).toBe(false);
+    await interact(() => trigger().click());
+    expect(container.querySelector("#community-switcher-menu [role=status]")).toBeNull();
+    expect(rows()).toHaveLength(3);
+  });
+
   it("shows the previous list at once while a reopened menu refreshes", async () => {
     const second = Promise.withResolvers<Response>();
     let calls = 0;
     mockApi((path) => {
-      if (path === listPath) return ++calls === 1 ? Response.json(all) : second.promise;
+      if (path === listPath) return ++calls <= 2 ? Response.json(all) : second.promise;
       if (path === unreadPath) return Response.json([]);
       return Response.json(members);
     });
@@ -266,14 +293,14 @@ describe("community switcher", () => {
     expect(rows()).toHaveLength(1);
   });
 
-  it("shows a labelled skeleton while the first list loads", async () => {
-    const pending = Promise.withResolvers<Response>();
-    mockApi((path) => path === listPath ? pending.promise : standard()(path));
+  it("shows a labelled skeleton when opened before the first list arrives", async () => {
+    const pending = Promise.withResolvers<Community[]>();
+    mockApi((path) => path === listPath ? pending.promise.then((list) => Response.json(list)) : standard()(path));
     await visit("/c/sunday-table/members");
     await interact(() => trigger().click());
     expect(container.querySelector("#community-switcher-menu [role=status]")?.textContent).toBe("Loading communities");
     expect(container.querySelectorAll("#community-switcher-menu .community-switcher-links a")).toHaveLength(3);
-    await interact(() => pending.resolve(Response.json(all)));
+    await interact(() => pending.resolve(all));
     await act(() => Promise.resolve());
     expect(container.querySelector("#community-switcher-menu [role=status]")).toBeNull();
     expect(rows()).toHaveLength(3);
@@ -283,7 +310,7 @@ describe("community switcher", () => {
     const retry = Promise.withResolvers<Response>();
     let calls = 0;
     mockApi((path) => {
-      if (path === listPath) return ++calls === 1 ? new Response(null, { status: 500 }) : retry.promise;
+      if (path === listPath) return ++calls <= 2 ? new Response(null, { status: 500 }) : retry.promise;
       return standard()(path);
     });
     await visit("/c/sunday-table/members");
@@ -359,17 +386,18 @@ describe("community switcher", () => {
       return standard()(path);
     });
     await visit("/c/sunday-table/members");
-    await interact(() => trigger().click());
     expect(signals.map((signal) => signal?.aborted)).toEqual([false, false]);
     await interact(() => trigger().click());
-    expect(signals.map((signal) => signal?.aborted)).toEqual([true, true]);
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, true, false, false]);
+    await interact(() => trigger().click());
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, true, true, true]);
   });
 
   it("starts afresh for a different account, never showing the previous account's communities", async () => {
-    const next = Promise.withResolvers<Response>();
+    const next = Promise.withResolvers<Community[]>();
     let lists = 0;
     mockApi((path) => {
-      if (path === listPath) return ++lists === 1 ? Response.json([sunday, grove]) : next.promise;
+      if (path === listPath) return ++lists <= 2 ? Response.json([sunday, grove]) : next.promise.then((list) => Response.json(list));
       return Response.json([]);
     });
     let signIn: (email: string) => void = () => undefined;
@@ -390,7 +418,7 @@ describe("community switcher", () => {
     expect(container.textContent).not.toContain("Sunday Table");
     expect(container.textContent).not.toContain("Morning Grove");
     expect(container.querySelector("#community-switcher-menu [role=status]")?.textContent).toBe("Loading communities");
-    await interact(() => next.resolve(Response.json([hollow])));
+    await interact(() => next.resolve([hollow]));
     await act(() => Promise.resolve());
     expect(rows().map((row) => row.querySelector(".community-switcher-row-name")?.textContent)).toEqual(["Quiet Hollow"]);
   });

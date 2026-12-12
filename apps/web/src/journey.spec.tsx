@@ -118,9 +118,12 @@ const cancelled: MeetupChangeNotice = {
 
 type Handler = (path: string, options?: RequestInit) => Response | Promise<Response>;
 
-function mockApi(handler: Handler, unread?: Handler) {
+/** `handler` sees the member's community list only when `communities` is set; otherwise the list is empty for the header switcher's preload. */
+function mockApi(handler: Handler, unread?: Handler, { communities = false }: { communities?: boolean } = {}) {
   const fetcher = vi.fn((path: string, options?: RequestInit) => {
     if (path === "/api/session") return Promise.resolve(Response.json({ email: "north@example.test" }));
+    // The header switcher preloads on every signed-in page; its own spec covers it.
+    if (path === "/api/me/communities/unread" || (path === "/api/me/communities" && !communities)) return Promise.resolve(Response.json([]));
     if (/^\/api\/communities\/[\w-]+\/members\/access$/.test(path)) {
       return Promise.resolve(Response.json({ members: [] }));
     }
@@ -179,7 +182,7 @@ it("offers the guided create flow from an empty communities list", async () => {
 });
 
 it("shows one filled action, a Dashboard row, and an Owner chip on owned communities only", async () => {
-  mockApi(() => Response.json([first, { ...second, membership: { displayName: "North in the grove", role: "member" } }]));
+  mockApi(() => Response.json([first, { ...second, membership: { displayName: "North in the grove", role: "member" } }]), undefined, { communities: true });
   await visit("/communities");
   expect(container.querySelectorAll(".page-header-actions .button").length).toBe(1);
   expect(container.querySelector(".page-header-actions .button--primary")?.textContent).toBe("Create a community");

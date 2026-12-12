@@ -202,7 +202,7 @@ on `journey.spec.tsx` (unread activity), `community-switcher.spec.tsx`,
 switcher, and Home.
 
 **Smoke** With the API stopped, Home shows the unread error and **Try again**
-recovers. The switcher lists communities on each open. Pins page with
+recovers. The switcher preloads its list and refreshes it on each open. Pins page with
 **Earlier pins** and refresh on focus. The report panel shows what will be
 shared.
 

@@ -37,9 +37,11 @@ Design decisions made with the slice:
   menu, which keeps identity, Staff Reports, and Sign out.
 - The count is unread Announcements plus unread Community Chat, using the same
   rules as each community's Home. It shows as a number, capped at 99+.
-- The list and counts load when the switcher opens. A reopened switcher shows
-  the previous list while it refreshes. A failed load offers an inline retry
-  and keeps the links below the list usable.
+- The list, counts, and community logos preload once after sign-in, so the
+  first open on a phone shows the finished sheet instead of skeleton rows,
+  late badges, and logos popping in. Each open refreshes them in the background
+  while showing the previous list. A failed load offers an inline retry and
+  keeps the links below the list usable.
 - **Your Communities** remained the default landing page in this slice.
   [Open your last community on launch](last-community-on-launch.md) later
   changed launches to open the last community.
