@@ -8,5 +8,14 @@
     "rootDir": "../.."
   },
   // tsx applies these options (decorators among them) only to included files, so the API-side libraries are included too.
-  "include": ["**/*.ts", "../../libs/contracts/src/**/*.ts", "../../libs/*/api/src/**/*.ts", "../../libs/*/contracts/src/**/*.ts"]
+  // tsc reads their declarations instead, through the references below.
+  "include": ["**/*.ts", "../../libs/contracts/src/**/*.ts", "../../libs/*/api/src/**/*.ts", "../../libs/*/contracts/src/**/*.ts"],
+  // Libraries are TypeScript projects of their own. tsc reads the declarations their typecheck emits, so this app checks
+  // only its own files. See "Before Slice 11" in docs/plans/ci-and-monorepo-structure.md.
+  "references": [
+    { "path": "../../libs/contracts" },
+    { "path": "../../libs/platform/api" },
+    { "path": "../../libs/usual-times/api" },
+    { "path": "../../libs/usual-times/contracts" }
+  ]
 }

@@ -5,6 +5,9 @@
   "sourceRoot": "libs/platform/api/src",
   "targets": {
     "lint": { "command": "eslint libs/platform/api" },
-    "typecheck": { "command": "tsc -p libs/platform/api --noEmit" }
+    "typecheck": {
+      "command": "tsc -p libs/platform/api && node tools/check-library-declarations.ts libs/platform/api",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    }
   }
 }

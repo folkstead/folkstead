@@ -14,11 +14,17 @@ export const DATABASE = Symbol("database");
  */
 export type Database = BetterSQLite3Database<Record<string, unknown>>;
 
+/** An opened database: drizzle typed with `TSchema`, over the better-sqlite3 connection it closes. */
+export interface OpenedDatabase<TSchema extends Record<string, unknown>> {
+  db: BetterSQLite3Database<TSchema> & { $client: Sqlite.Database };
+  close: () => void;
+}
+
 /**
  * Opens the database and applies the migrations, which the app keeps in apps/api/migrations (read from the working
  * directory, which is the repository or release root). `schema` gives authentication its tables.
  */
-export function openDatabase<TSchema extends Record<string, unknown>>(path: string, schema: TSchema) {
+export function openDatabase<TSchema extends Record<string, unknown>>(path: string, schema: TSchema): OpenedDatabase<TSchema> {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const sqlite = new Sqlite(path, { timeout: 5_000 });
   try {

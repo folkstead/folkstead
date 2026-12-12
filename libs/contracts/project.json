@@ -5,6 +5,9 @@
   "sourceRoot": "libs/contracts/src",
   "targets": {
     "lint": { "command": "eslint libs/contracts" },
-    "typecheck": { "command": "tsc -p libs/contracts --noEmit" }
+    "typecheck": {
+      "command": "tsc -p libs/contracts && node tools/check-library-declarations.ts libs/contracts",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    }
   }
 }

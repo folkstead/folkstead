@@ -583,6 +583,67 @@ Invitations, Communities.
 - Proceed only if the Slice 10 record supports it. Each move rewrites many
   import paths, so schedule each feature when no slice for it is in flight.
 
+Before Slice 11:
+
+- **Decision (2026-12-12):** the user chose "Prep first, then CI-11": do the
+  Slice 10 recommendations first (this change, and separate PRs removing the
+  re-export shims), then move the nine features, then Slice 12.
+- **Apps no longer lint or type-check library files.** Every library is a
+  TypeScript project of its own (`composite`), and its `typecheck` emits
+  declarations to `dist/out-tsc/<library>`. Apps and libraries list the
+  libraries they import under `references`, so `tsc` reads those declarations
+  instead of the library source, and each file is checked by one project only.
+  Compiler settings are unchanged. The release does not ship `dist/out-tsc`.
+- **Nx hashes declarations, not source.** `lint` and `typecheck` depend on
+  `^typecheck` and take their dependencies' `.d.ts` files as inputs
+  (`declarations` in `nx.json`), not their source. A change inside a library
+  that leaves its declarations unchanged reruns only that library's checks,
+  and the app's tests and build. A change to an exported type reruns the
+  apps' checks and fails them if they break (probed with a new required
+  parameter on `usualTimesRoutes`). `test` and `build` still read dependency
+  source.
+- **Files outside libraries stay source inputs.** `tools` and app files emit
+  no declarations, so the targets that import them list them: `web` lint and
+  type check take `tools/app-version-history.ts`, and `web-e2e` also takes
+  `apps/web/vite.config.ts`.
+- **Unresolvable declarations are checked.** Under pnpm, TypeScript can name a
+  package in a declaration that resolves only through another package. Apps
+  skip library checks, so such a type silently becomes `any`; this happened to
+  `usualTimesRoutes` (`@tanstack/router-core`), which is now a direct dev
+  dependency. Each library's `typecheck` runs
+  `tools/check-library-declarations.ts`, which type-checks its emitted
+  declarations without `skipLibCheck` and fails on any error.
+- **Unchanged:** Vite and Vitest still read library source through the
+  `folkstead-source` condition. tsx still reads `apps/api/tsconfig.json`, whose
+  `include` keeps the API libraries for decorators; tsc reads their
+  declarations instead. drizzle-kit, the single `tsc` API build to
+  `dist/api` (`tsconfig.build.json` does not inherit `references`), and the
+  release package are unchanged.
+- Running `tsc -p` on an app directly needs its libraries' declarations first;
+  `pnpm typecheck` builds them in order.
+- Each feature library in Slice 11 adds `composite`, `outDir`, and its
+  `references`, the same `typecheck` command as the others, and a reference
+  from each project that imports it.
+
+Task times, measured as in Slice 10 (warm local Nx cache, Windows laptop,
+`nx run-many -t lint typecheck test build`, two samples each, mean). Before
+is `60299c2`; a first before run on a busier machine gave 4–10 s more, so the
+table uses a second run.
+
+| Change | Before | After | Tasks that ran after |
+| --- | --- | --- | --- |
+| None | 1.4 s | 1.3 s | none |
+| Inside the feature, web (`usual-times-grid.tsx`) | 37.0 s | 17.2 s | `usual-times-web` (lint, typecheck, test), `web` (test, build), `web-e2e:test` |
+| Inside the feature, API (`usual-times.service.ts`) | 40.4 s | 33.7 s | `usual-times-api` (lint, typecheck, test), `api` (test, build), `web-e2e:test` |
+| Another feature, web (`meetup-form.tsx`) | 28.7 s | 22.3 s | `web`, `web-e2e:test` |
+| Another feature, API (`meetups.service.ts`) | 33.4 s | 32.4 s | `api`, `web-e2e:test` |
+
+- The Slice 10 regression is gone: both inside-feature cases are below the
+  pilot's pre-Slice 10 figures (26.9 s and 34.3 s). The API case is dominated
+  by the app's tests and build, which still rerun.
+- `web-e2e` lint and type check no longer rerun for app changes: they read
+  only contracts declarations and the web Vite config.
+
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.
 

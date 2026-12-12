@@ -5,7 +5,10 @@
   "sourceRoot": "libs/usual-times/web/src",
   "targets": {
     "lint": { "command": "eslint libs/usual-times/web" },
-    "typecheck": { "command": "tsc -p libs/usual-times/web --noEmit" },
+    "typecheck": {
+      "command": "tsc -p libs/usual-times/web && node tools/check-library-declarations.ts libs/usual-times/web",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
     "test": { "command": "vitest run --config libs/usual-times/web/vite.config.ts" }
   }
 }

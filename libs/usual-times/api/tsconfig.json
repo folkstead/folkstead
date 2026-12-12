@@ -5,7 +5,15 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "types": ["node"],
-    "noEmit": true
+    // Emits declarations for the projects that import this one (see "Before Slice 11" in docs/plans/ci-and-monorepo-structure.md).
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "../../../dist/out-tsc/libs/usual-times/api"
   },
-  "include": ["src/**/*.ts", "vitest.config.ts"]
+  "include": ["src/**/*.ts", "vitest.config.ts"],
+  "references": [
+    { "path": "../../platform/api" },
+    { "path": "../../platform/api-testing" },
+    { "path": "../contracts" }
+  ]
 }

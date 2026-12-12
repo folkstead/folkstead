@@ -5,6 +5,9 @@
   "sourceRoot": "libs/usual-times/contracts/src",
   "targets": {
     "lint": { "command": "eslint libs/usual-times/contracts" },
-    "typecheck": { "command": "tsc -p libs/usual-times/contracts --noEmit" }
+    "typecheck": {
+      "command": "tsc -p libs/usual-times/contracts && node tools/check-library-declarations.ts libs/usual-times/contracts",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    }
   }
 }

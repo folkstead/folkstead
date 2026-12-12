@@ -5,6 +5,9 @@
   "sourceRoot": "libs/ui/src",
   "targets": {
     "lint": { "command": "eslint libs/ui" },
-    "typecheck": { "command": "tsc -p libs/ui --noEmit" }
+    "typecheck": {
+      "command": "tsc -p libs/ui && node tools/check-library-declarations.ts libs/ui",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    }
   }
 }

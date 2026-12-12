@@ -12,11 +12,16 @@
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/tsconfig.base.json",
       "{workspaceRoot}/eslint.config.mjs"
-    ]
+    ],
+    "declarations": [{ "dependentTasksOutputFiles": "**/*.d.ts", "transitive": true }]
   },
   "targetDefaults": {
-    "lint": { "cache": true },
-    "typecheck": { "cache": true },
+    "lint": { "cache": true, "dependsOn": ["^typecheck"], "inputs": ["default", "declarations"] },
+    "typecheck": {
+      "cache": true,
+      "dependsOn": ["^typecheck"],
+      "inputs": ["default", "declarations", "{workspaceRoot}/tools/library-declarations.ts", "{workspaceRoot}/tools/check-library-declarations.ts"]
+    },
     "test": { "cache": true },
     "build": { "cache": true }
   }
