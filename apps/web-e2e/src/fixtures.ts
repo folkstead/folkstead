@@ -1,6 +1,7 @@
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import sharp from "sharp";
+import { z } from "zod";
 
 const password = "local-e2e-strong-password";
 export const guidelines = "Respect privacy and give everyone room to join the conversation.";
@@ -28,7 +29,36 @@ export async function signIn(page: Page, email: string) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
+const inboxSchema = z.object({ messages: z.array(z.object({ to: z.string(), subject: z.string(), text: z.string() })) });
+
+/**
+ * Creates, verifies, and signs in an account through the auth API, then opens the page the
+ * sign-in form leads to. The browser context shares the session cookie. Use signUpWithForm
+ * where the sign-up and verification pages themselves are under test.
+ */
 export async function signUp(page: Page, email: string, next?: string) {
+  const { baseURL } = test.info().project.use;
+  if (!baseURL) throw new Error("Expected a Playwright baseURL");
+  const headers = { origin: new URL(baseURL).origin };
+  const request = page.context().request;
+  const callbackURL = "/sign-in";
+  const created = await request.post("/api/auth/sign-up/email", { headers, data: { name: "Platform test account", email, password, callbackURL } });
+  expect(created.status(), "sign-up").toBe(200);
+  const sent = await request.post("/api/auth/send-verification-email", { headers, data: { email, callbackURL } });
+  expect(sent.status(), "verification mail").toBe(200);
+  const { messages } = inboxSchema.parse(await (await request.get("/api/dev/inbox")).json());
+  const mail = messages.findLast((message) => message.to === email && message.subject === "Verify your Folkstead email");
+  const link = mail?.text.match(/https?:\/\/\S+/)?.[0];
+  if (!link) throw new Error("Expected a verification email for " + email);
+  const verified = await request.get(new URL(link).pathname + new URL(link).search, { maxRedirects: 0 });
+  expect(verified.status(), "verification").toBeLessThan(400);
+  const signedIn = await request.post("/api/auth/sign-in/email", { headers, data: { email, password } });
+  expect(signedIn.status(), "sign-in").toBe(200);
+  await page.goto(next ?? "/communities");
+}
+
+/** Signs up through the sign-up form and verification email, ending on a submitted sign-in form. */
+export async function signUpWithForm(page: Page, email: string, next?: string) {
   const ending = next ? "?next=" + encodeURIComponent(next) : "";
   await page.goto("/sign-up" + ending);
   await page.getByLabel("Name", { exact: true }).fill("Platform test account");

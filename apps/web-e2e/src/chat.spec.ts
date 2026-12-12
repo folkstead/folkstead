@@ -304,6 +304,8 @@ test("members share live chat while announcements, history, moderation and links
 
     // Only messages created after membership begins contribute to this member's unread resume.
     await member.getByRole("link", { name: "Meetups", exact: true }).click();
+    // Chat stays mounted, and marks live messages read, until the next page has loaded.
+    await expect(member.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
     await send(page, "Please bring a mug if you have one.");
     const unreadSnapshot = chatPageSchema.parse(await (await member.request.get(
       `/api/communities/${community.id}/chat/community/messages`,
