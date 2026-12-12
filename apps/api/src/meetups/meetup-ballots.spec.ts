@@ -401,6 +401,9 @@ it("lists a bounded set of open ballots with the soonest option first and the vi
   expect(starts).toEqual([...starts].sort());
   expect(list.items[0]?.ownOptionIds).toEqual(pick(soonDetail, 0));
   expect(list.items[1]?.ownOptionIds).toEqual([]);
+  expect(list.items.every(({ canVote }) => canVote)).toBe(true);
+  const organizerList = meetupBallotListSchema.parse(await (await app.request(scopedPath, { cookie: owner })).json());
+  expect(organizerList.items.some(({ canVote }) => canVote)).toBe(false);
   expect(list.items[0]).not.toHaveProperty("description");
 
   const many = Array.from({ length: 22 }, (_, index) => index);

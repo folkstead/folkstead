@@ -41,6 +41,7 @@ export const meetupBallotSummarySchema = z.strictObject({
   ...ballotFields,
   options: z.array(optionSchema).min(meetupBallotMinOptions).max(meetupBallotMaxOptions),
   ownOptionIds: z.array(z.uuid()).max(meetupBallotMaxOptions),
+  canVote: z.boolean(),
 });
 
 export const meetupBallotListSchema = z.strictObject({

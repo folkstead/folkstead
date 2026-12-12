@@ -6,6 +6,7 @@ import type { Community } from "../../../libs/contracts/src/community";
 import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation";
 import { replyPageSchema, threadPageSchema, threadSchema } from "../../../libs/contracts/src/conversation";
 import { meetupDetailSchema, meetupPageSchema } from "../../../libs/contracts/src/meetup";
+import { meetupBallotDetailSchema, meetupBallotListSchema } from "../../../libs/contracts/src/meetup-ballot";
 import { chatPageSchema } from "../../../libs/contracts/src/chat";
 import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../libs/contracts/src/profile-dates";
 import { memberDirectorySchema } from "../../../libs/contracts/src/members";
@@ -14,11 +15,13 @@ import { ApiError, api, communityPath, sessionSchema } from "./api";
 import { AdminSection, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
 import { MemberAccess, requestMemberAccess } from "./features/community-admin/member-access";
 import { AppearancePage, CommunityDetailsPage } from "./features/community-admin/community-settings";
+import { BallotDetails } from "./features/meetups/ballot-details";
+import { BallotForm } from "./features/meetups/ballot-form";
 import { MeetupDetails } from "./features/meetups/meetup-details";
 import { EditMeetup, MeetupForm } from "./features/meetups/meetup-form";
 import { MeetupList } from "./features/meetups/meetup-list";
 import { meetupCompleted } from "./features/meetups/meetup-time";
-import { meetupListPath, meetupPath } from "./features/meetups/resource";
+import { ballotPath, meetupListPath, meetupPath } from "./features/meetups/resource";
 import type { MeetupView } from "./features/meetups/resource";
 import { ChatPageView, chatPath } from "./features/chat/chat";
 import { ChatSearchPage } from "./features/chat/chat-search";
@@ -209,6 +212,8 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   if (chatDestination && (chatDestination[1] === undefined || chatSearch({ message: chatDestination[1] }).message)) return { next };
   const meetAgain = /^\/c\/[\w-]+\/meetups\/new\?from=([\w-]+)$/.exec(next);
   if (meetAgain && idSearch(meetAgain[1])) return { next };
+  const ballotLink = /^\/c\/[\w-]+\/meetups\/ballots\/([\w-]+)$/.exec(next);
+  if (ballotLink) return idSearch(ballotLink[1]) ? { next } : {};
   if (/^\/c\/[\w-]+\/chat\/search$/.test(next)) return { next };
   if (/^\/c\/[\w-]+\/chat\/search\?q=[^&#]+$/.test(next)
     && chatSearchQuery({ q: new URLSearchParams(next.slice(next.indexOf("?") + 1)).get("q") }).q) return { next };
@@ -398,12 +403,20 @@ const meetups = createRoute({
   validateSearch: (search: Record<string, unknown>): { view?: MeetupView } =>
     search.view === "past" || search.view === "upcoming" ? { view: search.view } : {},
   loaderDeps: ({ search }) => ({ view: search.view ?? "upcoming" }),
-  loader: ({ context, deps, abortController }) => api(
-    meetupListPath(context.community.id, deps.view), meetupPageSchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
+  loader: async ({ context, deps, abortController }) => {
+    // Open ballots load beside the list, but a failed ballot load must not blank the Meetups.
+    const [page, ballots] = await Promise.all([
+      api(meetupListPath(context.community.id, deps.view), meetupPageSchema, { signal: abortController.signal }).catch(routeResourceError),
+      deps.view === "upcoming"
+        ? api(ballotPath(context.community.id), meetupBallotListSchema, { signal: abortController.signal }).catch(() => null)
+        : null,
+    ]);
+    return { page, ballots };
+  },
   component: function Meetups() {
     const view = meetups.useSearch().view ?? "upcoming";
-    return <MeetupList key={view} community={meetups.useRouteContext().community} initial={meetups.useLoaderData()} view={view} />;
+    const { page, ballots } = meetups.useLoaderData();
+    return <MeetupList key={view} community={meetups.useRouteContext().community} initial={page} ballots={ballots} view={view} />;
   },
 });
 
@@ -489,6 +502,27 @@ const newMeetup = createRoute({
   component: function NewMeetup() {
     const source = newMeetup.useLoaderData();
     return <MeetupForm key={source?.id ?? "new"} community={newMeetup.useRouteContext().community} {...(source ? { source } : {})} />;
+  },
+});
+
+const findATime = createRoute({
+  getParentRoute: () => community,
+  path: "/meetups/find-a-time",
+  component: function FindATime() {
+    return <BallotForm community={findATime.useRouteContext().community} />;
+  },
+});
+
+const ballot = createRoute({
+  getParentRoute: () => community,
+  path: "/meetups/ballots/$ballotId",
+  loader: ({ context, params, abortController }) => {
+    if (!idSearch(params.ballotId)) notFound({ throw: true });
+    return api(ballotPath(context.community.id, params.ballotId), meetupBallotDetailSchema, { signal: abortController.signal }).catch(routeResourceError);
+  },
+  component: function Ballot() {
+    const initial = ballot.useLoaderData();
+    return <BallotDetails key={initial.id} community={ballot.useRouteContext().community} initial={initial} />;
   },
 });
 
@@ -707,7 +741,7 @@ export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([communities, communitiesDashboard, createCommunity, community.addChildren([
-      home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, meetup, editMeetup, chat, announcements, searchMessages, profile, members, memberProfile,
+      home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, searchMessages, profile, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings]), legacyProfileDateSettings,
     ])]),
     ...devRoutes(),

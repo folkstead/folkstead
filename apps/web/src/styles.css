@@ -232,6 +232,10 @@ main { padding-top: 16px; }
 .meetup-fieldset { min-width: 0; }
 .meetup-form-group { border-top: 1px solid var(--border); padding-top: var(--space-4); }
 .meetup-form-group > h2 { margin-bottom: 0; }
+.ballot-options { display: grid; }
+.ballot-options > li { display: grid; gap: var(--space-2); padding-block: var(--space-2); overflow-wrap: anywhere; }
+.ballot-options > li + li { border-top: 1px solid var(--border); }
+.ballot-rows .chip { justify-self: start; }
 .meetup-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 
 .shell:has(.chat-page) { min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: 20px; }

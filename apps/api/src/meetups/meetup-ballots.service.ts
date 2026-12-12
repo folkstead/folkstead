@@ -100,6 +100,7 @@ export class MeetupBallotsService {
           ...summaryFields(row, "open", organizerDisplayName),
           options: mine.map((option) => projectOption(option, "open", now)),
           ownOptionIds: mine.filter(({ id }) => selected.has(id)).map(({ id }) => id),
+          canVote: permissions(row, actor, "open").canVote,
         };
       });
       return { items };
