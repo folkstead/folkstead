@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { chatMessageSchema, chatReadPositionSchema } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
@@ -24,6 +24,11 @@ async function propose(page: Page, communityName: string, title: string) {
   expect(created.status()).toBe(201);
   const { id } = meetupWriteResultSchema.parse(await created.json());
   return { id, path: `${communityPath}/meetups/${id}`, communityPath, slug: community.slug, headers };
+}
+
+/** A meetup row is one link holding its time, community mark, title and community name; find it by its title text. */
+function meetupRow(section: Locator, title: string) {
+  return section.getByRole("link").filter({ has: section.page().getByText(title, { exact: true }) });
 }
 
 async function holdNextDashboardResponse(page: Page, path = dashboardApi) {
@@ -76,10 +81,16 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await refresh.click();
   await expect(page.getByRole("alert")).toContainText("We couldn’t load meetups.");
   await page.getByRole("button", { name: "Try again", exact: true }).click();
-  const link = upcoming.getByRole("link", { name: title, exact: true });
+  const link = meetupRow(upcoming, title);
   await expect(upcoming.getByText(communityName, { exact: true })).toBeVisible();
   await expect(upcoming.locator("time")).toHaveAttribute("datetime", "2040-01-15T10:00:00.000Z");
   await expect(upcoming.locator("time")).toHaveText(/7:00.*PM/);
+  // Days are named in the viewer's zone (Tokyo), and each row wears its community's palette.
+  await expect(upcoming.getByRole("heading", { level: 3 })).toHaveText("Sunday, Jan 15, 2040");
+  await expect(link.locator(".community-mark")).toHaveAttribute("data-theme", "clay");
+  await expect(link.locator(".community-mark .mark")).toHaveText("D");
+  await expect(upcoming.locator(".dashboard-count")).toHaveText(/1\s*1 meetup/);
+  await expect(link.locator(".chip")).toHaveCount(0);
   await expect(link).toHaveAttribute("href", `/c/${slug}/meetups/${id}`);
   await link.press("Enter");
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
@@ -88,7 +99,7 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
     headers: headers(), data: { ...schedule, title: updatedTitle, expectedVersion: 2 },
   })).status()).toBe(200);
   await page.goBack();
-  const updatedLink = upcoming.getByRole("link", { name: updatedTitle, exact: true });
+  const updatedLink = meetupRow(upcoming, updatedTitle);
   await expect(updatedLink).toBeVisible();
   await expect(link).toHaveCount(0);
   expect(await page.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth)).toBe(true);
@@ -168,8 +179,10 @@ test("retries unread feeds independently, resumes each feed, and removes links a
     await member.route(announcementDashboardApi, unavailable);
     await member.route(chatDashboardApi, unavailable);
     await member.goto(dashboardPath);
-    const link = member.getByRole("region", { name: "Needs Your Reply" }).getByRole("link", { name: title });
+    const needsReply = member.getByRole("region", { name: "Needs Your Reply" });
+    const link = meetupRow(needsReply, title);
     await expect(link).toBeVisible();
+    await expect(link.locator(".chip")).toHaveText("Reply");
     const announcements = member.getByRole("region", { name: "Unread Announcements" });
     await expect(announcements.getByRole("alert")).toBeVisible();
     const chats = member.getByRole("region", { name: "Unread Community Chat" });

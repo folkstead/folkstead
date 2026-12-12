@@ -7,6 +7,7 @@ import type {
 } from "../../../../libs/contracts/src/chat.js";
 import type { MentionSuggestionsQuery } from "../../../../libs/contracts/src/mention.js";
 import type { CommunityUnreadTotals, DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard.js";
+import { dashboardCommunityColumns, projectDashboardCommunity } from "../communities/dashboard-community.js";
 import { activeCommunityAccount, activeCommunityMember } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
@@ -14,7 +15,7 @@ import { messageExcerpt } from "../../../../libs/contracts/src/message-markdown.
 import { chatMeetupQuote, chatQuoteExcerptLength, chatThreadQuote } from "../../../../libs/contracts/src/chat.js";
 import {
   chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition,
-  community, meetup, membership, user,
+  community, communityLogo, meetup, membership, user,
 } from "../db/schema.js";
 import { ConversationsService } from "../conversations/conversations.service.js";
 import { MeetupsService } from "../meetups/meetups.service.js";
@@ -138,16 +139,17 @@ export class ChatService {
       membership.communityId, feed, membership.id,
       sql<number>`max(coalesce(${chatReadPosition.sequence}, 0), coalesce(${chatReadPosition.historyFloor}, 0))`,
     ));
-    return this.db.select({ communityName: community.name, communitySlug: community.slug }).from(membership)
+    return this.db.select(dashboardCommunityColumns).from(membership)
       .innerJoin(user, eq(user.id, membership.accountId))
       .innerJoin(community, eq(community.id, membership.communityId))
+      .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
       .leftJoin(chatReadPosition, and(
         eq(chatReadPosition.communityId, membership.communityId),
         eq(chatReadPosition.feed, feed),
         eq(chatReadPosition.memberId, membership.id),
       ))
       .where(and(activeCommunityAccount(accountId), exists(unread)))
-      .orderBy(asc(sql`${community.name} collate nocase`), asc(community.slug)).all();
+      .orderBy(asc(sql`${community.name} collate nocase`), asc(community.slug)).all().map(projectDashboardCommunity);
   }
 
   unreadSummary(accountId: string, communityId: string): ChatUnreadSummary {

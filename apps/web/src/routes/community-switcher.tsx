@@ -46,7 +46,7 @@ function CommunityRow({ community, destination, current, count, onChoose }: {
   return (
     <a {...link} className="community-switcher-row" aria-current={current ? "true" : undefined}
       aria-label={count === undefined ? undefined : `${community.name}, ${count} unread`}>
-      <span className="community-switcher-mark" data-theme={community.theme}>
+      <span className="community-mark" data-theme={community.theme}>
         <CommunityMark name={community.name} logo={communityLogo(community)} />
       </span>
       <span className="community-switcher-row-name">{community.name}</span>
@@ -107,7 +107,7 @@ function Switcher({ current }: { current: Community | undefined }) {
           onClick={() => setOpen((value) => !value)}
           ref={triggerRef}
         >
-          {current && <span className="community-switcher-mark" data-theme={current.theme}>
+          {current && <span className="community-mark" data-theme={current.theme}>
             <CommunityMark name={current.name} logo={communityLogo(current)} />
           </span>}
           <span className="community-switcher-name">{current ? current.name : "Communities"}</span>
@@ -127,7 +127,7 @@ function Switcher({ current }: { current: Community | undefined }) {
             </ul> : <p className="hint community-switcher-hint">No communities yet.</p>)}
             {communities === undefined && !failed && <SkeletonList label="Loading communities" count={skeletonCount("switcher", undefined)} className="community-switcher-list">
               {(row) => <a className="community-switcher-row" aria-hidden="true">
-                <span className="community-switcher-mark"><Skeleton width={28} height={28} /></span>
+                <span className="community-mark"><Skeleton width={28} height={28} /></span>
                 <span className="community-switcher-row-name"><Skeleton shape="inline" width={row % 2 ? "7rem" : "9rem"} /></span>
               </a>}
             </SkeletonList>}

@@ -32,7 +32,7 @@ export function CommunityPreview({ name, purpose, theme, logo }: {
   );
 }
 
-export function communityLogo(community: Community) {
+export function communityLogo(community: Pick<Community, "id" | "hasLogo" | "logoVersion">) {
   if (!community.hasLogo) return undefined;
   const path = communityPath(community.id) + "/logo";
   return urls.api(community.logoVersion ? path + "?v=" + encodeURIComponent(community.logoVersion) : path);

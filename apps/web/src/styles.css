@@ -37,7 +37,7 @@ main:focus { outline: none; }
 .shell:not(:has(.chat-page)) .community-switcher-trigger:focus-visible::before { outline: 3px solid var(--ring); outline-offset: 2px; }
 .shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger { font-size: .8125rem; }
 .shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger::before { inset: 6px 0; }
-.shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger .community-switcher-mark .mark { width: 20px; height: 20px; border-radius: 6px; font-size: 11px; }
+.shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger .community-mark .mark { width: 20px; height: 20px; border-radius: 6px; font-size: 11px; }
 /* The display mode, account and debug buttons keep their 44px boxes; only the icons shrink. */
 .shell[data-scrolled]:not(:has(.chat-page)) .display-mode svg { width: 17px; height: 17px; }
 .shell[data-scrolled]:not(:has(.chat-page)) .account-trigger svg { width: 18px; height: 18px; }
@@ -56,7 +56,7 @@ main:focus { outline: none; }
   .shell:not(:has(.chat-page)) .brand-name { transition: max-width 160ms var(--ease-standard), opacity 120ms var(--ease-standard); }
   .shell:not(:has(.chat-page)) .community-switcher-trigger { transition: font-size 160ms var(--ease-standard); }
   .shell:not(:has(.chat-page)) .community-switcher-trigger::before { transition: inset 160ms var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
-  .shell:not(:has(.chat-page)) .community-switcher-trigger .community-switcher-mark .mark { transition: width 160ms var(--ease-standard), height 160ms var(--ease-standard), font-size 160ms var(--ease-standard); }
+  .shell:not(:has(.chat-page)) .community-switcher-trigger .community-mark .mark { transition: width 160ms var(--ease-standard), height 160ms var(--ease-standard), font-size 160ms var(--ease-standard); }
   .shell:not(:has(.chat-page)) :is(.display-mode, .account-trigger, .debug-trigger) svg { transition: width 160ms var(--ease-standard), height 160ms var(--ease-standard); }
   .shell:not(:has(.chat-page)) .community-nav a { transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard), font-size 160ms var(--ease-standard), padding 160ms var(--ease-standard); }
 }
@@ -102,7 +102,17 @@ main { padding-top: 16px; }
 .display-mode { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--muted-foreground); cursor: pointer; touch-action: manipulation; }
 .display-mode:hover { background: var(--muted); color: var(--foreground); }
 
-.dashboard-rows > li > .hint { margin: -4px 0 var(--space-2); overflow-wrap: anywhere; }
+.chip.dashboard-count { margin-inline-start: auto; flex: none; padding: 2px 8px; border: 0; color: var(--muted-foreground); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.dashboard-day { margin: var(--space-4) 0 var(--space-1); color: var(--muted-foreground); font-size: .75rem; font-weight: 700; letter-spacing: .06em; line-height: 1.3; text-transform: uppercase; }
+.dashboard-day:first-child { margin-top: var(--space-2); }
+.dashboard-rows > li > .dashboard-row { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; color: var(--foreground); }
+.dashboard-time { flex: none; width: 4.6em; color: var(--muted-foreground); font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dashboard-row-body { display: grid; flex: 1; min-width: 0; }
+.dashboard-row-title { font-weight: 600; overflow-wrap: anywhere; }
+.dashboard-row-body .hint { overflow-wrap: anywhere; }
+.dashboard-rows > li > .dashboard-row:hover .dashboard-row-title, .dashboard-rows > li > .dashboard-row:focus-visible .dashboard-row-title { text-decoration: underline; }
+.dashboard-row .chip, .dashboard-row .chevron { flex: none; }
+.dashboard-row .chevron { color: var(--muted-foreground); }
 .community-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .community-card { display: flex; align-items: flex-start; gap: 14px; overflow-wrap: anywhere; }
 .community-card > .stack-tight { min-width: 0; }
@@ -259,14 +269,14 @@ main { padding-top: 16px; }
 /* The name takes the slack, so the chevron sits at the pill's right end. */
 .community-switcher-name { flex: 1; text-align: start; }
 /* A community's mark wears its own palette; the surrounding text and menu keep the platform's. */
-.community-switcher-mark { display: grid; flex: none; }
-.community-switcher-mark .mark { width: 24px; height: 24px; margin: 0; border-radius: 7px; font-size: 13px; }
+.community-mark { display: grid; flex: none; }
+.community-mark .mark { width: 24px; height: 24px; margin: 0; border-radius: 7px; font-size: 13px; }
 .community-switcher-menu { left: 0; right: 0; display: flex; flex-direction: column; gap: 0; width: auto; min-width: 0; max-width: none; max-height: min(80dvh, 44rem); }
 .community-switcher-nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .community-switcher-heading { flex: none; margin: 0; padding: 4px 10px 6px; }
 .community-switcher-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
 .community-switcher-menu .community-switcher-row { gap: 10px; min-height: 48px; }
-.community-switcher-row .community-switcher-mark .mark { width: 28px; height: 28px; font-size: 15px; }
+.community-switcher-row .community-mark .mark, .dashboard-row .community-mark .mark { width: 28px; height: 28px; font-size: 15px; }
 .community-switcher-row-name { flex: 1; }
 .community-switcher-row .unread-count, .community-switcher-check { flex: none; }
 .community-switcher-check { color: var(--primary); }

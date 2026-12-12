@@ -11,11 +11,12 @@ import type {
 } from "../../../../libs/contracts/src/meetup.js";
 import { AttendanceNotices } from "../chat/attendance-notices.js";
 import { ChatFeedWakeups, recordChatChange } from "../chat/feed-changes.js";
+import { dashboardCommunityColumns, projectDashboardCommunity } from "../communities/dashboard-community.js";
 import { activeCommunityAccount, activeCommunityMember, MembershipGuard } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
-import { chatMessage, chatMessageMeetup, community, meetup, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
+import { chatMessage, chatMessageMeetup, community, communityLogo, meetup, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
 
 const pageSize = 20;
 const minute = 60_000;
@@ -230,15 +231,16 @@ export class MeetupsService {
       const now = new Date();
       const scope = activeCommunityAccount(accountId);
       const select = (eligibility: SQL | undefined) => tx.select({
-        id: meetup.id, title: meetup.title, startAt: meetup.startAt, communityName: community.name, communitySlug: community.slug,
+        id: meetup.id, title: meetup.title, startAt: meetup.startAt, ...dashboardCommunityColumns,
       }).from(membership)
         .innerJoin(user, eq(user.id, membership.accountId))
         .innerJoin(community, eq(community.id, membership.communityId))
+        .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
         .innerJoin(meetup, eq(meetup.communityId, membership.communityId))
         .leftJoin(meetupRsvp, currentReply(membership.id))
         .where(and(scope, eligibility))
         .orderBy(asc(meetup.startAt), asc(meetup.id)).limit(dashboardMeetupLimit).all()
-        .map((row) => ({ ...row, startAt: row.startAt.toISOString() }));
+        .map(({ startAt, ...row }) => ({ ...projectDashboardCommunity(row), startAt: startAt.toISOString() }));
       const upcoming = select(upcomingConfirmed(now));
       const needsReply = select(upcomingNeedsReply(now, membership.id));
       const hasCommunities = upcoming.length > 0 || needsReply.length > 0 || Boolean(tx.select({ id: membership.id })
