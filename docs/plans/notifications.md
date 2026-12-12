@@ -1,6 +1,6 @@
 # Notifications
 
-Status: Proposed. Four product decisions confirmed on Dec 11, 2026; slices and
+Status: Proposed. Five product decisions confirmed on Dec 11, 2026; slices and
 technical design await review. Not authorized for implementation.
 
 [Planning index](../plans.md) · [Virtue Crew parity](virtue-crew-parity.md#notifications)
@@ -43,11 +43,8 @@ Confirmed by the user on Dec 11, 2026.
   and it applies on all their devices.
 - The stricter of the two applies when a notification is built.
 
-This reading of the decision is the planner's: the answer was "by default, shows
-full details; owner or user can adjust their notification privacy settings". It
-does not say whose choice wins. Stricter-wins is proposed because a community
-such as a recovery group may need to promise that names never reach a lock
-screen. Confirm at review.
+The user confirmed stricter-wins on Dec 11, 2026. It lets a community such as a
+recovery group promise that names never reach a lock screen.
 
 Direct messages follow the same levels. A report, a block, or a removed message
 never produces a notification.
@@ -274,7 +271,6 @@ Each slice starts with failing checks for its acceptance cases. Across slices:
 
 ## Open questions
 
-- Whose privacy choice wins, as noted under [Privacy levels](#privacy-levels).
 - How long a preview may be, and whether photos or polls ever preview.
 - The Meetup reminder lead time, and whether a member can change it.
 - Whether Discussions replies notify, and under which category.

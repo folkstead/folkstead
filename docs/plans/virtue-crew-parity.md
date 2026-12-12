@@ -78,6 +78,9 @@ implementation.
 | 8 | Its own app name, icon, domain, and push identity? | No. Virtue Crew is a community inside Folkstead, with its logo and theme | Unchanged | X4, O3 |
 | 9 | Owner-written pages? | Simple titled text pages, plus owner questions on a shared Help page. No page builder | Purpose and guidelines only ([product scope](product-scope.md)) | J4, L1, L3 |
 | 10 | Report evidence window? | 30 days | Unchanged ([accounts](accounts-and-owner-access.md)) | S3 |
+| 11 | Who can mention everyone? | The owner and admins. Any member can mention an individual | None | C9 |
+| 12 | Where can members post photos? | Community Chat, direct messages, Announcements, and Discussions | None | C8 |
+| 13 | How do migrated members sign in? | Keep their passwords if the two password formats are compatible; otherwise a one-time link to set a new one | None | O2 |
 
 The sign-in answer selected every option offered, including keeping email only.
 It is recorded here as every method being available, with email and password
