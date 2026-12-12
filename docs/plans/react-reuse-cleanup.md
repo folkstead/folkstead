@@ -380,6 +380,13 @@ each into its own hook or part, rather than meeting a line limit.
 
 ## Slice 7: Profile Fields settings
 
+Status: implemented in #PR.
+
+**As implemented** `useSettingsDraft` takes `save(event, { blocked, onInvalid,
+focus })` and `reload(onLoaded)`: the form passes whether a new field is
+pending and its own selection and focus callbacks. `groupName` moved to
+`profile-date-structure.tsx`. The required-member counts stay in the form.
+
 **Scope** `SettingsForm` in `features/profile-dates/profile-date-settings.tsx`.
 
 **Add**
