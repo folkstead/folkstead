@@ -1,0 +1,11 @@
+{
+  "name": "usual-times-web",
+  "projectType": "library",
+  "tags": ["layer:web", "feature:usual-times"],
+  "sourceRoot": "libs/usual-times/web/src",
+  "targets": {
+    "lint": { "command": "eslint libs/usual-times/web" },
+    "typecheck": { "command": "tsc -p libs/usual-times/web --noEmit" },
+    "test": { "command": "vitest run --config libs/usual-times/web/vite.config.ts" }
+  }
+}

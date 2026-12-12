@@ -1,0 +1,10 @@
+{
+  "name": "platform-api",
+  "projectType": "library",
+  "tags": ["layer:api", "scope:shared"],
+  "sourceRoot": "libs/platform/api/src",
+  "targets": {
+    "lint": { "command": "eslint libs/platform/api" },
+    "typecheck": { "command": "tsc -p libs/platform/api --noEmit" }
+  }
+}

@@ -8,7 +8,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { and, eq, is, sql } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { communitiesSchema, communitySchema, communityThemeSchema } from "../../../../libs/contracts/src/community.js";
-import { suggestedTimesSchema, usualTimeSlotsSchema } from "../../../../libs/contracts/src/usual-times.js";
+import { suggestedTimesSchema, usualTimeSlotsSchema } from "#usual-times/contracts";
 import { memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
 import { profileDateSettingsSchema, sharedMemberProfileSchema } from "../../../../libs/contracts/src/profile-dates.js";
 import { community, user } from "../db/schema.js";

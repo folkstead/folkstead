@@ -2,6 +2,7 @@ import { defineConfig } from "drizzle-kit";
 
 export default defineConfig({
   dialect: "sqlite",
-  schema: "./apps/api/src/db/schema",
+  // Shared tables live in the platform library and feature tables with their feature; the rest are still in the app.
+  schema: ["./libs/platform/api/src/schema", "./libs/usual-times/api/src/schema.ts", "./apps/api/src/db/schema"],
   out: "./apps/api/migrations",
 });

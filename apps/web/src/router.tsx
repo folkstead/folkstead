@@ -5,7 +5,6 @@ import { communitiesSchema, communitySchema } from "@folkstead/contracts/communi
 import type { Community } from "@folkstead/contracts/community";
 import { invitationPreviewSchema } from "@folkstead/contracts/invitation";
 import { staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "@folkstead/contracts/chat-report";
-import { selfUsualTimesSchema } from "@folkstead/contracts/usual-times";
 import { sharedMemberProfileSchema } from "@folkstead/contracts/profile-dates";
 import { memberDirectorySchema } from "@folkstead/contracts/members";
 import { BackLink, Button, PageHeader, Toast } from "@folkstead/ui/controls";
@@ -24,7 +23,7 @@ import { clearChatDrafts } from "./features/chat/draft-store";
 import { OwnProfileRequiredPrompt } from "./features/profile-dates/required-profile";
 import { profileRoutes } from "./features/profile-dates/routes";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
-import { UsualTimesPage } from "./features/usual-times/usual-times-page";
+import { usualTimesRoutes } from "#usual-times/web";
 import { ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
 import { NotificationsPage } from "./routes/notifications";
@@ -407,16 +406,6 @@ const communities = createRoute({
   },
 });
 
-const usualTimes = createRoute({
-  getParentRoute: () => secure,
-  path: "/account/usual-times",
-  loader: ({ abortController }) => api("/api/account/usual-times", selfUsualTimesSchema, { signal: abortController.signal, cache: "no-store" }),
-  component: function UsualTimes() {
-    const router = useRouter();
-    return <UsualTimesPage initial={usualTimes.useLoaderData()} onSignedOut={() => router.invalidate()} />;
-  },
-});
-
 const notifications = createRoute({
   getParentRoute: () => secure,
   path: "/account/notifications",
@@ -584,7 +573,7 @@ const communityAdmin = communityAdminRoute(community);
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([index, communities, communitiesDashboard, usualTimes, notifications, createCommunity, community.addChildren([
+    secure.addChildren([index, communities, communitiesDashboard, ...usualTimesRoutes(secure), notifications, createCommunity, community.addChildren([
       home, legacyWelcome, members, memberProfile,
       ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),

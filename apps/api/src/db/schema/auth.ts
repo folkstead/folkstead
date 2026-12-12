@@ -1,5 +1,5 @@
 import { sqliteTable, integer, text, index } from "drizzle-orm/sqlite-core";
-import { user } from "./core.js";
+import { user } from "#platform/api/schema";
 
 export const session = sqliteTable("session", {
   id: text("id").primaryKey(),

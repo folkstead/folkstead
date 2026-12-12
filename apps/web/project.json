@@ -3,7 +3,6 @@
   "projectType": "application",
   "tags": ["layer:web"],
   "sourceRoot": "apps/web/src",
-  "implicitDependencies": ["ui", "contracts"],
   "targets": {
     "dev": { "command": "vite --config apps/web/vite.config.ts" },
     "lint": { "command": "eslint apps/web" },

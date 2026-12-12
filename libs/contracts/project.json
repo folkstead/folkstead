@@ -1,7 +1,7 @@
 {
   "name": "contracts",
   "projectType": "library",
-  "tags": ["layer:contracts"],
+  "tags": ["layer:contracts", "scope:shared"],
   "sourceRoot": "libs/contracts/src",
   "targets": {
     "lint": { "command": "eslint libs/contracts" },

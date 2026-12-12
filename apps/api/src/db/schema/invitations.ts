@@ -1,5 +1,5 @@
 import { sqliteTable, integer, text, index } from "drizzle-orm/sqlite-core";
-import { community } from "./core.js";
+import { community } from "#platform/api/schema";
 
 export const invitation = sqliteTable("invitation", {
   id: text("id").primaryKey(),

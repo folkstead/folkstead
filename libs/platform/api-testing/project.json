@@ -1,0 +1,10 @@
+{
+  "name": "platform-api-testing",
+  "projectType": "library",
+  "tags": ["layer:api", "scope:shared", "type:testing"],
+  "sourceRoot": "libs/platform/api-testing/src",
+  "targets": {
+    "lint": { "command": "eslint libs/platform/api-testing" },
+    "typecheck": { "command": "tsc -p libs/platform/api-testing --noEmit" }
+  }
+}

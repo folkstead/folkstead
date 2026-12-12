@@ -7,7 +7,7 @@ import type { AppDatabase } from "../db/database.js";
 import { user } from "../db/schema.js";
 import type { MailService } from "../mail/mail.service.js";
 
-export const AUTH = Symbol("auth");
+export { AUTH } from "#platform/api";
 
 export function createAuth(
   config: AppConfig,
