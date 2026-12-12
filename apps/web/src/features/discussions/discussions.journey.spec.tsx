@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { container, visit, interact, element, write, submit, button, first, type Handler, mockApi, sharedTopic } from "../journey-harness";
+import { container, visit, interact, element, write, submit, button, first, type Handler, mockApi, sharedTopic } from "../../journey-harness";
 
 it("presents the topic list as Discussions with community context and clear browse and post actions", async () => {
   mockApi((path) => {
