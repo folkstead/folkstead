@@ -79,11 +79,15 @@ must stand alone, because the thread starts without this conversation. Include:
    watch until merged, and end with `MERGED <PR URL> <merge SHA>`. Without merge
    on green, end at a green PR with the preview and test checklist required by
    `AGENTS.md`, and stop for the user's testing.
+10. The coordinator's thread ID (`currentThreadId` from `t3_thread_list`), with
+    an instruction to `t3_thread_send` it the PR URL when the PR opens and a
+    message on merge, a blocker, or a handoff for testing.
 
 ## 5. Monitor and sequence
 
-Wait with `t3_thread_wait` or the threads' PR watches. Don't use sleep loops or
-polling. Treat a thread's report as evidence to check, not proof.
+Slices take hours, so rely on the slice threads' messages and on PR watches.
+Don't use sleep loops or repeated short `t3_thread_wait` calls. Treat a thread's
+report as evidence to check, not proof.
 
 After each merge:
 
