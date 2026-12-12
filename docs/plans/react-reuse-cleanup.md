@@ -436,6 +436,8 @@ message.
 
 ## Slice 8: Discussions folder
 
+Status: implemented in #166.
+
 Move `routes/conversations.tsx` to `features/discussions/discussions.tsx`
 and `threadsPath` and `threadPath` to `features/discussions/resource.ts`,
 as Meetups has. `router.tsx` is the only importer. The folder and file names
