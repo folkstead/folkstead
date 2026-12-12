@@ -3,8 +3,9 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { memberAccessListSchema, memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
-import { membership, profileDateEntry, profileDateField, profileDateSettings, user } from "../db/schema.js";
+import { profileDateEntry, profileDateField, profileDateSettings } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 let app: TestApp;

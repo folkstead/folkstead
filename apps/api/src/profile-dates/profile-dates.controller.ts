@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Put, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { platformAccount, SessionGuard } from "../auth/session.guard.js";
+import { platformAccount, SessionGuard } from "#platform/api";
 import { ProfileDatesService } from "./profile-dates.service.js";
 
 @Controller("api/communities/:id")

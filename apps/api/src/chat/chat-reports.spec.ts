@@ -10,8 +10,9 @@ import {
 } from "../../../../libs/contracts/src/chat-report.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
-import { chatChange, chatFeedHead, chatMessageReport, membership, user } from "../db/schema.js";
+import { chatChange, chatFeedHead, chatMessageReport } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 const members = ["owner", "second", "alice", "bob", "carol", "dave", "erin", "frank"] as const;

@@ -8,14 +8,11 @@ import {
 } from "../../../../libs/contracts/src/chat.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
 import { mentionSuggestionsQuerySchema } from "../../../../libs/contracts/src/mention.js";
-import { AUTH } from "../auth/auth.js";
 import type { PlatformAuth } from "../auth/auth.js";
-import { platformAccount, SessionGuard } from "../auth/session.guard.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { validation } from "../validation.js";
 import { ChatPhotosService } from "./chat-photos.service.js";
 import { ChatService } from "./chat.service.js";
+import { AUTH, platformAccount, SessionGuard, DATABASE, validation } from "#platform/api";
 import { streamWakeups } from "./wakeup-stream.js";
 
 function operationKey(request: Request) {

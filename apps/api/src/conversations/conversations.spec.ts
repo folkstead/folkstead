@@ -3,8 +3,9 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { replyPageSchema, replySchema, threadDetailSchema, threadListItemSchema, threadPageSchema, threadSchema } from "../../../../libs/contracts/src/conversation.js";
-import { communityLogo, membership, reply, thread, threadOutcome, user } from "../db/schema.js";
+import { reply, thread, threadOutcome } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { communityLogo, membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 let app: TestApp;

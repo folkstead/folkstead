@@ -8,10 +8,9 @@ import { z } from "zod";
 import { noCommunityLogoVersion } from "../../../../libs/contracts/src/community.js";
 import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { communityLogo } from "../db/schema.js";
-import { MembershipGuard } from "./membership.guard.js";
+import { DATABASE, MembershipGuard } from "#platform/api";
+import { communityLogo } from "#platform/api/schema";
 
 export const logoMaxBytes = 2 * 1024 * 1024;
 

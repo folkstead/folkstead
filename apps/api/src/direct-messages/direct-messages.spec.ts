@@ -5,8 +5,9 @@ import { chatReadPositionSchema } from "../../../../libs/contracts/src/chat.js";
 import {
   directChangesSchema, directConversationDailyLimit, directConversationListSchema, directMessagePageSchema, directMessageSchema, directUnreadSummarySchema,
 } from "../../../../libs/contracts/src/direct-message.js";
-import { directConversation, membership, user } from "../db/schema.js";
+import { directConversation } from "../db/schema.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
+import { membership, user } from "#platform/api/schema";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
 
 let f: DirectFixture;

@@ -4,11 +4,11 @@ import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { chatPhotoMaxBytes, chatPhotoMaxSide } from "../../../../libs/contracts/src/chat.js";
 import type { ChatFeed, ChatPhotoUpload } from "../../../../libs/contracts/src/chat.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { chatPhoto } from "../db/schema.js";
 import { ChatPhotoFiles, photoNotFound } from "./chat-photo-files.js";
 import { livePhoto, requirePhotosOn, requireUploadCapacity } from "./chat-photo-records.js";
+import { DATABASE } from "#platform/api";
 import { ChatService } from "./chat.service.js";
 
 const formats = new Set(["jpeg", "png", "webp"]);

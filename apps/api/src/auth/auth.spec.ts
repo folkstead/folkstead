@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.module.js";
-import { session, user, verification } from "../db/schema.js";
+import { session, verification } from "../db/schema.js";
 import { createMailService, openLocalInbox } from "../mail/mail.service.js";
+import { user } from "#platform/api/schema";
 import type { LocalInbox, MailService } from "../mail/mail.service.js";
 
 describe("platform authentication through HTTP", () => {

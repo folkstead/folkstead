@@ -5,7 +5,8 @@ import { expect, it } from "vitest";
 import { chatMessageSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
 import { dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { chatReadPosition, membership, user } from "../db/schema.js";
+import { chatReadPosition } from "../db/schema.js";
+import { membership, user } from "#platform/api/schema";
 import { openTestApp } from "../testing/test-app.js";
 
 it("summarizes unread chat feeds independently for active memberships without updating read positions", async () => {

@@ -10,10 +10,10 @@ import type { ReportDatabase } from "../chat/chat-report-records.js";
 import { fingerprint } from "../chat/chat.service.js";
 import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { directMessageReport } from "../db/schema.js";
 import { DirectMessagesService, missingDirectMessage } from "./direct-messages.service.js";
+import { DATABASE } from "#platform/api";
 import type { Participant } from "./direct-messages.service.js";
 
 const day = 86_400_000;

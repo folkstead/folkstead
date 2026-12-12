@@ -1,10 +1,9 @@
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
 import type { MemberAccessEntry, MemberAccessList, MemberDirectory, UpdateMemberAccess } from "../../../../libs/contracts/src/members.js";
-import { activeCommunityMember, MembershipGuard, missingCommunity } from "../communities/membership.guard.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { membership, user } from "../db/schema.js";
+import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE } from "#platform/api";
+import { membership, user } from "#platform/api/schema";
 import { revokeReceivedGrants } from "../profile-dates/profile-date-grants.js";
 
 @Injectable()

@@ -7,7 +7,7 @@ import { readMigrationFiles } from "drizzle-orm/migrator";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { openDatabase } from "../db/database.js";
-import { community } from "../db/schema.js";
+import { community } from "#platform/api/schema";
 
 const journalSchema = z.object({ entries: z.array(z.object({ tag: z.string() })) });
 

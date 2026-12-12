@@ -8,21 +8,18 @@ import type {
 import type { MentionSuggestionsQuery } from "../../../../libs/contracts/src/mention.js";
 import type { CommunityUnreadTotals, DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "../communities/dashboard-community.js";
-import { activeCommunityAccount, activeCommunityMember } from "../communities/membership.guard.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { messageExcerpt } from "../../../../libs/contracts/src/message-markdown.js";
 import { chatMeetupQuote, chatPhotoQuote, chatQuoteExcerptLength, chatThreadQuote } from "../../../../libs/contracts/src/chat.js";
-import {
-  chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition,
-  community, communityLogo, meetup, membership, user,
-} from "../db/schema.js";
+import { chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition, meetup } from "../db/schema.js";
 import { ConversationsService } from "../conversations/conversations.service.js";
 import { MeetupsService } from "../meetups/meetups.service.js";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "./chat-photo-records.js";
 import { ChatArrivals, ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
 import { chatMentionAliases, clearChatMentions, mentionSuggestions, noMentions, readChatMentions, replaceChatMentions, resolveMentions } from "./mentions.js";
+import { activeCommunityAccount, activeCommunityMember, DATABASE } from "#platform/api";
+import { community, communityLogo, membership, user } from "#platform/api/schema";
 import { encodePageCursor, pageCursor } from "./page-cursor.js";
 
 type ReadDatabase = Pick<AppDatabase, "select">;

@@ -4,7 +4,8 @@ import { expect, it } from "vitest";
 import { chatMessageSchema, chatUnreadSummarySchema } from "../../../../libs/contracts/src/chat.js";
 import { communityUnreadTotalsSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { chatReadPosition, membership, user } from "../db/schema.js";
+import { chatReadPosition } from "../db/schema.js";
+import { membership, user } from "#platform/api/schema";
 import { openTestApp } from "../testing/test-app.js";
 
 it("totals unread Announcements and Chat per active community with the same rules as the unread summary", async () => {

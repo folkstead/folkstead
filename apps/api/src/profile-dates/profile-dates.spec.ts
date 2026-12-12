@@ -9,8 +9,9 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../../libs/contracts/src/profile-dates.js";
 import { openDatabase } from "../db/database.js";
-import { community, membership, profileDateEntry, profileDateField, profileDateSection, profileDateSettings, user } from "../db/schema.js";
+import { profileDateEntry, profileDateField, profileDateSection, profileDateSettings } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { community, membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 let app: TestApp;

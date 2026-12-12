@@ -8,8 +8,9 @@ import type { ChatMessage } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { replyPageSchema, replySchema, threadDetailSchema, threadPageSchema, threadSchema } from "../../../../libs/contracts/src/conversation.js";
 import { everyoneMentionError, mentionSuggestionsSchema } from "../../../../libs/contracts/src/mention.js";
-import { chatMessageMention, membership, replyMention, threadMention, user } from "../db/schema.js";
+import { chatMessageMention, replyMention, threadMention } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 let app: TestApp;

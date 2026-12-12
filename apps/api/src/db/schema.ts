@@ -1,6 +1,5 @@
-// The database schema, one file per feature in ./schema. This file re-exports every table under its
-// existing name, so callers keep importing from "db/schema.js". drizzle-kit reads the ./schema folder.
-export * from "#platform/api/schema";
+// The app's tables, one file per feature in ./schema. The shared tables are imported from "#platform/api/schema";
+// openDatabase combines both. drizzle-kit reads the ./schema folder.
 export * from "./schema/auth.js";
 export * from "./schema/invitations.js";
 export * from "./schema/conversations.js";

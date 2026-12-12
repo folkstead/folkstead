@@ -5,11 +5,10 @@ import type {
   ChatHistorySetting, ChatNoticesSetting, ChatPhotosSetting, Community, CommunityDetails, CreateCommunity, DirectMessagesSetting, UpdateChatHistory, UpdateChatNotices, UpdateChatPhotos,
   UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone, UpdateDirectMessages,
 } from "../../../../libs/contracts/src/community.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { community, membership } from "../db/schema.js";
 import { communityLogoVersion } from "./logo.service.js";
-import { MembershipGuard } from "./membership.guard.js";
+import { DATABASE, MembershipGuard } from "#platform/api";
+import { community, membership } from "#platform/api/schema";
 
 function project(row: { community: typeof community.$inferSelect; membership: typeof membership.$inferSelect; logo?: { storageKey: string } | null }): Community {
   const { id, slug, name, purpose, guidelines, theme, timeZone } = row.community;

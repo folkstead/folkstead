@@ -4,8 +4,7 @@ import { createOperationHeader, createOperationSchema } from "../../../../libs/c
 import {
   convertMeetupBallotSchema, createMeetupBallotSchema, meetupBallotTransitionSchema, meetupBallotVoteSchema,
 } from "../../../../libs/contracts/src/meetup-ballot.js";
-import { platformAccount, SessionGuard } from "../auth/session.guard.js";
-import { validation } from "../validation.js";
+import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MeetupBallotsService } from "./meetup-ballots.service.js";
 
 function operationKey(request: Request) {

@@ -7,14 +7,11 @@ import type {
   MeetupBallotTransition, MeetupBallotVote, MeetupBallotWriteResult,
 } from "../../../../libs/contracts/src/meetup-ballot.js";
 import { meetupJoinDetailsSchema } from "../../../../libs/contracts/src/meetup.js";
-import { activeCommunityMember, MembershipGuard } from "../communities/membership.guard.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import {
-  meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, membership, user,
-} from "../db/schema.js";
-import { validation } from "../validation.js";
+import { meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection } from "../db/schema.js";
 import { fingerprint, inputError, MeetupsService, timeChoice } from "./meetups.service.js";
+import { activeCommunityMember, MembershipGuard, DATABASE, validation } from "#platform/api";
+import { membership, user } from "#platform/api/schema";
 import type { Transaction } from "./meetups.service.js";
 
 type BallotRow = typeof meetupBallot.$inferSelect;

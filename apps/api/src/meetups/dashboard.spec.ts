@@ -5,7 +5,8 @@ import { expect, it } from "vitest";
 import { communitiesDashboardSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetupPageSchema } from "../../../../libs/contracts/src/meetup.js";
-import { meetup, meetupRsvp, membership, user } from "../db/schema.js";
+import { meetup, meetupRsvp } from "../db/schema.js";
+import { membership, user } from "#platform/api/schema";
 import { openTestApp } from "../testing/test-app.js";
 
 const path = "/api/me/communities/dashboard";

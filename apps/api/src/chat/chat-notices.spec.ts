@@ -6,8 +6,9 @@ import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { generatedInvitationSchema } from "../../../../libs/contracts/src/invitation.js";
 import { meetupDetailSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
-import { chatMessage, meetupRsvp, membership, user } from "../db/schema.js";
+import { chatMessage, meetupRsvp } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { membership, user } from "#platform/api/schema";
 import { recordAttendance, recordMemberJoined } from "./chat-notices.js";
 
 const people = ["owner", "alice", "bob", "carol", "dave", "erin", "newcomer", "outsider"] as const;

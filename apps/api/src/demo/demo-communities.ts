@@ -1,6 +1,7 @@
 import type { UsualTimeSlot } from "#usual-times/contracts";
 import type { ProfileDateFormat, ProfileDateSharing } from "../../../../libs/contracts/src/profile-dates.js";
 import type * as schema from "../db/schema.js";
+import type * as platformSchema from "#platform/api/schema";
 import type { CommunityContent, DateSeed } from "./demo-content.js";
 
 type DateExample = { name: string; format: ProfileDateFormat; sharing?: ProfileDateSharing };
@@ -20,7 +21,7 @@ type TextExample = { name: string; helpText: string; format: "short" | "multilin
 type LinkExample = { name: string; helpText: string; values: ValueExample };
 
 export type DemoCommunity = {
-  community: Pick<typeof schema.community.$inferInsert, "slug" | "name" | "purpose" | "guidelines" | "theme">;
+  community: Pick<typeof platformSchema.community.$inferInsert, "slug" | "name" | "purpose" | "guidelines" | "theme">;
   /** Active members by display name. The owner comes first. */
   members: string[];
   /** A member whose access is suspended, so Community Admin has someone to restore. */

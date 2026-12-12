@@ -1,10 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import { AUTH } from "../auth/auth.js";
 import type { PlatformAuth } from "../auth/auth.js";
-import { SessionGuard } from "../auth/session.guard.js";
-import { MembershipGuard } from "../communities/membership.guard.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { AttendanceNotices, ATTENDANCE_NOTICE_DELAY_MS, defaultAttendanceNoticeDelayMs } from "../chat/attendance-notices.js";
 import { ChatFeedWakeupsModule } from "../chat/feed-changes.js";
@@ -13,6 +9,7 @@ import { MeetupBallotsController } from "./meetup-ballots.controller.js";
 import { MeetupBallotsService } from "./meetup-ballots.service.js";
 import { MeetupsController } from "./meetups.controller.js";
 import { MeetupDashboardController } from "./meetup-dashboard.controller.js";
+import { AUTH, SessionGuard, MembershipGuard, DATABASE } from "#platform/api";
 import { MeetupsService } from "./meetups.service.js";
 
 @Module({

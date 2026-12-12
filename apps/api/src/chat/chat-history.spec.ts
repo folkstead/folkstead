@@ -7,8 +7,9 @@ import { dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src
 import { chatHistorySettingSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
 import { invitationPreviewSchema } from "../../../../libs/contracts/src/invitation.js";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
-import { chatReadPosition, membership, user } from "../db/schema.js";
+import { chatReadPosition } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 const emails = { owner: "history-owner@example.test", early: "history-early@example.test", late: "history-late@example.test", later: "history-later@example.test", other: "history-other@example.test" };

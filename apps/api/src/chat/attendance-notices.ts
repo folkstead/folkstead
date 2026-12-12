@@ -1,9 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, isNotNull, isNull, lte } from "drizzle-orm";
-import { activeCommunityMember } from "../communities/membership.guard.js";
 import type { AppDatabase } from "../db/database.js";
-import { chatMessage, community, meetup, meetupRsvp, membership, user } from "../db/schema.js";
+import { chatMessage, meetup, meetupRsvp } from "../db/schema.js";
 import { liveAttendanceNotice, recordAttendance, removeAttendance, updateAttendanceSharing } from "./chat-notices.js";
+import { activeCommunityMember } from "#platform/api";
+import { community, membership, user } from "#platform/api/schema";
 import { ScheduledPosts } from "./scheduled-posts.js";
 
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];

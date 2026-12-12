@@ -18,6 +18,7 @@ import type { DemoAdmission } from "./admission.js";
 import { seedContent } from "./demo-content.js";
 import { seedAccounts } from "./seed-accounts.js";
 import { seedCommunity } from "./seed-community.js";
+import * as platformSchema from "#platform/api/schema";
 import { seedProfileFields } from "./seed-profile-fields.js";
 
 /** Every table, children before the rows they reference, so a reset never trips a foreign key. */
@@ -29,8 +30,8 @@ export const demoResetTables = [
   schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,
   schema.meetupChangeNotice, schema.meetupFeedback, schema.meetupMutation, schema.meetupRsvp, schema.meetup, schema.threadOutcome, schema.replyMention, schema.threadMention, schema.reply, schema.thread,
   schema.accountUsualTimes, schema.profileRequiredDismissal, schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
-  schema.communityLogo, schema.invitation, schema.membership, schema.community,
-  schema.session, schema.account, schema.verification, schema.user,
+  platformSchema.communityLogo, schema.invitation, platformSchema.membership, platformSchema.community,
+  schema.session, schema.account, schema.verification, platformSchema.user,
 ];
 
 export function mountDemo(server: ReturnType<typeof express>, config: AppConfig, db: AppDatabase, auth: PlatformAuth, inbox: TestInbox | undefined, admission: DemoAdmission | undefined) {
@@ -48,7 +49,7 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
   });
   function identity(persona: DemoPersona, database: Pick<AppDatabase, "select"> = db) {
     const marker = database.select().from(schema.verification).where(eq(schema.verification.identifier, "demo:" + persona)).get();
-    return marker ? database.select().from(schema.user).where(eq(schema.user.id, marker.value)).get() : undefined;
+    return marker ? database.select().from(platformSchema.user).where(eq(platformSchema.user.id, marker.value)).get() : undefined;
   }
   router.get("/", (_request, response) => response.json({ seeded: demoPersonas.every(({ key }) => Boolean(identity(key))) }));
   const logoDirectory = resolve(dirname(config.databasePath), "logos");
@@ -83,10 +84,10 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
           const ownerId = owner && identity(owner.key, tx)?.id;
           if (!ownerId) continue;
           const { slug } = example.community;
-          const matches = tx.select({ id: schema.community.id }).from(schema.community)
-            .innerJoin(schema.membership, and(eq(schema.membership.communityId, schema.community.id),
-              eq(schema.membership.accountId, ownerId), eq(schema.membership.role, "owner"), isNull(schema.membership.createOperationKey)))
-            .where(or(eq(schema.community.slug, slug), eq(schema.community.slug, sql`${slug} || '-' || ${schema.community.id}`))).all();
+          const matches = tx.select({ id: platformSchema.community.id }).from(platformSchema.community)
+            .innerJoin(platformSchema.membership, and(eq(platformSchema.membership.communityId, platformSchema.community.id),
+              eq(platformSchema.membership.accountId, ownerId), eq(platformSchema.membership.role, "owner"), isNull(platformSchema.membership.createOperationKey)))
+            .where(or(eq(platformSchema.community.slug, slug), eq(platformSchema.community.slug, sql`${slug} || '-' || ${platformSchema.community.id}`))).all();
           for (const { id } of matches) seedProfileFields(tx, id, example);
         }
         return;

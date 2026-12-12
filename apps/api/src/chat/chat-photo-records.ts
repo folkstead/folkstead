@@ -2,7 +2,8 @@ import { ForbiddenException, HttpException, HttpStatus } from "@nestjs/common";
 import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { chatPhotoHourlyLimit } from "../../../../libs/contracts/src/chat.js";
 import type { AppDatabase } from "../db/database.js";
-import { chatPhoto, community } from "../db/schema.js";
+import { chatPhoto } from "../db/schema.js";
+import { community } from "#platform/api/schema";
 import { photoNotFound } from "./chat-photo-files.js";
 
 type ReadDatabase = Pick<AppDatabase, "select">;

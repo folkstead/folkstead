@@ -8,9 +8,10 @@ import { chatReportDailyLimit } from "../../../../libs/contracts/src/chat-report
 import type {
   ChatReportItem, ChatReportListQuery, ChatReportPreview, ChatReportReceipt, ResolveChatReport, ResolveStaffChatReport,
 } from "../../../../libs/contracts/src/chat-report.js";
-import { activeCommunityMember } from "../communities/membership.guard.js";
 import type { AppDatabase } from "../db/database.js";
-import { chatMessageReport, chatPhoto, community, directMessageReport, membership, user } from "../db/schema.js";
+import { chatMessageReport, chatPhoto, directMessageReport } from "../db/schema.js";
+import { activeCommunityMember } from "#platform/api";
+import { community, membership, user } from "#platform/api/schema";
 import { fingerprint } from "./chat.service.js";
 
 // Everything the reporting and review flows share. Reports about shared-feed messages and about direct messages

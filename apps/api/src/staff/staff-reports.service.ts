@@ -8,9 +8,10 @@ import { findReport, isExpired, missingReport, projectReport, purgeExpiredChatRe
 import type { JoinedReport, ReportDatabase, ReportRecord } from "../chat/chat-report-records.js";
 import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { chatPhoto, staffAccessLog, user } from "../db/schema.js";
+import { chatPhoto, staffAccessLog } from "../db/schema.js";
+import { DATABASE } from "#platform/api";
+import { user } from "#platform/api/schema";
 import { ChatPhotoFiles, photoNotFound } from "../chat/chat-photo-files.js";
 
 function project(row: JoinedReport, now: Date): StaffChatReportItem {

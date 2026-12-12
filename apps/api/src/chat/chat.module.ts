@@ -1,11 +1,8 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import { AUTH } from "../auth/auth.js";
 import type { PlatformAuth } from "../auth/auth.js";
-import { SessionGuard } from "../auth/session.guard.js";
 import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { ChatArrivalsController } from "./chat-arrivals.controller.js";
 import { ChatDashboardController } from "./chat-dashboard.controller.js";
@@ -16,6 +13,7 @@ import { ChatPhotosService } from "./chat-photos.service.js";
 import { ChatReportsController } from "./chat-reports.controller.js";
 import { ChatReportsService } from "./chat-reports.service.js";
 import { ChatController, ChatMentionSuggestionsController, ChatSearchController, ChatUnreadController } from "./chat.controller.js";
+import { AUTH, SessionGuard, DATABASE } from "#platform/api";
 import { ChatService } from "./chat.service.js";
 
 @Module({

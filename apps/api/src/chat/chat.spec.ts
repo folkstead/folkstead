@@ -4,8 +4,9 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatReadPositionSchema, chatSearchPageSchema, setChatReactionSchema } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
-import { chatChange, chatFeedHead, chatMessage, chatModerationAction, chatReadPosition, membership, session, user } from "../db/schema.js";
+import { chatChange, chatFeedHead, chatMessage, chatModerationAction, chatReadPosition, session } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 let app: TestApp;
