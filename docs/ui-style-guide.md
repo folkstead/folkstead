@@ -318,9 +318,10 @@ with the keyboard from the skip link, and once with reduced motion turned on.
 
 ## Platform Header
 
-The header is one row at every width: the brand, the display mode control,
-and the account menu. Above phone width it also shows Your Communities as a
-link. The account menu shows who is signed in and holds Your Communities (on
+The header is one row at every width: the brand, the display mode icon
+button, and the account menu. Above phone width it also shows Your Communities as a
+link. Development builds and the hosted demo add a Debug menu just before the
+display mode button. The account menu shows who is signed in and holds Your Communities (on
 phones), the Communities Dashboard, and Sign out. Signed-out pages show the
 brand and display mode only.
 

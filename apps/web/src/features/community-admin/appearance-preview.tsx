@@ -1,8 +1,8 @@
 import { useId, useState } from "react";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { Segmented } from "../../../../../libs/ui/src/controls";
-import { displayModes, useResolvedDisplayMode } from "../../display-mode";
-import type { ResolvedDisplayMode } from "../../display-mode";
+import { displayModes, useDisplayMode } from "../../display-mode";
+import type { DisplayMode } from "../../display-mode";
 import { CommunityMark, communityLogo } from "../../routes/communities";
 import { themeNames } from "./community-appearance-controls";
 
@@ -10,8 +10,8 @@ const previewModes = [{ value: "light", label: "Light" }, { value: "dark", label
 
 /** A sample of the chosen palette in either mode. It changes nothing but itself: not saved, not the viewer's mode. */
 export function AppearancePreview({ community, theme }: { community: Community; theme: Community["theme"] }) {
-  const viewerMode = useResolvedDisplayMode();
-  const [chosenMode, setChosenMode] = useState<ResolvedDisplayMode>();
+  const viewerMode = useDisplayMode();
+  const [chosenMode, setChosenMode] = useState<DisplayMode>();
   const mode = chosenMode ?? viewerMode;
   const headingId = useId();
   return (

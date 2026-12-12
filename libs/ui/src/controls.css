@@ -169,7 +169,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 
 /* Motion: nothing animates outside this block. */
 @media (prefers-reduced-motion: no-preference) {
-  .button, .input, .segmented > :is(button, a), .linked-card, .community-nav a, .account-nav-link, .account-trigger, .menu-popover :is(a, button), .display-mode select, .community-mobile-nav a, .community-mobile-nav button, .community-mobile-nav svg {
+  .button, .input, .segmented > :is(button, a), .linked-card, .community-nav a, .account-nav-link, .account-trigger, .menu-popover :is(a, button), .display-mode, .community-mobile-nav a, .community-mobile-nav button, .community-mobile-nav svg {
     transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
   }
   .button:not(:disabled):active { transform: translateY(1px); }

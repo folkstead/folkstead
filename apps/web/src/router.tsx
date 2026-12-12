@@ -38,7 +38,7 @@ import { InvitationUnavailable, JoinPage } from "./routes/join";
 import { CommunityHomePage } from "./routes/community-home";
 import { MembersPage } from "./routes/members";
 import { NoticeContext, useNotice } from "./state";
-import { displayModes, isDisplayMode, setDisplayMode, useDisplayMode } from "./display-mode";
+import { setDisplayMode, useDisplayMode } from "./display-mode";
 import { hostedBuild, hostedDemo, useHostedDemo } from "./hosted-demo";
 import { useDisclosure } from "./menu";
 
@@ -128,12 +128,15 @@ function Shell() {
             {communityName !== undefined && <span className="brand-community">{communityName}</span>}
           </div>
           <div className="topbar-actions">
-            <DisplayModeControl />
             {email !== undefined ? <nav className="account-nav" aria-label="Account">
               <Link to="/communities" className="account-nav-link" activeOptions={{ exact: true }}>Your Communities</Link>
               <DebugMenu />
+              <DisplayModeControl />
               <AccountMenu email={email} />
-            </nav> : <DebugMenu />}
+            </nav> : <>
+              <DebugMenu />
+              <DisplayModeControl />
+            </>}
           </div>
         </header>
         <RouteProgress />
@@ -147,20 +150,22 @@ function Shell() {
 }
 
 function DisplayModeControl() {
-  const mode = useDisplayMode();
+  // The button names the mode it switches to; each choice is saved for this browser.
+  const next = useDisplayMode() === "dark" ? "light" : "dark";
   return (
-    <label className="display-mode">
-      <span className="sr-only">Display mode</span>
-      <svg className="display-mode-icon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <circle cx="12" cy="12" r="8" />
-        <path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" />
-      </svg>
-      <select value={mode} onChange={(event) => {
-        if (isDisplayMode(event.target.value)) setDisplayMode(event.target.value);
-      }}>
-        {Object.entries(displayModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>
-    </label>
+    <button type="button" className="display-mode" aria-label={next === "dark" ? "Switch to dark mode" : "Switch to light mode"}
+      onClick={() => setDisplayMode(next)}>
+      {next === "dark" ? (
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+        </svg>
+      ) : (
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+        </svg>
+      )}
+    </button>
   );
 }
 

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
-import { contrast, displayMode, expectReadable, tokens, withoutAccents } from "./theme.js";
+import { chooseDisplayMode, contrast, expectReadable, forgetDisplayMode, savedDisplayMode, tokens, withoutAccents } from "./theme.js";
 
 const lightInk = "rgb(54, 73, 97)";
 const darkInk = "rgb(168, 195, 228)";
@@ -35,6 +35,10 @@ test("a saved theme reaches each viewer in their own mode and stays in its commu
     await join(member, "Palette Room", "Guest");
     const memberFrame = member.locator(".community-view");
     await expect(memberFrame).toHaveAttribute("data-theme", "clay");
+    // A dark device still starts in Light until the member chooses Dark.
+    await expect(root(member)).toHaveAttribute("data-mode", "light");
+    expect((await tokens(memberFrame)).primary).toBe(lightClay);
+    await chooseDisplayMode(member, "dark");
     expect((await tokens(memberFrame)).primary).toBe(darkClay);
     await expect(root(member)).toHaveAttribute("data-mode", "dark");
 
@@ -52,8 +56,8 @@ test("a saved theme reaches each viewer in their own mode and stays in its commu
     expect(memberColors.primary).toBe(darkInk);
     expectReadable(memberColors, "dark");
     expect(withoutAccents(memberColors)).toEqual(withoutAccents(await tokens(root(member))));
-    await expect(displayMode(member)).toHaveValue("system");
-    await displayMode(member).selectOption({ label: "Light" });
+    expect(await savedDisplayMode(member)).toBe("dark");
+    await chooseDisplayMode(member, "light");
     await expect.poll(async () => (await tokens(memberFrame)).primary).toBe(lightInk);
   } finally {
     await context.close();
@@ -63,7 +67,7 @@ test("a saved theme reaches each viewer in their own mode and stays in its commu
   const other = page.locator(".community-view");
   await expect(other).toHaveAttribute("data-theme", "clay");
   expect((await tokens(other)).primary).toBe(lightClay);
-  await displayMode(page).selectOption({ label: "Dark" });
+  await chooseDisplayMode(page, "dark");
   await expect.poll(async () => (await tokens(other)).primary).toBe(darkClay);
   await page.goto("/c/palette-room/home");
   await expect.poll(async () => (await tokens(page.locator(".community-view"))).primary).toBe(darkInk);
@@ -89,8 +93,7 @@ test("text and keyboard focus stay readable in every palette and mode", async ({
     await page.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(frame).toHaveAttribute("data-theme", theme.toLowerCase());
     for (const mode of ["Light", "Dark"]) {
-      await displayMode(page).selectOption({ label: mode });
-      await expect(root(page)).toHaveAttribute("data-mode", mode.toLowerCase());
+      await chooseDisplayMode(page, mode === "Dark" ? "dark" : "light");
       const colors = await tokens(frame);
       expectReadable(colors, mode === "Dark" ? "dark" : "light");
       primaries.push(colors.primary ?? "");
@@ -136,14 +139,14 @@ test("owners preview each theme in Light and Dark without changing the page or t
   await expect(preview).toHaveAttribute("data-mode", "light");
   await expect(save).toBeDisabled();
   for (const viewer of ["Light", "Dark"]) {
-    await displayMode(page).selectOption({ label: viewer });
+    await chooseDisplayMode(page, viewer === "Dark" ? "dark" : "light");
     await expect.poll(async () => {
       const edge = await modes.getByRole("button", { pressed: true }).evaluate((element) => getComputedStyle(element).borderTopColor);
       const track = await modes.evaluate((element) => getComputedStyle(element).backgroundColor);
       return contrast(edge, track);
     }, { message: viewer + " pressed segment edge" }).toBeGreaterThanOrEqual(3);
   }
-  await displayMode(page).selectOption({ label: "System" });
+  await forgetDisplayMode(page);
 
   const primaries: string[] = [];
   for (const theme of ["Grove", "Clay", "Ink"]) {
@@ -170,8 +173,7 @@ test("owners preview each theme in Light and Dark without changing the page or t
 
   // The preview is currently Dark on an unsaved theme; nothing around it moved.
   await expect(root(page)).toHaveAttribute("data-mode", "light");
-  expect(await page.evaluate(() => localStorage.getItem("folkstead.display-mode"))).toBeNull();
-  await expect(displayMode(page)).toHaveValue("system");
+  expect(await savedDisplayMode(page)).toBeNull();
   expect(await tokens(root(page))).toEqual(shellBefore);
   expect(await tokens(frame)).toEqual(frameBefore);
   await expect(frame).toHaveAttribute("data-theme", "clay");
@@ -182,7 +184,7 @@ test("owners preview each theme in Light and Dark without changing the page or t
   await expect(page.getByRole("radio", { name: "Clay", exact: true })).toBeChecked();
   await expect(modes.getByRole("button", { name: "Light", exact: true })).toHaveAttribute("aria-pressed", "true");
 
-  await displayMode(page).selectOption({ label: "Dark" });
+  await chooseDisplayMode(page, "dark");
   await expect(preview).toHaveAttribute("data-mode", "dark");
   await modes.getByRole("button", { name: "Light", exact: true }).click();
   await expect(preview).toHaveAttribute("data-mode", "light");

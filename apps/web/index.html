@@ -12,7 +12,8 @@
       (function () {
         var saved;
         try { saved = window.localStorage.getItem("folkstead.display-mode"); } catch (error) { saved = null; }
-        var dark = saved === "dark" || (saved !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        // Light unless this browser saved Dark; the device's color scheme does not choose the mode.
+        var dark = saved === "dark";
         document.documentElement.dataset.mode = dark ? "dark" : "light";
         // Literal copies of --background in libs/ui/src/tokens.css; src/display-mode.ts reads the live value later.
         document.querySelector('meta[name="theme-color"]').setAttribute("content", dark ? "#151713" : "#f6f3ec");
