@@ -792,6 +792,17 @@ queue-verdict skip and #161's release and deploy conditions are unchanged.
   unchanged; an unauthenticated request returned 403. Queue and `master` hit
   rates depend on whether other changes merged after the PR's last run (see
   Expected benefit).
+- **Subject mapping** (changed Dec 12, 2026). The provider first mapped
+  `google.subject` to `assertion.sub`. The repository uses GitHub's immutable
+  subject, whose prefix `repo:folkstead@367744711/folkstead@1486127472` puts
+  a merge queue `sub` (`…:ref:refs/heads/gh-readonly-queue/master/pr-<n>-<sha>`)
+  at 133 bytes, past Google's 127-byte limit, so every queue run's sign-in
+  failed and ran without the cache. The provider now maps
+  `google.subject` to `"gh:" + repository_id + ":" + event_name + ":" +
+  run_id + ":" + run_attempt`, under 60 bytes for any event and unique per
+  run attempt. Only that provider's mapping changed: `attribute.repository_id`,
+  the attribute condition, and the CI account's binding (on
+  `attribute.repository_id`) are unchanged.
 
 ## Order
 
