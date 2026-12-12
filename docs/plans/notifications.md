@@ -1,6 +1,6 @@
 # Notifications
 
-Status: Proposed. Five product decisions confirmed on Dec 11, 2026; slices and
+Status: Proposed. Six product decisions confirmed on Dec 11, 2026; slices and
 technical design await review. Not authorized for implementation.
 
 [Planning index](../plans.md) · [Virtue Crew parity](virtue-crew-parity.md#notifications)
@@ -138,12 +138,13 @@ the night's alerts in a burst.
 | Meetup changes | A Meetup you replied to is confirmed, changed, or cancelled | No | 3 |
 | Replies to your Meetup | Members reply to a Meetup you organize | Yes | 3 |
 | Meetup reminders | A confirmed Meetup you said Yes to is about to start | No | 3 |
+| Discussions | Someone replies in a discussion you started or replied in | No | 2 |
 | Mentions | Someone mentions you | No | With Chat mentions |
 | Daily check-in | At the times you chose, when the owner has turned it on | No | 7 |
 
 Quick invites and personal reminders add their own categories when those
-features are planned. Discussions replies are not in Virtue Crew; decide when
-planning Slice 2 whether they share the Community Chat category.
+features are planned. Discussions have no Virtue Crew equivalent; the user confirmed
+their own category for a topic's author and repliers on Dec 11, 2026.
 
 ## Slices
 
@@ -273,4 +274,3 @@ Each slice starts with failing checks for its acceptance cases. Across slices:
 
 - How long a preview may be, and whether photos or polls ever preview.
 - The Meetup reminder lead time, and whether a member can change it.
-- Whether Discussions replies notify, and under which category.

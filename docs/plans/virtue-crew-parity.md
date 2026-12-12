@@ -1,6 +1,6 @@
 # Virtue Crew parity
 
-Status: Tracking plan with ten parity decisions confirmed on Dec 11, 2026.
+Status: Tracking plan with sixteen parity decisions confirmed on Dec 11, 2026.
 First audit on Dec 11, 2026 compared Virtue Crew at `129cfe1` with Folkstead
 `master` at `8bb5ac6`. This document records gaps and decisions. It does not
 authorize implementation, data migration, or a cutover; each gap needs its own
@@ -81,6 +81,9 @@ implementation.
 | 11 | Who can mention everyone? | The owner and admins. Any member can mention an individual | None | C9 |
 | 12 | Where can members post photos? | Community Chat, direct messages, Announcements, and Discussions | None | C8 |
 | 13 | How do migrated members sign in? | Keep their passwords if the two password formats are compatible; otherwise a one-time link to set a new one | None | O2 |
+| 14 | When does Virtue Crew move? | After full parity: every row Done or Different by design. Migration is the last step | None | O2, O4 |
+| 15 | What happens to the old app? | Its address redirects to the Folkstead community at cutover. No read-only period | None | O3 |
+| 16 | Saved free-time hours on migration? | Convert each member's weekly hours to usual times and ask them to confirm on first visit | None | O2, P1 |
 
 The sign-in answer selected every option offered, including keeping email only.
 It is recorded here as every method being available, with email and password
@@ -89,8 +92,7 @@ remaining one of them.
 Open details these decisions leave for their own plans:
 
 - The video provider, who pays for rooms, and how a community turns them on.
-- How Virtue Crew's exact free-time hours map to usual times on migration.
-- What happens to the installed Virtue Crew Android app and its domain at
+- What happens to the installed Virtue Crew Android app at
   cutover, since members move to the Folkstead app.
 - Whether reports older than 30 days are left behind on migration.
 
