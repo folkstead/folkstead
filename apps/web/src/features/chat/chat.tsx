@@ -413,6 +413,10 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
   </details>{loadedBase === base && items[0] && <p className="chat-pin-preview">{items[0].body?.slice(0, 100) ?? attachmentQuote(items[0])}</p>}</div>;
 }
 
+// Touch keyboards have no Shift, so Enter stays a line break there and only the Send button sends.
+const touchKeyboardQuery = "(hover: none), (pointer: coarse)";
+const isTouchKeyboard = () => typeof window.matchMedia === "function" && window.matchMedia(touchKeyboardQuery).matches;
+
 export function ChatPageView({ community, feed, initial, contextMessageId, navigate }: {
   community: Community;
   feed: ChatFeed;
@@ -451,6 +455,9 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   const composerId = useId();
   const cardId = useId();
   const promptId = useId();
+  const hintId = useId();
+  const [touchKeyboard] = useState(isTouchKeyboard);
+  const canSend = !((!draft.trim() && !attachment) || !!incoming || !!outbound);
   const choice = useRef<HTMLDivElement>(null);
   const focusChoice = useRef(false);
   const timeline = useRef<HTMLDivElement>(null);
@@ -939,8 +946,15 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
               <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Discussion</a>
             </div>}
           </div>}
-          <Textarea className="chat-composer-input" aria-label={attachment ? "Message (optional)" : "Message"} id={composerId} name="message" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2_000} required={!attachment} aria-describedby={attachment && !incoming ? cardId : undefined} />
-          <Button type="submit" className="chat-composer-icon chat-composer-send" aria-label="Send" title="Send" disabled={(!draft.trim() && !attachment) || !!incoming || !!outbound} aria-describedby={incoming ? promptId : undefined}>
+          <Textarea className="chat-composer-input" aria-label={attachment ? "Message (optional)" : "Message"} id={composerId} name="message" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2_000} required={!attachment} aria-describedby={attachment && !incoming ? cardId + " " + hintId : hintId}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+              if (event.nativeEvent.isComposing || event.keyCode === 229 || isTouchKeyboard()) return;
+              event.preventDefault();
+              if (canSend) event.currentTarget.form?.requestSubmit();
+            }} />
+          <p className="sr-only" id={hintId}>{touchKeyboard ? "Enter adds a line break. Use the Send button to send." : "Enter sends. Shift+Enter adds a line break."}</p>
+          <Button type="submit" className="chat-composer-icon chat-composer-send" aria-label="Send" title="Send" disabled={!canSend} aria-describedby={incoming ? promptId : undefined}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10.1 15 12 3.3 13.9z" /></svg>
           </Button>
           <p className="sr-only" role="status">{announcement}</p>
