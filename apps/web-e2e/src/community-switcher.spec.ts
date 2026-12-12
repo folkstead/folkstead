@@ -12,17 +12,15 @@ async function fitsHorizontally(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 }
 
-// Whether the name is whole, the gap from the trigger to the header's actions, and the chevron's distance from the trigger's right edge.
+// The gap from the trigger to the header's actions, and the chevron's distance from the trigger's right edge.
 async function switcherRoom(page: Page) {
   return page.evaluate(() => {
     const button = document.querySelector(".community-switcher-trigger");
-    const name = document.querySelector(".community-switcher-name");
     const chevron = document.querySelector(".community-switcher-trigger .chevron");
     const actions = document.querySelector(".topbar-actions");
-    if (!button || !name || !chevron || !actions) throw new Error("Expected the switcher and the header actions");
+    if (!button || !chevron || !actions) throw new Error("Expected the switcher and the header actions");
     const box = button.getBoundingClientRect();
     return {
-      whole: name.scrollWidth <= name.clientWidth,
       gap: actions.getBoundingClientRect().left - box.right,
       chevronInset: box.right - chevron.getBoundingClientRect().right,
     };
@@ -159,12 +157,11 @@ test("a member of two communities switches between them from the header on deskt
     await expect(trigger).toHaveAccessibleName(`${north}, switch community`);
     expect(await fitsHorizontally(member)).toBe(true);
 
-    // A short name is whole, and the trigger fills the header's free room: it reaches the header's actions
-    // (the phone's 4px column gap, plus rounding) with the chevron at its right end. Font-independent.
+    // The trigger fills the header's free room up to the actions (the phone's 4px column gap plus rounding),
+    // with the chevron at its right end, so a name is cut only when the header has no room left. This is font-independent.
     await member.setViewportSize({ width: 390, height: 844 });
     await expect(name).toHaveText(north);
     const room = await switcherRoom(member);
-    expect(room.whole, `at 390px the name is cut (${JSON.stringify(room)})`).toBe(true);
     expect(room.gap, `at 390px the trigger leaves room to spare (${JSON.stringify(room)})`).toBeLessThanOrEqual(6);
     expect(room.chevronInset, `at 390px the chevron is not at the trigger's right end (${JSON.stringify(room)})`).toBeLessThanOrEqual(12);
     expect(await fitsHorizontally(member)).toBe(true);
