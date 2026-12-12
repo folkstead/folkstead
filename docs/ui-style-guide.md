@@ -140,6 +140,8 @@ face for page titles and mark initials only. Use weights 400, 600, and 700.
 - Put every transition and animation inside
   `@media (prefers-reduced-motion: no-preference)`. The interface must be
   complete without motion.
+  Under reduced motion a spinner holds still and a skeleton stops shimmering;
+  both still read as loading.
 
 ## Components
 
@@ -151,6 +153,10 @@ need the same thing.
   `danger` for destructive actions and their confirmation. A link that
   performs navigation but should look like a button uses `Button asChild`.
   Give icon-only buttons an accessible name and a 44px target.
+  While a button's action is in flight, set `pending`: the button keeps its
+  label, size, and variant, is disabled and busy, and after the loading delay
+  a spinner covers the label. Do not change a button's label to say it is
+  working.
 - **Links.** Inline links are accent-colored and underlined. A title that
   links to its item drops the underline until hover or focus.
 - **Fields.** Use `Field` so the label, hint, and error stay associated with
@@ -224,6 +230,16 @@ need the same thing.
   outside the list, with a way to remove each person, and say how many are
   selected. Add search when the list is long. When two people share a name,
   offer a link to each profile.
+- **Spinners.** Use `Spinner` for a wait whose result has no predictable
+  shape, such as a short status or a lazily loaded panel: in a button
+  through `pending`, in a row's fixed status slot, or centered in a region
+  that keeps the size of what it replaces. It gives assistive technology a
+  label such as "Loading members" and shows no visible text.
+- **Skeletons.** Use `Skeleton` when the loaded content has a known shape,
+  such as a list of rows, a panel of cards, or a line of meta text. Match
+  the count, height, and rhythm of the content it stands for, so nothing
+  moves when the content arrives. Skeletons use `muted` blocks, never a
+  copy of real text.
 - **Empty states.** Use `EmptyState` with a sentence-case title that names
   what is missing, one sentence on what to do next, and the action when the
   member can take it. When the empty state carries the page's main action,
@@ -245,9 +261,24 @@ need the same thing.
   to enter, such as "Enter a community name." Report every problem in a form
   on the same submit. Show a form or load error where the result would have
   appeared, with a retry when retrying can help.
-- Keep pending indicators inside existing controls or fixed slots. Preserve
-  labels, dimensions, and content. Disable actions that depend on fresh data.
-  A navigation that takes longer than a moment shows the route progress bar.
+- Show loading with a spinner or a skeleton, never with words. Do not write
+  "Loading…", "Checking…", "Searching…", "Opening…", or any other
+  working-on-it text on screen. Give the spinner or the busy region an
+  accessible label instead.
+- Wait `--loading-delay` (200ms) before a spinner or skeleton becomes
+  visible, so a fast response never flashes an indicator. Reserve the space
+  from the start; only the indicator's visibility is delayed.
+- Loading never moves or overflows content. A loading state takes the same
+  space as what it replaces, a pending control keeps its label and
+  dimensions, and an indicator in a row sits in a fixed slot. When content
+  arrives, it replaces the placeholder in place. Content already on screen
+  stays during a refresh; mark its region `aria-busy` instead of replacing it
+  with a placeholder.
+- Choose a skeleton when the content's shape is known and a spinner when it
+  is not. A whole page that is waiting uses the route progress bar or one
+  centered spinner, not a page of text. Disable actions that depend on fresh
+  data. A navigation that takes longer than a moment shows the route progress
+  bar.
 - A disabled control keeps its label and size. Say why nearby when the reason
   is not obvious.
 - Ask for confirmation before a destructive action, in place, naming what
@@ -316,7 +347,10 @@ Review light and dark modes, and all eighteen palette and mode combinations when
 change touches color. Admin → Appearance shows each one.
 
 Check each state, not only the loaded page: empty, loading, load failure,
-validation errors, and a first-run account with no communities. Walk the page
+validation errors, and a first-run account with no communities. Throttle
+the network to see the loading state: it shows a spinner or skeleton, no
+loading text, and nothing shifts, wraps, or overflows when the content
+arrives. Walk the page
 with the keyboard from the skip link, and once with reduced motion turned on.
 
 ## Platform Header

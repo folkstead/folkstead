@@ -36,6 +36,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
 | [First community journey](plans/first-community-journey.md) | Implemented; tested and merged in PR #2; CI passed | Understanding the create/invite/join/conversation baseline |
 | [Discussions](plans/discussions.md) | Slices 1–2 merged; Slices 3–4 implemented | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
+| [Loading states](plans/loading-states.md) | Implemented | Showing loading or pending state, or reviewing spinners, skeletons, and layout stability |
 | [Visual foundation](plans/visual-foundation.md) | Implemented | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
 | [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations and design decisions | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
 | [Native app and phone calendar](plans/native-app-and-calendar.md) | Slice 1 (Android app foundation) merged in PR #65; Slice 2 (Add to phone calendar) merged in PR #73; Slices 3–4 proposed | Working on the Capacitor app, native origins, or putting Meetups in a phone calendar |
