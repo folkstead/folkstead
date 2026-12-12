@@ -13,7 +13,7 @@ creating the Slice 13 bucket needs separate hosting authorization.
 | --- | --- |
 | 1. Planning index without status | Implemented |
 | 2. Migration journal | Authorized (spike first) |
-| 3. Schema by feature | Authorized |
+| 3. Schema by feature | Implemented |
 | 4. Routes by feature | Authorized |
 | 5. Styles by feature | Authorized |
 | 6. Journey spec and demo seed by feature | Authorized |
@@ -129,6 +129,20 @@ file a Meetup slice edits.
   that re-exports them; point `drizzle.config.ts` at the folder.
 - Verify: `drizzle-kit generate` produces no migration, and type check and API
   tests pass unchanged.
+- As implemented: tables live in `apps/api/src/db/schema/`, one file per
+  feature folder in `apps/api/src`: `core.ts` (user, community, membership),
+  `auth.ts`, `invitations.ts`, `communities.ts` (logo), `conversations.ts`
+  (threads, replies, and their mentions), `meetups.ts`, `chat.ts` (including
+  chat mentions), `direct-messages.ts`, `staff.ts`, `profile-dates.ts`, and
+  `usual-times.ts`. `drizzle.config.ts` reads the folder. The index is
+  `apps/api/src/db/schema.ts` rather than `schema/index.ts`, because callers
+  import `../db/schema.js` and `NodeNext` does not resolve a folder index; it
+  re-exports every table under its existing name, so no call site changed.
+  Foreign keys import from the owning file and form no cycle: chat imports
+  meetups and conversations; staff imports chat and direct messages; everything
+  else imports only core. Table definitions are unchanged, and
+  `drizzle-kit generate` reports no changes. A new table goes in its feature's
+  file, or a new file added to the index.
 
 **4. Routes by feature.** A new screen is registered in its feature's folder.
 
