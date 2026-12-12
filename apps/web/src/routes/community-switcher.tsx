@@ -151,7 +151,8 @@ function Switcher({ current }: { current: Community | undefined }) {
           </nav>
         </div>}
       </div>
-      {open && <div className="community-switcher-scrim" aria-hidden="true" />}
+      {/* The scrim owns the tap, including over the pill it covers: its pointerdown must not reach useDisclosure's outside-press listener, or the sheet would close on pointerdown and the click would reopen it through the pill. */}
+      {open && <div className="community-switcher-scrim" aria-hidden="true" onPointerDown={(event) => event.stopPropagation()} onClick={close} />}
     </>
   );
 }

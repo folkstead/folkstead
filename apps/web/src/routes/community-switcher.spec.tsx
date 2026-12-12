@@ -325,7 +325,7 @@ describe("community switcher", () => {
     expect(document.activeElement).toBe(trigger());
   });
 
-  it("closes on an outside press, including the phone sheet's backdrop", async () => {
+  it("closes on an outside press, and on a tap of the phone sheet's backdrop", async () => {
     mockApi(standard());
     await visit("/c/sunday-table/members");
     await open();
@@ -333,6 +333,7 @@ describe("community switcher", () => {
     expect(scrim.getAttribute("aria-hidden")).toBe("true");
     await interact(() => {
       scrim.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      scrim.click();
     });
     expect(menu()).toBeNull();
     expect(container.querySelector(".community-switcher-scrim")).toBeNull();

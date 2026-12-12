@@ -162,6 +162,22 @@ test("a member of two communities switches between them from the header on deskt
     await member.mouse.click(180, 20);
     await expect(sheet).toHaveCount(0);
 
+    // The dimmed page covers the pill: tapping it closes the sheet once, and it stays closed.
+    await openCommunitySwitcher(member);
+    await expect(member.locator("#community-switcher-menu")).toHaveCSS("transform", "none");
+    const pill = await trigger.boundingBox();
+    // A real touch tap: the click is aimed after the pointerdown has had its effect, as on a phone.
+    const touch = await memberContext.newCDPSession(member);
+    const point = [{ x: (pill?.x ?? 0) + (pill?.width ?? 0) / 2, y: (pill?.y ?? 0) + (pill?.height ?? 0) / 2 }];
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await touch.detach();
+    await expect(member.locator("#community-switcher-menu")).toHaveCount(0);
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await member.waitForTimeout(300);
+    await expect(member.locator("#community-switcher-menu")).toHaveCount(0);
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+
     await openCommunitySwitcher(member);
     await sheetNorth.click();
     await expect(member).toHaveURL(new RegExp(`/c/${northSlug}/chat$`));
