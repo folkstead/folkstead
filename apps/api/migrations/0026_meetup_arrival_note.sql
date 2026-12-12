@@ -1,0 +1,1 @@
+ALTER TABLE `meetup` ADD `arrival_note` text DEFAULT '' NOT NULL;

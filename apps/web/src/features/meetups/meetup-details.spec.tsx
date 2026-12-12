@@ -35,7 +35,7 @@ const community: Community = {
   membership: { displayName: "North", role: "member" },
 };
 const meetup: MeetupDetail = {
-  id: "0e7a4c1f-6a63-4f7e-9d0e-2b1d8a3c5f10", title: "Recipe exchange", description: "", location: "", meetingUrl: "", status: "confirmed", mode: "in-person",
+  id: "0e7a4c1f-6a63-4f7e-9d0e-2b1d8a3c5f10", title: "Recipe exchange", description: "", location: "", meetingUrl: "", arrivalNote: "", status: "confirmed", mode: "in-person",
   startAt: "2040-06-15T17:00:00.000Z", planningZone: "America/Los_Angeles", durationMinutes: 60, organizerDisplayName: null,
   version: 1, proposalRevision: 1, counts: { yes: 0, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: null,
   ownRsvp: { answer: null, participationMode: null, shareAttendance: false, version: 0 },
@@ -96,6 +96,21 @@ function link(overrides: Partial<MeetupDetail> = {}) {
   createLinkStore(window.localStorage, "a@x.com").save({ communityId: community.id, meetupId: meetup.id, eventId: "event-1", url, fingerprint: calendarFingerprint(event), startAt: event.startAt });
   return event;
 }
+
+describe("arrival note", () => {
+  it("shows the organizer's note as plain text beside the location", async () => {
+    await show({ ...meetup, location: "Library", arrivalNote: "Long table by the window.\n<b>Ask the front desk</b>" });
+    const row = [...container.querySelectorAll(".meetup-facts > div")].find((item) => item.querySelector("dt")?.textContent === "Arrival note");
+    expect(row?.querySelector("dd")?.textContent).toBe("Long table by the window.\n<b>Ask the front desk</b>");
+    expect(row?.querySelector("b")).toBeNull();
+  });
+
+  it("leaves the section out when there is no note", async () => {
+    await show({ ...meetup, location: "Library" });
+    expect(text()).toContain("Location");
+    expect(text()).not.toContain("Arrival note");
+  });
+});
 
 describe("in a browser", () => {
   it("offers the calendar file, not the phone calendar", async () => {

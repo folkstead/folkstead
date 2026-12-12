@@ -225,7 +225,7 @@ export class MeetupBallotsService {
     // The ballot id keys the Meetup, so a retried conversion can never create a second one.
     return this.meetups.insertProposal(tx, row.communityId, row.organizerId, row.id, fingerprint({ ballotId: row.id, ...input }), {
       title: row.title, description: row.description, startAt: option.startAt, planningZone: row.planningZone,
-      durationMinutes: row.durationMinutes, mode: row.mode, location: join.location, meetingUrl: join.meetingUrl,
+      durationMinutes: row.durationMinutes, mode: row.mode, location: join.location, meetingUrl: join.meetingUrl, arrivalNote: "",
     });
   }
 

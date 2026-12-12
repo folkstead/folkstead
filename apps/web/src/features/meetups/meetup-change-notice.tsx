@@ -10,7 +10,7 @@ import { localZone } from "./meetup-time";
 import { meetupAccessDenied, meetupPath } from "./resource";
 
 const fieldLabels: Partial<Record<MeetupChangeField, string>> = {
-  participation: "participation mode", location: "location", "meeting-link": "meeting link",
+  participation: "participation mode", location: "location", "meeting-link": "meeting link", "arrival-note": "arrival note",
 };
 const minutes = new Intl.NumberFormat("en", { style: "unit", unit: "minute", unitDisplay: "long" });
 
