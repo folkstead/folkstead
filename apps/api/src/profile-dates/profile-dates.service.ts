@@ -2,7 +2,8 @@ import { BadRequestException, ConflictException, Inject, Injectable } from "@nes
 import { and, asc, eq, inArray, isNotNull, ne, notInArray, sql } from "drizzle-orm";
 import {
   allowsCommunityMembers, allowsSelectedMembers, deleteProfileDateEntrySchema, isProfileDateValue, profileLinkSchema, profileTextValueSchema,
-  putProfileChoiceEntrySchema, putProfileDateEntrySchema, putProfileLinkEntrySchema, putProfileTextEntrySchema, updateProfileDateSettingsSchema,
+  putProfileChoiceEntrySchema, putProfileDateEntrySchema, putProfileEmailEntrySchema, putProfileLinkEntrySchema, putProfilePhoneEntrySchema,
+  putProfileTextEntrySchema, updateProfileDateSettingsSchema,
 } from "../../../../libs/contracts/src/profile-dates.js";
 import type {
   ProfileChoiceSelection, ProfileDateFormat, ProfileDateSettings, ProfileDateSharing, ProfileField, ProfileSectionIcon, SelfProfileDates, SharedMemberProfile, UpdateProfileDateSettings,
@@ -68,6 +69,11 @@ function toField(
       if (sharing === "community-visible") throw new Error("A date field cannot be Community Visible.");
       if (format !== "month-day" && format !== "full-date") throw new Error("A date field must be a month and day or a full date.");
       return { id, type: "date", name, helpText, archived, sharing, format };
+    case "phone":
+    case "email":
+      if (sharing === "community-visible") throw new Error("A " + row.type + " field cannot be Community Visible.");
+      if (format !== "none") throw new Error("A " + row.type + " field has no format.");
+      return { id, type: row.type, name, helpText, archived, sharing };
     default:
       return unreachable(row.type);
   }
@@ -80,6 +86,8 @@ function storedFormat(field: ProfileField): StoredFormat {
     case "choice": return field.selection;
     case "text": return field.format;
     case "link": return "https";
+    case "phone":
+    case "email": return "none";
     default: return unreachable(field);
   }
 }
@@ -90,6 +98,8 @@ function fixedSettingMessage(field: ProfileField) {
     case "choice": return "A saved choice field’s selection cannot change.";
     case "text": return "A saved text field’s length cannot change.";
     case "link": return "A saved link field’s setting cannot change.";
+    case "phone": return "A saved phone field’s setting cannot change.";
+    case "email": return "A saved email field’s setting cannot change.";
     default: return unreachable(field);
   }
 }
@@ -101,6 +111,7 @@ function invalidInput(field: "value" | "optionIds", message: string) {
 type Change = { expectedRevision: number; expectedVersion: number } & (
   | { kind: "clear" }
   | { kind: "date"; format: ProfileDateFormat; sharing: ProfileDateSharing; value: string; shared: boolean; recipientIds: string[] }
+  | { kind: "contact"; type: "phone" | "email"; sharing: ProfileDateSharing; value: string; shared: boolean; recipientIds: string[] }
   | { kind: "choice"; selection: ProfileChoiceSelection; optionIds: string[]; shared: boolean }
   | { kind: "value"; value: string; shared: boolean }
 );
@@ -131,6 +142,15 @@ function parseChange(field: ProfileField, action: "save" | "clear", body: unknow
     case "date": {
       const { expectedRevision, expectedVersion, value, shared, recipientIds } = validation(putProfileDateEntrySchema, body);
       return { kind: "date", expectedRevision, expectedVersion, format: field.format, sharing: field.sharing, value, shared, recipientIds };
+    }
+    case "phone": {
+      // Parsing yields the E.164 number to store.
+      const { expectedRevision, expectedVersion, value, shared, recipientIds } = validation(putProfilePhoneEntrySchema, body);
+      return { kind: "contact", expectedRevision, expectedVersion, type: "phone", sharing: field.sharing, value, shared, recipientIds };
+    }
+    case "email": {
+      const { expectedRevision, expectedVersion, value, shared, recipientIds } = validation(putProfileEmailEntrySchema, body);
+      return { kind: "contact", expectedRevision, expectedVersion, type: "email", sharing: field.sharing, value, shared, recipientIds };
     }
     default:
       return unreachable(field);
@@ -319,7 +339,9 @@ export class ProfileDatesService {
             }
             break;
           }
-          case "date": {
+          case "date":
+          case "phone":
+          case "email": {
             const { archived, sharing, ...rest } = field;
             if (!archived) {
               activeFields.push({
@@ -356,7 +378,7 @@ export class ProfileDatesService {
       if (!subject) throw missingCommunity();
       const { layout, fields: definitions } = this.readSettings(tx, communityId);
       const rows = tx.select({
-        id: profileDateField.id, name: profileDateField.name, format: profileDateField.format, value: profileDateEntry.value,
+        id: profileDateField.id, name: profileDateField.name, type: profileDateField.type, format: profileDateField.format, value: profileDateEntry.value,
         shared: profileDateEntry.shared, sharing: profileDateField.sharing, granted: profileDateGrant.recipientId,
       }).from(profileDateEntry).innerJoin(profileDateField, and(
         eq(profileDateField.communityId, profileDateEntry.communityId), eq(profileDateField.id, profileDateEntry.fieldId),
@@ -365,15 +387,16 @@ export class ProfileDatesService {
         eq(profileDateGrant.fieldId, profileDateEntry.fieldId), eq(profileDateGrant.recipientId, viewer.id),
       )).where(and(
         eq(profileDateEntry.communityId, communityId), eq(profileDateEntry.membershipId, membershipId),
-        eq(profileDateField.archived, false), eq(profileDateField.type, "date"), isNotNull(profileDateEntry.value),
+        eq(profileDateField.archived, false), inArray(profileDateField.type, ["date", "phone", "email"]), isNotNull(profileDateEntry.value),
       )).all();
       const fields: SharedMemberProfile["fields"] = [];
-      for (const { value, shared, sharing, granted, format, ...field } of rows) {
-        if (value === null || sharing === "community-visible" || (format !== "month-day" && format !== "full-date")) continue;
-        if (shared && allowsCommunityMembers(sharing)) fields.push({ ...field, type: "date", format, value, audience: "community-members" });
-        else if (granted !== null && allowsSelectedMembers(sharing)) {
-          fields.push({ ...field, type: "date", format, value, audience: "selected-members" });
-        }
+      for (const { value, shared, sharing, granted, format, type, ...field } of rows) {
+        if (value === null || sharing === "community-visible") continue;
+        const audience = shared && allowsCommunityMembers(sharing) ? "community-members"
+          : granted !== null && allowsSelectedMembers(sharing) ? "selected-members" : null;
+        if (audience === null) continue;
+        if (type === "phone" || type === "email") fields.push({ ...field, type, value, audience });
+        else if (type === "date" && (format === "month-day" || format === "full-date")) fields.push({ ...field, type, format, value, audience });
       }
       const published = new Map(tx.select({ fieldId: profileDateEntry.fieldId, value: profileDateEntry.value }).from(profileDateEntry).where(and(
         eq(profileDateEntry.communityId, communityId), eq(profileDateEntry.membershipId, membershipId), eq(profileDateEntry.shared, true),
@@ -399,7 +422,9 @@ export class ProfileDatesService {
             if (value !== null) fields.push({ id: field.id, name: field.name, type: "link", value, audience: "community-members" });
             break;
           case "date":
-            // Dates are read above, with their own audiences.
+          case "phone":
+          case "email":
+            // Dates, phones, and emails are read above, with their own audiences.
             break;
           default:
             unreachable(field);
@@ -444,11 +469,15 @@ export class ProfileDatesService {
         case "clear":
           break;
         case "date":
+        case "contact":
           if ((input.shared && !allowsCommunityMembers(input.sharing))
             || (input.recipientIds.length > 0 && !allowsSelectedMembers(input.sharing))) {
-            throw new ConflictException({ code: "PROFILE_DATE_SHARING_UNAVAILABLE", message: "This date can only be kept private." });
+            const noun = input.kind === "date" ? "date" : input.type === "phone" ? "number" : "email address";
+            throw new ConflictException({ code: "PROFILE_DATE_SHARING_UNAVAILABLE", message: "This " + noun + " can only be kept private." });
           }
-          if (!isProfileDateValue(input.format, input.value)) throw invalidInput("value", "Use the format shown for this date.");
+          if (input.kind === "date" && !isProfileDateValue(input.format, input.value)) {
+            throw invalidInput("value", "Use the format shown for this date.");
+          }
           recipientIds = [...new Set(input.recipientIds)];
           requireAvailableRecipients(tx, communityId, actor.id, recipientIds);
           break;
@@ -463,7 +492,7 @@ export class ProfileDatesService {
           unreachable(input);
       }
       const values = {
-        value: input.kind === "date" || input.kind === "value" ? input.value : null,
+        value: input.kind === "clear" || input.kind === "choice" ? null : input.value,
         shared: input.kind === "clear" ? false : input.shared,
         version: input.expectedVersion + 1,
       };

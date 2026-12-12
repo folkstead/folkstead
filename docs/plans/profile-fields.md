@@ -7,6 +7,7 @@
 **Status:** First slice merged in PR #7. Per-field sharing followed in PR #26, and Selected Members in PR #52.
 The Choice type, limited to multiple selection, was added for
 [Community Admin Slice 9](community-admin.md#slice-9--community-visible-fields).
+Phone and Email followed in [Slice B](#slice-b--phone-and-email).
 
 **Goal:** A community owner can offer and arrange several Profile Dates, and
 members can record and share each date independently within that community.
@@ -62,7 +63,8 @@ from platform login and recovery credentials.
 
 The first slice implemented **Date** only. [Community Admin Slice 9](community-admin.md#slice-9--community-visible-fields)
 added **Choice** with multiple selection, and [Additional widgets](#additional-widgets)
-PR 1 added **Text**, **Link**, and single-select **Choice**. The other rows guide future design and
+PR 1 added **Text**, **Link**, and single-select **Choice**, and
+[Slice B](#slice-b--phone-and-email) added **Phone** and **Email**. The other rows guide future design and
 do not require database variants, custom-field controls, or an extension API in
 this slice. Number and yes/no remain candidates for concrete future uses. Consent
 is a dedicated action. The first slice leaves reminders, calculated durations,
@@ -70,9 +72,9 @@ anniversary posts, and celebration consent for a separate design.
 
 ## Additional widgets
 
-**Status:** Decisions confirmed (2026-12-11). PR 1 (Text, Link, and
-single-select Choice) implemented. PR 2 (Phone, Email, and Required) awaits its
-implementation plan and authorization.
+**Status:** Decisions confirmed (2026-12-11). Slice A (PR 1: Text, Link, and
+single-select Choice) and [Slice B](#slice-b--phone-and-email) (Phone and Email)
+implemented. Slice C (Required) awaits its implementation plan and authorization.
 
 Owners will be able to add **Text**, **Link**, **Phone**, and **Email** widgets,
 and **Choice** gains single selection. Number and yes/no remain candidates.
@@ -108,8 +110,9 @@ and **Choice** gains single selection. Number and yes/no remain candidates.
 
 ### Delivery
 
-1. **PR 1:** Text, Link, and single-select Choice.
-2. **PR 2:** Phone, Email, and Required.
+1. **Slice A (PR 1):** Text, Link, and single-select Choice.
+2. **Slice B:** Phone and Email.
+3. **Slice C:** Required, for every field type.
 
 ### PR 1 implementation plan
 
@@ -170,6 +173,81 @@ phone width.
   leave every saved value and sharing choice unchanged. Confirm this in tests.
 - Decide whether dismissing the Home card lasts for the session or until the
   set of required fields changes.
+
+### Slice B · Phone and Email
+
+**Status:** Implemented. Required is out of scope (Slice C); Text, Link, and
+single-select Choice are Slice A (PR 1).
+
+**Outcome:** Owners add **Phone** and **Email** widgets in Admin → Profile
+Fields through the Widget toolbox, the **Add widget** menu, the Property
+Inspector, and the sample member view. Members fill them in on Edit Profile and
+choose an audience; other members see a value only when that audience includes
+them.
+
+**Behavior**
+
+- Both types reuse the Date sharing policies and machinery unchanged: the owner
+  picks Only Me, Only Me or Selected Members, Only Me or Community Members, or
+  Only Me, Selected Members, or Community Members (new widgets default to the
+  last, as Date does), and each value starts at **Only me**. Selected Members uses
+  the existing per-recipient grants. Tightening a policy, archiving, and
+  restoring clear sharing exactly as they do for dates, and editing a shared
+  value resets it to Only me unless the member chooses again.
+- Phone and Email have no type-specific settings; the type is fixed at
+  creation, and renaming keeps the field ID.
+- **Phone:** the member picks a country, defaulting to the browser's region
+  (`navigator.language`, falling back to US), and types a number in national or
+  international form. `libphonenumber-js` (the `min` metadata) parses it on the
+  client for instant feedback, and the API parses it again and rejects anything
+  that is not a valid number. The API stores only E.164 (`+14155550106`).
+  Shared profiles and saved inactive entries show the national format for the
+  number's country, for example `(415) 555-0106`, as Edit Profile does, linked
+  as `tel:` with the E.164 value. A number with no single resolvable country
+  falls back to international format. The edit form
+  reopens on the stored number's country. No separate country column is stored:
+  E.164 identifies it.
+- **Email:** trimmed, at most 254 characters, validated on the server with the
+  contract's email schema, and the domain lowercased. Shared profiles link it as
+  `mailto:`.
+- Values never appear in settings responses, URLs, local storage, or logs.
+
+**Data:** No new tables. `profile_date_field.type` gains `phone` and `email`,
+and `format` gains `none` for types without a format. These are TypeScript enums
+over SQLite `text` columns without check constraints, so `drizzle-kit generate`
+produces no migration; values live in `profile_date_entry.value` and grants in
+`profile_date_grant`, scoped by community, membership, and field as today.
+
+**Virtue Crew reference** at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee):
+
+- [Phone and email validation](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L213-L233)
+  is carried forward as server-side validation that stores a normalized
+  E.164 number and a validated email address.
+- [Per-contact audiences with selected members](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L248-L276)
+  and the [contact inputs and audience questions](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/profile.tsx#L376-L390)
+  are carried forward as a separate audience for each value, with `tel` and
+  `email` input types and autocomplete hints.
+- [`tel:` and `mailto:` links on the crew profile](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/crew-profile.tsx#L46-L56)
+  are carried forward on shared profiles.
+- Folkstead differs: Virtue Crew accepts only 10-digit US numbers and has one
+  fixed phone and email per member. Folkstead accepts any country through
+  `libphonenumber-js`, lets owners add, name, place, and archive the fields per
+  community, and limits audiences by the owner's policy.
+
+**Verification**
+
+- Contracts: phone parsing to E.164 for national and international input,
+  invalid and too-short numbers, email normalization and rejection.
+- API: owner-only settings with the new types and fixed type; saving, clearing,
+  and invalid values; each sharing policy, including Selected Members grants and
+  stale or unavailable writes; owners, other members, outsiders, and a second
+  community seeing only what the policy allows; settings never containing values.
+- Web: toolbox and inspector for both widgets, country picker defaulting to the
+  browser region, client validation messages, and formatted shared values.
+- Browser: `profile-contacts.spec.ts`, in which an owner adds both widgets, a
+  member fills them in and shares the phone with Community Members while keeping
+  the email for one selected member, and another member sees only the phone.
 
 ## First slice behavior
 

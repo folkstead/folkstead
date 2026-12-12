@@ -1,6 +1,10 @@
 import { useContext, useState } from "react";
+import type { CountryCode } from "libphonenumber-js/min";
 import type { Community } from "@folkstead/contracts/community";
-import { allowsCommunityMembers, allowsSelectedMembers, isProfileDateValue, profileLinkDomain, selfProfileDatesSchema } from "@folkstead/contracts/profile-dates";
+import {
+  allowsCommunityMembers, allowsSelectedMembers, formatProfilePhone, isProfileDateValue, normalizeProfileEmail, normalizeProfilePhone,
+  profileEmailMessage, profileLinkDomain, profilePhoneMessage, selfProfileDatesSchema,
+} from "@folkstead/contracts/profile-dates";
 import type { SelfProfileDates } from "@folkstead/contracts/profile-dates";
 import { Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { api, apiAction, ApiError, communityPath, jsonPost } from "../../api";
@@ -9,6 +13,7 @@ import { accessDenied, NoticeContext, useAction } from "../../state";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { ProfileChoiceField, sameChoices, savedChoice } from "./profile-choice-field";
 import type { ChoiceDraft, ChoiceEntry } from "./profile-choice-field";
+import { PhoneInput, phoneInputFor } from "./profile-phone-input";
 import { ProfileValueField, savedValue } from "./profile-text-field";
 import type { ValueDraft, ValueEntry } from "./profile-text-field";
 import { describeRecipients, RecipientPicker, useMemberDirectory } from "./recipient-picker";
@@ -20,11 +25,20 @@ type ProfileDateEditorProps = {
   onAccessDenied?: () => void | Promise<void>;
 };
 
-type ActiveField = Extract<SelfProfileDates["fields"][number], { type: "date" }>;
+type ActiveField = Extract<SelfProfileDates["fields"][number], { type: "date" | "phone" | "email" }>;
+type SavedDetail = SelfProfileDates["inactiveEntries"][number];
 type Audience = "only-me" | "selected" | "community";
 type DateDraft = {
   revision: number; version: number; baseValue: string; value: string; audience: Audience; recipients: Recipient[];
+  /** Phone only: the country the number is typed in. */
+  country: CountryCode | undefined;
 };
+const valueNouns = { date: "date", phone: "phone number", email: "email address" } as const;
+
+function SavedValue({ field }: { field: Extract<SavedDetail, { type: "date" | "phone" | "email" }> }) {
+  return field.type === "date" ? <ProfileDateValue format={field.format} value={field.value} />
+    : field.type === "phone" ? <>{formatProfilePhone(field.value)}</> : <>{field.value}</>;
+}
 
 function savedAudience(field: ActiveField): Audience {
   return field.shared ? "community" : field.recipients.length > 0 ? "selected" : "only-me";
@@ -222,29 +236,31 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
   }
 
   function showField(field: ActiveField) {
-    const baseValue = field.value ?? "";
+    const phoneBase = field.type === "phone" ? phoneInputFor(field.value) : undefined;
+    const baseValue = phoneBase?.text ?? field.value ?? "";
     const baseAudience = savedAudience(field);
+    const noun = valueNouns[field.type];
     const base: DateDraft = {
       revision: profile.revision, version: field.version, baseValue, value: baseValue, audience: baseAudience,
-      recipients: field.recipients,
+      recipients: field.recipients, country: phoneBase?.country,
     };
     const draft = drafts[field.id] ?? base;
     const canCommunity = allowsCommunityMembers(field.sharing);
     const canSelect = allowsSelectedMembers(field.sharing);
     const stale = draft.revision !== base.revision || draft.version !== base.version;
     const audience: Audience = stale ? baseAudience : draft.audience;
-    const dirty = draft.value !== baseValue || audience !== baseAudience
+    const dirty = draft.value !== baseValue || draft.country !== base.country || audience !== baseAudience
       || (audience === "selected" && !sameIds(draft.recipients, field.recipients));
     const blocked = needsRefresh || action.pending || stale;
     const inputsDisabled = action.pending || saved?.id === field.id;
     const isCurrentField = mutation?.id === field.id;
     const error = isCurrentField ? action.status.fields.value?.[0] : undefined;
     const [month = "", day = ""] = draft.value.split("-");
-    const monthDay = field.format === "month-day";
-    const complete = monthDay ? Boolean(month && day) : Boolean(draft.value);
+    const monthDay = field.type === "date" && field.format === "month-day";
+    const complete = monthDay ? Boolean(month && day) : Boolean(draft.value.trim());
     const change = (next: DateDraft) => {
       if (next.revision === base.revision && next.version === base.version && next.value === base.value
-        && next.audience === base.audience && sameIds(next.recipients, base.recipients)) {
+        && next.country === base.country && next.audience === base.audience && sameIds(next.recipients, base.recipients)) {
         removeDraft(field.id);
       } else {
         setDrafts((current) => ({ ...current, [field.id]: next }));
@@ -255,24 +271,31 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
       }
     };
     const changeDate = (value: string) => change({ ...draft, value: value === "-" ? "" : value, audience: "only-me" });
+    const changeText = (value: string, country = draft.country) => change({ ...draft, value, country, audience: "only-me" });
     const summaryId = "audience-summary-" + field.id;
     const summary = audience === "community"
-      ? "Every signed-in, active member of " + community.name + " can see this date."
-      : audience === "selected" ? describeRecipients(draft.recipients) : "Only you can see this date.";
+      ? "Every signed-in, active member of " + community.name + " can see this " + noun + "."
+      : audience === "selected" ? describeRecipients(draft.recipients) : "Only you can see this " + noun + ".";
     const unsavedAudience = !stale && Boolean(field.value)
       && (audience !== baseAudience || (audience === "selected" && !sameIds(draft.recipients, field.recipients)));
 
-    return <form key={field.id} aria-label={field.name} className="form-stack profile-field" data-release-editing={dirty || (action.pending && isCurrentField) || undefined}
+    return <form key={field.id} aria-label={field.name} className="form-stack profile-field" noValidate data-release-editing={dirty || (action.pending && isCurrentField) || undefined}
       onSubmit={(event) => {
         event.preventDefault();
         if (blocked || !dirty || !complete) return;
-        if (!isProfileDateValue(field.format, draft.value)) {
+        const value = field.type === "phone" ? normalizeProfilePhone(draft.value, draft.country)
+          : field.type === "email" ? normalizeProfileEmail(draft.value)
+            : isProfileDateValue(field.format, draft.value) ? draft.value : null;
+        if (value === null) {
           setMutation({ id: field.id, method: "PUT" });
-          action.setStatus({ message: "", fields: { value: ["Enter a valid calendar date."] } });
+          action.setStatus({
+            message: "",
+            fields: { value: [field.type === "phone" ? profilePhoneMessage : field.type === "email" ? profileEmailMessage : "Enter a valid calendar date."] },
+          });
           return;
         }
         write(field.id, "PUT", {
-          expectedRevision: draft.revision, expectedVersion: draft.version, value: draft.value,
+          expectedRevision: draft.revision, expectedVersion: draft.version, value,
           shared: audience === "community", recipientIds: audience === "selected" ? draft.recipients.map(({ membershipId }) => membershipId) : [],
         }, field.name + " saved.");
       }}>
@@ -297,10 +320,15 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
             ))}</>,
           }} />
         </div>
-      </> : <Field label={field.name} hint={field.helpText} error={error} controlProps={{
-        type: "date", value: draft.value, disabled: inputsDisabled,
-        onChange: (event) => changeDate(event.target.value),
-      }} />}
+      </> : field.type === "phone" ? <PhoneInput name={field.name} helpText={field.helpText} error={error} disabled={inputsDisabled}
+        country={draft.country ?? base.country ?? "US"} text={draft.value} onChange={(country, text) => changeText(text, country)} />
+        : <Field label={field.name} hint={field.helpText} error={error} controlProps={field.type === "email" ? {
+          type: "email", autoComplete: "email", value: draft.value, disabled: inputsDisabled,
+          onChange: (event) => changeText(event.target.value),
+        } : {
+          type: "date", value: draft.value, disabled: inputsDisabled,
+          onChange: (event) => changeDate(event.target.value),
+        }} />}
       {canCommunity || canSelect ? <Field as="select" label={`Who can see ${field.name}?`} controlProps={{
         value: audience, disabled: blocked || !complete, "aria-describedby": summaryId,
         onChange: (event) => {
@@ -325,8 +353,8 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
       {recipientsMessage?.id === field.id && <p className="error" role="alert">{recipientsMessage.message}</p>}
       {stale && <div className="stack-tight">
         <p className="hint">
-          {field.value ? <>Latest saved date · <ProfileDateValue format={field.format} value={field.value} />
-            {" · "}{baseAudience === "community" ? "Community Members" : baseAudience === "selected" ? "Selected Members" : "Only Me"}</> : "There is no saved date."}
+          {field.value ? <>Latest saved {noun} · <SavedValue field={{ ...field, value: field.value }} />
+            {" · "}{baseAudience === "community" ? "Community Members" : baseAudience === "selected" ? "Selected Members" : "Only Me"}</> : `There is no saved ${noun}.`}
         </p>
         <div><Button type="button" variant="secondary" disabled={needsRefresh || action.pending}
           onClick={() => {
@@ -375,16 +403,16 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         <details className="profile-help">
           <summary>Who can see what</summary>
           <dl>
-            <div><dt>Only Me</dt><dd>Only you can see the date.</dd></div>
-            {profile.fields.some(({ type }) => type !== "date") && <div>
+            <div><dt>Only Me</dt><dd>Only you can see the {profile.fields.some(({ type }) => type === "phone" || type === "email") ? "value" : "date"}.</dd></div>
+            {profile.fields.some(({ sharing }) => sharing === "community-visible") && <div>
               <dt>Community Visible</dt>
               <dd>Shown to Community Members once you confirm. You can save a draft first, and hide or clear what you saved at any time.</dd>
             </div>}
-            {profile.fields.some((field) => field.type === "date" && allowsCommunityMembers(field.sharing)) && <div>
+            {profile.fields.some((field) => field.sharing !== "community-visible" && allowsCommunityMembers(field.sharing)) && <div>
               <dt>Community Members</dt>
               <dd>Community Members are people who are signed in and have an active membership in {community.name}.</dd>
             </div>}
-            {profile.fields.some((field) => field.type === "date" && allowsSelectedMembers(field.sharing)) && <div>
+            {profile.fields.some((field) => field.sharing !== "community-visible" && allowsSelectedMembers(field.sharing)) && <div>
               <dt>Selected Members</dt>
               <dd>Selected Members are the people you choose. Only you can see your list, and you can change it at any time.</dd>
             </div>}
@@ -393,7 +421,14 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.map((id) => {
           const field = fields.get(id);
           if (!field) return null;
-          return field.type === "choice" ? showChoice(field) : field.type === "date" ? showField(field) : showValue(field);
+          switch (field.type) {
+            case "choice": return showChoice(field);
+            case "text":
+            case "link": return showValue(field);
+            case "date":
+            case "phone":
+            case "email": return showField(field);
+          }
         })} />
       </> : <p className="hint">There are no profile fields to edit yet.</p>}
       {profile.inactiveEntries.length > 0 && <section className="panel stack">
@@ -402,10 +437,10 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         <ul className="item-rows">
           {profile.inactiveEntries.map((field) => <li className="stack-tight inactive-date" key={field.id}>
             <p className="font-semibold reading-text">{field.name}</p>
-            {field.type === "date" ? <p><ProfileDateValue format={field.format} value={field.value} /></p>
-              : field.type === "choice" ? <p>{field.choices.join(", ")}</p>
-                : field.type === "text" ? <p className="profile-text">{field.value}</p>
-                  : <p className="profile-text">{profileLinkDomain(field.value)} · {field.value}</p>}
+            {field.type === "choice" ? <p>{field.choices.join(", ")}</p>
+              : field.type === "text" ? <p className="profile-text">{field.value}</p>
+                : field.type === "link" ? <p className="profile-text">{profileLinkDomain(field.value)} · {field.value}</p>
+                  : <p><SavedValue field={field} /></p>}
             {mutation?.id === field.id && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
             <div><Button type="button" variant="danger" disabled={needsRefresh || action.pending}
               pending={action.pending && mutation?.id === field.id}

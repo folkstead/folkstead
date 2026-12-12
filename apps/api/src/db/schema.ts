@@ -677,11 +677,11 @@ export const profileDateField = sqliteTable("profile_date_field", {
   sectionId: text("section_id"),
   name: text("name").notNull(),
   helpText: text("help_text").notNull(),
-  type: text("type", { enum: ["date", "choice", "text", "link"] }).notNull().default("date"),
+  type: text("type", { enum: ["date", "choice", "text", "link", "phone", "email"] }).notNull().default("date"),
   // The fixed-at-creation setting, which has no database constraint: a date stores "month-day" or "full-date",
-  // a choice "single" or "multiple", a text "short" or "multiline", and a link "https".
+  // a choice "single" or "multiple", a text "short" or "multiline", a link "https", and a phone or email "none".
   // Only choice, text, and link fields can be community-visible.
-  format: text("format", { enum: ["month-day", "full-date", "single", "multiple", "short", "multiline", "https"] }).notNull(),
+  format: text("format", { enum: ["month-day", "full-date", "single", "multiple", "short", "multiline", "https", "none"] }).notNull(),
   archived: integer("archived", { mode: "boolean" }).notNull(),
   sharing: text("sharing", { enum: ["only-me", "selected-members", "member-chooses", "selected-or-community", "community-visible"] }).notNull().default("member-chooses"),
   position: integer("position").notNull(),

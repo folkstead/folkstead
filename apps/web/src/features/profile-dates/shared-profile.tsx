@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { profileLinkDomain, profileLinkSchema } from "@folkstead/contracts/profile-dates";
 import type { SharedMemberProfile } from "@folkstead/contracts/profile-dates";
 import { Avatar, Chip, EmptyState, PageHeader } from "@folkstead/ui/controls";
-import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
+import { ProfileContactValue, ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 
 /** A stored link is shown only when it is still an acceptable `https` link, like a stored date. */
 function ProfileLinkValue({ value }: { value: string }) {
@@ -35,13 +35,15 @@ export function SharedProfile({ profile, communityName, actions }: {
             const field = dates.get(id);
             return field && <div key={id}>
               <dt className="hint">{field.name}</dt>
-              <dd>{field.type === "date" ? <>
-                <ProfileDateValue format={field.format} value={field.value} />
-                {field.audience === "selected-members" && <> <Chip tone="accent">Shared with selected members</Chip></>}
-              </> : field.type === "choice"
+              <dd>{field.type === "choice"
                 ? <ul className="choice-list">{field.choices.map((label) => <li key={label}><Chip>{label}</Chip></li>)}</ul>
                 : field.type === "text" ? <span className="profile-text">{field.value}</span>
-                  : <ProfileLinkValue value={field.value} />}
+                  : field.type === "link" ? <ProfileLinkValue value={field.value} />
+                    : <>
+                      {field.type === "date" ? <ProfileDateValue format={field.format} value={field.value} />
+                        : <ProfileContactValue type={field.type} value={field.value} />}
+                      {field.audience === "selected-members" && <> <Chip tone="accent">Shared with selected members</Chip></>}
+                    </>}
               </dd>
             </div>;
           })}

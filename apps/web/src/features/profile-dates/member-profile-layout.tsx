@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { isProfileDateValue } from "@folkstead/contracts/profile-dates";
+import { formatProfilePhone, isProfileDateValue } from "@folkstead/contracts/profile-dates";
 import type { ProfileDateFormat, ProfileDateSettings } from "@folkstead/contracts/profile-dates";
 import { PanelHeading } from "@folkstead/ui/icons";
 
@@ -11,6 +11,11 @@ export function ProfileDateValue({ format, value }: { format: ProfileDateFormat;
   const iso = format === "month-day" ? "2000-" + value : value;
   const label = (format === "month-day" ? monthDay : fullDate).format(new Date(iso + "T00:00:00Z"));
   return <time dateTime={value}>{label}</time>;
+}
+
+/** A shared phone number or email address, linked so a tap calls or writes. */
+export function ProfileContactValue({ type, value }: { type: "phone" | "email"; value: string }) {
+  return type === "phone" ? <a href={"tel:" + value}>{formatProfilePhone(value)}</a> : <a href={"mailto:" + value}>{value}</a>;
 }
 
 export function ProfileDateLayout({ layout, renderFields }: {

@@ -141,7 +141,9 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
       case "date": return { name: field.name, type: field.type, format: field.format };
       case "choice": return { name: field.name, type: field.type, selection: field.selection, options: field.options.map(({ label }) => label) };
       case "text": return { name: field.name, type: field.type, format: field.format };
-      case "link": return { name: field.name, type: field.type };
+      case "link":
+      case "phone":
+      case "email": return { name: field.name, type: field.type };
       default: return field satisfies never;
     }
   })).toEqual(expect.arrayContaining([

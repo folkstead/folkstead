@@ -281,3 +281,97 @@ it("falls back to plain text when a stored link is not an acceptable https link"
   expect(container.querySelector(".profile-facts dd a")).toBeNull();
   expect(container.querySelector(".profile-facts dd")?.textContent).toBe("Link unavailable");
 });
+
+const phoneId = "10000000-0000-4000-8000-000000000030";
+const emailId = "10000000-0000-4000-8000-000000000031";
+const contactLayout = { sections: [{ id: sectionId, name: "Contact", icon: null, fieldIds: [phoneId, emailId], subsections: [] }] };
+const phoneField = {
+  id: phoneId, name: "Phone", type: "phone" as const, helpText: "", value: null as string | null, shared: false, version: 0,
+  sharing: "selected-or-community" as const, recipients: [],
+};
+const emailField = { ...phoneField, id: emailId, name: "Email", type: "email" as const };
+const contactProfile = { ...selfProfile, fields: [phoneField, emailField], layout: contactLayout };
+
+function typeInto(label: string, value: string) {
+  const input = [...container.querySelectorAll("input")].find((element) => element.labels?.[0]?.textContent === label);
+  if (!input) throw new Error("Missing input " + label);
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  return input;
+}
+
+it("defaults the phone country to the browser region, validates, and saves E.164 with the chosen audience", async () => {
+  vi.stubGlobal("navigator", { language: "en-GB" });
+  const requests: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((_path, init) => {
+    if (init?.method === "PUT") requests.push(JSON.parse(typeof init.body === "string" ? init.body : "{}"));
+    return Promise.resolve(init?.method === "PUT" ? new Response(null, { status: 204 }) : Response.json(contactProfile));
+  }));
+  act(() => root.render(<ProfileDateEditor community={community} initial={contactProfile} />));
+  expect(select("Phone country").value).toBe("GB");
+  expect(select("Phone country").selectedOptions[0]?.textContent).toBe("United Kingdom (+44)");
+  const phone = [...container.querySelectorAll("input")].find((element) => element.labels?.[0]?.textContent === "Phone");
+  expect(phone?.type).toBe("tel");
+  expect(phone?.autocomplete).toBe("tel");
+  expect(container.querySelector<HTMLInputElement>("input[type=email]")?.autocomplete).toBe("email");
+
+  typeInto("Phone", "555");
+  await click("Save Phone");
+  expect(container.textContent).toContain("Enter a valid phone number.");
+  expect(requests).toEqual([]);
+
+  typeInto("Phone", "020 7946 0958");
+  choose(select("Who can see Phone?"), "community");
+  await click("Save Phone");
+  expect(requests).toEqual([{ expectedRevision: 1, expectedVersion: 0, value: "+442079460958", shared: true, recipientIds: [] }]);
+
+  typeInto("Email", "not-an-email");
+  await click("Save Email");
+  expect(container.textContent).toContain("Enter a valid email address.");
+  typeInto("Email", " Rae@Example.COM ");
+  choose(select("Who can see Email?"), "selected");
+  expect(select("Who can see Email?").value).toBe("selected");
+  typeInto("Email", "rae@example.com");
+  expect(select("Who can see Email?").value).toBe("only-me");
+});
+
+it("reopens a saved phone number on its own country and lists saved contact details when a field is archived", async () => {
+  const saved = { ...contactProfile, fields: [{ ...phoneField, value: "+14155550106", shared: true, version: 2 }, emailField] };
+  act(() => root.render(<ProfileDateEditor community={community} initial={saved} />));
+  expect(select("Phone country").value).toBe("US");
+  const phone = [...container.querySelectorAll("input")].find((element) => element.labels?.[0]?.textContent === "Phone");
+  expect(phone?.value).toBe("(415) 555-0106");
+  expect(button("Save Phone").disabled).toBe(true);
+  choose(select("Phone country"), "CA");
+  expect(button("Save Phone").disabled).toBe(false);
+
+  const remove = vi.fn<typeof fetch>((_path, init) => Promise.resolve(init?.method === "DELETE"
+    ? new Response(null, { status: 204 }) : Response.json({ ...selfProfile, fields: [], layout: { sections: [] }, inactiveEntries: [] })));
+  vi.stubGlobal("fetch", remove);
+  act(() => root.render(<ProfileDateEditor community={community} initial={{
+    ...selfProfile, fields: [], layout: { sections: [] },
+    inactiveEntries: [{ id: phoneId, name: "Phone", type: "phone", helpText: "", value: "+14155550106", version: 2 },
+      { id: emailId, name: "Email", type: "email", helpText: "", value: "rae@example.com", version: 1 }],
+  }} />));
+  expect(container.textContent).toContain("(415) 555-0106");
+  expect(container.textContent).toContain("rae@example.com");
+  await click("Delete Phone");
+  expect(remove).toHaveBeenCalledWith("/api/communities/" + community.id + "/profile-dates/me/" + phoneId, expect.objectContaining({ method: "DELETE" }));
+});
+
+it("shows a shared phone number in international format as a tel link and an email as a mailto link", () => {
+  act(() => root.render(<SharedProfile profile={{
+    displayName: "Rae", isViewer: false, layout: contactLayout,
+    fields: [
+      { id: phoneId, name: "Phone", type: "phone" as const, value: "+14155550106", audience: "community-members" as const },
+      { id: emailId, name: "Email", type: "email" as const, value: "rae@example.com", audience: "selected-members" as const },
+    ],
+  }} />));
+  const links = [...container.querySelectorAll<HTMLAnchorElement>("dd a")];
+  expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["(415) 555-0106", "tel:+14155550106"], ["rae@example.com", "mailto:rae@example.com"],
+  ]);
+  expect(container.querySelectorAll(".chip")).toHaveLength(1);
+});
