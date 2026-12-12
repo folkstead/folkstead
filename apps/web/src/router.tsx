@@ -4,7 +4,7 @@ import { Suspense, useContext, useEffect, useRef, useState } from "react";
 import { chatHistorySettingSchema, communitiesSchema, communitySchema } from "../../../libs/contracts/src/community";
 import type { Community } from "../../../libs/contracts/src/community";
 import { invitationPreviewSchema } from "../../../libs/contracts/src/invitation";
-import { replyPageSchema, threadPageSchema, threadSchema } from "../../../libs/contracts/src/conversation";
+import { replyPageSchema, threadDetailSchema, threadPageSchema } from "../../../libs/contracts/src/conversation";
 import { meetupDetailSchema, meetupPageSchema } from "../../../libs/contracts/src/meetup";
 import { meetupBallotDetailSchema, meetupBallotListSchema } from "../../../libs/contracts/src/meetup-ballot";
 import { chatPageSchema } from "../../../libs/contracts/src/chat";
@@ -386,7 +386,7 @@ const thread = createRoute({
   loader: async ({ context, params, abortController }) => {
     const path = threadPath(context.community.id, params.threadId);
     const [topic, replies] = await Promise.all([
-      api(path, threadSchema, { signal: abortController.signal }),
+      api(path, threadDetailSchema, { signal: abortController.signal }),
       api(path + "/replies", replyPageSchema, { signal: abortController.signal }),
     ]).catch(routeResourceError);
     return { topic, replies };

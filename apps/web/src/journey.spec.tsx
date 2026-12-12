@@ -1137,7 +1137,7 @@ it("refreshes teammates' conversations, resets loaded pages, and preserves the d
 it("revalidates replies and invitations while preserving each open draft", async () => {
   const threadId = "6769c75d-9da3-4f0f-a15c-75913abe7fd2";
   const base = "/api/communities/" + first.id;
-  const topic = { id: threadId, title: "Current topic", body: "Example body", authorDisplayName: "North", createdAt: "2026-12-12T00:00:00Z" };
+  const topic = { id: threadId, title: "Current topic", body: "Example body", authorDisplayName: "North", createdAt: "2026-12-12T00:00:00Z", canSetOutcome: false, outcome: null };
   const reply = { id: "b5916d35-6b75-42d8-8ce1-4093199c12d9", body: "A reply from someone else", authorDisplayName: "Guest", createdAt: topic.createdAt };
   let updated = false;
   mockApi((url) => {
@@ -1655,7 +1655,7 @@ it("groups details, schedule, and place fields", async () => {
 
 const sharedTopic = {
   id: "6769c75d-9da3-4f0f-a15c-75913abe7fd2", title: "Current topic", body: "Example body",
-  authorDisplayName: "North", createdAt: "2026-12-12T00:00:00Z",
+  authorDisplayName: "North", createdAt: "2026-12-12T00:00:00Z", canSetOutcome: false, outcome: null,
 };
 
 it("confirms a reply in the toast and returns focus to the reply field", async () => {
@@ -1677,6 +1677,125 @@ it("confirms a reply in the toast and returns focus to the reply field", async (
   expect(container.textContent).toContain("Thanks");
   expect(document.activeElement).toBe(element("[name=body]", HTMLTextAreaElement));
   expect(container.querySelector(".reply-list")).not.toBeNull();
+});
+
+const outcomeReplies = Array.from({ length: 4 }, (_, index) => ({
+  id: "00000000-0000-4000-8000-00000000000" + (index + 1), body: "Reply number " + (index + 1),
+  authorDisplayName: index === 3 ? "Guest" : "Neighbor " + (index + 1), createdAt: sharedTopic.createdAt,
+}));
+
+function mockOutcomeThread(options: { canSetOutcome: boolean; outcome?: typeof outcomeReplies[number]; put?: Handler; replies?: Handler }) {
+  const base = "/api/communities/" + first.id + "/threads/" + sharedTopic.id;
+  const detail = { ...sharedTopic, canSetOutcome: options.canSetOutcome, outcome: options.outcome ?? null };
+  const fetcher = mockApi((url, init) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === base) return Response.json(detail);
+    if (url === base + "/outcome") return options.put?.(url, init) ?? new Response(null, { status: 500 });
+    if (options.replies && url.startsWith(base + "/replies?cursor=")) return options.replies(url, init);
+    return Response.json({ items: outcomeReplies.slice(0, 2), nextCursor: outcomeReplies[1]?.id });
+  });
+  return { base, fetcher };
+}
+
+it("shows the outcome to a member without controls", async () => {
+  const target = outcomeReplies[1];
+  if (!target) throw new Error("Missing fixture");
+  mockOutcomeThread({ canSetOutcome: false, outcome: target });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  const section = element("section[aria-labelledby=outcome-heading]", HTMLElement);
+  expect(section.querySelector("h2")?.textContent).toBe("Outcome");
+  expect(section.textContent).toContain(target.authorDisplayName);
+  expect(section.textContent).toContain(target.body);
+  expect(button("View in replies")).toBeDefined();
+  expect(button("Clear outcome")).toBeUndefined();
+  expect(button("Mark as outcome")).toBeUndefined();
+  expect(button("Make this the outcome")).toBeUndefined();
+  expect(element("#reply-" + target.id + " .chip", HTMLElement).textContent).toBe("Outcome");
+  expect(container.querySelector("[name=body]")).not.toBeNull();
+});
+
+it("lets the topic author mark, replace, and clear the outcome", async () => {
+  const [one, two] = outcomeReplies;
+  if (!one || !two) throw new Error("Missing fixture");
+  let current: typeof one | null = null;
+  const bodies: unknown[] = [];
+  mockOutcomeThread({
+    canSetOutcome: true,
+    put: (_url, init) => {
+      const parsed: unknown = JSON.parse(typeof init?.body === "string" ? init.body : "null");
+      bodies.push(parsed);
+      const replyId = typeof parsed === "object" && parsed !== null && "replyId" in parsed ? parsed.replyId : null;
+      current = replyId === one.id ? one : replyId === two.id ? two : null;
+      return Response.json({ ...sharedTopic, canSetOutcome: true, outcome: current });
+    },
+  });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  expect(container.querySelector("section[aria-labelledby=outcome-heading]")).toBeNull();
+  const mark = Array.from(container.querySelectorAll("button")).filter((candidate) => candidate.textContent === "Mark as outcome");
+  expect(mark).toHaveLength(2);
+  await interact(() => mark[0]?.click());
+  expect(bodies).toEqual([{ replyId: one.id }]);
+  expect(element(".toast", HTMLElement).textContent).toBe("Outcome marked.");
+  expect(document.activeElement).toBe(element("#reply-" + one.id, HTMLElement));
+  expect(element("section[aria-labelledby=outcome-heading]", HTMLElement).textContent).toContain(one.authorDisplayName);
+  await interact(() => button("Make this the outcome")?.click());
+  expect(bodies[1]).toEqual({ replyId: two.id });
+  expect(element(".toast", HTMLElement).textContent).toBe("Outcome replaced.");
+  expect(document.activeElement).toBe(element("#reply-" + two.id, HTMLElement));
+  await interact(() => button("Clear outcome")?.click());
+  expect(bodies[2]).toEqual({ replyId: null });
+  expect(element(".toast", HTMLElement).textContent).toBe("Outcome cleared.");
+  expect(container.querySelector("section[aria-labelledby=outcome-heading]")).toBeNull();
+  expect(document.activeElement).toBe(element("#replies-heading", HTMLElement));
+});
+
+it("keeps the label and shows an inline error when saving the outcome fails", async () => {
+  mockOutcomeThread({ canSetOutcome: true, put: () => new Response(null, { status: 500 }) });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  await interact(() => button("Mark as outcome")?.click());
+  expect(element("li [role=alert]", HTMLElement).textContent).toBe("We couldn’t save the outcome. Try again.");
+  expect(Array.from(container.querySelectorAll("button")).filter((candidate) => candidate.textContent === "Mark as outcome")).toHaveLength(2);
+  expect(container.querySelector("section[aria-labelledby=outcome-heading]")).toBeNull();
+});
+
+it("loads older replies to reach the outcome reply and focuses it", async () => {
+  const [one, two, three, four] = outcomeReplies;
+  if (!one || !two || !three || !four) throw new Error("Missing fixture");
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  const base = "/api/communities/" + first.id + "/threads/" + sharedTopic.id + "/replies";
+  mockOutcomeThread({
+    canSetOutcome: false, outcome: four,
+    replies: (url) => url === base + "?cursor=" + two.id
+      ? Response.json({ items: [three], nextCursor: three.id })
+      : Response.json({ items: [four], nextCursor: null }),
+  });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  expect(container.querySelector("#reply-" + four.id)).toBeNull();
+  await interact(() => button("View in replies")?.click());
+  expect(Array.from(container.querySelectorAll(".reply-list > li"), (item) => item.id)).toEqual([one, two, three, four].map((item) => "reply-" + item.id));
+  expect(document.activeElement).toBe(element("#reply-" + four.id, HTMLElement));
+  expect(element("#reply-" + four.id, HTMLElement).hasAttribute("data-highlighted")).toBe(true);
+  expect(scroll).toHaveBeenCalledWith({ block: "center" });
+  expect(button("Load more replies")).toBeUndefined();
+});
+
+it("reports a failed jump inline and lets the member retry", async () => {
+  const four = outcomeReplies[3];
+  if (!four) throw new Error("Missing fixture");
+  Element.prototype.scrollIntoView = vi.fn();
+  let fail = true;
+  mockOutcomeThread({
+    canSetOutcome: false, outcome: four,
+    replies: () => fail ? new Response(null, { status: 500 }) : Response.json({ items: [four], nextCursor: null }),
+  });
+  await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+  await interact(() => button("View in replies")?.click());
+  expect(element("section[aria-labelledby=outcome-heading] [role=alert]", HTMLElement).textContent).toBe("We couldn’t load that reply. Try again.");
+  fail = false;
+  await interact(() => button("View in replies")?.click());
+  expect(container.querySelector("section[aria-labelledby=outcome-heading] [role=alert]")).toBeNull();
+  expect(document.activeElement).toBe(element("#reply-" + four.id, HTMLElement));
 });
 
 it("shares a discussion from its page into the Community Chat composer", async () => {
