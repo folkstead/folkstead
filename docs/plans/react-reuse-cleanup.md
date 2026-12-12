@@ -282,7 +282,7 @@ background refresh error, which stays polite in a live region.
 
 ## Slice 4: Date formats
 
-Status: implemented in #PR.
+Status: implemented in #155.
 
 **As implemented** `chat-photo.tsx` held a fourth copy of the posted-at
 format and now uses `formatPostedAt` too. The Communities Dashboard no longer
