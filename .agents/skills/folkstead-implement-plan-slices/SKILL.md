@@ -46,7 +46,9 @@ Name the conflict hotspots that parallel slices share, such as contract unions,
 shared editors, and Drizzle migrations. Tell each thread that **whichever merges
 second** must rebase onto the new `origin/master` and resolve conflicts by keeping
 both sides' behavior. It must regenerate its migration with drizzle-kit so the
-numbering and snapshot are correct, and never hand-edit a snapshot. Then it
+numbering and snapshot are correct, and never hand-edit a snapshot: after
+resolving `schema.ts`, run `pnpm db:renumber` (see the
+[CI plan](../../../docs/plans/ci-and-monorepo-structure.md), Slice 2). Then it
 reruns the full checks and pushes.
 
 ## 4. Launch each slice thread
