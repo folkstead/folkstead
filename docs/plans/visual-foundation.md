@@ -16,8 +16,9 @@ No backend changes and no per-feature screen redesign. The rules live in the
 - The community palette (Grove, Clay, Ink) is the only color: primary action,
   links, current navigation, the community mark, the eyebrow, and one featured
   surface.
-- A system serif for `h1`, the brand, and mark initials (`--font-heading`;
-  point it at `var(--font-sans)` to revert). Weights are 400, 600, and 700.
+- A system serif for `h1` and mark initials (`--font-heading`; point it at
+  `var(--font-sans)` to revert). The brand wordmark keeps the original bold,
+  tightly tracked system sans. Weights are 400, 600, and 700.
 - Quiet chrome: a borderless header, text-only account controls, and navigation
   with an accent current-page indicator.
 - Soft geometry, 10px controls and 16px panels, with 120ms and 180ms motion
