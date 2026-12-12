@@ -1,0 +1,358 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
+import type { Community } from "@folkstead/contracts/community";
+import { ChatPageView } from "./chat";
+import { clearChatDrafts, stageChatMeetup } from "./draft-store";
+
+const community: Community = {
+  id: "635e6d96-edfa-417a-976d-5e7df718e19f",
+  slug: "sunday-table",
+  name: "Sunday Table",
+  purpose: "Share food.",
+  guidelines: "Make room for everyone.",
+  theme: "clay",
+  hasLogo: false,
+  membership: { displayName: "North", role: "member" },
+};
+const base = "/api/communities/" + community.id + "/chat/community";
+const photoId = "5f0f6d0e-2c5f-4a7c-9e4e-0a1b2c3d4e5f";
+
+const river: ChatMessage = {
+  id: "f2bc488f-2120-4b20-b00d-cf188761c507", feed: "community", sequence: 4, version: 1, body: null,
+  createdAt: "2026-12-10T18:00:00.000Z", updatedAt: "2026-12-10T18:00:00.000Z",
+  author: { id: "405a1877-a1bd-4c1d-8fe4-08e00a97219f", displayName: "River" },
+  isOwn: false, edited: false, removed: false, quote: null, meetup: null, thread: null, photo: { width: 400, height: 300 },
+  reactions: [], reactionRevision: 0, pinned: false, pinRevision: 0,
+};
+const initial: ChatPage = {
+  items: [], hasOlder: false, hasNewer: false, changeCursor: 7, feedHead: 4, readSequence: 4, firstUnreadSequence: null, unreadCount: 0,
+  viewerMembershipId: "c622cd3a-0ef1-46fa-afae-10ca8f16b79a", photosEnabled: true,
+};
+const meetup = {
+  id: "11ebc2cf-0cff-417b-94c8-394d56cae67e", title: "Garden Meetup", mode: "in-person" as const,
+  status: "proposed" as const, startAt: "2040-01-15T20:00:00.000Z", durationMinutes: 60, planningZone: "America/New_York", version: 1,
+};
+
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  clearChatDrafts();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("EventSource", class { close() {} addEventListener() {} });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  act(() => root.unmount());
+  container.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+type Handler = (input: string, init?: RequestInit) => Promise<Response>;
+function stubFetch(handler: Handler) {
+  const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+  vi.stubGlobal("fetch", vi.fn((input: string, init?: RequestInit) => {
+    if (input.endsWith("/pins")) return Promise.resolve(Response.json({ items: [], nextCursor: null, changeCursor: 0 }));
+    calls.push({ url: input, init });
+    return handler(input, init);
+  }));
+  return calls;
+}
+
+function render(overrides: Partial<ChatPage> = {}, feed: "community" | "announcements" = "community", role: "owner" | "member" = "member") {
+  return act(() => Promise.resolve(root.render(
+    <ChatPageView community={{ ...community, membership: { displayName: "North", role } }} feed={feed} initial={{ ...initial, ...overrides }} contextMessageId={undefined} />,
+  )));
+}
+const interact = (action: () => void) => act(() => { action(); return Promise.resolve(); });
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+function button(name: string, within: ParentNode = container) {
+  const match = [...within.querySelectorAll("button")].find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent?.trim()) === name);
+  if (!match) throw new Error("Missing button: " + name);
+  return match;
+}
+function textarea() {
+  const field = container.querySelector("textarea[name=message]");
+  if (!(field instanceof HTMLTextAreaElement)) throw new Error("Missing message field");
+  return field;
+}
+function write(value: string) {
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(textarea(), value);
+  textarea().dispatchEvent(new Event("input", { bubbles: true }));
+}
+function photoFile(type = "image/jpeg", size = 1_000) {
+  const file = new File([new Uint8Array(8)], "IMG_0001.jpg", { type });
+  Object.defineProperty(file, "size", { value: size });
+  return file;
+}
+function choose(file: File) {
+  const input = container.querySelector<HTMLInputElement>("input[type=file]");
+  if (!input) throw new Error("Missing file input");
+  Object.defineProperty(input, "files", { configurable: true, value: [file] });
+  return interact(() => input.dispatchEvent(new Event("change", { bubbles: true })));
+}
+const composerStatus = () => container.querySelector(".chat-composer [role=status].sr-only")?.textContent;
+const uploaded = { id: photoId, width: 400, height: 300 };
+const own = (body: string | null): ChatMessage => ({ ...river, id: "a60f3249-b8c5-4c0b-a239-b1c87352fd29", sequence: 5, body, isOwn: true, author: { id: "c622cd3a-0ef1-46fa-afae-10ca8f16b79a", displayName: "North" } });
+
+it("offers Add a photo first in Chat actions, only in Community Chat and only while the owner allows photos", async () => {
+  stubFetch(() => Promise.resolve(Response.json({})));
+  await render();
+  await interact(() => button("Chat actions").click());
+  const entries = [...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent);
+  expect(entries).toEqual(["Add a photo", "Share a Meetup", "Share a Discussion"]);
+  expect(container.querySelector<HTMLInputElement>("input[type=file]")?.accept).toBe("image/*");
+  act(() => root.unmount());
+  root = createRoot(container);
+  await render({ photosEnabled: false });
+  await interact(() => button("Chat actions").click());
+  expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Share a Meetup", "Share a Discussion"]);
+  expect(container.querySelector("input[type=file]")).toBeNull();
+  act(() => root.unmount());
+  root = createRoot(container);
+  await render({}, "announcements", "owner");
+  expect(container.querySelector("input[type=file]")).toBeNull();
+});
+
+it("previews a chosen photo where a Meetup would sit, allows sending without text, and removes it", async () => {
+  stubFetch(() => Promise.resolve(Response.json({})));
+  await render();
+  expect(textarea().placeholder).toBe("Message as North");
+  await interact(() => button("Chat actions").click());
+  await interact(() => button("Add a photo").click());
+  expect(container.querySelector(".chat-composer-menu")).toBeNull();
+  await choose(photoFile());
+  const preview = container.querySelector(".chat-composer .chat-photo-draft");
+  expect(preview?.textContent).toContain("Photo");
+  expect(composerStatus()).toBe("Photo attached.");
+  expect(textarea().placeholder).toBe("Add a caption (optional)");
+  expect(textarea().required).toBe(false);
+  expect(button("Send").disabled).toBe(false);
+  expect(document.activeElement).toBe(textarea());
+  await interact(() => button("Remove photo").click());
+  expect(container.querySelector(".chat-photo-draft")).toBeNull();
+  expect(button("Send").disabled).toBe(true);
+  expect(textarea().placeholder).toBe("Message as North");
+  expect(document.activeElement).toBe(textarea());
+});
+
+it.each([
+  ["a photo over 8 MB", () => photoFile("image/jpeg", 8 * 1024 * 1024 + 1), "This photo is too large. Choose one under 8 MB."],
+  ["a file that is not an image", () => photoFile("application/pdf"), "This file is not a photo. Choose a JPEG, PNG, or WebP image."],
+])("keeps the draft and says why when %s is chosen", async (_name, file, message) => {
+  stubFetch(() => Promise.resolve(Response.json({})));
+  await render();
+  await interact(() => write("Keep this caption"));
+  await interact(() => button("Chat actions").click());
+  await interact(() => button("Add a photo").click());
+  await choose(file());
+  expect(container.querySelector(".chat-composer [role=alert]")?.textContent).toBe(message);
+  expect(container.querySelector(".chat-photo-draft")).toBeNull();
+  expect(textarea().value).toBe("Keep this caption");
+});
+
+it("attaches a pasted or dropped photo, and ignores pasted text", async () => {
+  stubFetch(() => Promise.resolve(Response.json({})));
+  await render();
+  const paste = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(paste, "clipboardData", { value: { files: [photoFile("image/png")] } });
+  await interact(() => { textarea().dispatchEvent(paste); });
+  expect(paste.defaultPrevented).toBe(true);
+  expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
+  await interact(() => button("Remove photo").click());
+  const text = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(text, "clipboardData", { value: { files: [] } });
+  await interact(() => { textarea().dispatchEvent(text); });
+  expect(text.defaultPrevented).toBe(false);
+  const drop = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(drop, "dataTransfer", { value: { files: [photoFile("image/webp")], types: ["Files"] } });
+  await interact(() => { container.querySelector(".chat-composer")?.dispatchEvent(drop); });
+  expect(drop.defaultPrevented).toBe(true);
+  expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
+});
+
+it("uploads the photo under its own key, then sends it with the caption and shows it in the timeline", async () => {
+  const calls = stubFetch((url) => Promise.resolve(url.endsWith("/photos")
+    ? Response.json(uploaded, { status: 201 })
+    : Response.json(own("Soup night"))));
+  await render();
+  await choose(photoFile());
+  await interact(() => write("Soup night"));
+  await interact(() => button("Send").click());
+  await settle();
+  const [upload, message] = calls;
+  expect(upload?.url).toBe(base + "/photos");
+  expect(upload?.init?.method).toBe("POST");
+  expect(upload?.init?.body).toBeInstanceOf(File);
+  expect(new Headers(upload?.init?.headers).get("content-type")).toBe("image/jpeg");
+  expect(new Headers(upload?.init?.headers).get("idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
+  expect(message?.url).toBe(base + "/messages");
+  expect(JSON.parse(typeof message?.init?.body === "string" ? message.init.body : "null")).toEqual({ body: "Soup night", photoId });
+  expect(container.querySelector(".chat-outbound")).toBeNull();
+  const photo = container.querySelector<HTMLButtonElement>(".chat-message button.chat-photo");
+  expect(photo?.getAttribute("aria-label")).toBe("Photo from North: Soup night. Open full size");
+  expect(photo?.querySelector("img")?.getAttribute("src")).toBe(base + "/messages/" + own("").id + "/photo");
+  expect(container.querySelector(".chat-message .reading-text")?.textContent).toBe("Soup night");
+});
+
+it("does not send twice while the first send is in flight", async () => {
+  const pending = Promise.withResolvers<Response>();
+  const calls = stubFetch(() => pending.promise);
+  await render();
+  await choose(photoFile());
+  await interact(() => button("Send").click());
+  expect(container.querySelector(".chat-composer")?.textContent).not.toContain("Remove photo");
+  expect(button("Send").disabled).toBe(true);
+  await interact(() => { container.querySelector("form")?.requestSubmit(); });
+  expect(calls).toHaveLength(1);
+  expect(container.querySelector(".chat-outbound img")).not.toBeNull();
+});
+
+it("retries a failed message without uploading the photo again or duplicating the message", async () => {
+  let messages = 0;
+  const calls = stubFetch((url) => {
+    if (url.endsWith("/photos")) return Promise.resolve(Response.json(uploaded, { status: 201 }));
+    messages += 1;
+    return messages === 1 ? Promise.reject(new TypeError("Lost response")) : Promise.resolve(Response.json(own(null)));
+  });
+  await render();
+  await choose(photoFile());
+  await interact(() => button("Send").click());
+  await settle();
+  expect(container.querySelector(".chat-outbound")?.textContent).toContain("Failed to send");
+  await interact(() => button("Retry").click());
+  await settle();
+  expect(calls.map((call) => call.url)).toEqual([base + "/photos", base + "/messages", base + "/messages"]);
+  expect(new Headers(calls[2]?.init?.headers).get("idempotency-key")).toBe(new Headers(calls[1]?.init?.headers).get("idempotency-key"));
+  expect(calls[2]?.init?.body).toBe(calls[1]?.init?.body);
+  expect(container.querySelector(".chat-outbound")).toBeNull();
+  expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+});
+
+it("lets the member discard a failed photo", async () => {
+  stubFetch(() => Promise.reject(new TypeError("Offline")));
+  await render();
+  await choose(photoFile());
+  await interact(() => button("Send").click());
+  await settle();
+  await interact(() => button("Discard").click());
+  expect(container.querySelector(".chat-outbound")).toBeNull();
+});
+
+it.each([
+  [429, "CHAT_PHOTO_RATE_LIMITED", "You can send 30 photos an hour. Try again later."],
+  [400, "INVALID_CHAT_PHOTO", "We couldn’t use this photo. Choose a JPEG, PNG, or WebP image."],
+  [413, "CHAT_PHOTO_TOO_LARGE", "This photo is too large. Choose one under 8 MB."],
+  [403, "CHAT_PHOTOS_DISABLED", "Photos are turned off in this community."],
+])("returns the caption and photo to the composer with a reason when the upload is refused (%s)", async (status, code, message) => {
+  stubFetch(() => Promise.resolve(Response.json({ code }, { status })));
+  await render();
+  await choose(photoFile());
+  await interact(() => write("My caption"));
+  await interact(() => button("Send").click());
+  await settle();
+  expect(container.querySelector(".chat-outbound")).toBeNull();
+  expect(container.querySelector(".chat-composer [role=alert]")?.textContent).toBe(message);
+  expect(textarea().value).toBe("My caption");
+  expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
+});
+
+it("asks which attachment to keep when a photo is added to a Meetup, with Keep photo", async () => {
+  stubFetch(() => Promise.resolve(Response.json({})));
+  stageChatMeetup(community.id, meetup);
+  await render();
+  await interact(() => button("Chat actions").click());
+  await interact(() => button("Add a photo").click());
+  await choose(photoFile());
+  const group = container.querySelector<HTMLElement>('.chat-composer [role="group"]');
+  expect(group?.textContent).toContain("A message can have one attachment. Choose which to keep.");
+  expect([...group?.querySelectorAll("button") ?? []].map((item) => item.textContent)).toEqual(["Keep Meetup Garden Meetup", "Keep photo Photo"]);
+  expect(button("Send").disabled).toBe(true);
+  await interact(() => button("Keep photo Photo").click());
+  expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
+  expect(container.querySelector(".chat-composer .chat-card")).toBeNull();
+  expect(composerStatus()).toBe("Photo attached.");
+});
+
+it("shows a photo in the timeline at its stored proportions, with its caption beneath", async () => {
+  stubFetch(() => Promise.resolve(Response.json({})));
+  await render({ items: [{ ...river, body: "The view" }] });
+  const photo = container.querySelector<HTMLButtonElement>("button.chat-photo");
+  expect(photo?.getAttribute("aria-label")).toBe("Photo from River: The view. Open full size");
+  expect(photo?.style.aspectRatio).toBe("400 / 300");
+  const image = photo?.querySelector("img");
+  expect(image?.getAttribute("width")).toBe("400");
+  expect(image?.getAttribute("height")).toBe("300");
+  expect(image?.getAttribute("alt")).toBe("");
+  expect(photo?.nextElementSibling?.textContent).toBe("The view");
+});
+
+it("names a caption-less photo by its sender and shows nothing for a removed message", async () => {
+  stubFetch(() => Promise.resolve(Response.json({})));
+  await render({ items: [river, { ...own(null), id: "b60f3249-b8c5-4c0b-a239-b1c87352fd29", sequence: 6, removed: true, photo: null }] });
+  expect(container.querySelector("button.chat-photo")?.getAttribute("aria-label")).toBe("Photo from River. Open full size");
+  expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+});
+
+it("opens the photo full size with its sender, time, caption, Save and Close, and returns focus on Close", async () => {
+  stubFetch(() => Promise.resolve(Response.json({})));
+  await render({ items: [{ ...river, body: "The view" }] });
+  const photo = container.querySelector<HTMLButtonElement>("button.chat-photo");
+  photo?.focus();
+  await interact(() => photo?.click());
+  const viewer = container.querySelector<HTMLDialogElement>("dialog.chat-photo-viewer");
+  expect(viewer?.open).toBe(true);
+  expect(viewer?.getAttribute("aria-label")).toBe("Photo from River");
+  expect(viewer?.textContent).toContain("River");
+  expect(viewer?.querySelector("time")?.getAttribute("datetime")).toBe(river.createdAt);
+  expect(viewer?.querySelector(".chat-photo-caption")?.textContent).toBe("The view");
+  expect(viewer?.querySelector("img")?.getAttribute("src")).toBe(base + "/messages/" + river.id + "/photo");
+  const save = [...viewer?.querySelectorAll("a") ?? []].find((link) => link.textContent === "Save");
+  expect(save?.getAttribute("href")).toBe(base + "/messages/" + river.id + "/photo");
+  expect(save?.hasAttribute("download")).toBe(true);
+  expect(save?.getAttribute("download")).not.toContain("IMG");
+  await interact(() => button("Close", viewer ?? container).click());
+  expect(container.querySelector("dialog.chat-photo-viewer")).toBeNull();
+  expect(document.activeElement).toBe(photo);
+});
+
+it("closes the full-size view with Escape and returns focus to the photo", async () => {
+  stubFetch(() => Promise.resolve(Response.json({})));
+  await render({ items: [river] });
+  const photo = container.querySelector<HTMLButtonElement>("button.chat-photo");
+  photo?.focus();
+  await interact(() => photo?.click());
+  await interact(() => { container.querySelector("dialog.chat-photo-viewer")?.dispatchEvent(new Event("cancel", { cancelable: true })); });
+  expect(container.querySelector("dialog.chat-photo-viewer")).toBeNull();
+  expect(document.activeElement).toBe(photo);
+});
+
+it("still opens message actions when a touch is held on the photo, without opening it full size", async () => {
+  vi.useFakeTimers();
+  stubFetch(() => Promise.resolve(Response.json({})));
+  await render({ items: [river] });
+  const photo = container.querySelector<HTMLButtonElement>("button.chat-photo");
+  await interact(() => {
+    photo?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId: 1, pointerType: "touch", isPrimary: true }));
+  });
+  await act(() => { vi.advanceTimersByTime(500); return Promise.resolve(); });
+  expect(container.querySelector("dialog.chat-action-sheet[open]")).not.toBeNull();
+  await interact(() => photo?.click());
+  expect(container.querySelector("dialog.chat-photo-viewer")).toBeNull();
+});
+
+it("quotes a photo message as Photo when replying", async () => {
+  stubFetch(() => Promise.resolve(Response.json({})));
+  await render({ items: [river] });
+  await interact(() => button("Message actions", container.querySelector("#message-" + river.id) ?? container).click());
+  await interact(() => button("Reply", container.querySelector("dialog") ?? container).click());
+  expect(container.querySelector(".chat-replying")?.textContent).toContain("Replying to River: Photo");
+});

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { ZodType } from "zod";
-import { chatChangesSchema, chatMeetupQuote, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatQuoteExcerptLength, chatReadPositionSchema, chatThreadQuote } from "@folkstead/contracts/chat";
+import { chatChangesSchema, chatMeetupQuote, chatMessageSchema, chatPageSchema, chatPhotoHourlyLimit, chatPhotoMaxBytes, chatPhotoQuote, chatPhotoUploadSchema, chatPinsPageSchema, chatQuoteExcerptLength, chatReadPositionSchema, chatThreadQuote } from "@folkstead/contracts/chat";
 import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import type { SharedThread } from "@folkstead/contracts/conversation";
@@ -11,14 +11,15 @@ import { ApiError, api, communityPath } from "../../api";
 import { openEventStream, urls } from "../../native";
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
 import { ChatActionsHint, MessageBubble } from "./chat-message";
+import { ChatPhoto } from "./chat-photo";
 import { ReportMessageForm } from "./chat-reports";
 import { clientLink, feedUrl } from "./chat-links";
 import { ChatRail, NewMessageLink } from "./chat-rail";
 import { chatUnreadChanged } from "./chat-nav-unread";
 import type { RailSelection } from "./chat-rail";
 import { useChatScroll } from "./chat-scroll";
-import { attachmentId, attachmentTitle, chatAttachment, chatDraft, chatIncoming, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, sameAttachment, saveChatAttachment, saveChatDraft, saveChatIncoming, saveChatOutbound, saveChatReply, subscribeChatAttempt, takeChatAttachment } from "./draft-store";
-import type { ChatDraftAttachment, ChatSendAttempt } from "./draft-store";
+import { attachmentId, attachmentTitle, chatAttachment, chatDraft, chatIncoming, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, releaseAttachment, sameAttachment, saveChatAttachment, saveChatDraft, saveChatIncoming, saveChatOutbound, saveChatReply, subscribeChatAttempt, takeChatAttachment } from "./draft-store";
+import type { ChatDraftAttachment, ChatDraftPhoto, ChatSendAttempt } from "./draft-store";
 import "./chat.css";
 
 export function chatPath(communityId: string, feed: ChatFeed) {
@@ -49,6 +50,8 @@ export type ThreadSource = {
   pins: boolean;
   /** Sharing a Meetup or Discussion into the composer. */
   sharing: boolean;
+  /** Sending photos: Community Chat only, and only while the owner allows it. */
+  photos: boolean;
   /** Owners can remove other members' messages. */
   ownerRemoval: boolean;
   placeholder: string;
@@ -62,8 +65,27 @@ export type ThreadSource = {
   onSendRefused?: (code: string) => void;
 };
 
-function attachmentQuote(message: Pick<ChatMessage, "thread">) {
-  return message.thread ? chatThreadQuote : chatMeetupQuote;
+function attachmentQuote(message: Pick<ChatMessage, "thread" | "photo">) {
+  return message.photo ? chatPhotoQuote : message.thread ? chatThreadQuote : chatMeetupQuote;
+}
+
+const photoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+const photoTooLarge = "This photo is too large. Choose one under 8 MB.";
+const notAPhoto = "This file is not a photo. Choose a JPEG, PNG, or WebP image.";
+
+/** What to tell the member when the server refuses their photo; undefined when retrying could still help. */
+function photoRefusal(error: unknown) {
+  if (!(error instanceof ApiError)) return undefined;
+  if (error.status === 413 || error.code === "CHAT_PHOTO_TOO_LARGE") return photoTooLarge;
+  if (error.status === 429) return `You can send ${chatPhotoHourlyLimit} photos an hour. Try again later.`;
+  if (error.code === "INVALID_CHAT_PHOTO") return "We couldn’t use this photo. Choose a JPEG, PNG, or WebP image.";
+  if (error.code === "CHAT_PHOTOS_DISABLED") return "Photos are turned off in this community.";
+  if (error.code === "CHAT_PHOTO_NOT_FOUND") return "We couldn’t send this photo. Add it again.";
+  return undefined;
+}
+
+function attachedAnnouncement(attachment: ChatDraftAttachment) {
+  return attachment.kind === "photo" ? "Photo attached." : kindLabel(attachment) + " attached: " + attachmentTitle(attachment) + ".";
 }
 
 const groupWindow = 5 * 60 * 1000;
@@ -185,13 +207,19 @@ function ChatThreadCard({ thread, slug, navigate, id }: ChatCardProps & { thread
 }
 
 function ChatAttachmentCard({ attachment, ...props }: ChatCardProps & { attachment: ChatDraftAttachment }) {
+  if (attachment.kind === "photo") {
+    const stored = attachment.uploaded;
+    return <div className="chat-photo chat-photo-pending" style={stored ? { aspectRatio: stored.width + " / " + stored.height } : undefined}>
+      {attachment.previewUrl && <img src={attachment.previewUrl} alt="Photo" />}
+    </div>;
+  }
   return attachment.kind === "meetup"
     ? <ChatMeetupCard meetup={attachment.meetup} {...props} />
     : <ChatThreadCard thread={{ available: true, ...attachment.thread }} {...props} />;
 }
 
 function kindLabel(attachment: ChatDraftAttachment) {
-  return attachment.kind === "meetup" ? "Meetup" : "Discussion";
+  return attachment.kind === "meetup" ? "Meetup" : attachment.kind === "thread" ? "Discussion" : "Photo";
 }
 
 /** An activity notice: a small centered pill in the feed's order, with no actions, reactions, or read tracking. */
@@ -240,6 +268,7 @@ function ChatMessageRow({ message, community, source, navigate, highlighted, gro
       {markers}
     </p>}
     {!grouped && quotation}
+    {!message.removed && message.photo && <ChatPhoto message={message} photo={message.photo} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)} name={name} />}
     {(message.removed || message.body) && <p className="reading-text">{message.removed ? "Message removed" : message.body}</p>}
     {!message.removed && message.meetup && <ChatMeetupCard meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
@@ -342,11 +371,14 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
   const [catchupError, setCatchupError] = useState("");
   const [pinRefresh, setPinRefresh] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const [photosOff, setPhotosOff] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const actionsWrap = useRef<HTMLDivElement>(null);
   const actionsButton = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   useEffect(() => {
-    if (menuOpen) actionsWrap.current?.querySelector<HTMLAnchorElement>(".chat-composer-menu a")?.focus();
+    if (menuOpen) actionsWrap.current?.querySelector<HTMLElement>(".chat-composer-menu a, .chat-composer-menu button")?.focus();
   }, [menuOpen]);
   const composerId = useId();
   const today = useToday();
@@ -398,12 +430,38 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
     setIncoming(undefined);
     if (next) attach(next);
     const kept = next ?? attachment;
-    if (kept) setAnnouncement(kindLabel(kept) + " attached: " + attachmentTitle(kept) + ".");
+    releaseAttachment(next ? attachment : incoming);
+    if (kept) setAnnouncement(attachedAnnouncement(kept));
     document.getElementById(composerId)?.focus();
   }
   function removeAttachment() {
+    releaseAttachment(attachment);
+    setPhotoError("");
     attach(undefined);
-    setAnnouncement("Attachment removed.");
+    setAnnouncement(attachment?.kind === "photo" ? "Photo removed." : "Attachment removed.");
+    document.getElementById(composerId)?.focus();
+  }
+  const photosAllowed = source.canPost && source.photos && initial.photosEnabled === true && !photosOff;
+  function addPhoto(file: File | undefined) {
+    if (!file || !photosAllowed || outbound) return;
+    if (!photoTypes.has(file.type)) return setPhotoError(notAPhoto);
+    if (file.size > chatPhotoMaxBytes) return setPhotoError(photoTooLarge);
+    setPhotoError("");
+    const photo: ChatDraftPhoto = {
+      kind: "photo", file, uploadKey: crypto.randomUUID(),
+      previewUrl: typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : undefined,
+    };
+    if (attachment && attachment.kind !== "photo") {
+      releaseAttachment(incoming);
+      saveChatIncoming(key, photo);
+      setIncoming(photo);
+      setAnnouncement("A message can have one attachment. Choose which to keep.");
+      focusChoice.current = true;
+      return;
+    }
+    releaseAttachment(attachment);
+    attach(photo);
+    setAnnouncement(attachedAnnouncement(photo));
     document.getElementById(composerId)?.focus();
   }
   function setOutbound(value: ReturnType<typeof chatOutbound>) {
@@ -435,7 +493,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
       saveChatIncoming(key, undefined);
       setAttachment(arrived);
       setIncoming(undefined);
-      setAnnouncement(kindLabel(arrived) + " attached: " + attachmentTitle(arrived) + ".");
+      setAnnouncement(attachedAnnouncement(arrived));
       document.getElementById(composerId)?.focus();
     } else {
       saveChatIncoming(key, arrived);
@@ -637,11 +695,48 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
     return () => { observer.disconnect(); visibleSequences.current.clear(); };
   }, [base, contextMessageId, messages]);
 
-  async function sendRequest(request: ChatSendAttempt) {
+  /** The photo goes up once, under its own key; a retry reuses the stored upload instead of sending it again. */
+  async function uploadPhoto(request: ChatSendAttempt, photo: ChatDraftPhoto) {
+    if (photo.uploaded) return request;
+    const uploaded = await api(base + "/photos", chatPhotoUploadSchema, {
+      method: "POST", headers: { "Content-Type": photo.file.type, "idempotency-key": photo.uploadKey }, body: photo.file,
+    });
+    const next = { ...request, attachment: { ...photo, uploaded } };
+    setOutbound({ ...next, status: "sending" });
+    return next;
+  }
+
+  /** The server refused the photo, so retrying cannot help: the caption and photo return to the composer with the reason. */
+  function returnPhoto(request: ChatSendAttempt, photo: ChatDraftPhoto, reason: string, code: string | undefined) {
+    saveChatOutbound(key, undefined);
+    // A stored upload the server no longer knows is sent again from the file.
+    const restored: ChatDraftPhoto = code === "CHAT_PHOTO_NOT_FOUND"
+      ? { kind: "photo", file: photo.file, previewUrl: photo.previewUrl, uploadKey: crypto.randomUUID() } : photo;
+    if (!mounted.current) {
+      if (!chatAttachment(key)) saveChatAttachment(key, restored);
+      return;
+    }
+    setOutboundState(undefined);
+    setDraft((current) => current ? request.body + "\n" + current : request.body);
+    if (request.quoteMessageId && !chatReply(key)) {
+      const quoted = known.current.get(request.quoteMessageId);
+      if (quoted) setReply(quoted);
+    }
+    if (chatAttachment(key)) releaseAttachment(photo);
+    else attach(restored);
+    if (code === "CHAT_PHOTOS_DISABLED") setPhotosOff(true);
+    setPhotoError(reason);
+    setAnnouncement(reason);
+  }
+
+  async function sendRequest(first: ChatSendAttempt) {
     if (sending.current) return;
     sending.current = true;
+    let request = first;
     setOutbound({ ...request, status: "sending" });
+    setPhotoError("");
     try {
+      if (request.attachment?.kind === "photo") request = await uploadPhoto(request, request.attachment);
       const created = await api(base + "/messages", source.parse.message, {
         method: "POST",
         headers: { "Content-Type": "application/json", "idempotency-key": request.key },
@@ -650,8 +745,10 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
           ...(request.quoteMessageId ? { quoteMessageId: request.quoteMessageId } : {}),
           ...(request.attachment?.kind === "meetup" ? { meetupId: request.attachment.meetup.id } : {}),
           ...(request.attachment?.kind === "thread" ? { threadId: request.attachment.thread.id } : {}),
+          ...(request.attachment?.kind === "photo" && request.attachment.uploaded ? { photoId: request.attachment.uploaded.id } : {}),
         }),
       });
+      releaseAttachment(request.attachment);
       if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) {
         saveChatOutbound(key, undefined);
       }
@@ -665,7 +762,10 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
       setOutboundState(undefined);
     } catch (caught) {
       const refused = caught instanceof ApiError ? caught.code : undefined;
-      if (source.onSendRefused && (refused === "DIRECT_CONVERSATION_UNAVAILABLE" || refused === "DIRECT_MESSAGES_DISABLED")) {
+      const photoReason = request.attachment?.kind === "photo" ? photoRefusal(caught) : undefined;
+      if (request.attachment?.kind === "photo" && photoReason) {
+        if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) returnPhoto(request, request.attachment, photoReason, refused);
+      } else if (source.onSendRefused && (refused === "DIRECT_CONVERSATION_UNAVAILABLE" || refused === "DIRECT_MESSAGES_DISABLED")) {
         // Retrying cannot help, so the words go back to the draft and the conversation says why it is closed.
         saveChatOutbound(key, undefined);
         if (mounted.current) {
@@ -783,7 +883,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
           {outbound && <article className="chat-message own-message chat-outbound" aria-busy={outbound.status === "sending"}>
             <p className="chat-message-meta"><span className="avatar" aria-hidden="true">{Array.from(community.membership.displayName)[0]}</span><span className="author">{community.membership.displayName}</span></p>{outbound.body && <p className="reading-text">{outbound.body}</p>}
             {outbound.attachment && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
-            {outbound.status === "failed" && <div className="row"><p className="error">Failed to send</p><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => setOutbound(undefined)}>Discard</Button></div>}
+            {outbound.status === "failed" && <div className="row"><p className="error">Failed to send</p><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => { releaseAttachment(outbound.attachment); setOutbound(undefined); }}>Discard</Button></div>}
           </article>}
           </div>
         </div>
@@ -794,22 +894,34 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
         </div>
         <ChatActionsHint messages={shown.some((message) => !message.notice)} />
         {!canPost && !contextMessageId && source.composerNotice}
-        {canPost && !contextMessageId && <form className="chat-composer" data-release-editing={Boolean(draft || attachment || incoming || outbound) || undefined} onSubmit={(event) => void send(event)}>
+        {canPost && !contextMessageId && <form className="chat-composer" data-release-editing={Boolean(draft || attachment || incoming || outbound) || undefined} onSubmit={(event) => void send(event)}
+          onDragOver={(event) => { if (photosAllowed && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+          onDrop={(event) => {
+            if (!photosAllowed) return;
+            event.preventDefault();
+            addPhoto(Array.from(event.dataTransfer.files).find((file) => file.type.startsWith("image/")) ?? event.dataTransfer.files[0]);
+          }}>
           {replySource && <div className="chat-replying"><p className="hint">Replying to {replySource.author?.displayName ?? "Former member"}: {replySource.removed ? "Original message unavailable" : replySource.body ?? attachmentQuote(replySource)}</p><Button type="button" variant="quiet" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}
           {attachment && incoming && <div className="chat-attachment-choice" role="group" aria-labelledby={promptId} tabIndex={-1} ref={choice}>
             <p id={promptId}>A message can have one attachment. Choose which to keep.</p>
             <ul className="stack-tight">
               {[attachment, incoming].map((option) => <li key={option.kind + attachmentId(option)}>
                 <Button type="button" variant="secondary" className="chat-choice" onClick={() => decide(option === incoming ? incoming : undefined)}>
-                  <span className="chat-choice-action">{option.kind === "meetup" ? "Keep Meetup" : "Keep discussion"}</span>{" "}
+                  <span className="chat-choice-action">{option.kind === "meetup" ? "Keep Meetup" : option.kind === "thread" ? "Keep discussion" : "Keep photo"}</span>{" "}
                   <span className="chat-choice-title">{attachmentTitle(option)}</span>
                 </Button>
               </li>)}
             </ul>
           </div>}
-          {attachment && !incoming && <div className="chat-attachment">
+          {attachment?.kind === "photo" && !incoming && <div className="chat-photo-draft">
+            <span className="chat-photo-thumb">{attachment.previewUrl && <img src={attachment.previewUrl} alt="" />}</span>
+            <span className="chat-photo-draft-info" id={cardId}><span className="chat-card-kind">Photo</span>Ready to send</span>
+            <Button type="button" variant="quiet" onClick={removeAttachment}>Remove photo</Button>
+          </div>}
+          {attachment && attachment.kind !== "photo" && !incoming && <div className="chat-attachment">
             <ChatAttachmentCard id={cardId} attachment={attachment} slug={community.slug} navigate={navigate} />
             <Button type="button" variant="quiet" onClick={removeAttachment}>Remove attachment</Button></div>}
+          {photoError && <p className="error" role="alert">{photoError}</p>}
           {source.sharing && <div className="chat-composer-actions" ref={actionsWrap}
             onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
             onKeyDown={(event) => { if (event.key === "Escape" && menuOpen) { event.preventDefault(); setMenuOpen(false); actionsButton.current?.focus(); } }}>
@@ -818,11 +930,22 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
             </Button>
             {menuOpen && <div className="chat-composer-menu" id={menuId}>
+              {photosAllowed && <button type="button" onClick={() => { setMenuOpen(false); fileInput.current?.click(); }}>Add a photo</button>}
               <a href={`/c/${encodeURIComponent(community.slug)}/meetups`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Meetup</a>
               <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Discussion</a>
             </div>}
           </div>}
-          <Textarea className="chat-composer-input" aria-label={attachment ? "Message (optional)" : "Message"} id={composerId} name="message" placeholder={source.placeholder} value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2_000} required={!attachment} aria-describedby={attachment && !incoming ? cardId + " " + hintId : hintId}
+          {photosAllowed && <input ref={fileInput} type="file" accept="image/*" hidden tabIndex={-1} onChange={(event) => {
+            addPhoto(event.currentTarget.files?.[0]);
+            event.currentTarget.value = "";
+          }} />}
+          <Textarea className="chat-composer-input" aria-label={attachment ? "Message (optional)" : "Message"} id={composerId} name="message" placeholder={attachment?.kind === "photo" ? "Add a caption (optional)" : source.placeholder} value={draft} onChange={(event) => setDraft(event.target.value)}
+            onPaste={(event) => {
+              const pasted = photosAllowed ? Array.from(event.clipboardData.files).find((file) => file.type.startsWith("image/")) : undefined;
+              if (!pasted) return;
+              event.preventDefault();
+              addPhoto(pasted);
+            }} maxLength={2_000} required={!attachment} aria-describedby={attachment && !incoming ? cardId + " " + hintId : hintId}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
               if (event.nativeEvent.isComposing || event.keyCode === 229 || isTouchKeyboard()) return;
@@ -864,6 +987,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     canReact: true,
     pins: true,
     sharing: feed === "community",
+    photos: feed === "community",
     ownerRemoval: true,
     placeholder: "Message as " + community.membership.displayName,
     header: ({ pinRefresh }) => <>

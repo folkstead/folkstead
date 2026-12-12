@@ -1,17 +1,25 @@
-import type { ChatMessage } from "@folkstead/contracts/chat";
+import type { ChatMessage, ChatPhotoUpload } from "@folkstead/contracts/chat";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
 
+/** A chosen photo: it is uploaded once the member sends, under its own key so a retry reuses the stored upload. */
+export type ChatDraftPhoto = { kind: "photo"; file: File; previewUrl: string | undefined; uploadKey: string; uploaded?: ChatPhotoUpload };
 export type ChatDraftAttachment =
   | { kind: "meetup"; meetup: SharedMeetup }
-  | { kind: "thread"; thread: { id: string; title: string } };
+  | { kind: "thread"; thread: { id: string; title: string } }
+  | ChatDraftPhoto;
 export type ChatSendAttempt = { body: string; quoteMessageId?: string; attachment?: ChatDraftAttachment; key: string };
 
 export function attachmentId(value: ChatDraftAttachment) {
-  return value.kind === "meetup" ? value.meetup.id : value.thread.id;
+  return value.kind === "meetup" ? value.meetup.id : value.kind === "thread" ? value.thread.id : value.uploadKey;
 }
 
 export function attachmentTitle(value: ChatDraftAttachment) {
-  return value.kind === "meetup" ? value.meetup.title : value.thread.title;
+  return value.kind === "meetup" ? value.meetup.title : value.kind === "thread" ? value.thread.title : "Photo";
+}
+
+/** Frees the preview of a photo that will not be sent. */
+export function releaseAttachment(value: ChatDraftAttachment | undefined) {
+  if (value?.kind === "photo" && value.previewUrl) URL.revokeObjectURL(value.previewUrl);
 }
 
 export function sameAttachment(left: ChatDraftAttachment, right: ChatDraftAttachment) {
@@ -28,6 +36,10 @@ let staged: ChatDraftAttachment | undefined;
 let activeCommunity = "";
 let generation = 0;
 
+function clearPhotoPreviews() {
+  for (const value of [...attachments.values(), ...incoming.values(), ...[...outbound.values()].map(({ attachment }) => attachment)]) releaseAttachment(value);
+}
+
 const resetListeners = new Set<() => void>();
 
 /** Lets other chat state (such as the direct-message inbox) clear itself when the community or the session changes. */
@@ -40,6 +52,7 @@ export function enterChatCommunity(communityId: string | undefined) {
     resetListeners.forEach((listener) => listener());
     drafts.clear();
     replies.clear();
+    clearPhotoPreviews();
     attachments.clear();
     incoming.clear();
     outbound.clear();
@@ -137,6 +150,7 @@ export function clearChatDrafts() {
   resetListeners.forEach((listener) => listener());
   drafts.clear();
   replies.clear();
+  clearPhotoPreviews();
   attachments.clear();
   incoming.clear();
   outbound.clear();

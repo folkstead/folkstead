@@ -651,6 +651,7 @@ describe("the Direct Messages setting", () => {
   const privacy = {
     "GET /api/communities/sunday-table": owner,
     ["GET /api/communities/" + communityId + "/settings/chat-history"]: { chatHistory: "all" },
+    ["GET /api/communities/" + communityId + "/settings/chat-photos"]: { chatPhotos: "on" },
   };
 
   it("shows a labelled On and Off choice with what it means, and saves it with a toast", async () => {
@@ -675,6 +676,29 @@ describe("the Direct Messages setting", () => {
     expect(alerts().join()).toContain("These settings changed while you were editing.");
     expect(container.querySelector<HTMLInputElement>("input[name=directMessages][value=off]")?.checked).toBe(true);
     expect(button("Discard draft and reload")).toBeDefined();
+  });
+});
+
+describe("the Photos in Community Chat setting", () => {
+  const settings = "/api/communities/" + communityId + "/settings/chat-photos";
+  const owner = { ...community, membership: { displayName: "North", role: "owner" } };
+  const privacy = {
+    "GET /api/communities/sunday-table": owner,
+    ["GET /api/communities/" + communityId + "/settings/chat-history"]: { chatHistory: "all" },
+    ["GET /api/communities/" + communityId + "/settings/direct-messages"]: { directMessages: "on" },
+  };
+
+  it("shows a labelled On and Off choice, and saves it with the version it started from", async () => {
+    const { calls } = mockApi({ ...privacy, ["GET " + settings]: { chatPhotos: "on" }, ["PATCH " + settings]: { chatPhotos: "off" } });
+    await visit("/c/sunday-table/admin/privacy-and-access");
+    const group = [...container.querySelectorAll("fieldset")].find((item) => item.querySelector("legend")?.textContent === "Photos in Community Chat");
+    expect([...(group?.querySelectorAll("label") ?? [])].map((label) => label.textContent?.trim())).toEqual(["On", "Off"]);
+    expect(group?.querySelector<HTMLInputElement>("input[value=on]")?.checked).toBe(true);
+    expect(container.querySelector("form[aria-labelledby=chat-photos-heading] .hint")?.textContent).toContain("Photos already in Community Chat stay visible");
+    await interact(() => group?.querySelector<HTMLInputElement>("input[value=off]")?.click());
+    await interact(() => container.querySelector("form[aria-labelledby=chat-photos-heading] button[type=submit]")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ chatPhotos: "off", expectedChatPhotos: "on" });
+    expect(container.querySelector(".toast")?.textContent).toBe("Photos setting saved.");
   });
 });
 

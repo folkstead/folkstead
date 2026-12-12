@@ -25,6 +25,10 @@
   --radius-lg: 16px;
   --radius-full: 999px;
 
+  /* Media viewer: a dark surface in light and dark mode alike, so a photo is judged on a neutral ground */
+  --media-surface: #11120f;
+  --media-foreground: #f1efe8;
+
   /* Motion */
   --duration-fast: 120ms;
   --duration-base: 180ms;
