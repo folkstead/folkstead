@@ -1,5 +1,5 @@
 import { Link, useLinkProps, useRouter, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { communitiesSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { communityUnreadTotalsSchema } from "@folkstead/contracts/communities-dashboard";
@@ -70,9 +70,13 @@ function Switcher({ current }: { current: Community | undefined }) {
   const [totals, setTotals] = useState<CommunityUnreadTotals>();
   const [status, setStatus] = useState<ListStatus>("idle");
   const [attempt, setAttempt] = useState(0);
+  const preloaded = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
+    // Preload once so the first open shows the list, counts, and logos without filling in; each open refreshes.
+    // The preload counts only once it settles, so an aborted one (StrictMode's remount) runs again.
+    if (!open && preloaded.current) return;
+    if (open) preloaded.current = true;
     // The list and the counts are independent: each shows when it arrives, and a failed count shows no badge.
     const controller = new AbortController();
     const init: RequestInit = { signal: controller.signal, cache: "no-store" };
@@ -84,11 +88,18 @@ function Switcher({ current }: { current: Community | undefined }) {
     setStatus((previous) => previous === "failed" || previous === "retrying" ? "retrying" : "loading");
     api("/api/me/communities", communitiesSchema, init).then((list) => {
       if (controller.signal.aborted) return;
+      preloaded.current = true;
       rememberCount("switcher", undefined, list.length);
+      for (const community of list) {
+        const logo = communityLogo(community);
+        if (logo) new Image().src = logo;
+      }
       setCommunities(list);
       setStatus("idle");
     }).catch((error: unknown) => {
-      if (!expired(error)) setStatus("failed");
+      if (expired(error)) return;
+      preloaded.current = true;
+      setStatus("failed");
     });
     api("/api/me/communities/unread", communityUnreadTotalsSchema, init).then((counts) => {
       if (!controller.signal.aborted) setTotals(counts);
@@ -160,8 +171,8 @@ function Switcher({ current }: { current: Community | undefined }) {
 
 /**
  * Moves between the signed-in member's communities from any page. Inside a community the button shows that community
- * from the route; the list and unread counts load when the menu opens. Everything it holds belongs to one account,
- * so a different account starts it afresh.
+ * from the route; the list and unread counts preload on mount and refresh each time the menu opens. Everything it
+ * holds belongs to one account, so a different account starts it afresh.
  */
 export function CommunitySwitcher({ email, current }: { email: string; current: Community | undefined }) {
   return <Switcher key={email} current={current} />;
