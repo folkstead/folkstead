@@ -1,6 +1,7 @@
 # Members directory
 
-Status: Initial slice merged in PR #9.
+Status: Initial slice merged in PR #9. Owner labels and unique display names
+were decided and authorized on Dec 11, 2026 and are not yet implemented.
 
 **Members** in community navigation lists active members alphabetically by their
 display names in that community. The list includes a count and labels the viewer
@@ -24,13 +25,18 @@ endpoint supplies the member picker for
 [Selected Members](community-admin.md#slice-8--share-with-selected-members);
 showing roles in the directory needs its own decision.
 
-## Open questions
+## Confirmed decisions
 
-These are product decisions, not polish. They are not decided or implemented.
+Decided and authorized for implementation on Dec 11, 2026. Neither is
+implemented yet.
 
-- Role on the Members directory. Your Communities shows a member their own
-  "Owner" role on a community card. Whether the directory should show each
-  member's role to other members is open.
-- Unique display names within a community. Two members can choose the same
-  name today, and the member picker offers a profile link to tell them apart.
-  Whether to require unique names is open.
+- **Owner label.** The directory shows an **Owner** label beside each current
+  owner, so members know who to ask for help and who reviews reports. It shows
+  no other role or status. The label follows the current role, and it is scoped
+  to this community.
+- **Unique display names.** A new or changed display name must differ from the
+  names of the community's other active members, ignoring case and surrounding
+  spaces. Enforce this on the server when joining and when editing a profile,
+  with an inline error that keeps the entered value. Existing duplicates stay
+  until one of those members edits their name. Uniqueness applies within one
+  community only and must not reveal names used in another.

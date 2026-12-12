@@ -17,14 +17,14 @@ in PR #5.
 
 - **Verified email required** is the default for new and existing communities.
   Preserve the existing invitation and verified account flow.
-- **Email required, verification optional** is a proposed separate choice for an
-  owner who needs an address on file. The address does not prove identity. Keep
-  it private to Folkstead and exclude it from recipient matching, account linking,
-  and recovery unless it is verified.
 - **No email required** lets a person create a Folkstead account, accept an
   invitation, and be a full participant without entering an email. An existing
   account can accept an invitation without disclosing its address to the
   community.
+
+Owners choose between these two policies. An earlier proposal for a third,
+“email required, verification optional,” was dropped on Dec 11, 2026.
+Folkstead does not store unverified contact addresses.
 
 Keep one platform login and separate profiles, roles, and memberships. Checking
 one community’s policy never reveals another membership. Joining always requires
@@ -159,8 +159,7 @@ the same platform account and must not expose other identities or memberships.
    accounts. Carry forward the successful staged-registration probe and verify
    its single-initial-credential constraint in the production design. Confirm
    the locked auth plugin works on supported
-   browsers and with local and production origin rules. Decide how private
-   contact information is stored before accepting unverified addresses.
+   browsers and with local and production origin rules.
 2. **Apply the policy.** Add the owner setting and community authorization
    checks with a migration that preserves all existing accounts, invitations,
    and memberships. Cover owner permissions, policy changes, platform

@@ -1,6 +1,7 @@
 # Monetization
 
-Status: Proposed.
+Status: Pilot and test price approved on Dec 11, 2026. Billing and later
+revenue options remain proposed.
 
 [Planning index](../plans.md) · [Product scope](product-scope.md) ·
 [Accounts and owner access](accounts-and-owner-access.md)
@@ -20,6 +21,8 @@ will pay to manage RSVPs, changes, and conversations in one place.
 2. Track which clubs run a second Meetup, what work organizers still do outside
    Folkstead, and how much support they need. Ask what would prevent them from
    continuing, including missing recurring events, reminders, or waitlists.
+   Also run the [Discussions check](discussions.md#pilot-and-follow-up-slices)
+   with these clubs.
 3. Offer a paid month at the stated price using manual invoices and track
    renewals. Use three paying clubs that renew once as a provisional signal to
    scope self-serve billing. Review support and hosting

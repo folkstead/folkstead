@@ -2,8 +2,8 @@
 
 Status: Slice 1 merged in PR #18. Slice 2 merged in PR #25. Slice 3 merged in
 PR #28. Policy decisions for Slice 4 (member reporting) and Slice 5 (direct
-messages) were confirmed on Dec 11, 2026. Neither is authorized for
-implementation yet.
+messages) were confirmed on Dec 11, 2026, and both are authorized for
+implementation, in that order.
 
 [Planning index](../plans.md) · [Meetups and Chat roadmap](meetups-and-chat.md) ·
 [Account boundaries](accounts-and-owner-access.md) ·
@@ -168,9 +168,11 @@ Add an owner-managed setting under **Admin → Privacy & Access** to control whe
 members can see retained messages from before they joined. Preserve Slice 1's
 visibility rule as the default for existing communities. Apply the selected rule
 on the server to both shared feeds, including timeline pages, message links,
-quoted excerpts, and live catch-up. Reflect the setting in the invitation preview
-and confirm what happens to existing memberships, cached messages, and open
-timelines when an owner changes it. Test tenant isolation and the visibility
+quoted excerpts, and live catch-up. Reflect the setting in the invitation preview.
+Confirmed on Dec 11, 2026: a change applies to people who join after it.
+Existing members keep the history they could already read, so their cached
+messages and open timelines need no change. Record on each membership which
+rule applied when it joined. Test tenant isolation and the visibility
 boundary on every read path.
 
 ## Slice 2 — Meetup links and reactions
@@ -274,8 +276,8 @@ community without wrapping.
 
 ## Slice 4 — Member reporting
 
-Status: Policy confirmed on Dec 11, 2026. Implementation needs separate
-authorization. Slice 5 depends on this slice.
+Status: Policy confirmed and implementation authorized on Dec 11, 2026.
+Slice 5 depends on this slice.
 
 A member can report another member's message so someone with authority in the
 community can review it. Virtue Crew keeps report evidence for 90 days.
@@ -308,10 +310,10 @@ Folkstead keeps it for 30, as explained below.
 - **After expiry.** Keep a record without message content: the scoped reporter
   and reported member, the feed, the outcome, who resolved it, and when. Treat
   it like an owner removal audit entry.
-- **Backups.** A backup can hold evidence until that backup ages out. Never
-  restore a backup to recover expired evidence. After any restore, run the
-  expiry purge before the app serves requests. The disclosure states the backup
-  lifetime once the [deployment plan](deployment.md) fixes one.
+- **Backups.** Backups are kept for 30 days, so a backup can hold evidence for
+  up to 30 days after it expires. The disclosure says so. Never restore a
+  backup to recover expired evidence. After any restore, run the expiry purge
+  before the app serves requests.
 - **Who reviews.** Current owners of the community review reports. Access
   follows the current role, so a former owner loses it and a new owner gains
   unexpired reports. An owner who is the subject of a report cannot see that
@@ -337,7 +339,8 @@ Folkstead keeps it for 30, as explained below.
 - Name the platform staff who review sole-owner reports. Build their review
   view with a log of each access, and keep it separate from community
   administration.
-- Fix the backup lifetime in the [deployment plan](deployment.md).
+- Apply the 30-day backup lifetime recorded in the
+  [deployment plan](deployment.md#open-items).
 
 ### Verification
 
@@ -349,8 +352,8 @@ anything else in the community.
 
 ## Slice 5 — Community-local direct messages
 
-Status: Decisions confirmed on Dec 11, 2026. Depends on Slice 4. Implementation
-needs separate authorization.
+Status: Decisions confirmed and implementation authorized on Dec 11, 2026.
+Depends on Slice 4.
 
 Two active members of the same community can message each other privately.
 Virtue Crew at `59f08a4f1139973cdc8a1db63acb170598594282` has 1:1 direct

@@ -1,8 +1,9 @@
 # Meetup Follow-ups Implementation Plan
 
 Status: Upcoming Meetup priorities and calendar download merged in PRs #15 and
-#19. Meetup change notices merged in PR #23. Later slices remain
-proposed. The user selected the time ballot for the roadmap.
+#19. Meetup change notices merged in PR #23. On Dec 11, 2026 the user
+authorized Meet again and then the time ballot, in that order, each in its
+own PR.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
