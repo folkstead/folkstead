@@ -96,7 +96,9 @@ test("an owner limits Chat history for new members while earlier members keep th
     await expect(late.getByText("read messages sent before you joined", { exact: false })).toHaveCount(0);
     await join(late, name, "New member");
     await openChat(late);
-    await expect(late.getByText("No messages yet", { exact: true })).toBeVisible();
+    // Only the join notice is visible; no earlier message is.
+    await expect(late.getByText("New member joined the community.", { exact: true })).toBeVisible();
+    await expect(late.locator("article.chat-message")).toHaveCount(0);
     await expect(late.getByText("Old greenhouse plan.", { exact: true })).toHaveCount(0);
     await late.getByRole("link", { name: "Announcements", exact: true }).click();
     await expect(late.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();

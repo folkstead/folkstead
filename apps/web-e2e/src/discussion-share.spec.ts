@@ -224,7 +224,9 @@ test("a foreign or missing discussion is refused alike, removal hides the card, 
     expect(missing.status()).toBe(404);
     expect(await foreign.json()).toEqual(await missing.json());
     await member.goto(`/c/${south.slug}/chat`);
-    await expect(member.getByRole("heading", { name: "No messages yet", exact: true })).toBeVisible();
+    // The refused share posted nothing: South Chat holds only the join notice.
+    await expect(member.getByText("South member joined the community.", { exact: true })).toBeVisible();
+    await expect(member.locator("article.chat-message")).toHaveCount(0);
 
     await page.goto(`/c/${north.slug}/chat`);
     await expect(page.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
