@@ -532,9 +532,12 @@ main { padding-top: 16px; }
   .topbar { min-height: 52px; padding-block: 4px; }
   main { padding-top: 12px; }
   .brand { font-size: 1.1875rem; gap: 8px; }
-  /* The switcher takes the room the wordmark and version leave; the wordmark stays for assistive technology. */
+  /* The switcher fills the room the wordmark and version leave (the pill spans to the header's actions, its name taking the slack so the chevron sits at the right); the wordmark stays for assistive technology. */
   .topbar { column-gap: 4px; }
   .header-brand:has(.community-switcher) { flex: 1 1 0; gap: 2px; }
+  .community-switcher { flex: 1 1 0; }
+  .community-switcher-trigger { flex: 1 1 0; max-width: none; }
+  .community-switcher-name { flex: 1; text-align: start; }
   /* Every pixel counts beside the three header buttons: a short name must not truncate at 360px. */
   .community-switcher-trigger, .community-switcher[data-current-community] .community-switcher-trigger { gap: 6px; padding-inline: 10px 6px; }
   .community-switcher[data-current-community] .community-switcher-trigger { padding-inline-start: 6px; }

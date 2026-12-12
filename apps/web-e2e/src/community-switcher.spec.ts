@@ -12,6 +12,21 @@ async function fitsHorizontally(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 }
 
+// The gap from the trigger to the header's actions, and the chevron's distance from the trigger's right edge.
+async function switcherRoom(page: Page) {
+  return page.evaluate(() => {
+    const button = document.querySelector(".community-switcher-trigger");
+    const chevron = document.querySelector(".community-switcher-trigger .chevron");
+    const actions = document.querySelector(".topbar-actions");
+    if (!button || !chevron || !actions) throw new Error("Expected the switcher and the header actions");
+    const box = button.getBoundingClientRect();
+    return {
+      gap: actions.getBoundingClientRect().left - box.right,
+      chevronInset: box.right - chevron.getBoundingClientRect().right,
+    };
+  });
+}
+
 test("a member of two communities switches between them from the header on desktop and on a phone", async ({ page, browser }) => {
   const memberContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const outsiderContext = await browser.newContext();
@@ -109,6 +124,8 @@ test("a member of two communities switches between them from the header on deskt
     const phoneTrigger = await trigger.boundingBox();
     const display = await header.getByRole("button", { name: /^Switch to (light|dark) mode$/ }).boundingBox();
     expect((phoneTrigger?.x ?? 0) + (phoneTrigger?.width ?? 0)).toBeLessThanOrEqual(display?.x ?? 0);
+    const narrow = await switcherRoom(member);
+    expect(narrow.gap, `at 360px the trigger leaves room to spare (${JSON.stringify(narrow)})`).toBeLessThanOrEqual(6);
 
     const sheet = await openCommunitySwitcher(member);
     // Measure once the menu's short entrance has finished.
@@ -140,21 +157,13 @@ test("a member of two communities switches between them from the header on deskt
     await expect(trigger).toHaveAccessibleName(`${north}, switch community`);
     expect(await fitsHorizontally(member)).toBe(true);
 
-    // A short name has the room it needs: it is cut only when it cannot fit, never beside free header space.
+    // The trigger fills the header's free room up to the actions (the phone's 4px column gap plus rounding),
+    // with the chevron at its right end, so a name is cut only when the header has no room left. This is font-independent.
     await member.setViewportSize({ width: 390, height: 844 });
     await expect(name).toHaveText(north);
-    // Font-independent: the name is whole, or the trigger has taken every pixel up to the header's actions
-    // (the phone's 4px column gap, plus rounding).
-    const room = await name.evaluate((element) => {
-      const button = element.closest("button");
-      const actions = document.querySelector(".topbar-actions");
-      if (!button || !actions) throw new Error("Expected the switcher and the header actions");
-      return {
-        whole: element.scrollWidth <= element.clientWidth,
-        gap: actions.getBoundingClientRect().left - button.getBoundingClientRect().right,
-      };
-    });
-    expect(room.whole || room.gap <= 6, `at 390px the name is cut (${JSON.stringify(room)}) while the header has room to spare`).toBe(true);
+    const room = await switcherRoom(member);
+    expect(room.gap, `at 390px the trigger leaves room to spare (${JSON.stringify(room)})`).toBeLessThanOrEqual(6);
+    expect(room.chevronInset, `at 390px the chevron is not at the trigger's right end (${JSON.stringify(room)})`).toBeLessThanOrEqual(12);
     expect(await fitsHorizontally(member)).toBe(true);
 
     // Another account sees none of these communities, and no counts for them.
