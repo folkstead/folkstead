@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import type { MeetupChangeNotice } from "../../../../../libs/contracts/src/meetup";
+import type { Community } from "@folkstead/contracts/community";
+import type { MeetupChangeNotice } from "@folkstead/contracts/meetup";
 import { MeetupNoticeCard } from "./meetup-change-notice";
 
 const homeLimit = 3;

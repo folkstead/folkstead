@@ -2,10 +2,10 @@ import { useRef, useState } from "react";
 import {
   memberAccessEntrySchema,
   memberAccessListSchema,
-} from "../../../../../libs/contracts/src/members";
-import type { MemberAccessEntry, MemberAccessList } from "../../../../../libs/contracts/src/members";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import { Button, Chip, Segmented } from "../../../../../libs/ui/src/controls";
+} from "@folkstead/contracts/members";
+import type { MemberAccessEntry, MemberAccessList } from "@folkstead/contracts/members";
+import type { Community } from "@folkstead/contracts/community";
+import { Button, Chip, Segmented } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath } from "../../api";
 
 type AccessFilter = MemberAccessEntry["status"];

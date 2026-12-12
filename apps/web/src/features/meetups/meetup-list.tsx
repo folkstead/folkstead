@@ -1,11 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useRef } from "react";
 import type { ReactNode, RefObject } from "react";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import { meetupPageSchema } from "../../../../../libs/contracts/src/meetup";
-import type { MeetupListSummary } from "../../../../../libs/contracts/src/meetup";
-import type { MeetupBallotList } from "../../../../../libs/contracts/src/meetup-ballot";
-import { Button, Chip, EmptyState, PageHeader } from "../../../../../libs/ui/src/controls";
+import type { Community } from "@folkstead/contracts/community";
+import { meetupPageSchema } from "@folkstead/contracts/meetup";
+import type { MeetupListSummary } from "@folkstead/contracts/meetup";
+import type { MeetupBallotList } from "@folkstead/contracts/meetup-ballot";
+import { Button, Chip, EmptyState, PageHeader } from "@folkstead/ui/controls";
 import { api } from "../../api";
 import { useAction, useOlderPages } from "../../state";
 import { BallotSection, useBallotList } from "./ballot-section";

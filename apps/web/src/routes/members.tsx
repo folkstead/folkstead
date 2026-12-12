@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import type { Community } from "../../../../libs/contracts/src/community";
-import type { MemberDirectory } from "../../../../libs/contracts/src/members";
-import { Avatar, Chip, PageHeader } from "../../../../libs/ui/src/controls";
+import type { Community } from "@folkstead/contracts/community";
+import type { MemberDirectory } from "@folkstead/contracts/members";
+import { Avatar, Chip, PageHeader } from "@folkstead/ui/controls";
 
 export function MembersPage({ community, directory }: { community: Community; directory: MemberDirectory }) {
   const count = directory.members.length;

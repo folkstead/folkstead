@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import type { ReactNode } from "react";
-import type { ChatHistoryAccess, Community, DirectMessagesMode } from "../../../../../libs/contracts/src/community";
-import { BackLink, ChevronIcon, PageHeader, UnreadCount } from "../../../../../libs/ui/src/controls";
-import { IconTile, PanelHeading } from "../../../../../libs/ui/src/icons";
+import type { ChatHistoryAccess, Community, DirectMessagesMode } from "@folkstead/contracts/community";
+import { BackLink, ChevronIcon, PageHeader, UnreadCount } from "@folkstead/ui/controls";
+import { IconTile, PanelHeading } from "@folkstead/ui/icons";
 import { ChatHistoryForm, DirectMessagesForm } from "./community-settings";
 
 const adminSections = [

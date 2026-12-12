@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
-import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
+import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import {
   chatAttachment, chatIncoming, clearChatDrafts, enterChatCommunity, sameAttachment, saveChatAttachment, saveChatIncoming,
   stageChatMeetup, stageChatThread, takeChatAttachment,

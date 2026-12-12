@@ -1,8 +1,8 @@
 import { useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { z } from "zod";
-import { meetupWriteResultSchema } from "../../../../../libs/contracts/src/meetup";
-import type { meetupPageSchema } from "../../../../../libs/contracts/src/meetup";
+import { meetupWriteResultSchema } from "@folkstead/contracts/meetup";
+import type { meetupPageSchema } from "@folkstead/contracts/meetup";
 import { api, ApiError, communityPath } from "../../api";
 import { accessDenied, useAction, useCreateOperation, useRefreshedResource } from "../../state";
 

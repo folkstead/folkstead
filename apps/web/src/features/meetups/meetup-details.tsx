@@ -1,10 +1,10 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useEffect, useId, useState } from "react";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedMeetupSchema } from "../../../../../libs/contracts/src/meetup";
-import type { MeetupDetail } from "../../../../../libs/contracts/src/meetup";
-import { BackLink, Button, Notice, PageHeader } from "../../../../../libs/ui/src/controls";
-import { Icon } from "../../../../../libs/ui/src/icons";
+import type { Community } from "@folkstead/contracts/community";
+import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedMeetupSchema } from "@folkstead/contracts/meetup";
+import type { MeetupDetail } from "@folkstead/contracts/meetup";
+import { BackLink, Button, Notice, PageHeader } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
 import { urls, isNative } from "../../native";
 import { NoticeContext } from "../../state";
 import { stageChatMeetup } from "../chat/draft-store";

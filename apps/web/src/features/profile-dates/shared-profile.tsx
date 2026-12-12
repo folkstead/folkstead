@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { SharedMemberProfile } from "../../../../../libs/contracts/src/profile-dates";
-import { Avatar, Chip, EmptyState, PageHeader } from "../../../../../libs/ui/src/controls";
+import type { SharedMemberProfile } from "@folkstead/contracts/profile-dates";
+import { Avatar, Chip, EmptyState, PageHeader } from "@folkstead/ui/controls";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 
 export function SharedProfile({ profile, communityName, actions }: {

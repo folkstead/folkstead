@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { Field } from "../../../libs/ui/src/controls";
+import { Field } from "@folkstead/ui/controls";
 
 it("associates labels, hints and validation with their own native field", () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

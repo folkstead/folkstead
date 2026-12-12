@@ -1,8 +1,8 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
-import type { Community } from "../../../../libs/contracts/src/community";
-import { Button, ChevronIcon, Chip, EmptyState, PageHeader, UnreadCount } from "../../../../libs/ui/src/controls";
-import { Icon } from "../../../../libs/ui/src/icons";
+import type { Community } from "@folkstead/contracts/community";
+import { Button, ChevronIcon, Chip, EmptyState, PageHeader, UnreadCount } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
 import { communityPath } from "../api";
 import { shownCount } from "../features/chat/chat-rail";
 import { useChatNavUnread } from "../features/chat/chat-nav-unread";

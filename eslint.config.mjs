@@ -26,5 +26,25 @@ export default tseslint.config(
         message: "Do not show loading text such as \"Loading…\". Use Spinner, Skeleton, or Button pending, and give it an accessible label (docs/ui-style-guide.md, Feedback and States)."
       }))]
     }
+  },
+  {
+    // The web app reaches shared libraries through their aliases, not by relative path.
+    files: ["apps/web/**/*.ts", "apps/web/**/*.tsx"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{
+        regex: "^(\\.\\./)+libs/",
+        message: "Import shared code through @folkstead/ui/* or @folkstead/contracts/*, not a relative path into libs."
+      }] }]
+    }
+  },
+  {
+    // Libraries stay independent of the apps that use them.
+    files: ["libs/**/*.ts", "libs/**/*.tsx"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{
+        regex: "^(\\.\\./)+apps/",
+        message: "Libraries must not import from apps."
+      }] }]
+    }
   }
 );

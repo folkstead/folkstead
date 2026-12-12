@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { staffChatReportItemSchema, staffChatReportListSchema } from "../../../../libs/contracts/src/chat-report";
-import type { StaffChatReportItem, StaffChatReportList } from "../../../../libs/contracts/src/chat-report";
-import { BackLink, PageHeader } from "../../../../libs/ui/src/controls";
+import { staffChatReportItemSchema, staffChatReportListSchema } from "@folkstead/contracts/chat-report";
+import type { StaffChatReportItem, StaffChatReportList } from "@folkstead/contracts/chat-report";
+import { BackLink, PageHeader } from "@folkstead/ui/controls";
 import { api } from "../api";
 import { ReportDetailView, ReportList, staffOutcomes } from "../features/chat/report-review";
 

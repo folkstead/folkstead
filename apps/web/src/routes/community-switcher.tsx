@@ -1,11 +1,11 @@
 import { Link, useLinkProps, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { communitiesSchema } from "../../../../libs/contracts/src/community";
-import type { Community } from "../../../../libs/contracts/src/community";
-import { communityUnreadTotalsSchema } from "../../../../libs/contracts/src/communities-dashboard";
-import type { CommunityUnreadTotals } from "../../../../libs/contracts/src/communities-dashboard";
-import { Button, ChevronIcon, Skeleton, SkeletonList, UnreadCount } from "../../../../libs/ui/src/controls";
-import { Icon } from "../../../../libs/ui/src/icons";
+import { communitiesSchema } from "@folkstead/contracts/community";
+import type { Community } from "@folkstead/contracts/community";
+import { communityUnreadTotalsSchema } from "@folkstead/contracts/communities-dashboard";
+import type { CommunityUnreadTotals } from "@folkstead/contracts/communities-dashboard";
+import { Button, ChevronIcon, Skeleton, SkeletonList, UnreadCount } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
 import { ApiError, api } from "../api";
 import { useDisclosure } from "../menu";
 import { CommunityMark, communityLogo } from "./communities";

@@ -1,8 +1,8 @@
 import { useContext, useState } from "react";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import { allowsCommunityMembers, allowsSelectedMembers, isProfileDateValue, selfProfileDatesSchema } from "../../../../../libs/contracts/src/profile-dates";
-import type { SelfProfileDates } from "../../../../../libs/contracts/src/profile-dates";
-import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
+import type { Community } from "@folkstead/contracts/community";
+import { allowsCommunityMembers, allowsSelectedMembers, isProfileDateValue, selfProfileDatesSchema } from "@folkstead/contracts/profile-dates";
+import type { SelfProfileDates } from "@folkstead/contracts/profile-dates";
+import { Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { api, apiAction, ApiError, communityPath, jsonPost } from "../../api";
 import { urls } from "../../native";
 import { NoticeContext, useAction } from "../../state";

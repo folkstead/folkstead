@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MeetupDetail } from "../../../../../../libs/contracts/src/meetup";
+import type { MeetupDetail } from "@folkstead/contracts/meetup";
 
 vi.mock("./plugin-calendar", () => ({ pluginCalendar: {} }));
 

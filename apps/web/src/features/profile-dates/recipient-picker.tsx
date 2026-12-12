@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { profileDateRecipientLimit } from "../../../../../libs/contracts/src/profile-dates";
-import { memberDirectorySchema } from "../../../../../libs/contracts/src/members";
-import { Avatar, Button, Field, Skeleton, SkeletonList } from "../../../../../libs/ui/src/controls";
+import { profileDateRecipientLimit } from "@folkstead/contracts/profile-dates";
+import { memberDirectorySchema } from "@folkstead/contracts/members";
+import { Avatar, Button, Field, Skeleton, SkeletonList } from "@folkstead/ui/controls";
 import { rememberCount, skeletonCount } from "../../list-memory";
 import { api, communityPath } from "../../api";
 

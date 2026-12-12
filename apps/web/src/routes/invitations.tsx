@@ -5,10 +5,10 @@ import {
   invitationsSchema,
   generatedInvitationSchema,
   issueInvitationSchema,
-} from "../../../../libs/contracts/src/invitation";
-import type { Invitation } from "../../../../libs/contracts/src/invitation";
-import type { Community } from "../../../../libs/contracts/src/community";
-import { Button, Chip, Field } from "../../../../libs/ui/src/controls";
+} from "@folkstead/contracts/invitation";
+import type { Invitation } from "@folkstead/contracts/invitation";
+import type { Community } from "@folkstead/contracts/community";
+import { Button, Chip, Field } from "@folkstead/ui/controls";
 import { ApiError, api, apiAction, communityPath, jsonPost } from "../api";
 import { isNative, urls } from "../native";
 import { useAction } from "../state";

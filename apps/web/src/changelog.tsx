@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
-import { Button, Skeleton, SkeletonRegion } from "../../../libs/ui/src/controls";
+import { Button, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { isNative } from "./native";
 
 // A separate chunk, so the history stays out of the main bundle.

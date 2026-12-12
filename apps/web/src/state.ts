@@ -1,7 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { createContext, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
-import { createOperationHeader } from "../../../libs/contracts/src/create-operation";
+import { createOperationHeader } from "@folkstead/contracts/create-operation";
 import { api, ApiError, jsonPost } from "./api";
 
 interface ActionStatus {

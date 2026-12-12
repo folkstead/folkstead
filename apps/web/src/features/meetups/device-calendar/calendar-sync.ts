@@ -1,5 +1,5 @@
-import type { MeetupDetail } from "../../../../../../libs/contracts/src/meetup";
-import { meetupDetailSchema } from "../../../../../../libs/contracts/src/meetup";
+import type { MeetupDetail } from "@folkstead/contracts/meetup";
+import { meetupDetailSchema } from "@folkstead/contracts/meetup";
 import { api, ApiError, sessionSchema } from "../../../api";
 import { meetupPath } from "../resource";
 import { createLinkStore } from "./link-store";

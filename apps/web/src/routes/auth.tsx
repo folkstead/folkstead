@@ -1,7 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Field, Notice, PageHeader } from "../../../../libs/ui/src/controls";
+import { Button, Field, Notice, PageHeader } from "@folkstead/ui/controls";
 import { auth } from "../auth-client";
 import { forgetLastCommunity } from "../last-community";
 import { clearListMemory } from "../list-memory";

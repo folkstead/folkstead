@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { suggestedTimesSchema, usualDays, usualPartDefaultStart } from "../../../../../libs/contracts/src/usual-times";
-import type { SuggestedTimes as SuggestedTimesData, UsualDay, UsualPart } from "../../../../../libs/contracts/src/usual-times";
-import { Button } from "../../../../../libs/ui/src/controls";
+import { suggestedTimesSchema, usualDays, usualPartDefaultStart } from "@folkstead/contracts/usual-times";
+import type { SuggestedTimes as SuggestedTimesData, UsualDay, UsualPart } from "@folkstead/contracts/usual-times";
+import { Button } from "@folkstead/ui/controls";
 import { api, communityPath } from "../../api";
 import "./usual-times.css";
 

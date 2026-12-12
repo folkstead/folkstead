@@ -2,7 +2,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Community } from "../../../../libs/contracts/src/community";
+import type { Community } from "@folkstead/contracts/community";
 import { router } from "../router";
 import { CommunitySwitcher, switchDestination } from "./community-switcher";
 

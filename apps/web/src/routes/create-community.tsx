@@ -6,9 +6,9 @@ import { z } from "zod";
 import {
   communitySchema,
   createCommunitySchema,
-} from "../../../../libs/contracts/src/community";
-import type { Community, CreateCommunity } from "../../../../libs/contracts/src/community";
-import { BackLink, Button, Field, PageHeader } from "../../../../libs/ui/src/controls";
+} from "@folkstead/contracts/community";
+import type { Community, CreateCommunity } from "@folkstead/contracts/community";
+import { BackLink, Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { ApiError, api } from "../api";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "../features/community-admin/community-appearance-controls";
 import { useAction, useCreateOperation } from "../state";

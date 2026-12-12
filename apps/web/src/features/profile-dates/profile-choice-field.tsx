@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
-import type { SelfProfileDates } from "../../../../../libs/contracts/src/profile-dates";
-import { Button, Chip } from "../../../../../libs/ui/src/controls";
+import type { SelfProfileDates } from "@folkstead/contracts/profile-dates";
+import { Button, Chip } from "@folkstead/ui/controls";
 
 export type ChoiceEntry = Extract<SelfProfileDates["fields"][number], { type: "choice" }>;
 

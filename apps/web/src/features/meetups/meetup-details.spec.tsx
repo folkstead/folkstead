@@ -2,8 +2,8 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Router
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import type { MeetupDetail } from "../../../../../libs/contracts/src/meetup";
+import type { Community } from "@folkstead/contracts/community";
+import type { MeetupDetail } from "@folkstead/contracts/meetup";
 import { NoticeContext } from "../../state";
 
 const platform = vi.hoisted(() => ({ native: false }));

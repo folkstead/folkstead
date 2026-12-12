@@ -1,5 +1,5 @@
-import { communityThemeSchema, expectedCommunityLogoVersionHeader } from "../../../../../libs/contracts/src/community";
-import type { Community } from "../../../../../libs/contracts/src/community";
+import { communityThemeSchema, expectedCommunityLogoVersionHeader } from "@folkstead/contracts/community";
+import type { Community } from "@folkstead/contracts/community";
 import { apiAction, communityPath } from "../../api";
 
 export const themeNames = {

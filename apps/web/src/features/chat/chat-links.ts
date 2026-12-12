@@ -1,5 +1,5 @@
 import type { MouseEvent } from "react";
-import type { ChatFeed } from "../../../../../libs/contracts/src/chat";
+import type { ChatFeed } from "@folkstead/contracts/chat";
 
 export function clientLink(navigate: ((url: string) => void) | undefined) {
   return (event: MouseEvent<HTMLAnchorElement>) => {

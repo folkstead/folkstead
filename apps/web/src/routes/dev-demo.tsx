@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
-import { demoPersonas } from "../../../../libs/contracts/src/demo";
-import { Button, Field, PageHeader } from "../../../../libs/ui/src/controls";
+import { demoPersonas } from "@folkstead/contracts/demo";
+import { Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { api, apiAction } from "../api";
 import { hostedBuild } from "../hosted-demo";
 import { flushSession } from "../native";

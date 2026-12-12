@@ -1,4 +1,4 @@
-import type { ProfileDateSettings } from "../../../../../libs/contracts/src/profile-dates";
+import type { ProfileDateSettings } from "@folkstead/contracts/profile-dates";
 
 export type SettingsField = ProfileDateSettings["fields"][number];
 export type DateField = Extract<SettingsField, { type: "date" }>;

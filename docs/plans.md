@@ -41,7 +41,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Discussions](plans/discussions.md) | Slices 1–2 merged; Slices 3–4 implemented | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
 | [Loading states](plans/loading-states.md) | Implemented | Showing loading or pending state, or reviewing spinners, skeletons, and layout stability |
 | [Visual foundation](plans/visual-foundation.md) | Implemented | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
-| [React reuse cleanup](plans/react-reuse-cleanup.md) | Proposed Dec 12, 2026, with four decisions confirmed; not authorized | Planning or reviewing import aliases, shared client loading, inline errors, date formats, or the Chat thread and Profile Fields settings splits |
+| [React reuse cleanup](plans/react-reuse-cleanup.md) | All eight slices authorized Dec 12, 2026; Slice 1 (import aliases) implemented | Planning or reviewing import aliases, shared client loading, inline errors, date formats, or the Chat thread and Profile Fields settings splits |
 | [Virtue Crew parity](plans/virtue-crew-parity.md) | Tracking plan; fifty-two decisions confirmed; every gap has a slice and a proposed build order, Dec 12, 2026 | Checking what Virtue Crew can do that Folkstead cannot yet, choosing the next slice, or updating a row after a slice merges |
 | [Notifications](plans/notifications.md) | Proposed; four product decisions confirmed Dec 11, 2026 | Planning push notifications, notification privacy, quiet hours, or Android push |
 | [Help and community pages](plans/help-and-community-pages.md) | Proposed Dec 12, 2026 | Planning the Help page, an owner's own questions, or owner-written community pages |

@@ -76,6 +76,8 @@ function nativeViewport(): Plugin {
 
 export default defineConfig(({ mode }) => ({
   root,
+  // The `paths` in tsconfig.json map the @folkstead aliases for the dev server, builds, and tests alike.
+  resolve: { tsconfigPaths: true },
   define: {
     "import.meta.env.VITE_FOLKSTEAD_DEMO": JSON.stringify(process.env.FOLKSTEAD_DEMO === "1"),
     "import.meta.env.VITE_FOLKSTEAD_APP_VERSION": JSON.stringify(appVersion),

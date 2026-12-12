@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { ZodType } from "zod";
-import { chatChangesSchema, chatMeetupQuote, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatQuoteExcerptLength, chatReadPositionSchema, chatThreadQuote } from "../../../../../libs/contracts/src/chat";
-import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "../../../../../libs/contracts/src/chat";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import type { SharedThread } from "../../../../../libs/contracts/src/conversation";
-import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
-import { Button, EmptyState, PageHeader, Spinner, Textarea } from "../../../../../libs/ui/src/controls";
+import { chatChangesSchema, chatMeetupQuote, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatQuoteExcerptLength, chatReadPositionSchema, chatThreadQuote } from "@folkstead/contracts/chat";
+import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
+import type { Community } from "@folkstead/contracts/community";
+import type { SharedThread } from "@folkstead/contracts/conversation";
+import type { SharedMeetup } from "@folkstead/contracts/meetup";
+import { Button, EmptyState, PageHeader, Spinner, Textarea } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath } from "../../api";
 import { openEventStream, urls } from "../../native";
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";

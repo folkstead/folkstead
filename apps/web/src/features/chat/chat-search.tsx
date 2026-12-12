@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
-import { chatSearchPageSchema } from "../../../../../libs/contracts/src/chat";
-import type { ChatFeed, ChatMessage } from "../../../../../libs/contracts/src/chat";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import { Button, Field, PageHeader, Skeleton, SkeletonRegion } from "../../../../../libs/ui/src/controls";
+import { chatSearchPageSchema } from "@folkstead/contracts/chat";
+import type { ChatFeed, ChatMessage } from "@folkstead/contracts/chat";
+import type { Community } from "@folkstead/contracts/community";
+import { Button, Field, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath } from "../../api";
 import { rememberCount, skeletonCount } from "../../list-memory";
 import { openEventStream } from "../../native";

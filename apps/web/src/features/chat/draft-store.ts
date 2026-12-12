@@ -1,5 +1,5 @@
-import type { ChatMessage } from "../../../../../libs/contracts/src/chat";
-import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
+import type { ChatMessage } from "@folkstead/contracts/chat";
+import type { SharedMeetup } from "@folkstead/contracts/meetup";
 
 export type ChatDraftAttachment =
   | { kind: "meetup"; meetup: SharedMeetup }

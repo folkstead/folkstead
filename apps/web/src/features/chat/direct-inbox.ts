@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useEffect } from "react";
-import { directConversationListSchema, directEventSchema, directUnreadSummarySchema } from "../../../../../libs/contracts/src/direct-message";
-import type { DirectConversation } from "../../../../../libs/contracts/src/direct-message";
+import { directConversationListSchema, directEventSchema, directUnreadSummarySchema } from "@folkstead/contracts/direct-message";
+import type { DirectConversation } from "@folkstead/contracts/direct-message";
 import { api, communityPath } from "../../api";
 import { rememberCount } from "../../list-memory";
 import { openEventStream } from "../../native";

@@ -1,9 +1,9 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChatMessage, ChatPage } from "../../../../../libs/contracts/src/chat";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
+import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
+import type { Community } from "@folkstead/contracts/community";
+import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import { NoticeContext } from "../../state";
 import { ChatPageView, groupsWithPrevious, mergeMessages } from "./chat";
 import { clearChatDrafts, stageChatMeetup, stageChatThread } from "./draft-store";

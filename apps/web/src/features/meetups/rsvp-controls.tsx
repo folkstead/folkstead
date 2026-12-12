@@ -1,8 +1,8 @@
 import { useContext, useState } from "react";
 import type { FormEvent } from "react";
-import { meetupAnswerSchema, meetupParticipationModeSchema, meetupRsvpSchema } from "../../../../../libs/contracts/src/meetup";
-import type { MeetupDetail, MeetupRsvp } from "../../../../../libs/contracts/src/meetup";
-import { Button, Field } from "../../../../../libs/ui/src/controls";
+import { meetupAnswerSchema, meetupParticipationModeSchema, meetupRsvpSchema } from "@folkstead/contracts/meetup";
+import type { MeetupDetail, MeetupRsvp } from "@folkstead/contracts/meetup";
+import { Button, Field } from "@folkstead/ui/controls";
 import { NoticeContext } from "../../state";
 import { answerLabels, modeLabels } from "./meetup-time";
 import { useMeetupWrite } from "./resource";

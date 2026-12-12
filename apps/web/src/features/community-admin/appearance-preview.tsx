@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import { Segmented } from "../../../../../libs/ui/src/controls";
+import type { Community } from "@folkstead/contracts/community";
+import { Segmented } from "@folkstead/ui/controls";
 import { displayModes, useDisplayMode } from "../../display-mode";
 import type { DisplayMode } from "../../display-mode";
 import { CommunityMark, communityLogo } from "../../routes/communities";

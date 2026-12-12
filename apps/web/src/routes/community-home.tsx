@@ -1,10 +1,10 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
-import type { Community } from "../../../../libs/contracts/src/community";
-import { meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup";
-import { Button, PageHeader, Skeleton, SkeletonRegion, SkeletonRows, Spinner } from "../../../../libs/ui/src/controls";
-import { PanelHeading } from "../../../../libs/ui/src/icons";
+import type { Community } from "@folkstead/contracts/community";
+import { meetupPrioritiesSchema } from "@folkstead/contracts/meetup";
+import { Button, PageHeader, Skeleton, SkeletonRegion, SkeletonRows, Spinner } from "@folkstead/ui/controls";
+import { PanelHeading } from "@folkstead/ui/icons";
 import { api } from "../api";
 import { UnreadFeeds } from "../features/chat/unread-feeds";
 import { MeetupUpdates } from "../features/meetups/meetup-updates";
