@@ -9,5 +9,14 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["**/*.ts", "**/*.tsx"]
+  "include": ["**/*.ts", "**/*.tsx"],
+  // Libraries are TypeScript projects of their own. tsc reads the declarations their typecheck emits, so this app checks
+  // only its own files. See "Before Slice 11" in docs/plans/ci-and-monorepo-structure.md.
+  "references": [
+    { "path": "../../libs/contracts" },
+    { "path": "../../libs/ui" },
+    { "path": "../../libs/platform/web" },
+    { "path": "../../libs/usual-times/web" },
+    { "path": "../../libs/usual-times/contracts" }
+  ]
 }

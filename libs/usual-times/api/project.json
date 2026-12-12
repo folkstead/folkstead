@@ -5,7 +5,10 @@
   "sourceRoot": "libs/usual-times/api/src",
   "targets": {
     "lint": { "command": "eslint libs/usual-times/api" },
-    "typecheck": { "command": "tsc -p libs/usual-times/api --noEmit" },
+    "typecheck": {
+      "command": "tsc -p libs/usual-times/api && node tools/check-library-declarations.ts libs/usual-times/api",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
     "test": {
       "command": "vitest run --config libs/usual-times/api/vitest.config.ts",
       "inputs": ["default", "^default", "{workspaceRoot}/apps/api/migrations/**/*"]

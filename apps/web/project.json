@@ -5,8 +5,8 @@
   "sourceRoot": "apps/web/src",
   "targets": {
     "dev": { "command": "vite --config apps/web/vite.config.ts" },
-    "lint": { "command": "eslint apps/web" },
-    "typecheck": { "command": "tsc -p apps/web --noEmit" },
+    "lint": { "command": "eslint apps/web", "inputs": ["default", "declarations", "{workspaceRoot}/tools/app-version-history.ts"] },
+    "typecheck": { "command": "tsc -p apps/web --noEmit", "inputs": ["default", "declarations", "{workspaceRoot}/tools/app-version-history.ts"] },
     "test": { "command": "vitest run --config apps/web/vite.config.ts" },
     "build": {
       "command": "vite build --config apps/web/vite.config.ts",

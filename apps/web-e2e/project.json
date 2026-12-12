@@ -5,8 +5,8 @@
   "sourceRoot": "apps/web-e2e/src",
   "implicitDependencies": ["web", "api"],
   "targets": {
-    "lint": { "command": "eslint apps/web-e2e" },
-    "typecheck": { "command": "tsc -p apps/web-e2e --noEmit" },
+    "lint": { "command": "eslint apps/web-e2e", "inputs": ["default", "declarations", "{workspaceRoot}/apps/web/vite.config.ts", "{workspaceRoot}/tools/app-version-history.ts"] },
+    "typecheck": { "command": "tsc -p apps/web-e2e --noEmit", "inputs": ["default", "declarations", "{workspaceRoot}/apps/web/vite.config.ts", "{workspaceRoot}/tools/app-version-history.ts"] },
     "test": { "command": "vitest run --config apps/web-e2e/vitest.config.ts" },
     "e2e": {
       "command": "tsx apps/web-e2e/run.ts",
