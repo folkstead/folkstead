@@ -192,7 +192,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | M9 | Weekly and daily series with this-date or future changes | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 15; design not started (decision 17) |
 | M10 | Add to Google Calendar or download a calendar file | Calendar download and phone calendar | Done | *Check* the Google Calendar link |
 | M11 | Shared Meetup photos with consent, removal, and reporting | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 13 |
-| M12 | Welcome buddies: an arrival note, a volunteer, and requests | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slices 8 and 9 |
+| M12 | Welcome buddies: an arrival note, a volunteer, and requests | Arrival note on in-person and hybrid Meetups | Partial | Arrival note done in [Meetup follow-ups](meetup-follow-ups.md#8-arrival-note) Slice 8 (PR #128). Volunteers and requests remain: Slice 9 |
 | M13 | Private feedback to the organizer after a Meetup | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 10 |
 | M14 | Open Meetup pages update live | *Check* | Partial | Confirm what refreshes without a reload |
 
@@ -366,7 +366,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | Step | Slice | Waits on | Rows |
 | --- | --- | --- | --- |
 | 17 | [Meeting slot discovery](meeting-slot-discovery.md) 3, decline reasons | Authorized; mockup review | M7 |
-| 18 | [Meetup follow-ups](meetup-follow-ups.md) 8, arrival note | Nothing | M12 |
+| 18 | [Meetup follow-ups](meetup-follow-ups.md) 8, arrival note. Done in PR #128 | Nothing | M12 |
 | 19 | [Meetup follow-ups](meetup-follow-ups.md) 9, welcome buddies | Step 18 | M12 |
 | 20 | [Meetup follow-ups](meetup-follow-ups.md) 10, private feedback | Nothing | M13 |
 | 21 | [Meetup follow-ups](meetup-follow-ups.md) 11, quick invites | Mockup review | P3, H6, C13 |
