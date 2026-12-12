@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { meetupBallotListSchema } from "@folkstead/contracts/meetup-ballot";
 import type { MeetupBallotList } from "@folkstead/contracts/meetup-ballot";
 import { Button, Chip, InlineError } from "@folkstead/ui/controls";
-import { api } from "../../api";
+import { api } from "#platform/web";
 import { ballotPath } from "./resource";
 
 /** The open ballots beside the Meetups list. A failed load is `null`, so it never blanks the list around it. */

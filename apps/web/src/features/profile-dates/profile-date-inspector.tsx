@@ -1,4 +1,4 @@
-import type { useLoad } from "../../state";
+import type { useLoad } from "#platform/web";
 import {
   allowsCommunityMembers, allowsSelectedMembers, profileChoiceSelectionSchema, profileDateFormatSchema, profileDateSharingSchema, profileTextFormatSchema,
 } from "@folkstead/contracts/profile-dates";

@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { communitySchema } from "@folkstead/contracts/community";
+import type * as Platform from "#platform/web";
 
 const open = vi.fn<(options: { url: string }) => Promise<void>>(() => Promise.resolve());
 const minimizeApp = vi.fn(() => Promise.resolve());
@@ -17,7 +18,7 @@ async function load(native: boolean) {
     App: { minimizeApp, addListener: (_name: string, listener: (event: { canGoBack: boolean }) => void) => { onBack = listener; return Promise.resolve({ remove: () => Promise.resolve() }); } },
   }));
   vi.doMock("@capacitor/browser", () => ({ Browser: { open } }));
-  return import("./native");
+  return vi.importActual<typeof Platform>("#platform/web");
 }
 
 afterEach(() => {
@@ -85,7 +86,7 @@ describe("native origin", () => {
     vi.doMock("@capacitor/app", () => ({ App: {} }));
     vi.doMock("@capacitor/browser", () => ({ Browser: {} }));
     vi.stubGlobal("location", new URL("https://folkstead.app/c/oak"));
-    const { isNative } = await import("./native");
+    const { isNative } = await vi.importActual<typeof Platform>("#platform/web");
     expect(isNative).toBe(false);
   });
 });

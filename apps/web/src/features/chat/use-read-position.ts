@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MutableRefObject, RefObject } from "react";
 import { chatReadPositionSchema } from "@folkstead/contracts/chat";
 import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
-import { api } from "../../api";
+import { api } from "#platform/web";
 import { chatUnreadChanged } from "./chat-nav-unread";
 
 /**

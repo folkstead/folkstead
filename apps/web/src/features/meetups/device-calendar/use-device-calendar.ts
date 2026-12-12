@@ -3,8 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useContext, useEffect, useRef, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import type { MeetupDetail } from "@folkstead/contracts/meetup";
-import { isNative, urls } from "../../../native";
-import { NoticeContext } from "../../../state";
+import { isNative, NoticeContext, urls } from "#platform/web";
 import { calendarLinkExists, calendarSyncFor, meetupSnapshot } from "./calendar-sync";
 import { pluginCalendar } from "./plugin-calendar";
 

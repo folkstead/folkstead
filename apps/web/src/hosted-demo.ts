@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { isNative, urls } from "./native";
+import { isNative, urls } from "#platform/web";
 
 /**
  * Asks the API once whether it serves the demo. Development builds decide at

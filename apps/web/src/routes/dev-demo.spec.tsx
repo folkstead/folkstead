@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
+import type * as Platform from "#platform/web";
 import { DevDemoPage } from "./dev-demo";
 
 it("loads signed-out status without seeding, disables dependent actions, and retries failed reset", async () => {
@@ -64,11 +65,15 @@ it("saves the native session to disk before leaving the page when entering as a 
   vi.stubGlobal("fetch", fetcher);
   vi.stubGlobal("location", { assign: (url: string) => order.push("assign " + url) });
   vi.resetModules();
-  vi.doMock("../native", () => ({
-    isNative: true,
-    urls: { api: (path: string) => path },
-    flushSession: () => { order.push("flush"); return Promise.resolve(); },
-  }));
+  vi.doMock("#platform/web", async (importOriginal) => {
+    const original = await importOriginal<typeof Platform>();
+    return {
+      ...original,
+      isNative: true,
+      urls: { ...original.urls, api: (path: string) => path },
+      flushSession: () => { order.push("flush"); return Promise.resolve(); },
+    };
+  });
   const { DevDemoPage: Page } = await import("./dev-demo");
   const container = document.createElement("div");
   document.body.append(container);
@@ -82,7 +87,7 @@ it("saves the native session to disk before leaving the page when entering as a 
   } finally {
     act(() => root.unmount());
     container.remove();
-    vi.doUnmock("../native");
+    vi.doUnmock("#platform/web");
     vi.unstubAllGlobals();
   }
 });

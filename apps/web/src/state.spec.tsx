@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useLoad } from "./state";
+import { useLoad } from "#platform/web";
 
 interface Request { key: string; signal: AbortSignal; resolve: (value: string) => void; reject: (error: unknown) => void }
 type Probe = ReturnType<typeof useLoad<string>>;

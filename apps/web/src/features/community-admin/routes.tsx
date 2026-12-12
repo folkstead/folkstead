@@ -4,11 +4,10 @@ import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSc
 import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "@folkstead/contracts/chat-report";
 import { profileDateSettingsSchema } from "@folkstead/contracts/profile-dates";
 import { Button, PageHeader, Spinner } from "@folkstead/ui/controls";
-import { api, communityPath } from "../../api";
+import { api, communityPath, NoticeContext } from "#platform/web";
 import { InvitationsPage, requestInvitations } from "../../routes/invitations";
 import { idSearch, requireCommunityOwner, routeResourceError } from "../../routing";
 import type { CommunityAdminParent, CommunityParent } from "../../routing";
-import { NoticeContext } from "../../state";
 import { CommunityReportPage, CommunityReportsPage } from "./chat-reports-admin";
 import { AdminSection, AutomaticPostsPage, CommunityAdminPage, PrivacyAndAccessPage } from "./community-admin";
 import { AppearancePage, CommunityDetailsPage } from "./community-settings";

@@ -5,8 +5,7 @@ import { sharedMemberProfileSchema } from "@folkstead/contracts/profile-dates";
 import type { SharedMemberProfile } from "@folkstead/contracts/profile-dates";
 import { Avatar, Button, Chip, InlineError, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { ApiError, api, communityPath } from "../../api";
-import { useLoad } from "../../state";
+import { api, ApiError, communityPath, useLoad } from "#platform/web";
 import { ProfileFieldValue } from "../profile-dates/shared-profile";
 import { clientLink } from "./chat-links";
 

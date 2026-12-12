@@ -3,8 +3,7 @@ import { useRef, useState } from "react";
 import { z } from "zod";
 import { meetupWriteResultSchema } from "@folkstead/contracts/meetup";
 import type { meetupPageSchema } from "@folkstead/contracts/meetup";
-import { api, ApiError, communityPath } from "../../api";
-import { accessDenied, useAction, useCreateOperation, useRefreshedResource } from "../../state";
+import { accessDenied, api, ApiError, communityPath, useAction, useCreateOperation, useRefreshedResource } from "#platform/web";
 
 export type MeetupView = "upcoming" | "past";
 

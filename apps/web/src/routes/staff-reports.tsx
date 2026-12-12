@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { staffChatReportItemSchema, staffChatReportListSchema } from "@folkstead/contracts/chat-report";
 import type { StaffChatReportItem, StaffChatReportList } from "@folkstead/contracts/chat-report";
 import { BackLink, PageHeader } from "@folkstead/ui/controls";
-import { api } from "../api";
+import { api } from "#platform/web";
 import { ReportDetailView, ReportList, staffOutcomes } from "../features/chat/report-review";
 
 const staffNote = "Staff can see reported messages only, and each view is logged.";

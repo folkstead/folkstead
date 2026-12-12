@@ -1,6 +1,6 @@
 import { createRoute, useRouter } from "@tanstack/react-router";
 import { selfProfileDatesSchema } from "@folkstead/contracts/profile-dates";
-import { api, communityPath } from "../../api";
+import { api, communityPath } from "#platform/web";
 import { routeResourceError } from "../../routing";
 import type { CommunityParent } from "../../routing";
 import { ProfileDateEditor } from "./profile-date-editor";

@@ -4,8 +4,7 @@ import type { MouseEvent } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import type { MeetupChangeField, MeetupChangeNotice } from "@folkstead/contracts/meetup";
 import { Button, InlineError, Notice } from "@folkstead/ui/controls";
-import { apiAction, jsonPost } from "../../api";
-import { accessDenied, NoticeContext, useAction } from "../../state";
+import { accessDenied, apiAction, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { formatMeetupStart } from "./meetup-time";
 import { meetupPath } from "./resource";
 

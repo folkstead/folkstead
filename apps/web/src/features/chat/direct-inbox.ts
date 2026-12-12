@@ -2,9 +2,8 @@ import { useSyncExternalStore } from "react";
 import { useEffect } from "react";
 import { directConversationListSchema, directEventSchema, directUnreadSummarySchema } from "@folkstead/contracts/direct-message";
 import type { DirectConversation } from "@folkstead/contracts/direct-message";
-import { api, communityPath } from "../../api";
+import { api, communityPath, openEventStream } from "#platform/web";
 import { rememberCount } from "../../list-memory";
-import { openEventStream } from "../../native";
 import { onChatScopeReset } from "./draft-store";
 
 /**

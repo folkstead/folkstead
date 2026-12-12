@@ -7,9 +7,8 @@ import { chatHistoryAccessSchema, chatHistorySettingSchema, chatNoticesSettingSc
 import type { ChatHistoryAccess, ChatNoticesSetting, ChatPhotosMode, Community, CommunityDetails, DirectMessagesMode, NoticeMode } from "@folkstead/contracts/community";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
-import { ApiError, api, communityPath, jsonPost } from "../../api";
+import { api, ApiError, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { CommunityMark, communityLogo } from "../../routes/communities";
-import { NoticeContext, useAction } from "../../state";
 import { AppearancePreview } from "./appearance-preview";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "./community-appearance-controls";
 

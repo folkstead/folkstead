@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { meetupFeedbackMaxLength, saveMeetupFeedbackSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupFeedback } from "@folkstead/contracts/meetup";
 import { Button, Field, InlineError, Notice } from "@folkstead/ui/controls";
-import { NoticeContext } from "../../state";
+import { NoticeContext } from "#platform/web";
 import { useMeetupWrite } from "./resource";
 
 type Shared = {

@@ -2,10 +2,8 @@ import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
 import { demoPersonas } from "@folkstead/contracts/demo";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { api, apiAction } from "../api";
+import { api, apiAction, flushSession, NoticeContext, useAction } from "#platform/web";
 import { hostedBuild } from "../hosted-demo";
-import { flushSession } from "../native";
-import { NoticeContext, useAction } from "../state";
 
 
 const statusSchema = z.object({ seeded: z.boolean() });

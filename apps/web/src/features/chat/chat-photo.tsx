@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, PointerEvent } from "react";
 import type { ChatMessage, ChatPhoto as StoredPhoto } from "@folkstead/contracts/chat";
 import { Button } from "@folkstead/ui/controls";
-import { urls } from "../../native";
+import { urls } from "#platform/web";
 import { formatPostedAt } from "../../posted-at";
 
 const captionLabelLength = 120;

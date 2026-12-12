@@ -1,6 +1,6 @@
 import { communityThemeSchema, expectedCommunityLogoVersionHeader } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
-import { apiAction, communityPath } from "../../api";
+import { apiAction, communityPath } from "#platform/web";
 
 export const themeNames = {
   grove: "Grove",

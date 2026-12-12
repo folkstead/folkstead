@@ -6,8 +6,7 @@ import { requiredProfileSchema } from "@folkstead/contracts/profile-dates";
 import type { SelfProfileDates } from "@folkstead/contracts/profile-dates";
 import { Button, InlineError, Notice } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
-import { api, apiAction, communityPath, jsonPost } from "../../api";
-import { accessDenied, useAction, useLoad } from "../../state";
+import { accessDenied, api, apiAction, communityPath, jsonPost, useAction, useLoad } from "#platform/web";
 
 const list = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
 const requiredPath = (communityId: string) => communityPath(communityId) + "/profile-dates/me/required";

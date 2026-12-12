@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { api } from "../api";
-import { useAction } from "../state";
+import { api, useAction } from "#platform/web";
 
 
 const inboxSchema = z.object({

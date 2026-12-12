@@ -5,8 +5,7 @@ import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedM
 import type { MeetupDetail } from "@folkstead/contracts/meetup";
 import { BackLink, Button, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { urls, isNative } from "../../native";
-import { NoticeContext } from "../../state";
+import { isNative, NoticeContext, urls } from "#platform/web";
 import { stageChatMeetup } from "../chat/draft-store";
 import { formatMeetupCalendar } from "./meetup-calendar";
 import { answerLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";

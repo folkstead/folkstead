@@ -7,7 +7,7 @@ import { meetupModeSchema, meetupTimeOptions } from "@folkstead/contracts/meetup
 import type { CreateMeetup } from "@folkstead/contracts/meetup";
 import { createMeetupBallotSchema, meetupBallotMaxOptions } from "@folkstead/contracts/meetup-ballot";
 import { BackLink, Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { NoticeContext } from "../../state";
+import { NoticeContext } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
 import { modeLabels } from "./meetup-time";
 import { ballotPath, useMeetupWrite } from "./resource";

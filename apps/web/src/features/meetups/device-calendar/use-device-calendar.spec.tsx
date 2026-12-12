@@ -1,9 +1,13 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type * as Platform from "#platform/web";
 
 const platform = vi.hoisted(() => ({ native: true }));
-vi.mock("../../../native", () => ({ get isNative() { return platform.native; }, urls: { share: (path: string) => path } }));
+vi.mock("#platform/web", async (importOriginal) => {
+  const original = await importOriginal<typeof Platform>();
+  return { ...original, get isNative() { return platform.native; }, urls: { ...original.urls, share: (path: string) => path } };
+});
 
 const app = vi.hoisted(() => ({ onResume: undefined as (() => void) | undefined, remove: vi.fn(() => Promise.resolve()) }));
 vi.mock("@capacitor/app", () => ({

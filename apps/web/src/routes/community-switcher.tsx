@@ -5,9 +5,8 @@ import type { Community } from "@folkstead/contracts/community";
 import { communityUnreadTotalsSchema } from "@folkstead/contracts/communities-dashboard";
 import { Button, ChevronIcon, InlineError, Skeleton, SkeletonList, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { ApiError, api } from "../api";
+import { api, ApiError, useLoad } from "#platform/web";
 import { useDisclosure } from "../menu";
-import { useLoad } from "../state";
 import { CommunityMark, communityLogo } from "./communities";
 import { rememberCount, skeletonCount } from "../list-memory";
 

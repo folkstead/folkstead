@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { chatSoundsEnabled, chatSoundsKey, previewChatSound, setChatSoundsEnabled } from "../features/chat/chat-sounds";
-import { NoticeContext } from "../state";
+import { NoticeContext } from "#platform/web";
 
 const options = [{ value: true, label: "On" }, { value: false, label: "Off" }] as const;
 

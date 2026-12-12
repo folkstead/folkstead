@@ -3,7 +3,7 @@ import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { meetupDetailSchema, meetupPageSchema } from "@folkstead/contracts/meetup";
 import { meetupBallotDetailSchema, meetupBallotListSchema } from "@folkstead/contracts/meetup-ballot";
-import { api } from "../../api";
+import { api } from "#platform/web";
 import { idSearch, routeResourceError } from "../../routing";
 import type { CommunityParent } from "../../routing";
 import { BallotDetails } from "./ballot-details";

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chatSoundsKey } from "./features/chat/chat-sounds";
 import { NotificationsPage } from "./routes/notifications";
-import { NoticeContext } from "./state";
+import { NoticeContext } from "#platform/web";
 
 const container = document.createElement("div");
 let root: ReturnType<typeof createRoot>;

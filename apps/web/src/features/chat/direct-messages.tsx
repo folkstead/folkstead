@@ -8,8 +8,7 @@ import {
 import type { DirectConversation, DirectMessage, DirectMessagePage } from "@folkstead/contracts/direct-message";
 import type { MemberDirectory } from "@folkstead/contracts/members";
 import { Button, ChevronIcon, EmptyState, Field, InlineError, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
-import { ApiError, api, communityPath } from "../../api";
-import { accessDenied, NoticeContext, useCreateOperation } from "../../state";
+import { accessDenied, api, ApiError, communityPath, NoticeContext, useCreateOperation } from "#platform/web";
 import { skeletonCount } from "../../list-memory";
 import { clientLink, conversationUrl, messagesUrl } from "./chat-links";
 import { ConversationLink, NewMessageLink, conversationName } from "./chat-rail";
