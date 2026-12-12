@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupDetailSchema, meetupPrioritiesSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, goToYourCommunities, invite, join, signUp, waitForRouteToSettle } from "./fixtures.js";
 
 test.use({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
 
@@ -285,6 +285,7 @@ test("Meetups screens hold their layout at desktop and phone widths", async ({ p
   }
   await page.goto(detailPath);
   await expect(page.getByRole("button", { name: "Cancel meetup", exact: true })).toBeVisible();
+  await waitForRouteToSettle(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const last = await page.locator("main .panel").last().boundingBox();
   const bar = await nav.boundingBox();
