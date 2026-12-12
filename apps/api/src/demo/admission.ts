@@ -4,8 +4,10 @@ import { finalize } from "rxjs";
 
 interface PendingRequest { active: number; ended: boolean; complete(): void }
 
-function isChatEventStream(request: express.Request) {
+// Long-lived SSE streams must bypass the demo queue or they block every later request.
+function isEventStream(request: express.Request) {
   if (request.method !== "GET") return false;
+  if (/^\/communities\/[^/]+\/direct-messages\/events\/?$/.test(request.path)) return true;
   const match = /^\/communities\/([^/]+)\/chat\/([^/]+)\/events\/?$/.exec(request.path);
   if (!match) return false;
   try {
@@ -30,7 +32,7 @@ export function demoAdmission(flushMail: () => Promise<void>) {
     };
   }
   const middleware: express.RequestHandler = (request, response, next) => {
-    if (isChatEventStream(request)) {
+    if (isEventStream(request)) {
       next();
       return;
     }
