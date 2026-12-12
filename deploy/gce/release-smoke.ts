@@ -124,7 +124,7 @@ try {
   try {
     assert.equal((await fetch(`${base}/api/dev/demo`)).status, 200);
     assert.equal((await post("/api/dev/demo/reset")).status, 200);
-    const entered = await post("/api/dev/demo/enter/alex");
+    const entered = await post("/api/dev/demo/enter/dylan-h");
     assert.equal(entered.status, 200);
     assert.ok(entered.headers.getSetCookie().some((cookie) => /^__Secure-folkstead-demo-[0-9a-f]{16}\.session_token=.*; Secure/i.test(cookie)),
       "Demo sessions must use Secure, demo-scoped cookies");
