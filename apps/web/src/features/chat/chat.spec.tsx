@@ -5,7 +5,8 @@ import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import { NoticeContext } from "../../state";
-import { ChatPageView, groupsWithPrevious, mergeMessages } from "./chat";
+import { ChatPageView } from "./chat";
+import { groupsWithPrevious, mergeMessages } from "./thread-messages";
 import { clearChatDrafts, stageChatMeetup, stageChatThread } from "./draft-store";
 
 const community: Community = {
