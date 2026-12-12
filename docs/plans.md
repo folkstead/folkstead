@@ -17,7 +17,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
 | [Community Admin](plans/community-admin.md) | Slices 1–2 and 5–8 merged; Slice 3 superseded; Slice 9 authorized; Slice 4 designed and paused | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
-| [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed with two owner policies; passkey spike passed; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
+| [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed with two owner policies; passkey spike re-verified against `master` on Dec 11, 2026; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices, Meet again, and time ballot merged | Reviewing Meetup change notices or starting the next Meetup follow-up |
 | [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout and history setting implemented; Slices 4–5 decided and authorized | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
@@ -70,8 +70,8 @@ Volunteer interests), each in its own PR.
 Designed and paused: Community Admin Slice 4 (ownership transfer).
 
 Deferred until their prerequisites exist: Community Dashboard Slice 4 (review
-Home in use) and email-free sign-in integration (re-verify the spike against
-`master`, then authorize).
+Home in use) and email-free sign-in integration (spike re-verified against
+`master` on Dec 11, 2026; awaiting authorization).
 Operational account details remain launch prerequisites in [accounts](plans/accounts-and-owner-access.md).
 Creator access and initial versus future joining policies are confirmed in [product scope](plans/product-scope.md).
 Keep this index short; detailed decisions belong in their individual documents.
