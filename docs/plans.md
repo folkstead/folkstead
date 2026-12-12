@@ -36,7 +36,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Discussions](plans/discussions.md) | Slices 1–2 merged; Slice 4 implemented; Slice 3 authorized (pilot gate waived) | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
 | [Visual foundation](plans/visual-foundation.md) | Implemented | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
 | [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations and design decisions | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
-| [Native app and phone calendar](plans/native-app-and-calendar.md) | Slice 1 (Android app foundation) merged in PR #65; Slice 2 (Add to phone calendar) implemented; Slices 3–4 proposed | Working on the Capacitor app, native origins, or putting Meetups in a phone calendar |
+| [Native app and phone calendar](plans/native-app-and-calendar.md) | Slice 1 (Android app foundation) merged in PR #65; Slice 2 (Add to phone calendar) merged in PR #73; Slices 3–4 proposed | Working on the Capacitor app, native origins, or putting Meetups in a phone calendar |
 
 Current work, in order, each in its own PR with an aesthetics pass on the
 screens it touches:
