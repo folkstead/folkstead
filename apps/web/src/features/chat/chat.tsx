@@ -5,7 +5,7 @@ import type { ChatEmoji, ChatFeed, ChatMessage, ChatPage, SetChatReaction } from
 import type { Community } from "../../../../../libs/contracts/src/community";
 import type { SharedThread } from "../../../../../libs/contracts/src/conversation";
 import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
-import { Button, EmptyState, Field, PageHeader } from "../../../../../libs/ui/src/controls";
+import { Button, EmptyState, Field, PageHeader, Textarea } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
 import { attachmentId, attachmentTitle, chatAttachment, chatDraft, chatIncoming, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, sameAttachment, saveChatAttachment, saveChatDraft, saveChatIncoming, saveChatOutbound, saveChatReply, subscribeChatAttempt, takeChatAttachment } from "./draft-store";
@@ -441,6 +441,13 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
   const [catchupError, setCatchupError] = useState("");
   const [pinRefresh, setPinRefresh] = useState(0);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const actionsWrap = useRef<HTMLDivElement>(null);
+  const actionsButton = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  useEffect(() => {
+    if (menuOpen) actionsWrap.current?.querySelector<HTMLAnchorElement>(".chat-composer-menu a")?.focus();
+  }, [menuOpen]);
   const composerId = useId();
   const cardId = useId();
   const promptId = useId();
@@ -920,8 +927,22 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
           {attachment && !incoming && <div className="chat-attachment">
             <ChatAttachmentCard id={cardId} attachment={attachment} slug={community.slug} navigate={navigate} />
             <Button type="button" variant="quiet" onClick={removeAttachment}>Remove attachment</Button></div>}
-          <Field as="textarea" label={attachment ? "Message (optional)" : "Message"} controlProps={{ id: composerId, name: "message", value: draft, onChange: (event) => setDraft(event.target.value), maxLength: 2_000, required: !attachment, "aria-describedby": attachment && !incoming ? cardId : undefined }} />
-          <div className="chat-composer-footer"><p className="hint">Posting as {community.membership.displayName} in {community.name}</p><Button type="submit" disabled={(!draft.trim() && !attachment) || !!incoming || !!outbound} aria-describedby={incoming ? promptId : undefined}>Send</Button></div>
+          {feed === "community" && <div className="chat-composer-actions" ref={actionsWrap}
+            onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
+            onKeyDown={(event) => { if (event.key === "Escape" && menuOpen) { event.preventDefault(); setMenuOpen(false); actionsButton.current?.focus(); } }}>
+            <Button type="button" variant="quiet" className="chat-composer-icon" ref={actionsButton} aria-label="Chat actions" title="Chat actions" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined}
+              onClick={() => setMenuOpen((open) => !open)}>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+            </Button>
+            {menuOpen && <div className="chat-composer-menu" id={menuId}>
+              <a href={`/c/${encodeURIComponent(community.slug)}/meetups`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Meetup</a>
+              <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Discussion</a>
+            </div>}
+          </div>}
+          <Textarea className="chat-composer-input" aria-label={attachment ? "Message (optional)" : "Message"} id={composerId} name="message" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2_000} required={!attachment} aria-describedby={attachment && !incoming ? cardId : undefined} />
+          <Button type="submit" className="chat-composer-icon chat-composer-send" aria-label="Send" title="Send" disabled={(!draft.trim() && !attachment) || !!incoming || !!outbound} aria-describedby={incoming ? promptId : undefined}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10.1 15 12 3.3 13.9z" /></svg>
+          </Button>
           <p className="sr-only" role="status">{announcement}</p>
         </form>}
       </div>

@@ -285,14 +285,19 @@ main { padding-top: 16px; }
 .chat-actions .button, .chat-replying .button, .chat-status .button { min-height: 44px; }
 .chat-inline-form { margin-top: 4px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); }
 .chat-outbound { opacity: .8; }
-.chat-composer { position: relative; flex: none; display: grid; gap: var(--space-2); padding: var(--space-3) 20px var(--space-4); border-top: 1px solid var(--border); background: var(--card); }
+.chat-composer { position: relative; flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); padding: var(--space-3) 20px var(--space-4); border-top: 1px solid var(--border); background: var(--card); }
+.chat-composer > * { grid-column: 1 / -1; }
+.chat-composer > .chat-composer-actions { grid-column: 1; position: relative; }
+.chat-composer > .chat-composer-input { grid-column: 2; min-width: 0; }
+.chat-composer > .chat-composer-send { grid-column: 3; }
 .chat-composer .textarea { min-height: 44px; max-height: 12rem; resize: none; field-sizing: content; }
 @supports not (field-sizing: content) {
   .chat-composer .textarea { min-height: 68px; resize: vertical; }
 }
-.chat-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.chat-composer-footer > .hint { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.chat-composer-footer > .button { flex: none; }
+.chat-composer .chat-composer-icon { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.chat-composer-menu { position: absolute; bottom: 100%; left: 0; z-index: 20; display: grid; min-width: 12rem; margin-bottom: var(--space-2); padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); box-shadow: var(--elevation-2); }
+.chat-composer-menu a { display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-sm, var(--radius-md)); color: inherit; text-decoration: none; white-space: nowrap; }
+.chat-composer-menu a:hover, .chat-composer-menu a:focus-visible { background: var(--muted); }
 .chat-replying { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--muted); }
 .chat-jump { align-self: center !important; box-shadow: var(--elevation-2); }
 
