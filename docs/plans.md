@@ -27,7 +27,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
 | [Monetization](plans/monetization.md) | Pilot approved; billing proposed | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
 | [Profile fields and Profile Dates](plans/profile-fields.md) | First slice, per-field sharing, and Selected Members merged | Planning field types, community-defined dates, profile layout, and member sharing |
-| [Members directory](plans/members-directory.md) | Initial slice merged; Owner label and unique names authorized | Browsing a community’s members and opening their shared profiles |
+| [Members directory](plans/members-directory.md) | Initial slice, Owner label, and unique names merged | Browsing a community’s members and opening their shared profiles |
 | [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model, lifecycle defaults, retention defaults, report support access, and optional profile copying direction confirmed; operational details open | Designing identity, permissions, onboarding, or account lifecycle |
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Deployment](plans/deployment.md) | Approved; shared VM with Virtue Crew; public demo mode | Changing release packaging, the deploy job, the VM runbook, or backups, or leaving demo mode |
@@ -59,8 +59,7 @@ screens it touches:
 9. [Meetup follow-ups](plans/meetup-follow-ups.md) 5, time ballot. Authorized on Dec 11, 2026, after Meet again.
 
 Decided and authorized on Dec 11, 2026, each in its own PR after the Meetup
-follow-ups: the Owner label and unique display names in the
-[Members directory](plans/members-directory.md); the
+follow-ups: the
 [Community Chat](plans/community-chat.md) history setting; Chat Slice 4 (member
 reporting); then Chat Slice 5 (direct messages).
 

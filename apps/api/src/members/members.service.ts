@@ -16,14 +16,15 @@ export class MembersService {
 
   list(accountId: string, communityId: string): MemberDirectory {
     const viewer = this.memberships.require(accountId, communityId);
-    const rows = this.db.select({ membershipId: membership.id, displayName: membership.displayName })
+    const rows = this.db.select({ membershipId: membership.id, displayName: membership.displayName, role: membership.role })
       .from(membership)
       .innerJoin(user, eq(user.id, membership.accountId))
       .where(and(eq(membership.communityId, communityId), activeCommunityMember())).all();
     const collator = new Intl.Collator(undefined, { sensitivity: "base" });
     return {
       viewerMembershipId: viewer.membership.id,
-      members: rows.sort((left, right) => collator.compare(left.displayName, right.displayName) || left.membershipId.localeCompare(right.membershipId)),
+      members: rows.map(({ role, ...entry }) => ({ ...entry, owner: role === "owner" }))
+        .sort((left, right) => collator.compare(left.displayName, right.displayName) || left.membershipId.localeCompare(right.membershipId)),
     };
   }
 

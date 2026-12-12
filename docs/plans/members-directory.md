@@ -1,7 +1,7 @@
 # Members directory
 
 Status: Initial slice merged in PR #9. Owner labels and unique display names
-were decided and authorized on Dec 11, 2026 and are not yet implemented.
+are implemented.
 
 **Members** in community navigation lists active members alphabetically by their
 display names in that community. The list includes a count and labels the viewer
@@ -27,8 +27,7 @@ showing roles in the directory needs its own decision.
 
 ## Confirmed decisions
 
-Decided and authorized for implementation on Dec 11, 2026. Neither is
-implemented yet.
+Decided on Dec 11, 2026 and implemented.
 
 - **Owner label.** The directory shows an **Owner** label beside each current
   owner, so members know who to ask for help and who reviews reports. It shows
@@ -36,7 +35,25 @@ implemented yet.
   to this community.
 - **Unique display names.** A new or changed display name must differ from the
   names of the community's other active members, ignoring case and surrounding
-  spaces. Enforce this on the server when joining and when editing a profile,
-  with an inline error that keeps the entered value. Existing duplicates stay
+  spaces. The server enforces this when someone joins, with an inline error
+  that keeps the entered value. Folkstead has no way to change a display name
+  yet. When one is added, it must use the same check, which already allows a
+  member to keep their current name. Existing duplicates stay
   until one of those members edits their name. Uniqueness applies within one
   community only and must not reveal names used in another.
+
+Names are compared after trimming, collapsing runs of spaces, Unicode
+compatibility folding, and lowercasing, inside the transaction that creates the
+membership. Only active members block a name, so a suspended member's name can
+be taken, and restoring that member is not blocked. There is no database
+constraint, because existing duplicates must keep working.
+
+Virtue Crew at `59f08a4f1139973cdc8a1db63acb170598594282` rejects a display
+name that another member already uses. Folkstead differs by checking within one
+community, by counting only active members, by leaving existing duplicates
+alone, and by returning a field error on the name.
+[Display name check](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/display-names.ts#L4-L16)
+
+Verify at phone width: the Members list shows **Owner** beside the owner
+without the row overflowing. Join with another member's name in a different
+case and confirm the error appears on the name field with the typed value kept.

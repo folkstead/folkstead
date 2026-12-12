@@ -118,7 +118,7 @@ test("owners manage community settings without publishing drafts or changing com
   await expect(page).toHaveURL(new RegExp(community + "/members$"));
   await expect(main.getByRole("heading", { name: "Members", exact: true })).toBeVisible();
   const roster = main.getByRole("list", { name: "Members", exact: true });
-  await expect(roster.getByRole("link", { name: "Organizer (You)", exact: true })).toBeVisible();
+  await expect(roster.getByRole("link", { name: "Organizer (You) Owner", exact: true })).toBeVisible();
   await expect(roster.getByRole("listitem")).toHaveCount(1);
 
   await goToYourCommunities(page);

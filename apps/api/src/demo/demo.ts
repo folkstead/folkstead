@@ -33,7 +33,7 @@ const examples: DemoCommunity[] = [
     community: { slug: "the-sunday-table", name: "The Sunday Table", purpose: "Good food and shared stories.", guidelines: "Respect each other’s privacy.", theme: "grove" },
     owner: "alex", companion: "casey", companionName: "Casey",
     mainDates: [{ name: "Birthday", format: "month-day" }, { name: "Joined the Table", format: "full-date" }],
-    neighbors: ["Dana", "Eli", "Farah", "Gus", "Hana", "Imani", "Jo", "Jo", "Bartholomew Featherstonehaugh-Montgomery of Little Wickham"],
+    neighbors: ["Dana", "Eli", "Farah", "Gus", "Hana", "Imani", "Jo", "Jo P.", "Bartholomew Featherstonehaugh-Montgomery of Little Wickham"],
   },
   {
     community: { slug: "trail-companions", name: "Trail Companions", purpose: "Explore nearby paths together.", guidelines: "Look after one another.", theme: "clay" },

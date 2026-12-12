@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { Community } from "../../../../libs/contracts/src/community";
 import type { MemberDirectory } from "../../../../libs/contracts/src/members";
-import { Avatar, PageHeader } from "../../../../libs/ui/src/controls";
+import { Avatar, Chip, PageHeader } from "../../../../libs/ui/src/controls";
 
 export function MembersPage({ community, directory }: { community: Community; directory: MemberDirectory }) {
   const count = directory.members.length;
@@ -16,6 +16,7 @@ export function MembersPage({ community, directory }: { community: Community; di
             <Avatar name={member.displayName} />
             <span className="member-name">{member.displayName}{member.membershipId === directory.viewerMembershipId
               ? <span className="member-you"> (You)</span> : null}</span>
+            {member.owner && <Chip tone="accent">Owner</Chip>}
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
           </Link>
         </li>)}
