@@ -20,7 +20,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed with two owner policies; passkey spike re-verified against `master` on Dec 11, 2026; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices, Meet again, and time ballot merged; instant Upcoming and Past switching implemented; optional cross-fade proposed | Reviewing Meetup change notices or starting the next Meetup follow-up |
-| [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout and history setting implemented; Slices 4–5 decided and authorized | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
+| [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout, history setting, and Slice 4 implemented; Slice 5 authorized | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community Dashboard](plans/community-dashboard.md) | Slices 1–3 merged; Slice 4 proposed | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
@@ -62,8 +62,8 @@ screens it touches:
     switching. Implemented. Slice 7, the optional cross-fade, follows in its own PR.
 
 Decided and authorized on Dec 11, 2026, each in its own PR after the Meetup
-follow-ups: [Community Chat](plans/community-chat.md) Slice 4 (member
-reporting), then Slice 5 (direct messages). The Chat history setting is
+follow-ups: [Community Chat](plans/community-chat.md) Slice 5 (direct
+messages). The Chat history setting and Slice 4 (member reporting) are
 implemented. Also authorized on Dec 11, 2026:
 [Discussions](plans/discussions.md) Slices 3 and 4 and
 [Community Admin](plans/community-admin.md) Slice 9 (community-visible

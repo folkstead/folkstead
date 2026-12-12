@@ -1,10 +1,9 @@
 # Community Chat implementation plan
 
 Status: Slice 1 merged in PR #18. Slice 2 merged in PR #25. Slice 3 merged in
-PR #28. The history access setting is implemented. Policy decisions for Slice 4
-(member reporting) and Slice 5 (direct
-messages) were confirmed on Dec 11, 2026, and both are authorized for
-implementation, in that order.
+PR #28. The history access setting and Slice 4 (member reporting) are implemented.
+Slice 5 (direct messages) was decided on Dec 11, 2026 and is authorized for
+implementation.
 
 [Planning index](../plans.md) · [Meetups and Chat roadmap](meetups-and-chat.md) ·
 [Account boundaries](accounts-and-owner-access.md) ·
@@ -294,8 +293,35 @@ community without wrapping.
 
 ## Slice 4 — Member reporting
 
-Status: Policy confirmed and implementation authorized on Dec 11, 2026.
-Slice 5 depends on this slice.
+Status: Implemented. Slice 5 depends on this slice.
+
+**Report message** is a message action in both shared feeds. Owners review
+under **Admin → Reports**, and a member sees the status of their own reports
+under **My Reports**. Platform staff review at `/staff/reports`. An account is
+staff when its verified email is listed in `FOLKSTEAD_STAFF_EMAILS`, and each
+staff view is recorded in an access log. While no staff are configured, a
+report about a community's only owner cannot be submitted, and the member is
+told nobody is available to review it.
+
+The audience, owners or staff, is stored when the report is submitted and
+never changes, so a report reaches only the people named in the disclosure
+the reporter saw. Expired evidence is hidden from every reviewer by time and
+purged when the API starts and whenever reports are read or submitted.
+
+Virtue Crew at `59f08a4f1139973cdc8a1db63acb170598594282` snapshots the
+reported text, returns an existing report, limits a member to 10 reports in
+24 hours, and keeps evidence for 90 days. Folkstead carries the first three
+forward. It differs by keeping evidence for 30 days, scoping reports to one
+community, hiding a report from the owner it concerns, and sending a report
+about the only owner to platform staff.
+[Retention and limit](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/message-reports.ts#L6-L39)
+· [Submission](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/message-reports.ts#L41-L67)
+· [Report route](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/chat.ts#L611-L618)
+
+Verify at phone width: report another member's message, read the disclosure,
+and confirm **Report sent.** As the owner, open **Admin → Reports**, read the
+text and reason, and resolve it. Report the only owner's message and confirm
+the disclosure names Folkstead staff and the owner cannot see the report.
 
 A member can report another member's message so someone with authority in the
 community can review it. Virtue Crew keeps report evidence for 90 days.
@@ -354,9 +380,9 @@ Folkstead keeps it for 30, as explained below.
 
 ### Before enabling
 
-- Name the platform staff who review sole-owner reports. Build their review
-  view with a log of each access, and keep it separate from community
-  administration.
+- Name the platform staff who review sole-owner reports by setting
+  `FOLKSTEAD_STAFF_EMAILS` on the hosted server (operator). The review view
+  and its access log are built.
 - Apply the 30-day backup lifetime recorded in the
   [deployment plan](deployment.md#open-items).
 
