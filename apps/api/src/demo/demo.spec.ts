@@ -8,6 +8,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { and, eq, is, sql } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { communitiesSchema, communitySchema, communityThemeSchema } from "../../../../libs/contracts/src/community.js";
+import { suggestedTimesSchema, usualTimeSlotsSchema } from "../../../../libs/contracts/src/usual-times.js";
 import { memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
 import { profileDateSettingsSchema } from "../../../../libs/contracts/src/profile-dates.js";
 import { community, user } from "../db/schema.js";
@@ -50,6 +51,15 @@ function volunteerPicks(testApp: TestApp) {
   })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Seeded usual times: about two thirds of the 25 people share a grid, one has dismissed the reminder, the rest have no row. */
+function expectSeededUsualTimes(testApp: TestApp) {
+  const rows = testApp.db.select().from(schema.accountUsualTimes).all();
+  expect(rows).toHaveLength(18);
+  const grids = rows.map((row) => usualTimeSlotsSchema.parse(JSON.parse(row.slots)));
+  expect(grids.filter((slots) => slots.length === 0)).toHaveLength(1);
+  expect(grids.filter((slots) => slots.length > 0)).toHaveLength(17);
+}
+
 async function dateSettings(testApp: TestApp, communityId: string, cookie: string) {
   const response = await testApp.request(`/api/communities/${communityId}/profile-dates/settings`, { cookie });
   expect(response.status).toBe(200);
@@ -68,6 +78,7 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   expect(app.db.select().from(user).all()).toHaveLength(25);
   expect(app.db.select().from(user).all().every((row) => row.emailVerified && row.email.endsWith(".test"))).toBe(true);
   expect(app.db.select().from(schema.account).all()).toHaveLength(8);
+  expectSeededUsualTimes(app);
   const mary = await enter("mary-b");
   const rows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: mary })).json());
   expect(rows).toHaveLength(9);
@@ -80,6 +91,15 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   if (!first || !second) throw new Error("Expected both communities");
   const directory = memberDirectorySchema.parse(await (await app.request("/api/communities/" + first.id + "/members", { cookie: mary })).json());
   expect(directory.members).toHaveLength(12);
+  const suggested = suggestedTimesSchema.parse(await (await app.request("/api/communities/" + first.id + "/suggested-times", { cookie: mary })).json());
+  expect(suggested.membersTotal).toBe(12);
+  expect(suggested).toEqual({
+    membersTotal: 12, membersShared: 9,
+    suggestions: [
+      { day: "sat", part: "afternoon", suits: 7 }, { day: "sun", part: "morning", suits: 6 }, { day: "thu", part: "evening", suits: 4 },
+      { day: "fri", part: "evening", suits: 3 }, { day: "mon", part: "morning", suits: 2 },
+    ],
+  });
   const folded = directory.members.map(({ displayName }) => displayName.trim().toLowerCase());
   expect(new Set(folded).size).toBe(folded.length);
   expect(directory.members.filter(({ owner }) => owner).map(({ displayName }) => displayName)).toEqual(["Mary B"]);
@@ -143,6 +163,7 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   expect((await app.request("/api/session", { cookie: extra })).status).toBe(401);
   expect(app.inbox.messages).toEqual([]);
   expect(app.db.select().from(user).all()).toHaveLength(25);
+  expectSeededUsualTimes(app);
   expect(app.db.select().from(community).all().some((row) => row.id === first.id)).toBe(false);
   expect((await app.request("/api/session", { cookie: await enter("mary-b") })).status).toBe(200);
 });

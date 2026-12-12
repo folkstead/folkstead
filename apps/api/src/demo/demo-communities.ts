@@ -1,3 +1,4 @@
+import type { UsualTimeSlot } from "../../../../libs/contracts/src/usual-times.js";
 import type { ProfileDateFormat, ProfileDateSharing } from "../../../../libs/contracts/src/profile-dates.js";
 import type * as schema from "../db/schema.js";
 import type { CommunityContent, DateSeed } from "./demo-content.js";
@@ -31,6 +32,24 @@ export const people = [
   "Marisa B", "Debbie S", "Amber A", "Leeanne K", "Suzy P", "Carol S", "Tina H", "Traci G", "Kamila P", "Caitlyn S",
   "Denise S", "Diane J", "Cheryl A", "Gloria C", "Julie W", "Sue G", "Yuki S",
 ] as const;
+
+const slot = (day: UsualTimeSlot["day"], part: UsualTimeSlot["part"]): UsualTimeSlot => ({ day, part });
+const usualTimePatterns = [
+  [slot("thu", "evening"), slot("sat", "afternoon"), slot("sun", "morning")],
+  [slot("fri", "evening"), slot("sat", "afternoon"), slot("sun", "afternoon")],
+  [slot("tue", "evening"), slot("thu", "evening"), slot("sat", "morning"), slot("sat", "afternoon")],
+  [slot("wed", "evening"), slot("fri", "evening"), slot("sun", "morning")],
+  [slot("mon", "morning"), slot("sat", "afternoon"), slot("sun", "morning")],
+];
+
+/**
+ * Usual times by person position, in canonical order: about two in three share a grid and the grids overlap, so a
+ * community shows varied counts. One person dismissed the reminder (an empty grid, `[]`); the rest have no row.
+ */
+export function demoUsualTimes(index: number): UsualTimeSlot[] | undefined {
+  if (index % 3 === 2) return index === 5 ? [] : undefined;
+  return usualTimePatterns[index % usualTimePatterns.length];
+}
 
 const birthday: DateExample = { name: "Birthday", format: "month-day", sharing: "selected-or-community" };
 const joined: DateExample = { name: "Joined", format: "full-date" };

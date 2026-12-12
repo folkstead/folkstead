@@ -20,3 +20,14 @@ export const usualTimesReminderSchema = z.enum(["setup", "confirm"]);
 export type UsualTimesReminder = z.infer<typeof usualTimesReminderSchema>;
 export const selfUsualTimesSchema = z.strictObject({ slots: usualTimeSlotsSchema, reminder: usualTimesReminderSchema.nullable() });
 export type SelfUsualTimes = z.infer<typeof selfUsualTimesSchema>;
+
+export const suggestedTimesLimit = 5;
+export const suggestedTimesSchema = z.strictObject({
+  membersTotal: z.int().nonnegative(),
+  membersShared: z.int().nonnegative(),
+  suggestions: z.array(z.strictObject({ day: usualDaySchema, part: usualPartSchema, suits: z.int().positive() })).max(suggestedTimesLimit),
+});
+export type SuggestedTimes = z.infer<typeof suggestedTimesSchema>;
+
+/** Local start filled in when a suggested time is used, shared by the web app and its tests. */
+export const usualPartDefaultStart = { morning: "10:00", afternoon: "14:00", evening: "18:30" } as const;

@@ -7,6 +7,7 @@ import { createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupTimeOpt
 import type { CreateMeetup, MeetupDetail } from "../../../../../libs/contracts/src/meetup";
 import { BackLink, Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { NoticeContext } from "../../state";
+import { SuggestedTimes } from "../usual-times/suggested-times";
 import { localZone, MeetupStatus, MeetupTime, modeLabels, wallTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
@@ -175,6 +176,11 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
         {canReschedule && <>
           <section className="form-stack meetup-form-group" aria-labelledby="meetup-when-heading">
             <h2 id="meetup-when-heading">When</h2>
+            <SuggestedTimes communityId={community.id} planningZone={draft.planningZone} disabled={disabled} actionLabel="Use"
+              usedStarts={[draft.localStart]} onUse={(localStart, label) => {
+                change("localStart", localStart);
+                return label + " filled in. You can change the time.";
+              }} />
             <div className="meetup-fields">
               <Field label="Date and time" error={fieldError("localStart")} controlProps={{ name: "localStart",
                 type: "datetime-local", value: draft.localStart, required: true, disabled, onChange: (event) => change("localStart", event.target.value) }} />
