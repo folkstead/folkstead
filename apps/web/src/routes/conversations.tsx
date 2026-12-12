@@ -8,11 +8,12 @@ import {
   createThreadSchema,
   replyPageSchema,
   replySchema,
+  threadDetailSchema,
   threadPageSchema,
   threadSchema,
 } from "../../../../libs/contracts/src/conversation";
-import type { Reply, Thread } from "../../../../libs/contracts/src/conversation";
-import { Avatar, BackLink, Button, EmptyState, Field, PageHeader } from "../../../../libs/ui/src/controls";
+import type { Reply, ThreadDetail } from "../../../../libs/contracts/src/conversation";
+import { Avatar, BackLink, Button, Chip, EmptyState, Field, PageHeader } from "../../../../libs/ui/src/controls";
 import { api, communityPath } from "../api";
 import { stageChatThread } from "../features/chat/draft-store";
 import { NoticeContext, useAction, useCreateOperation, useOlderPages } from "../state";
@@ -27,12 +28,12 @@ export function threadPath(communityId: string, threadId: string) {
 
 const postedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-function Author({ post }: { post: Reply }) {
+function Author({ post, nameId }: { post: Reply; nameId?: string }) {
   return (
     <div className="row">
       <Avatar name={post.authorDisplayName} />
       <div>
-        <div className="author">{post.authorDisplayName}</div>
+        <div className="author" id={nameId}>{post.authorDisplayName}</div>
         <time className="meta" dateTime={post.createdAt}>{postedAt.format(new Date(post.createdAt))}</time>
       </div>
     </div>
@@ -132,27 +133,65 @@ export function ConversationsPage({ community, initial }: {
   );
 }
 
+const saveFailed = "We couldn’t save the outcome. Try again.";
+const loadFailed = "We couldn’t load that reply. Try again.";
+const repliesHeadingId = "replies-heading";
+const replyElementId = (id: string) => "reply-" + id;
+const outcomeControlId = (id: string) => "outcome-control-" + id;
+
 export function ThreadPage({ community, thread, initial }: {
   community: Community;
-  thread: Thread;
+  thread: ThreadDetail;
   initial: z.infer<typeof replyPageSchema>;
 }) {
   const [body, setBody] = useState("");
   const [replied, setReplied] = useState(false);
+  // The save response replaces the loaded detail until the route loads a newer one.
+  const [saved, setSaved] = useState<{ source: ThreadDetail; value: ThreadDetail }>();
+  const [saveTarget, setSaveTarget] = useState<string>();
+  const [focusTarget, setFocusTarget] = useState<{ id: string; jump: boolean }>();
+  const [highlighted, setHighlighted] = useState<string>();
   const page = useOlderPages(initial);
   const router = useRouter();
   const operation = useCreateOperation();
   const { pending, status, setStatus, run } = useAction();
   const more = useAction();
+  const outcomeSave = useAction();
+  const jumping = useAction();
   const notice = useContext(NoticeContext);
   const replyId = useId();
   const path = threadPath(community.id, thread.id) + "/replies";
+  const detail = saved?.source === thread ? saved.value : thread;
+  const { outcome, canSetOutcome } = detail;
 
   useEffect(() => {
     if (!replied || pending) return;
     document.getElementById(replyId)?.focus();
     setReplied(false);
   }, [replied, pending, replyId]);
+
+  useEffect(() => {
+    if (!focusTarget || outcomeSave.pending) return;
+    const target = document.getElementById(focusTarget.id);
+    if (!target) {
+      setFocusTarget(undefined);
+      return;
+    }
+    if (focusTarget.jump) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center" });
+      setHighlighted(focusTarget.id);
+    } else {
+      target.focus();
+    }
+    setFocusTarget(undefined);
+  }, [focusTarget, outcomeSave.pending, page.items.length]);
+
+  useEffect(() => {
+    if (!highlighted) return;
+    const timer = window.setTimeout(() => setHighlighted(undefined), 2_000);
+    return () => window.clearTimeout(timer);
+  }, [highlighted]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -171,7 +210,47 @@ export function ThreadPage({ community, thread, initial }: {
     });
   }
 
+  function saveOutcome(control: string, replyIdToSet: string | null) {
+    setSaveTarget(control);
+    void outcomeSave.run(async () => {
+      try {
+        const value = await api(threadPath(community.id, thread.id) + "/outcome", threadDetailSchema, {
+          method: "PUT", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ replyId: replyIdToSet }),
+        });
+        notice(replyIdToSet === null ? "Outcome cleared." : outcome ? "Outcome replaced." : "Outcome marked.");
+        setSaved({ source: thread, value });
+        jumping.setStatus({ message: "", fields: {} });
+        setFocusTarget({ id: replyIdToSet === null ? repliesHeadingId : replyElementId(replyIdToSet), jump: false });
+      } catch (error) {
+        setFocusTarget({ id: outcomeControlId(control), jump: false });
+        throw error;
+      }
+    }, saveFailed);
+  }
+
+  function jumpToOutcome(target: string) {
+    void jumping.run(async () => {
+      if (!page.items.some((reply) => reply.id === target)) {
+        const found: Reply[] = [];
+        let cursor = page.nextCursor;
+        while (cursor && !found.some((reply) => reply.id === target)) {
+          const next = await api(path + "?cursor=" + cursor, replyPageSchema);
+          found.push(...next.items);
+          cursor = next.nextCursor;
+        }
+        if (!found.some((reply) => reply.id === target)) throw new Error("Reply not found");
+        page.append({ items: found, nextCursor: cursor });
+      }
+      setFocusTarget({ id: replyElementId(target), jump: true });
+    }, loadFailed);
+  }
+
   const bodyError = status.fields.body?.[0];
+  const savingLocked = outcomeSave.pending || pending;
+  const loadingLocked = more.pending || jumping.pending;
+  const saveError = (control: string) => saveTarget === control && outcomeSave.status.message
+    ? <p className="error" role="alert">{outcomeSave.status.message}</p> : null;
   return (
     <div className="discussion-thread stack">
       <BackLink><Link to="/c/$slug/conversations" params={{ slug: community.slug }}>Back to Discussions</Link></BackLink>
@@ -186,19 +265,41 @@ export function ThreadPage({ community, thread, initial }: {
           }}>Share in Community Chat</Button>
         </div>
       </article>
-      <section className="panel form-stack" aria-busy={pending || more.pending}>
-        <h2>Replies</h2>
+      {outcome && <section className="panel post" aria-labelledby="outcome-heading">
+        <h2 id="outcome-heading">Outcome</h2>
+        <Author post={outcome} />
+        <p className="reading-text">{outcome.body}</p>
+        <div className="post-actions outcome-actions">
+          <Button type="button" variant="secondary" disabled={loadingLocked} onClick={() => jumpToOutcome(outcome.id)}>View in replies</Button>
+          {canSetOutcome && <Button type="button" variant="quiet" id={outcomeControlId("clear")} disabled={savingLocked} onClick={() => saveOutcome("clear", null)}>Clear outcome</Button>}
+        </div>
+        {jumping.status.message && <p className="error" role="alert">{jumping.status.message}</p>}
+        {saveError("clear")}
+      </section>}
+      <section className="panel form-stack" aria-busy={pending || more.pending || jumping.pending}>
+        <h2 id={repliesHeadingId} tabIndex={-1}>Replies</h2>
         {page.items.length ? <ul className="reply-list">
-          {page.items.map((reply) => (
-            <li className="post" key={reply.id}>
-              <Author post={reply} />
-              <p className="reading-text">{reply.body}</p>
-            </li>
-          ))}
+          {page.items.map((reply) => {
+            const isOutcome = outcome?.id === reply.id;
+            const nameId = "reply-author-" + reply.id;
+            return (
+              <li className="post" key={reply.id} id={replyElementId(reply.id)} tabIndex={-1} data-highlighted={highlighted === replyElementId(reply.id) || undefined}>
+                <div className="reply-head">
+                  <Author post={reply} nameId={nameId} />
+                  {isOutcome && <Chip>Outcome</Chip>}
+                </div>
+                <p className="reading-text">{reply.body}</p>
+                {canSetOutcome && !isOutcome && <div>
+                  <Button type="button" variant="quiet" id={outcomeControlId(reply.id)} aria-describedby={nameId} disabled={savingLocked} onClick={() => saveOutcome(reply.id, reply.id)}>{outcome ? "Make this the outcome" : "Mark as outcome"}</Button>
+                </div>}
+                {saveError(reply.id)}
+              </li>
+            );
+          })}
         </ul> : <p className="hint">No replies yet.</p>}
         {more.status.message && <p className="error" role="alert">{more.status.message}</p>}
         {page.reset && <p className="hint">Showing the latest replies. Load older replies again.</p>}
-        {page.nextCursor && <div><Button variant="secondary" disabled={more.pending} onClick={() => void more.run(async () => {
+        {page.nextCursor && <div><Button variant="secondary" disabled={loadingLocked} onClick={() => void more.run(async () => {
           const next = await api(path + "?cursor=" + page.nextCursor, replyPageSchema);
           page.append(next);
         })}>Load more replies</Button></div>}

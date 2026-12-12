@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Inject, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { createReplySchema, createThreadSchema, cursorQuerySchema } from "../../../../libs/contracts/src/conversation.js";
+import { createReplySchema, createThreadSchema, cursorQuerySchema, setOutcomeSchema } from "../../../../libs/contracts/src/conversation.js";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
 import { platformAccount, SessionGuard } from "../auth/session.guard.js";
 import { validation } from "../validation.js";
@@ -25,6 +25,11 @@ export class ConversationsController {
   @Get(":threadId")
   thread(@Req() request: Request, @Param("id") id: string, @Param("threadId") threadId: string) {
     return this.conversations.thread(platformAccount(request).id, id, threadId);
+  }
+
+  @Put(":threadId/outcome")
+  outcome(@Req() request: Request, @Param("id") id: string, @Param("threadId") threadId: string, @Body() body: unknown) {
+    return this.conversations.setOutcome(platformAccount(request).id, id, threadId, validation(setOutcomeSchema, body));
   }
 
   @Get(":threadId/replies")
