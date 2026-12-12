@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import {
   chatAttachment, chatIncoming, clearChatDrafts, enterChatCommunity, sameAttachment, saveChatAttachment, saveChatIncoming,
@@ -54,4 +54,18 @@ it("treats the same kind and identifier as the same attachment", () => {
   expect(sameAttachment(meetupAttachment, { kind: "meetup", meetup: { ...meetup, id: "0922a235-86a7-4b9f-8b69-bbd81dc6b17d" } })).toBe(false);
   expect(sameAttachment(threadAttachment, { kind: "thread", thread: { ...thread, id: "0922a235-86a7-4b9f-8b69-bbd81dc6b17d" } })).toBe(false);
   expect(sameAttachment(meetupAttachment, threadAttachment)).toBe(false);
+});
+
+it("frees a chosen photo's preview when drafts are cleared, and tells photos apart by upload key", () => {
+  const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+  const file = new File([new Uint8Array(1)], "a.jpg", { type: "image/jpeg" });
+  const photo: ChatDraftAttachment = { kind: "photo", file, previewUrl: "blob:one", uploadKey: "key-one" };
+  saveChatAttachment("scope", photo);
+  expect(sameAttachment(photo, { ...photo, previewUrl: "blob:other" })).toBe(true);
+  expect(sameAttachment(photo, { ...photo, uploadKey: "key-two" })).toBe(false);
+  expect(sameAttachment(photo, meetupAttachment)).toBe(false);
+  clearChatDrafts();
+  expect(revoke).toHaveBeenCalledWith("blob:one");
+  expect(chatAttachment("scope")).toBeUndefined();
+  revoke.mockRestore();
 });

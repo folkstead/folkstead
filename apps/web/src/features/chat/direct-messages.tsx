@@ -222,6 +222,7 @@ export function DirectConversationPage({ community, initial, contextMessageId, n
     canReact: canSend,
     pins: false,
     sharing: false,
+    photos: false,
     ownerRemoval: false,
     placeholder: "Message " + name,
     composerNotice: <ComposerNotice community={community} conversation={conversation} onChanged={setConversation} />,

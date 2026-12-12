@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import type { ReactNode } from "react";
-import type { ChatHistoryAccess, ChatNoticesSetting, Community, DirectMessagesMode } from "@folkstead/contracts/community";
+import type { ChatHistoryAccess, ChatNoticesSetting, ChatPhotosMode, Community, DirectMessagesMode } from "@folkstead/contracts/community";
 import { BackLink, ChevronIcon, PageHeader, UnreadCount } from "@folkstead/ui/controls";
 import { IconTile, PanelHeading } from "@folkstead/ui/icons";
-import { AutomaticPostsForm, ChatHistoryForm, DirectMessagesForm } from "./community-settings";
+import { AutomaticPostsForm, ChatHistoryForm, ChatPhotosForm, DirectMessagesForm } from "./community-settings";
 
 const adminSections = [
   { title: "Community Details", icon: "info", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
@@ -50,7 +50,7 @@ export function AutomaticPostsPage({ community, notices }: { community: Communit
   </>;
 }
 
-export function PrivacyAndAccessPage({ community, chatHistory, directMessages }: { community: Community; chatHistory: ChatHistoryAccess; directMessages: DirectMessagesMode }) {
+export function PrivacyAndAccessPage({ community, chatHistory, chatPhotos, directMessages }: { community: Community; chatHistory: ChatHistoryAccess; chatPhotos: ChatPhotosMode; directMessages: DirectMessagesMode }) {
   const { slug } = community;
   return <>
     <PageHeader eyebrow={community.name} title="Privacy & Access" />
@@ -67,6 +67,7 @@ export function PrivacyAndAccessPage({ community, chatHistory, directMessages }:
         <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Manage Member Access</Link></p>
       </section>
       <ChatHistoryForm community={community} chatHistory={chatHistory} />
+      <ChatPhotosForm community={community} chatPhotos={chatPhotos} />
       <DirectMessagesForm community={community} directMessages={directMessages} />
       <section className="panel admin-prose">
         <PanelHeading icon="calendar"><h2>Profile Fields</h2></PanelHeading>

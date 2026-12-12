@@ -1,8 +1,7 @@
 # Chat follow-up slices
 
-Status: Slice 1 was authorized on Dec 12, 2026 and its mockup approved the same
-day. Its build is paused until the remaining plans are written and put in one
-build order. Slice 4 (formatting) is implemented ([PR #132](https://github.com/folkstead/folkstead/pull/132)).
+Status: Slice 1 (photos in Community Chat) is implemented. It was authorized on
+Dec 12, 2026 and its mockup approved the same day. Slice 4 (formatting) is implemented ([PR #132](https://github.com/folkstead/folkstead/pull/132)).
 Slice 5 (mentions) is implemented, with **@everyone** for the owner only
 until the admin role exists.
 Slice 9 (community time zone and notice switches) is implemented in PR #131.
@@ -187,8 +186,17 @@ The mockup was approved on Dec 12, 2026, with a Save button added:
 - The full-size view covers the screen on a phone and is a centered dialog on a
   computer. It shows the sender, the time, the caption, **Save**, and **Close**.
 
-An unreviewed, unpushed start on the server side exists on the local branch
-`dh/chat-photos`. Review it before reuse; it is not evidence that the slice works.
+As built:
+
+- JPEG, PNG, and WebP are accepted. HEIC is refused with a plain message,
+  because the server's image library cannot read it here. Phones usually
+  convert a library photo to JPEG when a web page asks for one; confirm on an
+  iPhone before relying on it.
+- An upload that is never sent, such as a discarded failed send, is deleted
+  within 24 hours.
+- **Save** downloads the photo in a browser. It does not yet work inside the
+  Android app; that follows with the [native app](native-app-and-calendar.md).
+- The owner's switch is **Photos in Community Chat** under Privacy & Access.
 
 ### Slice 2 · Photos in direct messages, Announcements, and Discussions
 
