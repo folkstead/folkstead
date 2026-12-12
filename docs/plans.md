@@ -20,7 +20,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed with two owner policies; passkey spike re-verified against `master` on Dec 11, 2026; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices, Meet again, and time ballot merged; instant Upcoming and Past switching implemented; optional cross-fade proposed | Reviewing Meetup change notices or starting the next Meetup follow-up |
-| [Meeting slot discovery](plans/meeting-slot-discovery.md) | Proposed; direction chosen, not designed or authorized | Planning time preferences, decline reasons, or suggested Meetup times |
+| [Meeting slot discovery](plans/meeting-slot-discovery.md) | Slice 1 (usual times) implemented; Slices 2–4 authorized | Working on usual times, suggested Meetup times, decline reasons, or reconfirmation |
 | [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout, history setting, and Slice 4 implemented; Slice 5 authorized | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community Dashboard](plans/community-dashboard.md) | Slices 1–3 merged; Slice 4 proposed | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
@@ -70,6 +70,12 @@ implemented. Also authorized on Dec 11, 2026:
 [Community Admin](plans/community-admin.md) Slice 9 (community-visible
 Volunteer interests), each in its own PR. Community Admin Slice 9 is
 implemented.
+
+Also authorized on Dec 11, 2026:
+[Meeting slot discovery](plans/meeting-slot-discovery.md) Slices 1 to 4, in
+order, each in its own PR after the previous one merges. Slice 1 (usual times)
+is implemented. Slice 3 needs a mockup review of the organizer's view, and
+Slice 4 needs a decision on timing, before implementation.
 
 Designed and paused: Community Admin Slice 4 (ownership transfer).
 

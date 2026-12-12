@@ -25,6 +25,8 @@ import { InvitationsService } from "./invitations/invitations.service.js";
 import { MeetupsModule } from "./meetups/meetups.module.js";
 import { ProfileDatesController } from "./profile-dates/profile-dates.controller.js";
 import { ProfileDatesService } from "./profile-dates/profile-dates.service.js";
+import { UsualTimesController } from "./usual-times/usual-times.controller.js";
+import { UsualTimesService } from "./usual-times/usual-times.service.js";
 import { MembersController } from "./members/members.controller.js";
 import { MembersService } from "./members/members.service.js";
 import { MAIL } from "./mail/mail.service.js";
@@ -61,7 +63,7 @@ class AppModule {
     return {
       module: AppModule,
       imports: [meetups, conversations, ChatModule.register(database.db, auth, config, meetups, conversations), StaffModule.register(database.db, auth, config)],
-      controllers: [PlatformController, CommunitiesController, InvitationsController, ProfileDatesController, MembersController],
+      controllers: [PlatformController, CommunitiesController, InvitationsController, ProfileDatesController, UsualTimesController, MembersController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: DATABASE, useValue: database.db },
@@ -73,6 +75,7 @@ class AppModule {
         InvitationsService,
         LogoService,
         ProfileDatesService,
+        UsualTimesService,
         MembersService,
       ],
     };

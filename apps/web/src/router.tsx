@@ -9,6 +9,7 @@ import { meetupDetailSchema, meetupPageSchema } from "../../../libs/contracts/sr
 import { meetupBallotDetailSchema, meetupBallotListSchema } from "../../../libs/contracts/src/meetup-ballot";
 import { chatPageSchema } from "../../../libs/contracts/src/chat";
 import { chatReportDetailSchema, chatReportListSchema, chatReportMineSchema, chatReportSummarySchema, staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "../../../libs/contracts/src/chat-report";
+import { selfUsualTimesSchema } from "../../../libs/contracts/src/usual-times";
 import { profileDateSettingsSchema, selfProfileDatesSchema, sharedMemberProfileSchema } from "../../../libs/contracts/src/profile-dates";
 import { memberDirectorySchema } from "../../../libs/contracts/src/members";
 import { BackLink, Button, PageHeader, Toast } from "../../../libs/ui/src/controls";
@@ -32,6 +33,8 @@ import { ChatSearchPage } from "./features/chat/chat-search";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
+import { UsualTimesEntry } from "./features/usual-times/usual-times-entry";
+import { UsualTimesPage } from "./features/usual-times/usual-times-page";
 import { HeaderChangelog, ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
 import { AuthPage } from "./routes/auth";
@@ -767,7 +770,21 @@ const profile = createRoute({
   ).catch(routeResourceError),
   component: function Profile() {
     const router = useRouter();
-    return <ProfileDateEditor community={profile.useRouteContext().community} initial={profile.useLoaderData()}
+    const { community: current } = profile.useRouteContext();
+    return <ProfileDateEditor community={current} initial={profile.useLoaderData()}
+      onAccessDenied={() => router.invalidate()} footer={<UsualTimesEntry slug={current.slug} />} />;
+  },
+});
+
+const usualTimes = createRoute({
+  getParentRoute: () => community,
+  path: "/profile/usual-times",
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/usual-times/me", selfUsualTimesSchema, { signal: abortController.signal },
+  ).catch(routeResourceError),
+  component: function UsualTimes() {
+    const router = useRouter();
+    return <UsualTimesPage community={usualTimes.useRouteContext().community} initial={usualTimes.useLoaderData()}
       onAccessDenied={() => router.invalidate()} />;
   },
 });
@@ -876,7 +893,7 @@ export const router = createRouter({
   routeTree: root.addChildren([
     index, signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([communities, communitiesDashboard, createCommunity, community.addChildren([
-      home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, searchMessages, myReports, profile, members, memberProfile,
+      home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, searchMessages, myReports, profile, usualTimes, members, memberProfile,
       communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport]), legacyProfileDateSettings,
     ]), staffArea.addChildren([staffReports, staffReport])]),
     ...devRoutes(),
