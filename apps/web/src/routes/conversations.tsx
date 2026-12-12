@@ -19,6 +19,7 @@ import { api, communityPath } from "../api";
 import { stageChatThread } from "../features/chat/draft-store";
 import { useMentionSuggestions } from "../features/chat/mention-suggestions";
 import { MessageText } from "../features/chat/message-text";
+import { formatPostedAt } from "../posted-at";
 import { NoticeContext, useAction, useCreateOperation, useOlderPages, useRefreshedResource } from "../state";
 
 export function threadsPath(communityId: string) {
@@ -29,15 +30,13 @@ export function threadPath(communityId: string, threadId: string) {
   return threadsPath(communityId) + "/" + encodeURIComponent(threadId);
 }
 
-const postedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-
 function Author({ post, nameId }: { post: Reply; nameId?: string }) {
   return (
     <div className="row">
       <Avatar name={post.authorDisplayName} />
       <div>
         <div className="author" id={nameId}>{post.authorDisplayName}</div>
-        <time className="meta" dateTime={post.createdAt}>{postedAt.format(new Date(post.createdAt))}</time>
+        <time className="meta" dateTime={post.createdAt}>{formatPostedAt(post.createdAt)}</time>
         {post.mentionsYou && <span className="sr-only">Mentions you</span>}
       </div>
     </div>
@@ -138,7 +137,7 @@ export function ConversationsPage({ community, initial }: {
                 <article className="discussion-row">
                   <Avatar name={thread.authorDisplayName} />
                   <h3><Link to="/c/$slug/conversations/$threadId" params={{ slug: community.slug, threadId: thread.id }} data-thread-id={thread.id}>{thread.title}</Link></h3>
-                  <p className="meta"><span className="author">{thread.authorDisplayName}</span> · <span className="nowrap">{thread.replyCount === 0 ? "No replies yet" : thread.replyCount === 1 ? "1 reply" : thread.replyCount + " replies"}</span> · <span className="nowrap">{thread.replyCount === 0 ? "Started" : "Last reply"} <time dateTime={thread.lastActivityAt}>{postedAt.format(new Date(thread.lastActivityAt))}</time></span></p>
+                  <p className="meta"><span className="author">{thread.authorDisplayName}</span> · <span className="nowrap">{thread.replyCount === 0 ? "No replies yet" : thread.replyCount === 1 ? "1 reply" : thread.replyCount + " replies"}</span> · <span className="nowrap">{thread.replyCount === 0 ? "Started" : "Last reply"} <time dateTime={thread.lastActivityAt}>{formatPostedAt(thread.lastActivityAt)}</time></span></p>
                   <p className="discussion-excerpt">{messagePlainText(thread.body) || thread.body}</p>
                 </article>
               </li>

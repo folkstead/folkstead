@@ -6,7 +6,7 @@ import type { MeetupChangeField, MeetupChangeNotice } from "@folkstead/contracts
 import { Button, InlineError, Notice } from "@folkstead/ui/controls";
 import { apiAction, jsonPost } from "../../api";
 import { accessDenied, NoticeContext, useAction } from "../../state";
-import { localZone } from "./meetup-time";
+import { formatMeetupStart } from "./meetup-time";
 import { meetupPath } from "./resource";
 
 const fieldLabels: Partial<Record<MeetupChangeField, string>> = {
@@ -15,14 +15,10 @@ const fieldLabels: Partial<Record<MeetupChangeField, string>> = {
 const minutes = new Intl.NumberFormat("en", { style: "unit", unit: "minute", unitDisplay: "long" });
 
 function ComparisonRow({ label, time, duration }: { label: string; time: MeetupChangeNotice["currentTime"]; duration: number | undefined }) {
-  const formatted = time && new Intl.DateTimeFormat(undefined, {
-    timeZone: localZone(), weekday: "short", year: "numeric", month: "short", day: "numeric",
-    hour: "numeric", minute: "2-digit",
-  }).format(new Date(time.startAt));
   return <div>
     <dt>{label}</dt>
     <dd>
-      {time && <time dateTime={time.startAt}>{formatted}</time>}
+      {time && <time dateTime={time.startAt}>{formatMeetupStart(time.startAt)}</time>}
       <div className={time ? "meetup-comparison-meta hint" : "meetup-comparison-meta"}>
         {duration !== undefined && <span>{minutes.format(duration)}</span>}
       </div>

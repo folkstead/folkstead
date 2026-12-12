@@ -25,6 +25,7 @@ import type { RailSelection } from "./chat-rail";
 import { useChatScroll } from "./chat-scroll";
 import { attachmentId, attachmentTitle, chatAttachment, chatDraft, chatIncoming, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, releaseAttachment, sameAttachment, saveChatAttachment, saveChatDraft, saveChatIncoming, saveChatOutbound, saveChatReply, subscribeChatAttempt, takeChatAttachment } from "./draft-store";
 import type { ChatDraftAttachment, ChatDraftPhoto, ChatSendAttempt } from "./draft-store";
+import { formatPostedAt } from "../../posted-at";
 import "./chat.css";
 
 export function chatPath(communityId: string, feed: ChatFeed) {
@@ -179,10 +180,6 @@ export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[], s
   return [...merged.values()].sort((left, right) => left.sequence - right.sequence);
 }
 
-function formatTime(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-}
-
 type ChatCardProps = {
   slug: string;
   navigate: ((url: string) => void) | undefined;
@@ -315,7 +312,7 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
     <div className="chat-pins-content">
       {loaded && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
       {loaded && items.map((item) => <div className="chat-pin" key={item.id}>
-        <p className="meta"><span className="author">{item.author?.displayName ?? "Former member"}</span> · <time dateTime={item.createdAt}>{formatTime(item.createdAt)}</time></p>
+        <p className="meta"><span className="author">{item.author?.displayName ?? "Former member"}</span> · <time dateTime={item.createdAt}>{formatPostedAt(item.createdAt)}</time></p>
         <p className="reading-text">{item.body === null ? attachmentQuote(item) : messageExcerpt(item.body, 180)}</p>
         <a href={feedUrl(community.slug, feed, item.id)} onClick={clientLink(navigate)}>View in conversation</a>
       </div>)}

@@ -9,6 +9,7 @@ import { api } from "../api";
 import { accessDenied } from "../state";
 import { UnreadFeeds } from "../features/chat/unread-feeds";
 import { RequiredProfileCard } from "../features/profile-dates/required-profile";
+import { formatMeetupStart } from "../features/meetups/meetup-time";
 import { MeetupUpdates } from "../features/meetups/meetup-updates";
 import { meetupPath } from "../features/meetups/resource";
 import { CommunityMark, communityLogo } from "./communities";
@@ -18,11 +19,7 @@ type Priorities = z.infer<typeof meetupPrioritiesSchema>;
 type PrioritiesLoad = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; data: Priorities };
 
 function StartTime({ startAt }: { startAt: string }) {
-  const format = new Intl.DateTimeFormat(undefined, {
-    weekday: "short", month: "short", day: "numeric", year: "numeric",
-    hour: "numeric", minute: "2-digit",
-  });
-  return <time dateTime={startAt}>{format.format(new Date(startAt))}</time>;
+  return <time dateTime={startAt}>{formatMeetupStart(startAt)}</time>;
 }
 
 export function CommunityHomePage({ community, email }: { community: Community; email: string }) {
