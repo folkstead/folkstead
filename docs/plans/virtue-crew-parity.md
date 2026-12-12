@@ -224,7 +224,7 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C3 | Direct messages with mute and block | Same | Done | Slice 5 |
 | C4 | Edit and remove your own messages; admins remove others | Same | Done | |
 | C5 | Quoted replies | Same | Done | |
-| C6 | Six reactions: thumbs up, heart, laugh, celebrate, surprised, and folded hands | Like, love, and celebrate | Partial | Add the three missing (decision 31); [Chat follow-ups](chat-follow-ups.md) Slice 8 |
+| C6 | Six reactions: thumbs up, heart, laugh, celebrate, surprised, and folded hands | Like, love, laugh, celebrate, surprised, and folded hands | Done | [Chat follow-ups](chat-follow-ups.md#slice-8--three-more-reactions) Slice 8 (decision 31); its photo double tap follows Slice 1 |
 | C7 | Resume at the first unread message; unread counts | Same | Done | |
 | C8 | Photos, including photo-only messages, captions, and a full-size view | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slices 1 and 2. Slice 1 is authorized and paused (decisions 40 and 49) |
 | C9 | Mentions of a member or of everyone | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 5 |
@@ -356,7 +356,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | 10 | [Chat follow-ups](chat-follow-ups.md) 4, formatting | Nothing | C11 |
 | 11 | [Chat follow-ups](chat-follow-ups.md) 5, mentions | Step 10 | C9 |
 | 12 | [Chat follow-ups](chat-follow-ups.md) 6, polls | Mockup review | C10 |
-| 13 | [Chat follow-ups](chat-follow-ups.md) 8, three more reactions | Nothing | C6 |
+| 13 | [Chat follow-ups](chat-follow-ups.md) 8, three more reactions. Done; the photo double tap follows step 1 | Nothing | C6 |
 | 14 | [Notifications](notifications.md) 2, Chat, Announcements, and reactions | Step 3 | C14, N3 |
 | 15 | [Chat follow-ups](chat-follow-ups.md) 7, Chat sounds. Done in PR #134, except the push part | The push part after step 14 | C16 |
 | 16 | [Chat follow-ups](chat-follow-ups.md#slice-13--sender-profile-card) 13, sender profile card. Done, without a photo until step 8 | The photo after step 8 | None |
