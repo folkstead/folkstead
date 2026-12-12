@@ -45,9 +45,14 @@ callers and has a clear responsibility: as a rule of thumb, when it makes at
 least three callers shorter. Leave a site bespoke when it would need options the
 shared piece does not otherwise have.
 
-The web app imports shared code through `@folkstead/ui/*` and
-`@folkstead/contracts/*`; lint rejects relative paths into `libs`. The API keeps
-relative imports, because its `tsc` build does not rewrite path aliases.
+Code reaches a library only through its alias in `tsconfig.base.json`; lint
+rejects relative paths into another project. The web app imports `libs/ui` and
+`libs/contracts` through `@folkstead/ui/*` and `@folkstead/contracts/*`. Feature
+and platform libraries use `#` aliases (for example `#usual-times/web`,
+`#platform/api`), which root `package.json` `imports` also declares so Vite and
+the built API resolve them under Node. The API app itself still reaches
+`libs/contracts` by relative path. See Slice 10 in
+[CI conflicts and monorepo structure](plans/ci-and-monorepo-structure.md).
 
 Keep shared UI in `libs/ui` and Zod API input/output schemas in `libs/contracts`.
 Infer TypeScript types from schemas; validate untrusted inputs at boundaries.
@@ -65,7 +70,7 @@ Give each kind of state a clear owner:
 
 Avoid competing copies of server data. Routes load their data in route loaders;
 menus and page sections that are not routes load with `useLoad` in
-`apps/web/src/state.ts`. Do not add a query cache or a generic data layer beside
+`libs/platform/web/src/state.ts`. Do not add a query cache or a generic data layer beside
 them. When caching or real-time updates are introduced, specify invalidation and
 reconciliation behavior in the feature plan.
 

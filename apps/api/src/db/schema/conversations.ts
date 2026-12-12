@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
-import { community, membership } from "./core.js";
+import { community, membership } from "#platform/api/schema";
 
 export const thread = sqliteTable("thread", {
   id: text("id").primaryKey(),

@@ -431,6 +431,151 @@ decides Slice 11.
 - Verify: a change inside the feature reruns only its projects and the apps;
   a change to another feature leaves its tasks cached.
 
+Status: implemented in [#171](https://github.com/folkstead/folkstead/pull/171).
+
+As implemented:
+
+**Recommendation: proceed with changes.** Feature libraries do enforce feature
+boundaries, and they give Slice 12 a dependency graph it can scope by. They do
+not save CI time. The local Nx cache measurements below show that a change
+inside a feature costs 8–10 seconds more than before. Slice 11 is worth doing
+for boundaries and Slice 12, not for unit-test time. Before it starts:
+
+1. Remove the re-export shims in a separate PR, one area at a time.
+2. Expect each feature PR to touch `router.tsx`, `app.module.ts`, and
+   `drizzle.config.ts` once.
+3. Decide whether apps should stop type-checking and linting library files they
+   import, for example with TypeScript project references. Without that, the
+   cost of a change inside a feature stays doubled.
+
+Stop instead if Slice 12 is dropped: the boundary rule from Slice 9 already
+blocks layer crossings without the moves.
+
+What moved (members see no change; routes, API paths, and data are the same):
+
+- `libs/usual-times/contracts` (`usual-times-contracts`): `libs/contracts/src/usual-times.ts`.
+- `libs/usual-times/web` (`usual-times-web`): the page, grid, reminder line,
+  suggested times, save hook, stylesheet, and their 4 specs, from
+  `apps/web/src/features/usual-times`. Following CI-4 (#170), its
+  `/account/usual-times` route is `usualTimesRoutes(secure)`; `router.tsx` only
+  spreads it under the signed-in route. Meetups import `#usual-times/web`
+  (3 lines). The journey spec that drives the whole router
+  (`suggested-times.journey.spec.tsx`) stays in `apps/web`.
+- `libs/usual-times/api` (`usual-times-api`): both services, both controllers,
+  the `account_usual_times` table, and both specs, plus a new
+  `UsualTimesModule.register(db, auth)` that the root module imports in place
+  of four listed controllers and providers.
+- Shared code the feature needed went into platform libraries (`scope:shared`):
+  - `libs/platform/api`: database token, type, and `openDatabase`; the `user`,
+    `community`, `membership`, and `community_logo` tables; the session and
+    membership guards; and `validation`.
+  - `libs/platform/web`: the API client, account, native shell, and state hooks
+    (`api.ts`, `account.ts`, `native.ts`, `native-urls.ts`, `state.ts`), with
+    their 3 specs.
+  - The old app paths re-export these names, so the other 118 web imports and
+    every API import stayed unchanged while other slices were in flight.
+- `libs/platform/api-testing`: `openFeatureTestApp`, which serves a feature's
+  Nest modules on a migrated in-memory database. It replaces sign-in with a
+  test cookie while the real session guard still runs, and it creates accounts,
+  communities, and memberships in the database. Lint lets only specs import it.
+
+Problems met:
+
+- **The existing test helpers could not move.** `apps/api/src/testing` drives
+  `createApp`, the whole composed app. A library that imports it would import an
+  app and form a cycle: feature, then helpers, then app, then feature. The
+  feature specs now run on `openFeatureTestApp`, which made their setup shorter.
+  One test needs the whole app: that Members never shows usual times. It moved
+  to `apps/api/src/members/usual-times-privacy.spec.ts`. Every other API spec
+  still uses the old helpers. Each feature in Slice 11 will split its specs the
+  same way.
+- **Platform code had to move first.** The feature used the app's guards,
+  database, schema, and validation on the API side, and its API client and
+  state hooks on the web side. A library cannot import an app, so those became
+  platform libraries. Every Slice 11 feature depends on them.
+- **Nest module wiring.** A `register(db, auth)` dynamic module works, as it
+  already does for Meetups. Guards stay classes in `@UseGuards`; the module
+  provides `SessionGuard` and `MembershipGuard` itself.
+- **Database access.** The app's database is typed with every table. Features
+  use `Database` (query builders, no relational schema), which the app's
+  database is assignable to.
+  - `openDatabase(path, schema)` moved to the platform library. The schema
+    still reaches drizzle, because better-auth reads its tables from it.
+    Migrations stay in `apps/api/migrations`.
+  - `usual-times-api:test` lists them as an input, since its test database
+    runs them.
+  - `drizzle.config.ts` lists the library schema files. `drizzle-kit generate`
+    reports no changes.
+- **Session typing.** `SessionGuard` now accepts `SessionAuth`, a one-method
+  interface that better-auth satisfies, instead of the app's `PlatformAuth`
+  type.
+- **Alias resolution.** Libraries are imported as `#<area>/<layer>` (for
+  example `#usual-times/web`), mapped to `libs/<area>/<layer>/src/index.ts`.
+  The mapping is two wildcard entries, so Slice 11 adds no alias lines.
+  `#contracts/*` and `#platform/api/schema` are the only other `#` entries.
+  - `tsconfig.base.json` `paths`: Nx reads these. The web app's
+    `@folkstead/ui/*` and `@folkstead/contracts/*` moved here too, so `web` no
+    longer needs implicit dependencies, and the tag rules apply to every library
+    import.
+  - Root `package.json` `imports`: a `folkstead-source` condition points Vite,
+    Vitest, and drizzle-kit at TypeScript source. The default points Node at
+    `dist/api/libs/...`, where the existing single `tsc` build of `apps/api`
+    already emits library files (`rootDir` is the repository).
+  - The release needs no packaging change. Its `package.json` carries the map,
+    and an extracted build loads under plain Node.
+  - Workspace packages were rejected: each library would need its own build and
+    `package.json`, and the release would need to copy them.
+- **Hidden runtime traps** (both fixed):
+  - drizzle-kit without the condition silently read a stale `dist`.
+    `db:generate` and the renumber tool now pass `--conditions=folkstead-source`.
+  - tsx applies `apps/api/tsconfig.json` (decorators) only to files that config
+    includes. The dev API, demo, and browser-suite API crashed on library Nest
+    code until `include` added `libs/*/api` and `libs/*/contracts`.
+- **Boundary rules added.**
+  - `scope:shared` libraries reach only shared libraries.
+  - `feature:<name>` libraries reach their own feature and shared libraries.
+    Features listed in `eslint.config.mjs` may reach each other, only through
+    the entry alias, because relative paths between projects stay rejected.
+  - Probes for each failed lint: shared importing a feature; API importing web;
+    web importing API; relative imports into a library; a library importing an
+    app; a cycle; production code importing the test app.
+
+Task times, before at `81c5896` and after:
+
+- Method: `nx run-many -t lint typecheck test build` (the CI gate without
+  browser journeys) on a warm local Nx cache, on the Windows laptop, with no
+  remote cache. A trailing comment was appended to one file, the gate run, and
+  the file restored.
+- Two samples per case, with different comments; the table gives the mean.
+  Samples differed by at most 1.5 s.
+- Tasks: 23 before, 38 after.
+
+| Change | Before | After | Tasks that ran after |
+| --- | --- | --- | --- |
+| None | 2.2 s | 2.1 s | none |
+| Inside the feature, web (`usual-times-grid.tsx`) | 26.9 s | 36.4 s | `usual-times-web`, `web`, `web-e2e` (lint, typecheck, test, build) |
+| Inside the feature, API (`usual-times.service.ts`) | 34.3 s | 42.1 s | `usual-times-api`, `api`, `web-e2e` |
+| Another feature, web (`meetup-form.tsx`) | 25.8 s | 30.3 s | `web`, `web-e2e` |
+| Another feature, API (`meetups.service.ts`) | 34.4 s | 34.5 s | `api`, `web-e2e` |
+
+- Verified: a change inside the feature reran only that feature's projects, the
+  app, and `web-e2e`. Both changes to another feature left every
+  `usual-times-*` task cached.
+- Inside the feature costs more because the app still lints and type-checks the
+  library files it imports, and reruns all of its own tests. The library's
+  targets are added on top.
+- The 4.5 s web increase for another feature was not investigated. A likely
+  cause is the web Vite and lint configuration now resolving every alias
+  through `tsconfig.base.json`.
+- The API outside case is unchanged.
+- `web-e2e` (browser journeys) depends on both apps, so it reran in every case,
+  as before. Only Slice 12 can change that.
+
+Tests: web 720, platform-web 47, usual-times-web 23; API 585, usual-times-api 10. Of
+the 11 API Usual Times tests, 10 moved and 1 became the app privacy test; none
+were dropped. Browser journeys: 71 passed locally. Smoke: Usual Times at 390px and
+1280px with demo data, saving a cell and reloading.
+
 **11. Remaining feature libraries.** One PR per feature: Chat, Meetups,
 Profile Dates, Community Admin, Discussions, Direct Messages, Members,
 Invitations, Communities.

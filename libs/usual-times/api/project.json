@@ -1,0 +1,14 @@
+{
+  "name": "usual-times-api",
+  "projectType": "library",
+  "tags": ["layer:api", "feature:usual-times"],
+  "sourceRoot": "libs/usual-times/api/src",
+  "targets": {
+    "lint": { "command": "eslint libs/usual-times/api" },
+    "typecheck": { "command": "tsc -p libs/usual-times/api --noEmit" },
+    "test": {
+      "command": "vitest run --config libs/usual-times/api/vitest.config.ts",
+      "inputs": ["default", "^default", "{workspaceRoot}/apps/api/migrations/**/*"]
+    }
+  }
+}

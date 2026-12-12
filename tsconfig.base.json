@@ -7,6 +7,16 @@
     "verbatimModuleSyntax": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    // Library entry points: `#<area>/<layer>` is `libs/<area>/<layer>/src/index.ts`. Nx reads these paths to build
+    // the project graph, so the module boundary rule applies to every library import. package.json `imports` repeats
+    // the same patterns for Vite and Node. See Slice 10 in docs/plans/ci-and-monorepo-structure.md.
+    "paths": {
+      "#*": ["./libs/*/src/index.ts"],
+      "#contracts/*": ["./libs/contracts/src/*.ts"],
+      "#platform/api/schema": ["./libs/platform/api/src/schema.ts"],
+      "@folkstead/contracts/*": ["./libs/contracts/src/*"],
+      "@folkstead/ui/*": ["./libs/ui/src/*"]
+    }
   }
 }

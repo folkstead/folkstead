@@ -1,0 +1,11 @@
+{
+  "name": "platform-web",
+  "projectType": "library",
+  "tags": ["layer:web", "scope:shared"],
+  "sourceRoot": "libs/platform/web/src",
+  "targets": {
+    "lint": { "command": "eslint libs/platform/web" },
+    "typecheck": { "command": "tsc -p libs/platform/web --noEmit" },
+    "test": { "command": "vitest run --config libs/platform/web/vite.config.ts" }
+  }
+}

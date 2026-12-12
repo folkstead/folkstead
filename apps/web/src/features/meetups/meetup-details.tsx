@@ -12,7 +12,7 @@ import { formatMeetupCalendar } from "./meetup-calendar";
 import { answerLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
 import { useDeviceCalendar } from "./device-calendar/use-device-calendar";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
-import { UsualTimesReminderLine } from "../usual-times/usual-times-reminder";
+import { UsualTimesReminderLine } from "#usual-times/web";
 import { MeetupFeedbackPanel } from "./meetup-feedback";
 import { RsvpControls } from "./rsvp-controls";
 

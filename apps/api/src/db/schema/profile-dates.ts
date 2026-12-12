@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
 import { profileSectionIcons } from "../../../../../libs/contracts/src/profile-dates.js";
-import { community, membership } from "./core.js";
+import { community, membership } from "#platform/api/schema";
 
 export const profileDateSettings = sqliteTable("profile_date_settings", {
   communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),

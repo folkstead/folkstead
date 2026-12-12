@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwind from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { defaultClientConditions } from "vite";
 import { defineConfig } from "vitest/config";
 import type { Plugin } from "vitest/config";
 import { z } from "zod";
@@ -77,7 +78,8 @@ function nativeViewport(): Plugin {
 export default defineConfig(({ mode }) => ({
   root,
   // The `paths` in tsconfig.json map the @folkstead aliases for the dev server, builds, and tests alike.
-  resolve: { tsconfigPaths: true },
+  // Workspace libraries resolve to their TypeScript source through the `folkstead-source` condition in package.json `imports`.
+  resolve: { tsconfigPaths: true, conditions: ["folkstead-source", ...defaultClientConditions] },
   define: {
     "import.meta.env.VITE_FOLKSTEAD_DEMO": JSON.stringify(process.env.FOLKSTEAD_DEMO === "1"),
     "import.meta.env.VITE_FOLKSTEAD_APP_VERSION": JSON.stringify(appVersion),

@@ -7,5 +7,6 @@
     "types": ["node"],
     "rootDir": "../.."
   },
-  "include": ["**/*.ts", "../../libs/contracts/src/**/*.ts"]
+  // tsx applies these options (decorators among them) only to included files, so the API-side libraries are included too.
+  "include": ["**/*.ts", "../../libs/contracts/src/**/*.ts", "../../libs/*/api/src/**/*.ts", "../../libs/*/contracts/src/**/*.ts"]
 }

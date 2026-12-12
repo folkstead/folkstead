@@ -7,6 +7,20 @@
   "engines": {
     "node": "24.19.0"
   },
+  "imports": {
+    "#*": {
+      "folkstead-source": "./libs/*/src/index.ts",
+      "default": "./dist/api/libs/*/src/index.js"
+    },
+    "#contracts/*": {
+      "folkstead-source": "./libs/contracts/src/*.ts",
+      "default": "./dist/api/libs/contracts/src/*.js"
+    },
+    "#platform/api/schema": {
+      "folkstead-source": "./libs/platform/api/src/schema.ts",
+      "default": "./dist/api/libs/platform/api/src/schema.js"
+    }
+  },
   "scripts": {
     "dev:demo": "tsx --tsconfig apps/api/tsconfig.json apps/api/src/demo/launch.ts",
     "dev": "nx run-many -t dev --parallel=2",
@@ -15,7 +29,7 @@
     "test": "nx run-many -t test",
     "build": "nx run-many -t build",
     "e2e": "tsx apps/web-e2e/run.ts",
-    "db:generate": "drizzle-kit generate --config apps/api/drizzle.config.ts",
+    "db:generate": "node --conditions=folkstead-source node_modules/drizzle-kit/bin.cjs generate --config apps/api/drizzle.config.ts",
     "db:renumber": "node tools/migration-journal.ts renumber"
   },
   "dependencies": {

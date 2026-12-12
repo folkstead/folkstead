@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
-import { membership } from "./core.js";
+import { membership } from "#platform/api/schema";
 
 export const meetup = sqliteTable("meetup", {
   id: text("id").primaryKey(),

@@ -22,26 +22,48 @@ const layers = {
   deploy: ["deploy"]
 };
 
+/**
+ * Feature libraries (`libs/<feature>/{web,api,contracts}`, tagged `feature:<name>`) reach their own feature's
+ * libraries and the shared ones (`scope:shared`). A feature that needs another feature lists it here, and reaches
+ * it through that feature's entry point: each library is imported only through the aliases in tsconfig.base.json,
+ * which name its entry files, since relative imports between projects are rejected. Shared libraries reach only
+ * shared libraries. Apps compose features, so they reach any library. See Slice 10 in
+ * docs/plans/ci-and-monorepo-structure.md.
+ */
+const features = {
+  "usual-times": []
+};
+
 /** The module boundary rule, allowing only the given relative imports (regular expressions) into other projects. */
 const boundaries = (...allow) => ({
   "@nx/enforce-module-boundaries": ["error", {
     allow,
-    depConstraints: Object.entries(layers).map(([layer, reaches]) => ({
-      sourceTag: `layer:${layer}`,
-      onlyDependOnLibsWithTags: reaches.map((target) => `layer:${target}`)
-    }))
+    depConstraints: [
+      ...Object.entries(layers).map(([layer, reaches]) => ({
+        sourceTag: `layer:${layer}`,
+        onlyDependOnLibsWithTags: reaches.map((target) => `layer:${target}`)
+      })),
+      { sourceTag: "scope:shared", onlyDependOnLibsWithTags: ["scope:shared"] },
+      ...Object.entries(features).map(([feature, reaches]) => ({
+        sourceTag: `feature:${feature}`,
+        onlyDependOnLibsWithTags: ["scope:shared", ...[feature, ...reaches].map((target) => `feature:${target}`)]
+      }))
+    ]
   }]
 });
 
 /** The API and browser tests run on Node without alias rewriting, so they reach contracts by relative path. */
 const contractsByPath = String.raw`^(\.\./)+libs/contracts/src/`;
 
+const noApps = { regex: "^(\\.\\./)+apps/", message: "Libraries must not import from apps." };
+const specsOnly = { name: "#platform/api-testing", message: "Only specs may import #platform/api-testing." };
+
 export default tseslint.config(
   { ignores: ["dist/**", ".nx/**", "playwright-report/**", "test-results/**", "apps/native/android/**"] },
   {
     files: ["**/*.ts", "**/*.tsx"],
     extends: tseslint.configs.recommendedTypeChecked,
-    languageOptions: { parserOptions: { project: ["./libs/*/tsconfig.json", "./apps/*/tsconfig.json", "./tools/tsconfig.json", "./deploy/gce/tsconfig.json"] } },
+    languageOptions: { parserOptions: { project: ["./libs/*/tsconfig.json", "./libs/*/*/tsconfig.json", "./apps/*/tsconfig.json", "./tools/tsconfig.json", "./deploy/gce/tsconfig.json"] } },
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" },
     plugins: { "@nx": nx },
     rules: {
@@ -58,7 +80,7 @@ export default tseslint.config(
   { files: ["apps/web/vite.config.ts"], rules: boundaries(String.raw`^\.\./\.\./tools/app-version-history\.ts$`) },
   {
     // Loading is shown with a spinner or skeleton, never with words. See docs/ui-style-guide.md, Feedback and States.
-    files: ["apps/web/src/**/*.tsx", "libs/ui/src/**/*.tsx"],
+    files: ["apps/web/src/**/*.tsx", "libs/ui/src/**/*.tsx", "libs/*/web/src/**/*.tsx"],
     ignores: ["**/*.spec.tsx"],
     rules: {
       "no-restricted-syntax": ["error", ...["JSXText[value", "Literal[value", "TemplateElement[value.raw"].map((node) => ({
@@ -76,18 +98,20 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": ["error", { patterns: [{
         regex: "^(\\.\\./)+libs/",
-        message: "Import shared code through @folkstead/ui/* or @folkstead/contracts/*, not a relative path into libs."
+        message: "Import shared code through its alias in tsconfig.base.json, not a relative path into libs."
       }] }]
     }
   },
   {
     // Libraries stay independent of the apps that use them.
     files: ["libs/**/*.ts", "libs/**/*.tsx"],
-    rules: {
-      "no-restricted-imports": ["error", { patterns: [{
-        regex: "^(\\.\\./)+apps/",
-        message: "Libraries must not import from apps."
-      }] }]
-    }
-  }
+    rules: { "no-restricted-imports": ["error", { patterns: [noApps] }] }
+  },
+  {
+    // The feature test app stands in for sign-in, so only specs may use it.
+    files: ["libs/**/*.ts"],
+    ignores: ["**/*.spec.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: [noApps], paths: [specsOnly] }] }
+  },
+  { files: ["apps/api/**/*.ts"], ignores: ["**/*.spec.ts"], rules: { "no-restricted-imports": ["error", { paths: [specsOnly] }] } }
 );

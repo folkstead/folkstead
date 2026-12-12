@@ -158,7 +158,8 @@ export function renumberMigrations({ base, folder, config }: RenumberOptions): R
   }
 
   const generate = (...args: string[]) => {
-    const result = spawnSync(process.execPath, [drizzleKit, "generate", "--config", config, ...args], { stdio: "inherit" });
+    // The schema imports workspace libraries; the condition resolves them to source rather than to a stale build.
+    const result = spawnSync(process.execPath, ["--conditions=folkstead-source", drizzleKit, "generate", "--config", config, ...args], { stdio: "inherit" });
     if (result.status !== 0) throw new Error(`drizzle-kit generate ${args.join(" ")} failed${result.status === null ? "" : ` with exit code ${result.status}`}.`);
   };
   const renumbered: RenumberResult["renumbered"] = [];

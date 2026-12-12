@@ -7,7 +7,7 @@ import { arrivalNoteMaxLength, createMeetupSchema, meetupDetailSchema, meetupMod
 import type { CreateMeetup, MeetupDetail } from "@folkstead/contracts/meetup";
 import { BackLink, Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { NoticeContext } from "../../state";
-import { SuggestedTimes } from "../usual-times/suggested-times";
+import { SuggestedTimes } from "#usual-times/web";
 import { MeetupStatus, MeetupTime, modeLabels, wallTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";

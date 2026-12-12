@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
 import { chatEmojis } from "../../../../../libs/contracts/src/chat.js";
-import { membership, user } from "./core.js";
+import { membership, user } from "#platform/api/schema";
 
 // A private 1:1 conversation between two memberships of one community. The pair is stored in a fixed
 // order (low < high) so each unordered pair has exactly one conversation. Direct messages live only in these
