@@ -69,7 +69,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toBeFocused();
     await expect(page.getByRole("status").filter({ hasText: "Sober Date moved to position 1." })).toBeAttached();
     await expect(previewFields).toHaveText(["Sober Date", "Birthday"]);
-    const canvas = page.getByRole("region", { name: "Date Fields and Sections", exact: true });
+    const canvas = page.getByRole("region", { name: "Fields and Sections", exact: true });
     await canvas.evaluate(async (element) => {
       await Promise.allSettled(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
       const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
@@ -262,7 +262,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member.getByRole("link", { name: "South owner Owner", exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "North member (You)", exact: true })).toHaveCount(0);
     await member.getByRole("link", { name: "Profile", exact: true }).click();
-    await expect(member.getByText("There are no Profile Dates available to edit.", { exact: true })).toBeVisible();
+    await expect(member.getByText("There are no profile fields to edit yet.", { exact: true })).toBeVisible();
     await expect(birthdayMonth).toHaveCount(0);
     const sharedMembership = sharedLink.pathname.split("/").at(-1);
     const wrongCommunityProfile = new URL(member.url()).pathname.replace(/\/profile$/, "/members/" + sharedMembership);
@@ -274,13 +274,13 @@ test("owners arrange profile dates and members share them independently within e
     await page.goto(settingsPath);
     await page.getByRole("button", { name: "Edit Birthday", exact: true }).click();
     await page.getByRole("button", { name: "Archive Birthday", exact: true }).click();
-    await expect(page.getByText(/saved dates stay private when restored/i)).toBeVisible();
+    await expect(page.getByText(/saved values stay private when restored/i)).toBeVisible();
     await saveSettings(page);
     await member.reload();
-    await expect(member.getByRole("heading", { name: "Manage Saved Dates", exact: true })).toBeVisible();
+    await expect(member.getByRole("heading", { name: "Manage Saved Details", exact: true })).toBeVisible();
     await member.getByRole("button", { name: "Delete Birthday", exact: true }).click();
     await expect(member.getByText("Birthday deleted.", { exact: true })).toBeVisible();
-    await expect(member.getByRole("heading", { name: "Manage Saved Dates", exact: true })).toBeHidden();
+    await expect(member.getByRole("heading", { name: "Manage Saved Details", exact: true })).toBeHidden();
     await page.getByRole("button", { name: "Restore Birthday", exact: true }).click();
     await saveSettings(page);
     await member.reload();

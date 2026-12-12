@@ -60,9 +60,10 @@ export function PrivacyAndAccessPage({ community, chatHistory }: { community: Co
       </section>
       <ChatHistoryForm community={community} chatHistory={chatHistory} />
       <section className="panel admin-prose">
-        <PanelHeading icon="calendar"><h2>Profile Dates</h2></PanelHeading>
+        <PanelHeading icon="calendar"><h2>Profile Fields</h2></PanelHeading>
         <p>Dates are private by default, including from community owners. Members can share an individual date with members they select or with all Community Members, when the field allows it. Only the member can see who they selected.</p>
-        <p>Saving Only Me or archiving a field clears its existing sharing choices and keeps saved dates private. Removing an audience from a field clears the choices that used it. If you allow sharing again, members can choose to share that date again.</p>
+        <p>Saving Only Me or archiving a field clears its existing sharing choices and keeps saved dates private. Removing an audience from a date field clears the choices that used it. If you allow sharing again, members can choose to share that date again.</p>
+        <p>Choice fields, such as Volunteer interests, are Community Visible: a member’s choices appear on their profile for Community Members only after they confirm, and they can save a draft first or leave the field blank.</p>
         <p><Link to="/c/$slug/admin/profile-fields" params={{ slug }}>Profile Fields</Link></p>
       </section>
     </div>

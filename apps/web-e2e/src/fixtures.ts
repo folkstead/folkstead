@@ -109,13 +109,25 @@ export async function fillDate(page: Page, name: string, format: "month-day" | "
   await editor.getByRole("button", { name: "Add field", exact: true }).click();
 }
 
+/** Completes the Add Choice Field inspector with a name and options, then adds the field. */
+export async function fillChoice(page: Page, name: string, options: string[]) {
+  const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
+  await expect(editor.getByRole("heading", { name: "Add Choice Field", exact: true })).toBeVisible();
+  await editor.getByLabel("Field name", { exact: true }).fill(name);
+  for (const [index, label] of options.entries()) {
+    if (index > 0) await editor.getByRole("button", { name: "Add option", exact: true }).click();
+    await editor.getByLabel("Option " + (index + 1), { exact: true }).fill(label);
+  }
+  await editor.getByRole("button", { name: "Add field", exact: true }).click();
+}
+
 export async function saveSettings(page: Page) {
   const [response] = await Promise.all([
     page.waitForResponse((request) => request.request().method() === "PUT" && request.url().endsWith("/profile-dates/settings")),
     page.getByRole("button", { name: "Save changes", exact: true }).click(),
   ]);
   expect(response.status()).toBe(200);
-  await expect(page.getByText("Profile Dates settings saved.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Profile fields saved.", { exact: true })).toBeVisible();
 }
 
 /** Opens the header's account menu and returns it. */
