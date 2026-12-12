@@ -1,7 +1,7 @@
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist/**", ".nx/**", "playwright-report/**", "test-results/**"] },
+  { ignores: ["dist/**", ".nx/**", "playwright-report/**", "test-results/**", "apps/native/android/**"] },
   {
     files: ["**/*.ts", "**/*.tsx"],
     extends: tseslint.configs.recommendedTypeChecked,

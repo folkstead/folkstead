@@ -52,3 +52,36 @@ it("loads signed-out status without seeding, disables dependent actions, and ret
     vi.unstubAllGlobals();
   }
 });
+
+it("saves the native session to disk before leaving the page when entering as a persona", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const order: string[] = [];
+  const fetcher = vi.fn<typeof fetch>((input) => {
+    order.push(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+    return Promise.resolve(Response.json({ seeded: true }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("location", { assign: (url: string) => order.push("assign " + url) });
+  vi.resetModules();
+  vi.doMock("../native", () => ({
+    isNative: true,
+    urls: { api: (path: string) => path },
+    flushSession: () => { order.push("flush"); return Promise.resolve(); },
+  }));
+  const { DevDemoPage: Page } = await import("./dev-demo");
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(() => Promise.resolve(root.render(<Page />)));
+    const enter = [...container.querySelectorAll("button")].find((node) => node.textContent === "Enter as Alex");
+    if (!enter) throw new Error("Missing button: Enter as Alex");
+    await act(() => Promise.resolve(enter.click()));
+    expect(order).toEqual(["/api/dev/demo", "/api/dev/demo/enter/alex", "flush", "assign /communities"]);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.doUnmock("../native");
+    vi.unstubAllGlobals();
+  }
+});

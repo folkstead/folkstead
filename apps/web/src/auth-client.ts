@@ -1,3 +1,5 @@
 import { createAuthClient } from "better-auth/client";
+import { isNative, urls } from "./native";
 
-export const auth = createAuthClient();
+// The native app calls the backend across origins and sends the session cookie with credentials.
+export const auth = createAuthClient(isNative ? { baseURL: urls.apiOrigin, fetchOptions: { credentials: "include" } } : {});

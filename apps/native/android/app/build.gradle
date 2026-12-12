@@ -1,0 +1,73 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+
+def appVersionCode = providers.environmentVariable('ANDROID_VERSION_CODE').getOrElse('1')
+if (!(appVersionCode ==~ /[1-9][0-9]{0,9}/) || appVersionCode.toLong() > 2_100_000_000L) {
+    throw new GradleException('ANDROID_VERSION_CODE must be an integer from 1 to 2100000000.')
+}
+def appVersionName = providers.environmentVariable('ANDROID_VERSION_NAME').getOrElse('1.0').trim()
+if (!appVersionName) throw new GradleException('ANDROID_VERSION_NAME must not be blank.')
+
+android {
+    namespace = "app.folkstead"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "app.folkstead"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode appVersionCode.toInteger()
+        versionName appVersionName
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    buildTypes {
+        debug {
+            // Installs beside the release app as "Folkstead Dev".
+            applicationIdSuffix '.debug'
+        }
+        release {
+            // Upload signing waits for the store slice, so a release build is unsigned.
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+}
+
+apply from: 'capacitor.build.gradle'
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def debug = variant.buildType == 'debug'
+        def name = variant.name.capitalize()
+        def checkAssets = tasks.register("verify${name}WebAssets") {
+            doLast {
+                def configFile = file('src/main/assets/capacitor.config.json')
+                if (!configFile.isFile() || !file('src/main/assets/public/index.html').isFile()) {
+                    throw new GradleException('Build and sync the native web assets first.')
+                }
+                def config = new groovy.json.JsonSlurper().parse(configFile)
+                if (config.webDir != (debug ? '../../dist/native-debug' : '../../dist/native') ||
+                    config.server.hostname != (debug ? 'localhost' : 'android.folkstead.app') ||
+                    config.server.androidScheme != (debug ? 'http' : 'https') ||
+                    config.server.url || config.server.allowNavigation || config.server.cleartext) {
+                    throw new GradleException("Sync bundled web assets for the ${variant.name} variant before building.")
+                }
+            }
+        }
+        tasks.matching { it.name == "merge${name}Assets" }.configureEach { dependsOn(checkAssets) }
+    }
+}

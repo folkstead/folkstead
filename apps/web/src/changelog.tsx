@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import { Button } from "../../../libs/ui/src/controls";
+import { isNative } from "./native";
 
 // A separate chunk, so the history stays out of the main bundle.
 const loadReleases = async () => (await import("virtual:folkstead-changelog")).default;
@@ -120,7 +121,8 @@ export function ReleaseUpdate({ version }: { version: string }) {
   const dismissed = useRef<string>(undefined);
 
   useEffect(() => {
-    if (!releaseVersion.test(version)) return;
+    // The app bundles its own assets, so a refresh could not load a newer release.
+    if (isNative || !releaseVersion.test(version)) return;
     const controller = new AbortController();
     let checking = false;
     async function check() {

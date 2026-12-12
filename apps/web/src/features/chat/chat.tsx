@@ -7,6 +7,7 @@ import type { SharedThread } from "../../../../../libs/contracts/src/conversatio
 import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
 import { Button, EmptyState, Field, PageHeader, Textarea } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
+import { openEventStream, urls } from "../../native";
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
 import { attachmentId, attachmentTitle, chatAttachment, chatDraft, chatIncoming, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, sameAttachment, saveChatAttachment, saveChatDraft, saveChatIncoming, saveChatOutbound, saveChatReply, subscribeChatAttempt, takeChatAttachment } from "./draft-store";
 import type { ChatDraftAttachment, ChatSendAttempt } from "./draft-store";
@@ -179,10 +180,10 @@ function MessageActions({ message, community, feed, canPost, onReply, onChanged 
     setCopyStatus("");
     try {
       if (!navigator.clipboard) throw new Error("Clipboard unavailable");
-      await navigator.clipboard.writeText(location.origin + feedUrl(community.slug, feed, message.id));
+      await navigator.clipboard.writeText(urls.share(feedUrl(community.slug, feed, message.id)));
       setCopyStatus("Link copied.");
     } catch {
-      setCopyStatus("We couldn’t copy the link. Copy it from your browser’s address bar instead.");
+      setCopyStatus("We couldn’t copy the link. Please try again.");
     }
   }
 
@@ -715,7 +716,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     const opened = () => { void catchUpRef.current(); void refreshRead().then(() => advanceReadRef.current()); };
     const connect = () => {
       events?.close();
-      events = new EventSource(base + "/events");
+      events = openEventStream(base + "/events");
       events.addEventListener("wakeup", wake);
       events.addEventListener("open", opened);
       events.addEventListener("error", () => {

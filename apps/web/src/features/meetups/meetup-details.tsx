@@ -5,6 +5,7 @@ import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedM
 import type { MeetupDetail } from "../../../../../libs/contracts/src/meetup";
 import { BackLink, Button, Notice, PageHeader } from "../../../../../libs/ui/src/controls";
 import { Icon } from "../../../../../libs/ui/src/icons";
+import { urls, isNative } from "../../native";
 import { NoticeContext } from "../../state";
 import { stageChatMeetup } from "../chat/draft-store";
 import { formatMeetupCalendar } from "./meetup-calendar";
@@ -27,7 +28,8 @@ export function MeetupDetails({ community, initial }: { community: Community; in
   const params = { slug: community.slug, meetupId: meetup.id };
   const writeBlocked = action.pending || refreshing || !!refreshError;
   const start = Date.parse(meetup.startAt);
-  const showCalendar = meetup.status === "confirmed" && expiredStart !== start && start > Date.now();
+  // A blob download does nothing in the native WebView; a native calendar action replaces it there.
+  const showCalendar = !isNative && meetup.status === "confirmed" && expiredStart !== start && start > Date.now();
   const calendarBlocked = writeBlocked || action.conflict || action.uncertain;
   const version = attempt?.version;
   const stale = version !== undefined && version !== meetup.version;
@@ -49,7 +51,7 @@ export function MeetupDetails({ community, initial }: { community: Community; in
   function downloadCalendar() {
     if (!showCalendar || calendarBlocked || start <= Date.now()) return;
     const location = router.buildLocation({ to: "/c/$slug/meetups/$meetupId", params });
-    const url = new URL(location.href, window.location.origin);
+    const url = new URL(urls.share(location.href));
     const file = new Blob([formatMeetupCalendar(meetup, url)], { type: "text/calendar;charset=utf-8" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(file);

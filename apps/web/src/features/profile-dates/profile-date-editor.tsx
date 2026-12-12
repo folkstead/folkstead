@@ -4,6 +4,7 @@ import { allowsCommunityMembers, allowsSelectedMembers, isProfileDateValue, self
 import type { SelfProfileDates } from "../../../../../libs/contracts/src/profile-dates";
 import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { api, apiAction, ApiError, communityPath, jsonPost } from "../../api";
+import { urls } from "../../native";
 import { NoticeContext, useAction } from "../../state";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { describeRecipients, RecipientPicker, useMemberDirectory } from "./recipient-picker";
@@ -145,8 +146,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
 
   async function copyLink() {
     setCopyFallback("");
-    const url = new URL("/c/" + encodeURIComponent(community.slug) + "/members/" + encodeURIComponent(profile.membershipId),
-      window.location.origin);
+    const url = new URL(urls.share("/c/" + encodeURIComponent(community.slug) + "/members/" + encodeURIComponent(profile.membershipId)));
     try {
       await navigator.clipboard.writeText(url.href);
       notice("Profile link copied.");

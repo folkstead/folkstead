@@ -1,0 +1,22 @@
+{
+  "name": "native",
+  "projectType": "application",
+  "sourceRoot": "apps/native",
+  "targets": {
+    "lint": { "command": "eslint apps/native", "inputs": ["{projectRoot}/*.ts", "{projectRoot}/tsconfig.json", "shared"] },
+    "typecheck": { "command": "tsc -p apps/native --noEmit", "inputs": ["{projectRoot}/*.ts", "{projectRoot}/tsconfig.json", "shared"] },
+    "sync-debug": {
+      "command": "tsx apps/native/run-capacitor.ts sync debug",
+      "dependsOn": ["web:build-native-debug"]
+    },
+    "sync": {
+      "command": "tsx apps/native/run-capacitor.ts sync release",
+      "dependsOn": ["web:build-native"]
+    },
+    "android-debug": {
+      "command": "tsx apps/native/run-capacitor.ts gradle debug :app:assembleDebug",
+      "dependsOn": ["sync-debug"],
+      "outputs": ["{projectRoot}/android/app/build/outputs/apk/debug"]
+    }
+  }
+}

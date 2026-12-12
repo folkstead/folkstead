@@ -5,6 +5,7 @@ import { Button, ChevronIcon, Chip, EmptyState, PageHeader } from "../../../../l
 import { Icon } from "../../../../libs/ui/src/icons";
 import { communityPath } from "../api";
 import { enterChatCommunity } from "../features/chat/draft-store";
+import { urls } from "../native";
 
 export function CommunityMark({ name, logo }: { name: string; logo?: string | undefined }) {
   return logo
@@ -31,7 +32,7 @@ export function CommunityPreview({ name, purpose, theme, logo }: {
 export function communityLogo(community: Community) {
   if (!community.hasLogo) return undefined;
   const path = communityPath(community.id) + "/logo";
-  return community.logoVersion ? path + "?v=" + encodeURIComponent(community.logoVersion) : path;
+  return urls.api(community.logoVersion ? path + "?v=" + encodeURIComponent(community.logoVersion) : path);
 }
 
 export function CommunitiesPage({ communities }: { communities: Community[] }) {

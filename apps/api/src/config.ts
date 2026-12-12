@@ -12,7 +12,24 @@ export interface AppConfig {
   secret: string;
   databasePath: string;
   local: boolean;
+  /** Exact WebView origins of the native app that may make credentialed cross-origin calls. */
+  nativeOrigins: readonly string[];
   demo?: { cookiePrefix: string };
+}
+
+const releaseNativeOrigin = "https://android.folkstead.app";
+const debugNativeOrigin = "http://localhost";
+
+function readNativeOrigins(value: string | undefined, local: boolean): string[] {
+  if (value === undefined || value.trim() === "") return [];
+  const allowed = local ? [releaseNativeOrigin, debugNativeOrigin] : [releaseNativeOrigin];
+  const origins = value.split(",").map((entry) => entry.trim());
+  for (const origin of origins) {
+    if (!allowed.includes(origin)) {
+      throw new Error("FOLKSTEAD_NATIVE_ORIGINS must list only " + allowed.join(" or ") + ".");
+    }
+  }
+  return [...new Set(origins)];
 }
 
 export function readConfig(env: NodeJS.ProcessEnv) {
@@ -46,6 +63,7 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   const config: AppConfig = {
     origin: configuredUrl.origin,
     local,
+    nativeOrigins: readNativeOrigins(env.FOLKSTEAD_NATIVE_ORIGINS, local),
     ...(demo ? { demo: { cookiePrefix: demo.cookiePrefix } } : {}),
     secret,
     databasePath: resolve(dataDirectory, "folkstead.sqlite"),

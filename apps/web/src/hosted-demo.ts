@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isNative, urls } from "./native";
 
 /**
  * Asks the API once whether it serves the demo. Development builds decide at
@@ -20,7 +21,7 @@ export function demoProbe(request: () => Promise<Response>) {
   };
 }
 
-export const hostedDemo = demoProbe(() => fetch("/api/dev/demo"));
+export const hostedDemo = demoProbe(() => isNative ? fetch(urls.api("/api/dev/demo"), { credentials: "include" }) : fetch("/api/dev/demo"));
 
 /** Production builds deployed as the public demo. */
 export const hostedBuild = !import.meta.env.DEV;

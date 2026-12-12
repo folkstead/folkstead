@@ -25,7 +25,7 @@ describe("platform authentication through HTTP", () => {
     inbox = await openLocalInbox();
     transport = createMailService(inbox.url, "folkstead@example.test");
     runtime = await createApp(
-      { origin, databasePath: join(directory, "test.sqlite"), secret: randomBytes(32).toString("hex"), local: true },
+      { origin, databasePath: join(directory, "test.sqlite"), secret: randomBytes(32).toString("hex"), local: true, nativeOrigins: [] },
       {
         async send(message) {
           if (message.subject.includes("Verify")) verificationAttempts++;
