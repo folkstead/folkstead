@@ -293,6 +293,10 @@ community without wrapping.
 - Add 1:1 messages and a current-community member picker. Require participant
   authorization on every operation, including links, read state, and live
   updates. Community owners receive no general access to private conversations.
+- Follow the [Compact Chat layout](#compact-chat-layout) for direct messages
+  and for starting a new one, on phones and desktop: no visible page title
+  block, conversations listed in the desktop rail and the phone tab row, the
+  start-a-chat action as an icon beside search, and the one-row composer.
 - Before approval, establish who can review submitted evidence, blocking and
   unblocking behavior, retention, and what happens to history on departure or
   account deletion. Explain that blocking DMs leaves shared-feed posts visible.

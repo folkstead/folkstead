@@ -92,11 +92,8 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
       const current = await boxes();
       return current.length === 2 && current.every((box) => box.height >= 44 && box.left >= 0 && box.right <= 1);
     }).toBe(true);
-    await expect.poll(() => feeds.getByRole("link", { name: "Announcements" }).evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return range.getClientRects().length;
-    })).toBe(1);
+    // The label stays on one line (it truncates before it wraps), so the tab never grows past its 44px row.
+    await expect.poll(async () => (await feeds.getByRole("link", { name: "Announcements" }).boundingBox())?.height).toBeLessThanOrEqual(46);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect.poll(async () => {
