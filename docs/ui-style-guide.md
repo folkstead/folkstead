@@ -64,11 +64,12 @@ Use tokens by role. Do not write literal colors in feature styles.
 
 ## Typography
 
-Use the system sans for interface text and the heading face for the brand,
-page titles, and mark initials only. Use weights 400, 600, and 700.
+Use the system sans for interface text and the brand wordmark, and the heading
+face for page titles and mark initials only. Use weights 400, 600, and 700.
 
 | Role | Element or class | Size | Weight |
 | --- | --- | --- | --- |
+| Brand wordmark | `.brand` | 1.1875rem, system sans, tracking -0.025em | 700 |
 | Page title | `h1` | 1.75–2.125rem, heading face | 700 |
 | Section title | `h2` | 1.125rem | 700 |
 | Item title | `h3` | 1rem | 600 |

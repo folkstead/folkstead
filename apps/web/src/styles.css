@@ -38,7 +38,7 @@ main:focus { outline: none; }
   .release-update-heading { padding: 24px 32px 12px; }
   .release-update-actions { padding: 16px 32px; }
 }
-.brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--foreground); text-decoration: none; font-family: var(--font-heading); font-size: 1.3125rem; font-weight: 700; letter-spacing: -.01em; }
+.brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--foreground); text-decoration: none; font-family: var(--font-sans); font-size: 1.1875rem; font-weight: 700; letter-spacing: -.025em; }
 .brand-mark { flex: none; }
 .brand-mark-tile { fill: var(--primary); }
 .brand-mark-glyph { fill: var(--primary-foreground); }
