@@ -26,7 +26,8 @@ tar -cf "$stage/layer.tar" --owner=0 --group=0 --numeric-owner --mode='a+rX,go-w
 gcloud auth print-access-token | crane auth login "$region-docker.pkg.dev" -u oauth2accesstoken --password-stdin
 # The intermediate manifest is left untagged; the repository's cleanup policy removes it.
 crane append --platform linux/amd64 --base "$base" --new_layer "$stage/layer.tar" --new_tag "$repository:$revision"
-image=$(crane mutate "$repository:$revision" --workdir /app --cmd /app/main.ts --tag "$repository:$revision")
+# MSYS_NO_PATHCONV stops Git Bash on Windows rewriting /app into a Windows path.
+image=$(MSYS_NO_PATHCONV=1 crane mutate "$repository:$revision" --workdir /app --cmd /app/main.ts --tag "$repository:$revision")
 digest=$(crane digest "$repository:$revision")
 echo "Pushed $image ($digest)"
 
