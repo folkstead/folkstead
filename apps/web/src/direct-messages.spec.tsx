@@ -297,7 +297,7 @@ describe("starting a conversation", () => {
   });
 
   it("offers Message on another member's profile and opens the conversation", async () => {
-    const profile = { displayName: "River", isViewer: false, fields: [], layout: { fieldIds: [], sections: [] } };
+    const profile = { displayName: "River", isViewer: false, fields: [], layout: { sections: [] } };
     const { calls } = mockApi({
       ["GET /api/communities/" + communityId + "/members/" + riverId + "/profile"]: profile,
       ["POST " + base]: conversation(),
@@ -310,7 +310,7 @@ describe("starting a conversation", () => {
   });
 
   it("hides Message on your own profile and when direct messages are off", async () => {
-    const profile = { displayName: "River", isViewer: false, fields: [], layout: { fieldIds: [], sections: [] } };
+    const profile = { displayName: "River", isViewer: false, fields: [], layout: { sections: [] } };
     mockApi({
       ["GET /api/communities/" + communityId + "/members/" + riverId + "/profile"]: { ...profile, isViewer: true },
     });
