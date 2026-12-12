@@ -15,6 +15,7 @@ const birthday = "20000000-0000-4000-8000-000000000001";
 const firstMeeting = "20000000-0000-4000-8000-000000000002";
 const soberDate = "20000000-0000-4000-8000-000000000003";
 const anniversary = "20000000-0000-4000-8000-000000000004";
+const datesSection = "30000000-0000-4000-8000-000000000009";
 const initial: ProfileDateSettings = {
   revision: 7,
   fields: [
@@ -24,8 +25,7 @@ const initial: ProfileDateSettings = {
     { id: anniversary, name: "Anniversary", helpText: "", type: "date", format: "month-day", archived: false, sharing: "member-chooses" },
   ],
   layout: {
-    fieldIds: [birthday],
-    sections: [{
+    sections: [{ id: datesSection, name: "Dates", icon: null, fieldIds: [birthday], subsections: [] }, {
       id: "30000000-0000-4000-8000-000000000001", name: "Milestones", icon: null, fieldIds: [firstMeeting, anniversary],
       subsections: [{ id: "30000000-0000-4000-8000-000000000002", name: "Recovery", fieldIds: [soberDate] }],
     }],
@@ -114,13 +114,15 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     act(() => button(container, "Edit section Milestones").click());
     expect(inspector.querySelector("input")?.value).toBe("Milestones");
     act(() => button(inspector, "Remove section Milestones").click());
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Milestones removed. Its fields moved to Dates.");
+    expect(document.activeElement).toBe(button(container, "Edit section Dates"));
     expect(previewOrder()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
     await act(() => { button(container, "Save changes").click(); return Promise.resolve(); });
     const body = requests[0]?.body;
     if (typeof body !== "string") throw new Error("Missing settings update");
     expect(updateProfileDateSettingsSchema.parse(JSON.parse(body))).toEqual({
       expectedRevision: 7, fields: initial.fields,
-      layout: { fieldIds: [birthday, anniversary, firstMeeting, soberDate], sections: [] },
+      layout: { sections: [{ id: datesSection, name: "Dates", icon: null, fieldIds: [birthday, anniversary, firstMeeting, soberDate], subsections: [] }] },
     });
     expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/draft is still here/);
     expect(previewOrder()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
@@ -254,7 +256,7 @@ it("lets the owner choose a section icon and saves it with the layout", async ()
     await act(() => { named("Save changes").click(); return Promise.resolve(); });
     const body = requests.find(({ method }) => method === "PUT")?.body;
     if (typeof body !== "string") throw new Error("Missing settings update");
-    expect(updateProfileDateSettingsSchema.parse(JSON.parse(body)).layout.sections[0]).toMatchObject({ name: "Milestones", icon: "graduation-cap" });
+    expect(updateProfileDateSettingsSchema.parse(JSON.parse(body)).layout.sections[1]).toMatchObject({ name: "Milestones", icon: "graduation-cap" });
 
     act(() => named("Edit section Milestones").click());
     act(() => named("Add subsection").click());
@@ -263,6 +265,94 @@ it("lets the owner choose a section icon and saves it with the layout", async ()
     act(() => root.unmount());
     container.remove();
     vi.unstubAllGlobals();
+  }
+});
+
+function render(initialSettings: ProfileDateSettings) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  act(() => root.render(<ProfileDateSettingsPage community={community} initial={initialSettings} />));
+  const named = (name: string) => {
+    const found = Array.from(container.querySelectorAll("button")).find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent?.trim()) === name);
+    if (!found) throw new Error("Missing button " + name);
+    return found;
+  };
+  const sectionNames = () => Array.from(container.querySelectorAll(".date-structure .date-group > .date-group-header button.date-group-name"),
+    (node) => node.textContent);
+  const cleanup = () => {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  };
+  return { container, named, sectionNames, cleanup };
+}
+
+it("starts an empty layout with a Dates section that is not an unsaved change and can't be removed", async () => {
+  const requests: RequestInit[] = [];
+  const { container, named, sectionNames, cleanup } = render({ revision: 0, fields: [], layout: { sections: [] } });
+  vi.stubGlobal("fetch", vi.fn((_path: string, init?: RequestInit) => {
+    if (init) requests.push(init);
+    const body = typeof init?.body === "string" ? init.body : "{}";
+    const saved = updateProfileDateSettingsSchema.parse(JSON.parse(body));
+    return Promise.resolve(Response.json({ revision: 1, fields: saved.fields, layout: saved.layout }));
+  }));
+  try {
+    expect(container.textContent).not.toContain("Main List");
+    expect(sectionNames()).toEqual(["Dates"]);
+    expect(container.querySelector("form")?.hasAttribute("data-release-editing")).toBe(false);
+    act(() => named("Edit section Dates").click());
+    expect(named("Remove section Dates").disabled).toBe(true);
+    expect(container.textContent).toContain("A layout needs at least one section.");
+    await act(() => { named("Save changes").click(); return Promise.resolve(); });
+    const body = requests[0]?.body;
+    if (typeof body !== "string") throw new Error("Missing settings update");
+    expect(updateProfileDateSettingsSchema.parse(JSON.parse(body)).layout.sections).toMatchObject([{ name: "Dates", icon: null, fieldIds: [] }]);
+  } finally {
+    cleanup();
+  }
+});
+
+it("moves a removed first section's dates to the next section and restores archived dates to the first section", () => {
+  const second = "30000000-0000-4000-8000-000000000008";
+  const { container, named, sectionNames, cleanup } = render({
+    revision: 1,
+    fields: [
+      { id: birthday, type: "date", name: "Birthday", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
+      { id: anniversary, type: "date", name: "Anniversary", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
+      { id: soberDate, type: "date", name: "Sober date", helpText: "", format: "full-date", archived: true, sharing: "only-me" },
+    ],
+    layout: { sections: [
+      { id: datesSection, name: "Dates", icon: null, fieldIds: [birthday], subsections: [] },
+      { id: second, name: "Later", icon: null, fieldIds: [anniversary], subsections: [] },
+    ] },
+  });
+  const order = () => Array.from(container.querySelectorAll('aside[aria-label="Sample Member View"] dt'), (node) => node.textContent);
+  try {
+    act(() => named("Restore Sober date").click());
+    expect(order()).toEqual(["Birthday", "Sober date", "Anniversary"]);
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Sober date restored to Dates.");
+    act(() => named("Edit section Dates").click());
+    act(() => named("Remove section Dates").click());
+    expect(sectionNames()).toEqual(["Later"]);
+    expect(order()).toEqual(["Anniversary", "Birthday", "Sober date"]);
+    expect(document.activeElement).toBe(named("Edit section Later"));
+  } finally {
+    cleanup();
+  }
+});
+
+it("starts a newly added date at the most open sharing policy", () => {
+  const { container, named, cleanup } = render(initial);
+  try {
+    act(() => named("Add date").click());
+    const select = Array.from(container.querySelectorAll("select")).find((candidate) => candidate.labels?.[0]?.textContent === "Sharing options");
+    if (!select) throw new Error("Missing Sharing options");
+    expect(select.value).toBe("selected-or-community");
+    expect(select.selectedOptions[0]?.textContent).toBe("Only Me, Selected Members, or Community Members");
+  } finally {
+    cleanup();
   }
 });
 
@@ -277,7 +367,7 @@ const withChoice: ProfileDateSettings = {
       options: [{ id: optionIds[0] ?? "", label: "Can host" }, { id: optionIds[1] ?? "", label: "Can drive" }, { id: optionIds[2] ?? "", label: "Can set up" }],
     },
   ],
-  layout: { ...initial.layout, fieldIds: [...initial.layout.fieldIds, volunteer] },
+  layout: { sections: initial.layout.sections.map((section, index) => index === 0 ? { ...section, fieldIds: [...section.fieldIds, volunteer] } : section) },
 };
 
 const previewDetail = (container: ParentNode) => Array.from(container.querySelectorAll('aside[aria-label="Sample Member View"] div'))
@@ -343,7 +433,7 @@ it("offers Community Visible only while adding a choice field and never for date
     expect(inspector.querySelector("h3")?.textContent).toBe("Choice Field");
     expect(inspector.textContent).toContain("Community Visible · Sharing fixed");
     expect(Array.from(inspector.querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Move to"]);
-    act(() => view.button("Add widget to Main List").click());
+    act(() => view.button("Add widget to Dates").click());
     expect(Array.from(view.container.querySelectorAll(".date-add-menu-popup button"), (item) => item.textContent)).toEqual(["Date", "Choice"]);
   } finally {
     view.dispose();

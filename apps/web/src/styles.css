@@ -40,8 +40,6 @@ main:focus { outline: none; }
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--foreground); text-decoration: none; font-family: var(--font-sans); font-size: 1.1875rem; font-weight: 700; letter-spacing: -.025em; }
 .brand-mark { flex: none; }
-/* The community name replaces the wordmark on phones; see the phone rules. */
-.brand-community { display: none; }
 .brand-mark-tile { fill: var(--primary); }
 .brand-mark-glyph { fill: var(--primary-foreground); }
 .brand-mark-roof { fill: none; stroke: var(--primary-foreground); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
@@ -110,19 +108,19 @@ main { padding-top: 16px; }
 .appearance-sample-link { color: var(--primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 .appearance-sample-body .button { min-height: 36px; padding: 6px 12px; font-size: .875rem; cursor: default; }
 .account-nav { display: flex; align-items: center; gap: 4px; font-size: .9375rem; }
-.account-nav-link { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 12px; border-radius: var(--radius-md); color: var(--foreground); font-weight: 600; text-decoration: none; }
-.account-nav-link:hover { background: var(--muted); }
-.account-nav-link[aria-current="page"] { color: var(--primary); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .3em; }
 .community-nav { display: flex; flex-wrap: wrap; gap: 0 4px; border-bottom: 1px solid var(--border); margin-bottom: 28px; }
 .community-nav a { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; padding-inline: 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; border-radius: var(--radius-sm) var(--radius-sm) 0 0; color: var(--muted-foreground); font-size: .9375rem; font-weight: 600; }
 .community-nav a:hover { background: var(--muted); color: var(--foreground); }
 .community-nav a[data-status="active"] { border-bottom-color: var(--primary); color: var(--primary); }
+.community-nav .unread-count { margin-inline-start: 6px; }
 .community-mobile-nav { display: none; }
 .community-mobile-more { position: relative; }
 .community-mobile-nav a, .community-mobile-nav button { color: var(--muted-foreground); text-decoration: none; }
 .community-mobile-nav a, .community-mobile-nav button { display: flex; min-width: 0; min-height: 52px; align-items: center; justify-content: center; gap: 2px; border: 0; background: transparent; padding: 5px 4px; font: inherit; font-size: .6875rem; font-weight: 600; line-height: 1.1; text-align: center; }
 .community-mobile-nav > a, .community-mobile-more > button { width: 100%; flex-direction: column; }
 .community-mobile-nav a[data-status="active"], .community-mobile-nav button[data-status="active"] { color: var(--primary); }
+.community-mobile-nav a { position: relative; }
+.community-mobile-nav .unread-count { position: absolute; top: 2px; left: calc(50% + 8px); }
 .community-mobile-nav svg { flex: none; box-sizing: content-box; padding: 4px 18px; border-radius: var(--radius-full); }
 .community-mobile-nav a[data-status="active"] > svg, .community-mobile-nav button[data-status="active"] > svg { background: var(--secondary); }
 .community-more-menu {
@@ -194,9 +192,36 @@ main { padding-top: 16px; }
 .menu-popover a[aria-current="page"] { background: var(--secondary); color: var(--primary); }
 .menu-popover hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
 .menu-popover .error { padding-inline: 10px; }
-.account-version { margin: 4px 0 0; padding: 8px 10px 4px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: .75rem; }
+.menu-popover .account-version { margin: 4px 0 0; border-top: 1px solid var(--border); border-radius: 0 0 var(--radius-md) var(--radius-md); color: var(--muted-foreground); font-size: .75rem; font-weight: 400; }
+.menu-popover .account-version:hover { color: var(--foreground); text-decoration: underline; }
 .account-identity { display: grid; gap: 2px; padding: 6px 10px 10px; margin: 0 0 4px; border-bottom: 1px solid var(--border); font-size: .875rem; overflow-wrap: anywhere; }
-.menu-popover .account-menu-communities { display: none; }
+
+/* Community switcher: a pill in the header that opens a menu, or a bottom sheet on phones. */
+.community-switcher { display: flex; position: relative; min-width: 0; }
+.community-switcher-trigger { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: min(20rem, 100%); min-height: 44px; padding-inline: 12px 8px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--card); color: var(--foreground); font: 600 .9375rem/1.2 var(--font-sans); cursor: pointer; }
+.community-switcher[data-current-community] .community-switcher-trigger { padding-inline-start: 8px; }
+.community-switcher-trigger:hover, .community-switcher-trigger[aria-expanded="true"] { background: var(--muted); }
+.community-switcher-trigger .chevron { color: var(--muted-foreground); transform: rotate(90deg); }
+.community-switcher-trigger[aria-expanded="true"] .chevron { transform: rotate(-90deg); }
+.community-switcher-name, .community-switcher-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A community's mark wears its own palette; the surrounding text and menu keep the platform's. */
+.community-switcher-mark { display: grid; flex: none; }
+.community-switcher-mark .mark { width: 24px; height: 24px; margin: 0; border-radius: 7px; font-size: 13px; }
+.community-switcher-menu { left: 0; right: auto; display: flex; flex-direction: column; gap: 0; width: 280px; min-width: 0; max-height: min(80dvh, 44rem); }
+.community-switcher-nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.community-switcher-heading { flex: none; margin: 0; padding: 4px 10px 6px; }
+.community-switcher-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
+.community-switcher-menu .community-switcher-row { gap: 10px; min-height: 48px; }
+.community-switcher-row .community-switcher-mark .mark { width: 28px; height: 28px; font-size: 15px; }
+.community-switcher-row-name { flex: 1; }
+.community-switcher-row .unread-count, .community-switcher-check { flex: none; }
+.community-switcher-check { color: var(--primary); }
+.community-switcher-menu a[aria-current="true"] { background: var(--secondary); }
+.community-switcher-hint { margin: 0; padding: 8px 10px; }
+.community-switcher-failure { display: grid; justify-items: start; gap: 4px; padding-bottom: 4px; }
+.community-switcher-nav > hr { flex: none; }
+.community-switcher-links { display: grid; flex: none; gap: 2px; }
+.community-switcher-grab, .community-switcher-scrim { display: none; }
 .route-progress { position: fixed; z-index: 20; inset: 0 0 auto 0; height: 3px; background: var(--primary); transform-origin: left; transform: scaleX(.6); }
 @media (prefers-reduced-motion: no-preference) {
   .route-progress { animation: route-progress 1.2s var(--ease-standard) infinite; }
@@ -204,6 +229,16 @@ main { padding-top: 16px; }
 }
 .meetup-toolbar { gap: var(--space-2); }
 .meetup-view[aria-busy="true"] { opacity: .6; }
+/* Only the Meetup view links start view transitions; the page header and tabs stay still. */
+.meetup-view { view-transition-name: meetup-view; }
+:root:has(.meetup-view)::view-transition-group(root),
+:root:has(.meetup-view)::view-transition-old(root),
+:root:has(.meetup-view)::view-transition-new(root) { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(meetup-view),
+  ::view-transition-old(meetup-view),
+  ::view-transition-new(meetup-view) { animation-duration: 150ms; }
+}
 .meetup-group { gap: var(--space-3); }
 .meetup-group > h2 { margin-bottom: 0; }
 .meetup-card { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
@@ -329,6 +364,42 @@ main { padding-top: 16px; }
 .chat-replying { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--muted); }
 .chat-jump { align-self: center !important; box-shadow: var(--elevation-2); }
 
+/* Direct messages: the rail group and Messages tab, the header icons and actions, the notices that replace the composer, and the list and picker. */
+.chat-messages-tab { display: none; }
+.chat-dm-group { display: flex; flex-direction: column; gap: 4px; margin-top: var(--space-3); }
+.chat-dm-link { display: flex; align-items: center; gap: var(--space-2); color: inherit; text-decoration: none; }
+.chat-feeds .chat-dm-link:hover { background: var(--muted); }
+.chat-dm-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-dm-muted { flex: none; color: var(--muted-foreground); }
+.chat-dm-note { margin: 0; padding-inline: 12px; }
+.chat-new-message { order: 3; display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-inline-start: auto; border-radius: var(--radius-md); color: var(--muted-foreground); }
+.chat-new-message:hover { background: var(--muted); color: var(--foreground); }
+.chat-new-message + .chat-search-link { margin-inline-start: 0; }
+.chat-dm-back { display: none; place-items: center; flex: none; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--muted-foreground); }
+.chat-dm-back:hover { background: var(--muted); color: var(--foreground); }
+.chat-dm-actions { order: 4; position: relative; flex: none; }
+.chat-dm-actions .button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.chat-dm-menu { position: absolute; top: 100%; right: 0; z-index: 20; display: grid; min-width: 10rem; padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--popover); box-shadow: var(--elevation-3); }
+.chat-dm-menu button { display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.chat-dm-menu button:hover, .chat-dm-menu button:focus-visible { background: var(--muted); }
+.chat-dm-header-notices { order: 5; flex-basis: 100%; display: grid; gap: var(--space-2); padding: 0 20px var(--space-3) 20px; }
+.chat-dm-confirm:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: var(--radius-md); }
+.chat-panel > .chat-dm-notice { flex: none; margin: var(--space-2) 20px var(--space-3); }
+.chat-dm-list { display: none; }
+.chat-dm-choose { flex: 1; display: grid; align-content: center; }
+.chat-dm-items { list-style: none; margin: 0; padding: 0; }
+.chat-dm-items > li + li { border-top: 1px solid var(--border); }
+.chat-dm-items .chat-dm-link { min-height: 52px; padding: var(--space-2) var(--space-4); }
+.chat-dm-items .chat-dm-link:hover { background: var(--muted); }
+.chat-dm-picker { display: grid; align-content: start; gap: var(--space-3); min-height: 0; padding: var(--space-4) 20px; overflow-y: auto; }
+.chat-dm-picker .chat-dm-items { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); }
+.chat-dm-pick { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: var(--space-2) var(--space-4); border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.chat-dm-pick:hover { background: var(--muted); }
+.chat-dm-pick[aria-disabled="true"] { cursor: default; }
+.chat-dm-pending { flex: none; min-width: 5.5rem; text-align: end; }
+.chat-dm-profile-action { display: grid; gap: var(--space-2); justify-items: start; }
+.chat-page[data-thread="direct"] .chat-header > h2, .chat-page[data-thread="direct-new"] .chat-header > h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
 .date-settings-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 16px; }
 .date-sidebar { min-width: 0; display: grid; gap: 16px; }
 .date-structure, .date-preview, .date-inspector { min-width: 0; overflow-wrap: anywhere; }
@@ -350,7 +421,6 @@ main { padding-top: 16px; }
 .date-toolbox-widget[data-dragging], .date-widget-source[data-dragging] { opacity: .45; }
 .date-group, .date-archive { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
 .date-group h3, .date-group h4 { font-size: 1rem; font-weight: 600; }
-.date-main-heading { margin-inline-start: 8px; }
 .date-group-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
 .date-group-name { width: 100%; min-height: 44px; padding: 6px 8px; border-radius: var(--radius-md); text-align: start; cursor: pointer; }
 .date-group-name:not([aria-disabled="true"]):hover { background: var(--muted); }
@@ -446,6 +516,22 @@ main { padding-top: 16px; }
   .chat-page:not(.chat-search-page) .chat-feeds a { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; padding-inline: 6px; font-size: .875rem; line-height: 42px; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
   .chat-page:not(.chat-search-page) .chat-panel { position: static; margin-inline: calc(-1 * max(14px, env(safe-area-inset-left))) calc(-1 * max(14px, env(safe-area-inset-right))); border: 0; border-radius: 0; box-shadow: none; }
   .chat-search-link { position: absolute; z-index: 1; top: 0; right: 0; margin: 0; }
+  /* Messages is a third tab here; the group of conversations is its own page. */
+  .chat-page:not(.chat-search-page) .chat-feeds .chat-messages-tab { display: flex; align-items: center; gap: 4px; }
+  .chat-dm-group { display: none; }
+  .chat-new-message:not([data-phone]) { display: none; }
+  .chat-new-message[data-phone] { position: absolute; z-index: 1; top: 0; right: 0; margin: 0; }
+  .chat-dm-list { display: block; flex: 1; overflow-y: auto; }
+  .chat-dm-list > .hint, .chat-dm-list > .row { padding: var(--space-4) 14px; margin: 0; }
+  .chat-dm-choose { display: none; }
+  /* A conversation or the picker runs full width: a back control takes the tabs' place. */
+  .chat-page[data-thread="direct"] .chat-feeds, .chat-page[data-thread="direct-new"] .chat-feeds { display: none; }
+  .chat-page[data-thread="direct"] .chat-header > h2, .chat-page[data-thread="direct-new"] .chat-header > h2 { position: static; width: auto; height: auto; margin: 0; padding-block: 8px; overflow: visible; clip-path: none; white-space: normal; }
+  .chat-dm-back { display: grid; }
+  .chat-header > .chat-dm-back { margin-inline-start: 4px; }
+  .chat-dm-header-notices { padding-inline: 14px; }
+  .chat-panel > .chat-dm-notice { margin-inline: 14px; }
+  .chat-dm-picker { padding: var(--space-3) 14px; }
 }
 
 @media (max-width: 620px) {
@@ -456,16 +542,22 @@ main { padding-top: 16px; }
   .topbar { min-height: 52px; padding-block: 4px; }
   main { padding-top: 12px; }
   .brand { font-size: 1.1875rem; gap: 8px; }
-  /* On a community page the top bar names the community; the wordmark stays for assistive technology. */
-  .header-brand:has(.brand-community) { flex: 1 1 0; }
-  .header-brand:has(.brand-community) .brand { flex: none; min-width: 44px; justify-content: center; }
-  .header-brand:has(.brand-community) .brand-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .header-brand:has(.brand-community) .header-version { display: none; }
-  .brand-community { display: block; min-width: 0; overflow: hidden; color: var(--foreground); font: 700 1.1875rem/1.2 var(--font-heading); letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
+  /* The switcher takes the room the wordmark and version leave; the wordmark stays for assistive technology. */
+  .topbar { column-gap: 4px; }
+  .header-brand:has(.community-switcher) { flex: 1 1 0; gap: 2px; }
+  /* Every pixel counts beside the three header buttons: a short name must not truncate at 360px. */
+  .community-switcher-trigger, .community-switcher[data-current-community] .community-switcher-trigger { gap: 6px; padding-inline: 10px 6px; }
+  .community-switcher[data-current-community] .community-switcher-trigger { padding-inline-start: 6px; }
+  .header-brand:has(.community-switcher) .brand { flex: none; min-width: 44px; justify-content: center; }
+  .header-brand:has(.community-switcher) .brand-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .header-brand:has(.community-switcher) .header-version { display: none; }
   .topbar-actions { flex: none; }
-  .shell:has(.brand-community) .eyebrow { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .account-nav-link { display: none; }
-  .menu-popover .account-menu-communities { display: flex; }
+  /* Inside a community the switcher names it, so the page's eyebrow (the same name) stays for assistive technology only. */
+  .shell:has(.community-switcher[data-current-community]) .eyebrow { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* The menu becomes a bottom sheet above the bottom bar (2) and the toast (5), over a dimmed page. */
+  .community-switcher-scrim { display: block; position: fixed; z-index: 5; inset: 0; background: color-mix(in srgb, var(--foreground) 40%, transparent); }
+  .menu-popover.community-switcher-menu { position: fixed; top: auto; right: 0; bottom: 0; left: 0; width: auto; max-width: none; max-height: 75dvh; padding: 8px 12px max(12px, env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; }
+  .community-switcher-grab { display: block; flex: none; width: 36px; height: 4px; margin: 0 auto 8px; border-radius: var(--radius-full); background: var(--border-strong); }
   .community-mobile-nav { position: fixed; z-index: 2; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--border); background: color-mix(in srgb, var(--card) 86%, transparent); -webkit-backdrop-filter: saturate(1.5) blur(16px); backdrop-filter: saturate(1.5) blur(16px); box-shadow: 0 -6px 20px rgb(var(--shadow-color) / 7%); }
   @supports not (backdrop-filter: blur(1px)) {
     .community-mobile-nav { background: var(--card); }

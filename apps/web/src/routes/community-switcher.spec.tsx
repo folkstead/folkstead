@@ -1,0 +1,395 @@
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { act, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Community } from "../../../../libs/contracts/src/community";
+import { router } from "../router";
+import { CommunitySwitcher, switchDestination } from "./community-switcher";
+
+vi.mock("virtual:folkstead-changelog", () => ({ default: [] }));
+vi.mock("../auth-client", () => ({ auth: { signOut: vi.fn() } }));
+
+const container = document.createElement("div");
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const sunday: Community = {
+  id: "635e6d96-edfa-417a-976d-5e7df718e19f",
+  slug: "sunday-table",
+  name: "Sunday Table",
+  purpose: "Share food.",
+  guidelines: "Make room for everyone.",
+  theme: "clay",
+  hasLogo: false,
+  membership: { displayName: "North at the table", role: "owner" },
+};
+const grove: Community = {
+  ...sunday,
+  id: "f2bc488f-2120-4b20-b00d-cf188761c507",
+  slug: "morning-grove",
+  name: "Morning Grove",
+  theme: "ink",
+  membership: { displayName: "North in the grove", role: "member" },
+};
+const hollow: Community = {
+  ...sunday,
+  id: "a1a1488f-2120-4b20-b00d-cf188761c508",
+  slug: "quiet-hollow",
+  name: "Quiet Hollow",
+  theme: "grove",
+  membership: { displayName: "North in the hollow", role: "owner" },
+};
+const all = [sunday, grove, hollow];
+const listPath = "/api/me/communities";
+const unreadPath = "/api/me/communities/unread";
+
+type Handler = (path: string, options?: RequestInit) => Response | Promise<Response>;
+
+function mockApi(handler: Handler) {
+  const fetcher = vi.fn((path: string, options?: RequestInit) => {
+    if (path === "/api/session") return Promise.resolve(Response.json({ email: "north@example.test" }));
+    const bySlug = /^\/api\/communities\/([\w-]+)$/.exec(path)?.[1];
+    const known = all.find((entry) => entry.slug === bySlug);
+    if (known) return Promise.resolve(Response.json(known));
+    return Promise.resolve(handler(path, options));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
+
+function interact(action: () => void) {
+  return act(() => {
+    action();
+    return Promise.resolve();
+  });
+}
+
+async function visit(path: string) {
+  const app = createRouter({ ...router.options, history: createMemoryHistory({ initialEntries: [path] }) });
+  await interact(() => root.render(<RouterProvider router={app} />));
+  return app;
+}
+
+function element<T extends Element>(selector: string, type: { new (): T }) {
+  const found = container.querySelector(selector);
+  if (found instanceof type) return found;
+  throw new Error("Missing element: " + selector);
+}
+
+const trigger = () => element("button.community-switcher-trigger", HTMLButtonElement);
+const menu = () => container.querySelector("#community-switcher-menu");
+const rows = () => Array.from(container.querySelectorAll("#community-switcher-menu .community-switcher-row"));
+const requests = (fetcher: ReturnType<typeof mockApi>, path: string) => fetcher.mock.calls.filter(([called]) => called === path);
+
+async function open() {
+  await interact(() => trigger().click());
+  await act(() => Promise.resolve());
+}
+
+const members = { viewerMembershipId: "10000000-0000-4000-8000-000000000001", members: [] };
+
+function standard(totals: unknown = [], extra?: (path: string) => Response | undefined): Handler {
+  return (path) => {
+    if (path === listPath) return Response.json(all);
+    if (path === unreadPath) return Response.json(totals);
+    if (/^\/api\/communities\/[\w-]+\/members$/.test(path)) return Response.json(members);
+    return extra?.(path) ?? Response.json({});
+  };
+}
+
+describe("switchDestination", () => {
+  const owner = { slug: "quiet-hollow", membership: { displayName: "N", role: "owner" } } as const;
+  const member = { slug: "morning-grove", membership: { displayName: "N", role: "member" } } as const;
+  const cases: Array<[string, string]> = [
+    ["/c/sunday-table/meetups", "/c/$slug/meetups"],
+    ["/c/sunday-table/meetups/5f2d1c9e-0000-4000-8000-000000000001", "/c/$slug/meetups"],
+    ["/c/sunday-table/meetups/new", "/c/$slug/meetups"],
+    ["/c/sunday-table/chat", "/c/$slug/chat"],
+    ["/c/sunday-table/chat/announcements", "/c/$slug/chat"],
+    ["/c/sunday-table/chat/search", "/c/$slug/chat"],
+    ["/c/sunday-table/conversations/5f2d1c9e-0000-4000-8000-000000000001", "/c/$slug/conversations"],
+    ["/c/sunday-table/members/5f2d1c9e-0000-4000-8000-000000000001", "/c/$slug/members"],
+    ["/c/sunday-table/profile", "/c/$slug/profile"],
+    ["/c/sunday-table/home", "/c/$slug/home"],
+    ["/c/sunday-table/invitations", "/c/$slug/home"],
+    ["/c/sunday-table/welcome", "/c/$slug/home"],
+    ["/c/sunday-table/settings/profile-dates", "/c/$slug/home"],
+    ["/c/sunday-table", "/c/$slug/home"],
+    ["/c/sunday-table/unknown", "/c/$slug/home"],
+    ["/communities", "/c/$slug/home"],
+    ["/communities/dashboard", "/c/$slug/home"],
+    ["/staff/reports", "/c/$slug/home"],
+  ];
+  it.each(cases)("sends %s to %s", (pathname, to) => {
+    expect(switchDestination(pathname, member)).toEqual({ to, params: { slug: "morning-grove" } });
+  });
+
+  it("opens Admin only in a community the member owns, and Home otherwise", () => {
+    expect(switchDestination("/c/sunday-table/admin", owner)).toEqual({ to: "/c/$slug/admin", params: { slug: "quiet-hollow" } });
+    expect(switchDestination("/c/sunday-table/admin/members-and-invitations", owner)).toEqual({ to: "/c/$slug/admin", params: { slug: "quiet-hollow" } });
+    expect(switchDestination("/c/sunday-table/admin/reports/abc", member)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
+  });
+});
+
+describe("community switcher", () => {
+  it("reads Communities on platform pages and lists nothing until opened", async () => {
+    const fetcher = mockApi(standard());
+    await visit("/communities");
+    expect(trigger().textContent).toBe("Communities");
+    expect(trigger().getAttribute("aria-label")).toBeNull();
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
+    expect(trigger().getAttribute("aria-controls")).toBeNull();
+    expect(trigger().querySelector(".mark")).toBeNull();
+    expect(container.querySelector(".community-switcher")?.hasAttribute("data-current-community")).toBe(false);
+    expect(menu()).toBeNull();
+    expect(requests(fetcher, unreadPath)).toHaveLength(0);
+    expect(container.querySelector(".account-nav-link")).toBeNull();
+    expect(container.querySelector(".brand-community")).toBeNull();
+  });
+
+  it("is absent when signed out", async () => {
+    mockApi(() => new Response(null, { status: 401 }));
+    await visit("/sign-in");
+    expect(container.querySelector(".community-switcher")).toBeNull();
+  });
+
+  it("shows the current community's mark and name at once, without loading the list", async () => {
+    const fetcher = mockApi(standard());
+    await visit("/c/sunday-table/members");
+    expect(trigger().getAttribute("aria-label")).toBe("Sunday Table, switch community");
+    expect(trigger().querySelector(".community-switcher-name")?.textContent).toBe("Sunday Table");
+    expect(trigger().querySelector("[data-theme]")?.getAttribute("data-theme")).toBe("clay");
+    expect(trigger().querySelector(".mark")?.textContent).toBe("S");
+    expect(container.querySelector(".community-switcher")?.getAttribute("data-current-community")).toBe("true");
+    expect(requests(fetcher, listPath)).toHaveLength(0);
+    expect(requests(fetcher, unreadPath)).toHaveLength(0);
+  });
+
+  it("lists communities with unread counts and marks the current one", async () => {
+    const fetcher = mockApi(standard([{ communitySlug: "morning-grove", unread: 3 }, { communitySlug: "quiet-hollow", unread: 120 }]));
+    await visit("/c/sunday-table/members");
+    await open();
+    expect(trigger().getAttribute("aria-expanded")).toBe("true");
+    expect(trigger().getAttribute("aria-controls")).toBe("community-switcher-menu");
+    expect(container.querySelector('nav[aria-labelledby="community-switcher-heading"]')).not.toBeNull();
+    expect(rows().map((row) => row.querySelector(".community-switcher-row-name")?.textContent)).toEqual(["Sunday Table", "Morning Grove", "Quiet Hollow"]);
+    expect(rows().map((row) => row.querySelector(".unread-count")?.textContent ?? null)).toEqual([null, "3", "99+"]);
+    expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual([null, "Morning Grove, 3 unread", "Quiet Hollow, 120 unread"]);
+    expect(rows().map((row) => row.getAttribute("aria-current"))).toEqual(["true", null, null]);
+    expect(rows()[0]?.querySelector(".community-switcher-check")).not.toBeNull();
+    expect(rows()[1]?.querySelector(".community-switcher-check")).toBeNull();
+    expect(rows().map((row) => row.querySelector("[data-theme]")?.getAttribute("data-theme"))).toEqual(["clay", "ink", "grove"]);
+    expect(menu()?.getAttribute("data-theme")).toBeNull();
+    for (const call of [listPath, unreadPath]) {
+      const init = requests(fetcher, call)[0]?.[1];
+      expect(init?.cache).toBe("no-store");
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    }
+  });
+
+  it("keeps the unread count and marks the current community when it has unread messages", async () => {
+    mockApi(standard([{ communitySlug: "sunday-table", unread: 2 }]));
+    await visit("/c/sunday-table/members");
+    await open();
+    const current = rows()[0];
+    expect(current?.getAttribute("aria-current")).toBe("true");
+    expect(current?.querySelector(".unread-count")?.textContent).toBe("2");
+    expect(current?.querySelector(".community-switcher-check")).toBeNull();
+  });
+
+  it("always offers the platform links after the communities", async () => {
+    mockApi(standard());
+    await visit("/c/sunday-table/members");
+    await open();
+    const links = Array.from(container.querySelectorAll("#community-switcher-menu .community-switcher-links a"));
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Communities Dashboard", "/communities/dashboard"],
+      ["Your Communities", "/communities"],
+      ["Create a community", "/communities/new"],
+    ]);
+  });
+
+  it("opens the same section in the chosen community and closes", async () => {
+    mockApi(standard());
+    const app = await visit("/c/sunday-table/members");
+    await open();
+    expect(rows().map((row) => row.getAttribute("href"))).toEqual(["/c/sunday-table/members", "/c/morning-grove/members", "/c/quiet-hollow/members"]);
+    const target = rows()[1];
+    if (!(target instanceof HTMLAnchorElement)) throw new Error("Missing row link");
+    target.focus();
+    await interact(() => target.click());
+    await act(() => Promise.resolve());
+    expect(app.state.location.pathname).toBe("/c/morning-grove/members");
+    expect(menu()).toBeNull();
+    expect(trigger().getAttribute("aria-label")).toBe("Morning Grove, switch community");
+  });
+
+  it("falls back to Home for Admin in a community the member does not own", async () => {
+    mockApi(standard([], (path) => path.endsWith("/chat/reports/summary") ? Response.json({ open: 0 }) : undefined));
+    await visit("/c/sunday-table/admin");
+    await open();
+    expect(rows().map((row) => row.getAttribute("href"))).toEqual(["/c/sunday-table/admin", "/c/morning-grove/home", "/c/quiet-hollow/admin"]);
+  });
+
+  it("shows the previous list at once while a reopened menu refreshes", async () => {
+    const second = Promise.withResolvers<Response>();
+    let calls = 0;
+    mockApi((path) => {
+      if (path === listPath) return ++calls === 1 ? Response.json(all) : second.promise;
+      if (path === unreadPath) return Response.json([]);
+      return Response.json(members);
+    });
+    await visit("/c/sunday-table/members");
+    await open();
+    expect(rows()).toHaveLength(3);
+    await interact(() => trigger().click());
+    expect(menu()).toBeNull();
+    await interact(() => trigger().click());
+    expect(rows()).toHaveLength(3);
+    expect(container.querySelector("#community-switcher-menu [role=status]")).toBeNull();
+    await interact(() => second.resolve(Response.json([sunday])));
+    await act(() => Promise.resolve());
+    expect(rows()).toHaveLength(1);
+  });
+
+  it("shows a loading hint while the first list loads", async () => {
+    const pending = Promise.withResolvers<Response>();
+    mockApi((path) => path === listPath ? pending.promise : standard()(path));
+    await visit("/c/sunday-table/members");
+    await interact(() => trigger().click());
+    expect(container.querySelector("#community-switcher-menu [role=status]")?.textContent).toBe("Loading communities…");
+    expect(container.querySelectorAll("#community-switcher-menu .community-switcher-links a")).toHaveLength(3);
+    await interact(() => pending.resolve(Response.json(all)));
+    await act(() => Promise.resolve());
+    expect(container.querySelector("#community-switcher-menu [role=status]")).toBeNull();
+    expect(rows()).toHaveLength(3);
+  });
+
+  it("explains a failed load inline and retries", async () => {
+    const retry = Promise.withResolvers<Response>();
+    let calls = 0;
+    mockApi((path) => {
+      if (path === listPath) return ++calls === 1 ? new Response(null, { status: 500 }) : retry.promise;
+      return standard()(path);
+    });
+    await visit("/c/sunday-table/members");
+    await open();
+    const alert = element('#community-switcher-menu [role="alert"]', HTMLElement);
+    expect(alert.textContent).toBe("We couldn’t load your communities.");
+    expect(container.querySelectorAll("#community-switcher-menu .community-switcher-links a")).toHaveLength(3);
+    const again = Array.from(container.querySelectorAll("#community-switcher-menu button")).find((entry) => entry.textContent === "Try again");
+    if (!(again instanceof HTMLButtonElement)) throw new Error("Missing Try again");
+    await interact(() => again.click());
+    expect(again.disabled).toBe(true);
+    expect(again.getAttribute("aria-busy")).toBe("true");
+    await interact(() => retry.resolve(Response.json(all)));
+    await act(() => Promise.resolve());
+    expect(container.querySelector('#community-switcher-menu [role="alert"]')).toBeNull();
+    expect(rows()).toHaveLength(3);
+  });
+
+  it("shows the list without counts when the counts fail", async () => {
+    mockApi((path) => path === unreadPath ? new Response(null, { status: 500 }) : standard()(path));
+    await visit("/c/sunday-table/members");
+    await open();
+    expect(rows()).toHaveLength(3);
+    expect(container.querySelector(".unread-count")).toBeNull();
+    expect(container.querySelector('#community-switcher-menu [role="alert"]')).toBeNull();
+  });
+
+  it("closes on Escape and returns focus to the button", async () => {
+    mockApi(standard());
+    await visit("/c/sunday-table/members");
+    await open();
+    const row = rows()[1];
+    if (!(row instanceof HTMLAnchorElement)) throw new Error("Missing row link");
+    row.focus();
+    await interact(() => {
+      row.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(menu()).toBeNull();
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it("closes on an outside press, including the phone sheet's backdrop", async () => {
+    mockApi(standard());
+    await visit("/c/sunday-table/members");
+    await open();
+    const scrim = element(".community-switcher-scrim", HTMLElement);
+    expect(scrim.getAttribute("aria-hidden")).toBe("true");
+    await interact(() => {
+      scrim.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    });
+    expect(menu()).toBeNull();
+    expect(container.querySelector(".community-switcher-scrim")).toBeNull();
+  });
+
+  it("explains an account with no communities and keeps the links", async () => {
+    mockApi(() => Response.json([]));
+    await visit("/communities");
+    await open();
+    expect(rows()).toHaveLength(0);
+    expect(container.querySelector("#community-switcher-menu .hint")?.textContent).toBe("No communities yet.");
+    expect(container.querySelectorAll("#community-switcher-menu .community-switcher-links a")).toHaveLength(3);
+  });
+
+  it("stops loading when the menu closes", async () => {
+    const signals: Array<AbortSignal | null | undefined> = [];
+    mockApi((path, options) => {
+      if (path === listPath || path === unreadPath) {
+        signals.push(options?.signal);
+        return new Promise<Response>(() => undefined);
+      }
+      return standard()(path);
+    });
+    await visit("/c/sunday-table/members");
+    await interact(() => trigger().click());
+    expect(signals.map((signal) => signal?.aborted)).toEqual([false, false]);
+    await interact(() => trigger().click());
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, true]);
+  });
+
+  it("starts afresh for a different account, never showing the previous account's communities", async () => {
+    const next = Promise.withResolvers<Response>();
+    let lists = 0;
+    mockApi((path) => {
+      if (path === listPath) return ++lists === 1 ? Response.json([sunday, grove]) : next.promise;
+      return Response.json([]);
+    });
+    let signIn: (email: string) => void = () => undefined;
+    function Harness() {
+      const [email, setEmail] = useState("first@example.test");
+      signIn = setEmail;
+      return <CommunitySwitcher email={email} current={undefined} />;
+    }
+    const base = createRootRoute({ component: Harness });
+    const app = createRouter({ routeTree: base, history: createMemoryHistory({ initialEntries: ["/"] }) });
+    await interact(() => root.render(<RouterProvider router={app} />));
+    await open();
+    expect(rows().map((row) => row.querySelector(".community-switcher-row-name")?.textContent)).toEqual(["Sunday Table", "Morning Grove"]);
+    await interact(() => trigger().click());
+    await interact(() => signIn("second@example.test"));
+    expect(menu()).toBeNull();
+    await interact(() => trigger().click());
+    expect(container.textContent).not.toContain("Sunday Table");
+    expect(container.textContent).not.toContain("Morning Grove");
+    expect(container.querySelector("#community-switcher-menu [role=status]")?.textContent).toBe("Loading communities…");
+    await interact(() => next.resolve(Response.json([hollow])));
+    await act(() => Promise.resolve());
+    expect(rows().map((row) => row.querySelector(".community-switcher-row-name")?.textContent)).toEqual(["Quiet Hollow"]);
+  });
+});

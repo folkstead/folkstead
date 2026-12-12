@@ -39,7 +39,7 @@ Use tokens by role. Do not write literal colors in feature styles.
 | `success`, `success-surface` | Confirmations |
 | `ring` | Keyboard focus |
 
-- A community's saved palette (Grove, Clay, or Ink) sets `primary`,
+- A community's saved palette (Grove, Clay, Ink, Tide, Plum, Berry, Ochre, Olive, or Slate) sets `primary`,
   `primary-foreground`, `secondary`, and `ring` inside that community. Each
   palette has a light and a dark version. Neutrals are shared within a mode.
   The platform header and signed-out pages use Grove.
@@ -57,7 +57,7 @@ Use tokens by role. Do not write literal colors in feature styles.
 - Hover and pressed states of neutral controls use `muted`. Reserve
   `secondary` for the current or selected item.
 - Text meets 4.5:1 against its surface. Large text, control boundaries, and
-  the focus ring meet 3:1. When a token changes, check all six palette and mode
+  the focus ring meet 3:1. When a token changes, check all eighteen palette and mode
   combinations; the community-themes and display-mode browser journeys enforce
   these pairs.
 - Pair status color with text, and never use color as the only signal.
@@ -280,9 +280,12 @@ need the same thing.
   person will see, show those choices in the preview and label them distinctly
   from that person’s saved selection.
 - Put values people need to compare next to each other in the reading order.
-  In a reschedule notice, pair each start time with its time zone and duration
+  In a reschedule notice, pair each start time with its duration
   under **Previously** and **Now**. A cancellation can fit in a compact row
   with its title and status. Use prose for additional context or an instruction.
+- Show times in the member’s local time without a time zone label. Name zones
+  only to disambiguate a range that crosses a clock change; otherwise they
+  appear only in profile and scheduling settings.
 - Keep content and control positions stable during background refreshes.
   Show an empty state after a successful load returns no items.
 
@@ -309,7 +312,7 @@ At phone widths, check for horizontal scrolling and make sure controls can
 scroll clear of fixed navigation. At desktop width, check that related labels,
 values, and actions still read together. At every size, verify that you can
 identify the item, understand its status, and find the next action at a glance.
-Review light and dark modes, and all six palette and mode combinations when a
+Review light and dark modes, and all eighteen palette and mode combinations when a
 change touches color. Admin → Appearance shows each one.
 
 Check each state, not only the loaded page: empty, loading, load failure,
@@ -318,16 +321,24 @@ with the keyboard from the skip link, and once with reduced motion turned on.
 
 ## Platform Header
 
-The header is one row at every width: the brand, the display mode icon
-button, and the account menu. Above phone width it also shows Your Communities as a
-link. Development builds and the hosted demo add a Debug menu just before the
-display mode button. The account menu shows who is signed in and holds Your Communities (on
-phones), the Communities Dashboard, and Sign out. Signed-out pages show the
-brand and display mode only.
+The header is one row at every width: the brand, the community switcher, the
+display mode icon button, and the account menu. The switcher is a pill beside
+the brand: inside a community it shows that community's mark and name, and on
+platform pages it reads Communities. It opens a menu under the header, or a
+bottom sheet on phones, that lists the member's communities with unread counts,
+then Communities Dashboard, Your Communities, and Create a community. On
+phones the switcher replaces the wordmark and version so a long name can
+truncate. Development builds and the hosted demo add a Debug menu just before
+the display mode button. The account menu shows who is signed in, Staff Reports
+for staff, Sign out, and the version, which is a button that opens the
+changelog at every width (on phones it is the only way in, because the header
+drops its own version button). Signed-out pages show the brand, the version, and
+display mode only.
 
-Keep the header free of community content. Inside a community, the eyebrow
-on each page names the community, and the tabs or bottom bar carry its
-navigation. See the [reference decision](plans/reference-findings.md#platform-header-and-wayfinding)
+Keep community content out of the header apart from the switcher's mark and name.
+Inside a community, the eyebrow on each page names the community (phones keep it
+for assistive technology only, because the switcher shows it), and the tabs or
+bottom bar carry its navigation. See the [reference decision](plans/reference-findings.md#platform-header-and-wayfinding)
 for the Virtue Crew source and Folkstead's differences.
 
 ## Community Navigation

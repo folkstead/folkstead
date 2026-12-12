@@ -34,6 +34,7 @@ import type { MailService, TestInbox } from "./mail/mail.service.js";
 import { ChatModule } from "./chat/chat.module.js";
 import { purgeExpiredChatReports } from "./chat/chat-report-records.js";
 import { StaffModule } from "./staff/staff.module.js";
+import { DirectMessagesModule } from "./direct-messages/direct-messages.module.js";
 
 @Controller("api")
 class PlatformController {
@@ -62,7 +63,8 @@ class AppModule {
     const conversations = ConversationsModule.register(database.db, auth);
     return {
       module: AppModule,
-      imports: [meetups, conversations, ChatModule.register(database.db, auth, config, meetups, conversations), StaffModule.register(database.db, auth, config)],
+      imports: [meetups, conversations, ChatModule.register(database.db, auth, config, meetups, conversations),
+        DirectMessagesModule.register(database.db, auth, config), StaffModule.register(database.db, auth, config)],
       controllers: [PlatformController, CommunitiesController, InvitationsController, ProfileDatesController, UsualTimesController, MembersController],
       providers: [
         { provide: APP_CONFIG, useValue: config },

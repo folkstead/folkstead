@@ -10,7 +10,7 @@ import { api } from "../../api";
 import { useAction, useOlderPages } from "../../state";
 import { BallotSection, useBallotList } from "./ballot-section";
 import { MeetupNoticeCard } from "./meetup-change-notice";
-import { answerLabels, localZone, MeetupStatus, MeetupTime } from "./meetup-time";
+import { answerLabels, MeetupStatus, MeetupTime } from "./meetup-time";
 import { meetupAccessDenied, meetupListPath, useMeetupResource } from "./resource";
 import type { MeetupPage, MeetupView } from "./resource";
 
@@ -21,7 +21,7 @@ function MeetupCard({ meetup, slug, featured = false }: { meetup: MeetupListSumm
         <h3><Link to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: meetup.id }}>{meetup.title}</Link></h3>
         <MeetupStatus meetup={meetup} />
       </div>
-      <MeetupTime meetup={meetup} showPlanningTime={meetup.planningZone !== localZone()} />
+      <MeetupTime meetup={meetup} />
       <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
       {meetup.ownAnswer && <p><Chip tone="accent">Your reply: {answerLabels[meetup.ownAnswer]}</Chip></p>}
     </article>
@@ -36,6 +36,9 @@ function useChosenView(slug: string, view: MeetupView): MeetupView {
       : view,
   });
 }
+
+/** The Upcoming and Past switch cross-fades, unless the viewer prefers reduced motion. */
+const prefersReducedMotion = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function MeetupsFrame({ community, view, upcomingTab, refresh, children }: {
   community: Community;
@@ -54,7 +57,7 @@ function MeetupsFrame({ community, view, upcomingTab, refresh, children }: {
         <div className="row spread meetup-toolbar">
           <nav className="segmented" aria-label="Meetup views">
             {(["upcoming", "past"] as const).map((option) => (
-              <Link key={option} ref={option === "upcoming" ? upcomingTab : undefined} to="/c/$slug/meetups" params={params} search={{ view: option }} preload="intent"
+              <Link key={option} ref={option === "upcoming" ? upcomingTab : undefined} to="/c/$slug/meetups" params={params} search={{ view: option }} preload="intent" viewTransition={!prefersReducedMotion()}
                 aria-current={view === option ? "page" : undefined}>{option === "upcoming" ? "Upcoming" : "Past"}</Link>
             ))}
           </nav>

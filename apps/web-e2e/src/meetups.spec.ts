@@ -115,7 +115,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await member.getByRole("link", { name: "Home", exact: true }).click();
     const nextMeetup = member.getByRole("region", { name: "Next Meetup", exact: true });
     await expect(nextMeetup.getByText("Hybrid garden planning", { exact: true })).toBeVisible();
-    await expect(nextMeetup.locator("time")).toContainText(/6:30.*PM.*GMT\+9/);
+    await expect(nextMeetup.locator("time")).toHaveText(/6:30\s*PM$/);
     await expect(nextMeetup).not.toContainText(/garden-call|Community garden gate/);
     await nextMeetup.getByRole("link", { name: "View meetup, Hybrid garden planning" }).click();
     await expect(member.getByRole("heading", { name: "Hybrid garden planning", exact: true })).toBeVisible();
@@ -175,8 +175,8 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(previous).toContainText("60 minutes");
     await expect(current.locator("time")).toHaveAttribute("datetime", "2030-06-16T17:00:00.000Z");
     await expect(current).toContainText("90 minutes");
-    await expect(current).toContainText("America/Los_Angeles");
-    await expect(current.locator("time")).toContainText(/2030.*GMT-7/);
+    await expect(current.locator("time")).toHaveText(/2030.*\d:00\s*[AP]M$/);
+    await expect(current).not.toContainText(/America\/|GMT|UTC/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     const views = page.getByRole("navigation", { name: "Meetup views", exact: true });
     await expect(views.getByRole("link", { name: "Upcoming", exact: true })).toHaveAttribute("aria-current", "page");

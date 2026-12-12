@@ -5,7 +5,7 @@
  *   data-mode="light|dark"       neutrals, elevation, color-scheme. On <html> it is the viewer's
  *                                display mode (apps/web/src/display-mode.ts). On any other element
  *                                it starts a nested scope, such as the Admin > Appearance preview.
- *   data-theme="grove|clay|ink"  the four accent tokens of one community palette.
+ *   data-theme="<palette>"       the four accent tokens of one community palette.
  * A nested mode scope must carry data-theme on the same element and set its own background and
  * color. data-theme on a descendant of a nested scope is not supported.
  */
@@ -92,6 +92,24 @@
 [data-theme="ink"], [data-mode] [data-theme="ink"][data-mode="light"] {
   --primary: #364961; --primary-foreground: #ffffff; --secondary: #e3eaf3; --ring: #46627b;
 }
+[data-theme="tide"], [data-mode] [data-theme="tide"][data-mode="light"] {
+  --primary: #1f5a5b; --primary-foreground: #ffffff; --secondary: #dcefed; --ring: #2c6d6e;
+}
+[data-theme="plum"], [data-mode] [data-theme="plum"][data-mode="light"] {
+  --primary: #5b3d6b; --primary-foreground: #ffffff; --secondary: #efe4f3; --ring: #6e4b80;
+}
+[data-theme="berry"], [data-mode] [data-theme="berry"][data-mode="light"] {
+  --primary: #7a2f4d; --primary-foreground: #ffffff; --secondary: #f6e1e8; --ring: #8c3a5b;
+}
+[data-theme="ochre"], [data-mode] [data-theme="ochre"][data-mode="light"] {
+  --primary: #6b4f12; --primary-foreground: #ffffff; --secondary: #f5ebcf; --ring: #7d5d18;
+}
+[data-theme="olive"], [data-mode] [data-theme="olive"][data-mode="light"] {
+  --primary: #4f5a1e; --primary-foreground: #ffffff; --secondary: #ecefd6; --ring: #5f6c26;
+}
+[data-theme="slate"], [data-mode] [data-theme="slate"][data-mode="light"] {
+  --primary: #45484f; --primary-foreground: #ffffff; --secondary: #e7e8ea; --ring: #575b63;
+}
 
 /* Community palettes, dark: inside a dark page, or on a dark preview scope. */
 [data-mode="dark"], [data-mode="dark"] [data-theme="grove"], [data-theme="grove"][data-mode="dark"] {
@@ -102,6 +120,24 @@
 }
 [data-mode="dark"] [data-theme="ink"], [data-theme="ink"][data-mode="dark"] {
   --primary: #a8c3e4; --primary-foreground: #111e30; --secondary: #252f3d; --ring: #93b4dc;
+}
+[data-mode="dark"] [data-theme="tide"], [data-theme="tide"][data-mode="dark"] {
+  --primary: #8fd0cc; --primary-foreground: #0e2423; --secondary: #21332f; --ring: #7cc6c1;
+}
+[data-mode="dark"] [data-theme="plum"], [data-theme="plum"][data-mode="dark"] {
+  --primary: #cfaee0; --primary-foreground: #24142d; --secondary: #322839; --ring: #c29cd6;
+}
+[data-mode="dark"] [data-theme="berry"], [data-theme="berry"][data-mode="dark"] {
+  --primary: #eba5bf; --primary-foreground: #2e0f1c; --secondary: #3a2530; --ring: #e292b0;
+}
+[data-mode="dark"] [data-theme="ochre"], [data-theme="ochre"][data-mode="dark"] {
+  --primary: #e3c27a; --primary-foreground: #261b05; --secondary: #36301f; --ring: #d9b563;
+}
+[data-mode="dark"] [data-theme="olive"], [data-theme="olive"][data-mode="dark"] {
+  --primary: #c3cf8a; --primary-foreground: #1c2108; --secondary: #2e3220; --ring: #b5c374;
+}
+[data-mode="dark"] [data-theme="slate"], [data-theme="slate"][data-mode="dark"] {
+  --primary: #c2c6cf; --primary-foreground: #1a1c21; --secondary: #2c2f33; --ring: #b1b6c1;
 }
 
 /* Lets Tailwind utilities use the same colours (bg-card, text-muted-foreground, border-border …). */

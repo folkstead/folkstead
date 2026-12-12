@@ -4,7 +4,7 @@ import type { ChatReportDetail, ChatReportList } from "../../../../../libs/contr
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { BackLink, PageHeader } from "../../../../../libs/ui/src/controls";
 import { api, communityPath } from "../../api";
-import { ReportDetailView, ReportList, ownerOutcomes } from "../chat/report-review";
+import { ReportDetailView, ReportList, directOwnerOutcomes, ownerOutcomes } from "../chat/report-review";
 
 const reportsPath = (community: Community) => communityPath(community.id) + "/chat/reports";
 
@@ -21,6 +21,8 @@ export function CommunityReportsPage({ community, initial }: { community: Commun
 
 function MessageLink({ community, report }: { community: Community; report: ChatReportDetail }) {
   const { liveMessage } = report;
+  // A direct-message report has no live message: reviewers never get a link to the conversation.
+  if (!liveMessage) return null;
   if (liveMessage.state === "removed") return <p className="hint">The message was removed.</p>;
   if (liveMessage.state === "unavailable") return <p className="hint">The message is no longer available.</p>;
   return <p>{liveMessage.feed === "announcements"
@@ -33,8 +35,8 @@ export function CommunityReportPage({ community, initial }: { community: Communi
     <BackLink><Link to="/c/$slug/admin/reports" params={{ slug: community.slug }}>Back to Reports</Link></BackLink>
     <PageHeader eyebrow={community.name} title="Report Details" />
     <ReportDetailView key={initial.id} initial={initial} path={reportsPath(community) + "/" + encodeURIComponent(initial.id)}
-      schema={chatReportDetailSchema} outcomes={ownerOutcomes}
+      schema={chatReportDetailSchema} outcomes={(report) => report.feed === "direct" ? directOwnerOutcomes : ownerOutcomes}
       messageLink={(report) => <MessageLink community={community} report={report} />}
-      guidance={<p className="hint">To act, open the message in Chat or go to <Link to="/c/$slug/admin/members-and-invitations" params={{ slug: community.slug }}>Members &amp; Invitations</Link>, then come back to record what you decided.</p>} />
+      guidance={<p className="hint">{initial.feed === "direct" ? "To act, go to " : "To act, open the message in Chat or go to "}<Link to="/c/$slug/admin/members-and-invitations" params={{ slug: community.slug }}>Members &amp; Invitations</Link>, then come back to record what you decided.</p>} />
   </>;
 }

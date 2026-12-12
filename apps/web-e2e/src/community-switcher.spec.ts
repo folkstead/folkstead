@@ -1,0 +1,184 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { communitiesSchema } from "../../../libs/contracts/src/community.js";
+import { communityUnreadTotalsSchema } from "../../../libs/contracts/src/communities-dashboard.js";
+import { communitySwitcherButton, createCommunity, goToYourCommunities, invite, join, openAccountMenu, openCommunitySwitcher, signUp } from "./fixtures.js";
+
+const north = "Switch North";
+const south = "Extraordinarily Long Neighborhood Gardening And Potluck Society";
+
+async function fitsHorizontally(page: Page) {
+  return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+}
+
+test("a member of two communities switches between them from the header on desktop and on a phone", async ({ page, browser }) => {
+  const memberContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const outsiderContext = await browser.newContext();
+  try {
+    const member = await memberContext.newPage();
+    const outsider = await outsiderContext.newPage();
+    const memberEmail = "switcher-member@example.test";
+    await signUp(page, "switcher-owner@example.test");
+    await createCommunity(page, north, "North owner");
+    const northInvitation = await invite(page, memberEmail);
+    await goToYourCommunities(page);
+    await createCommunity(page, south, "South owner");
+    const southInvitation = await invite(page, memberEmail);
+    await signUp(member, memberEmail, new URL(northInvitation).pathname);
+    await join(member, north, "North member");
+    await member.goto(southInvitation);
+    await join(member, south, "South member");
+
+    const owned = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json());
+    const northCommunity = owned.find(({ name }) => name === north);
+    const southCommunity = owned.find(({ name }) => name === south);
+    if (!northCommunity || !southCommunity) throw new Error("Expected both communities");
+    const northSlug = northCommunity.slug;
+    const southSlug = southCommunity.slug;
+
+    // Desktop: from the top of Announcements in one community to the top of Chat in the other, with an unread count.
+    await member.goto(`/c/${southSlug}/chat/announcements`);
+    await expect(member.getByRole("heading", { name: "Chat", exact: true })).toBeVisible();
+    const origin = new URL(page.url()).origin;
+    const posted = await page.request.post(`/api/communities/${northCommunity.id}/chat/community/messages`, {
+      headers: { origin, "idempotency-key": randomUUID() },
+      data: { body: "Fresh news from the north." },
+    });
+    expect(posted.status()).toBe(201);
+
+    const trigger = communitySwitcherButton(member);
+    await expect(trigger).toHaveAccessibleName(`${south}, switch community`);
+    expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const menu = await openCommunitySwitcher(member);
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(trigger).toHaveAttribute("aria-controls", "community-switcher-menu");
+    const current = menu.getByRole("link", { name: south, exact: true });
+    await expect(current).toHaveAttribute("aria-current", "true");
+    const northRow = menu.getByRole("link", { name: `${north}, 1 unread`, exact: true });
+    await expect(northRow).toBeVisible();
+    await expect(northRow.locator(".unread-count")).toHaveText("1");
+    await expect(northRow).toHaveAttribute("href", `/c/${northSlug}/chat`);
+    await expect(menu).toHaveCSS("transform", "none");
+    for (const link of await menu.getByRole("link").all()) {
+      // Sub-pixel layout can report 43.99998 for a 44px row.
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.9);
+    }
+    const [menuBox, triggerBox] = [await menu.boundingBox(), await trigger.boundingBox()];
+    expect(Math.round(menuBox?.width ?? 0)).toBe(280);
+    expect(Math.abs((menuBox?.x ?? -100) - (triggerBox?.x ?? 0))).toBeLessThanOrEqual(1);
+    expect(menuBox?.y ?? 0).toBeGreaterThanOrEqual((triggerBox?.y ?? 0) + (triggerBox?.height ?? 0));
+    await expect(menu.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveAttribute("href", "/communities/dashboard");
+    await expect(menu.getByRole("link", { name: "Your Communities", exact: true })).toHaveAttribute("href", "/communities");
+    await expect(menu.getByRole("link", { name: "Create a community", exact: true })).toHaveAttribute("href", "/communities/new");
+
+    await member.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await openCommunitySwitcher(member);
+    await northRow.click();
+    await expect(member).toHaveURL(new RegExp(`/c/${northSlug}/chat$`));
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toHaveAccessibleName(`${north}, switch community`);
+    await expect(member.getByText("Fresh news from the north.", { exact: true })).toBeVisible();
+
+    // Reading the message cleared its count; the current community is marked, and the way back is one more choice.
+    const again = await openCommunitySwitcher(member);
+    await expect(again.getByRole("link", { name: north, exact: true })).toHaveAttribute("aria-current", "true");
+    await expect(again.getByRole("link", { name: south, exact: true })).toHaveAttribute("href", `/c/${southSlug}/chat`);
+    await expect(again.locator(".unread-count")).toHaveCount(0);
+    await again.getByRole("link", { name: south, exact: true }).click();
+    await expect(member).toHaveURL(new RegExp(`/c/${southSlug}/chat$`));
+
+    // The account menu keeps identity and sign out; communities moved to the switcher.
+    const account = await openAccountMenu(member);
+    await expect(account).toContainText(memberEmail);
+    await expect(account.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
+    await expect(account.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveCount(0);
+    await expect(account.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await member.keyboard.press("Escape");
+
+    // Phone: the header stays on one row with a very long name, and the list opens as a sheet above the bottom bar.
+    await member.setViewportSize({ width: 360, height: 740 });
+    await expect(trigger).toBeVisible();
+    expect(await fitsHorizontally(member)).toBe(true);
+    const header = member.getByRole("banner");
+    expect((await header.boundingBox())?.height ?? 0).toBeLessThanOrEqual(60);
+    const name = member.locator(".community-switcher-name");
+    expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth), "a long name is cut with an ellipsis").toBe(true);
+    const phoneTrigger = await trigger.boundingBox();
+    const display = await header.getByRole("button", { name: /^Switch to (light|dark) mode$/ }).boundingBox();
+    expect((phoneTrigger?.x ?? 0) + (phoneTrigger?.width ?? 0)).toBeLessThanOrEqual(display?.x ?? 0);
+
+    const sheet = await openCommunitySwitcher(member);
+    // Measure once the menu's short entrance has finished.
+    await expect(sheet).toHaveCSS("transform", "none");
+    expect(await fitsHorizontally(member)).toBe(true);
+    const viewport = member.viewportSize();
+    const sheetBox = await sheet.boundingBox();
+    expect(sheetBox?.x).toBe(0);
+    expect(Math.round(sheetBox?.width ?? 0)).toBe(viewport?.width);
+    expect(Math.round((sheetBox?.y ?? 0) + (sheetBox?.height ?? 0))).toBe(viewport?.height);
+    expect(sheetBox?.height ?? 0).toBeLessThanOrEqual((viewport?.height ?? 0) * 0.75 + 1);
+    // The bottom bar is under the sheet: a point inside the bar hits the sheet.
+    const bar = await member.getByRole("navigation", { name: "Community mobile", exact: true }).boundingBox();
+    const hit = await member.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("#community-switcher-menu") !== null, { x: 24, y: (bar?.y ?? 0) + 12 });
+    expect(hit).toBe(true);
+    for (const link of await sheet.getByRole("link").all()) {
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.9);
+    }
+    const sheetNorth = sheet.getByRole("link", { name: north, exact: true });
+    await expect(sheetNorth).toBeVisible();
+    // A press on the dimmed page closes it.
+    await member.mouse.click(180, 20);
+    await expect(sheet).toHaveCount(0);
+
+    await openCommunitySwitcher(member);
+    await sheetNorth.click();
+    await expect(member).toHaveURL(new RegExp(`/c/${northSlug}/chat$`));
+    await expect(member.locator("#community-switcher-menu")).toHaveCount(0);
+    await expect(trigger).toHaveAccessibleName(`${north}, switch community`);
+    expect(await fitsHorizontally(member)).toBe(true);
+
+    // A short name has the room it needs: it is cut only when it cannot fit, never beside free header space.
+    await member.setViewportSize({ width: 390, height: 844 });
+    await expect(name).toHaveText(north);
+    // Font-independent: the name is whole, or the trigger has taken every pixel up to the header's actions
+    // (the phone's 4px column gap, plus rounding).
+    const room = await name.evaluate((element) => {
+      const button = element.closest("button");
+      const actions = document.querySelector(".topbar-actions");
+      if (!button || !actions) throw new Error("Expected the switcher and the header actions");
+      return {
+        whole: element.scrollWidth <= element.clientWidth,
+        gap: actions.getBoundingClientRect().left - button.getBoundingClientRect().right,
+      };
+    });
+    expect(room.whole || room.gap <= 6, `at 390px the name is cut (${JSON.stringify(room)}) while the header has room to spare`).toBe(true);
+    expect(await fitsHorizontally(member)).toBe(true);
+
+    // Another account sees none of these communities, and no counts for them.
+    await signUp(outsider, "switcher-outsider@example.test");
+    const outsiderMenu = await openCommunitySwitcher(outsider);
+    await expect(outsiderMenu.getByText("No communities yet.", { exact: true })).toBeVisible();
+    await expect(outsiderMenu).not.toContainText(north);
+    await expect(outsiderMenu).not.toContainText("Neighborhood");
+    expect(communityUnreadTotalsSchema.parse(await (await outsider.request.get("/api/me/communities/unread")).json())).toEqual([]);
+  } finally {
+    await memberContext.close();
+    await outsiderContext.close();
+  }
+});
+
+test("an owner keeps Admin when switching between communities they own", async ({ page }) => {
+  await signUp(page, "switcher-admin-owner@example.test");
+  await createCommunity(page, "Admin First", "First owner");
+  await goToYourCommunities(page);
+  await createCommunity(page, "Admin Second", "Second owner");
+  await expect(page).toHaveURL(/\/c\/admin-second\/admin\/members-and-invitations$/);
+  const menu = await openCommunitySwitcher(page);
+  await expect(menu.getByRole("link", { name: "Admin Second", exact: true })).toHaveAttribute("aria-current", "true");
+  await menu.getByRole("link", { name: "Admin First", exact: true }).click();
+  await expect(page).toHaveURL(/\/c\/admin-first\/admin$/);
+  await expect(communitySwitcherButton(page)).toHaveAccessibleName("Admin First, switch community");
+});

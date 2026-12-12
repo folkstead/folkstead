@@ -1,12 +1,13 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
-import { chatMeetupQuote, chatPageSchema, chatThreadQuote } from "../../../../../libs/contracts/src/chat";
-import type { ChatFeed, ChatMessage } from "../../../../../libs/contracts/src/chat";
+import type { ZodType } from "zod";
+import { chatMeetupQuote, chatThreadQuote } from "../../../../../libs/contracts/src/chat";
+import type { ChatFeed, ChatMessage, ChatPage } from "../../../../../libs/contracts/src/chat";
 import { chatReportPreviewSchema, chatReportReasonMaxLength, chatReportReceiptSchema } from "../../../../../libs/contracts/src/chat-report";
-import type { ChatReportMine, ChatReportPreview } from "../../../../../libs/contracts/src/chat-report";
+import type { ChatReportFeed, ChatReportMine, ChatReportPreview } from "../../../../../libs/contracts/src/chat-report";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import { BackLink, Button, Chip, EmptyState, Field, PageHeader } from "../../../../../libs/ui/src/controls";
-import { ApiError, api, communityPath } from "../../api";
+import { ApiError, api } from "../../api";
 import { NoticeContext, useCreateOperation } from "../../state";
 import "./chat.css";
 
@@ -21,6 +22,12 @@ export function reportDate(value: string) {
 
 export function chatContextUrl(slug: string, feed: ChatFeed, messageId: string) {
   return `/c/${encodeURIComponent(slug)}/chat${feed === "announcements" ? "/announcements" : ""}?message=${encodeURIComponent(messageId)}`;
+}
+
+const feedLabels: Record<ChatReportFeed, string> = { community: "Community Chat", announcements: "Announcements", direct: "Direct message" };
+
+export function reportFeedLabel(feed: ChatReportFeed) {
+  return feedLabels[feed];
 }
 
 export function myReportsUrl(slug: string) {
@@ -41,15 +48,16 @@ function Audience({ community, preview }: { community: Community; preview: ChatR
  * The report panel under a message. It shows the member exactly what will be shared, and with whom, for the
  * message version the server will accept, and keeps their reason through every failure.
  */
-export function ReportMessageForm({ community, feed, message, onChanged, onClose, onLink }: {
+export function ReportMessageForm({ community, thread, message, onChanged, onClose, onLink }: {
   community: Community;
-  feed: ChatFeed;
+  /** Where the message lives: its API path, whether it is a direct message, and how to read its page. */
+  thread: { base: string; direct: boolean; pageSchema: ZodType<ChatPage> };
   message: ChatMessage;
   onChanged: (message: ChatMessage) => void;
   onClose: () => void;
   onLink: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
-  const feedPath = communityPath(community.id) + "/chat/" + feed;
+  const feedPath = thread.base;
   const path = feedPath + "/messages/" + encodeURIComponent(message.id);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [reason, setReason] = useState("");
@@ -67,7 +75,7 @@ export function ReportMessageForm({ community, feed, message, onChanged, onClose
   const refresh = useRef<() => Promise<void>>(() => Promise.resolve());
   refresh.current = async () => {
     // The preview is for a newer version than the one on screen; fetch that message before offering Send.
-    const page = await api(feedPath + "/messages?around=" + encodeURIComponent(message.id), chatPageSchema);
+    const page = await api(feedPath + "/messages?around=" + encodeURIComponent(message.id), thread.pageSchema);
     const latest = page.items.find((item) => item.id === message.id);
     if (!latest) throw new Error("The message was not in its own context page.");
     onChanged(latest);
@@ -179,6 +187,7 @@ export function ReportMessageForm({ community, feed, message, onChanged, onClose
           <li>Your reason, if you add one</li>
         </ul>
       </div>
+      {thread.direct && <p className="hint">Only this message is shared, not the rest of the conversation.</p>}
       <p className="hint">{reviewers} can read the reported text for {ready.evidenceDays} days. Backups can keep it for up to {ready.backupDays} more days.</p>
       <p className="hint">The author isn’t told, and the message isn’t removed.</p>
       <Field as="textarea" label="Reason (optional)" error={error || undefined}
@@ -209,9 +218,9 @@ export function MyReportsPage({ community, initial, navigate }: {
         {initial.items.map((report) => <li key={report.id}>
           <div className="report-row">
             <div className="stack-tight">
-              <strong>{report.feed === "community" ? "Community Chat" : "Announcements"}</strong>
+              <strong>{reportFeedLabel(report.feed)}</strong>
               <span className="hint">Sent {reportDate(report.submittedAt)} · Expires {reportDate(report.expiresAt)}</span>
-              <a href={chatContextUrl(community.slug, report.feed, report.messageId)} onClick={link}>View message in Chat</a>
+              {report.feed !== "direct" && <a href={chatContextUrl(community.slug, report.feed, report.messageId)} onClick={link}>View message in Chat</a>}
             </div>
             <Chip tone={report.status === "resolved" ? "success" : undefined}>{report.status === "resolved" ? "Resolved" : "Open"}</Chip>
           </div>

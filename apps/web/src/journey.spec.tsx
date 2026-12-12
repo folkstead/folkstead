@@ -1,7 +1,7 @@
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { MeetupChangeNotice, MeetupDetail, MeetupListSummary } from "../../../libs/contracts/src/meetup";
 import type { MeetupBallotDetail, MeetupBallotSummary } from "../../../libs/contracts/src/meetup-ballot";
 import { setDisplayMode } from "./display-mode";
@@ -124,6 +124,7 @@ function mockApi(handler: Handler, unread?: Handler) {
     if (/^\/api\/communities\/[\w-]+\/members\/access$/.test(path)) {
       return Promise.resolve(Response.json({ members: [] }));
     }
+    if (/^\/api\/communities\/[\w-]+\/direct-messages\/summary$/.test(path)) return Promise.resolve(Response.json({ unread: 0 }));
     if (/^\/api\/communities\/[\w-]+\/chat\/unread$/.test(path)) {
       return Promise.resolve(unread ? unread(path, options) : Response.json({ announcements: 0, community: 0 }));
     }
@@ -267,7 +268,7 @@ it("names each page in the browser title", async () => {
   expect(document.title).toBe("Your Communities \u00b7 Folkstead");
 });
 
-it("opens the account menu with the email and platform links, and closes it with Escape", async () => {
+it("opens the account menu with the email and account actions, and closes it with Escape", async () => {
   mockApi(() => Response.json([first]));
   await visit("/communities");
   const trigger = element('button[aria-label="Account menu"]', HTMLButtonElement);
@@ -278,31 +279,33 @@ it("opens the account menu with the email and platform links, and closes it with
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
   expect(trigger.getAttribute("aria-controls")).toBe("account-menu");
   expect(menu.querySelector(".account-identity")?.textContent).toBe("Signed in asnorth@example.test");
-  expect(Array.from(menu.querySelectorAll("a")).map((link) => link.textContent)).toEqual(["Your Communities", "Communities Dashboard"]);
-  expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe("Your Communities");
-  expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Sign out"]);
-  expect(menu.querySelector(".account-version")?.textContent).toMatch(/^Folkstead v\d+\.\d+\.\d+/);
-  const dashboard = element('#account-menu a[href="/communities/dashboard"]', HTMLAnchorElement);
-  dashboard.focus();
+  // Communities live in the header switcher, not here.
+  expect(menu.querySelectorAll("a")).toHaveLength(0);
+  expect(menu.querySelector("hr")).toBeNull();
+  expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Sign out", `Folkstead v${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`]);
+  expect(menu.querySelector("button.account-version")?.getAttribute("aria-label")).toBe(`Open changelog, version ${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`);
+  const signOutButton = element("#account-menu button", HTMLButtonElement);
+  signOutButton.focus();
   await interact(() => {
-    dashboard.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    signOutButton.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
   expect(container.querySelector("#account-menu")).toBeNull();
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(trigger);
 });
 
-it("names the current community beside the brand mark on community routes only", async () => {
+it("names the current community in the header switcher on community routes only", async () => {
   mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ nextConfirmed: null, needsReply: [], changeNotices: [] }));
   const app = await visit("/c/sunday-table/home");
-  expect(container.querySelector(".header-brand .brand-community")?.textContent).toBe("Sunday Table");
+  expect(container.querySelector(".header-brand .community-switcher-name")?.textContent).toBe("Sunday Table");
   const brand = element(".header-brand a.brand", HTMLAnchorElement);
   expect(brand.getAttribute("href")).toBe("/");
   expect(brand.textContent).toBe("folkstead");
   expect(brand.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-  expect(brand.contains(container.querySelector(".brand-community"))).toBe(false);
+  expect(brand.contains(container.querySelector(".community-switcher"))).toBe(false);
   await interact(() => { void app.navigate({ to: "/communities" }); });
-  expect(container.querySelector(".brand-community")).toBeNull();
+  expect(container.querySelector(".community-switcher-name")?.textContent).toBe("Communities");
+  expect(container.querySelector(".community-switcher[data-current-community]")).toBeNull();
 });
 
 it("opens the changelog from the version beside the brand, retrying when it fails to load", async () => {
@@ -348,23 +351,45 @@ it("opens the changelog from the version beside the brand, retrying when it fail
   expect(document.activeElement).toBe(trigger);
 });
 
-it("closes the account menu when a link is chosen and moves focus to the new page title", async () => {
+it("opens the changelog from the account menu's version, closes the menu, and returns focus to the account button", async () => {
   mockApi(() => Response.json([first]));
+  changelogImport.fail = false;
   await visit("/communities");
   const trigger = element('button[aria-label="Account menu"]', HTMLButtonElement);
   await interact(() => trigger.click());
-  const dashboard = element('#account-menu a[href="/communities/dashboard"]', HTMLAnchorElement);
+  await interact(() => element("#account-menu button.account-version", HTMLButtonElement).click());
+  const dialog = document.querySelector("dialog:has(#account-changelog-title)");
+  if (!(dialog instanceof HTMLDialogElement)) throw new Error("Missing the account changelog dialog");
+  expect(dialog.open).toBe(true);
+  expect(container.querySelector("#account-menu")).toBeNull();
+  expect(dialog.getAttribute("aria-labelledby")).toBe("account-changelog-title");
+  await vi.waitFor(() => expect(dialog.querySelectorAll("article")).toHaveLength(2));
+  const close = dialog.querySelector('button[aria-label="Close changelog"]');
+  if (!(close instanceof HTMLButtonElement)) throw new Error("Missing close button");
+  await interact(() => close.click());
+  expect(dialog.open).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  changelogImport.fail = true;
+});
+
+it("closes the community switcher when a link is chosen and moves focus to the new page title", async () => {
+  mockApi(() => Response.json([first]));
+  await visit("/communities");
+  const trigger = element("button.community-switcher-trigger", HTMLButtonElement);
+  await interact(() => trigger.click());
+  const dashboard = element('#community-switcher-menu a[href="/communities/dashboard"]', HTMLAnchorElement);
   dashboard.focus();
   await interact(() => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     dashboard.click();
   });
-  expect(container.querySelector("#account-menu")).toBeNull();
+  expect(container.querySelector("#community-switcher-menu")).toBeNull();
   expect(container.querySelector("h1")?.textContent).toBe("Communities Dashboard");
   expect(document.activeElement).toBe(container.querySelector("h1"));
-  await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
-  await interact(() => element('#account-menu a[href="/communities/dashboard"]', HTMLAnchorElement).click());
-  expect(container.querySelector("#account-menu")).toBeNull();
+  await interact(() => trigger.click());
+  await interact(() => element('#community-switcher-menu a[href="/communities/dashboard"]', HTMLAnchorElement).click());
+  expect(container.querySelector("#community-switcher-menu")).toBeNull();
 });
 
 it("closes the account menu on an outside press and when focus leaves it", async () => {
@@ -609,7 +634,8 @@ it("shows separate unread counts that link to each feed", async () => {
     expect(document.getElementById(link.getAttribute("aria-labelledby") ?? "")?.textContent).toBe(name);
     expect(document.getElementById(link.getAttribute("aria-describedby") ?? "")?.textContent).toBe(status);
   }
-  expect(requests.map((request) => request.path)).toEqual([unreadPath(first)]);
+  // The Chat navigation badge reads the same summary, so Home and the navigation each ask once.
+  expect(requests.map((request) => request.path)).toEqual([unreadPath(first), unreadPath(first)]);
   expect(requests[0]?.options?.cache).toBe("no-store");
 });
 
@@ -633,7 +659,8 @@ it("retries a failed unread summary beside working Meetup content", async () => 
     return Response.json({ nextConfirmed: next, needsReply: [], changeNotices: [] });
   }, () => {
     summaryReads++;
-    return summaryReads === 1 ? new Response(null, { status: 500 }) : retry.promise;
+    // The navigation badge reads the summary first; both it and Home fail, then the retry waits.
+    return summaryReads <= 2 ? new Response(null, { status: 500 }) : retry.promise;
   });
   await visit("/c/sunday-table/home");
   const section = element(unreadSection, HTMLElement);
@@ -707,6 +734,8 @@ it("shows updates to the member's meetups on Home", async () => {
   expect(rows.map((row) => row.querySelector("time")?.getAttribute("dateTime"))).toEqual(["2030-06-15T17:00:00.000Z", "2030-06-16T17:00:00.000Z"]);
   expect(rows[0]?.textContent).toContain("60 minutes");
   expect(rows[1]?.textContent).toContain("90 minutes");
+  expect(updated?.textContent).not.toContain("America/Los_Angeles");
+  expect(updated?.textContent).not.toMatch(/GMT|UTC/);
   expect(updated?.textContent).toContain("Changed location.");
   expect(Array.from(updated?.querySelectorAll("a") ?? []).find((link) => link.textContent?.startsWith("RSVP again"))?.getAttribute("href")).toBe(href);
   expect(removed?.getAttribute("data-tone")).toBe("danger");
@@ -1431,6 +1460,7 @@ it.each([
 const meetupId = "32fefb6c-9f10-4216-ad72-e182c2e36d02";
 const meetupsBase = "/api/communities/" + first.id + "/meetups";
 const meetupApi = meetupsBase + "/" + meetupId;
+const viewerZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
 const meetupUrl = "/c/" + first.slug + "/meetups/" + meetupId;
 const meetupFixture: MeetupDetail = {
   id: meetupId, title: "Recipe exchange", description: "Bring a recipe.", location: "Library kitchen",
@@ -1608,16 +1638,33 @@ it("retries a lost clear-RSVP response after refresh shows the reply was cleared
   expect(container.textContent).toContain("RSVP cleared.");
 });
 
-it("displays both endpoints in the planning zone when a meetup crosses a clock change", async () => {
+it("displays both endpoints with their zone abbreviations when a meetup crosses a clock change", async () => {
+  const original = process.env["TZ"];
+  process.env["TZ"] = "America/New_York";
+  try {
+    mockApi((url) => {
+      if (url === "/api/communities/" + first.slug) return Response.json(first);
+      if (url === meetupApi) return Response.json({ ...meetupFixture, startAt: "2030-11-03T05:30:00.000Z" });
+      return new Response(null, { status: 404 });
+    });
+    await visit(meetupUrl);
+    expect(container.textContent).toMatch(/1:30.*EDT.*1:30.*EST/);
+  } finally {
+    if (original === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = original;
+  }
+});
+
+it("shows a meetup time without a time zone label or planning time", async () => {
   mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
-    if (url === meetupApi) return Response.json({
-      ...meetupFixture, startAt: "2030-11-03T05:30:00.000Z", planningZone: "America/New_York",
-    });
-    return new Response(null, { status: 404 });
+    return url === meetupApi ? Response.json(meetupFixture) : new Response(null, { status: 404 });
   });
   await visit(meetupUrl);
-  expect(container.textContent).toMatch(/1:30.*EDT.*1:30.*EST/);
+  const time = container.querySelector("time")?.parentElement?.textContent ?? "";
+  expect(time).not.toContain(viewerZone());
+  expect(time).not.toMatch(/\b(GMT|UTC)|\b[A-Z]{2,4}T\b/);
+  expect(container.textContent).not.toContain("Planning time in");
 });
 
 it("keeps newer meetup data when older revalidation finishes later", async () => {
@@ -1669,18 +1716,16 @@ it("marks meetup status with text and a tone", async () => {
   expect(container.querySelectorAll("main .button--primary")).toHaveLength(1);
 });
 
-it("shows the planning time on a card only when it differs from the viewer's zone", async () => {
-  const viewerZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const elsewhere = viewerZone === "Pacific/Auckland" ? "Europe/Paris" : "Pacific/Auckland";
-  const items = [
-    listItem("00000000-0000-4000-8000-000000000004", "Home zone", { planningZone: viewerZone }),
-    listItem("00000000-0000-4000-8000-000000000005", "Other zone", { planningZone: elsewhere }),
-  ];
+it("shows neither the planning time nor a zone name on a card planned in another zone", async () => {
+  const elsewhere = viewerZone() === "Pacific/Auckland" ? "Europe/Paris" : "Pacific/Auckland";
+  const items = [listItem("00000000-0000-4000-8000-000000000005", "Other zone", { planningZone: elsewhere })];
   mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ ...emptyPage, items }));
   await visit("/c/sunday-table/meetups");
-  const [same, other] = Array.from(container.querySelectorAll("article"));
-  expect(same?.textContent).not.toContain("Planning time in");
-  expect(other?.textContent).toContain("Planning time in " + elsewhere);
+  const card = container.querySelector("article");
+  expect(card?.textContent).toContain("Other zone");
+  expect(card?.textContent).not.toContain("Planning time in");
+  expect(card?.textContent).not.toContain(elsewhere);
+  expect(card?.textContent).not.toContain(viewerZone());
 });
 
 it("asks before cancelling with a danger action", async () => {
@@ -2024,6 +2069,7 @@ function mockAdmin(chatHistory: { value: string; patch?: (body: unknown) => Resp
   return mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base + "/invitations") return Response.json([]);
+    if (url === base + "/settings/direct-messages") return Response.json({ directMessages: "on" });
     if (url === base + "/settings/chat-history") {
       return options?.method === "PATCH" && chatHistory.patch ? chatHistory.patch(JSON.parse(typeof options.body === "string" ? options.body : "null")) : Response.json({ chatHistory: chatHistory.value });
     }
@@ -2103,8 +2149,9 @@ it("keeps theme option names and shows both versions in each swatch", async () =
   mockAdmin();
   await visit("/c/sunday-table/admin/appearance");
   const labels = Array.from(container.querySelectorAll(".theme-list label"));
-  expect(labels.map((label) => label.textContent)).toEqual(["Grove", "Clay", "Ink"]);
-  expect(labels.map((label) => label.querySelector("input")?.getAttribute("name"))).toEqual(["theme", "theme", "theme"]);
+  expect(labels.map((label) => label.textContent)).toEqual(["Grove", "Clay", "Ink", "Tide", "Plum", "Berry", "Ochre", "Olive", "Slate"]);
+  expect(labels.map((label) => label.querySelector("input")?.getAttribute("name"))).toEqual(Array.from(labels, () => "theme"));
+  expect(labels).toHaveLength(9);
   for (const label of labels) {
     const theme = label.getAttribute("data-theme");
     expect(label.querySelectorAll('.theme-swatch[aria-hidden="true"]')).toHaveLength(1);
@@ -2139,7 +2186,7 @@ it("gives Admin pages a back link with a decorative chevron", async () => {
   expect(back?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   const headings = Array.from(container.querySelectorAll(".panel-heading"), (heading) => [heading.querySelector("h2")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
-  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Profile Fields", "calendar"]]);
+  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Direct Messages", "chat"], ["Profile Fields", "calendar"]]);
   expect(container.textContent).toContain("Choice fields, such as Volunteer interests, are Community Visible: a member\u2019s choices appear on their profile for Community Members only after they confirm, and they can save a draft first or leave the field blank.");
 });
 
@@ -2475,6 +2522,10 @@ it("lets a member select, revise and clear times with the response version", asy
   expect(container.querySelector("fieldset legend")?.textContent).toBe("Which times work for you?");
   expect(ballotBoxes()).toHaveLength(3);
   expect(container.textContent).not.toMatch(/members? can make this|No one yet/);
+  const optionText = container.querySelector("[data-testid=ballot-option]")?.textContent ?? "";
+  expect(optionText).not.toContain("Planning time in");
+  expect(optionText).not.toContain(viewerZone());
+  expect(optionText).not.toContain("America/Los_Angeles");
   expect(button("Save my times")?.disabled).toBe(true);
   expect(button("Clear my times")).toBeUndefined();
   await interact(() => { ballotBoxes()[0]?.click(); ballotBoxes()[2]?.click(); });
@@ -3084,7 +3135,7 @@ it("adds Staff Reports to the account menu for staff only", async () => {
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
   await act(() => Promise.resolve());
   expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")])).toEqual([
-    ["Your Communities", "/communities"], ["Communities Dashboard", "/communities/dashboard"], ["Staff Reports", "/staff/reports"],
+    ["Staff Reports", "/staff/reports"],
   ]);
   act(() => root.unmount());
   root = createRoot(container);
@@ -3092,7 +3143,7 @@ it("adds Staff Reports to the account menu for staff only", async () => {
   await visit("/communities");
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
   await act(() => Promise.resolve());
-  expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => link.textContent)).toEqual(["Your Communities", "Communities Dashboard"]);
+  expect(element("#account-menu", HTMLElement).querySelectorAll("a")).toHaveLength(0);
 });
 
 it("shows staff the reports about only owners with the community, and resolves with staff outcomes", async () => {
@@ -3148,4 +3199,113 @@ it("returns to report pages after sign-in, and only to well-formed ones", async 
     const signupLink = container.querySelector('a[href^="/sign-up"]');
     expect(new URL(signupLink?.getAttribute("href") ?? "", location.origin).searchParams.get("next")).toBeNull();
   }
+});
+
+const directReport = { ...reportFixture, feed: "direct" };
+const directReportDetail = { ...directReport, liveMessage: null };
+
+it("labels a direct-message report in My Reports and offers no link to the message", async () => {
+  mockReports((path) => path === "/api/communities/" + first.id + "/chat/reports/mine" ? Response.json({ items: [
+    { id: reportId, feed: "direct", messageId: reportedMessageId, submittedAt: "2026-12-10T10:00:00.000Z", expiresAt: "2027-01-09T10:00:00.000Z", status: "open" },
+  ] }) : Response.json({}), member);
+  await visit("/c/sunday-table/chat/reports/mine");
+  const row = element(".report-rows > li", HTMLElement);
+  expect(row.querySelector("strong")?.textContent).toBe("Direct message");
+  expect(row.querySelector("a")).toBeNull();
+  expect(row.textContent).not.toContain("View message in Chat");
+  expect(row.querySelector(".chip")?.textContent).toBe("Open");
+});
+
+it("labels a direct-message report in the owner list and detail, with no live message and no removal outcome", async () => {
+  mockReports((path) => {
+    if (path === reportsBase) return Response.json({ items: [directReport], nextCursor: null });
+    if (path === reportsBase + "/" + reportId) return Response.json(directReportDetail);
+    return Response.json({});
+  });
+  await visit("/c/sunday-table/admin/reports");
+  expect(element(".report-rows > li", HTMLElement).textContent).toContain("Direct message");
+  expect(element(".report-rows > li", HTMLElement).textContent).not.toContain("Community Chat");
+  await visitAnother("/c/sunday-table/admin/reports/" + reportId);
+  expect(container.textContent).toContain("Direct message · Sent");
+  expect(container.textContent).toContain("To act, go to Members & Invitations");
+  expect(container.querySelector("blockquote")?.textContent).toBe("Be kind or leave");
+  expect(container.querySelector('a[href*="message="]')).toBeNull();
+  expect(container.textContent).not.toMatch(/View message in Chat|The message was removed|no longer available\./);
+  expect(Array.from(container.querySelectorAll('input[name="outcome"]'), (input) => input.parentElement?.textContent?.trim())).toEqual(["No action needed", "Member access changed"]);
+});
+
+it("labels a direct-message report for staff", async () => {
+  mockStaff(true, (path) => {
+    if (path === "/api/staff/chat-reports") return Response.json({ items: [{ ...staffReport, feed: "direct" }], nextCursor: null });
+    if (path === "/api/staff/chat-reports/" + reportId) return Response.json({ ...staffReport, feed: "direct" });
+    return Response.json({});
+  });
+  await visit("/staff/reports");
+  expect(element(".report-rows > li", HTMLElement).textContent).toContain("Sunday Table · Direct message");
+  await visitAnother("/staff/reports/" + reportId);
+  expect(container.textContent).toContain("Sunday Table · Direct message · Sent");
+  expect(container.querySelector('a[href*="/c/"]')).toBeNull();
+});
+
+function meetupViewApi() {
+  return mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === ballotsBase) return Response.json({ items: [] });
+    if (url === meetupsBase + "?view=past") return Response.json({ ...emptyPage, items: [oldPicnic] });
+    return Response.json({ ...emptyPage, items: [soonSupper] });
+  });
+}
+
+/** Gives the document a view transition that runs the update at once, and returns its spy; removed on cleanup. */
+function stubViewTransitions() {
+  const start = vi.fn((update?: () => void | Promise<void>) => {
+    const done = Promise.resolve(update?.()).then(() => undefined);
+    return { updateCallbackDone: done, ready: done, finished: done, skipTransition: () => undefined };
+  });
+  Object.defineProperty(document, "startViewTransition", { value: start, configurable: true, writable: true });
+  onTestFinished(() => void Reflect.deleteProperty(document, "startViewTransition"));
+  return start;
+}
+
+it("switches Meetup views at once when the browser has no view transitions", async () => {
+  expect("startViewTransition" in document).toBe(false);
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  meetupViewApi();
+  await visit("/c/sunday-table/meetups");
+  await interact(() => viewLink("Past").click());
+  expect(container.textContent).toContain("Old picnic");
+  expect(viewLink("Past").getAttribute("aria-current")).toBe("page");
+  await interact(() => viewLink("Upcoming").click());
+  expect(container.textContent).toContain("Soon supper");
+  expect(container.textContent).not.toContain("Old picnic");
+  expect(viewLink("Upcoming").getAttribute("aria-current")).toBe("page");
+  expect(errors).not.toHaveBeenCalled();
+});
+
+it("cross-fades only the Meetup view switch when the browser supports it", async () => {
+  const start = stubViewTransitions();
+  meetupViewApi();
+  const app = await visit("/c/sunday-table/meetups");
+  expect(start).not.toHaveBeenCalled();
+  await interact(() => viewLink("Past").click());
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toContain("Old picnic");
+  await interact(() => button("Refresh")?.click());
+  expect(start).toHaveBeenCalledTimes(1);
+  await interact(() => void app.navigate({ to: "/c/$slug/meetups", params: { slug: first.slug } }));
+  expect(start).toHaveBeenCalledTimes(1);
+});
+
+it("switches Meetup views without a transition under reduced motion", async () => {
+  const start = stubViewTransitions();
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(prefers-reduced-motion: reduce)", media: query,
+    addEventListener: () => undefined, removeEventListener: () => undefined,
+  }));
+  meetupViewApi();
+  await visit("/c/sunday-table/meetups");
+  await interact(() => viewLink("Past").click());
+  expect(container.textContent).toContain("Old picnic");
+  expect(viewLink("Past").getAttribute("aria-current")).toBe("page");
+  expect(start).not.toHaveBeenCalled();
 });

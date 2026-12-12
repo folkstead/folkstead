@@ -8,6 +8,7 @@ const darkInk = "rgb(168, 195, 228)";
 const lightClay = "rgb(121, 70, 53)";
 const darkClay = "rgb(228, 167, 140)";
 const darkGrove = "rgb(159, 204, 163)";
+const themeNames = ["Grove", "Clay", "Ink", "Tide", "Plum", "Berry", "Ochre", "Olive", "Slate"];
 
 function root(page: Page) {
   return page.locator("html");
@@ -88,7 +89,7 @@ test("text and keyboard focus stay readable in every palette and mode", async ({
   await page.goto("/c/focus-room/admin/appearance");
   const frame = page.locator(".community-view");
   const primaries: string[] = [];
-  for (const theme of ["Grove", "Ink", "Clay"]) {
+  for (const theme of [...themeNames.filter((name) => name !== "Clay"), "Clay"]) {
     await page.getByRole("radio", { name: theme, exact: true }).check();
     await page.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(frame).toHaveAttribute("data-theme", theme.toLowerCase());
@@ -120,7 +121,7 @@ test("text and keyboard focus stay readable in every palette and mode", async ({
       expect(contrast(option.color, colors.card)).toBeGreaterThanOrEqual(3);
     }
   }
-  expect(new Set(primaries).size).toBe(6);
+  expect(new Set(primaries).size).toBe(themeNames.length * 2);
 });
 
 test("owners preview each theme in Light and Dark without changing the page or their display mode", async ({ page }) => {
@@ -149,7 +150,7 @@ test("owners preview each theme in Light and Dark without changing the page or t
   await forgetDisplayMode(page);
 
   const primaries: string[] = [];
-  for (const theme of ["Grove", "Clay", "Ink"]) {
+  for (const theme of themeNames) {
     await page.getByRole("radio", { name: theme, exact: true }).check();
     for (const mode of ["Light", "Dark"] as const) {
       const value = mode.toLowerCase();
@@ -169,7 +170,7 @@ test("owners preview each theme in Light and Dark without changing the page or t
       if (theme === "Clay" && mode === "Dark") expect(colors.primary).toBe(darkClay);
     }
   }
-  expect(new Set(primaries).size).toBe(6);
+  expect(new Set(primaries).size).toBe(themeNames.length * 2);
 
   // The preview is currently Dark on an unsaved theme; nothing around it moved.
   await expect(root(page)).toHaveAttribute("data-mode", "light");

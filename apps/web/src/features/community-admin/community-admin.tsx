@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import type { ReactNode } from "react";
-import type { ChatHistoryAccess, Community } from "../../../../../libs/contracts/src/community";
+import type { ChatHistoryAccess, Community, DirectMessagesMode } from "../../../../../libs/contracts/src/community";
 import { BackLink, ChevronIcon, PageHeader, UnreadCount } from "../../../../../libs/ui/src/controls";
 import { IconTile, PanelHeading } from "../../../../../libs/ui/src/icons";
-import { ChatHistoryForm } from "./community-settings";
+import { ChatHistoryForm, DirectMessagesForm } from "./community-settings";
 
 const adminSections = [
   { title: "Community Details", icon: "info", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
@@ -42,7 +42,7 @@ export function AdminSection({ slug, children }: { slug: string; children: React
   </>;
 }
 
-export function PrivacyAndAccessPage({ community, chatHistory }: { community: Community; chatHistory: ChatHistoryAccess }) {
+export function PrivacyAndAccessPage({ community, chatHistory, directMessages }: { community: Community; chatHistory: ChatHistoryAccess; directMessages: DirectMessagesMode }) {
   const { slug } = community;
   return <>
     <PageHeader eyebrow={community.name} title="Privacy & Access" />
@@ -59,6 +59,7 @@ export function PrivacyAndAccessPage({ community, chatHistory }: { community: Co
         <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Manage Member Access</Link></p>
       </section>
       <ChatHistoryForm community={community} chatHistory={chatHistory} />
+      <DirectMessagesForm community={community} directMessages={directMessages} />
       <section className="panel admin-prose">
         <PanelHeading icon="calendar"><h2>Profile Fields</h2></PanelHeading>
         <p>Dates are private by default, including from community owners. Members can share an individual date with members they select or with all Community Members, when the field allows it. Only the member can see who they selected.</p>

@@ -114,6 +114,7 @@ checked against that commit.
 | Document titles per page | Checked `client/src/main.tsx` and `client/index.html`; not found | None | New in Folkstead |
 | Account menu | Checked `client/src/main.tsx` and `client/src/ui.tsx`; not found | None | New in Folkstead; follows the existing More and Debug disclosure pattern |
 | Multi-community list and dashboard | Not applicable; Virtue Crew has one crew | None | Folkstead design |
+| Community switcher | Not applicable; Virtue Crew has one crew. Checked `client/src/main.tsx` and `client/src/ui.tsx`; not found | None | New in Folkstead; follows the account and More disclosure pattern. See the [community switcher](community-switcher.md) |
 
 Verify with the browser journeys for the account menu, skip link, page titles,
 navigation announcement, and back links, and with the phone-width preview steps

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { createCommunity, signIn, signOut, signUp } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, signIn, signOut, signUp } from "./fixtures.js";
 import { accentTokens, chooseDisplayMode, contrast, displayMode, expectReadable, luminance, rgb, savedDisplayMode, tokens, withoutAccents } from "./theme.js";
 
 function colorScheme(page: Page) {
@@ -198,6 +198,7 @@ test("the phone header stays on one row with wide fonts", async ({ page }) => {
     const brandRow = await top(header.getByRole("link", { name: "folkstead", exact: true }));
     expect(Math.abs(await top(displayMode(page)) - brandRow)).toBeLessThanOrEqual(8);
     expect(Math.abs(await top(header.getByRole("button", { name: "Account menu", exact: true })) - brandRow)).toBeLessThanOrEqual(8);
+    expect(Math.abs(await top(communitySwitcherButton(page)) - brandRow)).toBeLessThanOrEqual(8);
     expect((await header.boundingBox())?.height ?? 0).toBeLessThanOrEqual(60);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
