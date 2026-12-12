@@ -44,10 +44,13 @@ export function MeetupTime({ meetup, showPlanningTime = true }: {
   );
 }
 
+export function meetupCompleted(meetup: Pick<MeetupSummary, "startAt" | "durationMinutes" | "status">) {
+  return meetup.status === "confirmed" && Date.parse(meetup.startAt) + meetup.durationMinutes * 60_000 <= Date.now();
+}
+
 export function MeetupStatus({ meetup }: { meetup: Pick<MeetupSummary, "startAt" | "durationMinutes" | "status" | "mode"> }) {
-  const end = Date.parse(meetup.startAt) + meetup.durationMinutes * 60_000;
   const status = meetup.status === "cancelled" ? "Cancelled"
-    : meetup.status === "confirmed" ? end <= Date.now() ? "Completed" : "Confirmed"
+    : meetup.status === "confirmed" ? meetupCompleted(meetup) ? "Completed" : "Confirmed"
     : Date.parse(meetup.startAt) <= Date.now() ? "Unconfirmed" : "Proposed";
   const tone = status === "Confirmed" ? "success" : status === "Cancelled" ? "danger" : undefined;
   return <div className="row"><Chip tone={tone}>{status}</Chip><span className="meta">{modeLabels[meetup.mode]}</span></div>;

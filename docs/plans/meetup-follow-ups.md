@@ -1,9 +1,8 @@
 # Meetup Follow-ups Implementation Plan
 
 Status: Upcoming Meetup priorities and calendar download merged in PRs #15 and
-#19. Meetup change notices merged in PR #23. On Dec 11, 2026 the user
-authorized Meet again and then the time ballot, in that order, each in its
-own PR.
+#19. Meetup change notices merged in PR #23. Meet again is implemented. The
+time ballot is authorized as the next slice, in its own PR.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
@@ -106,6 +105,28 @@ unseen updates to the same Meetup collapse to the latest applicable notice.
   notices alone.
 
 ## 4. Meet again
+
+Status: Implemented.
+
+A Meetup is completed when it is confirmed and its end time has passed. The
+details page then offers **Meet again**, which opens the new-Meetup route with
+`?from=<meetupId>`. The route loads the source through the community-scoped
+detail endpoint and shows the unavailable page when the source is missing, in
+another community, or not completed. There is no API or database change.
+
+Virtue Crew at `59f08a4f1139973cdc8a1db63acb170598594282` gates a copied draft
+on a completed Meetup, seeds it with a blank date, and links to it from the
+completed Meetup. Folkstead carries those forward. It differs by leaving the
+location and meeting link blank, by loading the source through the community's
+own API, and by offering no copy of a Meetup that is not completed.
+[Completed check](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L703-L706)
+· [Seeded draft](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L747-L760)
+· [Meet Again link](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L1158-L1160)
+
+Verify on a phone-width screen: open a completed Meetup, choose **Meet again**,
+and confirm the title, description, duration, and mode are filled while the
+date, location, and meeting link are blank. Propose it and confirm the new
+Meetup is Proposed with no replies and the original is unchanged.
 
 On a completed Meetup, let an active member start a fresh proposal with the title,
 description, duration, and participation mode filled in. Leave the date, address,

@@ -15,10 +15,10 @@ type Draft = Omit<CreateMeetup, "durationMinutes" | "utcOffsetMinutes"> & {
   utcOffsetMinutes: number | null;
 };
 
-function makeDraft(meetup?: MeetupDetail): Draft {
+function makeDraft(meetup?: MeetupDetail, source?: MeetupDetail): Draft {
   if (!meetup) return {
-    title: "", description: "", localStart: "", planningZone: localZone(), utcOffsetMinutes: null,
-    durationMinutes: "60", mode: "in-person", location: "", meetingUrl: "",
+    title: source?.title ?? "", description: source?.description ?? "", localStart: "", planningZone: localZone(), utcOffsetMinutes: null,
+    durationMinutes: String(source?.durationMinutes ?? 60), mode: source?.mode ?? "in-person", location: "", meetingUrl: "",
   };
   const { title, description, planningZone, startAt, durationMinutes, mode, location, meetingUrl } = meetup;
   const localStart = wallTime(startAt, planningZone);
@@ -58,15 +58,17 @@ export function EditMeetup({ community, initial }: { community: Community; initi
     refreshing={resource.refreshing} refreshError={resource.refreshError} denyAccess={resource.denyAccess} />;
 }
 
-export function MeetupForm({ community, latest, refresh, refreshing = false, refreshError = "", denyAccess }: {
+export function MeetupForm({ community, latest, source, refresh, refreshing = false, refreshError = "", denyAccess }: {
   community: Community;
   latest?: MeetupDetail;
+  /** A completed Meetup whose title, description, duration, and mode seed a new proposal. */
+  source?: MeetupDetail;
   refresh?: () => Promise<void>;
   refreshing?: boolean;
   refreshError?: string;
   denyAccess?: () => Promise<void>;
 }) {
-  const [base, setBase] = useState(() => ({ draft: makeDraft(latest), version: latest?.version }));
+  const [base, setBase] = useState(() => ({ draft: makeDraft(latest, source), version: latest?.version }));
   const [draft, setDraft] = useState(base.draft);
   const [saved, setSaved] = useState<string>();
   const action = useMeetupWrite(denyAccess);
@@ -74,6 +76,7 @@ export function MeetupForm({ community, latest, refresh, refreshing = false, ref
   const notice = useContext(NoticeContext);
   const params = { slug: community.slug };
   const editing = !!latest;
+  const back = latest ?? source;
   const stale = latest?.version !== base.version;
   const canEdit = latest?.canEdit ?? true;
   const canReschedule = latest?.canReschedule ?? true;
@@ -155,8 +158,8 @@ export function MeetupForm({ community, latest, refresh, refreshing = false, ref
   return (
     <>
       <div className="page-toolbar">
-        <BackLink>{latest
-          ? <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: latest.id }}>Back to Meetup</Link>
+        <BackLink>{back
+          ? <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: back.id }}>Back to Meetup</Link>
           : <Link to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }}>Back to Meetups</Link>}</BackLink>
         {refresh && <Button variant="quiet" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>}
       </div>
