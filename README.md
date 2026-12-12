@@ -149,7 +149,7 @@ Folkstead is in active pre-release development. Each feature is planned as a ser
 - [ ] Message history access and direct messages
 - [ ] Hosting and public launch
 
-The [planning index](docs/plans.md) tracks each plan and its status.
+The [planning index](docs/plans.md) lists each plan and when to read it; each plan records its own status.
 
 ## Contributing
 

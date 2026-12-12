@@ -11,7 +11,7 @@ creating the Slice 13 bucket needs separate hosting authorization.
 
 | Slice | Status |
 | --- | --- |
-| 1. Planning index without status | Authorized |
+| 1. Planning index without status | Implemented |
 | 2. Migration journal | Authorized (spike first) |
 | 3. Schema by feature | Authorized |
 | 4. Routes by feature | Authorized |

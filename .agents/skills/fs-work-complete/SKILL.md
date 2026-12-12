@@ -25,11 +25,12 @@ If the PR or tested revision is ambiguous, ask only for the missing fact.
    identified PR was already merged, verify that state and continue with the plan
    check and handoff.
 3. Check whether the result changes plan status, confirms decisions, or reveals a
-   follow-up. Update only affected plan records and the index where needed. Record
-   implementation, merge and CI only from observed evidence. Keep unapproved
-   follow-ups proposed. If the plan edits would change the approved PR head, carry
-   them as a separate documentation patch for the next PR. Preserve existing edits
-   and follow the repository's PR policy for publishing the patch.
+   follow-up. Update only the affected plans' own Status lines and slice tables;
+   the index carries no status. Record implementation, merge and CI only from
+   observed evidence. Keep unapproved follow-ups proposed. If the plan edits
+   would change the approved PR head, carry them as a separate documentation
+   patch for the next PR. Preserve existing edits and follow the repository's PR
+   policy for publishing the patch.
 4. When there is a concrete next task and the user could benefit from a fresh thread,
    generate a concise, copyable prompt in the completion handoff. Include the
    repository, merged PR and commit, relevant plan paths, carried decisions, open

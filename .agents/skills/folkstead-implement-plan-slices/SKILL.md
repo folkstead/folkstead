@@ -63,8 +63,9 @@ must stand alone, because the thread starts without this conversation. Include:
    precisely referenced, plus explicit out-of-scope items, including the other
    slices.
 4. Instructions to write the slice's implementation plan into the relevant plan
-   with Virtue Crew reference findings per `AGENTS.md`, and to update the plan
-   status, `docs/plans.md`, and any affected Virtue Crew parity row.
+   with Virtue Crew reference findings per `AGENTS.md`, and to update the plan's
+   own Status line and slice table and any affected Virtue Crew parity row.
+   `docs/plans.md` carries no status; a slice edits it only to add a plan.
 5. Engineering constraints: community scoping, strict TypeScript with no `any`,
    casts, non-null assertions, or suppressions, and reuse of existing patterns.
 6. The tests the slice needs: contracts and validation, API authorization and

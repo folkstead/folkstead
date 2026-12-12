@@ -15,7 +15,7 @@
 ## Planning and implementation
 
 - Start with [the planning index](docs/plans.md), then read only the plans relevant to the task and their explicit dependencies. Do not load the entire plans directory by default.
-- Keep individual plans in `docs/plans/`, using descriptive filenames and an explicit status (for example proposed, approved, implemented, or superseded). Keep `docs/plans.md` a short table of contents with links, status, and when to read each plan; do not accumulate detailed plans there.
+- Keep individual plans in `docs/plans/`, using descriptive filenames and an explicit Status line (for example proposed, approved, implemented, or superseded). Status lives only in the plan: its Status line and slice table. Keep `docs/plans.md` a short table of contents with links and when to read each plan; do not record status or accumulate detailed plans there, and edit it only to add, rename, or remove a plan or to change when to read it.
 - Preserve confirmed decisions and distinguish them from proposals. Update the relevant plan and index as decisions change; link shared context instead of duplicating it. Keep completed or superseded plans available without requiring them for unrelated work.
 - When a change alters what Folkstead can do against a row in the [Virtue Crew parity plan](docs/plans/virtue-crew-parity.md), update that row's status and link in the same PR.
 - Use Waypoint workflows when available; they replace Superpowers. Use Astra for architecture, planning, visual design, and mockup revisions; route routine implementation and tests through the applicable worker policy.

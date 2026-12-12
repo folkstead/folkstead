@@ -1,6 +1,6 @@
 # Implementation stages
 
-Status: Broader release outline proposed; the [first community journey](first-community-journey.md) is approved for implementation.
+Status: Broader release outline proposed; the [first community journey](first-community-journey.md) is implemented.
 
 [Planning index](../plans.md)
 

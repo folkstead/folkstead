@@ -2,7 +2,9 @@
 
 Status: Slice 1 merged in PR #18. Slice 2 merged in PR #25. Slice 3 merged in
 PR #28. The history access setting, Slice 4 (member reporting), and Slice 5 (direct
-messages) are implemented.
+messages) are implemented. The [compact Chat layout](#compact-chat-layout) is
+implemented. [Message bubbles and actions](#message-bubbles-and-actions) are
+authorized and in progress.
 
 [Planning index](../plans.md) · [Meetups and Chat roadmap](meetups-and-chat.md) ·
 [Account boundaries](accounts-and-owner-access.md) ·
@@ -157,7 +159,7 @@ and `pnpm exec vitest run --config apps/web/vite.config.ts apps/web/src/features
 for the focused API and UI checks. Run `pnpm lint`, `pnpm typecheck`, `pnpm test`,
 `pnpm build`, and `pnpm e2e` before delivery. All commands must exit successfully
 and required `CI` must pass on the current PR head. Start the isolated demo
-preview using the [repository instructions](../../README.md#local-demo) before
+preview using the [repository instructions](../development.md#local-demo) before
 PR/CI. Verify desktop, mobile, keyboard, and API behavior and keep the preview
 running for the user's hands-on check.
 

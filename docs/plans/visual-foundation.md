@@ -1,6 +1,6 @@
 # Visual foundation
 
-Status: Complete. All seven slices of the aesthetics sequence are implemented (see the checklist below and [the planning index](../plans.md)); 7b merged in PR #54.
+Status: Complete. The foundation merged in PR #47. All seven slices of the aesthetics sequence are implemented (see the checklist below); 7a merged in PR #53 and 7b in PR #54.
 
 Scope: design tokens, global base styles, shared controls in `libs/ui`, the app
 shell (header, account links, display mode, toast), and community navigation.
