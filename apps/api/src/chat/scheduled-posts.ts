@@ -1,7 +1,7 @@
 import { Inject, Injectable, Module } from "@nestjs/common";
 import type { DynamicModule, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
+import { DATABASE } from "#platform/api";
 import { ChatFeedWakeups, ChatFeedWakeupsModule } from "./feed-changes.js";
 
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];

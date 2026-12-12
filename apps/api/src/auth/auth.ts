@@ -4,10 +4,8 @@ import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import type { AppConfig } from "../config.js";
 import type { AppDatabase } from "../db/database.js";
-import { user } from "../db/schema.js";
+import { user } from "#platform/api/schema";
 import type { MailService } from "../mail/mail.service.js";
-
-export { AUTH } from "#platform/api";
 
 export function createAuth(
   config: AppConfig,

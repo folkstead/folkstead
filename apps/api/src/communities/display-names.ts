@@ -1,8 +1,8 @@
 import { BadRequestException } from "@nestjs/common";
 import { and, eq, ne } from "drizzle-orm";
 import type { AppDatabase } from "../db/database.js";
-import { membership, user } from "../db/schema.js";
-import { activeCommunityMember } from "./membership.guard.js";
+import { membership, user } from "#platform/api/schema";
+import { activeCommunityMember } from "#platform/api";
 
 export const displayNameTaken = "That name is already used in this community. Choose a different one.";
 

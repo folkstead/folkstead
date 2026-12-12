@@ -2,8 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Query, Re
 import type { Request } from "express";
 import { chatReportListQuerySchema, resolveStaffChatReportSchema } from "../../../../libs/contracts/src/chat-report.js";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
-import { platformAccount, SessionGuard } from "../auth/session.guard.js";
-import { validation } from "../validation.js";
+import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { StaffReportsService } from "./staff-reports.service.js";
 
 function operationKey(request: Request) {

@@ -11,9 +11,10 @@ import { communitiesSchema, communitySchema, communityThemeSchema } from "../../
 import { suggestedTimesSchema, usualTimeSlotsSchema } from "#usual-times/contracts";
 import { memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
 import { profileDateSettingsSchema, sharedMemberProfileSchema } from "../../../../libs/contracts/src/profile-dates.js";
-import { community, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import { demoResetTables } from "./demo.js";
+import { community, user } from "#platform/api/schema";
+import * as platformSchema from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 let app: TestApp;
@@ -35,9 +36,9 @@ const seededPicks = [
 
 /** Every seeded entry of the named Choice field with its membership's display name and chosen option labels. */
 function volunteerPicks(testApp: TestApp, fieldName = "Volunteer interests") {
-  const entries = testApp.db.select({ name: schema.membership.displayName, shared: schema.profileDateEntry.shared, value: schema.profileDateEntry.value, version: schema.profileDateEntry.version,
+  const entries = testApp.db.select({ name: platformSchema.membership.displayName, shared: schema.profileDateEntry.shared, value: schema.profileDateEntry.value, version: schema.profileDateEntry.version,
     membershipId: schema.profileDateEntry.membershipId, fieldId: schema.profileDateEntry.fieldId })
-    .from(schema.profileDateEntry).innerJoin(schema.membership, eq(schema.membership.id, schema.profileDateEntry.membershipId))
+    .from(schema.profileDateEntry).innerJoin(platformSchema.membership, eq(platformSchema.membership.id, schema.profileDateEntry.membershipId))
     .innerJoin(schema.profileDateField, and(eq(schema.profileDateField.communityId, schema.profileDateEntry.communityId),
       eq(schema.profileDateField.id, schema.profileDateEntry.fieldId)))
     .where(and(eq(schema.profileDateField.type, "choice"), eq(schema.profileDateField.name, fieldName))).all();
@@ -167,8 +168,8 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
     { name: "Val M", shared: true, options: ["Chat"] },
   ]);
   // A neighbor sees what Val M confirmed, and nothing Dylan H left as a draft.
-  const members = app.db.select({ id: schema.membership.id, name: schema.membership.displayName }).from(schema.membership)
-    .where(eq(schema.membership.communityId, social.id)).all();
+  const members = app.db.select({ id: platformSchema.membership.id, name: platformSchema.membership.displayName }).from(platformSchema.membership)
+    .where(eq(platformSchema.membership.communityId, social.id)).all();
   const profileOf = async (name: string) => {
     const memberId = members.find((member) => member.name === name)?.id;
     if (!memberId) throw new Error("Missing " + name);
@@ -283,7 +284,7 @@ it("resets created domain data, removes old logos, and rejects old invitation to
   ] as const) {
     expect(app.db.select().from(table).where(eq(column, id)).all()).toEqual([]);
   }
-  for (const table of [schema.invitation, schema.communityLogo, schema.chatModerationAction, schema.chatMutation, schema.meetupMutation]) {
+  for (const table of [schema.invitation, platformSchema.communityLogo, schema.chatModerationAction, schema.chatMutation, schema.meetupMutation]) {
     expect(app.db.select().from(table).all()).toEqual([]);
   }
   const next = await enter("mary-b");
@@ -338,7 +339,7 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
     expect(lookalike.slug).toBe("rummikub-" + lookalike.id);
     const dylan = existing.db.select().from(schema.verification).where(eq(schema.verification.identifier, "demo:dylan-h")).get();
     if (!dylan) throw new Error("Expected Dylan fixture identity");
-    existing.db.insert(schema.membership).values({ id: randomUUID(), communityId: lookalike.id, accountId: dylan.value,
+    existing.db.insert(platformSchema.membership).values({ id: randomUUID(), communityId: lookalike.id, accountId: dylan.value,
       displayName: "Dylan H", role: "member", createdAt: new Date() }).run();
     existing.db.delete(schema.profileDateSettings).where(eq(schema.profileDateSettings.communityId, fixture.id)).run();
     expect((await existing.request("/api/dev/demo/seed", { method: "POST" })).status).toBe(200);
@@ -353,7 +354,7 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
 });
 
 it("clears every table on reset, so new tables cannot break it with a foreign key", () => {
-  const tables = Object.values(schema).filter((value) => is(value, SQLiteTable));
+  const tables = Object.values({ ...platformSchema, ...schema }).filter((value) => is(value, SQLiteTable));
   expect(tables.length).toBeGreaterThan(0);
   expect(tables.filter((table) => !demoResetTables.includes(table))).toEqual([]);
 });

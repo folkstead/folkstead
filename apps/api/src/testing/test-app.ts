@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { expect } from "vitest";
 import { createApp } from "../app.module.js";
-import { user } from "../db/schema.js";
 import { AttendanceNotices } from "../chat/attendance-notices.js";
 import { ScheduledPosts } from "../chat/scheduled-posts.js";
+import { user } from "#platform/api/schema";
 import { createMailService, openLocalInbox } from "../mail/mail.service.js";
 
 interface RequestOptions {

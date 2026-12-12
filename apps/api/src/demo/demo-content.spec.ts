@@ -11,6 +11,7 @@ import { meetupPageSchema, meetupPrioritiesSchema } from "../../../../libs/contr
 import { sharedMemberProfileSchema } from "../../../../libs/contracts/src/profile-dates.js";
 import * as schema from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import * as platformSchema from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 // Community, owner, and active members.
@@ -85,7 +86,7 @@ it("fills every community with 5 to 20 active members, the right owner, and a su
 
   // Everyone belongs to at least two communities and owners belong to one they do not own.
   const counts = new Map<string, number>();
-  for (const { accountId } of app.db.select().from(schema.membership).all()) counts.set(accountId, (counts.get(accountId) ?? 0) + 1);
+  for (const { accountId } of app.db.select().from(platformSchema.membership).all()) counts.set(accountId, (counts.get(accountId) ?? 0) + 1);
   expect(counts.size).toBe(25);
   expect([...counts.values()].every((count) => count >= 2)).toBe(true);
 });
@@ -178,7 +179,7 @@ it("keeps communities isolated from people who do not belong", { timeout: 30_000
 });
 
 it("resets twice in a row and leaves only the fresh examples", { timeout: 30_000 }, async () => {
-  const tables = [schema.user, schema.community, schema.membership, schema.thread, schema.reply, schema.meetup, schema.meetupRsvp,
+  const tables = [platformSchema.user, platformSchema.community, platformSchema.membership, schema.thread, schema.reply, schema.meetup, schema.meetupRsvp,
     schema.meetupChangeNotice, schema.meetupBallot, schema.meetupBallotOption, schema.meetupBallotResponse, schema.meetupBallotSelection,
     schema.chatMessage, schema.chatChange, schema.chatReaction, schema.chatReadPosition, schema.chatFeedHead, schema.chatMessageMeetup,
     schema.chatMessageThread, schema.profileDateEntry, schema.profileDateGrant, schema.profileDateField, schema.profileDateSection];

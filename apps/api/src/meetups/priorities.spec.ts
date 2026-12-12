@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup.js";
-import { meetup, meetupRsvp, membership, user } from "../db/schema.js";
+import { meetup, meetupRsvp } from "../db/schema.js";
+import { membership, user } from "#platform/api/schema";
 import { openTestApp } from "../testing/test-app.js";
 
 it("returns scoped meetup priorities with stable ordering and reply eligibility", async () => {

@@ -8,8 +8,9 @@ import { z } from "zod";
 import { chatPhotoHourlyLimit, chatMessageSchema, chatPageSchema, chatPhotoMaxBytes, chatPhotoUploadSchema, chatSearchPageSchema } from "../../../../libs/contracts/src/chat.js";
 import { chatReportDetailSchema, chatReportReceiptSchema } from "../../../../libs/contracts/src/chat-report.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { chatMessageReport, chatPhoto, chatReadPosition, community, membership, user } from "../db/schema.js";
+import { chatMessageReport, chatPhoto, chatReadPosition } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { community, membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 let app: TestApp;

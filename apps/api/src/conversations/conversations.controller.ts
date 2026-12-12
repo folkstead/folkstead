@@ -2,8 +2,7 @@ import { Body, Controller, Get, Inject, Param, Post, Put, Query, Req, UseGuards 
 import type { Request } from "express";
 import { createReplySchema, createThreadSchema, cursorQuerySchema, setOutcomeSchema, threadListQuerySchema } from "../../../../libs/contracts/src/conversation.js";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
-import { platformAccount, SessionGuard } from "../auth/session.guard.js";
-import { validation } from "../validation.js";
+import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { ConversationsService } from "./conversations.service.js";
 
 @Controller("api/communities/:id/threads")

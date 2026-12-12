@@ -13,13 +13,10 @@ import type {
 import { fingerprint } from "../chat/chat.service.js";
 import { ChatArrivals } from "../chat/feed-changes.js";
 import { encodePageCursor, pageCursor } from "../chat/page-cursor.js";
-import { activeCommunityMember, missingCommunity } from "../communities/membership.guard.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import {
-  community, directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMutation, directMute, directReadPosition,
-  membership, user,
-} from "../db/schema.js";
+import { activeCommunityMember, missingCommunity, DATABASE } from "#platform/api";
+import { community, membership, user } from "#platform/api/schema";
+import { directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMutation, directMute, directReadPosition } from "../db/schema.js";
 
 type ReadDatabase = Pick<AppDatabase, "select">;
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];

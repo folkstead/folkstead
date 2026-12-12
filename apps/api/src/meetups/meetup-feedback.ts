@@ -1,9 +1,10 @@
 import { and, asc, eq, exists } from "drizzle-orm";
 import type { MeetupFeedback } from "../../../../libs/contracts/src/meetup.js";
-import { activeCommunityMember } from "../communities/membership.guard.js";
 import type { AppDatabase } from "../db/database.js";
 import type { meetup } from "../db/schema.js";
-import { directBlock, directConversation, meetupFeedback, meetupRsvp, membership, user } from "../db/schema.js";
+import { activeCommunityMember } from "#platform/api";
+import { membership, user } from "#platform/api/schema";
+import { directBlock, directConversation, meetupFeedback, meetupRsvp } from "../db/schema.js";
 
 type Reader = Pick<AppDatabase, "select">;
 type MeetupRow = typeof meetup.$inferSelect;

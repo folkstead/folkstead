@@ -4,8 +4,7 @@ import { createOperationHeader, createOperationSchema } from "../../../../libs/c
 import {
   createMeetupSchema, meetupListQuerySchema, meetupNoticeDismissalSchema, meetupRsvpSchema, meetupTransitionSchema, saveMeetupFeedbackSchema, updateMeetupSchema,
 } from "../../../../libs/contracts/src/meetup.js";
-import { platformAccount, SessionGuard } from "../auth/session.guard.js";
-import { validation } from "../validation.js";
+import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MeetupsService } from "./meetups.service.js";
 
 function operationKey(request: Request) {

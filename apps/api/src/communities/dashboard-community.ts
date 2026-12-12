@@ -1,4 +1,4 @@
-import { community, communityLogo } from "../db/schema.js";
+import { community, communityLogo } from "#platform/api/schema";
 import { communityLogoVersion } from "./logo.service.js";
 
 /** Columns a dashboard row reads of its community. Join `communityLogo` on the community id to fill `logoKey`. */

@@ -8,18 +8,15 @@ import {
 import type {
   ProfileChoiceSelection, ProfileDateFormat, ProfileDateSettings, ProfileDateSharing, ProfileField, ProfileSectionIcon, RequiredProfile, RequiredProfileCounts, SelfProfileDates, SharedMemberProfile, UpdateProfileDateSettings,
 } from "../../../../libs/contracts/src/profile-dates.js";
-import { activeCommunityMember, MembershipGuard, missingCommunity } from "../communities/membership.guard.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import {
-  membership, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldOption, profileRequiredDismissal, user,
-} from "../db/schema.js";
+import { profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldOption, profileRequiredDismissal } from "../db/schema.js";
 import { clearFieldGrants, replaceGrants, requireAvailableRecipients } from "./profile-date-grants.js";
 import type { Transaction } from "./profile-date-grants.js";
 import { readChoices, readOptions, replaceChoices, requireFieldOptions, saveOptions } from "./profile-field-choices.js";
 import type { ChoiceOption } from "./profile-field-choices.js";
 import { completions, readRequired, requiredFields } from "./profile-required.js";
-import { validation } from "../validation.js";
+import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE, validation } from "#platform/api";
+import { membership, user } from "#platform/api/schema";
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: "base" });
 type Layout = ProfileDateSettings["layout"];

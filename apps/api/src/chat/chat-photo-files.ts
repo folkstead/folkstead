@@ -6,8 +6,8 @@ import { and, eq, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import { z } from "zod";
 import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
+import { DATABASE } from "#platform/api";
 import { chatPhoto } from "../db/schema.js";
 
 // A photo that no message claims within this long is discarded, and its file removed.

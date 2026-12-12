@@ -7,8 +7,9 @@ import {
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { threadSchema } from "../../../../libs/contracts/src/conversation.js";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
-import { chatChange, chatMessage, chatMessageThread, membership, thread, user } from "../db/schema.js";
+import { chatChange, chatMessage, chatMessageThread, thread } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 let app: TestApp;

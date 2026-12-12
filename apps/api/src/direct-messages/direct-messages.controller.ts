@@ -7,14 +7,11 @@ import { createOperationHeader, createOperationSchema } from "../../../../libs/c
 import {
   createDirectMessageSchema, directConversationsQuerySchema, openDirectConversationSchema, removeDirectMessageSchema,
 } from "../../../../libs/contracts/src/direct-message.js";
-import { AUTH } from "../auth/auth.js";
 import type { PlatformAuth } from "../auth/auth.js";
-import { platformAccount, SessionGuard } from "../auth/session.guard.js";
 import { streamWakeups } from "../chat/wakeup-stream.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { validation } from "../validation.js";
 import { DirectMessageReportsService } from "./direct-message-reports.service.js";
+import { AUTH, platformAccount, SessionGuard, DATABASE, validation } from "#platform/api";
 import { DirectMessagesService } from "./direct-messages.service.js";
 
 function operationKey(request: Request) {

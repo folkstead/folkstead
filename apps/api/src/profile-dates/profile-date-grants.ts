@@ -1,8 +1,9 @@
 import { ConflictException } from "@nestjs/common";
 import { and, eq, exists, inArray, ne, sql } from "drizzle-orm";
-import { activeCommunityMember } from "../communities/membership.guard.js";
 import type { AppDatabase } from "../db/database.js";
-import { membership, profileDateEntry, profileDateGrant, user } from "../db/schema.js";
+import { activeCommunityMember } from "#platform/api";
+import { membership, user } from "#platform/api/schema";
+import { profileDateEntry, profileDateGrant } from "../db/schema.js";
 
 export type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 

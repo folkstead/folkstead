@@ -5,7 +5,7 @@ import { z } from "zod";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { directConversationSchema, directMessageSchema } from "../../../../libs/contracts/src/direct-message.js";
 import type { DirectConversation, DirectMessage } from "../../../../libs/contracts/src/direct-message.js";
-import { membership, user } from "../db/schema.js";
+import { membership, user } from "#platform/api/schema";
 import { openTestApp } from "./test-app.js";
 
 export const directNames = ["owner", "alice", "bob", "carol", "dave", "staff", "other"] as const;

@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import type { PlatformAuth } from "../auth/auth.js";
-import { readPlatformSession } from "../auth/session.guard.js";
+import { readPlatformSession } from "#platform/api";
 import type { AppDatabase } from "../db/database.js";
 
 const heartbeatMilliseconds = 15_000;

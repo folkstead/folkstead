@@ -1,6 +1,6 @@
 import { Controller, Get, Inject, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { platformAccount, SessionGuard } from "../auth/session.guard.js";
+import { platformAccount, SessionGuard } from "#platform/api";
 import { MeetupsService } from "./meetups.service.js";
 
 @Controller("api/me/communities/dashboard")

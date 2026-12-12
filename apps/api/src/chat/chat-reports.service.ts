@@ -7,10 +7,8 @@ import type {
   CreateChatReport, ResolveChatReport,
 } from "../../../../libs/contracts/src/chat-report.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
-import { missingCommunity } from "../communities/membership.guard.js";
 import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { chatMessageReport, chatPhoto } from "../db/schema.js";
 import { ChatPhotoFiles, photoNotFound } from "./chat-photo-files.js";
@@ -20,6 +18,7 @@ import {
   reportReceipt, requireReportCapacity, requireUnusedReportOperation, resolveReport,
 } from "./chat-report-records.js";
 import type { ReportDatabase } from "./chat-report-records.js";
+import { missingCommunity, DATABASE } from "#platform/api";
 import { ChatService, fingerprint } from "./chat.service.js";
 
 type Member = ReturnType<ChatService["access"]>;

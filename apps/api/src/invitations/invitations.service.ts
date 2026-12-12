@@ -6,13 +6,13 @@ import { recordMemberJoined } from "../chat/chat-notices.js";
 import { ChatFeedWakeups } from "../chat/feed-changes.js";
 import { CommunitiesService } from "../communities/communities.service.js";
 import { assertDisplayNameAvailable } from "../communities/display-names.js";
-import { MembershipGuard } from "../communities/membership.guard.js";
 import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { chatFeedHead, chatReadPosition, community, invitation, membership, user } from "../db/schema.js";
+import { chatFeedHead, chatReadPosition, invitation } from "../db/schema.js";
 import { MAIL } from "../mail/mail.service.js";
+import { MembershipGuard, DATABASE } from "#platform/api";
+import { community, membership, user } from "#platform/api/schema";
 import type { MailService } from "../mail/mail.service.js";
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1_000;

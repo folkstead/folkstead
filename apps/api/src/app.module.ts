@@ -12,16 +12,14 @@ import type { Request } from "express";
 import { APP_CONFIG } from "./config.js";
 import type { AppConfig } from "./config.js";
 import { accountChangedCode, accountHeader } from "../../../libs/contracts/src/account.js";
-import { AUTH, createAuth } from "./auth/auth.js";
+import { createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
-import { SessionGuard, platformAccount, readPlatformSession } from "./auth/session.guard.js";
 import { CommunitiesController } from "./communities/communities.controller.js";
 import { CommunitiesService } from "./communities/communities.service.js";
 import { ConversationsModule } from "./conversations/conversations.module.js";
 import { chatPhotoMaxBytes } from "../../../libs/contracts/src/chat.js";
 import { LogoService, logoMaxBytes } from "./communities/logo.service.js";
-import { MembershipGuard } from "./communities/membership.guard.js";
-import { DATABASE, openDatabase } from "./db/database.js";
+import { openDatabase } from "./db/database.js";
 import { InvitationsController } from "./invitations/invitations.controller.js";
 import { InvitationsService } from "./invitations/invitations.service.js";
 import { MeetupsModule } from "./meetups/meetups.module.js";
@@ -37,6 +35,7 @@ import { ChatFeedWakeupsModule } from "./chat/feed-changes.js";
 import { ChatPhotoFiles } from "./chat/chat-photo-files.js";
 import { purgeExpiredChatReports } from "./chat/chat-report-records.js";
 import { StaffModule } from "./staff/staff.module.js";
+import { AUTH, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE } from "#platform/api";
 import { DirectMessagesModule } from "./direct-messages/direct-messages.module.js";
 
 @Controller("api")

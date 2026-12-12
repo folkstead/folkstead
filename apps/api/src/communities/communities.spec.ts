@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitiesSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
-import { community, membership, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { community, membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 const draft = {

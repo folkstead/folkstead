@@ -3,8 +3,9 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { generatedInvitationSchema, invitationPreviewSchema, invitationSchema, invitationsSchema } from "../../../../libs/contracts/src/invitation.js";
-import { invitation, membership, user } from "../db/schema.js";
+import { invitation } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 const ownerEmail = "owner@example.test";

@@ -3,10 +3,10 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { and, desc, eq, lt, lte, or, sql } from "drizzle-orm";
 import type { CreateReply, CreateThread, Reply, SetOutcome, SharedThread, Thread, ThreadDetail } from "../../../../libs/contracts/src/conversation.js";
 import { readReplyMentions, readThreadMentions, resolveMentions, saveReplyMentions, saveThreadMentions } from "../chat/mentions.js";
-import { MembershipGuard } from "../communities/membership.guard.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { membership, reply, thread, threadOutcome } from "../db/schema.js";
+import { MembershipGuard, DATABASE } from "#platform/api";
+import { membership } from "#platform/api/schema";
+import { reply, thread, threadOutcome } from "../db/schema.js";
 
 const pageSize = 20;
 

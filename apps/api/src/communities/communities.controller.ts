@@ -2,9 +2,8 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Req, 
 import type { Request } from "express";
 import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateChatHistorySchema, updateChatNoticesSchema, updateChatPhotosSchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateCommunityTimeZoneSchema, updateDirectMessagesSchema } from "../../../../libs/contracts/src/community.js";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
-import { platformAccount, SessionGuard } from "../auth/session.guard.js";
-import { validation } from "../validation.js";
 import { LogoService } from "./logo.service.js";
+import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { CommunitiesService } from "./communities.service.js";
 
 @Controller("api")

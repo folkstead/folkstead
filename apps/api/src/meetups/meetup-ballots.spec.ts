@@ -6,10 +6,9 @@ import {
   meetupBallotDetailSchema, meetupBallotListSchema, meetupBallotWriteResultSchema,
 } from "../../../../libs/contracts/src/meetup-ballot.js";
 import { meetupDetailSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
-import {
-  meetup, meetupBallot, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupRsvp, membership, user,
-} from "../db/schema.js";
+import { meetup, meetupBallot, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupRsvp } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 let app: TestApp;

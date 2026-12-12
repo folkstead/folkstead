@@ -2,15 +2,13 @@ import { Controller, Get, Head, HttpCode, Inject, Param, Req, Res, UseGuards } f
 import type { OnModuleDestroy } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import type { Request, Response } from "express";
-import { AUTH } from "../auth/auth.js";
 import type { PlatformAuth } from "../auth/auth.js";
-import { platformAccount, SessionGuard } from "../auth/session.guard.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { directMute } from "../db/schema.js";
 import { ChatService } from "./chat.service.js";
 import { ChatArrivals } from "./feed-changes.js";
 import type { ChatArrival } from "./feed-changes.js";
+import { AUTH, platformAccount, SessionGuard, DATABASE } from "#platform/api";
 import { streamWakeups } from "./wakeup-stream.js";
 
 // One stream per member per community. It names only the id of a new message from someone else that the member

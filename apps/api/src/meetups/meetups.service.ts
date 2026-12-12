@@ -12,11 +12,11 @@ import type {
 import { AttendanceNotices } from "../chat/attendance-notices.js";
 import { ChatFeedWakeups, recordChatChange } from "../chat/feed-changes.js";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "../communities/dashboard-community.js";
-import { activeCommunityAccount, activeCommunityMember, MembershipGuard } from "../communities/membership.guard.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
-import { chatMessage, chatMessageMeetup, community, communityLogo, meetup, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp, membership, user } from "../db/schema.js";
+import { activeCommunityAccount, activeCommunityMember, MembershipGuard, DATABASE } from "#platform/api";
+import { community, communityLogo, membership, user } from "#platform/api/schema";
+import { chatMessage, chatMessageMeetup, meetup, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "../db/schema.js";
 
 const pageSize = 20;
 const minute = 60_000;

@@ -6,8 +6,9 @@ import {
   chatReportDailyLimit, chatReportDetailSchema, chatReportListSchema, chatReportMineSchema, chatReportPreviewSchema, chatReportReceiptSchema,
   chatReportSummarySchema, staffChatReportItemSchema, staffChatReportListSchema,
 } from "../../../../libs/contracts/src/chat-report.js";
-import { directMessageReport, membership, staffAccessLog } from "../db/schema.js";
+import { directMessageReport, staffAccessLog } from "../db/schema.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
+import { membership } from "#platform/api/schema";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
 
 let f: DirectFixture;
