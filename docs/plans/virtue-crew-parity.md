@@ -359,7 +359,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | 13 | [Chat follow-ups](chat-follow-ups.md) 8, three more reactions | Nothing | C6 |
 | 14 | [Notifications](notifications.md) 2, Chat, Announcements, and reactions | Step 3 | C14, N3 |
 | 15 | [Chat follow-ups](chat-follow-ups.md) 7, Chat sounds. Done in PR #134, except the push part | The push part after step 14 | C16 |
-| 16 | [Chat follow-ups](chat-follow-ups.md) 13, sender profile card | Better after step 8 | None |
+| 16 | [Chat follow-ups](chat-follow-ups.md#slice-13--sender-profile-card) 13, sender profile card. Done, without a photo until step 8 | The photo after step 8 | None |
 
 ### Phase 3 · Meetups and making plans
 
