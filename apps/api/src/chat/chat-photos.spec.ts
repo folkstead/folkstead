@@ -41,7 +41,10 @@ beforeAll(async () => {
   app = await openTestApp();
   const emails = ["photo-owner", "photo-member", "photo-watcher", "photo-outsider"].map((name) => name + "@example.test");
   for (const email of emails) await app.register(email);
-  [owner, member, watcher, outsider] = await Promise.all(emails.map((email) => app.signIn(email)));
+  owner = await app.signIn(emails[0] ?? "");
+  member = await app.signIn(emails[1] ?? "");
+  watcher = await app.signIn(emails[2] ?? "");
+  outsider = await app.signIn(emails[3] ?? "");
   communityId = await createCommunity("Photo community", owner);
   otherCommunityId = await createCommunity("Other photo community", outsider);
   memberId = addMember(emails[1] ?? "", "Member");
@@ -119,11 +122,11 @@ it("accepts a photo alone and refuses a message with no content or two attachmen
 });
 
 it("refuses a non-image, an empty body, and a photo over 8 MB with clear errors", async () => {
-  const text = await upload(new TextEncoder().encode("not an image") as Uint8Array<ArrayBuffer>);
+  const text = await upload(new TextEncoder().encode("not an image"));
   expect(text.status).toBe(400);
   expect(await code(text)).toBe("INVALID_CHAT_PHOTO");
   expect((await upload(new Uint8Array(0))).status).toBe(400);
-  const svg = await upload(new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg' width='4' height='4'/>") as Uint8Array<ArrayBuffer>);
+  const svg = await upload(new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg' width='4' height='4'/>"));
   expect(svg.status).toBe(400);
   const large = await upload(new Uint8Array(chatPhotoMaxBytes + 1));
   expect(large.status).toBe(413);
@@ -287,4 +290,14 @@ it("answers 429 after 30 uploads in an hour and counts only the last hour", asyn
   expect((await upload(bytes(await jpeg(8, 8)), watcher)).status).toBe(201);
   app.db.update(chatPhoto).set({ createdAt: new Date(now - 2 * 3_600_000) }).where(eq(chatPhoto.uploaderId, photographer)).run();
   expect((await upload(bytes(await jpeg(8, 8)))).status).toBe(201);
+});
+
+it("removes unclaimed uploads that are a day old while the server keeps running", async () => {
+  const abandoned = await stage();
+  const row = app.db.select().from(chatPhoto).where(eq(chatPhoto.id, abandoned.id)).get();
+  if (!row) throw new Error("Missing photo row");
+  const file = join(app.directory, "chat-photos", communityId, row.storageKey + ".webp");
+  app.db.update(chatPhoto).set({ createdAt: new Date(Date.now() - 25 * 3_600_000) }).where(eq(chatPhoto.id, row.id)).run();
+  await stage(undefined, watcher);
+  expect(existsSync(file)).toBe(false);
 });

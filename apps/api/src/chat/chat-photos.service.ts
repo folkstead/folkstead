@@ -65,6 +65,8 @@ export class ChatPhotosService {
     if (original) return { id: original.id, width: original.width, height: original.height };
     requireUploadCapacity(this.db, communityId, member.id, new Date());
     const { encoded, width, height } = await encode(data);
+    // Uploads nobody sent are cleared as new ones arrive, so a long-running server leaves no orphans.
+    await this.files.sweep();
     const storageKey = await this.files.store(communityId, encoded);
     try {
       return this.db.transaction((tx) => {
