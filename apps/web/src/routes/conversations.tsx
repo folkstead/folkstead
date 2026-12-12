@@ -119,7 +119,7 @@ export function ConversationsPage({ community, initial }: {
         {hasTopics ? <section className="panel discussion-list" aria-labelledby="recent-discussions" aria-busy={more.pending || refreshing}>
           <div className="discussion-list-heading">
             <h2 className="anchor-target" id="recent-discussions" tabIndex={-1}>Recent Discussions</h2>
-            <Button variant="quiet" aria-busy={refreshing} aria-disabled={refreshing} onClick={() => {
+            <Button variant="quiet" pending={refreshing} aria-disabled={refreshing} onClick={() => {
               if (refreshing) return;
               setAnnouncement("");
               void resource.refresh();
@@ -142,7 +142,7 @@ export function ConversationsPage({ community, initial }: {
           {more.status.message && <p className="error" role="alert">{more.status.message}</p>}
           {refreshError && <p className="error" role="alert">{refreshError}</p>}
           {page.reset && <p className="hint" role="status">Showing the latest discussions. Load older discussions again.</p>}
-          {page.nextCursor && <div><Button variant="secondary" aria-busy={refreshing || more.pending} aria-disabled={refreshing || more.pending} onClick={() => {
+          {page.nextCursor && <div><Button variant="secondary" pending={refreshing || more.pending} aria-disabled={refreshing || more.pending} onClick={() => {
             if (refreshing || more.pending) return;
             void more.run(async () => {
             const next = await api(path + "?cursor=" + page.nextCursor, threadPageSchema);
@@ -162,7 +162,7 @@ export function ConversationsPage({ community, initial }: {
             <Field as="textarea" label="Your message" error={bodyError} controlProps={{ name: "body", value: body, onChange: (event) => setBody(event.target.value), maxLength: 3_000, required: true, disabled: pending }} />
             <div className="row spread">
               <p className="hint">Posting as {community.membership.displayName}</p>
-              <Button type="submit" disabled={pending}>Post discussion</Button>
+              <Button type="submit" pending={pending}>Post discussion</Button>
             </div>
             {status.message && <p className="error" role="alert">{status.message}</p>}
           </form>
@@ -346,7 +346,7 @@ export function ThreadPage({ community, thread, initial }: {
           <Field as="textarea" label="Reply to this discussion" error={bodyError} controlProps={{ id: replyId, name: "body", value: body, onChange: (event) => setBody(event.target.value), maxLength: 1_000, required: true, disabled: pending }} />
           <div className="row spread">
             <p className="hint">Posting as {community.membership.displayName}</p>
-            <Button type="submit" disabled={pending}>Reply</Button>
+            <Button type="submit" pending={pending}>Reply</Button>
           </div>
           {status.message && <p className="error" role="alert">{status.message}</p>}
         </form>

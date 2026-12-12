@@ -63,15 +63,19 @@ async function post(body: string, cookie: string, feed = "community", quoteMessa
 }
 
 const get = (path: string, cookie: string) => app.request(path, { cookie });
+// Joining adds activity notices to Community Chat. These history cases are about messages, so the helpers set notices
+// aside; chat-notices.spec.ts covers the notices themselves.
+const withoutNotices = (page: ReturnType<typeof chatPageSchema.parse>) => ({ ...page, items: page.items.filter(({ notice }) => !notice) });
 const timeline = async (cookie: string, feed = "community", query = "") => {
   const response = await get(base(feed) + "/messages" + query, cookie);
   expect(response.status).toBe(200);
-  return chatPageSchema.parse(await response.json());
+  return withoutNotices(chatPageSchema.parse(await response.json()));
 };
 const changes = async (cookie: string, feed = "community", after = 0) => {
   const response = await get(base(feed) + `/changes?after=${after}`, cookie);
   expect(response.status).toBe(200);
-  return chatChangesSchema.parse(await response.json());
+  const caught = chatChangesSchema.parse(await response.json());
+  return { ...caught, changes: caught.changes.filter(({ message }) => !message.notice) };
 };
 const search = async (cookie: string, q: string) => chatSearchPageSchema.parse(await (await get(`/api/communities/${communityId}/chat/search?q=${encodeURIComponent(q)}`, cookie)).json());
 const pins = async (cookie: string, feed = "community") => chatPinsPageSchema.parse(await (await get(base(feed) + "/pins", cookie)).json());
@@ -319,7 +323,7 @@ it("applies the rule per community for the same login", async () => {
   const token = await invite(otherCommunityId, emails.late, other);
   expect(invitationPreviewSchema.parse(await (await get("/api/invitations/" + token, late)).json()).chatHistory).toBe("all");
   expect((await accept(token, late, "Elsewhere")).status).toBe(201);
-  const elsewhere = chatPageSchema.parse(await (await get(base("community", otherCommunityId) + "/messages?beforeSequence=100", late)).json());
+  const elsewhere = withoutNotices(chatPageSchema.parse(await (await get(base("community", otherCommunityId) + "/messages?beforeSequence=100", late)).json()));
   expect(elsewhere.items.map(({ body }) => body)).toEqual(["Zebra elsewhere"]);
   expect((await search(late, "zebra")).items).toEqual([]);
   const ownerOfFresh = await createCommunity("Fresh start", late);

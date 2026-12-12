@@ -527,3 +527,102 @@ and group DMs sit outside the proposed slices.
 Before external launch, confirm retention and deletion, moderation operations,
 abuse limits, backup and restore behavior, and support access with the
 [account and owner-access plan](accounts-and-owner-access.md).
+
+## Message bubbles and actions
+
+Status: authorized and in progress. This supersedes the Slice 1 inline
+**Actions** disclosure and the flat, divided message rows.
+
+Virtue Crew was re-inspected at `129cfe19776d396367aba4bea42b42416d7152ee`:
+[timeline dividers and notices](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L1720-L1760)
+· [attendance notices](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L326-L350)
+· [scroll following](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L845-L1011)
+· [message row, hold gesture, and action sheet](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L2115-L2420)
+· [bubble and sheet styles](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L457-L800)
+· [press-and-hold hint](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L765-L771).
+
+Carry forward:
+
+- **Bubbles.** Each message is a rounded bubble at 90% of the timeline width
+  with a small gap between bubbles and no divider lines. Other members'
+  messages sit on the left on the secondary surface with a tight lower-left
+  corner. The viewer's own messages sit on the right with a light primary tint
+  and a tight lower-right corner. The author line (avatar and name) sits at the
+  top of the bubble and a small muted time sits at the bottom. A linked
+  message keeps a primary ring instead of a filled background.
+- **Press and hold.** On touch, holding a message for 500 ms opens its action
+  sheet. Moving more than 10 px, scrolling the timeline, a second finger, or
+  starting on a link or button cancels the hold. Mouse presses never start it.
+  The held message shows a ring while its sheet is open, the long-press
+  callout is suppressed on actionable messages, and a release click on the
+  new backdrop does not close the sheet.
+- **Action sheet.** A modal sheet anchored to the bottom of the screen with a
+  **Message actions** heading and a Close icon button. A row of reaction
+  buttons comes first, then a grid of icon-over-label tiles: Reply, Edit, Copy
+  link, Report, Pin or Unpin, and Remove (danger), shown only when allowed.
+  Escape, Close, and the backdrop dismiss it, and focus returns to the message
+  control that opened it.
+- **Desktop toolbar.** With a fine hovering pointer, a compact icon toolbar
+  appears at the top end of the bubble on hover or focus: Add reaction, Reply,
+  Edit, Remove, and **Message actions** (opens the sheet). Add reaction opens
+  a small reaction picker dialog.
+- **Keyboard and touch access.** On touch devices the toolbar is hidden and a
+  **Message actions** button is visually hidden until it receives keyboard
+  focus, so actions never require the gesture.
+- **Forms.** Edit opens inline in the bubble. Remove and Report open as
+  dialogs with the message excerpt; remove uses an alert dialog.
+- **Following the latest message.** The timeline follows the latest message
+  while the reader is within 2 px of the bottom. When exactly one new message
+  arrives while following, the timeline scrolls smoothly to it; otherwise, and
+  under `prefers-reduced-motion: reduce`, it moves instantly. Scrolling up,
+  the mouse wheel up, ArrowUp, or PageUp interrupts a smooth scroll and stops
+  following. A resize of the timeline or its content (a keyboard opening, an
+  edit, a card loading) keeps the bottom pinned while following and keeps the
+  first visible message steady otherwise. Loading earlier messages stops
+  following and keeps the reader's place.
+- **Jump to bottom.** Whenever the reader is not following, a floating
+  **Jump to bottom** button sits above the composer, with an "N new" badge
+  when unread messages from others arrived. It loads any newer window first,
+  then goes to the bottom and resumes following. In the focused timeline,
+  End jumps to the bottom and Home goes to the top. Jumping to a quoted or
+  linked message centers it instantly and focuses it.
+- **Dividers.** A centered date divider (a label between two hairlines)
+  precedes the first message of each local day: "Today", "Yesterday", or the
+  full date such as "December 9, 2026". A primary-colored "New messages"
+  divider in the same style precedes the first unread message. Dividers are
+  separators for assistive technology and break message grouping.
+- **Notices.** Community Chat shows small centered pill notices, not bubbles,
+  for activity: "Name joined the community." when a membership becomes active,
+  and "Name is attending Meetup title!" (the title links to the Meetup) when a
+  member first answers Yes to a Meetup. A Yes that does not share attendance
+  reads "A member is attending …". Changing the answer away from Yes removes
+  the notice entirely (no tombstone); answering Yes again restores one. Each
+  member has at most one attendance notice per Meetup. Notices take a place in
+  the feed's order and arrive live like messages, but they have no actions or
+  reactions, never count as unread, and are excluded from search, pins,
+  reports, quotes, and dashboard previews. Announcements has no notices.
+- **Hint.** On touch devices, a one-time "Press and hold a message for
+  actions." line with **Got it** sits above the composer until dismissed.
+
+Intentional differences: Folkstead keeps "Remove" wording and requires an
+owner's reason when removing another member's message, keeps versioned edits
+and conflict review, keeps grouped consecutive messages (author line hidden),
+adds owner Pin or Unpin to the sheet, and keeps its three reactions. Virtue
+Crew's photo double-tap, poll cards, daily tips, and roundups have no Folkstead
+equivalent. Like Virtue Crew, Folkstead waits 10 seconds before an attendance notice
+appears, so a quick change of mind posts nothing. The RSVP transaction records
+when the Yes comes due, or clears it if the answer leaves Yes first; an
+in-process publisher keeps one timer for the earliest due time, re-arms after
+each RSVP write and publish, and publishes anything overdue at startup so a
+restart loses nothing. It re-checks that the answer is still Yes for the
+current time proposal and that the membership is active, then posts the
+notice in one transaction. Withdrawal after posting removes the notice at
+once, and a later Yes posts a new notice at the end of the feed. Folkstead
+keeps an anonymized notice for unshared attendance, like Virtue Crew's "Crew
+member".
+
+Verify with `apps/web/src/features/chat/chat.spec.tsx` (alignment classes,
+hold timing and cancellation, following and smooth scroll, jump to bottom, sheet contents and focus return, keyboard
+access) and the Chat e2e journeys at 320px and 1024px. By hand at phone width:
+own messages sit right and tinted, holding a message opens the sheet, and
+scrolling while touching a message does not.

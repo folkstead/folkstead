@@ -17,6 +17,5 @@
     "typecheck": { "cache": true },
     "test": { "cache": true },
     "build": { "cache": true }
-  },
-  "nxCloudId": "6b1bba71f68d0d55a8c15cb2"
+  }
 }

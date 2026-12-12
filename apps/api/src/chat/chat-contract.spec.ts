@@ -35,3 +35,14 @@ it("requires the thread projection and accepts both union members", () => {
   expect(chatMessageSchema.parse({ ...message, thread: { available: false, id, title: "Secret" } }).thread)
     .toEqual({ available: false });
 });
+
+it("accepts both notice shapes and still parses a message without one", () => {
+  const base = { ...message, thread: null };
+  expect(chatMessageSchema.parse(base).notice).toBeUndefined();
+  expect(chatMessageSchema.parse({ ...base, notice: null }).notice).toBeNull();
+  expect(chatMessageSchema.parse({ ...base, notice: { kind: "member-joined" } }).notice).toEqual({ kind: "member-joined" });
+  const attendance = { kind: "meetup-attendance", meetup: { id, title: "Walk" }, attendanceShared: false };
+  expect(chatMessageSchema.parse({ ...base, notice: attendance }).notice).toEqual(attendance);
+  expect(chatMessageSchema.safeParse({ ...base, notice: { kind: "meetup-attendance", meetup: { id, title: "Walk" } } }).success).toBe(false);
+  expect(chatMessageSchema.safeParse({ ...base, notice: { kind: "other" } }).success).toBe(false);
+});

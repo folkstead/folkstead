@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { BadGatewayException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
 import type { AcceptInvitation, Invitation } from "../../../../libs/contracts/src/invitation.js";
+import { recordMemberJoined } from "../chat/chat-notices.js";
+import { ChatFeedWakeups } from "../chat/feed-changes.js";
 import { CommunitiesService } from "../communities/communities.service.js";
 import { assertDisplayNameAvailable } from "../communities/display-names.js";
 import { MembershipGuard } from "../communities/membership.guard.js";
@@ -101,6 +103,7 @@ export class InvitationsService {
     @Inject(MAIL) private readonly mail: MailService,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(CommunitiesService) private readonly communities: CommunitiesService,
+    @Inject(ChatFeedWakeups) private readonly chatWakeups: ChatFeedWakeups,
   ) {}
 
   list(accountId: string, communityId: string): Invitation[] {
@@ -156,7 +159,7 @@ export class InvitationsService {
   }
 
   accept(accountId: string, email: string, token: string, { displayName, guidelines }: AcceptInvitation) {
-    const slug = this.db.transaction((tx) => {
+    const { slug, communityId } = this.db.transaction((tx) => {
       const link = validInvitation(tx, token, email);
       const existing = tx.select({ id: membership.id }).from(membership).where(and(
         eq(membership.communityId, link.communityId), eq(membership.accountId, accountId),
@@ -184,9 +187,12 @@ export class InvitationsService {
           historyFloor: link.chatHistory === "after-join" ? sequence : null, updatedAt: now,
         }).run();
       }
+      // After the read position and history floor, so the newcomer sees their own join notice, and in the same transaction.
+      recordMemberJoined(tx, link.communityId, membershipId, now);
       tx.update(invitation).set({ acceptedAt: now }).where(eq(invitation.id, link.id)).run();
-      return link.slug;
+      return { slug: link.slug, communityId: link.communityId };
     }, { behavior: "immediate" });
+    this.chatWakeups.notify(communityId, "community");
     return this.communities.summary(accountId, slug);
   }
 

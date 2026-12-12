@@ -36,8 +36,8 @@ export function DevDemoPage() {
       await apiAction("/api/dev/demo/enter/" + persona, { method: "POST" });
       // The native app saves the new session cookie to disk before the page reloads.
       await flushSession();
-      // Reload clears all client state belonging to the previous demo session.
-      window.location.assign("/communities");
+      // Reload clears all client state belonging to the previous demo session. Like any sign-in without a destination, it is a launch.
+      window.location.assign("/");
     });
   }
   return <section className="panel form-stack" aria-busy={pending}>

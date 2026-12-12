@@ -175,7 +175,10 @@ export const meetupRsvp = sqliteTable("meetup_rsvp", {
   participationMode: text("participation_mode", { enum: ["in-person", "online"] }),
   shareAttendance: integer("share_attendance", { mode: "boolean" }).notNull(),
   version: integer("version").notNull(),
+  // When a Yes becomes a Community Chat attendance notice; cleared if the answer leaves Yes first, or once handled.
+  chatNoticeDueAt: integer("chat_notice_due_at", { mode: "timestamp_ms" }),
 }, (table) => [
+  index("meetup_rsvp_notice_due").on(table.chatNoticeDueAt).where(sql`${table.chatNoticeDueAt} is not null`),
   primaryKey({ columns: [table.communityId, table.meetupId, table.proposalRevision, table.memberId] }),
   foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }),
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
@@ -310,6 +313,12 @@ export const chatMessage = sqliteTable("chat_message", {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   removedAt: integer("removed_at", { mode: "timestamp_ms" }),
+  // Activity notices share the feed sequence but are not messages. The author is the member the notice is about.
+  noticeKind: text("notice_kind", { enum: ["member-joined", "meetup-attendance"] }),
+  // Single-column reference: SQLite cannot add a composite foreign key to an existing table. The service scopes it by community.
+  noticeMeetupId: text("notice_meetup_id").references(() => meetup.id),
+  // Whether the member shared attendance; an unshared attendance notice is served without its author.
+  noticeShared: integer("notice_shared", { mode: "boolean" }),
 }, (table) => [
   unique("chat_message_community_feed_id").on(table.communityId, table.feed, table.id),
   unique("chat_message_sequence").on(table.communityId, table.feed, table.sequence),
@@ -319,6 +328,15 @@ export const chatMessage = sqliteTable("chat_message", {
   index("chat_message_timeline").on(table.communityId, table.feed, table.sequence),
   index("chat_message_quote").on(table.communityId, table.feed, table.quoteMessageId),
   index("chat_message_pins").on(table.communityId, table.feed, table.pinnedAt, table.id),
+  check("chat_message_notice_shape", sql`(${table.noticeKind} is null and ${table.noticeMeetupId} is null and ${table.noticeShared} is null)
+    or (${table.noticeKind} = 'member-joined' and ${table.feed} = 'community' and ${table.body} is null and ${table.noticeMeetupId} is null and ${table.noticeShared} is null)
+    or (${table.noticeKind} = 'meetup-attendance' and ${table.feed} = 'community' and ${table.body} is null and ${table.noticeMeetupId} is not null and ${table.noticeShared} is not null)`),
+  // A membership has one join notice ever, and a member one live attendance notice per Meetup.
+  uniqueIndex("chat_message_join_notice").on(table.communityId, table.authorId).where(sql`${table.noticeKind} = 'member-joined'`),
+  // Finds a Meetup's notices when its title changes, or when it is rescheduled or cancelled.
+  index("chat_message_notice_meetup").on(table.communityId, table.noticeMeetupId).where(sql`${table.noticeKind} = 'meetup-attendance'`),
+  uniqueIndex("chat_message_attendance_notice").on(table.communityId, table.authorId, table.noticeMeetupId)
+    .where(sql`${table.noticeKind} = 'meetup-attendance' and ${table.removedAt} is null`),
 ]);
 
 export const chatMessageMeetup = sqliteTable("chat_message_meetup", {

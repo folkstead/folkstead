@@ -58,7 +58,7 @@ function MeetupsFrame({ community, view, upcomingTab, refresh, children }: {
                 aria-current={view === option ? "page" : undefined}>{option === "upcoming" ? "Upcoming" : "Past"}</Link>
             ))}
           </nav>
-          <Button variant="quiet" disabled={refresh.disabled} aria-busy={refresh.busy} onClick={refresh.run}>Refresh</Button>
+          <Button variant="quiet" pending={refresh.busy} disabled={refresh.disabled} onClick={refresh.run}>Refresh</Button>
         </div>
         {children}
       </div>
@@ -154,7 +154,7 @@ function MeetupViewList({ community, view, resource, ballots, stale, focusViews 
           {view === "upcoming" ? "Propose a time to get together with your community." : "Meetups appear here after they end."}
         </EmptyState> : null}
       {page.nextCursor && <div>
-        <Button variant="secondary" disabled={more.pending || resource.refreshing || stale} aria-busy={more.pending} onClick={() => {
+        <Button variant="secondary" pending={more.pending} disabled={resource.refreshing || stale} onClick={() => {
           const cursor = page.nextCursor;
           if (cursor) void more.run(async (isCurrent) => {
             try {

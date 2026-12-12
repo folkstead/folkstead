@@ -21,14 +21,16 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices, Meet again, and time ballot merged; instant Upcoming and Past switching merged in PR #76; optional cross-fade tried and not kept | Reviewing Meetup change notices or starting the next Meetup follow-up |
 | [Meeting slot discovery](plans/meeting-slot-discovery.md) | Slice 1 (usual times) merged in PR #95; Slice 2 (suggested times) implemented; Slice 3 authorized | Working on usual times, suggested Meetup times, or decline reasons |
-| [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout, history setting, and Slices 4–5 implemented | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
+| [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout, history setting, and Slices 4–5 implemented; message bubbles and actions authorized | Reviewing message search, pins, the compact layout, or the message bubbles and action sheet, or planning history access, member reporting, or direct messages |
+| [Chat follow-up slices](plans/chat-follow-ups.md) | Proposed | Planning Daily Tips, Daily Roundups, photos, polls, mentions, Profile Date celebrations, or sender profile cards in Chat |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community switcher](plans/community-switcher.md) | Merged in PR #90 | Changing how members move between communities, the header switcher, or cross-community unread counts |
+| [Open your last community on launch](plans/last-community-on-launch.md) | Implemented | Changing what opens on launch or after sign-in, the header brand link, or the remembered community |
 | [Community Dashboard](plans/community-dashboard.md) | Slices 1–3 merged; Slice 4 proposed | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
 | [Monetization](plans/monetization.md) | Pilot approved; billing proposed | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
-| [Profile fields and Profile Dates](plans/profile-fields.md) | First slice, per-field sharing, and Selected Members merged; Choice (multiple selection) implemented | Planning field types, community-defined dates, profile layout, and member sharing |
+| [Profile fields and Profile Dates](plans/profile-fields.md) | First slice, per-field sharing, and Selected Members merged; Choice (multiple selection) implemented; additional widgets (Text, Link, single-select Choice, Phone, Email, Required) decided | Planning field types, community-defined dates, profile layout, and member sharing |
 | [Members directory](plans/members-directory.md) | Initial slice, Owner label, and unique names merged | Browsing a community’s members and opening their shared profiles |
 | [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model, lifecycle defaults, retention defaults, report support access, and optional profile copying direction confirmed; operational details open | Designing identity, permissions, onboarding, or account lifecycle |
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
@@ -36,7 +38,9 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Implementation stages](plans/implementation-stages.md) | Broader release proposed; first journey implemented | Planning sequencing, acceptance checks, or delivery |
 | [First community journey](plans/first-community-journey.md) | Implemented; tested and merged in PR #2; CI passed | Understanding the create/invite/join/conversation baseline |
 | [Discussions](plans/discussions.md) | Slices 1–2 merged; Slices 3–4 implemented | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
+| [Loading states](plans/loading-states.md) | Implemented | Showing loading or pending state, or reviewing spinners, skeletons, and layout stability |
 | [Visual foundation](plans/visual-foundation.md) | Implemented | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
+| [Virtue Crew parity](plans/virtue-crew-parity.md) | Proposed tracking plan; first audit Dec 11, 2026 | Checking what Virtue Crew can do that Folkstead cannot yet, choosing the next gap, or updating a row after a slice merges |
 | [Reference findings](plans/reference-findings.md) | Product reference confirmed; source observations and design decisions | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
 | [Native app and phone calendar](plans/native-app-and-calendar.md) | Slice 1 (Android app foundation) merged in PR #65; Slice 2 (Add to phone calendar) merged in PR #73; Slices 3–4 proposed | Working on the Capacitor app, native origins, or putting Meetups in a phone calendar |
 

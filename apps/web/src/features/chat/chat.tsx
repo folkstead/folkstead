@@ -1,20 +1,22 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { ZodType } from "zod";
-import { chatChangesSchema, chatEmojiSchema, chatMeetupQuote, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatQuoteExcerptLength, chatReadPositionSchema, chatThreadQuote } from "../../../../../libs/contracts/src/chat";
-import type { ChatChanges, ChatEmoji, ChatFeed, ChatMessage, ChatPage, SetChatReaction } from "../../../../../libs/contracts/src/chat";
+import { chatChangesSchema, chatMeetupQuote, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatQuoteExcerptLength, chatReadPositionSchema, chatThreadQuote } from "../../../../../libs/contracts/src/chat";
+import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "../../../../../libs/contracts/src/chat";
 import type { Community } from "../../../../../libs/contracts/src/community";
 import type { SharedThread } from "../../../../../libs/contracts/src/conversation";
 import type { SharedMeetup } from "../../../../../libs/contracts/src/meetup";
-import { Button, EmptyState, Field, PageHeader, Textarea } from "../../../../../libs/ui/src/controls";
+import { Button, EmptyState, PageHeader, Spinner, Textarea } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath } from "../../api";
 import { openEventStream, urls } from "../../native";
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
+import { ChatActionsHint, MessageBubble } from "./chat-message";
 import { ReportMessageForm } from "./chat-reports";
 import { clientLink, feedUrl } from "./chat-links";
 import { ChatRail, NewMessageLink } from "./chat-rail";
 import { chatUnreadChanged } from "./chat-nav-unread";
 import type { RailSelection } from "./chat-rail";
+import { useChatScroll } from "./chat-scroll";
 import { attachmentId, attachmentTitle, chatAttachment, chatDraft, chatIncoming, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, sameAttachment, saveChatAttachment, saveChatDraft, saveChatIncoming, saveChatOutbound, saveChatReply, subscribeChatAttempt, takeChatAttachment } from "./draft-store";
 import type { ChatDraftAttachment, ChatSendAttempt } from "./draft-store";
 import "./chat.css";
@@ -66,11 +68,39 @@ function attachmentQuote(message: Pick<ChatMessage, "thread">) {
 
 const groupWindow = 5 * 60 * 1000;
 
+function sameDay(left: Date, right: Date) {
+  return left.toDateString() === right.toDateString();
+}
+
+/** The date divider that opens a message's local day, or an empty string when it continues the previous day. */
+export function dayDivider(previous: ChatMessage | undefined, message: ChatMessage, now: Date) {
+  const day = new Date(message.createdAt);
+  if (previous && sameDay(new Date(previous.createdAt), day)) return "";
+  if (sameDay(day, now)) return "Today";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(day, yesterday)) return "Yesterday";
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(day);
+}
+
+/** The current day, refreshed at the next local midnight so Today and Yesterday never go stale. */
+export function useToday() {
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    const next = new Date(today);
+    next.setHours(24, 0, 0, 0);
+    const timer = setTimeout(() => setToday(new Date()), Math.max(next.getTime() - Date.now(), 0) + 50);
+    return () => clearTimeout(timer);
+  }, [today]);
+  return today;
+}
+
 /** True when a message continues the previous author's run: no divider, no repeated header. */
 export function groupsWithPrevious(previous: ChatMessage | undefined, message: ChatMessage, unreadStart: number | null) {
-  if (!previous || previous.removed || message.removed) return false;
+  if (!previous || previous.removed || message.removed || previous.notice || message.notice) return false;
   if (!previous.author || previous.author.id !== message.author?.id) return false;
   if (unreadStart !== null && message.sequence === unreadStart) return false;
+  if (!sameDay(new Date(previous.createdAt), new Date(message.createdAt))) return false;
   const gap = Date.parse(message.createdAt) - Date.parse(previous.createdAt);
   return gap >= 0 && gap <= groupWindow;
 }
@@ -126,195 +156,6 @@ function formatTime(value: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
-const reactionLabels = {
-  like: { icon: "👍", label: "Like" },
-  love: { icon: "❤️", label: "Love" },
-  celebrate: { icon: "🎉", label: "Celebrate" },
-};
-
-function MessageActions({ message, community, source, navigate, onReply, onChanged }: {
-  message: ChatMessage;
-  community: Community;
-  source: ThreadSource;
-  navigate: ((url: string) => void) | undefined;
-  onReply: () => void;
-  onChanged: (message: ChatMessage) => void;
-}) {
-  const [mode, setMode] = useState<"none" | "edit" | "remove" | "report">("none");
-  const [body, setBody] = useState(message.body ?? "");
-  const [reason, setReason] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [stale, setStale] = useState(false);
-  const [reviewedVersion, setReviewedVersion] = useState(message.version);
-  const [copyStatus, setCopyStatus] = useState("");
-  const [showReactions, setShowReactions] = useState(false);
-  const [reactionPending, setReactionPending] = useState(false);
-  const [failedReaction, setFailedReaction] = useState<SetChatReaction>();
-  const [pinPending, setPinPending] = useState(false);
-  const [pinError, setPinError] = useState(false);
-  const pinAttempt = useRef<{ pinned: boolean; key: string }>();
-  const [heldChip, setHeldChip] = useState<{ reaction: ChatMessage["reactions"][number]; trigger: HTMLButtonElement }>();
-  const reactionInFlight = useRef(false);
-  const actionsTrigger = useRef<HTMLElement>(null);
-  const reportTrigger = useRef<HTMLButtonElement>(null);
-  const attempt = useRef<{ payload: string; key: string }>();
-  const { canPost } = source;
-  const canRemove = message.isOwn || (source.ownerRemoval && community.membership.role === "owner");
-  const path = source.base + "/messages/" + encodeURIComponent(message.id);
-  const chipDisappeared = heldChip && !message.reactions.some(({ emoji }) => emoji === heldChip.reaction.emoji);
-  const visibleReactions = chipDisappeared ? [...message.reactions, heldChip.reaction] : message.reactions;
-
-  useLayoutEffect(() => {
-    if (!heldChip || reactionPending) return;
-    if (chipDisappeared && document.activeElement === heldChip.trigger) actionsTrigger.current?.focus();
-    setHeldChip(undefined);
-  }, [heldChip, reactionPending, chipDisappeared]);
-
-  async function react(input: SetChatReaction, trigger?: HTMLButtonElement) {
-    if (reactionInFlight.current) return;
-    reactionInFlight.current = true;
-    setReactionPending(true);
-    try {
-      const next = await api(path + "/reactions", source.parse.message, {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
-      });
-      if (trigger === document.activeElement) actionsTrigger.current?.focus();
-      setFailedReaction(undefined);
-      onChanged(next);
-    } catch {
-      setFailedReaction(input);
-    } finally {
-      reactionInFlight.current = false;
-      setReactionPending(false);
-    }
-  }
-
-  function reactionButton(emoji: ChatEmoji, chip: boolean) {
-    const reaction = (chip ? visibleReactions : message.reactions).find((item) => item.emoji === emoji);
-    const { icon, label } = reactionLabels[emoji];
-    const count = reaction?.count ?? 0;
-    const pressed = reaction?.isOwn ?? false;
-    const blocked = reactionPending || !!failedReaction || !source.canReact;
-    return <Button key={emoji} type="button" variant="secondary" className="chat-reaction"
-      aria-label={chip ? `${label}, ${count} ${count === 1 ? "reaction" : "reactions"}` : label}
-      aria-pressed={pressed} aria-disabled={blocked}
-      onClick={(event) => {
-        if (blocked || reactionInFlight.current) return;
-        if (chip && reaction) setHeldChip({ reaction, trigger: event.currentTarget });
-        void react({ emoji, active: !pressed, operationKey: crypto.randomUUID() });
-      }}>
-      <span aria-hidden="true">{icon}</span> {chip ? count : label}
-    </Button>;
-  }
-
-  async function copyLink() {
-    setCopyStatus("");
-    try {
-      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
-      await navigator.clipboard.writeText(urls.share(source.messageUrl(message.id)));
-      setCopyStatus("Link copied.");
-    } catch {
-      setCopyStatus("We couldn’t copy the link. Please try again.");
-    }
-  }
-
-  async function setPin(pinned: boolean) {
-    if (pinPending) return;
-    setPinPending(true);
-    setPinError(false);
-    if (pinAttempt.current?.pinned !== pinned) pinAttempt.current = { pinned, key: crypto.randomUUID() };
-    try {
-      const next = await api(path + "/pin", chatMessageSchema, {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pinned, operationKey: pinAttempt.current.key }),
-      });
-      pinAttempt.current = undefined;
-      onChanged(next);
-    } catch {
-      setPinError(true);
-    } finally {
-      setPinPending(false);
-    }
-  }
-
-  async function mutate(kind: "edit" | "remove") {
-    setPending(true);
-    setError("");
-    const payload = JSON.stringify(kind === "edit"
-      ? { body, expectedVersion: reviewedVersion }
-      : { expectedVersion: reviewedVersion, ...(reason.trim() ? { reason } : {}) });
-    if (attempt.current?.payload !== payload) attempt.current = { payload, key: crypto.randomUUID() };
-    const operationKey = attempt.current.key;
-    try {
-      const next = await api(path, source.parse.message, {
-        method: kind === "edit" ? "PATCH" : "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(kind === "edit"
-          ? { body, expectedVersion: reviewedVersion, operationKey }
-          : { expectedVersion: reviewedVersion, operationKey, ...(reason.trim() ? { reason } : {}) }),
-      });
-      attempt.current = undefined;
-      onChanged(next);
-      setMode("none");
-    } catch (caught) {
-      if (caught instanceof ApiError && caught.code === "CHAT_VERSION_CONFLICT") {
-        setError("This message changed. Your draft is still here; review the latest message before saving again.");
-        setStale(true);
-      } else {
-        setError("We couldn’t save that change. Try again.");
-      }
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return <>
-    <div className="chat-message-footer">
-    {!message.removed && visibleReactions.length > 0 && <div className="row chat-reactions" aria-label="Reactions" role="group">
-      {chatEmojiSchema.options.map((emoji) => visibleReactions.some((reaction) => reaction.emoji === emoji) && reactionButton(emoji, true))}
-    </div>}
-    <details className="chat-actions">
-      <summary ref={actionsTrigger}>
-        <svg className="chat-actions-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
-        <span className="chat-actions-label">Actions</span>
-      </summary>
-      <div className="row">
-        {canPost && !message.removed && <Button variant="quiet" onClick={onReply}>Reply</Button>}
-        {!message.removed && source.canReact && <Button variant="quiet" aria-expanded={showReactions} onClick={() => setShowReactions(!showReactions)}>Add reaction</Button>}
-        <Button variant="quiet" onClick={() => void copyLink()}>Copy link</Button>
-        {canPost && message.isOwn && !message.removed && <Button variant="quiet" onClick={() => { setBody(message.body ?? ""); setReviewedVersion(message.version); setStale(false); attempt.current = undefined; setMode("edit"); }}>Edit</Button>}
-        {canRemove && !message.removed && <Button variant="danger" onClick={() => { setReviewedVersion(message.version); setStale(false); attempt.current = undefined; setMode("remove"); }}>Remove</Button>}
-        {!message.isOwn && !message.removed && message.author && <Button variant="quiet" ref={reportTrigger} onClick={() => setMode("report")}>Report message</Button>}
-        {source.pins && community.membership.role === "owner" && !message.removed && <Button variant="quiet" aria-disabled={pinPending} onClick={() => void setPin(!message.pinned)}>{message.pinned ? "Unpin message" : "Pin message"}</Button>}
-      </div>
-      {!message.removed && showReactions && <div className="row chat-reactions" aria-label="Add reaction" role="group">
-        {chatEmojiSchema.options.map((emoji) => reactionButton(emoji, false))}
-      </div>}
-    </details>
-    </div>
-    {!message.removed && failedReaction && <div className="row">
-      <p className="error" role="alert">We couldn’t save your reaction.</p>
-      <Button variant="secondary" aria-disabled={reactionPending} onClick={(event) => void react(failedReaction, event.currentTarget)}>Retry reaction</Button>
-    </div>}
-    {pinError && <p className="error" role="alert">We couldn’t update the pin. Try again.</p>}
-    {copyStatus && <p className={copyStatus === "Link copied." ? "hint" : "error"} role="status">{copyStatus}</p>}
-    {!message.removed && mode === "edit" && <form className="chat-inline-form form-stack" data-release-editing onSubmit={(event) => { event.preventDefault(); void mutate("edit"); }}>
-      <Field as="textarea" label="Edit message" error={error || undefined} controlProps={{ value: body, onChange: (event) => setBody(event.target.value), maxLength: 2_000, required: true }} />
-      {stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>}
-      <div className="row"><Button type="submit" disabled={pending || stale}>Save changes</Button><Button type="button" variant="quiet" onClick={() => setMode("none")}>Cancel</Button></div>
-    </form>}
-    {!message.removed && !message.isOwn && mode === "report" && <ReportMessageForm community={community} thread={{ base: source.base, direct: source.kind === "direct", pageSchema: source.parse.page }} message={message} onChanged={onChanged}
-      onLink={clientLink(navigate)} onClose={() => { setMode("none"); reportTrigger.current?.focus(); }} />}
-    {!message.removed && mode === "remove" && <form className="chat-inline-form form-stack" data-release-editing={reason.trim() !== "" || pending || undefined} onSubmit={(event) => { event.preventDefault(); void mutate("remove"); }}>
-      {!message.isOwn && <Field label="Reason" error={error || undefined} controlProps={{ value: reason, onChange: (event) => setReason(event.target.value), maxLength: 500, required: true }} />}
-      {message.isOwn && error && <p className="error" role="alert">{error}</p>}
-      {stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>}
-      <div className="row"><Button type="submit" variant="danger" disabled={pending || stale || (!message.isOwn && !reason.trim())}>Remove message</Button><Button type="button" variant="quiet" onClick={() => setMode("none")}>Cancel</Button></div>
-    </form>}
-  </>;
-}
-
 type ChatCardProps = {
   slug: string;
   navigate: ((url: string) => void) | undefined;
@@ -353,6 +194,18 @@ function kindLabel(attachment: ChatDraftAttachment) {
   return attachment.kind === "meetup" ? "Meetup" : "Discussion";
 }
 
+/** An activity notice: a small centered pill in the feed's order, with no actions, reactions, or read tracking. */
+function ChatNotice({ message, slug, navigate }: { message: ChatMessage; slug: string; navigate: ((url: string) => void) | undefined }) {
+  const { notice } = message;
+  if (!notice) return null;
+  const name = message.author?.displayName ?? "A member";
+  return <p className="chat-join-notice" id={"message-" + message.id} data-notice={notice.kind}>
+    {notice.kind === "member-joined"
+      ? <>{name} joined the community.</>
+      : <>{name} is attending <a href={`/c/${encodeURIComponent(slug)}/meetups/${encodeURIComponent(notice.meetup.id)}`} onClick={clientLink(navigate)}>{notice.meetup.title}</a>!</>}
+  </p>;
+}
+
 function ChatMessageRow({ message, community, source, navigate, highlighted, grouped, onReply, onChanged }: {
   message: ChatMessage;
   community: Community;
@@ -365,25 +218,32 @@ function ChatMessageRow({ message, community, source, navigate, highlighted, gro
 }) {
   const name = message.author?.displayName ?? "Former member";
   const markers = <>{message.edited && !message.removed && <span className="meta"> · Edited</span>}{message.pinned && !message.removed && <span className="meta"> · Pinned</span>}</>;
-  return <article className="chat-message" id={"message-" + message.id} data-sequence={message.sequence} data-highlighted={highlighted || undefined} data-grouped={grouped || undefined}>
-    {message.quote && <blockquote className="chat-quote"><a href={source.messageUrl(message.quote.messageId)} onClick={clientLink(navigate)}>
-      <p>{message.quote.unavailable ? "Original message unavailable" : message.quote.body}</p>
-      {message.quote.edited && !message.quote.unavailable && <span className="meta">Edited</span>}
-    </a></blockquote>}
+  const owner = community.membership.role === "owner";
+  const quotation = message.quote && <blockquote className="chat-quote"><a href={source.messageUrl(message.quote.messageId)} onClick={clientLink(navigate)}>
+    <p>{message.quote.unavailable ? "Original message unavailable" : message.quote.body}</p>
+    {message.quote.edited && !message.quote.unavailable && <span className="meta">Edited</span>}
+  </a></blockquote>;
+  return <MessageBubble message={message} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)}
+    parseMessage={source.parse.message} shareLink={urls.share(source.messageUrl(message.id))} fallbackText={attachmentQuote(message)}
+    canPost={source.canPost} canReact={source.canReact} canPin={source.pins && owner} canRemove={message.isOwn || (source.ownerRemoval && owner)}
+    report={!message.isOwn && message.author
+      ? (close) => <ReportMessageForm community={community} thread={{ base: source.base, direct: source.kind === "direct", pageSchema: source.parse.page }} message={message} onChanged={onChanged} onLink={clientLink(navigate)} onClose={close} />
+      : undefined}
+    highlighted={highlighted} grouped={grouped} onReply={onReply} onChanged={onChanged}>
+    {grouped && quotation}
     {grouped ? <>
       <span className="sr-only">{name}</span>
       {(message.edited || message.pinned) && !message.removed && <p className="chat-message-meta">{markers}</p>}
     </> : <p className="chat-message-meta">
       <span className="avatar" aria-hidden="true">{Array.from(name)[0]}</span>
       <span className="author">{name}</span>
-      <time className="meta" dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
       {markers}
     </p>}
+    {!grouped && quotation}
     {(message.removed || message.body) && <p className="reading-text">{message.removed ? "Message removed" : message.body}</p>}
     {!message.removed && message.meetup && <ChatMeetupCard meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
-    <MessageActions message={message} community={community} source={source} navigate={navigate} onReply={onReply} onChanged={onChanged} />
-  </article>;
+  </MessageBubble>;
 }
 
 function PinnedMessages({ community, feed, navigate, refresh }: {
@@ -433,7 +293,6 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
   return <div className="chat-pins-shell"><details className="chat-pins">
     <summary><svg className="chat-pin-icon" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 4H7l3-4z" /></svg>Pinned Messages</summary>
     <div className="chat-pins-content">
-      {loadedBase !== base && !error && <p className="hint" role="status">Loading pinned messages…</p>}
       {loadedBase === base && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
       {loadedBase === base && items.map((item) => <div className="chat-pin" key={item.id}>
         <p className="meta"><span className="author">{item.author?.displayName ?? "Former member"}</span> · <time dateTime={item.createdAt}>{formatTime(item.createdAt)}</time></p>
@@ -482,7 +341,6 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
   const [readSequence, setReadSequence] = useState(initial.readSequence);
   const [catchupError, setCatchupError] = useState("");
   const [pinRefresh, setPinRefresh] = useState(0);
-  const [awayFromBottom, setAwayFromBottom] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const actionsWrap = useRef<HTMLDivElement>(null);
   const actionsButton = useRef<HTMLButtonElement>(null);
@@ -491,6 +349,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
     if (menuOpen) actionsWrap.current?.querySelector<HTMLAnchorElement>(".chat-composer-menu a")?.focus();
   }, [menuOpen]);
   const composerId = useId();
+  const today = useToday();
   const cardId = useId();
   const promptId = useId();
   const hintId = useId();
@@ -498,7 +357,6 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
   const canSend = !((!draft.trim() && !attachment) || !!incoming || !!outbound);
   const choice = useRef<HTMLDivElement>(null);
   const focusChoice = useRef(false);
-  const timeline = useRef<HTMLDivElement>(null);
   const unreadStart = useRef(initial.firstUnreadSequence);
   const mounted = useRef(true);
   const sending = useRef(false);
@@ -508,7 +366,6 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
   const cursorRef = useRef(cursor);
   const hasNewerRef = useRef(hasNewer);
   const messagesRef = useRef(messages);
-  const awayRef = useRef(awayFromBottom);
   const readRef = useRef(readSequence);
   const contextRef = useRef(contextMessageId);
   const reads = useRef(new AbortController());
@@ -516,14 +373,15 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
   const connectRef = useRef(source.connect);
   connectRef.current = source.connect;
   const advanceReadRef = useRef<() => Promise<void>>(() => Promise.resolve());
-  const pendingAnchor = useRef<{ id: string; offset: number; bottom: boolean }>();
-  const initialPositioned = useRef(false);
   const quoteSources = useRef(new Map<string, ChatMessage>());
   const known = useRef(new Map(initial.items.map((message) => [message.id, message])));
+  const { timeline, content, following, follow, followLatest, captureAnchor, jumpToBottom, handlers: scrollHandlers } = useChatScroll({
+    messages, pending: outbound, contextMessageId, firstUnreadSequence: initial.firstUnreadSequence,
+    hasNewer: () => hasNewerRef.current, loadNewer: () => loadNewer(),
+  });
   cursorRef.current = cursor;
   hasNewerRef.current = hasNewer;
   messagesRef.current = messages;
-  awayRef.current = awayFromBottom;
   readRef.current = readSequence;
   contextRef.current = contextMessageId;
   saveChatDraft(key, draft);
@@ -608,40 +466,6 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
     setReadSequence((current) => Math.max(current, initial.readSequence));
   }, [initial]);
 
-  useLayoutEffect(() => {
-    if (initialPositioned.current) return;
-    initialPositioned.current = true;
-    const target = contextMessageId
-      ? document.getElementById("message-" + contextMessageId)
-      : initial.firstUnreadSequence === null ? null : timeline.current?.querySelector<HTMLElement>(`[data-sequence="${initial.firstUnreadSequence}"]`);
-    if (target && "scrollIntoView" in target) target.scrollIntoView({ block: "center" });
-    else if (timeline.current) timeline.current.scrollTop = timeline.current.scrollHeight;
-  }, [contextMessageId, initial.firstUnreadSequence]);
-
-  function captureAnchor() {
-    const host = timeline.current;
-    if (!host) return;
-    const hostTop = host.getBoundingClientRect().top;
-    const first = [...host.querySelectorAll<HTMLElement>("article[id]")].find((row) => row.getBoundingClientRect().bottom > hostTop);
-    pendingAnchor.current = first ? {
-      id: first.id,
-      offset: first.getBoundingClientRect().top - hostTop,
-      bottom: host.scrollHeight - host.scrollTop - host.clientHeight <= 24,
-    } : undefined;
-  }
-
-  useLayoutEffect(() => {
-    const anchor = pendingAnchor.current;
-    const host = timeline.current;
-    if (!anchor || !host) return;
-    pendingAnchor.current = undefined;
-    if (anchor.bottom) host.scrollTop = host.scrollHeight;
-    else {
-      const row = document.getElementById(anchor.id);
-      if (row) host.scrollTop += row.getBoundingClientRect().top - host.getBoundingClientRect().top - anchor.offset;
-    }
-  }, [messages, outbound]);
-
   function remember(incoming: ChatMessage[]) {
     for (const message of incoming) {
       known.current.set(message.id, newerMessage(known.current.get(message.id), message));
@@ -703,7 +527,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
         const loaded = new Set(currentMessages.map((message) => message.id));
         const unseen = changes.some((change) => change.kind === "created" && !loaded.has(change.message.id) && change.message.sequence > (currentMessages.at(-1)?.sequence ?? 0));
         const hadGap = hasNewerRef.current;
-        if (unseen && (awayRef.current || hadGap)) {
+        if (unseen && (!follow.current || hadGap)) {
           hasNewerRef.current = true;
           setHasNewer(true);
         }
@@ -775,7 +599,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
 
   async function advanceRead() {
     if (contextRef.current || document.visibilityState === "hidden" || !document.hasFocus() || timeline.current?.querySelector(".chat-inline-form")) return;
-    const eligible = new Set(messagesRef.current.filter((message) => !message.isOwn && !message.removed).map((message) => message.sequence));
+    const eligible = new Set(messagesRef.current.filter((message) => !message.isOwn && !message.removed && !message.notice).map((message) => message.sequence));
     const next = Math.max(readRef.current, ...[...visibleSequences.current].filter((sequence) => eligible.has(sequence)));
     if (next <= readRef.current) return;
     try {
@@ -866,12 +690,15 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
     saveChatDraft(key, "");
     setReply(undefined);
     attach(undefined);
+    followLatest(true);
     void sendRequest(request);
   }
 
   async function loadOlder() {
     const first = messages[0];
     if (!first) return;
+    // The reader keeps their place instead of following new messages.
+    followLatest(false);
     setOlderPending(true);
     try {
       const page = await api(base + "/messages?" + new URLSearchParams({ beforeSequence: String(first.sequence) }).toString(), source.parse.page, { signal: reads.current.signal });
@@ -911,7 +738,6 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
         hasNewerRef.current = more;
         setHasNewer(more);
       }
-      requestAnimationFrame(() => timeline.current?.scrollTo({ top: timeline.current.scrollHeight }));
     } catch (error) {
       if (mounted.current && !(error instanceof DOMException && error.name === "AbortError")) setCatchupError("We couldn’t load newer messages. Try again.");
     }
@@ -919,6 +745,9 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
 
   const { canPost } = source;
   const replySource = reply && (known.current.get(reply.id) ?? reply);
+  // Notices belong to the community feed only; a removed notice disappears with no tombstone.
+  const shown = messages.filter((message) => !message.notice || (source.active === "community" && !message.removed));
+  const unreadBelow = shown.filter((message) => !message.isOwn && !message.removed && !message.notice && message.sequence > readSequence).length;
   return <section className="chat-page" data-change-cursor={cursor} data-thread={source.kind}>
     <PageHeader eyebrow={community.name} title="Chat" />
     <div className="chat-workspace">
@@ -927,40 +756,43 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
         <header className="chat-header">{source.header({ pinRefresh })}</header>
         {contextMessageId && <aside className="chat-context" data-testid="chat-context"><p className="hint">Viewing a linked message in context.</p><a href={source.messageUrl()} onClick={clientLink(navigate)}>Return to chat</a></aside>}
         <div className="chat-timeline-frame">
-        <div className="chat-status" data-testid="chat-status" aria-live="polite">
-          {olderPending && <span>Loading earlier messages…</span>}
-          {outbound?.status === "sending" && <span>Sending “{outbound.body || (outbound.attachment && attachmentTitle(outbound.attachment))}”…</span>}
+        <div className="chat-status" data-testid="chat-status" data-loading={!catchupError || undefined} aria-live="polite">
+          {olderPending && <Spinner label="Loading earlier messages" />}
+          {outbound?.status === "sending" && <Spinner label="Sending message" />}
           {catchupError && <><span className="error">{catchupError}</span><Button variant="secondary" onClick={() => void catchUp()}>Retry catch-up</Button></>}
         </div>
-        <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending} onScroll={() => {
-          const node = timeline.current;
-          if (node) {
-            const away = node.scrollHeight - node.scrollTop - node.clientHeight > 24;
-            awayRef.current = away;
-            setAwayFromBottom(away);
-          }
-        }}>
+        <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending} tabIndex={0} {...scrollHandlers}>
+          <div className="chat-messages" ref={content}>
           {hasOlder && <Button variant="quiet" disabled={olderPending} onClick={() => void loadOlder()}>Load earlier messages</Button>}
-          {messages.length ? messages.map((message, index) => <Fragment key={message.id}>
-            {!contextMessageId && message.sequence === unreadStart.current && <p className="chat-unread-divider">New messages</p>}
-            <ChatMessageRow message={message} community={community} source={source} navigate={navigate}
-              highlighted={message.id === contextMessageId} grouped={groupsWithPrevious(messages[index - 1], message, contextMessageId ? null : unreadStart.current)} onReply={() => setReply(message)}
-              onChanged={(changed) => { if (!mounted.current) return; const prior = known.current.get(changed.id); if (!prior || prior.pinRevision !== changed.pinRevision || prior.version !== changed.version || prior.removed !== changed.removed) setPinRefresh((value) => value + 1); captureAnchor(); setMessages((current) => {
-                const includesChanged = current.some(({ id }) => id === changed.id);
-                const next = safeMerge(current, [changed]).filter(({ id }) => includesChanged || id !== changed.id);
-                messagesRef.current = next;
-                return next;
-              }); }} />
-          </Fragment>)
+          {shown.length ? shown.map((message, index) => {
+            const label = dayDivider(shown[index - 1], message, today);
+            return <Fragment key={message.id}>
+              {label && <div className="chat-date-divider" role="separator" aria-label={label}>{label}</div>}
+              {!contextMessageId && message.sequence === unreadStart.current && <div className="chat-unread-divider" role="separator" aria-label="New messages">New messages</div>}
+              {message.notice ? <ChatNotice message={message} slug={community.slug} navigate={navigate} /> : <ChatMessageRow message={message} community={community} source={source} navigate={navigate}
+                highlighted={message.id === contextMessageId} grouped={groupsWithPrevious(shown[index - 1], message, contextMessageId ? null : unreadStart.current)} onReply={() => { setReply(message); document.getElementById(composerId)?.focus({ preventScroll: true }); }}
+                onChanged={(changed) => { if (!mounted.current) return; const prior = known.current.get(changed.id); if (!prior || prior.pinRevision !== changed.pinRevision || prior.version !== changed.version || prior.removed !== changed.removed) setPinRefresh((value) => value + 1); captureAnchor(); setMessages((current) => {
+                  const includesChanged = current.some(({ id }) => id === changed.id);
+                  const next = safeMerge(current, [changed]).filter(({ id }) => includesChanged || id !== changed.id);
+                  messagesRef.current = next;
+                  return next;
+                }); }} />}
+            </Fragment>;
+          })
             : <EmptyState title="No messages yet" headingLevel={3}>Start the conversation when you’re ready.</EmptyState>}
-          {outbound && <article className="chat-message chat-outbound" aria-busy={outbound.status === "sending"}>
+          {outbound && <article className="chat-message own-message chat-outbound" aria-busy={outbound.status === "sending"}>
             <p className="chat-message-meta"><span className="avatar" aria-hidden="true">{Array.from(community.membership.displayName)[0]}</span><span className="author">{community.membership.displayName}</span></p>{outbound.body && <p className="reading-text">{outbound.body}</p>}
             {outbound.attachment && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
             {outbound.status === "failed" && <div className="row"><p className="error">Failed to send</p><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => setOutbound(undefined)}>Discard</Button></div>}
           </article>}
+          </div>
         </div>
+        {(!following || hasNewer) && <Button variant="secondary" className="chat-jump" data-testid="chat-jump" aria-label="Jump to bottom"
+          aria-description={unreadBelow ? `${unreadBelow} new ${unreadBelow === 1 ? "message" : "messages"}` : undefined} onClick={() => void jumpToBottom()}>
+          Jump to bottom{unreadBelow > 0 && <span className="chat-unread-badge" aria-hidden="true">{unreadBelow} new</span>}
+        </Button>}
         </div>
-        {hasNewer && !contextMessageId && <Button variant="secondary" className="chat-jump" data-testid="chat-jump" onClick={() => void loadNewer()}>Jump to new messages</Button>}
+        <ChatActionsHint messages={shown.some((message) => !message.notice)} />
         {!canPost && !contextMessageId && source.composerNotice}
         {canPost && !contextMessageId && <form className="chat-composer" data-release-editing={Boolean(draft || attachment || incoming || outbound) || undefined} onSubmit={(event) => void send(event)}>
           {replySource && <div className="chat-replying"><p className="hint">Replying to {replySource.author?.displayName ?? "Former member"}: {replySource.removed ? "Original message unavailable" : replySource.body ?? attachmentQuote(replySource)}</p><Button type="button" variant="quiet" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}

@@ -262,6 +262,57 @@ it("shows the dashboard as two grouped panels with four named sections", async (
   ]);
 });
 
+it("keeps the dashboard content on screen while Refresh loads, marking its sections busy", async () => {
+  const meetup = { id: "5f0f2bd5-8f0e-4a41-9d7c-6c1b7d2c3a11", title: "Garden swap", startAt: "2027-03-04T18:00:00.000Z", communityName: "Sunday Table", communitySlug: "sunday-table" };
+  const unread = [{ communityName: "Sunday Table", communitySlug: "sunday-table" }];
+  const second = Promise.withResolvers<Response>();
+  let meetupCalls = 0;
+  mockApi((path) => {
+    if (path === "/api/me/communities/dashboard") return ++meetupCalls === 1 ? Response.json({ hasCommunities: true, upcoming: [meetup], needsReply: [] }) : second.promise;
+    if (path.startsWith("/api/me/communities/dashboard/")) return Response.json(unread);
+    return new Response(null, { status: 404 });
+  });
+  await visit("/communities/dashboard");
+  expect(container.textContent).toContain("Garden swap");
+  expect(container.querySelector(".skeleton")).toBeNull();
+  await interact(() => button("Refresh")?.click());
+  expect(meetupCalls).toBe(2);
+  expect(container.textContent).toContain("Garden swap");
+  expect(container.querySelector(".skeleton")).toBeNull();
+  expect(button("Refresh")?.getAttribute("aria-busy")).toBe("true");
+  expect(button("Refresh")?.disabled).toBe(true);
+  expect(container.querySelector("#upcoming-meetups")?.closest("section")?.getAttribute("aria-busy")).toBe("true");
+  await interact(() => second.resolve(Response.json({ hasCommunities: true, upcoming: [{ ...meetup, title: "Seed swap" }], needsReply: [] })));
+  expect(container.textContent).toContain("Seed swap");
+  expect(container.textContent).not.toContain("Garden swap");
+  expect(container.querySelector("#upcoming-meetups")?.closest("section")?.hasAttribute("aria-busy")).toBe(false);
+  expect(button("Refresh")?.hasAttribute("aria-busy")).toBe(false);
+});
+
+it("builds the dashboard skeleton from the real row markup, with the list limit first and the last count after", async () => {
+  const meetup = (n: number) => ({ id: "5f0f2bd5-8f0e-4a41-9d7c-6c1b7d2c3a1" + n, title: "Garden swap " + n, startAt: "2027-03-04T18:00:00.000Z", communityName: "Sunday Table", communitySlug: "sunday-table" });
+  const held = Promise.withResolvers<Response>();
+  mockApi((path) => {
+    if (path === "/api/me/communities/dashboard") return held.promise;
+    if (path.startsWith("/api/me/communities/dashboard/")) return Response.json([]);
+    return new Response(null, { status: 404 });
+  });
+  await visit("/communities/dashboard");
+  const rows = (selector: string) => Array.from(container.querySelectorAll(selector + " li"), (row) => Array.from(row.children, (child) => child.tagName + "." + child.className));
+  const section = (id: string) => `section[aria-labelledby=${id}]`;
+  const skeleton = rows(section("upcoming-meetups") + " [role=status]");
+  expect(skeleton).toHaveLength(5);
+  expect(skeleton[0]).toEqual(["A.", "P.hint"]);
+  // The unread list already answered (empty) while the meetups are held, so its skeleton shows the minimum row.
+  expect(rows(section("unread-announcements") + " [role=status]")).toHaveLength(1);
+  expect(container.querySelectorAll(section("upcoming-meetups") + " [role=status] .skeleton[data-shape=inline]")).toHaveLength(10);
+  await interact(() => held.resolve(Response.json({ hasCommunities: true, upcoming: [meetup(1), meetup(2)], needsReply: [] })));
+  expect(container.querySelector(section("upcoming-meetups") + " [role=status]")).toBeNull();
+  const loaded = rows(section("upcoming-meetups") + " ul");
+  expect(loaded).toHaveLength(2);
+  expect(loaded[0]).toEqual(skeleton[0]);
+});
+
 it("names each page in the browser title", async () => {
   mockApi(() => Response.json([first]));
   await visit("/communities");
@@ -299,7 +350,7 @@ it("names the current community in the header switcher on community routes only"
   const app = await visit("/c/sunday-table/home");
   expect(container.querySelector(".header-brand .community-switcher-name")?.textContent).toBe("Sunday Table");
   const brand = element(".header-brand a.brand", HTMLAnchorElement);
-  expect(brand.getAttribute("href")).toBe("/");
+  expect(brand.getAttribute("href")).toBe("/communities");
   expect(brand.textContent).toBe("folkstead");
   expect(brand.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   expect(brand.contains(container.querySelector(".community-switcher"))).toBe(false);
@@ -308,22 +359,22 @@ it("names the current community in the header switcher on community routes only"
   expect(container.querySelector(".community-switcher[data-current-community]")).toBeNull();
 });
 
-it("opens the changelog from the version beside the brand, retrying when it fails to load", async () => {
+it("opens the changelog from the account menu's version, retrying when it fails to load, and returns focus to the account button", async () => {
   mockApi(() => Response.json([first]));
   changelogImport.fail = true;
   await visit("/communities");
-  const trigger = element("button.header-version", HTMLButtonElement);
-  expect(trigger.getAttribute("aria-label")).toBe(`Open changelog, version ${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`);
-  expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
-  expect(trigger.textContent).toMatch(/^v\d+\.\d+\.\d+/);
-  expect(trigger.previousElementSibling?.classList.contains("brand")).toBe(true);
-  const dialog = element("dialog", HTMLDialogElement);
-  expect(dialog.open).toBe(false);
-  expect(dialog.querySelector("article")).toBeNull();
+  expect(container.querySelector('header [aria-label^="Open changelog"]')).toBeNull();
+  const trigger = element('button[aria-label="Account menu"]', HTMLButtonElement);
   await interact(() => trigger.click());
+  const version = element("#account-menu button.account-version", HTMLButtonElement);
+  expect(version.getAttribute("aria-haspopup")).toBe("dialog");
+  await interact(() => version.click());
+  const dialog = document.querySelector("dialog:has(#account-changelog-title)");
+  if (!(dialog instanceof HTMLDialogElement)) throw new Error("Missing the account changelog dialog");
   expect(dialog.open).toBe(true);
-  expect(dialog.getAttribute("aria-labelledby")).toBe("header-changelog-title");
-  expect(dialog.querySelector("#header-changelog-title")?.textContent).toBe("Changelog");
+  expect(container.querySelector("#account-menu")).toBeNull();
+  expect(dialog.getAttribute("aria-labelledby")).toBe("account-changelog-title");
+  expect(dialog.querySelector("#account-changelog-title")?.textContent).toBe("Changelog");
   expect(dialog.contains(document.activeElement)).toBe(true);
   expect(dialog.querySelector('section[aria-label="Release history"]')?.getAttribute("tabindex")).toBe("0");
   await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toBe("We couldn\u2019t load the changelog."));
@@ -346,24 +397,6 @@ it("opens the changelog from the version beside the brand, retrying when it fail
   expect(commit?.getAttribute("href")).toBe("https://github.com/folkstead/folkstead/commit/ad6d0133ef63235e1efee10df3711623ef905676");
   expect(Array.from(root?.querySelectorAll("li") ?? []).map((item) => item.textContent)).toEqual(["Initial commit"]);
 
-  await interact(() => element('button[aria-label="Close changelog"]', HTMLButtonElement).click());
-  expect(dialog.open).toBe(false);
-  expect(document.activeElement).toBe(trigger);
-});
-
-it("opens the changelog from the account menu's version, closes the menu, and returns focus to the account button", async () => {
-  mockApi(() => Response.json([first]));
-  changelogImport.fail = false;
-  await visit("/communities");
-  const trigger = element('button[aria-label="Account menu"]', HTMLButtonElement);
-  await interact(() => trigger.click());
-  await interact(() => element("#account-menu button.account-version", HTMLButtonElement).click());
-  const dialog = document.querySelector("dialog:has(#account-changelog-title)");
-  if (!(dialog instanceof HTMLDialogElement)) throw new Error("Missing the account changelog dialog");
-  expect(dialog.open).toBe(true);
-  expect(container.querySelector("#account-menu")).toBeNull();
-  expect(dialog.getAttribute("aria-labelledby")).toBe("account-changelog-title");
-  await vi.waitFor(() => expect(dialog.querySelectorAll("article")).toHaveLength(2));
   const close = dialog.querySelector('button[aria-label="Close changelog"]');
   if (!(close instanceof HTMLButtonElement)) throw new Error("Missing close button");
   await interact(() => close.click());
@@ -1232,7 +1265,7 @@ describe("discussion activity", () => {
     await interact(() => button("Load more discussions")?.click());
     expect(calls).toBe(2);
     await interact(() => pending.resolve(Response.json({ items: [alpha], nextCursor: alpha.id })));
-    expect(button("Refresh")?.getAttribute("aria-busy")).toBe("false");
+    expect(button("Refresh")?.hasAttribute("aria-busy")).toBe(false);
     expect(button("Load more discussions")?.getAttribute("aria-disabled")).toBe("false");
   });
 

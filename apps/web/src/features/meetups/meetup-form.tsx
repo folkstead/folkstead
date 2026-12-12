@@ -143,7 +143,7 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
         <BackLink>{back
           ? <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: back.id }}>Back to Meetup</Link>
           : <Link to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }}>Back to Meetups</Link>}</BackLink>
-        {refresh && <Button variant="quiet" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>Refresh</Button>}
+        {refresh && <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>}
       </div>
       <PageHeader eyebrow={community.name} title={editing ? "Edit Meetup" : "Propose a Meetup"}>
         Meetup details are visible to members of {community.name}.
@@ -218,7 +218,7 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
         {action.status.message && <p className="error" role="alert">{action.status.message}</p>}
         {action.uncertain && <p className="hint">The save may have gone through. Try the same save again to check.</p>}
         <div className="row">
-          <Button type="submit" aria-busy={action.pending} disabled={action.pending || refreshing || !!refreshError || (!action.uncertain && (disabled || stale || action.conflict))}>
+          <Button type="submit" pending={action.pending} disabled={refreshing || !!refreshError || (!action.uncertain && (disabled || stale || action.conflict))}>
             {editing ? "Save changes" : "Propose meetup"}
           </Button>
           {saved && <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: saved }}>View meetup</Link>}

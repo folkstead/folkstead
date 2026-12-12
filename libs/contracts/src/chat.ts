@@ -31,6 +31,19 @@ export const chatQuoteSchema = z.object({
   unavailable: z.boolean(),
 });
 
+// Activity notices take a place in the Community Chat feed but are not messages: they have no body, reactions,
+// quote, or pin, and never count as unread. A removed notice stays in change feeds (removed: true) so live
+// clients drop it, and is never listed again. An attendance notice that does not share attendance has no author.
+export const chatNoticeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("member-joined") }),
+  z.object({
+    kind: z.literal("meetup-attendance"),
+    meetup: z.object({ id: z.uuid(), title: z.string() }),
+    attendanceShared: z.boolean(),
+  }),
+]);
+export type ChatNotice = z.infer<typeof chatNoticeSchema>;
+
 export const chatMessageSchema = z.object({
   id: z.uuid(),
   feed: chatFeedSchema,
@@ -50,6 +63,8 @@ export const chatMessageSchema = z.object({
   pinned: z.boolean(),
   pinRevision: sequenceSchema,
   reactions: z.array(z.object({ emoji: chatEmojiSchema, count: z.int().positive(), isOwn: z.boolean() })),
+  // The API always sends this (null for a message); it is optional only so existing clients compile unchanged.
+  notice: chatNoticeSchema.nullable().optional(),
 });
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
 

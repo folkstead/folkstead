@@ -76,7 +76,7 @@ export function MeetupNoticeCard({ notice, community, stale, onDismissed, onDeni
             <h3><Link to="/c/$slug/meetups/$meetupId" params={params}>{notice.title}</Link></h3>
           </div>
           <Button variant="quiet" type="button" className="meetup-notice-dismiss" aria-label={`Dismiss change for ${notice.title}`}
-            disabled={stale || action.pending} aria-busy={action.pending} onClick={dismiss}>
+            pending={action.pending} disabled={stale} onClick={dismiss}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           </Button>
         </div>

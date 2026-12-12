@@ -17,6 +17,8 @@ export interface AppConfig {
   /** Lowercase emails of verified platform accounts that may review sole-owner reports. */
   staffEmails: readonly string[];
   demo?: { cookiePrefix: string };
+  /** How long a Yes waits before it becomes a Community Chat notice. Tests shorten it; production keeps the default. */
+  attendanceNoticeDelayMs?: number;
 }
 
 const releaseNativeOrigin = "https://android.folkstead.app";

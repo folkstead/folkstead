@@ -40,7 +40,9 @@ Design decisions made with the slice:
 - The list and counts load when the switcher opens. A reopened switcher shows
   the previous list while it refreshes. A failed load offers an inline retry
   and keeps the links below the list usable.
-- **Your Communities** remains the default landing page.
+- **Your Communities** remained the default landing page in this slice.
+  [Open your last community on launch](last-community-on-launch.md) later
+  changed launches to open the last community.
 
 ## Data and access
 
@@ -84,12 +86,14 @@ closes on navigation, an outside press, focus leaving, and Escape.
 
 ## Out of scope
 
-Opening the last-used community on launch, a keyboard quick-switch shortcut, a
+A keyboard quick-switch shortcut, a
 persistent rail of community icons, reordering or pinning communities, and
-push notifications.
+push notifications. Opening the last-used community on launch followed in
+[its own slice](last-community-on-launch.md).
 
 ## Changelog on phones
 
 The switcher takes the header space the version button used on phones, so the
 account menu's version line opens the changelog at every width. The header
-version button remains above phone width.
+version button has since been removed at every width; the account menu is the
+only way to open the changelog.
