@@ -52,14 +52,14 @@ test("owners arrange profile dates and members share them independently within e
     const toolbox = page.getByRole("region", { name: "Widget Toolbox" });
     const inspector = page.getByRole("region", { name: "Property Inspector" });
     await expect(page.locator(".date-drag-preview")).toBeHidden();
-    const mainList = page.getByRole("region", { name: "Main List", exact: true });
-    const mainEnd = mainList.locator("[data-date-drop-end]");
+    const datesSection = page.getByRole("region", { name: "Dates", exact: true });
+    const mainEnd = datesSection.locator(":scope > [data-date-drop-end]");
     const dateTool = toolbox.getByRole("button", { name: "Add date", exact: true });
     await dateTool.press("Enter");
     await expect(inspector.getByLabel("Field name", { exact: true })).toBeFocused();
     await fillDate(page, "Birthday", "month-day");
     await dragWidget(page, dateTool, mainEnd);
-    await expect(inspector.getByText("Main List", { exact: true })).toBeVisible();
+    await expect(inspector.getByText("Dates", { exact: true })).toBeVisible();
     await fillDate(page, "Sober Date", "full-date");
 
     const preview = page.getByRole("complementary", { name: "Sample Member View", exact: true });

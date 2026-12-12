@@ -29,7 +29,7 @@ const savedField: SelfProfileDates["fields"][number] = {
 };
 const base: SelfProfileDates = {
   revision: 1, membershipId: viewerId, displayName: "Rae", fields: [emptyField],
-  layout: { fieldIds: [fieldId], sections: [] }, inactiveEntries: [],
+  layout: { sections: [{ id: id(9), name: "Dates", icon: null, fieldIds: [fieldId], subsections: [] }] }, inactiveEntries: [],
 };
 const saved: SelfProfileDates = { ...base, fields: [savedField] };
 

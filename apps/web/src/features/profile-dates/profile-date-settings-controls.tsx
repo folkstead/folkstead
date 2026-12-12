@@ -98,7 +98,6 @@ export function SettingsPreview({ layout, definitions }: { layout: DateLayout; d
   return <aside className="preview date-preview" aria-label="Sample Member View">
     <h2>Sample Member View</h2>
     <p className="hint">Dates are optional and private by default.</p>
-    {layout.fieldIds.length > 0 && dates(layout.fieldIds)}
     {layout.sections.map((section) => <section key={section.id}>
       <h3>{section.name.trim() || "Untitled section"}</h3>
       {section.fieldIds.length > 0 && dates(section.fieldIds)}
@@ -107,6 +106,6 @@ export function SettingsPreview({ layout, definitions }: { layout: DateLayout; d
         {subsection.fieldIds.length > 0 && dates(subsection.fieldIds)}
       </section>)}
     </section>)}
-    {!layout.fieldIds.length && !layout.sections.length && <p className="hint">Add a date to see it here.</p>}
+    {!layout.sections.some(({ fieldIds, subsections }) => fieldIds.length > 0 || subsections.some((item) => item.fieldIds.length > 0)) && <p className="hint">Add a date to see it here.</p>}
   </aside>;
 }

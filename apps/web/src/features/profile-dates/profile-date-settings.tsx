@@ -8,7 +8,7 @@ import type { ProfileDateSettings } from "../../../../../libs/contracts/src/prof
 import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
 import { NoticeContext, useAction } from "../../state";
-import { mainList, moveBy, removeSection, removeSubsection, updateFieldOrder, updateSection, updateSubsection } from "./profile-date-layout";
+import { moveBy, removeSection, removeSubsection, sectionReceiver, updateFieldOrder, updateSection, updateSubsection, withDefaultSection } from "./profile-date-layout";
 import type { DateField, DateLayout, DateSection, DateSubsection } from "./profile-date-layout";
 import { DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, dateTemplate, useDateCanvasMotion } from "./profile-date-drag";
 import type { DatePlacement } from "./profile-date-drag";
@@ -32,8 +32,9 @@ export function ProfileDateSettingsPage(props: { community: Community; initial: 
 }
 
 function SettingsForm({ community, initial }: { community: Community; initial: ProfileDateSettings }) {
-  const [draft, setDraft] = useState(initial);
-  const [lastSaved, setLastSaved] = useState(initial);
+  const [seeded] = useState(() => withDefaultSection(initial));
+  const [draft, setDraft] = useState(seeded);
+  const [lastSaved, setLastSaved] = useState(seeded);
   const [selection, setSelection] = useState<Selection>();
   const [newField, setNewField] = useState<PendingField>();
   const [invalidName, setInvalidName] = useState(false);
@@ -55,7 +56,6 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     ...section.subsections.map((subsection) => ({ group: subsection, parent: section })),
   ]);
   const destinations = [
-    { id: mainList, name: "Main List", fieldIds: layout.fieldIds },
     ...layout.sections.flatMap((section) => [
       { id: section.id, name: section.name.trim() || "Untitled section", fieldIds: section.fieldIds },
       ...section.subsections.map((subsection) => ({
@@ -68,6 +68,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   const selectedField = selection?.kind === "field" ? definitions.get(selection.id) : undefined;
   const selectedGroup = selection?.kind === "group" ? groups.find(({ group }) => group.id === selection.id) : undefined;
   const fieldContainer = selectedField && destinations.find(({ fieldIds }) => fieldIds.includes(selectedField.id));
+  const firstSection = layout.sections[0];
   const creationContainer = newField && destinations.find(({ id }) => id === newField.placement.container);
   const dragDisabled = !!newField || action.pending;
 
@@ -163,7 +164,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         : [...ids, field.id]),
     }));
     if (archived) setSelection(undefined);
-    announce(`${field.name} ${archived ? "archived" : "restored to Main List"}.`);
+    announce(`${field.name} ${archived ? "archived" : `restored to ${destinations.find(({ id }) => id === container)?.name}`}.`);
     focus(field.id);
   }
 
@@ -175,7 +176,8 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     inspect("group", group.id);
   }
 
-  function resetSettings(settings: ProfileDateSettings) {
+  function resetSettings(latest: ProfileDateSettings) {
+    const settings = withDefaultSection(latest);
     setDraft(settings);
     setLastSaved(settings);
     setNewField(undefined);
@@ -392,6 +394,8 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     const label = parent ? "Subsection name" : "Section name";
     const section = parent ?? layout.sections.find(({ id }) => id === group.id);
     if (!section) return null;
+    const receiver = parent ?? sectionReceiver(layout, section);
+    const lastSection = !parent && layout.sections.length < 2;
     return <>
       <h3>{parent ? "Subsection" : "Section"}</h3>
       <Field label={label} error={validateNames && !group.name.trim() ? `Enter a ${kind} name.` : undefined}
@@ -405,16 +409,18 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         onChange={(icon) => changeLayout((current) => updateSection(current, section.id, (item) => ({ ...item, icon })))} />}
       {!parent && <div><Button type="button" variant="secondary" className="date-compact-button" onClick={() => addGroup(section)}>Add subsection</Button></div>}
       <div className="row spread">
-        <button type="button" className="date-text-button date-remove" aria-label={`Remove ${kind} ${name}`} onClick={() => {
+        <button type="button" className="date-text-button date-remove" aria-label={`Remove ${kind} ${name}`}
+          disabled={lastSection} aria-describedby={lastSection ? prefix + "last-section" : undefined} onClick={() => {
           changeLayout((current) => parent
             ? updateSection(current, parent.id, (item) => removeSubsection(item, group))
             : removeSection(current, section));
           setSelection(undefined);
-          announce(`${name} removed. Its dates moved to ${parent ? groupName(parent) : "Main List"}.`);
-          focus(parent?.id ?? mainList);
+          announce(`${name} removed. Its dates moved to ${receiver ? groupName(receiver) : "another section"}.`);
+          focus(receiver?.id ?? "");
         }}>Remove {kind}</button>
         <button type="button" className="date-text-button" onClick={closeInspector}>Done</button>
       </div>
+      {lastSection && <p className="hint" id={prefix + "last-section"}>A layout needs at least one section.</p>}
     </>;
   }
 
@@ -431,16 +437,8 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                 <button type="button" className="date-text-button" disabled={dragDisabled} onClick={() => addGroup()}>Add section</button>
               </header>
               <DateToolbox id={prefix + "add-date"} disabled={dragDisabled} onAdd={() => startAdd({
-                container: selectedGroup?.group.id ?? fieldContainer?.id ?? mainList, before: null,
+                container: selectedGroup?.group.id ?? fieldContainer?.id ?? firstSection?.id ?? "", before: null,
               }, "add-date")} />
-              <section className="date-group" aria-labelledby={prefix + mainList}>
-                <div className="date-group-header">
-                  <h3 id={prefix + mainList} tabIndex={-1} className="date-main-heading">Main List</h3>
-                  <DateAddMenu name="Main List" id={prefix + "add:" + mainList} disabled={dragDisabled}
-                    onAdd={() => startAdd({ container: mainList, before: null }, "add:" + mainList)} />
-                </div>
-                {fields(layout.fieldIds, mainList)}
-              </section>
               {layout.sections.map((section, index) => <section className="date-group" aria-label={groupName(section)} key={section.id}>
                 {groupHeader(section, index, layout.sections.length, (offset) => {
                   changeLayout((current) => ({ ...current, sections: moveBy(current.sections, index, offset) }));
@@ -457,12 +455,12 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
               </section>)}
               {archivedFields.length > 0 && <details className="date-archive">
                 <summary>{`Archived dates (${archivedFields.length})`}</summary>
-                <p className="hint">Restored dates return to the main list. Saved dates stay private when restored.</p>
+                <p className="hint">Restored dates return to the end of the first section. Saved dates stay private when restored.</p>
                 <ul className="date-list">
                   {archivedFields.map((field) => <li className="date-archived-row" key={field.id}>
                     <span>{field.name}</span>
-                    <button type="button" className="date-text-button" id={prefix + field.id} aria-label={`Restore ${field.name}`} disabled={dragDisabled}
-                      onClick={() => changeArchiveStatus(field, mainList, false)}>Restore</button>
+                    <button type="button" className="date-text-button" id={prefix + field.id} aria-label={`Restore ${field.name}`} disabled={dragDisabled || !firstSection}
+                      onClick={() => firstSection && changeArchiveStatus(field, firstSection.id, false)}>Restore</button>
                   </li>)}
                 </ul>
               </details>}

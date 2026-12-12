@@ -82,11 +82,13 @@ anniversary posts, and celebration consent for a separate design.
   shows the pending Date settings and the chosen destination. Adding it updates
   the draft, and canceling discards the pending widget. Select an existing date,
   section, or subsection to edit its properties in the inspector.
-- Start with a main list that can hold ungrouped fields. Owners can add named
-  sections and one level of named subsections, rearrange siblings, and move fields
-  between containers. Named sections appear as sibling cards on Edit Profile.
-  Show ungrouped dates before the named cards, and show a section's direct dates
-  before its subsection headings. Provide keyboard-accessible **Move up**,
+- Every active date belongs to a named section; there is no ungrouped main list.
+  A community always has at least one section. The editor starts with one
+  section named **Dates**, and the last section cannot be removed. Owners can add
+  named sections and one level of named subsections, rename and rearrange them,
+  and move fields between containers. Sections appear as sibling cards with their
+  heading and icon on member profiles and Edit Profile. Show a section's direct
+  dates before its subsection headings. Provide keyboard-accessible **Move up**,
   **Move down**, and **Move to** controls. Keep focus on the moved item and announce
   the result. Update the sample member view before saving.
 - Use a dedicated Date widget drag handle to reorder or move it to another group,
@@ -105,8 +107,11 @@ anniversary posts, and celebration consent for a separate design.
   leave it unset. See [Card icons](visual-foundation.md#card-icons).
 - Removing a subsection moves its fields to its parent section. Removing a
   section moves all its fields, including subsection fields, to the end of the
-  main list in their displayed order. Layout changes preserve field IDs, values,
-  and sharing choices.
+  section above it (or the next section when it was first) in their displayed
+  order. Restoring an archived date places it at the end of the first section.
+  Layout changes preserve field IDs, values, and sharing choices.
+- Communities whose layout had ungrouped dates were migrated by placing those
+  dates, in order, in a new first section named **Dates**.
 
 ### Member profiles
 

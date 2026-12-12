@@ -17,7 +17,6 @@ const subsectionId = "10000000-0000-4000-8000-000000000005";
 const birthday = { id: birthdayId, name: "Birthday", format: "month-day" as const, value: "01-01" };
 const birthdayField = { ...birthday, helpText: "", shared: true, version: 1, sharing: "member-chooses" as const, recipients: [] };
 const groupedLayout = {
-  fieldIds: [],
   sections: [{ id: sectionId, name: "Celebrations", icon: "cake" as const, fieldIds: [],
     subsections: [{ id: subsectionId, name: "Personal dates", fieldIds: [birthdayId] }] }],
 };
@@ -113,7 +112,7 @@ it("keeps a leap-day draft after a conflict and asks for fresh sharing consent b
 });
 
 it("deletes a member's saved date from an archived field and refreshes the list", async () => {
-  const inactive = { ...selfProfile, fields: [], layout: { fieldIds: [], sections: [] },
+  const inactive = { ...selfProfile, fields: [], layout: { sections: [] },
     inactiveEntries: [{ ...birthday, helpText: "", version: 2 }] };
   const remove = vi.fn<typeof fetch>((_path, init) => Promise.resolve(init?.method === "DELETE"
     ? new Response(null, { status: 204 })
@@ -172,7 +171,7 @@ it("shows a shared leap day inside its headings and keeps a name-only profile av
   expect(container.querySelector("dd")?.textContent).toBe("February 29");
 
   act(() => root.render(<SharedProfile profile={{
-    displayName: "Rae", isViewer: false, fields: [], layout: { fieldIds: [], sections: [] },
+    displayName: "Rae", isViewer: false, fields: [], layout: { sections: [] },
   }} />));
   expect(container.querySelector("h1")?.textContent).toBe("Rae");
   expect(container.querySelector("h2")?.textContent).toBe("Nothing shared with you yet");
@@ -216,7 +215,7 @@ it("shows the chosen section icon beside the section heading only, and the calen
 });
 
 it("explains an empty own profile, offers Edit Profile, and says what other members see", () => {
-  const empty = { displayName: "Rae", isViewer: true, fields: [], layout: { fieldIds: [], sections: [] } };
+  const empty = { displayName: "Rae", isViewer: true, fields: [], layout: { sections: [] } };
   act(() => root.render(<SharedProfile communityName="The Grove" actions={<a href="/edit">Edit Profile</a>} profile={empty} />));
   expect(container.querySelector("h2")?.textContent).toBe("Nothing shared with the community yet");
   expect(container.querySelectorAll('a[href="/edit"]')).toHaveLength(1);

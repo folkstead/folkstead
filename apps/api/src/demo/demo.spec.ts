@@ -57,13 +57,13 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   expect(tableDates.fields.map(({ name, format }) => ({ name, format }))).toEqual([
     { name: "Birthday", format: "month-day" }, { name: "Joined", format: "full-date" },
   ]);
-  expect(tableDates.layout).toEqual({ fieldIds: tableDates.fields.map(({ id }) => id), sections: [] });
+  expect(tableDates.layout.sections).toMatchObject([{ name: "Dates", icon: null, fieldIds: tableDates.fields.map(({ id }) => id), subsections: [] }]);
   const birthday = tableDates.fields.find(({ name }) => name === "Birthday");
   if (!birthday) throw new Error("Expected Birthday field");
   const editedDates = await app.request(`/api/communities/${first.id}/profile-dates/settings`, { method: "PUT", cookie: mary, json: {
     expectedRevision: tableDates.revision,
     fields: tableDates.fields.map((field) => field.id === birthday.id ? { ...field, archived: true } : field),
-    layout: { fieldIds: tableDates.layout.fieldIds.filter((id) => id !== birthday.id), sections: [] },
+    layout: { sections: tableDates.layout.sections.map((section) => ({ ...section, fieldIds: section.fieldIds.filter((id) => id !== birthday.id) })) },
   } });
   expect(editedDates.status).toBe(200);
   app.db.update(community).set({ name: "My edited example" }).where(eq(community.id, first.id)).run();
@@ -76,10 +76,10 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   const sambaDates = await dateSettings(app, second.id, kyle);
   const firstParade = sambaDates.fields.find(({ name, format }) => name === "First Parade" && format === "full-date");
   if (!firstParade) throw new Error("Expected First Parade");
-  expect(sambaDates.layout.fieldIds).toHaveLength(2);
-  expect(sambaDates.layout.sections).toMatchObject([{
+  expect(sambaDates.layout.sections).toMatchObject([{ name: "Dates" }, {
     name: "Samba journey", icon: "star", fieldIds: [], subsections: [{ name: "Milestones", fieldIds: [firstParade.id] }],
   }]);
+  expect(sambaDates.layout.sections[0]?.fieldIds).toHaveLength(2);
   expect(app.db.select().from(schema.profileDateEntry).all().length).toBeGreaterThan(0);
   const kyleRows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: kyle })).json());
   expect(kyleRows.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Mahjong 1", "Samba 1"]);
@@ -243,7 +243,7 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
       .toEqual(["Birthday", "Joined"]);
     const unrelated = existing.db.select().from(community).where(eq(community.slug, "rummycube")).get();
     if (!unrelated) throw new Error("Expected user's original community");
-    expect(await dateSettings(existing, unrelated.id, cookie)).toEqual({ revision: 0, fields: [], layout: { fieldIds: [], sections: [] } });
+    expect(await dateSettings(existing, unrelated.id, cookie)).toEqual({ revision: 0, fields: [], layout: { sections: [] } });
     expect(await dateSettings(existing, lookalike.id, demoCookie)).toEqual(await dateSettings(existing, unrelated.id, cookie));
   } finally { await existing.close(); }
 });

@@ -33,7 +33,7 @@ it("names a blank profile date field in plain words", () => {
   const result = profileDateSettingsSchema.safeParse({
     revision: 0,
     fields: [{ id: "6769c75d-9da3-4f0f-a15c-75913abe7fd2", name: " ", helpText: "", format: "month-day", archived: false, sharing: "only-me" }],
-    layout: { fieldIds: [], sections: [] },
+    layout: { sections: [] },
   });
   const text = JSON.stringify(result.error?.issues);
   expect(text).toContain("Enter a name.");
