@@ -85,7 +85,7 @@ export function dayDivider(previous: ChatMessage | undefined, message: ChatMessa
 
 /** True when a message continues the previous author's run: no divider, no repeated header. */
 export function groupsWithPrevious(previous: ChatMessage | undefined, message: ChatMessage, unreadStart: number | null) {
-  if (!previous || previous.removed || message.removed) return false;
+  if (!previous || previous.removed || message.removed || previous.notice || message.notice) return false;
   if (!previous.author || previous.author.id !== message.author?.id) return false;
   if (unreadStart !== null && message.sequence === unreadStart) return false;
   if (!sameDay(new Date(previous.createdAt), new Date(message.createdAt))) return false;
@@ -180,6 +180,18 @@ function ChatAttachmentCard({ attachment, ...props }: ChatCardProps & { attachme
 
 function kindLabel(attachment: ChatDraftAttachment) {
   return attachment.kind === "meetup" ? "Meetup" : "Discussion";
+}
+
+/** An activity notice: a small centered pill in the feed's order, with no actions, reactions, or read tracking. */
+function ChatNotice({ message, slug, navigate }: { message: ChatMessage; slug: string; navigate: ((url: string) => void) | undefined }) {
+  const { notice } = message;
+  if (!notice) return null;
+  const name = message.author?.displayName ?? "A member";
+  return <p className="chat-join-notice" id={"message-" + message.id} data-notice={notice.kind}>
+    {notice.kind === "member-joined"
+      ? <>{name} joined the community.</>
+      : <>{name} is attending <a href={`/c/${encodeURIComponent(slug)}/meetups/${encodeURIComponent(notice.meetup.id)}`} onClick={clientLink(navigate)}>{notice.meetup.title}</a>!</>}
+  </p>;
 }
 
 function ChatMessageRow({ message, community, source, navigate, highlighted, grouped, onReply, onChanged }: {
@@ -572,7 +584,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
 
   async function advanceRead() {
     if (contextRef.current || document.visibilityState === "hidden" || !document.hasFocus() || timeline.current?.querySelector(".chat-inline-form")) return;
-    const eligible = new Set(messagesRef.current.filter((message) => !message.isOwn && !message.removed).map((message) => message.sequence));
+    const eligible = new Set(messagesRef.current.filter((message) => !message.isOwn && !message.removed && !message.notice).map((message) => message.sequence));
     const next = Math.max(readRef.current, ...[...visibleSequences.current].filter((sequence) => eligible.has(sequence)));
     if (next <= readRef.current) return;
     try {
@@ -718,7 +730,9 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
 
   const { canPost } = source;
   const replySource = reply && (known.current.get(reply.id) ?? reply);
-  const unreadBelow = messages.filter((message) => !message.isOwn && !message.removed && message.sequence > readSequence).length;
+  // Notices belong to the community feed only; a removed notice disappears with no tombstone.
+  const shown = messages.filter((message) => !message.notice || (source.active === "community" && !message.removed));
+  const unreadBelow = shown.filter((message) => !message.isOwn && !message.removed && !message.notice && message.sequence > readSequence).length;
   return <section className="chat-page" data-change-cursor={cursor} data-thread={source.kind}>
     <PageHeader eyebrow={community.name} title="Chat" />
     <div className="chat-workspace">
@@ -735,19 +749,19 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
         <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending} tabIndex={0} {...scrollHandlers}>
           <div className="chat-messages" ref={content}>
           {hasOlder && <Button variant="quiet" disabled={olderPending} onClick={() => void loadOlder()}>Load earlier messages</Button>}
-          {messages.length ? messages.map((message, index) => {
-            const label = dayDivider(messages[index - 1], message, new Date());
+          {shown.length ? shown.map((message, index) => {
+            const label = dayDivider(shown[index - 1], message, new Date());
             return <Fragment key={message.id}>
               {label && <div className="chat-date-divider" role="separator" aria-label={label}>{label}</div>}
               {!contextMessageId && message.sequence === unreadStart.current && <div className="chat-unread-divider" role="separator" aria-label="New messages">New messages</div>}
-              <ChatMessageRow message={message} community={community} source={source} navigate={navigate}
-                highlighted={message.id === contextMessageId} grouped={groupsWithPrevious(messages[index - 1], message, contextMessageId ? null : unreadStart.current)} onReply={() => setReply(message)}
+              {message.notice ? <ChatNotice message={message} slug={community.slug} navigate={navigate} /> : <ChatMessageRow message={message} community={community} source={source} navigate={navigate}
+                highlighted={message.id === contextMessageId} grouped={groupsWithPrevious(shown[index - 1], message, contextMessageId ? null : unreadStart.current)} onReply={() => setReply(message)}
                 onChanged={(changed) => { if (!mounted.current) return; const prior = known.current.get(changed.id); if (!prior || prior.pinRevision !== changed.pinRevision || prior.version !== changed.version || prior.removed !== changed.removed) setPinRefresh((value) => value + 1); captureAnchor(); setMessages((current) => {
                   const includesChanged = current.some(({ id }) => id === changed.id);
                   const next = safeMerge(current, [changed]).filter(({ id }) => includesChanged || id !== changed.id);
                   messagesRef.current = next;
                   return next;
-                }); }} />
+                }); }} />}
             </Fragment>;
           })
             : <EmptyState title="No messages yet" headingLevel={3}>Start the conversation when you’re ready.</EmptyState>}
@@ -763,7 +777,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
           Jump to bottom{unreadBelow > 0 && <span className="chat-unread-badge" aria-hidden="true">{unreadBelow} new</span>}
         </Button>}
         </div>
-        <ChatActionsHint messages={messages.length > 0} />
+        <ChatActionsHint messages={shown.some((message) => !message.notice)} />
         {!canPost && !contextMessageId && source.composerNotice}
         {canPost && !contextMessageId && <form className="chat-composer" data-release-editing={Boolean(draft || attachment || incoming || outbound) || undefined} onSubmit={(event) => void send(event)}>
           {replySource && <div className="chat-replying"><p className="hint">Replying to {replySource.author?.displayName ?? "Former member"}: {replySource.removed ? "Original message unavailable" : replySource.body ?? attachmentQuote(replySource)}</p><Button type="button" variant="quiet" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}

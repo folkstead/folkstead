@@ -1434,6 +1434,93 @@ describe("dividers", () => {
   });
 });
 
+describe("activity notices", () => {
+  const notice = (sequence: number, kind: NonNullable<ChatMessage["notice"]>, overrides: Partial<ChatMessage> = {}): ChatMessage => ({
+    ...firstMessage, id: `00000000-0000-4000-8000-00000000010${sequence}`, sequence, body: null, notice: kind,
+    createdAt: "2026-12-10T18:0" + sequence + ":00.000Z", updatedAt: "2026-12-10T18:0" + sequence + ":00.000Z", ...overrides,
+  });
+  const dana: ChatMessage["author"] = { id: "6b0b8f66-2c2e-4a9e-8d3e-7a1e5c0d9f21", displayName: "Dana" };
+  const joined = notice(5, { kind: "member-joined" }, { author: dana });
+  const attending = notice(6, { kind: "meetup-attendance", meetup: { id: "5b1f5c4e-3b53-4a4e-9d9c-0f2b1c3d4e5f", title: "Seed swap" }, attendanceShared: true }, { author: dana });
+  const anonymous = notice(7, { kind: "meetup-attendance", meetup: { id: "5b1f5c4e-3b53-4a4e-9d9c-0f2b1c3d4e5f", title: "Seed swap" }, attendanceShared: false }, { author: null });
+  const noticeRows = () => [...container.querySelectorAll(".chat-join-notice")];
+
+  beforeEach(() => { vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({}))))); });
+
+  it("renders a joined notice as a pill with no bubble controls", async () => {
+    await renderChat([joined]);
+    const [pill] = noticeRows();
+    expect(pill?.textContent).toBe("Dana joined the community.");
+    expect(container.querySelector("article.chat-message")).toBeNull();
+    expect(container.querySelector("[data-sequence]")).toBeNull();
+    expect(container.querySelector(".chat-message-toolbar, .chat-message-more")).toBeNull();
+    expect(container.textContent).not.toContain("No messages yet");
+  });
+
+  it("renders an attendance notice with a meetup link, and A member when the author is hidden", async () => {
+    await renderChat([attending, anonymous]);
+    const [named, hidden] = noticeRows();
+    expect(named?.textContent).toBe("Dana is attending Seed swap!");
+    expect(named?.querySelector("a")?.getAttribute("href")).toBe("/c/sunday-table/meetups/5b1f5c4e-3b53-4a4e-9d9c-0f2b1c3d4e5f");
+    expect(hidden?.textContent).toBe("A member is attending Seed swap!");
+    expect(hidden?.querySelector("a")?.textContent).toBe("Seed swap");
+  });
+
+  it("breaks grouping so the next message shows its author", async () => {
+    const before = { ...firstMessage, sequence: 4, createdAt: "2026-12-10T18:00:00.000Z" };
+    const after = { ...firstMessage, id: "9d3a0a53-6f42-4a64-93a3-0c1f6a1f6a11", sequence: 8, body: "After the notice", createdAt: "2026-12-10T18:02:00.000Z" };
+    expect(groupsWithPrevious(before, { ...joined, createdAt: "2026-12-10T18:01:00.000Z" }, null)).toBe(false);
+    expect(groupsWithPrevious({ ...joined, createdAt: "2026-12-10T18:01:00.000Z" }, after, null)).toBe(false);
+    await renderChat([before, joined, after]);
+    const articles = [...container.querySelectorAll("article.chat-message")];
+    expect(articles).toHaveLength(2);
+    expect(articles[1]?.hasAttribute("data-grouped")).toBe(false);
+    expect(articles[1]?.textContent).toContain(after.author?.displayName ?? "");
+  });
+
+  it("does not count notices as unread", async () => {
+    await renderChat([firstMessage, joined, attending], { firstUnreadSequence: null });
+    expect(container.querySelector(".chat-unread-badge")).toBeNull();
+  });
+
+  it("drops a removed notice entirely, with no tombstone", async () => {
+    await renderChat([joined, { ...attending, removed: true, notice: attending.notice }]);
+    expect(noticeRows()).toHaveLength(1);
+    expect(container.textContent).not.toContain("Message removed");
+    expect(container.textContent).not.toContain("is attending");
+  });
+
+  it("removes a live notice when its removal arrives in the change feed", async () => {
+    const wakeup = captureWakeups();
+    const removed = { ...attending, version: 2, removed: true };
+    vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({
+      changes: [{ cursor: 8, kind: "removed", message: removed }], nextCursor: 8, capturedCursor: 8, hasMore: false, feedHead: 6, resetRequired: false,
+    })))));
+    await renderChat([joined, attending], { changeCursor: 7 });
+    expect(noticeRows()).toHaveLength(2);
+    await interact(wakeup);
+    expect(noticeRows().map((row) => row.textContent)).toEqual(["Dana joined the community."]);
+  });
+
+  it("re-renders the meetup title when an updated notice arrives", async () => {
+    const wakeup = captureWakeups();
+    const renamed = { ...attending, version: 2, notice: { kind: "meetup-attendance" as const, meetup: { id: "5b1f5c4e-3b53-4a4e-9d9c-0f2b1c3d4e5f", title: "Seed and plant swap" }, attendanceShared: true } };
+    vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({
+      changes: [{ cursor: 8, kind: "meetup-updated", message: renamed }], nextCursor: 8, capturedCursor: 8, hasMore: false, feedHead: 6, resetRequired: false,
+    })))));
+    await renderChat([attending], { changeCursor: 7 });
+    await interact(wakeup);
+    expect(noticeRows()[0]?.textContent).toBe("Dana is attending Seed and plant swap!");
+  });
+
+  it("renders nothing for a notice outside the community feed", async () => {
+    await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="announcements"
+      initial={{ ...initial, items: [joined], firstUnreadSequence: null }} contextMessageId={undefined} />)));
+    expect(noticeRows()).toHaveLength(0);
+    expect(container.querySelector("article.chat-message")).toBeNull();
+  });
+});
+
 describe("following the latest message", () => {
   const second: ChatMessage = { ...firstMessage, id: "7d9d9cb4-6a37-42ab-b2ba-5d7ae8e6bd0e", sequence: 5, body: "A second hello", createdAt: "2026-12-10T18:01:00.000Z" };
   const state = { top: 0, extra: 0 };
