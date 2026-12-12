@@ -20,7 +20,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed with two owner policies; passkey spike re-verified against `master` on Dec 11, 2026; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices, Meet again, and time ballot merged; instant Upcoming and Past switching merged in PR #76; optional cross-fade tried and not kept | Reviewing Meetup change notices or starting the next Meetup follow-up |
-| [Meeting slot discovery](plans/meeting-slot-discovery.md) | Slice 1 (usual times) implemented; Slices 2–3 authorized | Working on usual times, suggested Meetup times, or decline reasons |
+| [Meeting slot discovery](plans/meeting-slot-discovery.md) | Slice 1 (usual times) merged in PR #95; Slice 2 (suggested times) implemented; Slice 3 authorized | Working on usual times, suggested Meetup times, or decline reasons |
 | [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout, history setting, and Slices 4–5 implemented | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community switcher](plans/community-switcher.md) | Merged in PR #90 | Changing how members move between communities, the header switcher, or cross-community unread counts |
@@ -75,8 +75,8 @@ implemented.
 Also authorized on Dec 11, 2026:
 [Meeting slot discovery](plans/meeting-slot-discovery.md) Slices 1 to 3, in
 order, each in its own PR after the previous one merges. Slice 1 (usual times)
-is implemented. Slice 3 needs a mockup review of the organizer's view before
-implementation.
+merged in PR #95 and Slice 2 (suggested times) is implemented. Slice 3 needs
+a mockup review of the organizer's view before implementation.
 
 Designed and paused: Community Admin Slice 4 (ownership transfer).
 

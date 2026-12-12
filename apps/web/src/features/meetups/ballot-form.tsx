@@ -8,6 +8,7 @@ import type { CreateMeetup } from "../../../../../libs/contracts/src/meetup";
 import { createMeetupBallotSchema, meetupBallotMaxOptions } from "../../../../../libs/contracts/src/meetup-ballot";
 import { BackLink, Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
 import { NoticeContext } from "../../state";
+import { SuggestedTimes } from "../usual-times/suggested-times";
 import { localZone, modeLabels } from "./meetup-time";
 import { ballotPath, useMeetupWrite } from "./resource";
 import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
@@ -66,6 +67,19 @@ export function BallotForm({ community }: { community: Community }) {
 
   function changeTime(index: number, time: TimeDraft) {
     setDraft((current) => ({ ...current, times: current.times.map((existing, position) => position === index ? time : existing) }));
+  }
+
+  const timeFilled = draft.times.every(({ localStart }) => localStart !== "");
+  const ordinals = ["first", "second", "third"];
+
+  function addSuggested(localStart: string, label: string) {
+    const empty = draft.times.findIndex((time) => time.localStart === "");
+    const index = empty >= 0 ? empty : draft.times.length;
+    if (index >= meetupBallotMaxOptions) return "";
+    const time = { localStart, utcOffsetMinutes: null };
+    setDraft((current) => ({ ...current, times: index < current.times.length
+      ? current.times.map((existing, position) => position === index ? time : existing) : [...current.times, time] }));
+    return label + " added as the " + (ordinals[index] ?? "next") + " time.";
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -128,6 +142,10 @@ export function BallotForm({ community }: { community: Community }) {
                 controlProps={{ name: "planningZone", value: draft.planningZone, maxLength: 100,
                   required: true, disabled, onChange: (event) => change("planningZone", event.target.value) }} />
             </div>
+            <SuggestedTimes communityId={community.id} planningZone={zone} disabled={disabled} actionLabel="Add"
+              usedStarts={draft.times.map(({ localStart }) => localStart)}
+              full={timeFilled && draft.times.length >= meetupBallotMaxOptions}
+              fullHint="All three times are filled. Clear one to add a suggestion." onUse={addSuggested} />
             {draft.times.map((time, index) => {
               const label = timeLabels[index] ?? "";
               const position = index + 1;

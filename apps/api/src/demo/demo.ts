@@ -13,7 +13,7 @@ import * as schema from "../db/schema.js";
 import type { TestInbox } from "../mail/mail.service.js";
 import { demoPersonas, demoPersonaSchema } from "../../../../libs/contracts/src/demo.js";
 import type { DemoPersona } from "../../../../libs/contracts/src/demo.js";
-import { communities, people } from "./demo-communities.js";
+import { communities, demoUsualTimes, people } from "./demo-communities.js";
 import type { DemoCommunity } from "./demo-communities.js";
 import { seedContent } from "./demo-content.js";
 import type { SeededDateField } from "./demo-content.js";
@@ -132,7 +132,7 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
       const now = new Date();
       // Display name to platform user. Every person keeps the same name in each community they join.
       const accounts = new Map<string, string>();
-      for (const name of people) {
+      for (const [index, name] of people.entries()) {
         const id = randomUUID();
         accounts.set(name, id);
         const persona = demoPersonas.find((candidate) => candidate.name === name);
@@ -141,6 +141,8 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
         const email = preferredEmail && !tx.select().from(schema.user).where(eq(schema.user.email, preferredEmail)).get()
           ? preferredEmail : (persona ? persona.key : "neighbor") + "+" + id + "@demo.example.test";
         tx.insert(schema.user).values({ id, name, email, emailVerified: true, createdAt: now, updatedAt: now }).run();
+        const usualTimes = demoUsualTimes(index);
+        if (usualTimes) tx.insert(schema.accountUsualTimes).values({ accountId: id, slots: JSON.stringify(usualTimes), checkedAt: now }).run();
         if (!persona) continue;
         tx.insert(schema.account).values({ id: randomUUID(), accountId: id, providerId: "credential", userId: id, password: hashed, createdAt: now, updatedAt: now }).run();
         tx.insert(schema.verification).values({ id: randomUUID(), identifier: "demo:" + persona.key, value: id, expiresAt: new Date("2099-01-01"), createdAt: now, updatedAt: now }).run();

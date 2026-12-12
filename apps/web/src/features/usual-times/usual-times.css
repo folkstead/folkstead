@@ -15,3 +15,11 @@
   .usual-grid { grid-template-columns: 44px repeat(3, minmax(0, 1fr)); gap: 4px; }
   .usual-header { font-size: .75rem; }
 }
+
+/* Suggested times: a quiet list above the date fields. Label and count stack and wrap; the button stays on the right. */
+.suggested-times { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--muted); }
+.suggested-times-heading { margin: 0; font-size: 1rem; }
+.suggested-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.suggested-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); }
+.suggested-what { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.suggested-label { font-weight: 600; }

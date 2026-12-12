@@ -1,9 +1,9 @@
 # Meeting slot discovery
 
 Status: Authorized on Dec 11, 2026 as three slices, each in its own PR from
-fresh `master`. Slice 1 (usual times, with the reminder after an RSVP) is
-implemented. Slices 2 and 3 follow in order. Learning from RSVP and attendance
-history is not authorized.
+fresh `master`. Slice 1 (usual times, with the reminder after an RSVP) merged
+in PR #95. Slice 2 (suggested times) is implemented. Slice 3 follows. Learning
+from RSVP and attendance history is not authorized.
 
 **Goal** Help organizers pick Meetup times that suit more members, without
 asking members to maintain a detailed schedule.
@@ -36,8 +36,8 @@ Slice 1.
 
 | Slice | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
-| 1. Usual times | A member marks when they are usually free, once for every community, and a line after an RSVP keeps it current | | Implemented |
-| 2. Suggested times | **Find a time** and the proposal form suggest times with a count of members each suits | 1 | Authorized |
+| 1. Usual times | A member marks when they are usually free, once for every community, and a line after an RSVP keeps it current | | Merged in PR #95 |
+| 2. Suggested times | **Find a time** and the proposal form suggest times with a count of members each suits | 1 | Implemented |
 | 3. Decline reason | A member who answers No can give a reason with one press; the organizer sees totals | | Authorized; organizer view needs a mockup review |
 
 ## Preferred direction
@@ -68,7 +68,7 @@ addresses the organizer effort noted above.
 
 ## Slice 1: Usual times
 
-Status: Implemented.
+Status: Merged in PR #95.
 
 The first version of this slice kept a grid per community membership and
 showed it in a panel after a member's first RSVP. Before it merged, the user
@@ -122,17 +122,54 @@ reminder, row and column fills, 44px targets, no horizontal scrolling at
 
 ## Slice 2: Suggested times
 
-Status: Authorized. Depends on Slice 1.
+Status: Implemented. Depends on Slice 1.
 
-- A suggestion is a day plus a time of day, since that is all the grid
-  captures. Each shows a count such as "Suits 6 of 9", where the denominator
-  is members who shared usual times. Say how many have shared, for example
-  "From the usual times 9 of 14 members have shared."
-- In **Find a time**, adding a suggestion fills in a ballot time with an
-  editable default start: 6:30 PM for an evening and 2:00 PM for an
-  afternoon. The morning default is open.
-- Offer the same suggestions in the manual proposal form.
-- Show totals only, never names.
+- **Suggestion.** A day plus a time of day, since that is all the grid
+  captures, shown as "Thursday evening" with a count such as "Suits 6 of 9".
+  The denominator is active members of this community who shared usual
+  times. A member who shared nothing is unknown, not unavailable.
+- **Where.** A **Suggested times** group in the **When** section, above the
+  time fields, in **Find a Time** and in the proposal form, including Meet
+  again and a reschedule. It opens with "From the usual times 9 of 14 members have
+  shared." When nobody has shared, or the totals cannot be loaded, the group
+  is absent and the form works as before.
+- **Ranking.** Times that suit nobody are left out. The rest are ordered by
+  how many members they suit, then by day from Monday and time of day from
+  morning. At most five are shown.
+- **Find a Time.** **Add** fills the first empty time, or adds a third time
+  when both are filled. With three filled, **Add** is unavailable and a line
+  says to clear one. A suggestion already among the times cannot be added
+  twice.
+- **Proposal form.** **Use** fills **Date and time**.
+- **Default start.** A suggestion fills the next date after today that falls
+  on its day, in the planning zone, at 10:00 AM for a morning, 2:00 PM for an
+  afternoon, and 6:30 PM for an evening. The field stays editable.
+- **API.** `GET /api/communities/:id/suggested-times` returns the number of
+  active members, the number who shared, and up to five day and time-of-day
+  pairs with a total each. Only an active member of that community can read
+  it; anyone else gets the same not-found response as other community
+  routes. Totals count that community's active members only, so nothing
+  reveals another community's membership. The response has no names or
+  member ids, and organizers and owners get the same totals as any member.
+- **Demo.** Some demo people have usual times, so the local preview shows
+  varied counts.
+
+Reference: Virtue Crew's
+[suggested times when planning](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L1678-L1755)
+at `59f08a4f1139973cdc8a1db63acb170598594282`. Carried forward: suggested
+times with a count of members who can make each, and a line saying how many
+members the counts draw on. Intentional differences: a suggestion is a day
+and a time of day in place of an exact start within a chosen date range,
+because the grid is coarse; suggestions sit above the ordinary time fields
+in place of a separate tab, so adding one and adjusting it happen in one
+place; and they also feed the ballot, which Virtue Crew does not have.
+
+Verification: API tests cover sign-in, membership, inactive members,
+isolation between communities with shared members, counts, ranking, and the
+limit. A browser journey at phone width covers the counts, adding two
+suggestions to a ballot, editing a filled time, using a suggestion in the
+proposal form, 44px targets, no horizontal scrolling at 320px, a second
+community's separate totals, and a community where nobody has shared.
 
 ## Slice 3: Decline reason
 
@@ -178,10 +215,10 @@ history to be meaningful, so it follows the preferred direction.
 
 ## Open questions
 
-- The default start a morning suggestion fills in (Slice 2).
 - Where the decline reason totals appear for the organizer, and whether they
   prompt an offer of other times (Slice 3).
 
 Decided on Dec 11, 2026: the hours each time of day covers, the three decline
 reasons with one choice at most, one grid per account in place of one per
-community, and a reminder at most once a week.
+community, a reminder at most once a week, and 10:00 AM as the default
+start for a morning suggestion.
