@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { ZodType } from "zod";
 import { chatReportNoteMaxLength } from "@folkstead/contracts/chat-report";
 import type { ChatReportItem, ChatReportOutcome } from "@folkstead/contracts/chat-report";
-import { Button, Chip, EmptyState, Field } from "@folkstead/ui/controls";
+import { Button, Chip, EmptyState, Field, InlineError } from "@folkstead/ui/controls";
 import { ApiError, api } from "../../api";
 import { NoticeContext, useCreateOperation, useOlderPages } from "../../state";
 import { chatPhotoUrl } from "./chat-photo";
@@ -68,7 +68,7 @@ export function ReportList<T extends ReviewedReport>({ initial, loadMore, link }
         <StatusChip report={report} />
       </>)}</li>)}
     </ul>
-    {error && <p className="error" role="alert">{error}</p>}
+    <InlineError>{error}</InlineError>
     {pages.nextCursor && <div><Button type="button" variant="secondary" pending={pending} onClick={() => void more()}>Load more</Button></div>}
   </section>;
 }
@@ -174,7 +174,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
           </div>
         </fieldset>
         <Field as="textarea" label="Note (optional)" controlProps={{ value: note, rows: 3, maxLength: chatReportNoteMaxLength, disabled: pending, onChange: (event) => setNote(event.target.value) }} />
-        {error && <p className="error" role="alert">{error}</p>}
+        <InlineError>{error}</InlineError>
         <div><Button type="submit" pending={pending} disabled={!outcome}>Mark resolved</Button></div>
       </form>}
   </div>;

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
-import { Button, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
+import { Button, InlineError, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { isNative } from "./native";
 
 // A separate chunk, so the history stays out of the main bundle.
@@ -83,7 +83,7 @@ function BundledReleases() {
     <>
       {load.status === "loading" && <ReleaseSkeleton />}
       {load.status === "error" && <div className="row">
-        <p className="error" role="alert">We couldn’t load the changelog.</p>
+        <InlineError>We couldn’t load the changelog.</InlineError>
         <Button variant="secondary" onClick={() => setAttempt((current) => current + 1)}>Try again</Button>
       </div>}
       {load.status === "ready" && <ReleaseList releases={load.releases} />}

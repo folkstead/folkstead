@@ -4,7 +4,7 @@ import type { ZodType } from "zod";
 import { chatEmojiSchema } from "@folkstead/contracts/chat";
 import type { ChatEmoji, ChatMessage, SetChatReaction } from "@folkstead/contracts/chat";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
-import { Button, Field } from "@folkstead/ui/controls";
+import { Button, Field, InlineError } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { ApiError, api } from "../../api";
 import { useMentionSuggestions } from "./mention-suggestions";
@@ -351,10 +351,10 @@ export function MessageBubble({
       {chatEmojiSchema.options.map((emoji) => visibleReactions.some((reaction) => reaction.emoji === emoji) && reactionChip(emoji))}
     </div>}
     {actionable && failedReaction && <div className="row">
-      <p className="error" role="alert">We couldn’t save your reaction.</p>
+      <InlineError>We couldn’t save your reaction.</InlineError>
       <Button variant="secondary" aria-disabled={reactionPending} onClick={(event) => void react(failedReaction, event.currentTarget)}>Retry reaction</Button>
     </div>}
-    {pinError && <p className="error" role="alert">We couldn’t update the pin. Try again.</p>}
+    {pinError && <InlineError>We couldn’t update the pin. Try again.</InlineError>}
     {!dialogOpen && copyNote}
     {active === "edit" && <form className="chat-inline-form form-stack" data-release-editing onSubmit={(event) => { event.preventDefault(); void mutate("edit"); }}>
       <div className="mention-field">
@@ -407,7 +407,7 @@ export function MessageBubble({
         <form className="chat-inline-form form-stack" data-release-editing={reason.trim() !== "" || pending || undefined}
           onSubmit={(event) => { event.preventDefault(); void mutate("remove"); }}>
           {ownerReason && <Field label="Reason" error={error || undefined} controlProps={{ value: reason, onChange: (event) => setReason(event.target.value), maxLength: 500, required: true }} />}
-          {!ownerReason && error && <p className="error" role="alert">{error}</p>}
+          {!ownerReason && error && <InlineError>{error}</InlineError>}
           {reviewLatest}
           <div className="row">
             <Button type="submit" variant="danger" pending={pending} disabled={stale || (ownerReason && !reason.trim())}>Remove message</Button>

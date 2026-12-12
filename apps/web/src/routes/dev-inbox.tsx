@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { Button, PageHeader } from "@folkstead/ui/controls";
+import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { api } from "../api";
 import { useAction } from "../state";
 
@@ -36,7 +36,7 @@ export function DevInboxPage() {
         <PageHeader title="Local Test Inbox">Open the email sent to the address you used in this test.</PageHeader>
         <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>Refresh inbox</Button>
       </div>
-      {status.message && <p className="error" role="alert">{status.message}</p>}
+      <InlineError>{status.message}</InlineError>
       <section className="stack" aria-busy={pending}>
         {messages.length ? [...messages].reverse().map((message, index) => (
           <article className="panel form-stack" key={index}>

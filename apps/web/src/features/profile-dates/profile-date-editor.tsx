@@ -6,7 +6,7 @@ import {
   profileEmailMessage, profileLinkDomain, profilePhoneMessage, selfProfileDatesSchema,
 } from "@folkstead/contracts/profile-dates";
 import type { SelfProfileDates } from "@folkstead/contracts/profile-dates";
-import { Button, Field, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { api, apiAction, ApiError, communityPath, jsonPost } from "../../api";
 import { urls } from "../../native";
 import { accessDenied, NoticeContext, useAction } from "../../state";
@@ -199,8 +199,8 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
     return <ProfileChoiceField key={field.id} field={field} communityName={community.name} draft={draft} base={base} stale={stale}
       blocked={needsRefresh || action.pending || stale} busy={needsRefresh || action.pending}
       pending={action.pending && isCurrentField ? mutation.method : undefined}
-      error={isCurrentField && action.status.fields.optionIds?.[0] ? <p className="error" role="alert">{action.status.fields.optionIds[0]}</p>
-        : isCurrentField && action.status.message ? <p className="error" role="alert">{action.status.message}</p> : null}
+      error={isCurrentField && action.status.fields.optionIds?.[0] ? <InlineError>{action.status.fields.optionIds[0]}</InlineError>
+        : isCurrentField && action.status.message ? <InlineError>{action.status.message}</InlineError> : null}
       onChange={change}
       onSave={() => write(field.id, "PUT", {
         expectedRevision: draft.revision, expectedVersion: draft.version, optionIds, shared: draft.confirmed,
@@ -351,7 +351,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         disabled={blocked || !complete}
         onChange={(recipients) => change({ ...draft, recipients })} />}
       {unsavedAudience && <p className="hint">Save {field.name} to apply this change.</p>}
-      {recipientsMessage?.id === field.id && <p className="error" role="alert">{recipientsMessage.message}</p>}
+      {recipientsMessage?.id === field.id && <InlineError>{recipientsMessage.message}</InlineError>}
       {stale && <div className="stack-tight">
         <p className="hint">
           {field.value ? <>Latest saved {noun} · <SavedValue field={{ ...field, value: field.value }} />
@@ -369,7 +369,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
             });
           }}>Use latest version with my draft</Button></div>
       </div>}
-      {isCurrentField && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
+      {isCurrentField && action.status.message && <InlineError>{action.status.message}</InlineError>}
       <div className="row">
         <Button type="submit" disabled={blocked || !dirty || !complete}
           pending={action.pending && isCurrentField && mutation.method === "PUT"}>Save {field.name}</Button>
@@ -396,11 +396,11 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
       <RequiredPrompt names={missingRequired(profile).map(({ name }) => name)} />
       <p className="hint">Other members of {community.name} can open your profile link. They see only what you share with them.</p>
       {copyFallback && <div className="stack-tight">
-        <p className="error" role="alert">We couldn’t copy your profile link. Select and copy it below.</p>
+        <InlineError>We couldn’t copy your profile link. Select and copy it below.</InlineError>
         <Field label="Your shared profile link" controlProps={{ value: copyFallback, readOnly: true,
           onFocus: (event) => event.currentTarget.select() }} />
       </div>}
-      {!mutation && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
+      {!mutation && action.status.message && <InlineError>{action.status.message}</InlineError>}
       {fields.size ? <>
         <details className="profile-help">
           <summary>Who can see what</summary>
@@ -443,7 +443,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
               : field.type === "text" ? <p className="profile-text">{field.value}</p>
                 : field.type === "link" ? <p className="profile-text">{profileLinkDomain(field.value)} · {field.value}</p>
                   : <p><SavedValue field={field} /></p>}
-            {mutation?.id === field.id && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
+            {mutation?.id === field.id && action.status.message && <InlineError>{action.status.message}</InlineError>}
             <div><Button type="button" variant="danger" disabled={needsRefresh || action.pending}
               pending={action.pending && mutation?.id === field.id}
               onClick={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version },

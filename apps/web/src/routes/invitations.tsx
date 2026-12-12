@@ -8,7 +8,7 @@ import {
 } from "@folkstead/contracts/invitation";
 import type { Invitation } from "@folkstead/contracts/invitation";
 import type { Community } from "@folkstead/contracts/community";
-import { Button, Chip, Field } from "@folkstead/ui/controls";
+import { Button, Chip, Field, InlineError } from "@folkstead/ui/controls";
 import { ApiError, api, apiAction, communityPath, jsonPost } from "../api";
 import { isNative, urls } from "../native";
 import { useAction } from "../state";
@@ -230,7 +230,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
               ))}
             </ul>
           ) : <p className="hint">No invitations yet.</p>}
-          {errorMessage && <p className="error" role="alert">{errorMessage}</p>}
+          <InlineError>{errorMessage}</InlineError>
           {stale && <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(refresh)}>Refresh invitations</Button>}
           <p className="hint">Only invited people can join. Only active members can read community discussions.</p>
         </section>

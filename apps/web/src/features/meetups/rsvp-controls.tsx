@@ -2,7 +2,7 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { meetupAnswerSchema, meetupParticipationModeSchema, meetupRsvpSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupRsvp } from "@folkstead/contracts/meetup";
-import { Button, Field } from "@folkstead/ui/controls";
+import { Button, Field, InlineError } from "@folkstead/ui/controls";
 import { NoticeContext } from "../../state";
 import { answerLabels, modeLabels } from "./meetup-time";
 import { useMeetupWrite } from "./resource";
@@ -95,7 +95,7 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
       </label>}
       <p className="hint">Your name stays hidden from the attendance list unless you choose to share it.</p>
       {!meetup.canRsvp && <p role="status" className="hint">This meetup is no longer accepting replies. Your draft is still here.</p>}
-      {action.status.message && <p role="alert" className="error">{action.status.message}</p>}
+      <InlineError>{action.status.message}</InlineError>
       {action.uncertain && <div className="stack-tight">
         <p className="hint">Your reply may have been saved. Retry the same request to check.</p>
         <div><Button type="button" variant="secondary" disabled={action.pending || refreshing || !!refreshError}

@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { ZodType } from "zod";
 import { chatHistoryAccessSchema, chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosModeSchema, chatPhotosSettingSchema, communityDetailsSchema, communitySchema, directMessagesModeSchema, directMessagesSettingSchema, noCommunityLogoVersion, noticeModeSchema } from "@folkstead/contracts/community";
 import type { ChatHistoryAccess, ChatNoticesSetting, ChatPhotosMode, Community, CommunityDetails, DirectMessagesMode, NoticeMode } from "@folkstead/contracts/community";
-import { Button, Field, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
 import { CommunityMark, communityLogo } from "../../routes/communities";
@@ -50,9 +50,9 @@ function useSettingsSave(path: string, savedMessage: string, discard: () => void
 
 function SettingsSave({ pending, conflict, reload, status, changed }: ReturnType<typeof useSettingsSave> & { changed: boolean }) {
   return <>
-    {status.message && <p className="error" role="alert">{status.message}</p>}
+    <InlineError>{status.message}</InlineError>
     {conflict && <div className="stack-tight">
-      <p className="error" role="alert">These settings changed while you were editing. Reload to review the latest settings.</p>
+      <InlineError>These settings changed while you were editing. Reload to review the latest settings.</InlineError>
       <div><Button type="button" variant="secondary" disabled={pending} onClick={reload}>Discard draft and reload</Button></div>
     </div>}
     <div><Button type="submit" pending={pending} disabled={conflict || !changed}>Save changes</Button></div>
@@ -321,9 +321,9 @@ function CommunityLogoForm({ community }: { community: Community }) {
         setStatus({ message: "", fields: {} });
       },
     }} />
-    {status.message && <p className="error" role="alert">{status.message}</p>}
+    <InlineError>{status.message}</InlineError>
     {conflict && <div className="stack-tight">
-      <p className="error" role="alert">The community logo changed while you were editing. Reload to review the latest logo.</p>
+      <InlineError>The community logo changed while you were editing. Reload to review the latest logo.</InlineError>
       <div><Button type="button" variant="secondary" disabled={pending} onClick={(event) => reload(event.currentTarget.form)}>Discard file and reload</Button></div>
     </div>}
     <div><Button type="submit" pending={pending} disabled={conflict || !selection}>Save logo</Button></div>

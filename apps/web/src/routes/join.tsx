@@ -5,7 +5,7 @@ import { z } from "zod";
 import { communitySchema } from "@folkstead/contracts/community";
 import { acceptInvitationSchema, invitationPreviewSchema } from "@folkstead/contracts/invitation";
 import type { InvitationPreview } from "@folkstead/contracts/invitation";
-import { Button, Field, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { ApiError, api, jsonPost } from "../api";
 import { useAction } from "../state";
 import { CommunityPreview } from "./communities";
@@ -120,8 +120,8 @@ export function JoinPage({ token, preview, onJoined }: {
               onChange={(event) => setConsent(event.target.checked ? current.guidelines : undefined)} aria-invalid={!!consentError} aria-describedby={consentError ? "join-consent-error" : undefined} />
             <span>I agree to these community guidelines.</span>
           </label>
-          {consentError && <p className="error" id="join-consent-error">{consentError}</p>}
-          {status.message && <p className="error" role="alert">{status.message}</p>}
+          <InlineError id="join-consent-error">{consentError}</InlineError>
+          <InlineError>{status.message}</InlineError>
           {needsRefresh && <div><Button type="button" variant="secondary" disabled={pending} onClick={() => void run(refreshGuidelines)}>Reload guidelines</Button></div>}
           <Button type="submit" disabled={pending || needsRefresh}>Join community</Button>
         </form>

@@ -13,7 +13,7 @@ import {
   threadSchema,
 } from "@folkstead/contracts/conversation";
 import type { Reply, ThreadDetail } from "@folkstead/contracts/conversation";
-import { Avatar, BackLink, Button, Chip, EmptyState, Field, PageHeader } from "@folkstead/ui/controls";
+import { Avatar, BackLink, Button, Chip, EmptyState, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { api, communityPath } from "../api";
 import { stageChatThread } from "../features/chat/draft-store";
@@ -144,8 +144,8 @@ export function ConversationsPage({ community, initial }: {
               </li>
             ))}
           </ul>
-          {more.status.message && <p className="error" role="alert">{more.status.message}</p>}
-          {refreshError && <p className="error" role="alert">{refreshError}</p>}
+          <InlineError>{more.status.message}</InlineError>
+          <InlineError>{refreshError}</InlineError>
           {page.reset && <p className="hint" role="status">Showing the latest discussions. Load older discussions again.</p>}
           {page.nextCursor && <div><Button variant="secondary" pending={refreshing || more.pending} aria-disabled={refreshing || more.pending} onClick={() => {
             if (refreshing || more.pending) return;
@@ -172,7 +172,7 @@ export function ConversationsPage({ community, initial }: {
               <p className="hint">Posting as {community.membership.displayName}</p>
               <Button type="submit" pending={pending}>Post discussion</Button>
             </div>
-            {status.message && <p className="error" role="alert">{status.message}</p>}
+            <InlineError>{status.message}</InlineError>
           </form>
         </section>
       </div>
@@ -298,7 +298,7 @@ export function ThreadPage({ community, thread, initial }: {
   const savingLocked = outcomeSave.pending || pending;
   const loadingLocked = more.pending || jumping.pending;
   const saveError = (control: string) => saveTarget === control && outcomeSave.status.message
-    ? <p className="error" role="alert">{outcomeSave.status.message}</p> : null;
+    ? <InlineError>{outcomeSave.status.message}</InlineError> : null;
   return (
     <div className="discussion-thread stack">
       <BackLink><Link to="/c/$slug/conversations" params={{ slug: community.slug }}>Back to Discussions</Link></BackLink>
@@ -321,7 +321,7 @@ export function ThreadPage({ community, thread, initial }: {
           <Button type="button" variant="secondary" disabled={loadingLocked} onClick={() => jumpToOutcome(outcome.id)}>View in replies</Button>
           {canSetOutcome && <Button type="button" variant="quiet" id={outcomeControlId("clear")} disabled={savingLocked} onClick={() => saveOutcome("clear", null)}>Clear outcome</Button>}
         </div>
-        {jumping.status.message && <p className="error" role="alert">{jumping.status.message}</p>}
+        <InlineError>{jumping.status.message}</InlineError>
         {saveError("clear")}
       </section>}
       <section className="panel form-stack" aria-busy={pending || more.pending || jumping.pending}>
@@ -345,7 +345,7 @@ export function ThreadPage({ community, thread, initial }: {
             );
           })}
         </ul> : <p className="hint">No replies yet.</p>}
-        {more.status.message && <p className="error" role="alert">{more.status.message}</p>}
+        <InlineError>{more.status.message}</InlineError>
         {page.reset && <p className="hint">Showing the latest replies. Load older replies again.</p>}
         {page.nextCursor && <div><Button variant="secondary" disabled={loadingLocked} onClick={() => void more.run(async () => {
           const next = await api(path + "?cursor=" + page.nextCursor, replyPageSchema);
@@ -360,7 +360,7 @@ export function ThreadPage({ community, thread, initial }: {
             <p className="hint">Posting as {community.membership.displayName}</p>
             <Button type="submit" pending={pending}>Reply</Button>
           </div>
-          {status.message && <p className="error" role="alert">{status.message}</p>}
+          <InlineError>{status.message}</InlineError>
         </form>
       </section>
     </div>

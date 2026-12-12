@@ -3,7 +3,7 @@ import { useContext, useEffect, useId, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedMeetupSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail } from "@folkstead/contracts/meetup";
-import { BackLink, Button, Notice, PageHeader } from "@folkstead/ui/controls";
+import { BackLink, Button, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { urls, isNative } from "../../native";
 import { NoticeContext } from "../../state";
@@ -92,7 +92,7 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
         <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>
       </div>
       <PageHeader eyebrow={community.name} title={meetup.title} />
-      {refreshError && <p className="error meetup-page-error" role="alert">{refreshError}</p>}
+      <InlineError className="meetup-page-error">{refreshError}</InlineError>
       <div className="layout">
         <section className="panel stack meetup-info" aria-label="Meetup details">
           <MeetupStatus meetup={meetup} />
@@ -133,8 +133,8 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
                 <Button type="button" variant="secondary" onClick={phone.dismiss}>Not now</Button>
               </div>
             </Notice>}
-            {showPhoneAdd && phone.state === "denied" && <p role="alert" className="error">Folkstead can’t add this meetup without calendar access. Try again, or allow calendar access for Folkstead in your phone’s settings.</p>}
-            {showPhoneAdd && phone.state === "failed" && <p role="alert" className="error">We couldn’t add this meetup to your phone’s calendar. Try again.</p>}
+            {showPhoneAdd && phone.state === "denied" && <InlineError>Folkstead can’t add this meetup without calendar access. Try again, or allow calendar access for Folkstead in your phone’s settings.</InlineError>}
+            {showPhoneAdd && phone.state === "failed" && <InlineError>We couldn’t add this meetup to your phone’s calendar. Try again.</InlineError>}
             {showPhoneLinked && <>
               <p>In your phone’s calendar.</p>
               <p className="hint">Folkstead updates the event when you open the app. If you delete it in your calendar, it won’t be added back.</p>
@@ -160,7 +160,7 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
                   <Button type="button" variant="secondary" disabled={action.pending} onClick={() => setCancelling(undefined)}>Keep meetup</Button>
                 </div>
               </Notice>}
-              {action.status.message && <p role="alert" className="error">{action.status.message}</p>}
+              <InlineError>{action.status.message}</InlineError>
               {action.conflict && stale && <div><Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {
                 setCancelling(undefined);
                 setAttempt(undefined);

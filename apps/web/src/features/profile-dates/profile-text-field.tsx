@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { normalizeProfileLink, normalizeProfileText, profileLinkLimit, profileLinkSchema, profileTextLimits, profileTextValueSchema } from "@folkstead/contracts/profile-dates";
 import type { SelfProfileDates } from "@folkstead/contracts/profile-dates";
-import { Button, Chip, Input, Textarea } from "@folkstead/ui/controls";
+import { Button, Chip, InlineError, Input, Textarea } from "@folkstead/ui/controls";
 
 type Entry = SelfProfileDates["fields"][number];
 export type ValueEntry = Extract<Entry, { type: "text" | "link" }>;
@@ -89,7 +89,7 @@ export function ProfileValueField({ field, communityName, draft, base, stale, bl
           ? <Input type="text" maxLength={profileTextLimits.short} {...common} onChange={(event) => edit(event.target.value)} />
           : <Input type="url" inputMode="url" autoComplete="url" maxLength={profileLinkLimit} {...common} onChange={(event) => edit(event.target.value)} />}
       {limit && <span className="hint" id={countId}>{current.length} / {limit.toLocaleString("en-US")}</span>}
-      {error && <p className="error" id={errorId} role="alert">{error}</p>}
+      <InlineError id={errorId}>{error}</InlineError>
     </div>
     <label className="check check-row">
       <input type="checkbox" checked={draft.confirmed} aria-describedby={confirmHintId}

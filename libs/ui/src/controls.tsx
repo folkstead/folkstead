@@ -287,6 +287,12 @@ interface NoticeProps extends ComponentProps<"div"> {
   tone?: "info" | "danger";
 }
 
+/** An inline error announced when it appears. Renders nothing without a message. */
+export function InlineError({ className = "", children, ...props }: Omit<ComponentProps<"p">, "role">) {
+  if (children === undefined || children === null || children === false || children === "") return null;
+  return <p className={`error ${className}`.trim()} role="alert" {...props}>{children}</p>;
+}
+
 /** An inline message about a change or a decision the member should not miss. */
 export function Notice({ asChild, tone = "info", className = "", ...props }: NoticeProps) {
   const Component = asChild ? Slot : "div";

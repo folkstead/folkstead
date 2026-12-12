@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
 import { demoPersonas } from "@folkstead/contracts/demo";
-import { Button, Field, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { api, apiAction } from "../api";
 import { hostedBuild } from "../hosted-demo";
 import { flushSession } from "../native";
@@ -45,7 +45,7 @@ export function DevDemoPage() {
     <p>{hostedBuild
       ? "This is a public demo. Anyone can reset it, so don’t enter real personal information."
       : "This .folkstead-demo sandbox belongs only to this checkout. It is separate from ordinary local data and other worktrees."}</p>
-    {status.message && <p className="error" role="alert">{status.message}</p>}
+    <InlineError>{status.message}</InlineError>
     {!loaded && <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>Retry loading demo</Button>}
     <div className="row">
       <Button disabled={pending || !loaded} onClick={() => void seed(false)}>Seed examples</Button>

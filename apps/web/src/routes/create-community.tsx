@@ -9,7 +9,7 @@ import {
   createCommunitySchema,
 } from "@folkstead/contracts/community";
 import type { Community, CreateCommunity } from "@folkstead/contracts/community";
-import { BackLink, Button, Field, PageHeader } from "@folkstead/ui/controls";
+import { BackLink, Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { ApiError, api } from "../api";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "../features/community-admin/community-appearance-controls";
 import { localZone } from "../features/meetups/meetup-time";
@@ -114,7 +114,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
       <div className="layout">
         {created && file ? (
           <section className="panel form-stack" aria-busy={pending}>
-            {status.message && <p className="error" role="alert">{status.message}</p>}
+            <InlineError>{status.message}</InlineError>
             <div className="row spread">
               <Button variant="secondary" disabled={pending} onClick={() => void run(() => finish(created))}>Continue without logo</Button>
               <Button disabled={pending} onClick={() => void run(async (isCurrent) => {
@@ -129,7 +129,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
             <Field as="textarea" label="What brings you together?" error={fieldError("purpose")} controlProps={{ name: "purpose", value: data.purpose.get(), onChange: (event) => data.purpose.set(event.target.value), required: true, maxLength: 300 }} />
             <Field label="Your name in this community" hint="This name belongs to this community. Your other profiles stay separate."
               error={fieldError("displayName")} controlProps={{ name: "displayName", value: data.displayName.get(), onChange: (event) => data.displayName.set(event.target.value), required: true, maxLength: 60 }} />
-            {status.message && <p className="error" role="alert">{status.message}</p>}
+            <InlineError>{status.message}</InlineError>
             <div className="row spread">
               <Button type="submit">Continue</Button>
             </div>
@@ -160,7 +160,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
             <ThemePicker value={data.theme.get()} disabled={pending} onChange={(theme) => data.theme.set(theme)} />
             <Field as="textarea" label="Community guidelines" hint="New members will read and accept these before joining."
               error={fieldError("guidelines")} controlProps={{ name: "guidelines", value: data.guidelines.get(), onChange: (event) => data.guidelines.set(event.target.value), disabled: pending, required: true, maxLength: 1_000 }} />
-            {status.message && <p className="error" role="alert">{status.message}</p>}
+            <InlineError>{status.message}</InlineError>
             <div className="row spread">
               <Button type="button" variant="secondary" disabled={pending} onClick={() => {
                 setStatus({ message: "", fields: {} });

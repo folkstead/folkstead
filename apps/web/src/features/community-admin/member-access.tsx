@@ -5,7 +5,7 @@ import {
 } from "@folkstead/contracts/members";
 import type { MemberAccessEntry, MemberAccessList } from "@folkstead/contracts/members";
 import type { Community } from "@folkstead/contracts/community";
-import { Button, Chip, Segmented } from "@folkstead/ui/controls";
+import { Button, Chip, InlineError, Segmented } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath } from "../../api";
 
 type AccessFilter = MemberAccessEntry["status"];
@@ -124,7 +124,7 @@ export function MemberAccess({ community, initial, setNotice }: {
         </li>)}
       </ul> : <p className="hint">No {filter} memberships.</p>}
       {error && <div className="stack-tight">
-        <p className="error" role="alert">{error}</p>
+        <InlineError>{error}</InlineError>
         <Button type="button" variant="secondary" disabled={pending} onClick={() => void refresh()}>Refresh member access</Button>
       </div>}
     </section>

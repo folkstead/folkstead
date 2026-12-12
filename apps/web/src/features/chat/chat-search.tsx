@@ -4,7 +4,7 @@ import { chatPhotoQuote, chatSearchPageSchema } from "@folkstead/contracts/chat"
 import type { ChatFeed, ChatMessage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
-import { Button, Field, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { api, communityPath } from "../../api";
 import { accessDenied } from "../../state";
 import { rememberCount, skeletonCount } from "../../list-memory";
@@ -150,7 +150,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
               <a><Skeleton shape="inline" width="10rem" /></a>
             </article>)}
           </SkeletonRegion>}
-          {error && <div className="row"><p className="error" role="alert">{error}</p><Button variant="secondary" onClick={() => setRefresh((value) => value + 1)}>Retry search</Button></div>}
+          {error && <div className="row"><InlineError>{error}</InlineError><Button variant="secondary" onClick={() => setRefresh((value) => value + 1)}>Retry search</Button></div>}
           {!loading && !error && q && items.length === 0 && <p className="hint">No messages found.</p>}
           {!error && items.map((item) => <article className="chat-search-result" key={item.id}>
             <p><strong>{item.feed === "community" ? "Community Chat" : "Announcements"}</strong></p>

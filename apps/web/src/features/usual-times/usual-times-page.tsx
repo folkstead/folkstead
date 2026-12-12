@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { SelfUsualTimes } from "@folkstead/contracts/usual-times";
-import { Button, PageHeader } from "@folkstead/ui/controls";
+import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { sameUsualTimes, UsualTimesGrid } from "./usual-times-grid";
 import { usualTimesCopy, useSaveUsualTimes } from "./use-usual-times-save";
 
@@ -21,7 +21,7 @@ export function UsualTimesPage({ initial, onSignedOut }: { initial: SelfUsualTim
         <UsualTimesGrid value={draft} onChange={setDraft} disabled={writes.pending} />
         <p className="hint">{usualTimesCopy.scope}</p>
         <p className="hint">{usualTimesCopy.privacy}</p>
-        {writes.error && <p role="alert" className="error">{writes.error}</p>}
+        <InlineError>{writes.error}</InlineError>
         <div className="row"><Button type="submit" disabled={writes.pending}>Save times</Button></div>
       </form>
     </>

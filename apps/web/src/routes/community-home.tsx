@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { Community } from "@folkstead/contracts/community";
 import { meetupPrioritiesSchema } from "@folkstead/contracts/meetup";
-import { Button, PageHeader, Skeleton, SkeletonRegion, SkeletonRows, Spinner } from "@folkstead/ui/controls";
+import { Button, InlineError, PageHeader, Skeleton, SkeletonRegion, SkeletonRows, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { api } from "../api";
 import { accessDenied } from "../state";
@@ -117,7 +117,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
   loaded.current = load.status === "ready";
   if (load.status === "checking-access") return <div className="loading-center"><Spinner size="lg" label="Checking community access" /></div>;
   if (load.status === "access-error") return <div className="panel row">
-    <p className="error" role="alert">We couldn’t verify community access.</p>
+    <InlineError>We couldn’t verify community access.</InlineError>
     <Button variant="secondary" onClick={() => setRetry({ recheckAccess: true })}>Try again</Button>
   </div>;
 
@@ -131,7 +131,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
       <div className="layout community-home">
         <div className="stack">
           {refreshError && <div className="row">
-            <p className="error" role="alert">We couldn’t refresh your meetups.</p>
+            <InlineError>We couldn’t refresh your meetups.</InlineError>
             <Button variant="quiet" onClick={() => {
               setRefreshError(false);
               setRetry({ recheckAccess: false });
@@ -145,7 +145,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
               <p className="hint" aria-hidden="true"><Skeleton shape="inline" width="12rem" /></p>
             </SkeletonRegion>}
             {(load.status === "error" || load.status === "retrying") && <div className="row">
-              <p className="error" role="alert">We couldn’t load meetup priorities.</p>
+              <InlineError>We couldn’t load meetup priorities.</InlineError>
               <Button variant="secondary" pending={load.status === "retrying"} onClick={() => {
                 setLoad({ status: "retrying" });
                 setRetry({ recheckAccess: false });

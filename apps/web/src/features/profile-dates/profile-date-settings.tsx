@@ -6,7 +6,7 @@ import {
   profileDateSharingSchema, profileTextFormatSchema, requiredProfileCountsSchema, updateProfileDateSettingsSchema,
 } from "@folkstead/contracts/profile-dates";
 import type { ProfileDateSettings } from "@folkstead/contracts/profile-dates";
-import { Button, Field, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
 import { accessDenied, NoticeContext, useAction, useLoad } from "../../state";
 import { moveBy, removeSection, removeSubsection, sectionReceiver, updateFieldOrder, updateSection, updateSubsection, withDefaultSection } from "./profile-date-layout";
@@ -580,14 +580,14 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
               </section>
               <div className="stack-tight">
                 {conflict && <>
-                  <p className="error" role="alert" tabIndex={-1} id={prefix + "conflict"}>
+                  <InlineError tabIndex={-1} id={prefix + "conflict"}>
                     Profile fields changed since you opened them. Your draft is still here.
-                  </p>
+                  </InlineError>
                   <div><Button type="button" variant="secondary" disabled={action.pending} onClick={reload}>Discard draft and reload</Button></div>
                 </>}
-                {action.status.message && <p className="error" role="alert">
+                {action.status.message && <InlineError>
                   {action.status.fields.fields?.[0] ?? action.status.fields.layout?.[0] ?? action.status.message}
-                </p>}
+                </InlineError>}
                 <div className="row">
                   <Button type="submit" pending={action.pending} disabled={conflict || !!newField}>Save changes</Button>
                 </div>

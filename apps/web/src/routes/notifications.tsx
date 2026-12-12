@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { Button, PageHeader } from "@folkstead/ui/controls";
+import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { chatSoundsEnabled, chatSoundsKey, previewChatSound, setChatSoundsEnabled } from "../features/chat/chat-sounds";
 import { NoticeContext } from "../state";
@@ -57,9 +57,9 @@ export function NotificationsPage() {
           </div>
         </fieldset>
         <p className="hint">Plays a short tone when someone else’s message arrives while Folkstead is open on this device, after you’ve tapped or clicked the page. One open tab plays it. Muted conversations stay quiet.</p>
-        {saveError && <p className="error" role="alert">We couldn’t save this setting on this device. Try again.</p>}
+        {saveError && <InlineError>We couldn’t save this setting on this device. Try again.</InlineError>}
         <div className="row"><Button type="button" variant="secondary" disabled={playing} onClick={play}>Play sound</Button></div>
-        {playError && <p className="error" role="alert">We couldn’t play the sound. Check this device’s sound settings.</p>}
+        {playError && <InlineError>We couldn’t play the sound. Check this device’s sound settings.</InlineError>}
       </form>
     </>
   );

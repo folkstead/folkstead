@@ -4,7 +4,7 @@ import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { Avatar, BackLink, Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Skeleton, SkeletonList, SkeletonRegion, SkeletonRows, Spinner, Toast, UnreadCount } from "@folkstead/ui/controls";
+import { Avatar, BackLink, Button, Chip, EmptyState, Field, InlineError, Notice, PageHeader, Segmented, Skeleton, SkeletonList, SkeletonRegion, SkeletonRows, Spinner, Toast, UnreadCount } from "@folkstead/ui/controls";
 import { IconTile, PanelHeading } from "@folkstead/ui/icons";
 
 function render(element: ReactElement) {
@@ -420,4 +420,32 @@ it("delays every indicator by the loading delay and animates only when motion is
   expect(motion).toContain("skeleton-shimmer 1.4s");
   expect(outside).not.toContain("spinner-rotate 800ms");
   expect(outside).not.toContain("skeleton-shimmer 1.4s");
+});
+
+it("announces an InlineError as an alert, merges classes and props, and renders nothing without a message", () => {
+  const view = render(<InlineError className="meetup-page-error" id="note" tabIndex={-1}>Try again.</InlineError>);
+  try {
+    const error = view.container.firstElementChild;
+    expect(error?.tagName).toBe("P");
+    expect(error?.getAttribute("role")).toBe("alert");
+    expect(error?.className).toBe("error meetup-page-error");
+    expect(error?.id).toBe("note");
+    expect(error?.getAttribute("tabindex")).toBe("-1");
+  } finally {
+    view.cleanup();
+  }
+  const plain = render(<InlineError>Oops</InlineError>);
+  try {
+    expect(plain.container.firstElementChild?.className).toBe("error");
+  } finally {
+    plain.cleanup();
+  }
+  for (const empty of [undefined, null, false, ""]) {
+    const blank = render(<InlineError>{empty}</InlineError>);
+    try {
+      expect(blank.container.innerHTML).toBe("");
+    } finally {
+      blank.cleanup();
+    }
+  }
 });

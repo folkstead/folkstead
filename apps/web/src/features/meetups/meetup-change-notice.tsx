@@ -3,7 +3,7 @@ import { useContext } from "react";
 import type { MouseEvent } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import type { MeetupChangeField, MeetupChangeNotice } from "@folkstead/contracts/meetup";
-import { Button, Notice } from "@folkstead/ui/controls";
+import { Button, InlineError, Notice } from "@folkstead/ui/controls";
 import { apiAction, jsonPost } from "../../api";
 import { accessDenied, NoticeContext, useAction } from "../../state";
 import { localZone } from "./meetup-time";
@@ -90,7 +90,7 @@ export function MeetupNoticeCard({ notice, community, stale, onDismissed, onDeni
             RSVP again <span aria-hidden="true">→</span>
           </Link> : <p className="hint">No new RSVP is needed.</p>}
         </>}
-        {action.status.message && <p className="error" role="alert">{action.status.message}</p>}
+        <InlineError>{action.status.message}</InlineError>
       </article>
     </Notice>
   );

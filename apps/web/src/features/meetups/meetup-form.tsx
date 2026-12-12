@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Community } from "@folkstead/contracts/community";
 import { arrivalNoteMaxLength, createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupTimeOptions, updateMeetupSchema } from "@folkstead/contracts/meetup";
 import type { CreateMeetup, MeetupDetail } from "@folkstead/contracts/meetup";
-import { BackLink, Button, Field, PageHeader } from "@folkstead/ui/controls";
+import { BackLink, Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { NoticeContext } from "../../state";
 import { SuggestedTimes } from "../usual-times/suggested-times";
 import { MeetupStatus, MeetupTime, modeLabels, wallTime } from "./meetup-time";
@@ -158,7 +158,7 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
       <PageHeader eyebrow={community.name} title={editing ? "Edit Meetup" : "Propose a Meetup"}>
         Meetup details are visible to members of {community.name}.
       </PageHeader>
-      {refreshError && <p role="alert" className="error meetup-page-error">{refreshError}</p>}
+      <InlineError className="meetup-page-error">{refreshError}</InlineError>
       {!canEdit && <p role="status" className="hint">This meetup can no longer be edited. Your draft is still here.</p>}
       {latest && (stale || action.conflict) && <section className="panel stack-tight meetup-review" aria-label="Latest meetup details">
         <h2>Review the Latest Meetup</h2>
@@ -231,7 +231,7 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
         </p>}
         {editing && !canReschedule && <p className="hint">This edit is limited to the title and description.</p>}
         </fieldset>
-        {action.status.message && <p className="error" role="alert">{action.status.message}</p>}
+        <InlineError>{action.status.message}</InlineError>
         {action.uncertain && <p className="hint">The save may have gone through. Try the same save again to check.</p>}
         <div className="row">
           <Button type="submit" pending={action.pending} disabled={refreshing || !!refreshError || (!action.uncertain && (disabled || stale || action.conflict))}>

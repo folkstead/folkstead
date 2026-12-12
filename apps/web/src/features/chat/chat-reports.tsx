@@ -6,7 +6,7 @@ import type { ChatFeed, ChatMessage, ChatPage } from "@folkstead/contracts/chat"
 import { chatReportPreviewSchema, chatReportReasonMaxLength, chatReportReceiptSchema } from "@folkstead/contracts/chat-report";
 import type { ChatReportFeed, ChatReportMine, ChatReportPreview } from "@folkstead/contracts/chat-report";
 import type { Community } from "@folkstead/contracts/community";
-import { BackLink, Button, Chip, EmptyState, Field, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
+import { BackLink, Button, Chip, EmptyState, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { ApiError, api } from "../../api";
 import { NoticeContext, useCreateOperation } from "../../state";
 import "./chat.css";
@@ -165,7 +165,7 @@ export function ReportMessageForm({ community, thread, message, onChanged, onClo
     {load.status === "removed" && closeOnly("This message was removed.")}
     {load.status === "missing" && closeOnly("This message is no longer available.")}
     {load.status === "error" && <>
-      <p className="error" role="alert">We couldn’t load the report details. Try again.</p>
+      <InlineError>We couldn’t load the report details. Try again.</InlineError>
       <div className="row">
         <Button type="button" variant="secondary" onClick={() => { setLoad({ status: "loading" }); setReload((value) => value + 1); }}>Try again</Button>
         <Button type="button" variant="quiet" onClick={onClose}>Close</Button>
@@ -182,7 +182,7 @@ export function ReportMessageForm({ community, thread, message, onChanged, onClo
     </>}
     {ready && !ready.hasOpenReport && ready.audience !== "unavailable" && <>
       <Audience community={community} preview={ready} />
-      {changed && <p className="error" role="alert">This message changed. Review it, then send your report again.</p>}
+      {changed && <InlineError>This message changed. Review it, then send your report again.</InlineError>}
       <div className="stack-tight">
         <p><strong>What is shared</strong></p>
         <ul className="stack-tight">
