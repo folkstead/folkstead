@@ -5,13 +5,13 @@ export const meetupParticipationModeSchema = z.enum(["in-person", "online"]);
 export const meetupAnswerSchema = z.enum(["yes", "maybe", "no"]);
 export const meetupViewSchema = z.enum(["upcoming", "past"]);
 
-const localStartSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/, "Enter a date and time.");
+export const localStartSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/, "Enter a date and time.");
 const planningZoneSchema = z.string().trim().max(100).regex(/^[A-Za-z][A-Za-z0-9_+/\-]*$/, "Enter an IANA time zone.");
-const versionSchema = z.int().positive();
-const rsvpVersionSchema = z.int().nonnegative();
-const durationSchema = z.int().min(1).max(24 * 60);
+export const versionSchema = z.int().positive();
+export const rsvpVersionSchema = z.int().nonnegative();
+export const durationSchema = z.int().min(1).max(24 * 60);
 
-const meetupFields = z.object({
+export const meetupFields = z.object({
   title: z.string().trim().min(1, "Enter a title.").max(120),
   description: z.string().trim().max(3_000).default(""),
   localStart: localStartSchema,
@@ -23,7 +23,7 @@ const meetupFields = z.object({
   meetingUrl: z.string().trim().max(2_048).default(""),
 }).strict();
 
-function validateMeetupDetails(details: z.infer<typeof meetupFields>, ctx: z.RefinementCtx) {
+function validateMeetupDetails(details: Pick<z.infer<typeof meetupFields>, "mode" | "location" | "meetingUrl">, ctx: z.RefinementCtx) {
   if (details.mode !== "online" && !details.location) {
     ctx.addIssue({ code: "custom", path: ["location"], message: "Enter a physical location." });
   }
@@ -41,6 +41,8 @@ function validateMeetupDetails(details: z.infer<typeof meetupFields>, ctx: z.Ref
   }
 }
 
+export const meetupJoinFieldsSchema = meetupFields.pick({ location: true, meetingUrl: true });
+export const meetupJoinDetailsSchema = meetupFields.pick({ mode: true, location: true, meetingUrl: true }).superRefine(validateMeetupDetails);
 export const createMeetupSchema = meetupFields.superRefine(validateMeetupDetails);
 export const updateMeetupSchema = meetupFields.extend({ expectedVersion: versionSchema }).superRefine(validateMeetupDetails);
 export const meetupTransitionSchema = z.object({ expectedVersion: versionSchema }).strict();

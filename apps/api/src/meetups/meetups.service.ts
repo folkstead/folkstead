@@ -20,7 +20,7 @@ const minute = 60_000;
 const noticeLifetime = 30 * 24 * 60 * minute;
 type MeetupRow = typeof meetup.$inferSelect;
 type MeetupMember = typeof membership.$inferSelect;
-type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+export type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 type ViewerMembership = string | typeof membership.id;
 
 function currentReply(viewer: ViewerMembership) {
@@ -37,6 +37,8 @@ function upcomingConfirmed(now: Date) {
 function upcomingNeedsReply(now: Date, viewer: ViewerMembership) {
   return and(gt(meetup.startAt, now), eq(meetup.status, "proposed"), ne(meetup.organizerId, viewer), isNull(meetupRsvp.answer));
 }
+
+export type ProposalDetails = ReturnType<typeof schedule>;
 
 type Change =
   | { action: "edit"; input: UpdateMeetup }
@@ -55,15 +57,15 @@ function operationConflict() {
   return new ConflictException({ code: "MEETUP_OPERATION_CONFLICT" });
 }
 
-function inputError(field: string, message: string) {
+export function inputError(field: string, message: string) {
   return new BadRequestException({ code: "INVALID_INPUT", fieldErrors: { [field]: [message] } });
 }
 
-function fingerprint(input: object) {
+export function fingerprint(input: object) {
   return createHash("sha256").update(JSON.stringify(input)).digest("hex");
 }
 
-function timeChoice(input: CreateMeetup) {
+export function timeChoice(input: Pick<CreateMeetup, "localStart" | "planningZone" | "utcOffsetMinutes">) {
   return meetupTimeOptions(input.localStart, input.planningZone)
     .find((option) => option.utcOffsetMinutes === input.utcOffsetMinutes);
 }
@@ -336,16 +338,22 @@ export class MeetupsService {
         if (original.fingerprint !== originalFingerprint) throw operationConflict();
         return { id: original.id };
       }
-      const details = schedule(input, choice);
-      const now = new Date();
-      if (details.startAt <= now) throw inputError("localStart", "Choose a future start time.");
-      const id = randomUUID();
-      tx.insert(meetup).values({
-        ...details, id, communityId, organizerId: actor.id, createOperationKey: operationKey,
-        createFingerprint: originalFingerprint, createdAt: now, updatedAt: now,
-      }).run();
-      return { id };
+      return { id: this.insertProposal(tx, communityId, actor.id, operationKey, originalFingerprint, schedule(input, choice)) };
     }, { behavior: "immediate" });
+  }
+
+  /** Inserts a Proposed Meetup inside the caller's transaction. Callers verify membership and retry protection. */
+  insertProposal(
+    tx: Transaction, communityId: string, organizerId: string, operationKey: string, createFingerprint: string,
+    details: ProposalDetails,
+  ) {
+    const now = new Date();
+    if (details.startAt <= now) throw inputError("localStart", "Choose a future start time.");
+    const id = randomUUID();
+    tx.insert(meetup).values({
+      ...details, id, communityId, organizerId, createOperationKey: operationKey, createFingerprint, createdAt: now, updatedAt: now,
+    }).run();
+    return id;
   }
 
   change(accountId: string, communityId: string, id: string, operationKey: string, change: Change) {
