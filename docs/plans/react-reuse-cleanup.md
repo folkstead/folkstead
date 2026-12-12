@@ -1,7 +1,8 @@
 # React reuse cleanup
 
 Status: Proposed on Dec 12, 2026, from an audit of `apps/web`, `libs/ui`, and
-`libs/contracts` at `163e4fc`. Nothing here is authorized. Each slice needs the
+`libs/contracts` at `163e4fc`. The four open questions were decided the same
+day (see [Decisions](#decisions)). No slice is authorized. Each slice needs the
 user's authorization before implementation starts.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
@@ -38,7 +39,7 @@ unless noted; the order limits rework.
 | 5. Chat thread parts | `chat.tsx` holds the thread only; pins, rows, and the composer have their own files | Conflicts with any open Chat PR |
 | 6. Chat thread hooks | Message sync and read position are hooks | After 5; same risk |
 | 7. Profile Fields settings | `SettingsForm` composes an inspector, a structure list, and a save hook | Run before or after the additional widgets in [profile fields](profile-fields.md), not alongside |
-| 8. Discussions folder | Discussions live under `features/` | Wait until open Discussions PRs merge |
+| 8. Discussions folder | Discussions live in `features/discussions` | Wait until open Discussions PRs merge |
 
 The audit proposed the loader hook first. Aliases go first here because they
 are mechanical, and every other slice would otherwise add deep relative
@@ -47,7 +48,8 @@ imports that Slice 1 would then rewrite.
 ### Rules for every slice
 
 - No change to markup roles, copy, focus, timing, or requests. A behavior
-  change found on the way is reported and left for its own PR.
+  change found on the way is reported and left for its own PR. The one
+  planned exception is the two announcement fixes in Slice 3.
 - Keep refresh on focus, abort on unmount and on a superseding request, route
   invalidation on denied access, retry controls, duplicate-submit guards,
   `role="alert"`, and the 200ms loading delay. The
@@ -206,23 +208,36 @@ export function InlineError({ className = "", children, ...props }: Omit<Compone
 The name is `InlineError`, not `FormError`, because about a third of the
 sites report a failed load.
 
-**Scope** All 74 sites. Five pass props through: `id` in `unread-feeds.tsx`,
+**Scope** All 74 sites, plus the two fixes below. Five pass props through: `id` in `unread-feeds.tsx`,
 `id` and `tabIndex` on the conflict message in `profile-date-settings.tsx`,
 and `meetup-page-error` in `ballot-details.tsx`, `meetup-details.tsx`, and
 `meetup-form.tsx`. Add a `no-restricted-syntax` selector beside the
 loading-text rule so a new `<p className="error">` fails lint.
 
-**Stays as is** `Field`'s error `span`. Also three `.error` elements without
-`role="alert"`: the catch-up error inside the polite status region and
-"Failed to send" in `chat.tsx`, and the consent error in `join.tsx`. Adding a
-role would change what is announced.
+**Announcement fixes** Three `.error` elements had no `role="alert"`. This was
+not intended; each was decided on Dec 12, 2026:
+
+- "Failed to send" in `chat.tsx` becomes `InlineError`. It reports the
+  member's own action, so it is announced at once.
+- The consent error in `join.tsx` becomes `InlineError` and keeps its `id`, so
+  the checkbox's `aria-describedby` still names it. Today it is announced only
+  if the member returns to the checkbox.
+- The catch-up error in `chat.tsx` stays polite. It reports a background
+  refresh and sits in the chat status slot, which is already `aria-live="polite"`;
+  an alert there would interrupt and announce twice. Change its `span` to the
+  shared `.error` paragraph only if that keeps the slot's layout.
+
+Add tests that the send failure and the consent error are announced as alerts.
+
+**Stays as is** `Field`'s error `span`.
 
 **Tests** Add to `controls.spec.tsx`: role, class, pass-through props, and
-nothing rendered for an empty message. The existing `[role="alert"]`
+nothing rendered for an empty message. Add the two announcement tests above. The existing `[role="alert"]`
 assertions cover the call sites.
 
 **Smoke** Submit sign-in with a wrong password, save a Meetup with an empty
-title, and load Home with the API stopped. Each error appears in place.
+title, load Home with the API stopped, join without accepting the guidelines,
+and send a Chat message while offline. Each error appears in place.
 
 ## Slice 4: Date formats
 
@@ -346,10 +361,11 @@ message.
 
 ## Slice 8: Discussions folder
 
-Move `routes/conversations.tsx` to `features/conversations/conversations.tsx`
-and `threadsPath` and `threadPath` to `features/conversations/resource.ts`,
-as Meetups has. `router.tsx` is the only importer. The folder keeps the
-contract's name; renaming it to Discussions is out of scope.
+Move `routes/conversations.tsx` to `features/discussions/discussions.tsx`
+and `threadsPath` and `threadPath` to `features/discussions/resource.ts`,
+as Meetups has. `router.tsx` is the only importer. The folder and file names
+match what members see. The contract (`conversation`), API paths, routes, and
+exported component names stay as they are; renaming those is out of scope.
 
 **Tests** None. **Smoke** Open Discussions, post, and reply.
 
@@ -363,9 +379,21 @@ contract's name; renaming it to Discussions is out of scope.
 - **Aliases for the API and browser tests.** See Slice 1.
 - **A caching or query library.** See Slice 2.
 
-## Open questions
+## Decisions
 
-- Should the API get aliases too, at the cost of a build step?
-- Are the three `.error` elements without `role="alert"` intended?
-- Which open Chat, Meetup, and Profile Fields PRs should merge before Slices
-  1, 3, 5, and 7 start?
+Confirmed by the user on Dec 12, 2026:
+
+- **API aliases: no.** The API keeps its uniform four-level relative imports.
+  An alias would need a rewrite step or package exports in the release build,
+  a new way for a release to fail with no behavior gained. Revisit if the
+  libraries become packages.
+- **Unannounced errors were not intended.** Two become alerts and the
+  background catch-up error stays polite; see Slice 3.
+- **Component name: `InlineError`.**
+- **Folder name: `features/discussions`**, matching what members see.
+
+## Before each slice
+
+Check open PRs (`gh pr list`) when a slice is authorized. Start Slices 1 and 3
+when no web PR is open, Slices 5 and 6 when no Chat PR is open, and Slice 7
+when no Profile Fields PR is open.
