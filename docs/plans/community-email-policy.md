@@ -305,7 +305,8 @@ Unchanged: demo seeding (`demo/demo.ts`) creates verified email accounts.
 
 ## Sign-in options
 
-Status: proposed on Dec 12, 2026. None is authorized for implementation.
+Status: proposed on Dec 12, 2026. Slice 4 was authorized and implemented on
+Dec 12, 2026; Slices 1 to 3 are not authorized.
 
 The user confirmed these in the
 [parity decisions](virtue-crew-parity.md#confirmed-decisions) 6, 13, 42, and
@@ -401,6 +402,8 @@ Closes parity row A2 and part of X3.
 
 ### Sign-in Slice 4 · A stale tab cannot act as someone else
 
+Status: implemented on Dec 12, 2026.
+
 **Outcome** If a person signs out and another signs in on the same browser, a
 tab left open from the first session cannot read or write as the second.
 
@@ -409,6 +412,59 @@ change. This slice confirms that for every write, keyed on the account ID,
 and adds a browser test.
 
 Closes parity row A8.
+
+**Reference** Virtue Crew [`client/src/api.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/api.ts)
+writes a `virtue-crew:session-change` key to `localStorage` after every
+sign-in, sign-out, and reset, and [`client/src/chat.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx)
+reloads when another tab writes it. [`server/src/auth.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/auth.ts)
+reads the session from the cookie alone and has no check of which member the
+client meant. Inspected at `129cfe1`, not run.
+
+- *Kept* A tab that finds a different person signed in reloads as that person
+  and keeps nothing from the previous one.
+- *Different* Folkstead enforces the check on the server, keyed on the account
+  ID, so it holds for every request even when storage events are blocked, the
+  tab was asleep, or the page is not Chat.
+
+**Mechanism**
+
+- Every response that passes the session guard carries the account ID in an
+  `X-Folkstead-Account` header. The web client remembers the first one it sees
+  and sends it back on every later API request, including event streams
+  (as an `account` query parameter, since `EventSource` cannot set headers)
+  and Better Auth client calls.
+- When the sent ID differs from the session's account, the server refuses
+  with `409 ACCOUNT_CHANGED` before any controller runs, for reads and writes
+  alike. A request with no ID is checked as before, so API clients and a
+  fresh tab still work.
+- On `ACCOUNT_CHANGED` the client reloads the page, which signs the tab in as
+  the current account with fresh state. Unsent chat drafts live only in that
+  tab's memory and belonged to the previous person, so they are dropped, as
+  sign-out already does. A failed request is never retried as the new account.
+- The remembered ID is forgotten only when this tab signs out or opens Sign in
+  or Sign up, never on a `401`: a tab whose session ended elsewhere must not
+  start trusting whoever signs in next.
+- The native app sends the same header; the API allows and exposes it across
+  origins.
+
+**Audit**
+
+| Path | Check |
+| --- | --- |
+| Every `/api` controller behind `SessionGuard` (communities, invitations, members, profile dates, usual times, suggested times, Meetups, ballots, Chat, reports, direct messages, conversations, staff, dashboards, `/api/session`) | Account ID compared in the guard |
+| Chat, search, and direct message event streams | Compared on connect through the query parameter; an open stream already closes when its session ends |
+| Every `/api/auth/*` path, sign-out included | Compared in the existing auth middleware when an ID is sent, so a stale tab reloads instead of signing out the new person |
+| Images (logos) | Loaded by URL from data the tab already holds; any new URL comes from a checked request |
+| Hosted demo probe, changelog, dev inbox | No account data |
+
+**Verify** API tests: a read and a write with another account's ID are
+refused with `ACCOUNT_CHANGED` and change nothing; the matching ID and no ID
+succeed; the response carries the ID; an event stream and a Better Auth path
+with the wrong ID are refused. Web tests: the client sends the remembered ID,
+reloads on `ACCOUNT_CHANGED`, and forgets the ID on sign-out. Browser test: in
+one browser context, tab A signs in as one account and opens a page; tab B
+signs out and signs in as another; tab A's read and write are refused, tab A
+reloads as the second account, and nothing was written as either.
 
 ### Open questions for sign-in
 

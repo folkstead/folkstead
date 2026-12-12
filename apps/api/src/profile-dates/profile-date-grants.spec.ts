@@ -92,7 +92,7 @@ async function entry(s: Scenario, fieldId = s.field.id) {
   if (!found) throw new Error("Missing field");
   return found;
 }
-async function profile(s: Scenario, viewer: keyof typeof people, subjectId = s.ids.sharer) {
+async function profile(s: Scenario, viewer: keyof typeof people, subjectId: string = s.ids.sharer) {
   const response = await app.request("/api/communities/" + s.communityId + "/members/" + subjectId + "/profile", {
     cookie: people[viewer].cookie,
   });
@@ -117,6 +117,17 @@ it("only selected active members read a selectively shared date", async () => {
     shared: false, recipients: [{ membershipId: s.ids.recipient, displayName: "Rae Recipient" }],
   });
   expect(await profile(s, "sharer")).toMatchObject({ isViewer: true, fields: [], layout: emptyLayout });
+});
+
+it("marks the subject as an owner only when they hold the Owner role in this community", async () => {
+  const s = await scenario("Owner marker");
+  const organizer = app.db.select({ id: membership.id }).from(membership).where(and(
+    eq(membership.communityId, s.communityId), eq(membership.role, "owner"),
+  )).get();
+  if (!organizer) throw new Error("Missing owner membership");
+  expect((await profile(s, "recipient", organizer.id)).owner).toBe(true);
+  expect((await profile(s, "recipient", s.ids.sharer)).owner).toBe(false);
+  expect((await profile(s, "owner", organizer.id))).toMatchObject({ owner: true, isViewer: true });
 });
 
 it("the recipient list is visible only to the sharer", async () => {

@@ -139,7 +139,7 @@ the night's alerts in a burst.
 | Replies to your Meetup | Members reply to a Meetup you organize | Yes | 3 |
 | Meetup reminders | A confirmed Meetup you said Yes to is about to start | No | 3 |
 | Discussions | Someone replies in a discussion you started or replied in | No | 2 |
-| Mentions | Someone mentions you | No | With Chat mentions |
+| Mentions | Someone mentions you | No | With Chat mentions, implemented in [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) Slice 5. The category starts once notifications exist |
 | Daily check-in | At the times you chose, when the owner has turned it on | No | 7 |
 
 Quick invites and personal reminders add their own categories when those

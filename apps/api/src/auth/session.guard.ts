@@ -1,9 +1,10 @@
 import type { IncomingHttpHeaders } from "node:http";
-import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
+import { ConflictException, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { CanActivate, ExecutionContext } from "@nestjs/common";
 import { fromNodeHeaders } from "better-auth/node";
 import { eq } from "drizzle-orm";
-import type { Request } from "express";
+import type { Request, Response } from "express";
+import { accountChangedCode, accountHeader, accountQuery } from "../../../../libs/contracts/src/account.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { user } from "../db/schema.js";
@@ -49,6 +50,10 @@ export class SessionGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const session = await readPlatformSession(this.auth, this.db, request.headers);
     if (session.status !== "active") throw new UnauthorizedException({ code: "SIGN_IN_REQUIRED" });
+    // A tab that kept the previous person's page names them here; refuse it before any controller runs.
+    const claimed = request.get(accountHeader) ?? (typeof request.query[accountQuery] === "string" ? request.query[accountQuery] : undefined);
+    if (claimed !== undefined && claimed !== session.account.id) throw new ConflictException({ code: accountChangedCode });
+    context.switchToHttp().getResponse<Response>().set(accountHeader, session.account.id);
     accounts.set(request, session.account);
     return true;
   }

@@ -4,11 +4,11 @@ import type { Page } from "@playwright/test";
 import { chatPageSchema } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, invite, join, openMessageActions, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, openMessageActions, post, signUp } from "./fixtures.js";
 
 function message(page: Page, body: string) {
   return page.getByRole("article").filter({
-    has: page.locator("p.reading-text").getByText(body, { exact: true }),
+    has: page.locator(".message-text").getByText(body, { exact: true }),
   });
 }
 
@@ -246,6 +246,10 @@ test("members share a Meetup and see live status and reaction changes", async ({
     await ownChip.press("Enter");
     await expect(memberRow.getByRole("button", { name: "Message actions", exact: true })).toBeFocused();
     await expect(anotherChip).toHaveCount(0);
+    const { sheet: laughSheet } = await openMessageActions(memberRow);
+    await laughSheet.getByRole("button", { name: "Laugh", exact: true }).click();
+    await expect(memberRow.getByRole("button", { name: "Laugh, 1 reaction" })).toHaveAttribute("aria-pressed", "true");
+    await expect(ownerRow.getByRole("button", { name: "Laugh, 1 reaction" })).toHaveAttribute("aria-pressed", "false");
 
     expect((await page.request.post(base + "/" + id + "/confirm", { headers: headers(), data: { expectedVersion: 1 } })).status()).toBe(200);
     await expect(memberRow.getByText("Confirmed", { exact: true })).toBeVisible();
@@ -534,4 +538,43 @@ test("search opens both feeds in context and pins update for another member", as
     await expect(member.getByText("No messages found.")).toBeVisible();
     await expect(member.getByRole("navigation", { name: "Community mobile" })).toBeVisible();
   } finally { await memberContext.close(); }
+});
+
+test("Markdown renders in Chat and Discussions while quotes and search results stay plain text", async ({ page }) => {
+  await signUp(page, "chat-formatting-owner@example.test");
+  await createCommunity(page, "Formatting Garden", "Format owner");
+  await openChat(page);
+  await page.getByLabel("Message", { exact: true }).fill("**Bold** and _soft_ with https://example.com and [bad](javascript:alert(1))");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const formatted = page.getByRole("article").filter({ has: page.locator(".message-text strong") });
+  await expect(formatted.locator("strong")).toHaveText("Bold");
+  await expect(formatted.locator("em")).toHaveText("soft");
+  const link = formatted.getByRole("link", { name: "https://example.com" });
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer nofollow");
+  await expect(formatted.getByRole("link")).toHaveCount(1);
+  await expect(formatted.locator(".message-text")).toContainText("bad");
+
+  await (await openMessageActions(formatted)).sheet.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(page.locator(".chat-replying")).toContainText("Replying to Format owner: Bold and soft with https://example.com and bad");
+  await send(page, "Noted.");
+  const quote = message(page, "Noted.").locator(".chat-quote");
+  await expect(quote).toContainText("Bold and soft with https://example.com and bad");
+  await expect(quote).not.toContainText("*");
+
+  await page.getByRole("link", { name: "Search Messages" }).click();
+  await page.getByLabel("Search messages", { exact: true }).fill("bold");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const result = page.getByRole("region", { name: "Search results" }).getByRole("article");
+  await expect(result).toHaveCount(1);
+  await expect(result).toContainText("Bold and soft with https://example.com and bad");
+  await expect(result).not.toContainText("**");
+
+  await page.getByRole("link", { name: "Discussions", exact: true }).click();
+  await post(page, "Formatting check", "Plain **start** of a topic");
+  await expect(page.locator(".message-text strong")).toHaveText("start");
+  await page.getByLabel("Reply to this discussion").fill("A _soft_ reply");
+  await page.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(page.getByText("Reply posted.", { exact: true })).toBeVisible();
+  await expect(page.locator(".reply-list .message-text em")).toHaveText("soft");
 });

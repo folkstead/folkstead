@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Community } from "@folkstead/contracts/community";
 import { updateProfileDateSettingsSchema } from "@folkstead/contracts/profile-dates";
 import type { ProfileDateSettings } from "@folkstead/contracts/profile-dates";
@@ -8,7 +8,7 @@ import { ProfileDateSettingsPage } from "./profile-date-settings";
 
 const community: Community = {
   id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "Share food.",
-  guidelines: "Make room for everyone.", theme: "clay", hasLogo: false, membership: { displayName: "North", role: "owner" },
+  guidelines: "Make room for everyone.", theme: "clay", timeZone: "UTC", hasLogo: false, membership: { displayName: "North", role: "owner" },
 };
 
 const birthday = "20000000-0000-4000-8000-000000000001";
@@ -19,10 +19,10 @@ const datesSection = "30000000-0000-4000-8000-000000000009";
 const initial: ProfileDateSettings = {
   revision: 7,
   fields: [
-    { id: birthday, name: "Birthday", helpText: "", type: "date", format: "month-day", archived: false, sharing: "member-chooses" },
-    { id: firstMeeting, name: "First meeting", helpText: "", type: "date", format: "full-date", archived: false, sharing: "member-chooses" },
-    { id: soberDate, name: "Sober date", helpText: "", type: "date", format: "full-date", archived: false, sharing: "only-me" },
-    { id: anniversary, name: "Anniversary", helpText: "", type: "date", format: "month-day", archived: false, sharing: "member-chooses" },
+    { id: birthday, name: "Birthday", helpText: "", type: "date", format: "month-day", archived: false, required: false, sharing: "member-chooses" },
+    { id: firstMeeting, name: "First meeting", helpText: "", type: "date", format: "full-date", archived: false, required: false, sharing: "member-chooses" },
+    { id: soberDate, name: "Sober date", helpText: "", type: "date", format: "full-date", archived: false, required: false, sharing: "only-me" },
+    { id: anniversary, name: "Anniversary", helpText: "", type: "date", format: "month-day", archived: false, required: false, sharing: "member-chooses" },
   ],
   layout: {
     sections: [{ id: datesSection, name: "Dates", icon: null, fieldIds: [birthday], subsections: [] }, {
@@ -319,9 +319,9 @@ it("moves a removed first section's dates to the next section and restores archi
   const { container, named, sectionNames, cleanup } = render({
     revision: 1,
     fields: [
-      { id: birthday, type: "date", name: "Birthday", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
-      { id: anniversary, type: "date", name: "Anniversary", helpText: "", format: "month-day", archived: false, sharing: "member-chooses" },
-      { id: soberDate, type: "date", name: "Sober date", helpText: "", format: "full-date", archived: true, sharing: "only-me" },
+      { id: birthday, type: "date", name: "Birthday", helpText: "", format: "month-day", archived: false, required: false, sharing: "member-chooses" },
+      { id: anniversary, type: "date", name: "Anniversary", helpText: "", format: "month-day", archived: false, required: false, sharing: "member-chooses" },
+      { id: soberDate, type: "date", name: "Sober date", helpText: "", format: "full-date", archived: true, required: false, sharing: "only-me" },
     ],
     layout: { sections: [
       { id: datesSection, name: "Dates", icon: null, fieldIds: [birthday], subsections: [] },
@@ -363,7 +363,7 @@ const withChoice: ProfileDateSettings = {
   fields: [
     ...initial.fields,
     {
-      id: volunteer, type: "choice", name: "Volunteer interests", helpText: "Tick what you like.", archived: false, sharing: "community-visible", selection: "multiple",
+      id: volunteer, type: "choice", name: "Volunteer interests", helpText: "Tick what you like.", archived: false, required: false, sharing: "community-visible", selection: "multiple",
       options: [{ id: optionIds[0] ?? "", label: "Can host" }, { id: optionIds[1] ?? "", label: "Can drive" }, { id: optionIds[2] ?? "", label: "Can set up" }],
     },
   ],
@@ -412,7 +412,7 @@ it("offers Community Visible only while adding a choice field and never for date
   const view = mount(withChoice);
   try {
     expect(Array.from(view.container.querySelectorAll('[aria-label="Widget Toolbox"] button'), (item) => item.getAttribute("aria-label")))
-      .toEqual(["Add date", "Add text", "Add link", "Add choice"]);
+      .toEqual(["Add date", "Add text", "Add link", "Add choice", "Add phone", "Add email"]);
     expect(view.container.querySelector('[aria-label="Widget Toolbox"]')?.textContent).toContain("Drag a widget into the layout, or select it to add one.");
     act(() => view.button("Add choice").click());
     expect(view.container.querySelector('[aria-label="Pending choice widget"]')?.textContent).toBe("New choice Pending");
@@ -434,7 +434,8 @@ it("offers Community Visible only while adding a choice field and never for date
     expect(inspector.textContent).toContain("Community Visible · Sharing fixed");
     expect(Array.from(inspector.querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Move to"]);
     act(() => view.button("Add widget to Dates").click());
-    expect(Array.from(view.container.querySelectorAll(".date-add-menu-popup button"), (item) => item.textContent)).toEqual(["Date", "Text", "Link", "Choice"]);
+    expect(Array.from(view.container.querySelectorAll(".date-add-menu-popup button"), (item) => item.textContent))
+      .toEqual(["Date", "Text", "Link", "Choice", "Phone", "Email"]);
   } finally {
     view.dispose();
   }
@@ -655,13 +656,166 @@ it("shows a saved multiple Choice's fixed selection and offers no selection sele
 it("adds each widget kind from a section's add menu", () => {
   const view = mount(initial);
   try {
-    for (const [kind, heading] of [["text", "Add Text Field"], ["link", "Add Link Field"], ["choice", "Add Choice Field"], ["date", "Add Date Field"]] as const) {
+    for (const [label, heading] of [
+      ["Text", "Add Text Field"], ["Link", "Add Link Field"], ["Choice", "Add Choice Field"], ["Date", "Add Date Field"],
+      ["Phone", "Add Phone Field"], ["Email", "Add Email Field"],
+    ] as const) {
       act(() => view.button("Add widget to Dates").click());
-      act(() => view.button(kind === "date" ? "Date" : kind === "text" ? "Text" : kind === "link" ? "Link" : "Choice", view.container.querySelector(".date-add-menu-popup") ?? view.container).click());
+      act(() => view.button(label, view.container.querySelector(".date-add-menu-popup") ?? view.container).click());
       expect(view.inspector().querySelector("h3")?.textContent).toBe(heading);
       act(() => view.button("Cancel").click());
     }
   } finally {
     view.dispose();
   }
+});
+
+it("adds Phone and Email widgets with the Date sharing policies and shows them in the sample member view", () => {
+  const view = mount(initial);
+  try {
+    for (const [kind, label, noun] of [["phone", "Phone", "number"], ["email", "Email", "email address"]] as const) {
+      act(() => view.button(`Add ${kind}`).click());
+      expect(view.container.querySelector(`[aria-label="Pending ${kind} widget"]`)?.textContent).toBe(`New ${kind} Pending`);
+      const inspector = view.inspector();
+      expect(inspector.querySelector("h3")?.textContent).toBe(`Add ${label} Field`);
+      const select = Array.from(inspector.querySelectorAll("select")).find((item) => item.labels?.[0]?.textContent === "Sharing options");
+      expect(select?.value).toBe("selected-or-community");
+      expect(Array.from(select?.options ?? [], (option) => option.textContent))
+        .toEqual(["Only Me", "Only Me or Selected Members", "Only Me or Community Members", "Only Me, Selected Members, or Community Members"]);
+      expect(Array.from(inspector.querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Sharing options"]);
+      act(() => {
+        if (select) {
+          select.value = "selected-members";
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+      expect(inspector.textContent).toContain(`pick specific members for this ${noun}.`);
+      view.type(view.input("Field name"), label === "Phone" ? "Mobile" : "Contact email");
+      act(() => view.button("Add field").click());
+    }
+    expect(view.button("Edit Mobile").textContent).toContain("Phone · Only Me or Selected Members");
+    expect(view.button("Edit Contact email").textContent).toContain("Email · Only Me or Selected Members");
+    expect(Array.from(view.container.querySelectorAll('aside[aria-label="Sample Member View"] dt'), (node) => node.textContent))
+      .toContain("Mobile");
+    act(() => view.button("Edit Mobile").click());
+    expect(view.inspector().textContent).toContain("Phone Field");
+    expect(view.inspector().textContent).not.toContain("Format fixed");
+    act(() => view.button("Add widget to Dates").click());
+    expect(Array.from(view.container.querySelectorAll(".date-add-menu-popup button"), (item) => item.textContent))
+      .toEqual(["Date", "Text", "Link", "Choice", "Phone", "Email"]);
+  } finally {
+    view.dispose();
+  }
+});
+
+describe("Required fields", () => {
+  const countsPath = `/api/communities/${community.id}/profile-dates/required-counts`;
+  const requiredBirthday: ProfileDateSettings = {
+    ...initial, fields: initial.fields.map((field) => field.id === birthday ? { ...field, required: true } : field),
+  };
+  const checkbox = (container: HTMLElement) => {
+    const found = [...container.querySelectorAll("label")].find((label) => label.textContent === "Required")?.querySelector("input");
+    if (!found) throw new Error("Missing Required checkbox");
+    return found;
+  };
+  const settle = () => act(async () => { await Promise.resolve(); });
+
+  it("offers a Required checkbox for every type, sent with the saved settings, and marks the sample view", async () => {
+    const requests: unknown[] = [];
+    const { container, named, cleanup } = render(withChoice);
+    vi.stubGlobal("fetch", vi.fn((_path: string, init?: RequestInit) => {
+      const saved = updateProfileDateSettingsSchema.parse(JSON.parse(typeof init?.body === "string" ? init.body : "{}"));
+      requests.push(saved.fields);
+      return Promise.resolve(Response.json({ revision: 8, fields: saved.fields, layout: saved.layout }));
+    }));
+    try {
+      expect(container.querySelector('aside[aria-label="Sample Member View"]')?.textContent).toContain("Fields are optional.");
+      for (const name of ["Edit Birthday", "Edit Volunteer interests"]) {
+        act(() => named(name).click());
+        expect(checkbox(container).checked).toBe(false);
+      }
+      act(() => checkbox(container).click());
+      const sample = container.querySelector('aside[aria-label="Sample Member View"]');
+      expect(sample?.textContent).toContain("Required fields are marked.");
+      const rows = [...(sample?.querySelectorAll("dt") ?? [])].map((term) => term.textContent + ":" + term.nextElementSibling?.textContent);
+      expect(rows.filter((row) => row.includes("Required")).map((row) => row.split(":")[0])).toEqual(["Volunteer interests"]);
+      await act(() => { named("Save changes").click(); return Promise.resolve(); });
+      expect(JSON.stringify(requests[0])).toContain('"required":true');
+      expect(JSON.stringify(requests[0]).match(/"required":true/g)).toHaveLength(1);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("lets an owner require a new field before adding it", () => {
+    const { container, named, cleanup } = render(initial);
+    try {
+      act(() => named("Add text").click());
+      expect(checkbox(container).checked).toBe(false);
+      act(() => checkbox(container).click());
+      expect(checkbox(container).checked).toBe(true);
+      const name = [...container.querySelectorAll("input")].find((input) => input.labels?.[0]?.textContent?.startsWith("Field name"));
+      if (!name) throw new Error("Missing field name");
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(name, "Home town");
+        name.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      act(() => named("Add field").click());
+      const row = [...container.querySelectorAll('aside[aria-label="Sample Member View"] dt')].find((term) => term.textContent === "Home town");
+      expect(row?.nextElementSibling?.textContent).toContain("Required");
+      expect(checkbox(container).checked).toBe(true);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("shows how many members have not completed a saved required field, without names", async () => {
+    const answers = [3, 1, 0];
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((path: string) => {
+      asked.push(path);
+      return Promise.resolve(Response.json({ fields: [{ fieldId: birthday, missing: answers.shift() ?? 0 }] }));
+    }));
+    const { container, named, cleanup } = render(requiredBirthday);
+    try {
+      expect(asked).toEqual([]);
+      act(() => named("Edit Birthday").click());
+      await settle();
+      expect(asked).toEqual([countsPath]);
+      expect(container.querySelector(".date-inspector")?.textContent).toContain("3 members haven’t completed this.");
+      act(() => checkbox(container).click());
+      expect(container.querySelector(".date-inspector")?.textContent).not.toContain("completed this");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it.each([[1, "1 member hasn’t completed this."], [0, "Every member has completed this."]])("words a count of %i", async (missing, text) => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ fields: [{ fieldId: birthday, missing }] }))));
+    const { container, named, cleanup } = render(requiredBirthday);
+    try {
+      act(() => named("Edit Birthday").click());
+      await settle();
+      expect(container.querySelector(".date-inspector")?.textContent).toContain(text);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("does not count a field that is not saved as required or fails to load", async () => {
+    const fetcher = vi.fn(() => Promise.resolve(new Response(null, { status: 500 })));
+    vi.stubGlobal("fetch", fetcher);
+    const { container, named, cleanup } = render(requiredBirthday);
+    try {
+      act(() => named("Edit First meeting").click());
+      await settle();
+      expect(fetcher).not.toHaveBeenCalled();
+      act(() => named("Edit Birthday").click());
+      await settle();
+      expect(container.querySelector(".date-inspector")?.textContent).toContain("We couldn’t count members.");
+      expect(container.querySelector(".date-inspector")?.textContent).not.toContain("Birthday member");
+    } finally {
+      cleanup();
+    }
+  });
 });

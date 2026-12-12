@@ -223,6 +223,10 @@ main { padding-top: 16px; }
 .outcome-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .reply-list > li[data-highlighted] { border-radius: var(--radius-md); background: var(--secondary); box-shadow: 0 0 0 var(--space-2) var(--secondary); }
 .reply-list > li:focus-visible { outline-offset: 2px; }
+/* A post that mentions the viewer: the same primary bar as a Chat message, on the inline-start edge. */
+.panel.post[data-mentions-you] { box-shadow: inset 3px 0 0 var(--primary), var(--elevation-1); }
+.reply-list > li[data-mentions-you] { padding-inline-start: var(--space-3); box-shadow: inset 3px 0 0 var(--primary); }
+.reply-list > li[data-mentions-you][data-highlighted] { box-shadow: inset 3px 0 0 var(--primary), 0 0 0 var(--space-2) var(--secondary); }
 @media (prefers-reduced-motion: no-preference) { .reply-list > li { transition: background-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard); } }
 .reply-form { border-top: 1px solid var(--border); padding-top: var(--space-4); }
 .author { font-weight: 600; overflow-wrap: anywhere; }
@@ -384,11 +388,31 @@ main { padding-top: 16px; }
 .chat-message.own-message { align-self: flex-end; border-end-start-radius: var(--radius-lg); border-end-end-radius: var(--radius-sm); background: color-mix(in srgb, var(--primary) 15%, var(--background)); }
 .chat-message[data-grouped] { margin-top: calc(-1 * var(--space-1)); }
 .chat-message[data-highlighted], .chat-message[data-selected] { box-shadow: 0 0 0 2px var(--primary); }
+/* A message that mentions the viewer: a primary bar on its inline-start edge, kept beside the highlight ring. */
+.chat-message[data-mentions-you] { box-shadow: inset 3px 0 0 var(--primary); }
+.chat-message[data-mentions-you]:is([data-highlighted], [data-selected]) { box-shadow: inset 3px 0 0 var(--primary), 0 0 0 2px var(--primary); }
 .chat-message:focus { outline: none; }
 .chat-message:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .chat-message-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); margin: 0; }
 .chat-message-meta .avatar { width: 28px; height: 28px; font-size: .75rem; }
-.chat-message > .reading-text { margin: 0; }
+.chat-sender { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.chat-sender:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.chat-sender .avatar { width: 28px; height: 28px; font-size: .75rem; }
+.chat-sender-card-header { display: flex; align-items: center; gap: var(--space-3); }
+.chat-sender-card-header h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.chat-message > .reading-text, .chat-message > .message-text { margin: 0; }
+.message-text { overflow-wrap: anywhere; }
+.message-text .message-mention { font-weight: 700; color: var(--primary); }
+.message-text > :first-child { margin-top: 0; }
+.message-text > :last-child { margin-bottom: 0; }
+.message-text p, .message-text ul, .message-text ol, .message-text pre, .message-text blockquote { margin-block: var(--space-1) 0; }
+.message-text ul, .message-text ol { padding-inline-start: var(--space-6); }
+.message-text li > p { margin: 0; }
+.message-text blockquote { padding-inline-start: var(--space-3); border-left: 3px solid var(--border-strong); color: var(--muted-foreground); }
+.message-text code { font-family: var(--font-mono); font-size: .875em; padding: 1px var(--space-1); border-radius: var(--radius-sm); background: var(--muted); }
+.message-text pre { padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-text pre code { padding: 0; background: none; font-size: .875rem; }
+.message-text hr { border: 0; border-top: 1px solid var(--border); margin-block: var(--space-2); }
 .chat-message > .chat-card, .chat-message > .chat-quote { margin-block: var(--space-1); }
 .chat-message-time { color: var(--muted-foreground); font-size: .6875rem; line-height: 1.2; }
 .chat-quote { display: block; padding: var(--space-2) var(--space-3); border: 0; border-left: 3px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--card); color: var(--muted-foreground); font-size: .875rem; }
@@ -422,9 +446,9 @@ main { padding-top: 16px; }
 .chat-dialog.chat-action-sheet { inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 32rem; max-height: 80dvh; border-end-start-radius: 0; border-end-end-radius: 0; padding-bottom: max(var(--space-5), env(safe-area-inset-bottom, 0px)); }
 .chat-action-sheet-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .chat-action-sheet-close.button { flex: none; width: 44px; padding: 0; }
-.chat-reaction-options { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chat-reaction-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 44px); gap: var(--space-2); }
 .chat-action-sheet .chat-reaction-options { justify-content: space-between; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--secondary); }
-.chat-reaction-option.button { width: 44px; min-height: 44px; padding: 0; border-color: var(--border); border-radius: var(--radius-full); background: var(--card); font-size: 1.25rem; line-height: 1; }
+.chat-reaction-option.button { width: 100%; min-height: 0; height: auto; aspect-ratio: 1; padding: 0; border-color: var(--border); border-radius: var(--radius-full); background: var(--card); font-size: 1.25rem; line-height: 1; }
 .chat-reaction-option[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary); box-shadow: 0 0 0 1px var(--primary); }
 .chat-reaction-option[aria-disabled="true"] { cursor: default; }
 .chat-action-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border); }
@@ -450,6 +474,12 @@ main { padding-top: 16px; }
 .chat-composer-menu { position: absolute; bottom: 100%; left: 0; z-index: 20; display: grid; min-width: 12rem; margin-bottom: var(--space-2); padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); box-shadow: var(--elevation-2); }
 .chat-composer-menu a, .chat-composer-menu button { display: flex; width: 100%; border: 0; background: transparent; font: inherit; text-align: start; cursor: pointer; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-sm, var(--radius-md)); color: inherit; text-decoration: none; white-space: nowrap; }
 .chat-composer-menu a:hover, .chat-composer-menu a:focus-visible, .chat-composer-menu button:hover, .chat-composer-menu button:focus-visible { background: var(--muted); }
+.mention-field { position: relative; }
+.mention-list { position: absolute; bottom: 100%; inset-inline-start: 0; z-index: 20; box-sizing: border-box; display: grid; min-width: 12rem; max-width: 100%; max-height: min(20rem, 45vh); margin: 0 0 var(--space-2); padding: var(--space-1); overflow: hidden auto; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); box-shadow: var(--elevation-2); }
+.mention-option { display: flex; align-items: center; min-width: 0; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-sm, var(--radius-md)); cursor: pointer; }
+.mention-option > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mention-option[aria-selected="true"], .mention-option:hover { background: var(--muted); }
+.chat-composer > .mention-list { inset-inline: 20px auto; max-width: calc(100% - 40px); }
 .chat-replying { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--muted); }
 
 /* Direct messages: the rail group and Messages tab, the header icons and actions, the notices that replace the composer, and the list and picker. */
@@ -597,6 +627,7 @@ main { padding-top: 16px; }
   .chat-context { margin: 10px 14px; }
   .chat-panel > .button { margin-inline: 14px; }
   .chat-timeline, .chat-composer { padding-inline: 14px; }
+  .chat-composer > .mention-list { inset-inline-start: 14px; max-width: calc(100% - 28px); }
   .chat-header { padding-inline: 0; }
   /* The feed page: two natural-width tabs with search at the right end, and a panel that runs to the screen edges. */
   .chat-page:not(.chat-search-page) .chat-workspace { gap: 0; }

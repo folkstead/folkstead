@@ -9,7 +9,7 @@ import { createMeetupBallotSchema, meetupBallotMaxOptions } from "@folkstead/con
 import { BackLink, Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { NoticeContext } from "../../state";
 import { SuggestedTimes } from "../usual-times/suggested-times";
-import { localZone, modeLabels } from "./meetup-time";
+import { modeLabels } from "./meetup-time";
 import { ballotPath, useMeetupWrite } from "./resource";
 import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
 
@@ -30,15 +30,15 @@ const joinHints = {
   hybrid: "The location and meeting link are entered when a time is chosen.",
 };
 
-function makeDraft(): Draft {
+function makeDraft(communityZone: string): Draft {
   return {
-    title: "", description: "", planningZone: localZone(), durationMinutes: "60", mode: "in-person",
+    title: "", description: "", planningZone: communityZone, durationMinutes: "60", mode: "in-person",
     times: [{ localStart: "", utcOffsetMinutes: null }, { localStart: "", utcOffsetMinutes: null }],
   };
 }
 
 export function BallotForm({ community }: { community: Community }) {
-  const [initial] = useState(makeDraft);
+  const [initial] = useState(() => makeDraft(community.timeZone));
   const [draft, setDraft] = useState(initial);
   const [saved, setSaved] = useState<string>();
   const action = useMeetupWrite();

@@ -1,0 +1,5921 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "dfd21e46-c109-4a80-a6af-f74f5c3c2db2",
+  "prevId": "24d3b618-394e-49d4-8092-3cd61fd68ed1",
+  "tables": {
+    "account": {
+      "name": "account",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "access_token": {
+          "name": "access_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id_token": {
+          "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "access_token_expires_at": {
+          "name": "access_token_expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refresh_token_expires_at": {
+          "name": "refresh_token_expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "account_user": {
+          "name": "account_user",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "account_user_id_user_id_fk": {
+          "name": "account_user_id_user_id_fk",
+          "tableFrom": "account",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "account_usual_times": {
+      "name": "account_usual_times",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "slots": {
+          "name": "slots",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "account_usual_times_account_id_user_id_fk": {
+          "name": "account_usual_times_account_id_user_id_fk",
+          "tableFrom": "account_usual_times",
+          "tableTo": "user",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "chat_change": {
+      "name": "chat_change",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feed": {
+          "name": "feed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cursor": {
+          "name": "cursor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_version": {
+          "name": "message_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "chat_change_message": {
+          "name": "chat_change_message",
+          "columns": [
+            "community_id",
+            "feed",
+            "message_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "chat_change_community_id_feed_chat_feed_head_community_id_feed_fk": {
+          "name": "chat_change_community_id_feed_chat_feed_head_community_id_feed_fk",
+          "tableFrom": "chat_change",
+          "tableTo": "chat_feed_head",
+          "columnsFrom": [
+            "community_id",
+            "feed"
+          ],
+          "columnsTo": [
+            "community_id",
+            "feed"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "chat_change_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
+          "name": "chat_change_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
+          "tableFrom": "chat_change",
+          "tableTo": "chat_message",
+          "columnsFrom": [
+            "community_id",
+            "feed",
+            "message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "feed",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "chat_change_community_id_feed_cursor_pk": {
+          "columns": [
+            "community_id",
+            "feed",
+            "cursor"
+          ],
+          "name": "chat_change_community_id_feed_cursor_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "chat_feed_head": {
+      "name": "chat_feed_head",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feed": {
+          "name": "feed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_head": {
+          "name": "message_head",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "change_head": {
+          "name": "change_head",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "chat_feed_head_community_id_community_id_fk": {
+          "name": "chat_feed_head_community_id_community_id_fk",
+          "tableFrom": "chat_feed_head",
+          "tableTo": "community",
+          "columnsFrom": [
+            "community_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "chat_feed_head_community_id_feed_pk": {
+          "columns": [
+            "community_id",
+            "feed"
+          ],
+          "name": "chat_feed_head_community_id_feed_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "chat_message": {
+      "name": "chat_message",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feed": {
+          "name": "feed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_operation_key": {
+          "name": "create_operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_fingerprint": {
+          "name": "create_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "reaction_revision": {
+          "name": "reaction_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "pinned_at": {
+          "name": "pinned_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pin_revision": {
+          "name": "pin_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "quote_message_id": {
+          "name": "quote_message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notice_kind": {
+          "name": "notice_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notice_meetup_id": {
+          "name": "notice_meetup_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notice_shared": {
+          "name": "notice_shared",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "chat_message_create_operation": {
+          "name": "chat_message_create_operation",
+          "columns": [
+            "community_id",
+            "feed",
+            "author_id",
+            "create_operation_key"
+          ],
+          "isUnique": true
+        },
+        "chat_message_timeline": {
+          "name": "chat_message_timeline",
+          "columns": [
+            "community_id",
+            "feed",
+            "sequence"
+          ],
+          "isUnique": false
+        },
+        "chat_message_quote": {
+          "name": "chat_message_quote",
+          "columns": [
+            "community_id",
+            "feed",
+            "quote_message_id"
+          ],
+          "isUnique": false
+        },
+        "chat_message_pins": {
+          "name": "chat_message_pins",
+          "columns": [
+            "community_id",
+            "feed",
+            "pinned_at",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "chat_message_join_notice": {
+          "name": "chat_message_join_notice",
+          "columns": [
+            "community_id",
+            "author_id"
+          ],
+          "isUnique": true,
+          "where": "\"chat_message\".\"notice_kind\" = 'member-joined'"
+        },
+        "chat_message_notice_meetup": {
+          "name": "chat_message_notice_meetup",
+          "columns": [
+            "community_id",
+            "notice_meetup_id"
+          ],
+          "isUnique": false,
+          "where": "\"chat_message\".\"notice_kind\" = 'meetup-attendance'"
+        },
+        "chat_message_attendance_notice": {
+          "name": "chat_message_attendance_notice",
+          "columns": [
+            "community_id",
+            "author_id",
+            "notice_meetup_id"
+          ],
+          "isUnique": true,
+          "where": "\"chat_message\".\"notice_kind\" = 'meetup-attendance' and \"chat_message\".\"removed_at\" is null"
+        },
+        "chat_message_community_feed_id": {
+          "name": "chat_message_community_feed_id",
+          "columns": [
+            "community_id",
+            "feed",
+            "id"
+          ],
+          "isUnique": true
+        },
+        "chat_message_sequence": {
+          "name": "chat_message_sequence",
+          "columns": [
+            "community_id",
+            "feed",
+            "sequence"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "chat_message_notice_meetup_id_meetup_id_fk": {
+          "name": "chat_message_notice_meetup_id_meetup_id_fk",
+          "tableFrom": "chat_message",
+          "tableTo": "meetup",
+          "columnsFrom": [
+            "notice_meetup_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_message_community_id_author_id_membership_community_id_id_fk": {
+          "name": "chat_message_community_id_author_id_membership_community_id_id_fk",
+          "tableFrom": "chat_message",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "author_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_message_community_id_feed_quote_message_id_chat_message_community_id_feed_id_fk": {
+          "name": "chat_message_community_id_feed_quote_message_id_chat_message_community_id_feed_id_fk",
+          "tableFrom": "chat_message",
+          "tableTo": "chat_message",
+          "columnsFrom": [
+            "community_id",
+            "feed",
+            "quote_message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "feed",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "chat_message_notice_shape": {
+          "name": "chat_message_notice_shape",
+          "value": "(\"chat_message\".\"notice_kind\" is null and \"chat_message\".\"notice_meetup_id\" is null and \"chat_message\".\"notice_shared\" is null)\n    or (\"chat_message\".\"notice_kind\" = 'member-joined' and \"chat_message\".\"feed\" = 'community' and \"chat_message\".\"body\" is null and \"chat_message\".\"notice_meetup_id\" is null and \"chat_message\".\"notice_shared\" is null)\n    or (\"chat_message\".\"notice_kind\" = 'meetup-attendance' and \"chat_message\".\"feed\" = 'community' and \"chat_message\".\"body\" is null and \"chat_message\".\"notice_meetup_id\" is not null and \"chat_message\".\"notice_shared\" is not null)"
+        }
+      }
+    },
+    "chat_message_meetup": {
+      "name": "chat_message_meetup",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feed": {
+          "name": "feed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "meetup_id": {
+          "name": "meetup_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "chat_message_meetup_reference": {
+          "name": "chat_message_meetup_reference",
+          "columns": [
+            "community_id",
+            "meetup_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "chat_message_meetup_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
+          "name": "chat_message_meetup_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
+          "tableFrom": "chat_message_meetup",
+          "tableTo": "chat_message",
+          "columnsFrom": [
+            "community_id",
+            "feed",
+            "message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "feed",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_message_meetup_community_id_meetup_id_meetup_community_id_id_fk": {
+          "name": "chat_message_meetup_community_id_meetup_id_meetup_community_id_id_fk",
+          "tableFrom": "chat_message_meetup",
+          "tableTo": "meetup",
+          "columnsFrom": [
+            "community_id",
+            "meetup_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "chat_message_meetup_community_id_feed_message_id_pk": {
+          "columns": [
+            "community_id",
+            "feed",
+            "message_id"
+          ],
+          "name": "chat_message_meetup_community_id_feed_message_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "chat_message_meetup_feed": {
+          "name": "chat_message_meetup_feed",
+          "value": "\"chat_message_meetup\".\"feed\" = 'community'"
+        }
+      }
+    },
+    "chat_message_mention": {
+      "name": "chat_message_mention",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feed": {
+          "name": "feed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "start_offset": {
+          "name": "start_offset",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "end_offset": {
+          "name": "end_offset",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "chat_message_mention_member": {
+          "name": "chat_message_mention_member",
+          "columns": [
+            "community_id",
+            "member_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "chat_message_mention_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
+          "name": "chat_message_mention_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
+          "tableFrom": "chat_message_mention",
+          "tableTo": "chat_message",
+          "columnsFrom": [
+            "community_id",
+            "feed",
+            "message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "feed",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_message_mention_community_id_member_id_membership_community_id_id_fk": {
+          "name": "chat_message_mention_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "chat_message_mention",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "chat_message_mention_community_id_feed_message_id_start_offset_pk": {
+          "columns": [
+            "community_id",
+            "feed",
+            "message_id",
+            "start_offset"
+          ],
+          "name": "chat_message_mention_community_id_feed_message_id_start_offset_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "chat_message_mention_span": {
+          "name": "chat_message_mention_span",
+          "value": "\"chat_message_mention\".\"start_offset\" >= 0 and \"chat_message_mention\".\"end_offset\" > \"chat_message_mention\".\"start_offset\""
+        }
+      }
+    },
+    "chat_message_report": {
+      "name": "chat_message_report",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feed": {
+          "name": "feed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_version": {
+          "name": "message_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reporter_id": {
+          "name": "reporter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reported_id": {
+          "name": "reported_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "audience": {
+          "name": "audience",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "operation_key": {
+          "name": "operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evidence_text": {
+          "name": "evidence_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "attachment_kind": {
+          "name": "attachment_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "attachment_title": {
+          "name": "attachment_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'open'"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolver_id": {
+          "name": "resolver_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolved_by_staff_id": {
+          "name": "resolved_by_staff_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolve_operation_key": {
+          "name": "resolve_operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolve_fingerprint": {
+          "name": "resolve_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "chat_message_report_operation": {
+          "name": "chat_message_report_operation",
+          "columns": [
+            "community_id",
+            "reporter_id",
+            "operation_key"
+          ],
+          "isUnique": true
+        },
+        "chat_message_report_open": {
+          "name": "chat_message_report_open",
+          "columns": [
+            "community_id",
+            "feed",
+            "message_id",
+            "reporter_id"
+          ],
+          "isUnique": true,
+          "where": "\"chat_message_report\".\"status\" = 'open'"
+        },
+        "chat_message_report_review": {
+          "name": "chat_message_report_review",
+          "columns": [
+            "community_id",
+            "submitted_at",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "chat_message_report_reporter": {
+          "name": "chat_message_report_reporter",
+          "columns": [
+            "community_id",
+            "reporter_id",
+            "submitted_at"
+          ],
+          "isUnique": false
+        },
+        "chat_message_report_expiry": {
+          "name": "chat_message_report_expiry",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "chat_message_report_resolved_by_staff_id_user_id_fk": {
+          "name": "chat_message_report_resolved_by_staff_id_user_id_fk",
+          "tableFrom": "chat_message_report",
+          "tableTo": "user",
+          "columnsFrom": [
+            "resolved_by_staff_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_message_report_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
+          "name": "chat_message_report_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
+          "tableFrom": "chat_message_report",
+          "tableTo": "chat_message",
+          "columnsFrom": [
+            "community_id",
+            "feed",
+            "message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "feed",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_message_report_community_id_reporter_id_membership_community_id_id_fk": {
+          "name": "chat_message_report_community_id_reporter_id_membership_community_id_id_fk",
+          "tableFrom": "chat_message_report",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "reporter_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_message_report_community_id_reported_id_membership_community_id_id_fk": {
+          "name": "chat_message_report_community_id_reported_id_membership_community_id_id_fk",
+          "tableFrom": "chat_message_report",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "reported_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_message_report_community_id_resolver_id_membership_community_id_id_fk": {
+          "name": "chat_message_report_community_id_resolver_id_membership_community_id_id_fk",
+          "tableFrom": "chat_message_report",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "resolver_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "chat_message_thread": {
+      "name": "chat_message_thread",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feed": {
+          "name": "feed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "chat_message_thread_reference": {
+          "name": "chat_message_thread_reference",
+          "columns": [
+            "community_id",
+            "thread_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "chat_message_thread_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
+          "name": "chat_message_thread_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
+          "tableFrom": "chat_message_thread",
+          "tableTo": "chat_message",
+          "columnsFrom": [
+            "community_id",
+            "feed",
+            "message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "feed",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_message_thread_community_id_thread_id_thread_community_id_id_fk": {
+          "name": "chat_message_thread_community_id_thread_id_thread_community_id_id_fk",
+          "tableFrom": "chat_message_thread",
+          "tableTo": "thread",
+          "columnsFrom": [
+            "community_id",
+            "thread_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "chat_message_thread_community_id_feed_message_id_pk": {
+          "columns": [
+            "community_id",
+            "feed",
+            "message_id"
+          ],
+          "name": "chat_message_thread_community_id_feed_message_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "chat_message_thread_feed": {
+          "name": "chat_message_thread_feed",
+          "value": "\"chat_message_thread\".\"feed\" = 'community'"
+        }
+      }
+    },
+    "chat_moderation_action": {
+      "name": "chat_moderation_action",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feed": {
+          "name": "feed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "chat_moderation_message": {
+          "name": "chat_moderation_message",
+          "columns": [
+            "community_id",
+            "feed",
+            "message_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "chat_moderation_action_community_id_actor_id_membership_community_id_id_fk": {
+          "name": "chat_moderation_action_community_id_actor_id_membership_community_id_id_fk",
+          "tableFrom": "chat_moderation_action",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "actor_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_moderation_action_community_id_target_id_membership_community_id_id_fk": {
+          "name": "chat_moderation_action_community_id_target_id_membership_community_id_id_fk",
+          "tableFrom": "chat_moderation_action",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "target_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_moderation_action_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
+          "name": "chat_moderation_action_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
+          "tableFrom": "chat_moderation_action",
+          "tableTo": "chat_message",
+          "columnsFrom": [
+            "community_id",
+            "feed",
+            "message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "feed",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "chat_mutation": {
+      "name": "chat_mutation",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feed": {
+          "name": "feed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "operation_key": {
+          "name": "operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "chat_mutation_community_id_member_id_membership_community_id_id_fk": {
+          "name": "chat_mutation_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "chat_mutation",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_mutation_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
+          "name": "chat_mutation_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
+          "tableFrom": "chat_mutation",
+          "tableTo": "chat_message",
+          "columnsFrom": [
+            "community_id",
+            "feed",
+            "message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "feed",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "chat_mutation_community_id_feed_member_id_operation_key_pk": {
+          "columns": [
+            "community_id",
+            "feed",
+            "member_id",
+            "operation_key"
+          ],
+          "name": "chat_mutation_community_id_feed_member_id_operation_key_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "chat_reaction": {
+      "name": "chat_reaction",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feed": {
+          "name": "feed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "emoji": {
+          "name": "emoji",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "chat_reaction_community_id_feed_message_id_chat_message_community_id_feed_id_fk": {
+          "name": "chat_reaction_community_id_feed_message_id_chat_message_community_id_feed_id_fk",
+          "tableFrom": "chat_reaction",
+          "tableTo": "chat_message",
+          "columnsFrom": [
+            "community_id",
+            "feed",
+            "message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "feed",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_reaction_community_id_member_id_membership_community_id_id_fk": {
+          "name": "chat_reaction_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "chat_reaction",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "chat_reaction_community_id_feed_message_id_emoji_member_id_pk": {
+          "columns": [
+            "community_id",
+            "feed",
+            "message_id",
+            "emoji",
+            "member_id"
+          ],
+          "name": "chat_reaction_community_id_feed_message_id_emoji_member_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "chat_reaction_emoji": {
+          "name": "chat_reaction_emoji",
+          "value": "\"emoji\" in ('like', 'love', 'laugh', 'celebrate', 'surprised', 'folded-hands')"
+        }
+      }
+    },
+    "chat_read_position": {
+      "name": "chat_read_position",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feed": {
+          "name": "feed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "history_floor": {
+          "name": "history_floor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "chat_read_position_community_id_member_id_membership_community_id_id_fk": {
+          "name": "chat_read_position_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "chat_read_position",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "chat_read_position_community_id_feed_member_id_pk": {
+          "columns": [
+            "community_id",
+            "feed",
+            "member_id"
+          ],
+          "name": "chat_read_position_community_id_feed_member_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "community": {
+      "name": "community",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "guidelines": {
+          "name": "guidelines",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "theme": {
+          "name": "theme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "chat_history": {
+          "name": "chat_history",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'all'"
+        },
+        "direct_messages": {
+          "name": "direct_messages",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'on'"
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'UTC'"
+        },
+        "join_notices": {
+          "name": "join_notices",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'on'"
+        },
+        "attendance_notices": {
+          "name": "attendance_notices",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'on'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "community_slug_unique": {
+          "name": "community_slug_unique",
+          "columns": [
+            "slug"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "community_logo": {
+      "name": "community_logo",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "storage_key": {
+          "name": "storage_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "uploader_id": {
+          "name": "uploader_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "community_logo_storage_key_unique": {
+          "name": "community_logo_storage_key_unique",
+          "columns": [
+            "storage_key"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "community_logo_community_id_community_id_fk": {
+          "name": "community_logo_community_id_community_id_fk",
+          "tableFrom": "community_logo",
+          "tableTo": "community",
+          "columnsFrom": [
+            "community_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "community_logo_community_id_uploader_id_membership_community_id_id_fk": {
+          "name": "community_logo_community_id_uploader_id_membership_community_id_id_fk",
+          "tableFrom": "community_logo",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "uploader_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "direct_block": {
+      "name": "direct_block",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "blocker_id": {
+          "name": "blocker_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "direct_block_community_id_conversation_id_direct_conversation_community_id_id_fk": {
+          "name": "direct_block_community_id_conversation_id_direct_conversation_community_id_id_fk",
+          "tableFrom": "direct_block",
+          "tableTo": "direct_conversation",
+          "columnsFrom": [
+            "community_id",
+            "conversation_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_block_community_id_blocker_id_membership_community_id_id_fk": {
+          "name": "direct_block_community_id_blocker_id_membership_community_id_id_fk",
+          "tableFrom": "direct_block",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "blocker_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "direct_block_community_id_conversation_id_blocker_id_pk": {
+          "columns": [
+            "community_id",
+            "conversation_id",
+            "blocker_id"
+          ],
+          "name": "direct_block_community_id_conversation_id_blocker_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "direct_conversation": {
+      "name": "direct_conversation",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "low_member_id": {
+          "name": "low_member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "high_member_id": {
+          "name": "high_member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_by_id": {
+          "name": "created_by_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_operation_key": {
+          "name": "create_operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_fingerprint": {
+          "name": "create_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_head": {
+          "name": "message_head",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "change_head": {
+          "name": "change_head",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_activity_at": {
+          "name": "last_activity_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "direct_conversation_create_operation": {
+          "name": "direct_conversation_create_operation",
+          "columns": [
+            "community_id",
+            "created_by_id",
+            "create_operation_key"
+          ],
+          "isUnique": true
+        },
+        "direct_conversation_high_member": {
+          "name": "direct_conversation_high_member",
+          "columns": [
+            "community_id",
+            "high_member_id"
+          ],
+          "isUnique": false
+        },
+        "direct_conversation_created": {
+          "name": "direct_conversation_created",
+          "columns": [
+            "community_id",
+            "created_by_id",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "direct_conversation_community_id": {
+          "name": "direct_conversation_community_id",
+          "columns": [
+            "community_id",
+            "id"
+          ],
+          "isUnique": true
+        },
+        "direct_conversation_pair": {
+          "name": "direct_conversation_pair",
+          "columns": [
+            "community_id",
+            "low_member_id",
+            "high_member_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "direct_conversation_community_id_low_member_id_membership_community_id_id_fk": {
+          "name": "direct_conversation_community_id_low_member_id_membership_community_id_id_fk",
+          "tableFrom": "direct_conversation",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "low_member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_conversation_community_id_high_member_id_membership_community_id_id_fk": {
+          "name": "direct_conversation_community_id_high_member_id_membership_community_id_id_fk",
+          "tableFrom": "direct_conversation",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "high_member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "direct_conversation_ordered_pair": {
+          "name": "direct_conversation_ordered_pair",
+          "value": "\"direct_conversation\".\"low_member_id\" < \"direct_conversation\".\"high_member_id\""
+        },
+        "direct_conversation_creator": {
+          "name": "direct_conversation_creator",
+          "value": "\"direct_conversation\".\"created_by_id\" in (\"direct_conversation\".\"low_member_id\", \"direct_conversation\".\"high_member_id\")"
+        }
+      }
+    },
+    "direct_message": {
+      "name": "direct_message",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_operation_key": {
+          "name": "create_operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_fingerprint": {
+          "name": "create_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "reaction_revision": {
+          "name": "reaction_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "quote_message_id": {
+          "name": "quote_message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "direct_message_create_operation": {
+          "name": "direct_message_create_operation",
+          "columns": [
+            "community_id",
+            "conversation_id",
+            "author_id",
+            "create_operation_key"
+          ],
+          "isUnique": true
+        },
+        "direct_message_quote": {
+          "name": "direct_message_quote",
+          "columns": [
+            "community_id",
+            "conversation_id",
+            "quote_message_id"
+          ],
+          "isUnique": false
+        },
+        "direct_message_conversation_id": {
+          "name": "direct_message_conversation_id",
+          "columns": [
+            "community_id",
+            "conversation_id",
+            "id"
+          ],
+          "isUnique": true
+        },
+        "direct_message_sequence": {
+          "name": "direct_message_sequence",
+          "columns": [
+            "community_id",
+            "conversation_id",
+            "sequence"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "direct_message_community_id_conversation_id_direct_conversation_community_id_id_fk": {
+          "name": "direct_message_community_id_conversation_id_direct_conversation_community_id_id_fk",
+          "tableFrom": "direct_message",
+          "tableTo": "direct_conversation",
+          "columnsFrom": [
+            "community_id",
+            "conversation_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_message_community_id_author_id_membership_community_id_id_fk": {
+          "name": "direct_message_community_id_author_id_membership_community_id_id_fk",
+          "tableFrom": "direct_message",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "author_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_message_community_id_conversation_id_quote_message_id_direct_message_community_id_conversation_id_id_fk": {
+          "name": "direct_message_community_id_conversation_id_quote_message_id_direct_message_community_id_conversation_id_id_fk",
+          "tableFrom": "direct_message",
+          "tableTo": "direct_message",
+          "columnsFrom": [
+            "community_id",
+            "conversation_id",
+            "quote_message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "conversation_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "direct_message_change": {
+      "name": "direct_message_change",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cursor": {
+          "name": "cursor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_version": {
+          "name": "message_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "direct_message_change_message": {
+          "name": "direct_message_change_message",
+          "columns": [
+            "community_id",
+            "conversation_id",
+            "message_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "direct_message_change_community_id_conversation_id_direct_conversation_community_id_id_fk": {
+          "name": "direct_message_change_community_id_conversation_id_direct_conversation_community_id_id_fk",
+          "tableFrom": "direct_message_change",
+          "tableTo": "direct_conversation",
+          "columnsFrom": [
+            "community_id",
+            "conversation_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_message_change_community_id_conversation_id_message_id_direct_message_community_id_conversation_id_id_fk": {
+          "name": "direct_message_change_community_id_conversation_id_message_id_direct_message_community_id_conversation_id_id_fk",
+          "tableFrom": "direct_message_change",
+          "tableTo": "direct_message",
+          "columnsFrom": [
+            "community_id",
+            "conversation_id",
+            "message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "conversation_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "direct_message_change_community_id_conversation_id_cursor_pk": {
+          "columns": [
+            "community_id",
+            "conversation_id",
+            "cursor"
+          ],
+          "name": "direct_message_change_community_id_conversation_id_cursor_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "direct_message_reaction": {
+      "name": "direct_message_reaction",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "emoji": {
+          "name": "emoji",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "direct_message_reaction_community_id_conversation_id_message_id_direct_message_community_id_conversation_id_id_fk": {
+          "name": "direct_message_reaction_community_id_conversation_id_message_id_direct_message_community_id_conversation_id_id_fk",
+          "tableFrom": "direct_message_reaction",
+          "tableTo": "direct_message",
+          "columnsFrom": [
+            "community_id",
+            "conversation_id",
+            "message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "conversation_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_message_reaction_community_id_member_id_membership_community_id_id_fk": {
+          "name": "direct_message_reaction_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "direct_message_reaction",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "direct_message_reaction_community_id_conversation_id_message_id_emoji_member_id_pk": {
+          "columns": [
+            "community_id",
+            "conversation_id",
+            "message_id",
+            "emoji",
+            "member_id"
+          ],
+          "name": "direct_message_reaction_community_id_conversation_id_message_id_emoji_member_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "direct_message_reaction_emoji": {
+          "name": "direct_message_reaction_emoji",
+          "value": "\"emoji\" in ('like', 'love', 'laugh', 'celebrate', 'surprised', 'folded-hands')"
+        }
+      }
+    },
+    "direct_message_report": {
+      "name": "direct_message_report",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_version": {
+          "name": "message_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reporter_id": {
+          "name": "reporter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reported_id": {
+          "name": "reported_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "audience": {
+          "name": "audience",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "operation_key": {
+          "name": "operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evidence_text": {
+          "name": "evidence_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'open'"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolver_id": {
+          "name": "resolver_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolved_by_staff_id": {
+          "name": "resolved_by_staff_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolve_operation_key": {
+          "name": "resolve_operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolve_fingerprint": {
+          "name": "resolve_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "direct_message_report_operation": {
+          "name": "direct_message_report_operation",
+          "columns": [
+            "community_id",
+            "reporter_id",
+            "operation_key"
+          ],
+          "isUnique": true
+        },
+        "direct_message_report_open": {
+          "name": "direct_message_report_open",
+          "columns": [
+            "community_id",
+            "message_id",
+            "reporter_id"
+          ],
+          "isUnique": true,
+          "where": "\"direct_message_report\".\"status\" = 'open'"
+        },
+        "direct_message_report_review": {
+          "name": "direct_message_report_review",
+          "columns": [
+            "community_id",
+            "submitted_at",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "direct_message_report_reporter": {
+          "name": "direct_message_report_reporter",
+          "columns": [
+            "community_id",
+            "reporter_id",
+            "submitted_at"
+          ],
+          "isUnique": false
+        },
+        "direct_message_report_expiry": {
+          "name": "direct_message_report_expiry",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "direct_message_report_resolved_by_staff_id_user_id_fk": {
+          "name": "direct_message_report_resolved_by_staff_id_user_id_fk",
+          "tableFrom": "direct_message_report",
+          "tableTo": "user",
+          "columnsFrom": [
+            "resolved_by_staff_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_message_report_community_id_conversation_id_message_id_direct_message_community_id_conversation_id_id_fk": {
+          "name": "direct_message_report_community_id_conversation_id_message_id_direct_message_community_id_conversation_id_id_fk",
+          "tableFrom": "direct_message_report",
+          "tableTo": "direct_message",
+          "columnsFrom": [
+            "community_id",
+            "conversation_id",
+            "message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "conversation_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_message_report_community_id_reporter_id_membership_community_id_id_fk": {
+          "name": "direct_message_report_community_id_reporter_id_membership_community_id_id_fk",
+          "tableFrom": "direct_message_report",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "reporter_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_message_report_community_id_reported_id_membership_community_id_id_fk": {
+          "name": "direct_message_report_community_id_reported_id_membership_community_id_id_fk",
+          "tableFrom": "direct_message_report",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "reported_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_message_report_community_id_resolver_id_membership_community_id_id_fk": {
+          "name": "direct_message_report_community_id_resolver_id_membership_community_id_id_fk",
+          "tableFrom": "direct_message_report",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "resolver_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "direct_message_report_outcome": {
+          "name": "direct_message_report_outcome",
+          "value": "\"direct_message_report\".\"outcome\" is null or \"direct_message_report\".\"outcome\" <> 'message-removed'"
+        }
+      }
+    },
+    "direct_mutation": {
+      "name": "direct_mutation",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "operation_key": {
+          "name": "operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "direct_mutation_community_id_member_id_membership_community_id_id_fk": {
+          "name": "direct_mutation_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "direct_mutation",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_mutation_community_id_conversation_id_message_id_direct_message_community_id_conversation_id_id_fk": {
+          "name": "direct_mutation_community_id_conversation_id_message_id_direct_message_community_id_conversation_id_id_fk",
+          "tableFrom": "direct_mutation",
+          "tableTo": "direct_message",
+          "columnsFrom": [
+            "community_id",
+            "conversation_id",
+            "message_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "conversation_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "direct_mutation_community_id_conversation_id_member_id_operation_key_pk": {
+          "columns": [
+            "community_id",
+            "conversation_id",
+            "member_id",
+            "operation_key"
+          ],
+          "name": "direct_mutation_community_id_conversation_id_member_id_operation_key_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "direct_mute": {
+      "name": "direct_mute",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "direct_mute_community_id_conversation_id_direct_conversation_community_id_id_fk": {
+          "name": "direct_mute_community_id_conversation_id_direct_conversation_community_id_id_fk",
+          "tableFrom": "direct_mute",
+          "tableTo": "direct_conversation",
+          "columnsFrom": [
+            "community_id",
+            "conversation_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_mute_community_id_member_id_membership_community_id_id_fk": {
+          "name": "direct_mute_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "direct_mute",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "direct_mute_community_id_conversation_id_member_id_pk": {
+          "columns": [
+            "community_id",
+            "conversation_id",
+            "member_id"
+          ],
+          "name": "direct_mute_community_id_conversation_id_member_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "direct_read_position": {
+      "name": "direct_read_position",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "direct_read_position_community_id_conversation_id_direct_conversation_community_id_id_fk": {
+          "name": "direct_read_position_community_id_conversation_id_direct_conversation_community_id_id_fk",
+          "tableFrom": "direct_read_position",
+          "tableTo": "direct_conversation",
+          "columnsFrom": [
+            "community_id",
+            "conversation_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_read_position_community_id_member_id_membership_community_id_id_fk": {
+          "name": "direct_read_position_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "direct_read_position",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "direct_read_position_community_id_conversation_id_member_id_pk": {
+          "columns": [
+            "community_id",
+            "conversation_id",
+            "member_id"
+          ],
+          "name": "direct_read_position_community_id_conversation_id_member_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "invitation": {
+      "name": "invitation",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "delivery_status": {
+          "name": "delivery_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'pending'"
+        }
+      },
+      "indexes": {
+        "invitation_token_hash_unique": {
+          "name": "invitation_token_hash_unique",
+          "columns": [
+            "token_hash"
+          ],
+          "isUnique": true
+        },
+        "invitation_community_email": {
+          "name": "invitation_community_email",
+          "columns": [
+            "community_id",
+            "email"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "invitation_community_id_community_id_fk": {
+          "name": "invitation_community_id_community_id_fk",
+          "tableFrom": "invitation",
+          "tableTo": "community",
+          "columnsFrom": [
+            "community_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "meetup": {
+      "name": "meetup",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_operation_key": {
+          "name": "create_operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_fingerprint": {
+          "name": "create_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "start_at": {
+          "name": "start_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "planning_zone": {
+          "name": "planning_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "duration_minutes": {
+          "name": "duration_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "meeting_url": {
+          "name": "meeting_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "arrival_note": {
+          "name": "arrival_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'proposed'"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "proposal_revision": {
+          "name": "proposal_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "meetup_create_operation": {
+          "name": "meetup_create_operation",
+          "columns": [
+            "community_id",
+            "organizer_id",
+            "create_operation_key"
+          ],
+          "isUnique": true
+        },
+        "meetup_page": {
+          "name": "meetup_page",
+          "columns": [
+            "community_id",
+            "start_at",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "meetup_community_id": {
+          "name": "meetup_community_id",
+          "columns": [
+            "community_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "meetup_community_id_organizer_id_membership_community_id_id_fk": {
+          "name": "meetup_community_id_organizer_id_membership_community_id_id_fk",
+          "tableFrom": "meetup",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "organizer_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "meetup_ballot": {
+      "name": "meetup_ballot",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_operation_key": {
+          "name": "create_operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_fingerprint": {
+          "name": "create_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "planning_zone": {
+          "name": "planning_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "duration_minutes": {
+          "name": "duration_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'open'"
+        },
+        "meetup_id": {
+          "name": "meetup_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "meetup_ballot_create_operation": {
+          "name": "meetup_ballot_create_operation",
+          "columns": [
+            "community_id",
+            "organizer_id",
+            "create_operation_key"
+          ],
+          "isUnique": true
+        },
+        "meetup_ballot_meetup": {
+          "name": "meetup_ballot_meetup",
+          "columns": [
+            "community_id",
+            "meetup_id"
+          ],
+          "isUnique": true
+        },
+        "meetup_ballot_open": {
+          "name": "meetup_ballot_open",
+          "columns": [
+            "community_id",
+            "status"
+          ],
+          "isUnique": false
+        },
+        "meetup_ballot_community_id": {
+          "name": "meetup_ballot_community_id",
+          "columns": [
+            "community_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "meetup_ballot_community_id_organizer_id_membership_community_id_id_fk": {
+          "name": "meetup_ballot_community_id_organizer_id_membership_community_id_id_fk",
+          "tableFrom": "meetup_ballot",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "organizer_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "meetup_ballot_community_id_meetup_id_meetup_community_id_id_fk": {
+          "name": "meetup_ballot_community_id_meetup_id_meetup_community_id_id_fk",
+          "tableFrom": "meetup_ballot",
+          "tableTo": "meetup",
+          "columnsFrom": [
+            "community_id",
+            "meetup_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "meetup_ballot_conversion": {
+          "name": "meetup_ballot_conversion",
+          "value": "(\"meetup_ballot\".\"status\" = 'converted') = (\"meetup_ballot\".\"meetup_id\" is not null)"
+        }
+      }
+    },
+    "meetup_ballot_mutation": {
+      "name": "meetup_ballot_mutation",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ballot_id": {
+          "name": "ballot_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "operation_key": {
+          "name": "operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "meetup_ballot_mutation_community_id_ballot_id_meetup_ballot_community_id_id_fk": {
+          "name": "meetup_ballot_mutation_community_id_ballot_id_meetup_ballot_community_id_id_fk",
+          "tableFrom": "meetup_ballot_mutation",
+          "tableTo": "meetup_ballot",
+          "columnsFrom": [
+            "community_id",
+            "ballot_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "meetup_ballot_mutation_community_id_member_id_membership_community_id_id_fk": {
+          "name": "meetup_ballot_mutation_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "meetup_ballot_mutation",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "meetup_ballot_mutation_community_id_ballot_id_member_id_operation_key_pk": {
+          "columns": [
+            "community_id",
+            "ballot_id",
+            "member_id",
+            "operation_key"
+          ],
+          "name": "meetup_ballot_mutation_community_id_ballot_id_member_id_operation_key_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "meetup_ballot_option": {
+      "name": "meetup_ballot_option",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ballot_id": {
+          "name": "ballot_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "start_at": {
+          "name": "start_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "meetup_ballot_option_scope": {
+          "name": "meetup_ballot_option_scope",
+          "columns": [
+            "community_id",
+            "ballot_id",
+            "id"
+          ],
+          "isUnique": true
+        },
+        "meetup_ballot_option_start": {
+          "name": "meetup_ballot_option_start",
+          "columns": [
+            "community_id",
+            "ballot_id",
+            "start_at"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "meetup_ballot_option_community_id_ballot_id_meetup_ballot_community_id_id_fk": {
+          "name": "meetup_ballot_option_community_id_ballot_id_meetup_ballot_community_id_id_fk",
+          "tableFrom": "meetup_ballot_option",
+          "tableTo": "meetup_ballot",
+          "columnsFrom": [
+            "community_id",
+            "ballot_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "meetup_ballot_response": {
+      "name": "meetup_ballot_response",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ballot_id": {
+          "name": "ballot_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "meetup_ballot_response_community_id_ballot_id_meetup_ballot_community_id_id_fk": {
+          "name": "meetup_ballot_response_community_id_ballot_id_meetup_ballot_community_id_id_fk",
+          "tableFrom": "meetup_ballot_response",
+          "tableTo": "meetup_ballot",
+          "columnsFrom": [
+            "community_id",
+            "ballot_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "meetup_ballot_response_community_id_member_id_membership_community_id_id_fk": {
+          "name": "meetup_ballot_response_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "meetup_ballot_response",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "meetup_ballot_response_community_id_ballot_id_member_id_pk": {
+          "columns": [
+            "community_id",
+            "ballot_id",
+            "member_id"
+          ],
+          "name": "meetup_ballot_response_community_id_ballot_id_member_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "meetup_ballot_selection": {
+      "name": "meetup_ballot_selection",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ballot_id": {
+          "name": "ballot_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "option_id": {
+          "name": "option_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "meetup_ballot_selection_option": {
+          "name": "meetup_ballot_selection_option",
+          "columns": [
+            "community_id",
+            "ballot_id",
+            "option_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "meetup_ballot_selection_community_id_ballot_id_member_id_meetup_ballot_response_community_id_ballot_id_member_id_fk": {
+          "name": "meetup_ballot_selection_community_id_ballot_id_member_id_meetup_ballot_response_community_id_ballot_id_member_id_fk",
+          "tableFrom": "meetup_ballot_selection",
+          "tableTo": "meetup_ballot_response",
+          "columnsFrom": [
+            "community_id",
+            "ballot_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "ballot_id",
+            "member_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "meetup_ballot_selection_community_id_ballot_id_option_id_meetup_ballot_option_community_id_ballot_id_id_fk": {
+          "name": "meetup_ballot_selection_community_id_ballot_id_option_id_meetup_ballot_option_community_id_ballot_id_id_fk",
+          "tableFrom": "meetup_ballot_selection",
+          "tableTo": "meetup_ballot_option",
+          "columnsFrom": [
+            "community_id",
+            "ballot_id",
+            "option_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "ballot_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "meetup_ballot_selection_community_id_ballot_id_member_id_option_id_pk": {
+          "columns": [
+            "community_id",
+            "ballot_id",
+            "member_id",
+            "option_id"
+          ],
+          "name": "meetup_ballot_selection_community_id_ballot_id_member_id_option_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "meetup_change_notice": {
+      "name": "meetup_change_notice",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "meetup_id": {
+          "name": "meetup_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "change": {
+          "name": "change",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "changed_at": {
+          "name": "changed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "dismissed_at": {
+          "name": "dismissed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "meetup_change_notice_delivery": {
+          "name": "meetup_change_notice_delivery",
+          "columns": [
+            "community_id",
+            "member_id",
+            "dismissed_at",
+            "changed_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "meetup_change_notice_community_id_meetup_id_meetup_community_id_id_fk": {
+          "name": "meetup_change_notice_community_id_meetup_id_meetup_community_id_id_fk",
+          "tableFrom": "meetup_change_notice",
+          "tableTo": "meetup",
+          "columnsFrom": [
+            "community_id",
+            "meetup_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "meetup_change_notice_community_id_member_id_membership_community_id_id_fk": {
+          "name": "meetup_change_notice_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "meetup_change_notice",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "meetup_change_notice_community_id_meetup_id_member_id_pk": {
+          "columns": [
+            "community_id",
+            "meetup_id",
+            "member_id"
+          ],
+          "name": "meetup_change_notice_community_id_meetup_id_member_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "meetup_feedback": {
+      "name": "meetup_feedback",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "meetup_id": {
+          "name": "meetup_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "meetup_feedback_community_id_meetup_id_meetup_community_id_id_fk": {
+          "name": "meetup_feedback_community_id_meetup_id_meetup_community_id_id_fk",
+          "tableFrom": "meetup_feedback",
+          "tableTo": "meetup",
+          "columnsFrom": [
+            "community_id",
+            "meetup_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "meetup_feedback_community_id_author_id_membership_community_id_id_fk": {
+          "name": "meetup_feedback_community_id_author_id_membership_community_id_id_fk",
+          "tableFrom": "meetup_feedback",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "author_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "meetup_feedback_community_id_meetup_id_author_id_pk": {
+          "columns": [
+            "community_id",
+            "meetup_id",
+            "author_id"
+          ],
+          "name": "meetup_feedback_community_id_meetup_id_author_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "meetup_mutation": {
+      "name": "meetup_mutation",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "meetup_id": {
+          "name": "meetup_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "operation_key": {
+          "name": "operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "meetup_mutation_community_id_meetup_id_meetup_community_id_id_fk": {
+          "name": "meetup_mutation_community_id_meetup_id_meetup_community_id_id_fk",
+          "tableFrom": "meetup_mutation",
+          "tableTo": "meetup",
+          "columnsFrom": [
+            "community_id",
+            "meetup_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "meetup_mutation_community_id_member_id_membership_community_id_id_fk": {
+          "name": "meetup_mutation_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "meetup_mutation",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "meetup_mutation_community_id_meetup_id_member_id_operation_key_pk": {
+          "columns": [
+            "community_id",
+            "meetup_id",
+            "member_id",
+            "operation_key"
+          ],
+          "name": "meetup_mutation_community_id_meetup_id_member_id_operation_key_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "meetup_rsvp": {
+      "name": "meetup_rsvp",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "meetup_id": {
+          "name": "meetup_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "proposal_revision": {
+          "name": "proposal_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "answer": {
+          "name": "answer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "participation_mode": {
+          "name": "participation_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "share_attendance": {
+          "name": "share_attendance",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "chat_notice_due_at": {
+          "name": "chat_notice_due_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "meetup_rsvp_notice_due": {
+          "name": "meetup_rsvp_notice_due",
+          "columns": [
+            "chat_notice_due_at"
+          ],
+          "isUnique": false,
+          "where": "\"meetup_rsvp\".\"chat_notice_due_at\" is not null"
+        }
+      },
+      "foreignKeys": {
+        "meetup_rsvp_community_id_meetup_id_meetup_community_id_id_fk": {
+          "name": "meetup_rsvp_community_id_meetup_id_meetup_community_id_id_fk",
+          "tableFrom": "meetup_rsvp",
+          "tableTo": "meetup",
+          "columnsFrom": [
+            "community_id",
+            "meetup_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "meetup_rsvp_community_id_member_id_membership_community_id_id_fk": {
+          "name": "meetup_rsvp_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "meetup_rsvp",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "meetup_rsvp_community_id_meetup_id_proposal_revision_member_id_pk": {
+          "columns": [
+            "community_id",
+            "meetup_id",
+            "proposal_revision",
+            "member_id"
+          ],
+          "name": "meetup_rsvp_community_id_meetup_id_proposal_revision_member_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "membership": {
+      "name": "membership",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_operation_key": {
+          "name": "create_operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "create_request_fingerprint": {
+          "name": "create_request_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'active'"
+        },
+        "access_version": {
+          "name": "access_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "membership_account_status": {
+          "name": "membership_account_status",
+          "columns": [
+            "account_id",
+            "status"
+          ],
+          "isUnique": false
+        },
+        "membership_create_operation": {
+          "name": "membership_create_operation",
+          "columns": [
+            "account_id",
+            "create_operation_key"
+          ],
+          "isUnique": true
+        },
+        "membership_account": {
+          "name": "membership_account",
+          "columns": [
+            "community_id",
+            "account_id"
+          ],
+          "isUnique": true
+        },
+        "membership_community_id": {
+          "name": "membership_community_id",
+          "columns": [
+            "community_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "membership_community_id_community_id_fk": {
+          "name": "membership_community_id_community_id_fk",
+          "tableFrom": "membership",
+          "tableTo": "community",
+          "columnsFrom": [
+            "community_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "membership_account_id_user_id_fk": {
+          "name": "membership_account_id_user_id_fk",
+          "tableFrom": "membership",
+          "tableTo": "user",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "profile_date_entry": {
+      "name": "profile_date_entry",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "field_id": {
+          "name": "field_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "shared": {
+          "name": "shared",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "profile_date_entry_field": {
+          "name": "profile_date_entry_field",
+          "columns": [
+            "community_id",
+            "field_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "profile_date_entry_community_id_membership_id_membership_community_id_id_fk": {
+          "name": "profile_date_entry_community_id_membership_id_membership_community_id_id_fk",
+          "tableFrom": "profile_date_entry",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "membership_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "profile_date_entry_community_id_field_id_profile_date_field_community_id_id_fk": {
+          "name": "profile_date_entry_community_id_field_id_profile_date_field_community_id_id_fk",
+          "tableFrom": "profile_date_entry",
+          "tableTo": "profile_date_field",
+          "columnsFrom": [
+            "community_id",
+            "field_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "profile_date_entry_community_id_membership_id_field_id_pk": {
+          "columns": [
+            "community_id",
+            "membership_id",
+            "field_id"
+          ],
+          "name": "profile_date_entry_community_id_membership_id_field_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "profile_date_field": {
+      "name": "profile_date_field",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "section_id": {
+          "name": "section_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "help_text": {
+          "name": "help_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'date'"
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "archived": {
+          "name": "archived",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "required": {
+          "name": "required",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "sharing": {
+          "name": "sharing",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'member-chooses'"
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "profile_date_field_community_id": {
+          "name": "profile_date_field_community_id",
+          "columns": [
+            "community_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "profile_date_field_community_id_profile_date_settings_community_id_fk": {
+          "name": "profile_date_field_community_id_profile_date_settings_community_id_fk",
+          "tableFrom": "profile_date_field",
+          "tableTo": "profile_date_settings",
+          "columnsFrom": [
+            "community_id"
+          ],
+          "columnsTo": [
+            "community_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "profile_date_field_community_id_section_id_profile_date_section_community_id_id_fk": {
+          "name": "profile_date_field_community_id_section_id_profile_date_section_community_id_id_fk",
+          "tableFrom": "profile_date_field",
+          "tableTo": "profile_date_section",
+          "columnsFrom": [
+            "community_id",
+            "section_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "profile_date_grant": {
+      "name": "profile_date_grant",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "field_id": {
+          "name": "field_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recipient_id": {
+          "name": "recipient_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "profile_date_grant_recipient": {
+          "name": "profile_date_grant_recipient",
+          "columns": [
+            "community_id",
+            "recipient_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "profile_date_grant_community_id_membership_id_field_id_profile_date_entry_community_id_membership_id_field_id_fk": {
+          "name": "profile_date_grant_community_id_membership_id_field_id_profile_date_entry_community_id_membership_id_field_id_fk",
+          "tableFrom": "profile_date_grant",
+          "tableTo": "profile_date_entry",
+          "columnsFrom": [
+            "community_id",
+            "membership_id",
+            "field_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "membership_id",
+            "field_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "profile_date_grant_community_id_recipient_id_membership_community_id_id_fk": {
+          "name": "profile_date_grant_community_id_recipient_id_membership_community_id_id_fk",
+          "tableFrom": "profile_date_grant",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "recipient_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "profile_date_grant_community_id_membership_id_field_id_recipient_id_pk": {
+          "columns": [
+            "community_id",
+            "membership_id",
+            "field_id",
+            "recipient_id"
+          ],
+          "name": "profile_date_grant_community_id_membership_id_field_id_recipient_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "profile_date_grant_not_self": {
+          "name": "profile_date_grant_not_self",
+          "value": "\"profile_date_grant\".\"membership_id\" <> \"profile_date_grant\".\"recipient_id\""
+        }
+      }
+    },
+    "profile_date_section": {
+      "name": "profile_date_section",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "icon": {
+          "name": "icon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "profile_date_section_community_id": {
+          "name": "profile_date_section_community_id",
+          "columns": [
+            "community_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "profile_date_section_community_id_profile_date_settings_community_id_fk": {
+          "name": "profile_date_section_community_id_profile_date_settings_community_id_fk",
+          "tableFrom": "profile_date_section",
+          "tableTo": "profile_date_settings",
+          "columnsFrom": [
+            "community_id"
+          ],
+          "columnsTo": [
+            "community_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "profile_date_section_community_id_parent_id_profile_date_section_community_id_id_fk": {
+          "name": "profile_date_section_community_id_parent_id_profile_date_section_community_id_id_fk",
+          "tableFrom": "profile_date_section",
+          "tableTo": "profile_date_section",
+          "columnsFrom": [
+            "community_id",
+            "parent_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "profile_date_settings": {
+      "name": "profile_date_settings",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "profile_date_settings_community_id_community_id_fk": {
+          "name": "profile_date_settings_community_id_community_id_fk",
+          "tableFrom": "profile_date_settings",
+          "tableTo": "community",
+          "columnsFrom": [
+            "community_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "profile_field_choice": {
+      "name": "profile_field_choice",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "field_id": {
+          "name": "field_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "option_id": {
+          "name": "option_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "profile_field_choice_option": {
+          "name": "profile_field_choice_option",
+          "columns": [
+            "community_id",
+            "field_id",
+            "option_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "profile_field_choice_community_id_membership_id_field_id_profile_date_entry_community_id_membership_id_field_id_fk": {
+          "name": "profile_field_choice_community_id_membership_id_field_id_profile_date_entry_community_id_membership_id_field_id_fk",
+          "tableFrom": "profile_field_choice",
+          "tableTo": "profile_date_entry",
+          "columnsFrom": [
+            "community_id",
+            "membership_id",
+            "field_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "membership_id",
+            "field_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "profile_field_choice_community_id_field_id_option_id_profile_field_option_community_id_field_id_id_fk": {
+          "name": "profile_field_choice_community_id_field_id_option_id_profile_field_option_community_id_field_id_id_fk",
+          "tableFrom": "profile_field_choice",
+          "tableTo": "profile_field_option",
+          "columnsFrom": [
+            "community_id",
+            "field_id",
+            "option_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "field_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "profile_field_choice_community_id_membership_id_field_id_option_id_pk": {
+          "columns": [
+            "community_id",
+            "membership_id",
+            "field_id",
+            "option_id"
+          ],
+          "name": "profile_field_choice_community_id_membership_id_field_id_option_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "profile_field_option": {
+      "name": "profile_field_option",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "field_id": {
+          "name": "field_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "profile_field_option_field_id": {
+          "name": "profile_field_option_field_id",
+          "columns": [
+            "community_id",
+            "field_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "profile_field_option_community_id_field_id_profile_date_field_community_id_id_fk": {
+          "name": "profile_field_option_community_id_field_id_profile_date_field_community_id_id_fk",
+          "tableFrom": "profile_field_option",
+          "tableTo": "profile_date_field",
+          "columnsFrom": [
+            "community_id",
+            "field_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "profile_required_dismissal": {
+      "name": "profile_required_dismissal",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "field_id": {
+          "name": "field_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "profile_required_dismissal_community_id_membership_id_membership_community_id_id_fk": {
+          "name": "profile_required_dismissal_community_id_membership_id_membership_community_id_id_fk",
+          "tableFrom": "profile_required_dismissal",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "membership_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "profile_required_dismissal_community_id_field_id_profile_date_field_community_id_id_fk": {
+          "name": "profile_required_dismissal_community_id_field_id_profile_date_field_community_id_id_fk",
+          "tableFrom": "profile_required_dismissal",
+          "tableTo": "profile_date_field",
+          "columnsFrom": [
+            "community_id",
+            "field_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "profile_required_dismissal_community_id_membership_id_field_id_pk": {
+          "columns": [
+            "community_id",
+            "membership_id",
+            "field_id"
+          ],
+          "name": "profile_required_dismissal_community_id_membership_id_field_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "reply": {
+      "name": "reply",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_operation_key": {
+          "name": "create_operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "reply_thread_id": {
+          "name": "reply_thread_id",
+          "columns": [
+            "community_id",
+            "thread_id",
+            "id"
+          ],
+          "isUnique": true
+        },
+        "reply_page": {
+          "name": "reply_page",
+          "columns": [
+            "community_id",
+            "thread_id",
+            "created_at",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "reply_create_operation": {
+          "name": "reply_create_operation",
+          "columns": [
+            "community_id",
+            "thread_id",
+            "author_id",
+            "create_operation_key"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "reply_community_id_thread_id_thread_community_id_id_fk": {
+          "name": "reply_community_id_thread_id_thread_community_id_id_fk",
+          "tableFrom": "reply",
+          "tableTo": "thread",
+          "columnsFrom": [
+            "community_id",
+            "thread_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reply_community_id_author_id_membership_community_id_id_fk": {
+          "name": "reply_community_id_author_id_membership_community_id_id_fk",
+          "tableFrom": "reply",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "author_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "reply_mention": {
+      "name": "reply_mention",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reply_id": {
+          "name": "reply_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "start_offset": {
+          "name": "start_offset",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "end_offset": {
+          "name": "end_offset",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "reply_mention_member": {
+          "name": "reply_mention_member",
+          "columns": [
+            "community_id",
+            "member_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "reply_mention_community_id_thread_id_reply_id_reply_community_id_thread_id_id_fk": {
+          "name": "reply_mention_community_id_thread_id_reply_id_reply_community_id_thread_id_id_fk",
+          "tableFrom": "reply_mention",
+          "tableTo": "reply",
+          "columnsFrom": [
+            "community_id",
+            "thread_id",
+            "reply_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "thread_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reply_mention_community_id_member_id_membership_community_id_id_fk": {
+          "name": "reply_mention_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "reply_mention",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "reply_mention_community_id_thread_id_reply_id_start_offset_pk": {
+          "columns": [
+            "community_id",
+            "thread_id",
+            "reply_id",
+            "start_offset"
+          ],
+          "name": "reply_mention_community_id_thread_id_reply_id_start_offset_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "reply_mention_span": {
+          "name": "reply_mention_span",
+          "value": "\"reply_mention\".\"start_offset\" >= 0 and \"reply_mention\".\"end_offset\" > \"reply_mention\".\"start_offset\""
+        }
+      }
+    },
+    "session": {
+      "name": "session",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "session_token_unique": {
+          "name": "session_token_unique",
+          "columns": [
+            "token"
+          ],
+          "isUnique": true
+        },
+        "session_user": {
+          "name": "session_user",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "session_user_id_user_id_fk": {
+          "name": "session_user_id_user_id_fk",
+          "tableFrom": "session",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "staff_access_log": {
+      "name": "staff_access_log",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "staff_account_id": {
+          "name": "staff_account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "report_id": {
+          "name": "report_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "direct_report_id": {
+          "name": "direct_report_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "staff_access_log_staff": {
+          "name": "staff_access_log_staff",
+          "columns": [
+            "staff_account_id",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "staff_access_log_staff_account_id_user_id_fk": {
+          "name": "staff_access_log_staff_account_id_user_id_fk",
+          "tableFrom": "staff_access_log",
+          "tableTo": "user",
+          "columnsFrom": [
+            "staff_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "staff_access_log_report_id_chat_message_report_id_fk": {
+          "name": "staff_access_log_report_id_chat_message_report_id_fk",
+          "tableFrom": "staff_access_log",
+          "tableTo": "chat_message_report",
+          "columnsFrom": [
+            "report_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "staff_access_log_direct_report_id_direct_message_report_id_fk": {
+          "name": "staff_access_log_direct_report_id_direct_message_report_id_fk",
+          "tableFrom": "staff_access_log",
+          "tableTo": "direct_message_report",
+          "columnsFrom": [
+            "direct_report_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "thread": {
+      "name": "thread",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "create_operation_key": {
+          "name": "create_operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "thread_page": {
+          "name": "thread_page",
+          "columns": [
+            "community_id",
+            "created_at",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "thread_create_operation": {
+          "name": "thread_create_operation",
+          "columns": [
+            "community_id",
+            "author_id",
+            "create_operation_key"
+          ],
+          "isUnique": true
+        },
+        "thread_community_id": {
+          "name": "thread_community_id",
+          "columns": [
+            "community_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "thread_community_id_community_id_fk": {
+          "name": "thread_community_id_community_id_fk",
+          "tableFrom": "thread",
+          "tableTo": "community",
+          "columnsFrom": [
+            "community_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "thread_community_id_author_id_membership_community_id_id_fk": {
+          "name": "thread_community_id_author_id_membership_community_id_id_fk",
+          "tableFrom": "thread",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "author_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "thread_mention": {
+      "name": "thread_mention",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "start_offset": {
+          "name": "start_offset",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "end_offset": {
+          "name": "end_offset",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "thread_mention_member": {
+          "name": "thread_mention_member",
+          "columns": [
+            "community_id",
+            "member_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "thread_mention_community_id_thread_id_thread_community_id_id_fk": {
+          "name": "thread_mention_community_id_thread_id_thread_community_id_id_fk",
+          "tableFrom": "thread_mention",
+          "tableTo": "thread",
+          "columnsFrom": [
+            "community_id",
+            "thread_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "thread_mention_community_id_member_id_membership_community_id_id_fk": {
+          "name": "thread_mention_community_id_member_id_membership_community_id_id_fk",
+          "tableFrom": "thread_mention",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "community_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "thread_mention_community_id_thread_id_start_offset_pk": {
+          "columns": [
+            "community_id",
+            "thread_id",
+            "start_offset"
+          ],
+          "name": "thread_mention_community_id_thread_id_start_offset_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "thread_mention_span": {
+          "name": "thread_mention_span",
+          "value": "\"thread_mention\".\"start_offset\" >= 0 and \"thread_mention\".\"end_offset\" > \"thread_mention\".\"start_offset\""
+        }
+      }
+    },
+    "thread_outcome": {
+      "name": "thread_outcome",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reply_id": {
+          "name": "reply_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "thread_outcome_community_id_thread_id_thread_community_id_id_fk": {
+          "name": "thread_outcome_community_id_thread_id_thread_community_id_id_fk",
+          "tableFrom": "thread_outcome",
+          "tableTo": "thread",
+          "columnsFrom": [
+            "community_id",
+            "thread_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "thread_outcome_community_id_thread_id_reply_id_reply_community_id_thread_id_id_fk": {
+          "name": "thread_outcome_community_id_thread_id_reply_id_reply_community_id_thread_id_id_fk",
+          "tableFrom": "thread_outcome",
+          "tableTo": "reply",
+          "columnsFrom": [
+            "community_id",
+            "thread_id",
+            "reply_id"
+          ],
+          "columnsTo": [
+            "community_id",
+            "thread_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "thread_outcome_community_id_thread_id_pk": {
+          "columns": [
+            "community_id",
+            "thread_id"
+          ],
+          "name": "thread_outcome_community_id_thread_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "user": {
+      "name": "user",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "image": {
+          "name": "image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'active'"
+        }
+      },
+      "indexes": {
+        "user_email_unique": {
+          "name": "user_email_unique",
+          "columns": [
+            "email"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "verification": {
+      "name": "verification",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "identifier": {
+          "name": "identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "verification_identifier": {
+          "name": "verification_identifier",
+          "columns": [
+            "identifier"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

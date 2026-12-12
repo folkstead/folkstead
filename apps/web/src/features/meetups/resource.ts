@@ -35,8 +35,6 @@ function includesCode(codes: string[], error: ApiError) {
   return error.code !== undefined && codes.includes(error.code);
 }
 
-export const meetupAccessDenied = accessDenied;
-
 export function useMeetupResource<T>(initial: T, path: string, schema: z.ZodType<T>) {
   return useRefreshedResource(initial, path, schema, { failureMessage: "We couldn’t refresh the meetup information. Try refreshing again." });
 }
@@ -72,7 +70,7 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => P
         meetupId = result.meetupId ?? null;
       } catch (error) {
         if (stillHere()) {
-          if (meetupAccessDenied(error)) {
+          if (accessDenied(error)) {
             if (onDenied) await onDenied();
             else await router.invalidate();
             return;

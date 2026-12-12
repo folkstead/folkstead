@@ -155,11 +155,16 @@ jobs:
             .nx/workspace-data/ci*.db
           key: nx-${{ runner.os }}-${{ github.sha }}
           restore-keys: nx-${{ runner.os }}-
-      - name: Lint, type check, test, build, browser journey, and community isolation
+      # Unchanged tasks are restored from the Nx cache. The browser journeys run in a
+      # step of their own, after the unit tests: run together on this 4-core runner,
+      # the API tests' password hashing and the Playwright workers compete for CPU and
+      # push both past their timeouts.
+      - name: Lint, type check, test, and build
         if: steps.hygiene.outputs.docs_only != 'true'
-        # One invocation lets Nx schedule all targets in parallel; unchanged tasks are
-        # restored from the Nx cache.
-        run: npx --yes pnpm@12.26.0 exec nx run-many -t lint typecheck test build e2e
+        run: npx --yes pnpm@12.26.0 exec nx run-many -t lint typecheck test build
+      - name: Browser journeys and community isolation
+        if: steps.hygiene.outputs.docs_only != 'true'
+        run: npx --yes pnpm@12.26.0 exec nx run-many -t e2e
       # Playwright keeps a trace and error context for each failing browser test
       # (fixture accounts only; the e2e data directory lives outside test-results).
       # Open a trace with `npx playwright show-trace trace.zip` or trace.playwright.dev.

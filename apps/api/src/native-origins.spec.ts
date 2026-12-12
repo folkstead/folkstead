@@ -95,7 +95,7 @@ describe("native app origins over HTTP", () => {
     expect(accepted.headers.get("access-control-allow-origin")).toBe(release);
     expect(accepted.headers.get("access-control-allow-credentials")).toBe("true");
     expect(accepted.headers.get("access-control-allow-methods")).toBe("GET, HEAD, POST, PUT, PATCH, DELETE");
-    expect(accepted.headers.get("access-control-allow-headers")).toBe("content-type, idempotency-key, x-expected-logo-version");
+    expect(accepted.headers.get("access-control-allow-headers")).toBe("content-type, idempotency-key, x-expected-logo-version, x-folkstead-account");
     expect(accepted.headers.get("access-control-max-age")).toBe("600");
     expect(accepted.headers.get("vary")?.toLowerCase()).toContain("origin");
     const rejected = await preflight(native, "https://evil.example");

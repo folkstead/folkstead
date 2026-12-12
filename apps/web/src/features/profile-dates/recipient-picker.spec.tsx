@@ -7,7 +7,7 @@ import { ProfileDateEditor } from "./profile-date-editor";
 
 const community: Community = {
   id: "10000000-0000-4000-8000-000000000001", slug: "grove", name: "The Grove",
-  purpose: "A place to gather", guidelines: "Be kind", theme: "grove", hasLogo: false,
+  purpose: "A place to gather", guidelines: "Be kind", theme: "grove", timeZone: "UTC", hasLogo: false,
   membership: { displayName: "Rae", role: "member" },
 };
 const viewerId = "10000000-0000-4000-8000-000000000002";
@@ -20,7 +20,7 @@ const directory = {
     ...names.map((displayName, index) => ({ membershipId: id(index + 1), displayName, owner: false }))],
 };
 const emptyField: Extract<SelfProfileDates["fields"][number], { type: "date" }> = {
-  id: fieldId, name: "Birthday", helpText: "", type: "date", format: "month-day", value: null, version: 0, shared: false,
+  id: fieldId, name: "Birthday", helpText: "", required: false, type: "date", format: "month-day", value: null, version: 0, shared: false,
   sharing: "selected-or-community", recipients: [],
 };
 const savedField: Extract<SelfProfileDates["fields"][number], { type: "date" }> = {

@@ -14,8 +14,11 @@ import {
 } from "@folkstead/contracts/conversation";
 import type { Reply, ThreadDetail } from "@folkstead/contracts/conversation";
 import { Avatar, BackLink, Button, Chip, EmptyState, Field, PageHeader } from "@folkstead/ui/controls";
+import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { api, communityPath } from "../api";
 import { stageChatThread } from "../features/chat/draft-store";
+import { useMentionSuggestions } from "../features/chat/mention-suggestions";
+import { MessageText } from "../features/chat/message-text";
 import { NoticeContext, useAction, useCreateOperation, useOlderPages, useRefreshedResource } from "../state";
 
 export function threadsPath(communityId: string) {
@@ -35,6 +38,7 @@ function Author({ post, nameId }: { post: Reply; nameId?: string }) {
       <div>
         <div className="author" id={nameId}>{post.authorDisplayName}</div>
         <time className="meta" dateTime={post.createdAt}>{postedAt.format(new Date(post.createdAt))}</time>
+        {post.mentionsYou && <span className="sr-only">Mentions you</span>}
       </div>
     </div>
   );
@@ -47,6 +51,7 @@ export function ConversationsPage({ community, initial }: {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [posted, setPosted] = useState(false);
+  const mention = useMentionSuggestions({ communityId: community.id, everyone: false, enabled: true, value: body, maxLength: 3_000, onValueChange: setBody });
   const router = useRouter();
   const path = threadsPath(community.id);
   const [announcement, setAnnouncement] = useState("");
@@ -134,7 +139,7 @@ export function ConversationsPage({ community, initial }: {
                   <Avatar name={thread.authorDisplayName} />
                   <h3><Link to="/c/$slug/conversations/$threadId" params={{ slug: community.slug, threadId: thread.id }} data-thread-id={thread.id}>{thread.title}</Link></h3>
                   <p className="meta"><span className="author">{thread.authorDisplayName}</span> · <span className="nowrap">{thread.replyCount === 0 ? "No replies yet" : thread.replyCount === 1 ? "1 reply" : thread.replyCount + " replies"}</span> · <span className="nowrap">{thread.replyCount === 0 ? "Started" : "Last reply"} <time dateTime={thread.lastActivityAt}>{postedAt.format(new Date(thread.lastActivityAt))}</time></span></p>
-                  <p className="discussion-excerpt">{thread.body}</p>
+                  <p className="discussion-excerpt">{messagePlainText(thread.body) || thread.body}</p>
                 </article>
               </li>
             ))}
@@ -159,7 +164,10 @@ export function ConversationsPage({ community, initial }: {
           </div>
           <form className="form-stack" data-release-editing={Boolean(title || body) || pending || undefined} onSubmit={submit}>
             <Field label="Topic" error={titleError} controlProps={{ name: "title", value: title, onChange: (event) => setTitle(event.target.value), maxLength: 120, required: true, disabled: pending }} />
-            <Field as="textarea" label="Your message" error={bodyError} controlProps={{ name: "body", value: body, onChange: (event) => setBody(event.target.value), maxLength: 3_000, required: true, disabled: pending }} />
+            <div className="mention-field">
+              <Field as="textarea" label="Your message" error={bodyError} controlProps={{ name: "body", value: body, ...mention.inputProps, maxLength: 3_000, required: true, disabled: pending }} />
+              {mention.list}
+            </div>
             <div className="row spread">
               <p className="hint">Posting as {community.membership.displayName}</p>
               <Button type="submit" pending={pending}>Post discussion</Button>
@@ -199,6 +207,7 @@ export function ThreadPage({ community, thread, initial }: {
   const jumping = useAction();
   const notice = useContext(NoticeContext);
   const replyId = useId();
+  const mention = useMentionSuggestions({ communityId: community.id, everyone: false, enabled: true, value: body, maxLength: 1_000, onValueChange: setBody });
   const path = threadPath(community.id, thread.id) + "/replies";
   const detail = saved?.source === thread ? saved.value : thread;
   const { outcome, canSetOutcome } = detail;
@@ -294,9 +303,9 @@ export function ThreadPage({ community, thread, initial }: {
     <div className="discussion-thread stack">
       <BackLink><Link to="/c/$slug/conversations" params={{ slug: community.slug }}>Back to Discussions</Link></BackLink>
       <PageHeader eyebrow={community.name} title={thread.title} />
-      <article className="panel post">
+      <article className="panel post" data-mentions-you={thread.mentionsYou || undefined}>
         <Author post={thread} />
-        <p className="reading-text">{thread.body}</p>
+        <MessageText body={thread.body} mentions={thread.mentions} />
         <div className="post-actions">
           <Button type="button" variant="secondary" onClick={() => {
             stageChatThread(community.id, { id: thread.id, title: thread.title });
@@ -304,10 +313,10 @@ export function ThreadPage({ community, thread, initial }: {
           }}>Share in Community Chat</Button>
         </div>
       </article>
-      {outcome && <section className="panel post" aria-labelledby="outcome-heading">
+      {outcome && <section className="panel post" aria-labelledby="outcome-heading" data-mentions-you={outcome.mentionsYou || undefined}>
         <h2 id="outcome-heading">Outcome</h2>
         <Author post={outcome} />
-        <p className="reading-text">{outcome.body}</p>
+        <MessageText body={outcome.body} mentions={outcome.mentions} />
         <div className="post-actions outcome-actions">
           <Button type="button" variant="secondary" disabled={loadingLocked} onClick={() => jumpToOutcome(outcome.id)}>View in replies</Button>
           {canSetOutcome && <Button type="button" variant="quiet" id={outcomeControlId("clear")} disabled={savingLocked} onClick={() => saveOutcome("clear", null)}>Clear outcome</Button>}
@@ -322,12 +331,12 @@ export function ThreadPage({ community, thread, initial }: {
             const isOutcome = outcome?.id === reply.id;
             const nameId = "reply-author-" + reply.id;
             return (
-              <li className="post" key={reply.id} id={replyElementId(reply.id)} tabIndex={-1} data-highlighted={highlighted === replyElementId(reply.id) || undefined}>
+              <li className="post" key={reply.id} id={replyElementId(reply.id)} tabIndex={-1} data-mentions-you={reply.mentionsYou || undefined} data-highlighted={highlighted === replyElementId(reply.id) || undefined}>
                 <div className="reply-head">
                   <Author post={reply} nameId={nameId} />
                   {isOutcome && <Chip>Outcome</Chip>}
                 </div>
-                <p className="reading-text">{reply.body}</p>
+                <MessageText body={reply.body} mentions={reply.mentions} />
                 {canSetOutcome && !isOutcome && <div>
                   <Button type="button" variant="quiet" id={outcomeControlId(reply.id)} aria-describedby={nameId} disabled={savingLocked} onClick={() => saveOutcome(reply.id, reply.id)}>{outcome ? "Make this the outcome" : "Mark as outcome"}</Button>
                 </div>}
@@ -343,7 +352,10 @@ export function ThreadPage({ community, thread, initial }: {
           page.append(next);
         })}>Load more replies</Button></div>}
         <form className="form-stack reply-form" data-release-editing={body !== "" || pending || undefined} onSubmit={submit}>
-          <Field as="textarea" label="Reply to this discussion" error={bodyError} controlProps={{ id: replyId, name: "body", value: body, onChange: (event) => setBody(event.target.value), maxLength: 1_000, required: true, disabled: pending }} />
+          <div className="mention-field">
+            <Field as="textarea" label="Reply to this discussion" error={bodyError} controlProps={{ id: replyId, name: "body", value: body, ...mention.inputProps, maxLength: 1_000, required: true, disabled: pending }} />
+            {mention.list}
+          </div>
           <div className="row spread">
             <p className="hint">Posting as {community.membership.displayName}</p>
             <Button type="submit" pending={pending}>Reply</Button>

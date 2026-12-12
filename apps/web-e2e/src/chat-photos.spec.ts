@@ -30,7 +30,7 @@ test("a member attaches a photo, sends it with a caption, opens it full size, an
   const box = await open.boundingBox();
   expect(box?.width).toBeGreaterThan(150);
   expect(Math.abs((box?.width ?? 0) / (box?.height ?? 1) - 1.5)).toBeLessThan(0.02);
-  await expect(page.getByRole("article").filter({ has: open }).locator("p.reading-text")).toHaveText("The view from the top");
+  await expect(page.getByRole("article").filter({ has: open }).locator(".message-text")).toHaveText("The view from the top");
 
   await open.click();
   const viewer = page.getByRole("dialog", { name: "Photo from Photo owner" });

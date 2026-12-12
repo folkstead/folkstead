@@ -104,7 +104,7 @@ it("member entries validate calendar dates and expose only explicitly shared dat
   expect(await initial.json()).toEqual({
     membershipId, displayName: "Community member", revision: 0, fields: [], layout: emptyLayout, inactiveEntries: [],
   });
-  const emptyShared = { displayName: "Community member", isViewer: false, fields: [], layout: emptyLayout };
+  const emptyShared = { displayName: "Community member", isViewer: false, owner: false, fields: [], layout: emptyLayout };
   const initialShared = await sharedProfile(id, membershipId);
   expect(initialShared.status).toBe(200);
   expect(await initialShared.json()).toEqual(emptyShared);
@@ -125,7 +125,7 @@ it("member entries validate calendar dates and expose only explicitly shared dat
   expect((await mutateEntry(id, milestone.id, { ...version, value: "2096-02-29" })).status).toBe(204);
   const shared = await sharedProfile(id, membershipId);
   expect(await shared.json()).toEqual({
-    displayName: "Community member", isViewer: false,
+    displayName: "Community member", isViewer: false, owner: false,
     fields: [{ id: birthday.id, name: "Birthday", type: "date", format: "month-day", value: "02-29", audience: "community-members" }],
     layout: { sections: [visibleGroup] },
   });
@@ -288,8 +288,8 @@ it("owner settings start empty and atomically preserve field identities when fla
   expect((await app.request(settingsPath(), { cookie: member })).status).toBe(404);
   expect((await put({ expectedRevision: 0, fields: [], layout: emptyLayout }, communityId, member)).status).toBe(404);
 
-  const birthday = { id: randomUUID(), name: "Birthday", type: "date", format: "month-day", helpText: "", archived: false, sharing: memberChooses };
-  const soberDate = { id: randomUUID(), name: "Sober Date", type: "date", format: "full-date", helpText: "Optional", archived: false, sharing: "only-me" };
+  const birthday = { id: randomUUID(), name: "Birthday", type: "date", format: "month-day", helpText: "", archived: false, required: false, sharing: memberChooses };
+  const soberDate = { id: randomUUID(), name: "Sober Date", type: "date", format: "full-date", helpText: "Optional", archived: false, required: false, sharing: "only-me" };
   const firstMeeting = { ...soberDate, id: randomUUID(), name: "First Meeting" };
   const fields = [birthday, soberDate, firstMeeting];
   const inner = { id: randomUUID(), name: "Milestones", fieldIds: [firstMeeting.id] };

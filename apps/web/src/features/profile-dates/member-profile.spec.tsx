@@ -7,7 +7,7 @@ import { SharedProfile } from "./shared-profile";
 
 const community: Community = {
   id: "10000000-0000-4000-8000-000000000001", slug: "grove", name: "The Grove",
-  purpose: "A place to gather", guidelines: "Be kind", theme: "grove", hasLogo: false,
+  purpose: "A place to gather", guidelines: "Be kind", theme: "grove", timeZone: "UTC", hasLogo: false,
   membership: { displayName: "Rae", role: "member" },
 };
 const membershipId = "10000000-0000-4000-8000-000000000002";
@@ -15,7 +15,7 @@ const birthdayId = "10000000-0000-4000-8000-000000000003";
 const sectionId = "10000000-0000-4000-8000-000000000004";
 const subsectionId = "10000000-0000-4000-8000-000000000005";
 const birthday = { id: birthdayId, name: "Birthday", type: "date" as const, format: "month-day" as const, value: "01-01" };
-const birthdayField = { ...birthday, helpText: "", shared: true, version: 1, sharing: "member-chooses" as const, recipients: [] };
+const birthdayField = { ...birthday, helpText: "", required: false, shared: true, version: 1, sharing: "member-chooses" as const, recipients: [] };
 const groupedLayout = {
   sections: [{ id: sectionId, name: "Celebrations", icon: "cake" as const, fieldIds: [],
     subsections: [{ id: subsectionId, name: "Personal dates", fieldIds: [birthdayId] }] }],
@@ -163,7 +163,7 @@ it("keeps the saved date read-only until a failed post-save refresh is retried",
 
 it("shows a shared leap day inside its headings and keeps a name-only profile available", () => {
   act(() => root.render(<SharedProfile profile={{
-    displayName: "Rae", isViewer: false, fields: [{ ...birthday, value: "02-29", audience: "community-members" as const }], layout: groupedLayout,
+    displayName: "Rae", isViewer: false, owner: false, fields: [{ ...birthday, value: "02-29", audience: "community-members" as const }], layout: groupedLayout,
   }} />));
   expect(container.querySelector("h1")?.textContent).toBe("Rae");
   expect(container.querySelector("h2")?.textContent).toBe("Celebrations");
@@ -171,7 +171,7 @@ it("shows a shared leap day inside its headings and keeps a name-only profile av
   expect(container.querySelector("dd")?.textContent).toBe("February 29");
 
   act(() => root.render(<SharedProfile profile={{
-    displayName: "Rae", isViewer: false, fields: [], layout: { sections: [] },
+    displayName: "Rae", isViewer: false, owner: false, fields: [], layout: { sections: [] },
   }} />));
   expect(container.querySelector("h1")?.textContent).toBe("Rae");
   expect(container.querySelector("h2")?.textContent).toBe("Nothing shared with you yet");
@@ -180,7 +180,7 @@ it("shows a shared leap day inside its headings and keeps a name-only profile av
 
 it("marks dates shared with selected members and explains the choice once", () => {
   act(() => root.render(<SharedProfile communityName="The Grove" actions={<a href="/edit">Edit Profile</a>} profile={{
-    displayName: "Rae", isViewer: false, layout: groupedLayout,
+    displayName: "Rae", isViewer: false, owner: false, layout: groupedLayout,
     fields: [{ ...birthday, audience: "selected-members" as const }],
   }} />));
   expect(container.querySelector(".chip")?.textContent).toBe("Shared with selected members");
@@ -189,7 +189,7 @@ it("marks dates shared with selected members and explains the choice once", () =
   expect(container.querySelector(".avatar--lg")?.textContent).toBe("R");
 
   act(() => root.render(<SharedProfile profile={{
-    displayName: "Rae", isViewer: false, layout: groupedLayout,
+    displayName: "Rae", isViewer: false, owner: false, layout: groupedLayout,
     fields: [{ ...birthday, audience: "community-members" as const }],
   }} />));
   expect(container.querySelector(".chip")).toBeNull();
@@ -199,7 +199,7 @@ it("marks dates shared with selected members and explains the choice once", () =
 it("shows the chosen section icon beside the section heading only, and the calendar when none is chosen", () => {
   const headingIcons = () => [...container.querySelectorAll(".panel-heading")]
     .map((heading) => [heading.querySelector("h2, h3")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
-  const profile = { displayName: "Rae", isViewer: false, layout: groupedLayout, fields: [{ ...birthday, audience: "community-members" as const }] };
+  const profile = { displayName: "Rae", isViewer: false, owner: false, layout: groupedLayout, fields: [{ ...birthday, audience: "community-members" as const }] };
   act(() => root.render(<SharedProfile profile={profile} />));
   expect(headingIcons()).toEqual([["Celebrations", "cake"]]);
   expect(container.querySelector(".icon-tile")?.getAttribute("aria-hidden")).toBe("true");
@@ -215,7 +215,7 @@ it("shows the chosen section icon beside the section heading only, and the calen
 });
 
 it("explains an empty own profile, offers Edit Profile, and says what other members see", () => {
-  const empty = { displayName: "Rae", isViewer: true, fields: [], layout: { sections: [] } };
+  const empty = { displayName: "Rae", isViewer: true, owner: false, fields: [], layout: { sections: [] } };
   act(() => root.render(<SharedProfile communityName="The Grove" actions={<a href="/edit">Edit Profile</a>} profile={empty} />));
   expect(container.querySelector("h2")?.textContent).toBe("Nothing shared with the community yet");
   expect(container.querySelectorAll('a[href="/edit"]')).toHaveLength(1);
@@ -231,7 +231,7 @@ it("shows published choices in option order beside shared dates", () => {
   const choices = { id: "10000000-0000-4000-8000-000000000020", name: "Volunteer interests", type: "choice" as const,
     choices: ["Can host", "Can drive"], audience: "community-members" as const };
   act(() => root.render(<SharedProfile profile={{
-    displayName: "Rae", isViewer: false, layout: { sections: [{ id: sectionId, name: "Dates", icon: null, fieldIds: [birthdayId, choices.id], subsections: [] }] },
+    displayName: "Rae", isViewer: false, owner: false, layout: { sections: [{ id: sectionId, name: "Dates", icon: null, fieldIds: [birthdayId, choices.id], subsections: [] }] },
     fields: [{ ...birthday, audience: "community-members" as const }, choices],
   }} />));
   const rows = [...container.querySelectorAll(".profile-facts > div")];
@@ -241,7 +241,7 @@ it("shows published choices in option order beside shared dates", () => {
 });
 
 it("words the empty profile messages for dates and choices", () => {
-  const empty = { displayName: "Rae", isViewer: true, fields: [], layout: { sections: [] } };
+  const empty = { displayName: "Rae", isViewer: true, owner: false, fields: [], layout: { sections: [] } };
   act(() => root.render(<SharedProfile profile={empty} />));
   expect(container.textContent).toContain("Details you share with Community Members appear here.");
   act(() => root.render(<SharedProfile profile={{ ...empty, isViewer: false }} />));
@@ -257,7 +257,7 @@ const widgetLayout = (...ids: string[]) => ({ sections: [{ id: sectionId, name: 
 
 it("shows multiline text with its line breaks and wraps long unbroken strings", () => {
   const text = textValue("First line\n\nSecond " + longText);
-  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, layout: widgetLayout(text.id), fields: [text] }} />));
+  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, owner: false, layout: widgetLayout(text.id), fields: [text] }} />));
   const value = container.querySelector(".profile-facts dd .profile-text");
   expect(value?.textContent).toBe("First line\n\nSecond " + longText);
   expect(value?.closest("dd")).not.toBeNull();
@@ -266,7 +266,7 @@ it("shows multiline text with its line breaks and wraps long unbroken strings", 
 
 it("shows a link as its domain that opens in a new tab with a nofollow rel", () => {
   const link = linkValue("https://www.example.com/me?x=1");
-  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, layout: widgetLayout(link.id), fields: [link] }} />));
+  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, owner: false, layout: widgetLayout(link.id), fields: [link] }} />));
   const anchor = container.querySelector<HTMLAnchorElement>(".profile-facts dd a");
   expect(anchor?.getAttribute("href")).toBe("https://www.example.com/me?x=1");
   expect(anchor?.target).toBe("_blank");
@@ -277,7 +277,125 @@ it("shows a link as its domain that opens in a new tab with a nofollow rel", () 
 
 it("falls back to plain text when a stored link is not an acceptable https link", () => {
   const link = linkValue("javascript:alert(1)");
-  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, layout: widgetLayout(link.id), fields: [link] }} />));
+  act(() => root.render(<SharedProfile profile={{ displayName: "Rae", isViewer: false, owner: false, layout: widgetLayout(link.id), fields: [link] }} />));
   expect(container.querySelector(".profile-facts dd a")).toBeNull();
   expect(container.querySelector(".profile-facts dd")?.textContent).toBe("Link unavailable");
+});
+
+const phoneId = "10000000-0000-4000-8000-000000000030";
+const emailId = "10000000-0000-4000-8000-000000000031";
+const contactLayout = { sections: [{ id: sectionId, name: "Contact", icon: null, fieldIds: [phoneId, emailId], subsections: [] }] };
+const phoneField = {
+  id: phoneId, name: "Phone", type: "phone" as const, helpText: "", required: false, value: null as string | null, shared: false, version: 0,
+  sharing: "selected-or-community" as const, recipients: [],
+};
+const emailField = { ...phoneField, id: emailId, name: "Email", type: "email" as const };
+const contactProfile = { ...selfProfile, fields: [phoneField, emailField], layout: contactLayout };
+
+function typeInto(label: string, value: string) {
+  const input = [...container.querySelectorAll("input")].find((element) => element.labels?.[0]?.textContent === label);
+  if (!input) throw new Error("Missing input " + label);
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  return input;
+}
+
+it("defaults the phone country to the browser region, validates, and saves E.164 with the chosen audience", async () => {
+  vi.stubGlobal("navigator", { language: "en-GB" });
+  const requests: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((_path, init) => {
+    if (init?.method === "PUT") requests.push(JSON.parse(typeof init.body === "string" ? init.body : "{}"));
+    return Promise.resolve(init?.method === "PUT" ? new Response(null, { status: 204 }) : Response.json(contactProfile));
+  }));
+  act(() => root.render(<ProfileDateEditor community={community} initial={contactProfile} />));
+  expect(select("Phone country").value).toBe("GB");
+  expect(select("Phone country").selectedOptions[0]?.textContent).toBe("United Kingdom (+44)");
+  const phone = [...container.querySelectorAll("input")].find((element) => element.labels?.[0]?.textContent === "Phone");
+  expect(phone?.type).toBe("tel");
+  expect(phone?.autocomplete).toBe("tel");
+  expect(container.querySelector<HTMLInputElement>("input[type=email]")?.autocomplete).toBe("email");
+
+  typeInto("Phone", "555");
+  await click("Save Phone");
+  expect(container.textContent).toContain("Enter a valid phone number.");
+  expect(requests).toEqual([]);
+
+  typeInto("Phone", "020 7946 0958");
+  choose(select("Who can see Phone?"), "community");
+  await click("Save Phone");
+  expect(requests).toEqual([{ expectedRevision: 1, expectedVersion: 0, value: "+442079460958", shared: true, recipientIds: [] }]);
+
+  typeInto("Email", "not-an-email");
+  await click("Save Email");
+  expect(container.textContent).toContain("Enter a valid email address.");
+  typeInto("Email", " Rae@Example.COM ");
+  choose(select("Who can see Email?"), "selected");
+  expect(select("Who can see Email?").value).toBe("selected");
+  typeInto("Email", "rae@example.com");
+  expect(select("Who can see Email?").value).toBe("only-me");
+});
+
+it("reopens a saved phone number on its own country and lists saved contact details when a field is archived", async () => {
+  const saved = { ...contactProfile, fields: [{ ...phoneField, value: "+14155550106", shared: true, version: 2 }, emailField] };
+  act(() => root.render(<ProfileDateEditor community={community} initial={saved} />));
+  expect(select("Phone country").value).toBe("US");
+  const phone = [...container.querySelectorAll("input")].find((element) => element.labels?.[0]?.textContent === "Phone");
+  expect(phone?.value).toBe("(415) 555-0106");
+  expect(button("Save Phone").disabled).toBe(true);
+  choose(select("Phone country"), "CA");
+  expect(button("Save Phone").disabled).toBe(false);
+
+  const remove = vi.fn<typeof fetch>((_path, init) => Promise.resolve(init?.method === "DELETE"
+    ? new Response(null, { status: 204 }) : Response.json({ ...selfProfile, fields: [], layout: { sections: [] }, inactiveEntries: [] })));
+  vi.stubGlobal("fetch", remove);
+  act(() => root.render(<ProfileDateEditor community={community} initial={{
+    ...selfProfile, fields: [], layout: { sections: [] },
+    inactiveEntries: [{ id: phoneId, name: "Phone", type: "phone", helpText: "", value: "+14155550106", version: 2 },
+      { id: emailId, name: "Email", type: "email", helpText: "", value: "rae@example.com", version: 1 }],
+  }} />));
+  expect(container.textContent).toContain("(415) 555-0106");
+  expect(container.textContent).toContain("rae@example.com");
+  await click("Delete Phone");
+  expect(remove).toHaveBeenCalledWith("/api/communities/" + community.id + "/profile-dates/me/" + phoneId, expect.objectContaining({ method: "DELETE" }));
+});
+
+it("shows a shared phone number in international format as a tel link and an email as a mailto link", () => {
+  act(() => root.render(<SharedProfile profile={{
+    displayName: "Rae", isViewer: false, owner: false, layout: contactLayout,
+    fields: [
+      { id: phoneId, name: "Phone", type: "phone" as const, value: "+14155550106", audience: "community-members" as const },
+      { id: emailId, name: "Email", type: "email" as const, value: "rae@example.com", audience: "selected-members" as const },
+    ],
+  }} />));
+  const links = [...container.querySelectorAll<HTMLAnchorElement>("dd a")];
+  expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["(415) 555-0106", "tel:+14155550106"], ["rae@example.com", "mailto:rae@example.com"],
+  ]);
+  expect(container.querySelectorAll(".chip")).toHaveLength(1);
+});
+
+it("prompts for missing required fields, labels each required field, and drops the prompt once they are filled", () => {
+  const required = { ...phoneField, required: true, helpText: "Include a country code." };
+  const optional = { ...emailField, required: false, helpText: "" };
+  const profile = { ...contactProfile, fields: [required, optional] };
+  act(() => root.render(<ProfileDateEditor community={community} initial={profile} />));
+  const prompt = container.querySelector('[aria-label="Required profile fields"]');
+  expect(prompt?.textContent).toContain("Phone");
+  expect(prompt?.textContent).not.toContain("Email");
+  expect(prompt?.querySelector("button")).toBeNull();
+  expect(container.querySelector("form[aria-label='Phone']")?.textContent).toContain("Required. Include a country code.");
+  expect(container.querySelector("form[aria-label='Email']")?.textContent).not.toContain("Required");
+  act(() => root.render(<ProfileDateEditor community={community} initial={{ ...profile, fields: [{ ...required, value: "+14155550106" }, optional] }} />));
+  expect(container.querySelector('[aria-label="Required profile fields"]')).toBeNull();
+  expect(container.querySelector("form[aria-label='Phone']")?.textContent).toContain("Required. Include a country code.");
+});
+
+it("shows the Owner label on the full profile only for an owner", () => {
+  const profile = { displayName: "Rae", isViewer: false, owner: true, fields: [], layout: { sections: [] } };
+  act(() => root.render(<SharedProfile profile={profile} />));
+  expect(container.querySelector(".profile-header .chip")?.textContent).toBe("Owner");
+  act(() => root.render(<SharedProfile profile={{ ...profile, owner: false }} />));
+  expect(container.querySelector(".profile-header .chip")).toBeNull();
 });

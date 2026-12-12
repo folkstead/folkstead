@@ -104,7 +104,7 @@ describe("event streams", () => {
 });
 
 const community = communitySchema.parse({
-  id: "7b0c1c5e-0f3b-4c35-9a51-1f1f6f1f9a11", slug: "oak", name: "Oak", purpose: "Oak", guidelines: "Be kind", theme: "grove",
+  id: "7b0c1c5e-0f3b-4c35-9a51-1f1f6f1f9a11", slug: "oak", name: "Oak", purpose: "Oak", guidelines: "Be kind", theme: "grove", timeZone: "UTC",
   hasLogo: true, logoVersion: "0123456789abcdef", membership: { displayName: "Sam", role: "member" },
 });
 

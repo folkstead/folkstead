@@ -3,8 +3,10 @@ import type { FormEvent, MouseEvent } from "react";
 import { chatPhotoQuote, chatSearchPageSchema } from "@folkstead/contracts/chat";
 import type { ChatFeed, ChatMessage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
+import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { Button, Field, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
-import { ApiError, api, communityPath } from "../../api";
+import { api, communityPath } from "../../api";
+import { accessDenied } from "../../state";
 import { rememberCount, skeletonCount } from "../../list-memory";
 import { openEventStream } from "../../native";
 import "./chat.css";
@@ -69,7 +71,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
       setError("");
     }).catch((caught: unknown) => {
       if (controller.signal.aborted) return;
-      if (caught instanceof ApiError && (caught.status === 401 || caught.status === 403 || caught.status === 404)) {
+      if (accessDenied(caught)) {
         setItems([]);
         setNextCursor(null);
         setError("Search is unavailable for this community.");
@@ -153,7 +155,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
           {!error && items.map((item) => <article className="chat-search-result" key={item.id}>
             <p><strong>{item.feed === "community" ? "Community Chat" : "Announcements"}</strong></p>
             <p className="meta">{item.author?.displayName ?? "Former member"} · <time dateTime={item.createdAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt))}</time></p>
-            <p className="reading-text">{item.body ? excerpt(item.body, q) : item.photo ? chatPhotoQuote : ""}</p>
+            <p className="reading-text">{item.body ? excerpt(messagePlainText(item.body) || item.body, q) : item.photo ? chatPhotoQuote : ""}</p>
             <a href={contextUrl(community.slug, item)} onClick={(event) => link(event, navigate)}>View in conversation</a>
           </article>)}
           <div className="row chat-search-pages">

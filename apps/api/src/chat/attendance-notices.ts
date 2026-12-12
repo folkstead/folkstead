@@ -1,20 +1,16 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { and, asc, eq, isNotNull, isNull, lte } from "drizzle-orm";
 import { activeCommunityMember } from "../communities/membership.guard.js";
-import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { chatMessage, meetup, meetupRsvp, membership, user } from "../db/schema.js";
+import { chatMessage, community, meetup, meetupRsvp, membership, user } from "../db/schema.js";
 import { liveAttendanceNotice, recordAttendance, removeAttendance, updateAttendanceSharing } from "./chat-notices.js";
-import { ChatFeedWakeups } from "./feed-changes.js";
+import { ScheduledPosts } from "./scheduled-posts.js";
 
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
 export const ATTENDANCE_NOTICE_DELAY_MS = Symbol("attendance-notice-delay-ms");
 /** A Yes becomes a chat notice after this long, so a quick change of mind posts nothing. */
 export const defaultAttendanceNoticeDelayMs = 10_000;
-const retryDelayMs = 5_000;
-const maxTimerMs = 2 ** 31 - 1;
 
 export interface RsvpNotice {
   communityId: string;
@@ -29,29 +25,20 @@ export interface RsvpNotice {
 
 /**
  * Turns Yes answers into Community Chat attendance notices after a short delay. The RSVP transaction records a due
- * time on the RSVP row (or withdraws a published notice); this service publishes what has come due from one
- * timer armed for the earliest due time, and publishes anything overdue at startup so a restart loses nothing.
+ * time on the RSVP row (or withdraws a published notice); this is a scheduled-post source that publishes what has come due,
+ * unless the community has turned attendance notices off, in which case it only settles the due time.
  */
 @Injectable()
-export class AttendanceNotices implements OnApplicationBootstrap, OnModuleDestroy {
-  private timer: NodeJS.Timeout | undefined;
-  private closed = false;
-
+export class AttendanceNotices {
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
-    @Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups,
+    @Inject(ScheduledPosts) private readonly scheduled: ScheduledPosts,
     @Inject(ATTENDANCE_NOTICE_DELAY_MS) private readonly delayMs: number,
-  ) {}
-
-  onApplicationBootstrap() {
-    this.closed = false;
-    this.run();
-  }
-
-  onModuleDestroy() {
-    this.closed = true;
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = undefined;
+  ) {
+    this.scheduled.register({
+      name: "attendance-notices",
+      nextDueAt: (db) => this.nextDueAt(db),
+      publishDue: (tx, now) => this.publishDueIn(tx, now),
+    });
   }
 
   /**
@@ -101,62 +88,38 @@ export class AttendanceNotices implements OnApplicationBootstrap, OnModuleDestro
     return live.length > 0;
   }
 
-  /** Publishes every notice due at `now`, then re-arms the timer. Returns how many it posted. */
+  /** Publishes every notice due at `now` through the scheduled-post publisher, which then re-arms. Returns how many communities it posted to. */
   publishDue(now = new Date()) {
-    const posted = this.db.transaction((tx) => {
-      const due = tx.select({ rsvp: meetupRsvp }).from(meetupRsvp)
-        .innerJoin(meetup, and(
-          eq(meetup.communityId, meetupRsvp.communityId), eq(meetup.id, meetupRsvp.meetupId), eq(meetup.proposalRevision, meetupRsvp.proposalRevision),
-        ))
-        .innerJoin(membership, and(eq(membership.communityId, meetupRsvp.communityId), eq(membership.id, meetupRsvp.memberId)))
-        .innerJoin(user, eq(user.id, membership.accountId))
-        .where(and(lte(meetupRsvp.chatNoticeDueAt, now), eq(meetupRsvp.answer, "yes"), activeCommunityMember()))
-        .orderBy(asc(meetupRsvp.chatNoticeDueAt), asc(meetupRsvp.meetupId), asc(meetupRsvp.memberId)).all();
-      const communities = new Set<string>();
-      for (const { rsvp } of due) {
-        if (liveAttendanceNotice(tx, rsvp.communityId, rsvp.memberId, rsvp.meetupId)) continue;
-        recordAttendance(tx, rsvp.communityId, rsvp.memberId, rsvp.meetupId, rsvp.shareAttendance, now);
-        communities.add(rsvp.communityId);
-      }
-      // Whatever came due is settled, including answers that changed, were rescheduled away, or lost access.
-      tx.update(meetupRsvp).set({ chatNoticeDueAt: null }).where(lte(meetupRsvp.chatNoticeDueAt, now)).run();
-      return communities;
-    }, { behavior: "immediate" });
-    for (const communityId of posted) this.wakeups.notify(communityId, "community");
-    this.arm();
-    return posted.size;
+    return this.scheduled.publishDue(now);
   }
 
-  /**
-   * Waits for the earliest due time. One unref'd timer at most, so it never keeps the process alive. It never throws:
-   * callers run it after a commit, and a scheduling failure must not turn a saved answer into an error. It logs and retries.
-   */
+  /** Re-arms the scheduled-post timer; never throws. */
   arm() {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = undefined;
-    if (this.closed) return;
-    try {
-      const next = this.db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp)
-        .where(isNotNull(meetupRsvp.chatNoticeDueAt)).orderBy(asc(meetupRsvp.chatNoticeDueAt)).limit(1).get();
-      if (next?.due) this.schedule(next.due.getTime() - Date.now());
-    } catch {
-      console.error("A Folkstead chat attendance notice could not be scheduled.");
-      this.schedule(retryDelayMs);
-    }
+    this.scheduled.arm();
   }
 
-  private schedule(delay: number) {
-    this.timer = setTimeout(() => { this.run(); }, Math.min(Math.max(delay, 0), maxTimerMs));
-    this.timer.unref();
+  private nextDueAt(db: Pick<AppDatabase, "select">) {
+    return db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp)
+      .where(isNotNull(meetupRsvp.chatNoticeDueAt)).orderBy(asc(meetupRsvp.chatNoticeDueAt)).limit(1).get()?.due ?? undefined;
   }
 
-  private run() {
-    this.timer = undefined;
-    try {
-      this.publishDue();
-    } catch {
-      console.error("A Folkstead chat attendance notice could not be published.");
-      if (!this.closed) this.schedule(retryDelayMs);
+  private publishDueIn(tx: Transaction, now: Date) {
+    const due = tx.select({ rsvp: meetupRsvp }).from(meetupRsvp)
+      .innerJoin(meetup, and(
+        eq(meetup.communityId, meetupRsvp.communityId), eq(meetup.id, meetupRsvp.meetupId), eq(meetup.proposalRevision, meetupRsvp.proposalRevision),
+      ))
+      .innerJoin(membership, and(eq(membership.communityId, meetupRsvp.communityId), eq(membership.id, meetupRsvp.memberId)))
+      .innerJoin(user, eq(user.id, membership.accountId))
+      .innerJoin(community, eq(community.id, meetupRsvp.communityId))
+      .where(and(lte(meetupRsvp.chatNoticeDueAt, now), eq(meetupRsvp.answer, "yes"), eq(community.attendanceNotices, "on"), activeCommunityMember()))
+      .orderBy(asc(meetupRsvp.chatNoticeDueAt), asc(meetupRsvp.meetupId), asc(meetupRsvp.memberId)).all();
+    const communities = new Set<string>();
+    for (const { rsvp } of due) {
+      if (recordAttendance(tx, rsvp.communityId, rsvp.memberId, rsvp.meetupId, rsvp.shareAttendance, now)) communities.add(rsvp.communityId);
     }
+    // Whatever came due is settled, including answers that changed, were rescheduled away, lost access, or whose
+    // community turned attendance notices off.
+    tx.update(meetupRsvp).set({ chatNoticeDueAt: null }).where(lte(meetupRsvp.chatNoticeDueAt, now)).run();
+    return communities;
   }
 }

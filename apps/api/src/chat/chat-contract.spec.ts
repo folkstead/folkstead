@@ -24,7 +24,7 @@ it("keeps the parsed shape of an existing request byte-identical", () => {
 const message = {
   id, feed: "community", sequence: 1, version: 1, body: null, createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z", author: null, isOwn: false, edited: false, removed: false, quote: null,
-  meetup: null, reactionRevision: 0, pinned: false, pinRevision: 0, reactions: [],
+  meetup: null, reactionRevision: 0, pinned: false, pinRevision: 0, reactions: [], mentions: [], mentionsYou: false,
 };
 
 it("requires the thread projection and accepts both union members", () => {

@@ -15,7 +15,7 @@ const community: Community = {
   purpose: "Share food.",
   guidelines: "Make room for everyone.",
   theme: "clay",
-  hasLogo: false,
+  timeZone: "UTC", hasLogo: false,
   membership: { displayName: "North", role: "owner" },
 };
 
@@ -38,6 +38,8 @@ const firstMessage: ChatMessage = {
     reactionRevision: 0,
     pinned: false,
     pinRevision: 0,
+    mentions: [],
+    mentionsYou: false,
 };
 
 const meetup: SharedMeetup = {
@@ -697,6 +699,25 @@ it("renders shared discussions in the feed, an unavailable placeholder, and no c
   expect(rows[2]?.querySelector(".chat-card")).toBeNull();
 });
 
+it("renders a formatted message and summarizes it as plain text in pins and the reply line", async () => {
+  const formatted: ChatMessage = { ...firstMessage, body: "**Bold** with [a link](https://example.com/secret) and <b>tags</b>", pinned: true, pinRevision: 1 };
+  vi.stubGlobal("fetch", vi.fn((input: string) => input.endsWith("/pins")
+    ? Promise.resolve(Response.json({ items: [formatted], nextCursor: null, changeCursor: 1 }))
+    : Promise.resolve(Response.json({}))));
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView community={community} feed="community" initial={{ ...initial, items: [formatted], hasOlder: false }} contextMessageId={undefined} />,
+  )));
+  const body = container.querySelector("article .message-text");
+  expect(body?.querySelector("strong")?.textContent).toBe("Bold");
+  expect(body?.querySelector("a")?.getAttribute("href")).toBe("https://example.com/secret");
+  expect(body?.querySelector("b")).toBeNull();
+  expect(body?.textContent).toBe("Bold with a link and <b>tags</b>");
+  expect(container.querySelector(".chat-pin-preview")?.textContent).toBe("Bold with a link and <b>tags</b>");
+  expect(container.querySelector(".chat-pin .reading-text")?.textContent).toBe("Bold with a link and <b>tags</b>");
+  await interact(() => button("Reply").click());
+  expect(container.querySelector(".chat-replying")?.textContent).toContain("Replying to River: Bold with a link and <b>tags</b>");
+});
+
 it("quotes and pins a caption-less discussion share with its own fallback text", async () => {
   vi.stubGlobal("fetch", vi.fn((input: string) => input.endsWith("/pins")
     ? Promise.resolve(Response.json({ items: [{ ...sharedMessage, pinned: true, pinRevision: 1 }], nextCursor: null, changeCursor: 1 }))
@@ -1182,18 +1203,18 @@ describe("message bubbles and actions", () => {
   it("lists only the actions the viewer may take", async () => {
     await render([firstMessage, mine]);
     await openSheet(firstMessage);
-    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Celebrate", "Reply", "Copy link", "Report", "Pin message", "Remove"]);
+    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Reply", "Copy link", "Report", "Pin message", "Remove"]);
     await interact(() => button("Close").click());
     await openSheet(mine);
-    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Celebrate", "Reply", "Edit", "Copy link", "Pin message", "Remove"]);
+    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Reply", "Edit", "Copy link", "Pin message", "Remove"]);
     const member: Community = { ...community, membership: { displayName: "Guest", role: "member" } };
     await interact(() => button("Close").click());
     await render([{ ...firstMessage, feed: "announcements" }, { ...mine, feed: "announcements" }], { as: member, feed: "announcements" });
     await openSheet(firstMessage);
-    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Celebrate", "Copy link", "Report"]);
+    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Copy link", "Report"]);
     await interact(() => button("Close").click());
     await openSheet(mine);
-    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Celebrate", "Copy link", "Remove"]);
+    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Copy link", "Remove"]);
   });
 
   it("shows Unpin message for a pinned message and keeps the other actions out of the toolbar for a reader", async () => {
@@ -1240,12 +1261,12 @@ describe("message bubbles and actions", () => {
     const reply: ChatMessage = { ...firstMessage, id: "b3a0f1c2-7d4e-4f55-8a11-2c9d3e4f5a66", sequence: 6, body: "Thanks!", createdAt: "2026-12-10T19:00:00.000Z", quote };
     const follow: ChatMessage = { ...reply, id: "c4b1a2d3-8e5f-4066-9b22-3dae4f506b77", sequence: 7, body: "Second thought", createdAt: "2026-12-10T19:01:00.000Z" };
     await render([reply, follow]);
-    const order = (message: ChatMessage) => [...bubble(message).children].map((child) => child.classList.contains("chat-message-meta") ? "author" : child.classList.contains("chat-quote") ? "quote" : child.classList.contains("reading-text") ? "body" : "");
+    const order = (message: ChatMessage) => [...bubble(message).children].map((child) => child.classList.contains("chat-message-meta") ? "author" : child.classList.contains("chat-quote") ? "quote" : child.classList.contains("message-text") ? "body" : "");
     expect(order(reply).filter(Boolean)).toEqual(["author", "quote", "body"]);
     const grouped = { ...follow, quote };
     await render([reply, grouped]);
     expect(bubble(grouped).hasAttribute("data-grouped")).toBe(true);
-    const names = [...bubble(grouped).children].map((child) => child.classList.contains("chat-quote") ? "quote" : child.classList.contains("sr-only") ? "name" : child.classList.contains("reading-text") ? "body" : "");
+    const names = [...bubble(grouped).children].map((child) => child.classList.contains("chat-quote") ? "quote" : child.classList.contains("sr-only") ? "name" : child.classList.contains("message-text") ? "body" : "");
     expect(names.filter(Boolean)).toEqual(["quote", "name", "body"]);
   });
 
@@ -1313,6 +1334,33 @@ describe("message bubbles and actions", () => {
     expect(requests[0]?.method).toBe("PUT");
     expect(requests[0]?.body).toContain('"emoji":"love"');
     expect(container.querySelector('button[aria-label="Love, 1 reaction"]')?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("offers six reactions in order, sends Folded hands, and shows each kind as a named pill", async () => {
+    const requests: RequestInit[] = [];
+    vi.stubGlobal("fetch", withPins(vi.fn((_input: string, init?: RequestInit) => {
+      requests.push(init ?? {});
+      return Promise.resolve(Response.json({ ...firstMessage, reactionRevision: 1, reactions: [{ emoji: "folded-hands", count: 1, isOwn: true }] }));
+    })));
+    const names = ["Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands"];
+    await render([firstMessage]);
+    await interact(() => button("Add reaction").click());
+    expect([...container.querySelectorAll(".chat-reaction-picker .chat-reaction-option")].map((item) => item.getAttribute("aria-label"))).toEqual(names);
+    await interact(() => container.querySelector<HTMLButtonElement>(".chat-reaction-picker .chat-reaction-option[aria-label='Folded hands']")?.click());
+    await settle();
+    expect(requests[0]?.body).toContain('"emoji":"folded-hands"');
+    expect(requests[0]?.body).toContain('"active":true');
+    await openSheet(firstMessage);
+    expect([...sheet()?.querySelectorAll(".chat-reaction-option") ?? []].map((item) => item.getAttribute("aria-label"))).toEqual(names);
+    expect(container.querySelector('button[aria-label="Folded hands, 1 reaction"]')?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("renders laugh, surprised, and folded hands reactions as pills in order", async () => {
+    await render([{ ...firstMessage, reactionRevision: 3, reactions: [
+      { emoji: "folded-hands", count: 1, isOwn: false }, { emoji: "laugh", count: 2, isOwn: true }, { emoji: "surprised", count: 1, isOwn: false },
+    ] }]);
+    expect([...bubble(firstMessage).querySelectorAll(".chat-reaction")].map((item) => item.getAttribute("aria-label")))
+      .toEqual(["Laugh, 2 reactions", "Surprised, 1 reaction", "Folded hands, 1 reaction"]);
   });
 
   it("pins from the sheet with one operation key and surfaces a failure", async () => {

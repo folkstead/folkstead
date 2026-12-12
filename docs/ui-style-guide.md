@@ -379,8 +379,8 @@ then Communities Dashboard, Your Communities, and Create a community, each
 with a bare muted line icon and no tile. On
 phones the switcher replaces the wordmark and version so a long name can
 truncate. Development builds and the hosted demo add a Debug menu just before
-the display mode button. The account menu shows who is signed in, Staff Reports
-for staff, Sign out, and the version, which is a button that opens the
+the display mode button. The account menu shows who is signed in, Usual Times,
+Notifications, Staff Reports for staff, Sign out, and the version, which is a button that opens the
 changelog at every width (on phones it is the only way in, because the header
 drops its own version button). Signed-out pages show the brand, the version, and
 display mode only.

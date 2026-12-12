@@ -7,6 +7,7 @@ import { expect } from "vitest";
 import { createApp } from "../app.module.js";
 import { user } from "../db/schema.js";
 import { AttendanceNotices } from "../chat/attendance-notices.js";
+import { ScheduledPosts } from "../chat/scheduled-posts.js";
 import { createMailService, openLocalInbox } from "../mail/mail.service.js";
 
 interface RequestOptions {
@@ -79,6 +80,9 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; na
     // Publishes the attendance notices due at `now` without waiting for the timer.
     attendanceNotices() { return runtime.app.get(AttendanceNotices, { strict: false }); },
     publishDueAttendance(now?: Date) { return runtime.app.get(AttendanceNotices, { strict: false }).publishDue(now); },
+    scheduledPosts() { return runtime.app.get(ScheduledPosts, { strict: false }); },
+    // Publishes every scheduled post kind that is due at `now`.
+    publishDueScheduledPosts(now?: Date) { return runtime.app.get(ScheduledPosts, { strict: false }).publishDue(now); },
     setMailUnavailable(value: boolean) { mailUnavailable = value; },
     // Stops the API and starts it again on the same database, as a restart or restore would.
     async restart() {

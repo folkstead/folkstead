@@ -92,7 +92,7 @@ const first = {
   purpose: "Share food.",
   guidelines: "Make room for everyone.",
   theme: "clay",
-  hasLogo: false,
+  timeZone: "UTC", hasLogo: false,
   membership: { displayName: "North at the table", role: "owner" },
 };
 const second = {
@@ -128,6 +128,8 @@ function mockApi(handler: Handler, unread?: Handler, { communities = false }: { 
       return Promise.resolve(Response.json({ members: [] }));
     }
     if (/^\/api\/communities\/[\w-]+\/direct-messages\/summary$/.test(path)) return Promise.resolve(Response.json({ unread: 0 }));
+    // Home's required-fields card has its own spec; here no member is missing a required field.
+    if (/^\/api\/communities\/[\w-]+\/profile-dates\/me\/required$/.test(path)) return Promise.resolve(Response.json({ missing: [], dismissed: false }));
     if (/^\/api\/communities\/[\w-]+\/chat\/unread$/.test(path)) {
       return Promise.resolve(unread ? unread(path, options) : Response.json({ announcements: 0, community: 0 }));
     }
@@ -334,7 +336,9 @@ it("opens the account menu with the email and account actions, and closes it wit
   expect(trigger.getAttribute("aria-controls")).toBe("account-menu");
   expect(menu.querySelector(".account-identity")?.textContent).toBe("Signed in asnorth@example.test");
   // Communities live in the header switcher, not here.
-  expect(Array.from(menu.querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")])).toEqual([["Usual Times", "/account/usual-times"]]);
+  expect(Array.from(menu.querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["Usual Times", "/account/usual-times"], ["Notifications", "/account/notifications"],
+  ]);
   expect(menu.querySelector("hr")).toBeNull();
   expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Sign out", `Folkstead v${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`]);
   expect(menu.querySelector("button.account-version")?.getAttribute("aria-label")).toBe(`Open changelog, version ${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`);
@@ -477,7 +481,7 @@ it("keeps a creation draft and blocks duplicate submissions while a request is p
   expect(creationCalls).toHaveLength(1);
   expect(creationCalls[0]?.[1]?.body).toBe(JSON.stringify({
     name: first.name, purpose: first.purpose, displayName: first.membership.displayName,
-    guidelines: first.guidelines, theme: "clay",
+    guidelines: first.guidelines, theme: "clay", timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
   }));
   await interact(() => response.resolve(Response.json({ code: "INVALID_INPUT", fieldErrors: { name: ["Choose a different name."] } }, { status: 400 })));
   expect(element("[name=name]", HTMLInputElement).value).toBe(first.name);
@@ -1097,7 +1101,7 @@ it("presents the topic list as Discussions with community context and clear brow
     if (path === "/api/communities/" + first.slug) return Response.json(first);
     return Response.json({ items: [{
       id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Choosing a garden day", body: "How about Saturday?",
-      authorDisplayName: "Another member", createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
+      authorDisplayName: "Another member", mentions: [], mentionsYou: false, createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
     }], nextCursor: null });
   });
   await visit("/c/sunday-table/conversations");
@@ -1127,7 +1131,7 @@ it("offers no browse or start links before the first discussion and shows the sh
 
 const topicRow = {
   id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Choosing a garden day", body: "How about Saturday?",
-  authorDisplayName: "Another member", createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
+  authorDisplayName: "Another member", mentions: [], mentionsYou: false, createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
 };
 
 it("confirms a posted discussion in the toast and moves focus to the list heading", async () => {
@@ -1171,7 +1175,7 @@ it("shows a form error under the form and a load-more error under the list", asy
 it("refreshes teammates' conversations, resets loaded pages, and preserves the draft", async () => {
   const path = "/api/communities/" + first.id + "/threads";
   const list = {
-    authorDisplayName: "Another member", body: "Hello from the table.", createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
+    authorDisplayName: "Another member", mentions: [], mentionsYou: false, body: "Hello from the table.", createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
   };
   const original = { ...list, id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Original topic" };
   const older = { ...list, id: "67c23dde-cf67-4470-80de-1365f81917c2", title: "Earlier topic" };
@@ -1204,7 +1208,7 @@ it("refreshes teammates' conversations, resets loaded pages, and preserves the d
 
 describe("discussion activity", () => {
   const listPath = "/api/communities/" + first.id + "/threads";
-  const base = { authorDisplayName: "Another member", body: "Hello from the table.", createdAt: "2026-12-12T00:00:00Z" };
+  const base = { authorDisplayName: "Another member", mentions: [], mentionsYou: false, body: "Hello from the table.", createdAt: "2026-12-12T00:00:00Z" };
   const alpha = { ...base, id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Alpha topic", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z" };
   const beta = { ...base, id: "67c23dde-cf67-4470-80de-1365f81917c2", title: "Beta topic", replyCount: 0, lastActivityAt: "2026-12-11T00:00:00Z" };
   const repliedBeta = { ...beta, replyCount: 1, lastActivityAt: "2026-12-13T00:00:00Z" };
@@ -1349,8 +1353,8 @@ describe("discussion activity", () => {
 it("revalidates replies and invitations while preserving each open draft", async () => {
   const threadId = "6769c75d-9da3-4f0f-a15c-75913abe7fd2";
   const base = "/api/communities/" + first.id;
-  const topic = { id: threadId, title: "Current topic", body: "Example body", authorDisplayName: "North", createdAt: "2026-12-12T00:00:00Z", canSetOutcome: false, outcome: null };
-  const reply = { id: "b5916d35-6b75-42d8-8ce1-4093199c12d9", body: "A reply from someone else", authorDisplayName: "Guest", createdAt: topic.createdAt };
+  const topic = { id: threadId, title: "Current topic", body: "Example body", authorDisplayName: "North", mentions: [], mentionsYou: false, createdAt: "2026-12-12T00:00:00Z", canSetOutcome: false, outcome: null };
+  const reply = { id: "b5916d35-6b75-42d8-8ce1-4093199c12d9", body: "A reply from someone else", authorDisplayName: "Guest", mentions: [], mentionsYou: false, createdAt: topic.createdAt };
   let updated = false;
   mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
@@ -1505,7 +1509,7 @@ const meetupFixture: MeetupDetail = {
   organizerDisplayName: "North at the table", version: 1, proposalRevision: 1,
   counts: { yes: 0, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: 1,
   ownRsvp: { answer: null, participationMode: null, shareAttendance: false, version: 0 },
-  canEdit: true, canReschedule: true, canConfirm: true, canCancel: true, canRsvp: false, canJoin: false,
+  canEdit: true, canReschedule: true, canConfirm: true, canCancel: true, canRsvp: false, canJoin: false, feedback: null,
 };
 
 function select(name: string, value: string) {
@@ -1926,17 +1930,17 @@ it("groups details, schedule, and place fields", async () => {
 
 const sharedTopic = {
   id: "6769c75d-9da3-4f0f-a15c-75913abe7fd2", title: "Current topic", body: "Example body",
-  authorDisplayName: "North", createdAt: "2026-12-12T00:00:00Z", canSetOutcome: false, outcome: null,
+  authorDisplayName: "North", mentions: [], mentionsYou: false, createdAt: "2026-12-12T00:00:00Z", canSetOutcome: false, outcome: null,
 };
 
 it("confirms a reply in the toast and returns focus to the reply field", async () => {
   const base = "/api/communities/" + first.id + "/threads/" + sharedTopic.id;
-  let replies: Array<{ id: string; body: string; authorDisplayName: string; createdAt: string }> = [];
+  let replies: Array<{ id: string; body: string; authorDisplayName: string; mentions: unknown[]; mentionsYou: boolean; createdAt: string }> = [];
   mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base) return Response.json(sharedTopic);
     if (url === base + "/replies" && options?.method === "POST") {
-      replies = [{ id: "b5916d35-6b75-42d8-8ce1-4093199c12d9", body: "Thanks", authorDisplayName: "North", createdAt: sharedTopic.createdAt }];
+      replies = [{ id: "b5916d35-6b75-42d8-8ce1-4093199c12d9", body: "Thanks", authorDisplayName: "North", mentions: [], mentionsYou: false, createdAt: sharedTopic.createdAt }];
       return Response.json(replies[0], { status: 201 });
     }
     return Response.json({ items: replies, nextCursor: null });
@@ -1952,7 +1956,7 @@ it("confirms a reply in the toast and returns focus to the reply field", async (
 
 const outcomeReplies = Array.from({ length: 4 }, (_, index) => ({
   id: "00000000-0000-4000-8000-00000000000" + (index + 1), body: "Reply number " + (index + 1),
-  authorDisplayName: index === 3 ? "Guest" : "Neighbor " + (index + 1), createdAt: sharedTopic.createdAt,
+  authorDisplayName: index === 3 ? "Guest" : "Neighbor " + (index + 1), mentions: [], mentionsYou: false, createdAt: sharedTopic.createdAt,
 }));
 
 function mockOutcomeThread(options: { canSetOutcome: boolean; outcome?: typeof outcomeReplies[number]; put?: Handler; replies?: Handler }) {
@@ -2244,7 +2248,7 @@ it("lists the Admin sections as linked rows with the community as the eyebrow", 
   mockAdmin();
   await visit("/c/sunday-table/admin");
   const links = Array.from(container.querySelectorAll('nav[aria-label="Admin sections"] a'));
-  expect(links.map((link) => link.getAttribute("href")?.split("/").pop())).toEqual(["community-details", "appearance", "privacy-and-access", "members-and-invitations", "profile-fields", "reports"]);
+  expect(links.map((link) => link.getAttribute("href")?.split("/").pop())).toEqual(["community-details", "appearance", "privacy-and-access", "automatic-posts", "members-and-invitations", "profile-fields", "reports"]);
   for (const link of links) {
     const title = document.getElementById(link.getAttribute("aria-labelledby") ?? "");
     const description = document.getElementById(link.getAttribute("aria-describedby") ?? "");
@@ -2252,7 +2256,7 @@ it("lists the Admin sections as linked rows with the community as the eyebrow", 
     expect(description?.textContent).toBeTruthy();
     expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   }
-  expect(links.map((link) => link.querySelector(".icon-tile")?.getAttribute("data-icon"))).toEqual(["info", "palette", "shield", "users", "list", "flag"]);
+  expect(links.map((link) => link.querySelector(".icon-tile")?.getAttribute("data-icon"))).toEqual(["info", "palette", "shield", "chat", "users", "list", "flag"]);
   expect(links.every((link) => link.firstElementChild?.classList.contains("icon-tile") && link.lastElementChild?.classList.contains("chevron"))).toBe(true);
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   expect(container.querySelector("h1")?.textContent).toBe("Admin");
@@ -3216,6 +3220,7 @@ it("adds Usual Times to the account menu, and Staff Reports for staff only", asy
   await act(() => Promise.resolve());
   expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")])).toEqual([
     ["Usual Times", "/account/usual-times"],
+    ["Notifications", "/account/notifications"],
     ["Staff Reports", "/staff/reports"],
   ]);
   act(() => root.unmount());
@@ -3224,7 +3229,7 @@ it("adds Usual Times to the account menu, and Staff Reports for staff only", asy
   await visit("/communities");
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
   await act(() => Promise.resolve());
-  expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => link.textContent)).toEqual(["Usual Times"]);
+  expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => link.textContent)).toEqual(["Usual Times", "Notifications"]);
 });
 
 it("shows staff the reports about only owners with the community, and resolves with staff outcomes", async () => {

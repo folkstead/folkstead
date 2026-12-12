@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { sharedThreadSchema } from "./conversation.js";
 import { sharedMeetupSchema } from "./meetup.js";
+import { messageMentionSchema } from "./mention.js";
 
 export const chatFeedSchema = z.enum(["community", "announcements"]);
 export type ChatFeed = z.infer<typeof chatFeedSchema>;
@@ -16,7 +17,9 @@ export const chatPhotoMaxBytes = 8 * 1024 * 1024;
 export const chatPhotoMaxSide = 1600;
 // Each member may upload this many photos per community in any rolling hour.
 export const chatPhotoHourlyLimit = 30;
-export const chatEmojiSchema = z.enum(["like", "love", "celebrate"]);
+/** In the order reactions are listed everywhere: the action sheet, the picker, and the pills under a message. */
+export const chatEmojis = ["like", "love", "laugh", "celebrate", "surprised", "folded-hands"] as const;
+export const chatEmojiSchema = z.enum(chatEmojis);
 export type ChatEmoji = z.infer<typeof chatEmojiSchema>;
 
 export const setChatReactionSchema = z.object({
@@ -55,6 +58,9 @@ export type ChatPhoto = z.infer<typeof chatPhotoSchema>;
 // A staged upload: it belongs to the uploader until a message claims it.
 export const chatPhotoUploadSchema = chatPhotoSchema.extend({ id: z.uuid() });
 export type ChatPhotoUpload = z.infer<typeof chatPhotoUploadSchema>;
+// The chat-arrivals stream names only the new message, and null for the connection's opening event.
+export const chatArrivalSchema = z.strictObject({ messageId: z.uuid().nullable() });
+export type ChatArrival = z.infer<typeof chatArrivalSchema>;
 
 export const chatMessageSchema = z.object({
   id: z.uuid(),
@@ -77,6 +83,10 @@ export const chatMessageSchema = z.object({
   pinned: z.boolean(),
   pinRevision: sequenceSchema,
   reactions: z.array(z.object({ emoji: chatEmojiSchema, count: z.int().positive(), isOwn: z.boolean() })),
+  // Saved mentions of active members and of everyone, by position in `body`, with each member's current name.
+  mentions: z.array(messageMentionSchema),
+  // True when the message mentions the viewer or everyone and the viewer is not its author.
+  mentionsYou: z.boolean(),
   // The API always sends this (null for a message); it is optional only so existing clients compile unchanged.
   notice: chatNoticeSchema.nullable().optional(),
 });

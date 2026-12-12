@@ -33,7 +33,7 @@ const sunday: Community = {
   purpose: "Share food.",
   guidelines: "Make room for everyone.",
   theme: "clay",
-  hasLogo: false,
+  timeZone: "UTC", hasLogo: false,
   membership: { displayName: "North at the table", role: "owner" },
 };
 const grove: Community = {

@@ -13,6 +13,7 @@ const community: Community = {
   purpose: "Share food.",
   guidelines: "Make room for everyone.",
   theme: "clay",
+  timeZone: "UTC",
   hasLogo: false,
   membership: { displayName: "North", role: "member" },
 };
@@ -24,7 +25,7 @@ const river: ChatMessage = {
   createdAt: "2026-12-10T18:00:00.000Z", updatedAt: "2026-12-10T18:00:00.000Z",
   author: { id: "405a1877-a1bd-4c1d-8fe4-08e00a97219f", displayName: "River" },
   isOwn: false, edited: false, removed: false, quote: null, meetup: null, thread: null, photo: { width: 400, height: 300 },
-  reactions: [], reactionRevision: 0, pinned: false, pinRevision: 0,
+  reactions: [], reactionRevision: 0, pinned: false, pinRevision: 0, mentions: [], mentionsYou: false,
 };
 const initial: ChatPage = {
   items: [], hasOlder: false, hasNewer: false, changeCursor: 7, feedHead: 4, readSequence: 4, firstUnreadSequence: null, unreadCount: 0,
@@ -200,7 +201,7 @@ it("uploads the photo under its own key, then sends it with the caption and show
   const photo = container.querySelector<HTMLButtonElement>(".chat-message button.chat-photo");
   expect(photo?.getAttribute("aria-label")).toBe("Photo from North: Soup night. Open full size");
   expect(photo?.querySelector("img")?.getAttribute("src")).toBe(base + "/messages/" + own("").id + "/photo");
-  expect(container.querySelector(".chat-message .reading-text")?.textContent).toBe("Soup night");
+  expect(container.querySelector(".chat-message .message-text")?.textContent).toBe("Soup night");
 });
 
 it("does not send twice while the first send is in flight", async () => {

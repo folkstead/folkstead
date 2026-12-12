@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatReadPositionSchema, chatSearchPageSchema } from "../../../../libs/contracts/src/chat.js";
+import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatReadPositionSchema, chatSearchPageSchema, setChatReactionSchema } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { chatChange, chatFeedHead, chatMessage, chatModerationAction, chatReadPosition, membership, session, user } from "../db/schema.js";
@@ -252,6 +252,28 @@ it("replays a desired reaction without undoing a later change, including for ann
   expect((await react(true)).status).toBe(404);
 });
 
+it("accepts exactly the six reactions and counts each new kind once per member", async () => {
+  const kinds = ["like", "love", "laugh", "celebrate", "surprised", "folded-hands"];
+  for (const emoji of kinds) expect(setChatReactionSchema.safeParse({ emoji, active: true, operationKey: randomUUID() }).success).toBe(true);
+  for (const emoji of ["wow", "👍", "folded_hands", ""]) expect(setChatReactionSchema.safeParse({ emoji, active: true, operationKey: randomUUID() }).success).toBe(false);
+  const target = await message((await send("React to me")).response);
+  const react = (emoji: string, active: boolean, cookie: string, id = communityId) =>
+    app.request(base("community", id) + `/messages/${target.id}/reactions`, { cookie, method: "PUT", json: { emoji, active, operationKey: randomUUID() } });
+  for (const emoji of ["laugh", "surprised", "folded-hands"]) {
+    expect(chatMessageSchema.parse(await (await react(emoji, true, member)).json()).reactions).toContainEqual({ emoji, count: 1, isOwn: true });
+    expect(chatMessageSchema.parse(await (await react(emoji, true, owner)).json()).reactions).toContainEqual({ emoji, count: 2, isOwn: true });
+    expect((await react(emoji, true, outsider)).status).toBe(404);
+    expect((await react(emoji, true, outsider, secondCommunityId)).status).toBe(404);
+  }
+  const both = chatMessageSchema.parse(await (await react("like", true, member)).json()).reactions;
+  expect(both.map(({ emoji }) => emoji).sort()).toEqual(["folded-hands", "laugh", "like", "surprised"]);
+  for (const emoji of ["laugh", "surprised", "folded-hands"]) {
+    expect(chatMessageSchema.parse(await (await react(emoji, false, member)).json()).reactions).toContainEqual({ emoji, count: 1, isOwn: false });
+    expect(chatMessageSchema.parse(await (await react(emoji, false, owner)).json()).reactions.some((item) => item.emoji === emoji)).toBe(false);
+  }
+  expect((await react("wow", true, member)).status).toBe(400);
+});
+
 it("enforces feed and community permissions and safely replays sends after a lost response", async () => {
   const operationKey = randomUUID();
   const created = await message((await send("Hello chat", member, "community", undefined, operationKey)).response);
@@ -264,6 +286,19 @@ it("enforces feed and community permissions and safely replays sends after a los
   expect((await app.request(base("community", secondCommunityId) + `/messages`, {
     cookie: outsider, headers: { "idempotency-key": randomUUID() }, json: { body: "Foreign quote", quoteMessageId: created.id },
   })).status).toBe(404);
+});
+
+it("quotes a formatted message as plain text and cuts after flattening", async () => {
+  const formatted = await message((await send("**Bold** and _soft_ with [a link](https://example.com/secret) and ![pic](https://example.com/p.png)", member)).response);
+  const reply = await message((await send("Replying", owner, "community", formatted.id)).response);
+  expect(reply.quote?.body).toBe("Bold and soft with a link and pic");
+  const long = await message((await send("**" + "bold ".repeat(99) + "bold**", member)).response);
+  const longReply = await message((await send("Replying", owner, "community", long.id)).response);
+  expect(longReply.quote?.body).toHaveLength(280);
+  expect(longReply.quote?.body).not.toContain("*");
+  const imageOnly = await message((await send("![](https://example.com/p.png)", member)).response);
+  const imageReply = await message((await send("Replying", owner, "community", imageOnly.id)).response);
+  expect(imageReply.quote?.body).toBe("![](https://example.com/p.png)");
 });
 
 it("uses versioned edits and removals while keeping quotes bounded and current", async () => {

@@ -41,7 +41,7 @@ afterEach(() => {
 const communityId = "635e6d96-edfa-417a-976d-5e7df718e19f";
 const community = {
   id: communityId, slug: "sunday-table", name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone.",
-  theme: "clay", hasLogo: false, membership: { displayName: "North", role: "member" },
+  theme: "clay", timeZone: "UTC", hasLogo: false, membership: { displayName: "North", role: "member" },
 };
 const grove = { ...community, id: "f2bc488f-2120-4b20-b00d-cf188761c507", slug: "morning-grove", name: "Morning Grove" };
 const viewerId = "c622cd3a-0ef1-46fa-afae-10ca8f16b79a";
@@ -323,7 +323,7 @@ describe("starting a conversation", () => {
   });
 
   it("offers Message on another member's profile and opens the conversation", async () => {
-    const profile = { displayName: "River", isViewer: false, fields: [], layout: { sections: [] } };
+    const profile = { displayName: "River", isViewer: false, owner: false, fields: [], layout: { sections: [] } };
     const { calls } = mockApi({
       ["GET /api/communities/" + communityId + "/members/" + riverId + "/profile"]: profile,
       ["POST " + base]: conversation(),
@@ -336,7 +336,7 @@ describe("starting a conversation", () => {
   });
 
   it("hides Message on your own profile and when direct messages are off", async () => {
-    const profile = { displayName: "River", isViewer: false, fields: [], layout: { sections: [] } };
+    const profile = { displayName: "River", isViewer: false, owner: false, fields: [], layout: { sections: [] } };
     mockApi({
       ["GET /api/communities/" + communityId + "/members/" + riverId + "/profile"]: { ...profile, isViewer: true },
     });
@@ -376,7 +376,7 @@ describe("a conversation", () => {
     expect(post?.headers.get("idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
     expect(text()).toContain("Plain");
 
-    const row = (body: string) => [...container.querySelectorAll("article")].find((article) => article.querySelector(".reading-text")?.textContent === body);
+    const row = (body: string) => [...container.querySelectorAll("article")].find((article) => article.querySelector(".message-text")?.textContent === body);
     const replySheet = await openSheet(row("Hello from River"));
     await interact(() => sheetButton(replySheet, "Reply").click());
     expect(text()).toContain("Replying to River: Hello from River");
@@ -390,6 +390,12 @@ describe("a conversation", () => {
     const react = calls.find((call) => call.method === "PUT" && call.path.endsWith("/reactions"));
     expect(react?.path).toBe(conversationBase + "/messages/" + received.id + "/reactions");
     expect(react?.body).toMatchObject({ emoji: "like", active: true });
+
+    const sixSheet = await openSheet(row("Hello from River"));
+    expect([...sixSheet.querySelectorAll(".chat-reaction-option")].map((item) => item.getAttribute("aria-label")))
+      .toEqual(["Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands"]);
+    await interact(() => sheetButton(sixSheet, "Folded hands").click());
+    expect(calls.filter((call) => call.method === "PUT" && call.path.endsWith("/reactions"))[1]?.body).toMatchObject({ emoji: "folded-hands", active: true });
 
     const editSheet = await openSheet(row("Hi River"));
     await interact(() => sheetButton(editSheet, "Edit").click());
@@ -641,7 +647,8 @@ describe("unread on the Chat navigation item", () => {
   it("opens no direct-message stream away from Chat", async () => {
     mockApi({});
     await visit("/c/sunday-table/home");
-    expect(streams).toHaveLength(0);
+    // The community frame keeps only the Chat sound stream.
+    expect(streams.map((stream) => stream.url)).toEqual([base.replace("/direct-messages", "") + "/chat-arrivals"]);
   });
 });
 

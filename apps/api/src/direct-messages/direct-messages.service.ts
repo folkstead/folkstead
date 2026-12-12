@@ -4,12 +4,14 @@ import { BadRequestException, ConflictException, HttpException, HttpStatus, Inje
 import { and, asc, count, desc, eq, gt, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { chatQuoteExcerptLength } from "../../../../libs/contracts/src/chat.js";
 import type { ChatChangesQuery, ChatMessagesQuery, ChatReadPosition, EditChatMessage, SetChatReaction } from "../../../../libs/contracts/src/chat.js";
+import { messageExcerpt } from "../../../../libs/contracts/src/message-markdown.js";
 import { directConversationDailyLimit } from "../../../../libs/contracts/src/direct-message.js";
 import type {
   CreateDirectMessage, DirectChanges, DirectConversation, DirectConversationList, DirectConversationsQuery, DirectMessage, DirectMessagePage,
   DirectSendBlockedReason, DirectUnreadSummary, OpenDirectConversation, RemoveDirectMessage,
 } from "../../../../libs/contracts/src/direct-message.js";
 import { fingerprint } from "../chat/chat.service.js";
+import { ChatArrivals } from "../chat/feed-changes.js";
 import { encodePageCursor, pageCursor } from "../chat/page-cursor.js";
 import { activeCommunityMember, missingCommunity } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
@@ -117,6 +119,7 @@ export class DirectMessagesService {
   constructor(
     @Inject(DATABASE) private readonly db: AppDatabase,
     @Inject(DirectMessageWakeups) private readonly wakeups: DirectMessageWakeups,
+    @Inject(ChatArrivals) private readonly arrivals: ChatArrivals,
   ) {}
 
   subscribe(communityId: string, memberId: string, listener: (conversationId: string) => void) {
@@ -307,7 +310,14 @@ export class DirectMessagesService {
       recordChange(tx, conversation, "created", row);
       return { message: this.project(tx, member.id, row), participant };
     }, { behavior: "immediate" });
-    if (result.participant) this.notifyBoth(result.participant);
+    if (result.participant) {
+      this.notifyBoth(result.participant);
+      const { member, conversation } = result.participant;
+      this.arrivals.publish({
+        communityId, messageId: result.message.id, authorMemberId: member.id,
+        conversation: { id: conversation.id, memberIds: [conversation.lowMemberId, conversation.highMemberId] },
+      });
+    }
     return result.message;
   }
 
@@ -543,7 +553,7 @@ export class DirectMessagesService {
       quote: row.removedAt ? null : row.quoteMessageId ? {
         messageId: row.quoteMessageId,
         version: quoteRow?.version ?? 1,
-        body: !quoteRow || quoteRow.removedAt ? null : quoteRow.body?.slice(0, chatQuoteExcerptLength) ?? null,
+        body: !quoteRow || quoteRow.removedAt ? null : quoteRow.body === null ? null : messageExcerpt(quoteRow.body, chatQuoteExcerptLength),
         edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt,
         unavailable: !quoteRow || quoteRow.removedAt !== null,
       } : null,

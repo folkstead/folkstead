@@ -3,9 +3,11 @@ import type { MouseEvent, PointerEvent, ReactNode } from "react";
 import type { ZodType } from "zod";
 import { chatEmojiSchema } from "@folkstead/contracts/chat";
 import type { ChatEmoji, ChatMessage, SetChatReaction } from "@folkstead/contracts/chat";
+import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { Button, Field } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { ApiError, api } from "../../api";
+import { useMentionSuggestions } from "./mention-suggestions";
 
 const holdDelay = 500;
 const holdTolerance = 10;
@@ -14,8 +16,11 @@ export const actionsHintKey = "folkstead:chat-actions-hint";
 const reactionLabels = {
   like: { icon: "👍", label: "Like" },
   love: { icon: "❤️", label: "Love" },
+  laugh: { icon: "😂", label: "Laugh" },
   celebrate: { icon: "🎉", label: "Celebrate" },
-};
+  surprised: { icon: "😮", label: "Surprised" },
+  "folded-hands": { icon: "🙏", label: "Folded hands" },
+} satisfies Record<ChatEmoji, { icon: string; label: string }>;
 
 type Panel = "none" | "sheet" | "picker" | "remove" | "report" | "edit";
 
@@ -43,7 +48,7 @@ function excerptOf(text: string) {
  */
 export function MessageBubble({
   message, messagePath, parseMessage, shareLink, fallbackText, canPost, canReact, canPin, canRemove, report,
-  highlighted, grouped, onReply, onChanged, children,
+  mentions, highlighted, grouped, onReply, onChanged, children,
 }: {
   message: ChatMessage;
   /** The API path of this message; reactions, pin, edit, and remove are requests beneath it. */
@@ -62,6 +67,8 @@ export function MessageBubble({
   canRemove: boolean;
   /** Renders the report form for this message, or is undefined when the viewer may not report it. */
   report: ((close: () => void) => ReactNode) | undefined;
+  /** Offers member suggestions while editing; undefined where there are no mentions, as in a direct conversation. */
+  mentions: { communityId: string; everyone: boolean } | undefined;
   highlighted: boolean;
   grouped: boolean;
   onReply: () => void;
@@ -92,6 +99,10 @@ export function MessageBubble({
   const backdropPressed = useRef(false);
   const gesture = useRef<{ timer: ReturnType<typeof setTimeout>; scroller: Element; pointerId: number; x: number; y: number } | null>(null);
   const attempt = useRef<{ payload: string; key: string }>();
+  const mention = useMentionSuggestions({
+    communityId: mentions?.communityId ?? "", everyone: mentions?.everyone ?? false, enabled: mentions !== undefined,
+    value: body, maxLength: 2_000, onValueChange: setBody,
+  });
   const headingId = useId();
   const excerptId = useId();
   const actionable = !message.removed;
@@ -164,7 +175,7 @@ export function MessageBubble({
   function startHold(event: PointerEvent<HTMLElement>) {
     if (!event.isPrimary) stopHold();
     if (!actionable || panel !== "none" || !event.isPrimary || event.pointerType === "mouse") return;
-    // A photo is a button, but holding it still opens the message actions.
+    // A control starts no hold, except one that opts in: a press on it still opens the actions.
     const control = event.target instanceof Element ? event.target.closest("button, a, input, textarea") : null;
     if (control && !control.hasAttribute("data-hold-through")) return;
     stopHold();
@@ -316,7 +327,7 @@ export function MessageBubble({
 
   return <article ref={article} tabIndex={-1} id={"message-" + message.id}
     className={"chat-message" + (message.isOwn ? " own-message" : "") + (actionable ? " chat-message-actionable" : "")}
-    data-sequence={message.sequence} data-highlighted={highlighted || undefined} data-grouped={grouped || undefined}
+    data-sequence={message.sequence} data-mentions-you={message.mentionsYou || undefined} data-highlighted={highlighted || undefined} data-grouped={grouped || undefined}
     data-selected={active === "sheet" || undefined}
     onPointerDown={startHold} onPointerMove={moveHold} onPointerUp={finishHold} onPointerCancel={stopHold}
     onContextMenu={(event) => { if (gesture.current || panel === "sheet") event.preventDefault(); }}>
@@ -334,6 +345,7 @@ export function MessageBubble({
       <Button ref={touchMore} variant="quiet" className="chat-message-more" aria-label="Message actions" aria-haspopup="dialog" hidden={active === "edit"}
         onClick={(event) => open("sheet", event.currentTarget)}><Icon name="more" size={20} /></Button>
     </>}
+    {message.mentionsYou && !message.removed && <span className="sr-only">Mentions you</span>}
     {children}
     {actionable && visibleReactions.length > 0 && <div className="row chat-reactions" aria-label="Reactions" role="group">
       {chatEmojiSchema.options.map((emoji) => visibleReactions.some((reaction) => reaction.emoji === emoji) && reactionChip(emoji))}
@@ -345,7 +357,10 @@ export function MessageBubble({
     {pinError && <p className="error" role="alert">We couldn’t update the pin. Try again.</p>}
     {!dialogOpen && copyNote}
     {active === "edit" && <form className="chat-inline-form form-stack" data-release-editing onSubmit={(event) => { event.preventDefault(); void mutate("edit"); }}>
-      <Field as="textarea" label="Edit message" error={error || undefined} controlProps={{ value: body, onChange: (event) => setBody(event.target.value), maxLength: 2_000, required: true }} />
+      <div className="mention-field">
+        <Field as="textarea" label="Edit message" error={error || undefined} controlProps={{ value: body, ...mention.inputProps, maxLength: 2_000, required: true }} />
+        {mention.list}
+      </div>
       {reviewLatest}
       <div className="row"><Button type="submit" pending={pending} disabled={stale}>Save changes</Button><Button type="button" variant="quiet" onClick={closePanel}>Cancel</Button></div>
     </form>}
@@ -388,7 +403,7 @@ export function MessageBubble({
       </>}
       {removeDialog && <>
         <h2 id={headingId}>Remove message?</h2>
-        <blockquote id={excerptId} className="chat-message-excerpt">{excerptOf(message.body ?? fallbackText)}</blockquote>
+        <blockquote id={excerptId} className="chat-message-excerpt">{excerptOf(message.body === null ? fallbackText : messagePlainText(message.body) || message.body)}</blockquote>
         <form className="chat-inline-form form-stack" data-release-editing={reason.trim() !== "" || pending || undefined}
           onSubmit={(event) => { event.preventDefault(); void mutate("remove"); }}>
           {ownerReason && <Field label="Reason" error={error || undefined} controlProps={{ value: reason, onChange: (event) => setReason(event.target.value), maxLength: 500, required: true }} />}

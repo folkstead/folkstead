@@ -1,7 +1,7 @@
 import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ErrorComponentProps, ParsedLocation } from "@tanstack/react-router";
 import { Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { chatHistorySettingSchema, chatPhotosSettingSchema, communitiesSchema, communitySchema, directMessagesSettingSchema } from "@folkstead/contracts/community";
+import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSchema, communitiesSchema, communitySchema, directMessagesSettingSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { invitationPreviewSchema } from "@folkstead/contracts/invitation";
 import { replyPageSchema, threadDetailSchema, threadPageSchema } from "@folkstead/contracts/conversation";
@@ -18,7 +18,7 @@ import { Icon } from "@folkstead/ui/icons";
 import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
 import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
 import { ApiError, api, communityPath, sessionSchema } from "./api";
-import { AdminSection, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
+import { AdminSection, AutomaticPostsPage, CommunityAdminPage, PrivacyAndAccessPage } from "./features/community-admin/community-admin";
 import { CommunityReportPage, CommunityReportsPage } from "./features/community-admin/chat-reports-admin";
 import { MemberAccess, requestMemberAccess } from "./features/community-admin/member-access";
 import { AppearancePage, CommunityDetailsPage } from "./features/community-admin/community-settings";
@@ -36,12 +36,16 @@ import { DirectConversationPage, DirectMessagesPage, MessageMemberAction, NewMes
 import { useLiveDirectInbox } from "./features/chat/direct-inbox";
 import { MyReportsPage } from "./features/chat/chat-reports";
 import { ChatSearchPage } from "./features/chat/chat-search";
+import { forgetAccount } from "./account";
+import { listenForChatSoundUnlock } from "./features/chat/chat-sounds";
 import { clearChatDrafts } from "./features/chat/draft-store";
 import { ProfileDateEditor } from "./features/profile-dates/profile-date-editor";
+import { OwnProfileRequiredPrompt } from "./features/profile-dates/required-profile";
 import { SharedProfile } from "./features/profile-dates/shared-profile";
 import { UsualTimesPage } from "./features/usual-times/usual-times-page";
 import { ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
+import { NotificationsPage } from "./routes/notifications";
 import { AuthPage } from "./routes/auth";
 import { CommunitiesPage, CommunityFrame } from "./routes/communities";
 import { CommunitiesDashboardPage } from "./routes/communities-dashboard";
@@ -96,8 +100,11 @@ function Shell() {
     titleStore.report(handoff);
   }, [titleStore]);
   useCalendarSyncOnOpen(email);
+  useEffect(listenForChatSoundUnlock, []);
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
+    // A tab that opens Sign in or Sign up while signed out acts as whoever signs in next.
+    if (!signedIn && (pathname === "/sign-in" || pathname === "/sign-up")) forgetAccount();
   }, [pathname, signedIn]);
   useEffect(() => {
     // Tell assistive technology about the new page. Move focus only when the control that had it is gone,
@@ -280,7 +287,7 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   if (reportLink) return idSearch(reportLink[1]) ? { next } : {};
   if (/^\/c\/[\w-]+\/chat\/search\?q=[^&#]+$/.test(next)
     && chatSearchQuery({ q: new URLSearchParams(next.slice(next.indexOf("?") + 1)).get("q") }).q) return { next };
-  return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
+  return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|automatic-posts|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
     ? { next }
     : {};
 }
@@ -434,6 +441,12 @@ const usualTimes = createRoute({
     const router = useRouter();
     return <UsualTimesPage initial={usualTimes.useLoaderData()} onSignedOut={() => router.invalidate()} />;
   },
+});
+
+const notifications = createRoute({
+  getParentRoute: () => secure,
+  path: "/account/notifications",
+  component: NotificationsPage,
 });
 
 const communitiesDashboard = createRoute({
@@ -811,6 +824,18 @@ const privacyAndAccess = createRoute({
   },
 });
 
+const automaticPosts = createRoute({
+  getParentRoute: () => communityAdmin,
+  path: "/automatic-posts",
+  loader: ({ context, abortController }) => api(
+    communityPath(context.community.id) + "/settings/chat-notices", chatNoticesSettingSchema, { signal: abortController.signal, cache: "no-store" },
+  ).catch(routeResourceError),
+  component: function AutomaticPostsRoute() {
+    const current = automaticPosts.useRouteContext().community;
+    return <AdminSection slug={current.slug}><AutomaticPostsPage community={current} notices={automaticPosts.useLoaderData()} /></AdminSection>;
+  },
+});
+
 const membersAndInvitations = createRoute({
   getParentRoute: () => communityAdmin,
   path: "/members-and-invitations",
@@ -922,6 +947,7 @@ const memberProfile = createRoute({
     const { membershipId } = memberProfile.useParams();
     const profile = memberProfile.useLoaderData();
     return <><BackLink><Link to="/c/$slug/members" params={{ slug: current.slug }}>Back to Members</Link></BackLink>
+      <OwnProfileRequiredPrompt community={current} isViewer={profile.isViewer} />
       <SharedProfile profile={profile} communityName={current.name} actions={profile.isViewer
         ? <Button asChild variant="secondary"><Link to="/c/$slug/profile" params={{ slug: current.slug }}>Edit Profile</Link></Button>
         : <MessageMemberAction community={current} membershipId={membershipId} navigate={(url) => appRouter.history.push(url)} />} /></>;
@@ -1015,9 +1041,9 @@ function devRoutes() {
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([index, communities, communitiesDashboard, usualTimes, createCommunity, community.addChildren([
+    secure.addChildren([index, communities, communitiesDashboard, usualTimes, notifications, createCommunity, community.addChildren([
       home, legacyWelcome, legacyInvitations, conversations, thread, meetups, newMeetup, findATime, ballot, meetup, editMeetup, chat, announcements, directMessages, newDirectMessage, directConversation, searchMessages, myReports, profile, members, memberProfile,
-      communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport]), legacyProfileDateSettings,
+      communityAdmin.addChildren([communityAdminHome, communityDetails, communityAppearance, automaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport]), legacyProfileDateSettings,
     ]), staffArea.addChildren([staffReports, staffReport])]),
     ...devRoutes(),
   ]),

@@ -8,12 +8,17 @@ import type { SharedThread } from "@folkstead/contracts/conversation";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import { Button, EmptyState, PageHeader, Spinner, Textarea } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath } from "../../api";
+import { accessDenied, useLoad } from "../../state";
 import { openEventStream, urls } from "../../native";
 import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
+import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 import { ChatActionsHint, MessageBubble } from "./chat-message";
 import { ChatPhoto } from "./chat-photo";
 import { ReportMessageForm } from "./chat-reports";
+import { SenderCard } from "./sender-card";
 import { clientLink, feedUrl } from "./chat-links";
+import { MessageText } from "./message-text";
+import { useMentionSuggestions } from "./mention-suggestions";
 import { ChatRail, NewMessageLink } from "./chat-rail";
 import { chatUnreadChanged } from "./chat-nav-unread";
 import type { RailSelection } from "./chat-rail";
@@ -165,7 +170,7 @@ export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[], s
       merged.set(id, { ...loaded, quote: {
         messageId: source.id,
         version: source.version,
-        body: source.removed ? null : source.body?.slice(0, chatQuoteExcerptLength) ?? attachmentQuote(source),
+        body: source.removed ? null : source.body === null ? attachmentQuote(source) : messageExcerpt(source.body, chatQuoteExcerptLength),
         edited: source.edited,
         unavailable: source.removed,
       } });
@@ -257,19 +262,24 @@ function ChatMessageRow({ message, community, source, navigate, highlighted, gro
     report={!message.isOwn && message.author
       ? (close) => <ReportMessageForm community={community} thread={{ base: source.base, direct: source.kind === "direct", pageSchema: source.parse.page }} message={message} onChanged={onChanged} onLink={clientLink(navigate)} onClose={close} />
       : undefined}
+    mentions={source.kind === "feed" ? { communityId: community.id, everyone: owner } : undefined}
     highlighted={highlighted} grouped={grouped} onReply={onReply} onChanged={onChanged}>
     {grouped && quotation}
     {grouped ? <>
       <span className="sr-only">{name}</span>
       {(message.edited || message.pinned) && !message.removed && <p className="chat-message-meta">{markers}</p>}
     </> : <p className="chat-message-meta">
-      <span className="avatar" aria-hidden="true">{Array.from(name)[0]}</span>
-      <span className="author">{name}</span>
+      {message.author && !message.isOwn
+        ? <SenderCard community={community.id} slug={community.slug} membershipId={message.author.id} name={name} navigate={navigate} />
+        : <>
+          <span className="avatar" aria-hidden="true">{Array.from(name)[0]}</span>
+          <span className="author">{name}</span>
+        </>}
       {markers}
     </p>}
     {!grouped && quotation}
     {!message.removed && message.photo && <ChatPhoto message={message} photo={message.photo} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)} name={name} />}
-    {(message.removed || message.body) && <p className="reading-text">{message.removed ? "Message removed" : message.body}</p>}
+    {message.removed ? <p className="reading-text">Message removed</p> : message.body && <MessageText body={message.body} mentions={message.mentions} />}
     {!message.removed && message.meetup && <ChatMeetupCard meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
   </MessageBubble>;
@@ -279,63 +289,44 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
   community: Community; feed: ChatFeed; navigate: ((url: string) => void) | undefined; refresh: number;
 }) {
   const base = chatPath(community.id, feed) + "/pins";
-  const [items, setItems] = useState<ChatMessage[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [pageCursor, setPageCursor] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadedBase, setLoadedBase] = useState("");
-  const [retry, setRetry] = useState(0);
-  const generation = useRef(0);
-  const denied = useRef(false);
-
-  useEffect(() => {
-    if (denied.current) return;
-    const controller = new AbortController();
-    const current = ++generation.current;
-    setLoading(true);
-    void api(base + (pageCursor ? "?cursor=" + encodeURIComponent(pageCursor) : ""), chatPinsPageSchema, { signal: controller.signal }).then((page) => {
-      if (generation.current !== current) return;
-      setItems(page.items);
-      setNextCursor(page.nextCursor);
-      setError(false);
-      setLoadedBase(base);
-      setLoading(false);
-    }).catch((caught: unknown) => {
-      if (generation.current === current && !(caught instanceof DOMException && caught.name === "AbortError")) {
-        if (caught instanceof ApiError && (caught.status === 401 || caught.status === 403 || caught.status === 404)) { denied.current = true; setItems([]); setNextCursor(null); }
-        setError(true);
-        setLoading(false);
-      }
-    });
-    return () => { controller.abort(); generation.current++; };
-  }, [base, pageCursor, refresh, retry]);
-
-  useEffect(() => {
-    const focus = () => setRetry((value) => value + 1);
-    window.addEventListener("focus", focus);
-    return () => window.removeEventListener("focus", focus);
-  }, []);
+  // Once access is denied, nothing reloads until the member asks to retry.
+  const [denied, setDenied] = useState(false);
+  const { state, data: page, reloading, reload } = useLoad(
+    (signal) => api(base + (pageCursor ? "?cursor=" + encodeURIComponent(pageCursor) : ""), chatPinsPageSchema, { signal }),
+    {
+      key: base,
+      revision: (pageCursor ?? "") + ":" + refresh,
+      enabled: !denied,
+      refreshOnFocus: true,
+      onError: (caught) => { if (accessDenied(caught)) setDenied(true); },
+    },
+  );
+  const error = state.status === "error";
+  const loading = state.status === "loading" || reloading;
+  const items = denied ? [] : page?.items ?? [];
+  const nextCursor = denied ? null : page?.nextCursor ?? null;
+  const loaded = page !== undefined;
 
   // Nothing to show: no strip while the first load is in flight, or when the first page is empty.
-  if (!error && (loadedBase !== base || (items.length === 0 && !pageCursor))) return null;
+  if (!error && (!loaded || (items.length === 0 && !pageCursor))) return null;
   return <div className="chat-pins-shell"><details className="chat-pins">
     <summary><svg className="chat-pin-icon" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 4H7l3-4z" /></svg>Pinned Messages</summary>
     <div className="chat-pins-content">
-      {loadedBase === base && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
-      {loadedBase === base && items.map((item) => <div className="chat-pin" key={item.id}>
+      {loaded && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
+      {loaded && items.map((item) => <div className="chat-pin" key={item.id}>
         <p className="meta"><span className="author">{item.author?.displayName ?? "Former member"}</span> · <time dateTime={item.createdAt}>{formatTime(item.createdAt)}</time></p>
-        <p className="reading-text">{item.body?.slice(0, 180) ?? attachmentQuote(item)}</p>
+        <p className="reading-text">{item.body === null ? attachmentQuote(item) : messageExcerpt(item.body, 180)}</p>
         <a href={feedUrl(community.slug, feed, item.id)} onClick={clientLink(navigate)}>View in conversation</a>
       </div>)}
-      <div className="row">{loadedBase === base && pageCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(null)}>Back to newest pins</Button>}
-        {loadedBase === base && nextCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(nextCursor)}>Earlier pins</Button>}</div>
+      <div className="row">{loaded && pageCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(null)}>Back to newest pins</Button>}
+        {loaded && nextCursor && <Button type="button" variant="secondary" disabled={loading} onClick={() => setPageCursor(nextCursor)}>Earlier pins</Button>}</div>
       {error && <div className="row"><p className="error" role="alert">We couldn’t load pinned messages.</p><Button variant="secondary" onClick={() => {
-        denied.current = false;
-        setRetry((value) => value + 1);
+        setDenied(false);
+        reload();
       }}>Retry pinned messages</Button></div>}
     </div>
-  </details>{loadedBase === base && items[0] && <p className="chat-pin-preview">{items[0].body?.slice(0, 100) ?? attachmentQuote(items[0])}</p>}</div>;
+  </details>{loaded && items[0] && <p className="chat-pin-preview">{items[0].body === null ? attachmentQuote(items[0]) : messageExcerpt(items[0].body, 100)}</p>}</div>;
 }
 
 // Touch keyboards have no Shift, so Enter stays a line break there and only the Send button sends.
@@ -387,6 +378,11 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
   const hintId = useId();
   const [touchKeyboard] = useState(isTouchKeyboard);
   const canSend = !((!draft.trim() && !attachment) || !!incoming || !!outbound);
+  // Mentions belong to the shared feeds; a direct conversation has none. Only the owner may mention everyone.
+  const mention = useMentionSuggestions({
+    communityId: community.id, everyone: community.membership.role === "owner", enabled: source.kind === "feed",
+    value: draft, maxLength: 2_000, onValueChange: setDraft,
+  });
   const choice = useRef<HTMLDivElement>(null);
   const focusChoice = useRef(false);
   const unreadStart = useRef(initial.firstUnreadSequence);
@@ -881,7 +877,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
           })
             : <EmptyState title="No messages yet" headingLevel={3}>Start the conversation when you’re ready.</EmptyState>}
           {outbound && <article className="chat-message own-message chat-outbound" aria-busy={outbound.status === "sending"}>
-            <p className="chat-message-meta"><span className="avatar" aria-hidden="true">{Array.from(community.membership.displayName)[0]}</span><span className="author">{community.membership.displayName}</span></p>{outbound.body && <p className="reading-text">{outbound.body}</p>}
+            <p className="chat-message-meta"><span className="avatar" aria-hidden="true">{Array.from(community.membership.displayName)[0]}</span><span className="author">{community.membership.displayName}</span></p>{outbound.body && <MessageText body={outbound.body} />}
             {outbound.attachment && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
             {outbound.status === "failed" && <div className="row"><p className="error">Failed to send</p><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => { releaseAttachment(outbound.attachment); setOutbound(undefined); }}>Discard</Button></div>}
           </article>}
@@ -901,7 +897,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
             event.preventDefault();
             addPhoto(Array.from(event.dataTransfer.files).find((file) => file.type.startsWith("image/")) ?? event.dataTransfer.files[0]);
           }}>
-          {replySource && <div className="chat-replying"><p className="hint">Replying to {replySource.author?.displayName ?? "Former member"}: {replySource.removed ? "Original message unavailable" : replySource.body ?? attachmentQuote(replySource)}</p><Button type="button" variant="quiet" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}
+          {replySource && <div className="chat-replying"><p className="hint">Replying to {replySource.author?.displayName ?? "Former member"}: {replySource.removed ? "Original message unavailable" : replySource.body === null ? attachmentQuote(replySource) : messageExcerpt(replySource.body, chatQuoteExcerptLength)}</p><Button type="button" variant="quiet" onClick={() => setReply(undefined)}>Cancel reply</Button></div>}
           {attachment && incoming && <div className="chat-attachment-choice" role="group" aria-labelledby={promptId} tabIndex={-1} ref={choice}>
             <p id={promptId}>A message can have one attachment. Choose which to keep.</p>
             <ul className="stack-tight">
@@ -939,7 +935,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
             addPhoto(event.currentTarget.files?.[0]);
             event.currentTarget.value = "";
           }} />}
-          <Textarea className="chat-composer-input" aria-label={attachment ? "Message (optional)" : "Message"} id={composerId} name="message" placeholder={attachment?.kind === "photo" ? "Add a caption (optional)" : source.placeholder} value={draft} onChange={(event) => setDraft(event.target.value)}
+          <Textarea className="chat-composer-input" aria-label={attachment ? "Message (optional)" : "Message"} id={composerId} name="message" placeholder={attachment?.kind === "photo" ? "Add a caption (optional)" : source.placeholder} value={draft} {...mention.inputProps}
             onPaste={(event) => {
               const pasted = photosAllowed ? Array.from(event.clipboardData.files).find((file) => file.type.startsWith("image/")) : undefined;
               if (!pasted) return;
@@ -947,11 +943,13 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
               addPhoto(pasted);
             }} maxLength={2_000} required={!attachment} aria-describedby={attachment && !incoming ? cardId + " " + hintId : hintId}
             onKeyDown={(event) => {
+              if (mention.handleKeyDown(event)) return;
               if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
               if (event.nativeEvent.isComposing || event.keyCode === 229 || isTouchKeyboard()) return;
               event.preventDefault();
               if (canSend) event.currentTarget.form?.requestSubmit();
             }} />
+          {mention.list}
           <p className="sr-only" id={hintId}>{touchKeyboard ? "Enter adds a line break. Use the Send button to send." : "Enter sends. Shift+Enter adds a line break."}</p>
           <Button type="submit" className="chat-composer-icon chat-composer-send" aria-label="Send" title="Send" disabled={!canSend} aria-describedby={incoming ? promptId : undefined}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10.1 15 12 3.3 13.9z" /></svg>

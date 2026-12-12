@@ -5,19 +5,27 @@ import type { FormEvent } from "react";
 import { z } from "zod";
 import {
   communitySchema,
+  communityTimeZoneSchema,
   createCommunitySchema,
 } from "@folkstead/contracts/community";
 import type { Community, CreateCommunity } from "@folkstead/contracts/community";
 import { BackLink, Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { ApiError, api } from "../api";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "../features/community-admin/community-appearance-controls";
+import { localZone } from "../features/meetups/meetup-time";
 import { useAction, useCreateOperation } from "../state";
 import { CommunityPreview } from "./communities";
 
 const detailsSchema = createCommunitySchema.pick({ name: true, purpose: true, displayName: true });
 
+/** The creator's device zone starts the community's zone; a device that reports none the API accepts leaves it to the default. */
+function initialDraft(): CreateCommunity {
+  const zone = communityTimeZoneSchema.safeParse(localZone());
+  return { name: "", purpose: "", displayName: "", guidelines: "", theme: "grove", ...(zone.success ? { timeZone: zone.data } : {}) };
+}
+
 export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
-  const data = useHookstate<CreateCommunity>({ name: "", purpose: "", displayName: "", guidelines: "", theme: "grove" });
+  const data = useHookstate<CreateCommunity>(initialDraft);
   const navigate = useNavigate();
   const [stage, setStage] = useState(1);
   const [file, setFile] = useState<File>();

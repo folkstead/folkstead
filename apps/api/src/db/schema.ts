@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
+import { chatEmojis } from "../../../../libs/contracts/src/chat.js";
 import { communityThemes } from "../../../../libs/contracts/src/community.js";
 import { profileSectionIcons } from "../../../../libs/contracts/src/profile-dates.js";
 
@@ -60,6 +61,9 @@ export const community = sqliteTable("community", {
   chatHistory: text("chat_history", { enum: ["all", "after-join"] }).notNull().default("all"),
   directMessages: text("direct_messages", { enum: ["on", "off"] }).notNull().default("on"),
   chatPhotos: text("chat_photos", { enum: ["on", "off"] }).notNull().default("on"),
+  timeZone: text("time_zone").notNull().default("UTC"),
+  joinNotices: text("join_notices", { enum: ["on", "off"] }).notNull().default("on"),
+  attendanceNotices: text("attendance_notices", { enum: ["on", "off"] }).notNull().default("on"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 
@@ -196,6 +200,20 @@ export const meetupMutation = sqliteTable("meetup_mutation", {
   primaryKey({ columns: [table.communityId, table.meetupId, table.memberId, table.operationKey] }),
   foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }),
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+]);
+
+export const meetupFeedback = sqliteTable("meetup_feedback", {
+  communityId: text("community_id").notNull(),
+  meetupId: text("meetup_id").notNull(),
+  authorId: text("author_id").notNull(),
+  body: text("body").notNull(),
+  version: integer("version").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.meetupId, table.authorId] }),
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.authorId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
 
 export const meetupChangeNotice = sqliteTable("meetup_change_notice", {
@@ -397,10 +415,10 @@ export const chatReaction = sqliteTable("chat_reaction", {
   feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
   messageId: text("message_id").notNull(),
   memberId: text("member_id").notNull(),
-  emoji: text("emoji", { enum: ["like", "love", "celebrate"] }).notNull(),
+  emoji: text("emoji", { enum: chatEmojis }).notNull(),
 }, (table) => [
   primaryKey({ columns: [table.communityId, table.feed, table.messageId, table.emoji, table.memberId] }),
-  check("chat_reaction_emoji", sql`${table.emoji} in ('like', 'love', 'celebrate')`),
+  check("chat_reaction_emoji", sql.raw(`"emoji" in (${chatEmojis.map((emoji) => `'${emoji}'`).join(", ")})`)),
   foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
@@ -572,10 +590,10 @@ export const directMessageReaction = sqliteTable("direct_message_reaction", {
   conversationId: text("conversation_id").notNull(),
   messageId: text("message_id").notNull(),
   memberId: text("member_id").notNull(),
-  emoji: text("emoji", { enum: ["like", "love", "celebrate"] }).notNull(),
+  emoji: text("emoji", { enum: chatEmojis }).notNull(),
 }, (table) => [
   primaryKey({ columns: [table.communityId, table.conversationId, table.messageId, table.emoji, table.memberId] }),
-  check("direct_message_reaction_emoji", sql`${table.emoji} in ('like', 'love', 'celebrate')`),
+  check("direct_message_reaction_emoji", sql.raw(`"emoji" in (${chatEmojis.map((emoji) => `'${emoji}'`).join(", ")})`)),
   foreignKey({ columns: [table.communityId, table.conversationId, table.messageId], foreignColumns: [directMessage.communityId, directMessage.conversationId, directMessage.id] }),
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
@@ -705,12 +723,14 @@ export const profileDateField = sqliteTable("profile_date_field", {
   sectionId: text("section_id"),
   name: text("name").notNull(),
   helpText: text("help_text").notNull(),
-  type: text("type", { enum: ["date", "choice", "text", "link"] }).notNull().default("date"),
+  type: text("type", { enum: ["date", "choice", "text", "link", "phone", "email"] }).notNull().default("date"),
   // The fixed-at-creation setting, which has no database constraint: a date stores "month-day" or "full-date",
-  // a choice "single" or "multiple", a text "short" or "multiline", and a link "https".
+  // a choice "single" or "multiple", a text "short" or "multiline", a link "https", and a phone or email "none".
   // Only choice, text, and link fields can be community-visible.
-  format: text("format", { enum: ["month-day", "full-date", "single", "multiple", "short", "multiline", "https"] }).notNull(),
+  format: text("format", { enum: ["month-day", "full-date", "single", "multiple", "short", "multiline", "https", "none"] }).notNull(),
   archived: integer("archived", { mode: "boolean" }).notNull(),
+  // Members missing a required value are nudged, never blocked.
+  required: integer("required", { mode: "boolean" }).notNull().default(false),
   sharing: text("sharing", { enum: ["only-me", "selected-members", "member-chooses", "selected-or-community", "community-visible"] }).notNull().default("member-chooses"),
   position: integer("position").notNull(),
 }, (table) => [
@@ -732,6 +752,19 @@ export const profileDateEntry = sqliteTable("profile_date_entry", {
   foreignKey({ columns: [table.communityId, table.fieldId], foreignColumns: [profileDateField.communityId, profileDateField.id] })
     .onDelete("cascade"),
   index("profile_date_entry_field").on(table.communityId, table.fieldId),
+]);
+
+/** The required fields a member was missing when they dismissed the Home card. */
+export const profileRequiredDismissal = sqliteTable("profile_required_dismissal", {
+  communityId: text("community_id").notNull(),
+  membershipId: text("membership_id").notNull(),
+  fieldId: text("field_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.membershipId, table.fieldId] }),
+  foreignKey({ columns: [table.communityId, table.membershipId], foreignColumns: [membership.communityId, membership.id] })
+    .onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.fieldId], foreignColumns: [profileDateField.communityId, profileDateField.id] })
+    .onDelete("cascade"),
 ]);
 
 export const accountUsualTimes = sqliteTable("account_usual_times", {
@@ -785,4 +818,50 @@ export const profileFieldChoice = sqliteTable("profile_field_choice", {
     foreignColumns: [profileFieldOption.communityId, profileFieldOption.fieldId, profileFieldOption.id],
   }).onDelete("cascade"),
   index("profile_field_choice_option").on(table.communityId, table.fieldId, table.optionId),
+]);
+
+// Saved mention spans, one row per span, written with the text they belong to. `member_id` null on a chat message
+// means everyone. A span is a position in the stored body, so a rename never moves or breaks it.
+export const chatMessageMention = sqliteTable("chat_message_mention", {
+  communityId: text("community_id").notNull(),
+  feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
+  messageId: text("message_id").notNull(),
+  start: integer("start_offset").notNull(),
+  end: integer("end_offset").notNull(),
+  memberId: text("member_id"),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.feed, table.messageId, table.start] }),
+  check("chat_message_mention_span", sql`${table.start} >= 0 and ${table.end} > ${table.start}`),
+  foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+  index("chat_message_mention_member").on(table.communityId, table.memberId),
+]);
+
+export const threadMention = sqliteTable("thread_mention", {
+  communityId: text("community_id").notNull(),
+  threadId: text("thread_id").notNull(),
+  start: integer("start_offset").notNull(),
+  end: integer("end_offset").notNull(),
+  memberId: text("member_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.threadId, table.start] }),
+  check("thread_mention_span", sql`${table.start} >= 0 and ${table.end} > ${table.start}`),
+  foreignKey({ columns: [table.communityId, table.threadId], foreignColumns: [thread.communityId, thread.id] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+  index("thread_mention_member").on(table.communityId, table.memberId),
+]);
+
+export const replyMention = sqliteTable("reply_mention", {
+  communityId: text("community_id").notNull(),
+  threadId: text("thread_id").notNull(),
+  replyId: text("reply_id").notNull(),
+  start: integer("start_offset").notNull(),
+  end: integer("end_offset").notNull(),
+  memberId: text("member_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.threadId, table.replyId, table.start] }),
+  check("reply_mention_span", sql`${table.start} >= 0 and ${table.end} > ${table.start}`),
+  foreignKey({ columns: [table.communityId, table.threadId, table.replyId], foreignColumns: [reply.communityId, reply.threadId, reply.id] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+  index("reply_mention_member").on(table.communityId, table.memberId),
 ]);

@@ -15,7 +15,7 @@ import { demoPersonas, demoPersonaSchema } from "../../../../libs/contracts/src/
 import type { DemoPersona } from "../../../../libs/contracts/src/demo.js";
 import { communities, demoUsualTimes, people } from "./demo-communities.js";
 import type { ChoiceExample, DemoCommunity } from "./demo-communities.js";
-import { seedContent } from "./demo-content.js";
+import { demoTimeZone, seedContent } from "./demo-content.js";
 import type { SeededDateField } from "./demo-content.js";
 
 /** Every table, children before the rows they reference, so a reset never trips a foreign key. */
@@ -23,10 +23,10 @@ export const demoResetTables = [
   schema.directMessageReport, schema.directMutation, schema.directBlock, schema.directMute, schema.directReadPosition,
   schema.directMessageChange, schema.directMessageReaction, schema.directMessage, schema.directConversation,
   schema.staffAccessLog, schema.chatMessageReport, schema.chatPhoto, schema.chatModerationAction, schema.chatMutation, schema.chatChange, schema.chatReadPosition,
-  schema.chatReaction, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatMessage, schema.chatFeedHead,
+  schema.chatReaction, schema.chatMessageMention, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatMessage, schema.chatFeedHead,
   schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,
-  schema.meetupChangeNotice, schema.meetupMutation, schema.meetupRsvp, schema.meetup, schema.threadOutcome, schema.reply, schema.thread,
-  schema.accountUsualTimes, schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
+  schema.meetupChangeNotice, schema.meetupFeedback, schema.meetupMutation, schema.meetupRsvp, schema.meetup, schema.threadOutcome, schema.replyMention, schema.threadMention, schema.reply, schema.thread,
+  schema.accountUsualTimes, schema.profileRequiredDismissal, schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
   schema.communityLogo, schema.invitation, schema.membership, schema.community,
   schema.session, schema.account, schema.verification, schema.user,
 ];
@@ -184,7 +184,7 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
         const id = randomUUID();
         const preferred = example.community.slug;
         const slug = tx.select().from(schema.community).where(eq(schema.community.slug, preferred)).get() ? preferred + "-" + id : preferred;
-        tx.insert(schema.community).values({ ...example.community, id, slug, createdAt: joinedAt }).run();
+        tx.insert(schema.community).values({ ...example.community, id, slug, timeZone: demoTimeZone, createdAt: joinedAt }).run();
         // Display name to membership, for the members who can take part. A suspended member is added after them.
         const members = new Map<string, string>();
         function join(name: string, role: "owner" | "member", access: Pick<typeof schema.membership.$inferInsert, "status" | "accessVersion"> = {}) {

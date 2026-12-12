@@ -58,6 +58,7 @@ function validInvitation(db: Pick<AppDatabase, "select">, token: string, email: 
     purpose: community.purpose,
     guidelines: community.guidelines,
     chatHistory: community.chatHistory,
+    joinNotices: community.joinNotices,
   }).from(invitation).innerJoin(community, eq(invitation.communityId, community.id))
     .where(and(
       eq(invitation.tokenHash, hash(token)),
@@ -187,8 +188,9 @@ export class InvitationsService {
           historyFloor: link.chatHistory === "after-join" ? sequence : null, updatedAt: now,
         }).run();
       }
-      // After the read position and history floor, so the newcomer sees their own join notice, and in the same transaction.
-      recordMemberJoined(tx, link.communityId, membershipId, now);
+      // After the read position and history floor, so the newcomer sees their own join notice. The owner's switch is read in this
+      // same transaction, so a notice is never posted after it is turned off.
+      if (link.joinNotices === "on") recordMemberJoined(tx, link.communityId, membershipId, now);
       tx.update(invitation).set({ acceptedAt: now }).where(eq(invitation.id, link.id)).run();
       return { slug: link.slug, communityId: link.communityId };
     }, { behavior: "immediate" });

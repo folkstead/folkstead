@@ -5,10 +5,12 @@ import type { SQL } from "drizzle-orm";
 import type {
   ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, ChatPinsQuery, ChatSearchQuery, CreateChatMessage, EditChatMessage, RemoveChatMessage, SetChatPin, SetChatReaction, ChatUnreadSummary,
 } from "../../../../libs/contracts/src/chat.js";
+import type { MentionSuggestionsQuery } from "../../../../libs/contracts/src/mention.js";
 import type { CommunityUnreadTotals, DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard.js";
 import { activeCommunityAccount, activeCommunityMember } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
+import { messageExcerpt } from "../../../../libs/contracts/src/message-markdown.js";
 import { chatMeetupQuote, chatPhotoQuote, chatQuoteExcerptLength, chatThreadQuote } from "../../../../libs/contracts/src/chat.js";
 import {
   chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition,
@@ -18,7 +20,8 @@ import { ConversationsService } from "../conversations/conversations.service.js"
 import { MeetupsService } from "../meetups/meetups.service.js";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "./chat-photo-records.js";
-import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
+import { ChatArrivals, ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
+import { chatMentionAliases, clearChatMentions, mentionSuggestions, noMentions, readChatMentions, replaceChatMentions, resolveMentions } from "./mentions.js";
 import { encodePageCursor, pageCursor } from "./page-cursor.js";
 
 type ReadDatabase = Pick<AppDatabase, "select">;
@@ -104,6 +107,7 @@ export class ChatService {
     @Inject(ConversationsService) private readonly conversations: ConversationsService,
     @Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups,
     @Inject(ChatPhotoFiles) private readonly photoFiles: ChatPhotoFiles,
+    @Inject(ChatArrivals) private readonly arrivals: ChatArrivals,
   ) {}
 
   subscribe(communityId: string, feed: ChatFeed, listener: () => void) {
@@ -289,7 +293,7 @@ export class ChatService {
       )).get();
       if (original) {
         if (original.createFingerprint !== requestFingerprint) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
-        return { message: this.project(tx, member, floors, original), changed: false };
+        return { message: this.project(tx, member, floors, original), changed: false, authorMemberId: member.id };
       }
       if (input.meetupId) {
         if (feed !== "community") throw new BadRequestException({ code: "CHAT_MEETUP_NOT_ALLOWED" });
@@ -309,6 +313,7 @@ export class ChatService {
         if (feed !== "community") throw new BadRequestException({ code: "CHAT_PHOTO_NOT_ALLOWED" });
         requirePhotosOn(tx, communityId);
       }
+      const spans = resolveMentions(tx, { communityId, body: input.body, author: member, place: feed });
       const nextSequence = reserveSequence(tx, communityId, feed);
       const now = new Date();
       const row = tx.insert(chatMessage).values({
@@ -317,12 +322,16 @@ export class ChatService {
         ...(input.quoteMessageId ? { quoteMessageId: input.quoteMessageId } : {}), createdAt: now, updatedAt: now,
       }).returning().get();
       if (input.photoId) claimPhoto(tx, communityId, member.id, input.photoId, row.id);
+      replaceChatMentions(tx, communityId, feed, row.id, spans);
       if (input.meetupId) tx.insert(chatMessageMeetup).values({ communityId, feed: "community", messageId: row.id, meetupId: input.meetupId }).run();
       if (input.threadId) tx.insert(chatMessageThread).values({ communityId, feed: "community", messageId: row.id, threadId: input.threadId }).run();
       recordChatChange(tx, { communityId, feed, kind: "created", messageId: row.id, messageVersion: 1 });
-      return { message: this.project(tx, member, floors, row), changed: true };
+      return { message: this.project(tx, member, floors, row), changed: true, authorMemberId: member.id };
     }, { behavior: "immediate" });
-    if (result.changed) this.wakeups.notify(communityId, feed);
+    if (result.changed) {
+      this.wakeups.notify(communityId, feed);
+      this.arrivals.publish({ communityId, messageId: result.message.id, authorMemberId: result.authorMemberId, conversation: null });
+    }
     return result.message;
   }
 
@@ -331,8 +340,14 @@ export class ChatService {
       this.requirePosting(member, feed);
       if (row.authorId !== member.id) throw missingMessage();
       const now = new Date();
-      return tx.update(chatMessage).set({ body: input.body, version: row.version + 1, updatedAt: now })
+      // Resolved again from the new text; the old text of each member mentioned before still resolves while they are active.
+      const spans = resolveMentions(tx, {
+        communityId, body: input.body, author: member, place: feed, previous: chatMentionAliases(tx, communityId, feed, messageId, row.body),
+      });
+      const updated = tx.update(chatMessage).set({ body: input.body, version: row.version + 1, updatedAt: now })
         .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId))).returning().get();
+      replaceChatMentions(tx, communityId, feed, messageId, spans);
+      return updated;
     });
   }
 
@@ -345,6 +360,7 @@ export class ChatService {
       const updated = tx.update(chatMessage).set({ body: null, version: row.version + 1, updatedAt: now, removedAt: now,
         pinnedAt: null, pinRevision: row.pinnedAt ? row.pinRevision + 1 : row.pinRevision })
         .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId))).returning().get();
+      clearChatMentions(tx, communityId, feed, messageId);
       if (feed === "community") tx.delete(chatMessageMeetup).where(and(
         eq(chatMessageMeetup.communityId, communityId), eq(chatMessageMeetup.feed, feed), eq(chatMessageMeetup.messageId, messageId),
       )).run();
@@ -383,6 +399,12 @@ export class ChatService {
       return tx.update(chatMessage).set({ pinnedAt: input.pinned ? new Date() : null, pinRevision: row.pinRevision + 1 })
         .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId))).returning().get();
     });
+  }
+
+  // Up to eight active members of this community for the composer's "@" list; the viewer is never offered.
+  mentionSuggestions(accountId: string, communityId: string, query: MentionSuggestionsQuery) {
+    const member = requireMember(this.db, accountId, communityId);
+    return mentionSuggestions(this.db, communityId, member.id, query);
   }
 
   changes(accountId: string, communityId: string, feed: ChatFeed, query: ChatChangesQuery) {
@@ -519,6 +541,7 @@ export class ChatService {
       isOwn: sql`max(case when ${chatReaction.memberId} = ${member.id} then 1 else 0 end)`.mapWith(Boolean),
     }).from(chatReaction).where(and(eq(chatReaction.communityId, row.communityId), eq(chatReaction.feed, row.feed),
       eq(chatReaction.messageId, row.id))).groupBy(chatReaction.emoji).all();
+    const isOwn = row.authorId === member.id;
     return {
       id: row.id,
       feed: row.feed,
@@ -528,13 +551,13 @@ export class ChatService {
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
       author,
-      isOwn: row.authorId === member.id,
+      isOwn,
       edited: row.version > 1 && !row.removedAt,
       removed: row.removedAt !== null,
       quote: row.removedAt ? null : row.quoteMessageId ? {
         messageId: row.quoteMessageId,
         version: quoteRow?.version ?? 1,
-        body: !quoteRow || quoteRow.removedAt ? null : quoteRow.body?.slice(0, chatQuoteExcerptLength) ?? this.attachmentQuote(db, quoteRow),
+        body: !quoteRow || quoteRow.removedAt ? null : quoteRow.body === null ? this.attachmentQuote(db, quoteRow) : messageExcerpt(quoteRow.body, chatQuoteExcerptLength),
         edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt,
         unavailable: !quoteRow || quoteRow.removedAt !== null,
       } : null,
@@ -545,6 +568,7 @@ export class ChatService {
       pinned: row.pinnedAt !== null,
       pinRevision: row.pinRevision,
       reactions,
+      ...(row.removedAt ? noMentions : readChatMentions(db, row, member.id, isOwn)),
       notice: null,
     };
   }
@@ -583,6 +607,7 @@ export class ChatService {
       pinned: false,
       pinRevision: 0,
       reactions: [],
+      ...noMentions,
       notice: attendance ?? { kind: "member-joined" },
     };
   }

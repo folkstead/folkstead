@@ -108,7 +108,7 @@ implementation.
 | 37 | Combining a migrated account with an existing one? | Not planned. Every Virtue Crew member is expected to arrive through migration | None | O2 |
 | 38 | Activity log retention? | 90 days | None | S4 |
 | 39 | Keeping this plan current? | A PR that changes a row's status updates this plan in the same PR | None | All |
-| 40 | What is built first? | [Chat follow-ups](chat-follow-ups.md) Slice 1, photos in Community Chat. Authorized for implementation on Dec 12, 2026, then paused the same day until the plans are complete (decision 49) | None | C8 |
+| 40 | What is built first? | [Chat follow-ups](chat-follow-ups.md) Slice 1, photos in Community Chat. Authorized for implementation on Dec 12, 2026, paused the same day until the plans were complete (decision 49), then implemented | None | C8 |
 | 41 | Video provider? | Daily, as in Virtue Crew: a private room for each Meetup that opens 15 minutes early | None | M4 |
 | 42 | Recovery for an account with no email? | A community owner or admin issues a one-time reset link, only while the account has no email and belongs to that one community. A member who joins a second community must add an email or passkey for recovery, so no owner can reach another community through a reset | Self-service reset by email | A3 |
 | 43 | What clock do scheduled posts use? | A community time zone set by the owner, also the default when planning Meetups | None | C15, P2 |
@@ -145,7 +145,7 @@ Source: `server/src/auth.ts`, `server/src/google-auth.ts`, `client/src/auth.tsx`
 | A5 | Explicit activity reporting gives admins a last-active time | None | Missing | [Community Admin](community-admin.md) Slice 15 |
 | A6 | Versioned terms that every member must accept | Guidelines accepted on joining | Partial | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2 |
 | A7 | Delete my own account with my password or a fresh Google proof | Lifecycle defaults confirmed; no flow | Missing | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 3 |
-| A8 | A stale tab cannot act as a newly signed-in account | *Check* | Partial | [Sign-in options](community-email-policy.md#sign-in-options) Slice 4: confirm and add a regression test |
+| A8 | A stale tab cannot act as a newly signed-in account | Every request names its account; a stale tab is refused and reloads | Done | [Sign-in options](community-email-policy.md#sign-in-slice-4--a-stale-tab-cannot-act-as-someone-else) Slice 4 |
 
 ## Joining and onboarding
 
@@ -155,9 +155,9 @@ Source: `server/src/members.ts`, `client/src/setup.tsx`, `client/src/crew-inform
 | --- | --- | --- | --- | --- |
 | J1 | Single-use invitation links that expire after seven days, with the recipient's name kept for admins | Email invitations and copyable links with expiry | Done | *Check* that the recipient name stays in the list |
 | J2 | An admin creates a member without an invitation | None | Missing | [Community Admin](community-admin.md) Slice 12 (decision 22) |
-| J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Display name and guidelines on joining; a usual-times reminder | Partial | A guided setup, once profile fields and notifications exist |
+| J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Display name and guidelines on joining; a usual-times reminder; a Home card and profile prompts for [required profile fields](profile-fields.md#slice-c--required) | Partial | A guided setup, once profile fields and notifications exist |
 | J4 | About pages: welcome, Crew Code, and commitment | Purpose, guidelines, and a welcome page | Partial | [Help and community pages](help-and-community-pages.md) Slice 3 |
-| J5 | A notice in Crew Chat when someone joins | Join notices in Community Chat (PR #91) | Partial | [Chat follow-ups](chat-follow-ups.md) Slice 9: the owner's switch (decision 7) |
+| J5 | A notice in Crew Chat when someone joins | Join notices in Community Chat (PR #91), with the owner's switch (decision 7) | Done | [Chat follow-ups](chat-follow-ups.md#slice-9--community-time-zone-and-notice-switches) Slice 9, PR #131 |
 | J6 | Display names unique across case and Unicode spelling | Unique names | Done | [Members directory](members-directory.md) |
 | J7 | Deactivate and reactivate a member | Suspend and restore access | Done | [Community Admin](community-admin.md) Slice 2 |
 
@@ -193,7 +193,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | M10 | Add to Google Calendar or download a calendar file | Calendar download and phone calendar | Done | *Check* the Google Calendar link |
 | M11 | Shared Meetup photos with consent, removal, and reporting | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 13 |
 | M12 | Welcome buddies: an arrival note, a volunteer, and requests | Arrival note on in-person and hybrid Meetups | Partial | Arrival note done in [Meetup follow-ups](meetup-follow-ups.md#8-arrival-note) Slice 8 (PR #128). Volunteers and requests remain: Slice 9 |
-| M13 | Private feedback to the organizer after a Meetup | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 10 |
+| M13 | Private feedback to the organizer after a Meetup | A private note to the organizer once a confirmed Meetup starts | Done | [Meetup follow-ups](meetup-follow-ups.md#10-private-feedback) Slice 10 (PR #133) |
 | M14 | Open Meetup pages update live | *Check* | Partial | Confirm what refreshes without a reload |
 
 Folkstead also has a time ballot and Meet again, which Virtue Crew lacks.
@@ -224,17 +224,17 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C3 | Direct messages with mute and block | Same | Done | Slice 5 |
 | C4 | Edit and remove your own messages; admins remove others | Same | Done | |
 | C5 | Quoted replies | Same | Done | |
-| C6 | Six reactions: thumbs up, heart, laugh, celebrate, surprised, and folded hands | Like, love, and celebrate | Partial | Add the three missing (decision 31); [Chat follow-ups](chat-follow-ups.md) Slice 8 |
+| C6 | Six reactions: thumbs up, heart, laugh, celebrate, surprised, and folded hands | Like, love, laugh, celebrate, surprised, and folded hands | Done | [Chat follow-ups](chat-follow-ups.md#slice-8--three-more-reactions) Slice 8 (decision 31), PR #136; its photo double tap follows Slice 1 |
 | C7 | Resume at the first unread message; unread counts | Same | Done | |
 | C8 | Photos, including photo-only messages, captions, and a full-size view | Photos in Community Chat, with captions, a full-size view, and an owner's switch | Partial | Direct messages, Announcements, and Discussions: [Chat follow-ups](chat-follow-ups.md) Slice 2 |
-| C9 | Mentions of a member or of everyone | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 5 |
+| C9 | Mentions of a member or of everyone | Mentions of a member in Community Chat, Announcements, and Discussions, with suggestions and highlighting; **@everyone** for the owner | Partial | [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) Slice 5. Admins gain **@everyone** with the admin role; the Mentions notification category arrives with notifications |
 | C10 | Polls with private votes and closing | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 6 |
-| C11 | Markdown formatting | Plain text | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 4 |
+| C11 | Markdown formatting | Markdown in Chat, direct messages, Announcements, and Discussions, with plain-text summaries | Done | [Chat follow-ups](chat-follow-ups.md#slice-4--formatting) Slice 4, [PR #132](https://github.com/folkstead/folkstead/pull/132) |
 | C12 | Meetup cards in Chat | Same | Done | Slice 2 |
 | C13 | Quick invite cards and shared Meetup photos in Chat | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slices 11 and 13 |
 | C14 | Mute Crew Chat or Announcements | Mute for direct messages | Partial | [Notifications](notifications.md) Slice 2 |
-| C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | Join and attendance notices (PR #91) | Partial | [Chat follow-ups](chat-follow-ups.md) Slices 9 to 12: owner switches, the roundup, the tip, and celebrations with member consent (decision 7) |
-| C16 | Chat sounds | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 7 |
+| C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | Join and attendance notices (PR #91) with owner switches (Slice 9, PR #131) | Partial | [Chat follow-ups](chat-follow-ups.md) Slices 10 to 12: the tip, and celebrations with member consent (decision 7) |
+| C16 | Chat sounds | A tone for new messages while Folkstead is open, one tab plays, with a switch for each device on the Notifications page (PR #134) | Partial | [Chat follow-ups](chat-follow-ups.md#slice-7--chat-sounds) Slice 7: one sound, not two, when a push arrives for the same message, after [Notifications](notifications.md) Slice 2 |
 
 Folkstead also has message search, pins, and Discussions.
 
@@ -261,7 +261,7 @@ Source: `server/src/members.ts`, `client/src/profile.tsx`, `client/src/crew-prof
 | --- | --- | --- | --- | --- |
 | D1 | A directory and a profile page for each member | Same | Done | |
 | D2 | Profile photo and bio | Owner-defined Text fields, such as a multiline About Me, plus Link and Choice fields | Partial | Text fields shipped in [profile fields](profile-fields.md#additional-widgets) PR 1. A photo is [Chat follow-ups](chat-follow-ups.md) Slice 3 |
-| D3 | Optional phone and email, shared with the crew or with chosen members | Date and choice fields; Selected Members sharing for dates | Partial | Phone and Email widgets with member-chosen audiences, decided in [profile fields](profile-fields.md#additional-widgets); implementation pending |
+| D3 | Optional phone and email, shared with the crew or with chosen members | Phone and Email profile fields with member-chosen audiences, including Selected Members ([Slice B](profile-fields.md#slice-b--phone-and-email)) | Done | *Check* that an owner has added the fields |
 | D4 | Preferred Meetup areas | Choice fields | Partial | Likely configuration, once confirmed |
 | D5 | A sobriety date with separate choices for showing it and celebrating it | Profile Dates with per-field sharing | Partial | [Chat follow-ups](chat-follow-ups.md) Slice 12 (decision 7) |
 | D6 | Send a private message from a profile | Direct messages | Done | *Check* the entry point on the profile |
@@ -339,10 +339,10 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 
 | Step | Slice | Waits on | Rows |
 | --- | --- | --- | --- |
-| 1 | [Chat follow-ups](chat-follow-ups.md) 1, photos in Community Chat | Implemented; awaits testing | C8 |
+| 1 | [Chat follow-ups](chat-follow-ups.md) 1, photos in Community Chat | Implemented | C8 |
 | 2 | [Community Admin](community-admin.md) 10, admin role | Mockup review | AD1 |
 | 3 | [Notifications](notifications.md) 1, alerts for direct messages on this device | Mockup review; an outbound network rule | N1, N5 |
-| 4 | [Chat follow-ups](chat-follow-ups.md) 9, community time zone and notice switches | Nothing | J5 |
+| 4 | [Chat follow-ups](chat-follow-ups.md) 9, community time zone and notice switches. Done in PR #131 | Nothing | J5 |
 | 5 | [Sign-in and email](community-email-policy.md#implementation-sequence) steps 1 and 2, then [Sign-in options](community-email-policy.md#sign-in-options) 1, usernames | A repeat of the spike | A1 |
 | 6 | Wording for the Terms, the Privacy Policy, and Help, for the user's review | Nothing. No code | L1, L2 |
 
@@ -353,13 +353,13 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | 7 | [Chat follow-ups](chat-follow-ups.md) 2, photos in direct messages, Announcements, and Discussions | Step 1 | C8 |
 | 8 | [Chat follow-ups](chat-follow-ups.md) 3, profile photos | Step 1 | D2 |
 | 9 | [Profile fields](profile-fields.md#additional-widgets): Text, Link, Phone, and Email | Its own plan | D2, D3 |
-| 10 | [Chat follow-ups](chat-follow-ups.md) 4, formatting | Nothing | C11 |
-| 11 | [Chat follow-ups](chat-follow-ups.md) 5, mentions | Step 10 | C9 |
+| 10 | [Chat follow-ups](chat-follow-ups.md) 4, formatting. Done, [PR #132](https://github.com/folkstead/folkstead/pull/132) | Nothing | C11 |
+| 11 | [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) 5, mentions. Done; **@everyone** for admins follows step 2 | Step 10 | C9 |
 | 12 | [Chat follow-ups](chat-follow-ups.md) 6, polls | Mockup review | C10 |
-| 13 | [Chat follow-ups](chat-follow-ups.md) 8, three more reactions | Nothing | C6 |
+| 13 | [Chat follow-ups](chat-follow-ups.md) 8, three more reactions. Done in PR #136; the photo double tap follows step 1 | Nothing | C6 |
 | 14 | [Notifications](notifications.md) 2, Chat, Announcements, and reactions | Step 3 | C14, N3 |
-| 15 | [Chat follow-ups](chat-follow-ups.md) 7, Chat sounds | Nothing; the push part after step 14 | C16 |
-| 16 | [Chat follow-ups](chat-follow-ups.md) 13, sender profile card | Better after step 8 | None |
+| 15 | [Chat follow-ups](chat-follow-ups.md) 7, Chat sounds. Done in PR #134, except the push part | The push part after step 14 | C16 |
+| 16 | [Chat follow-ups](chat-follow-ups.md#slice-13--sender-profile-card) 13, sender profile card. Done, without a photo until step 8 | The photo after step 8 | None |
 
 ### Phase 3 · Meetups and making plans
 
@@ -368,7 +368,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | 17 | [Meeting slot discovery](meeting-slot-discovery.md) 3, decline reasons | Authorized; mockup review | M7 |
 | 18 | [Meetup follow-ups](meetup-follow-ups.md) 8, arrival note. Done in PR #128 | Nothing | M12 |
 | 19 | [Meetup follow-ups](meetup-follow-ups.md) 9, welcome buddies | Step 18 | M12 |
-| 20 | [Meetup follow-ups](meetup-follow-ups.md) 10, private feedback | Nothing | M13 |
+| 20 | [Meetup follow-ups](meetup-follow-ups.md) 10, private feedback. Done in PR #133 | Nothing | M13 |
 | 21 | [Meetup follow-ups](meetup-follow-ups.md) 11, quick invites | Mockup review | P3, H6, C13 |
 | 22 | [Meetup follow-ups](meetup-follow-ups.md) 12, activity ideas | Mockup review | P4, H5 |
 | 23 | [Meetup follow-ups](meetup-follow-ups.md) 13, shared Meetup photos | Step 1 | M11, S2, C13 |
@@ -388,7 +388,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | 32 | [Community Admin](community-admin.md) 12, add a member directly | Steps 2 and 5 | J2 |
 | 33 | [Sign-in options](community-email-policy.md#sign-in-options) 2, reset link from an owner or admin | Steps 2 and 5 | A3 |
 | 34 | [Sign-in options](community-email-policy.md#sign-in-options) 3, sign in with Google | A Google project and network rule | A2, X3 |
-| 35 | [Sign-in options](community-email-policy.md#sign-in-options) 4, stale tab check | Nothing | A8 |
+| 35 | [Sign-in options](community-email-policy.md#sign-in-options) 4, stale tab check. Done | Nothing | A8 |
 | 36 | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 1, Terms, privacy, and deletion pages | Step 6 | L2 |
 | 37 | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 2, accepting the terms | Step 36 | A6 |
 | 38 | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 3, delete my account | Step 36 | A7 |

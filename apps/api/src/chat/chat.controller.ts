@@ -7,6 +7,7 @@ import {
   chatSearchQuerySchema, createChatMessageSchema, editChatMessageSchema, removeChatMessageSchema, setChatPinSchema, setChatReactionSchema,
 } from "../../../../libs/contracts/src/chat.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
+import { mentionSuggestionsQuerySchema } from "../../../../libs/contracts/src/mention.js";
 import { AUTH } from "../auth/auth.js";
 import type { PlatformAuth } from "../auth/auth.js";
 import { platformAccount, SessionGuard } from "../auth/session.guard.js";
@@ -145,5 +146,16 @@ export class ChatUnreadController {
   @Get("unread")
   unread(@Req() request: Request, @Param("id") id: string) {
     return this.chat.unreadSummary(platformAccount(request).id, id);
+  }
+}
+
+@Controller("api/communities/:id/mention-suggestions")
+@UseGuards(SessionGuard)
+export class ChatMentionSuggestionsController {
+  constructor(@Inject(ChatService) private readonly chat: ChatService) {}
+
+  @Get()
+  suggestions(@Req() request: Request, @Param("id") id: string, @Query() query: unknown) {
+    return this.chat.mentionSuggestions(platformAccount(request).id, id, validation(mentionSuggestionsQuerySchema, query));
   }
 }

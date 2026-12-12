@@ -50,10 +50,10 @@ async function createCommunity(name: string) {
 const option = (label: string, id = randomUUID()) => ({ id, label });
 const choiceField = (options = [option("Can host"), option("Can drive"), option("Can set up")], extra: object = {}) => ({
   id: randomUUID(), type: "choice", name: "Volunteer interests", helpText: "Tick what you like.",
-  archived: false, sharing: "community-visible", selection: "multiple", options, ...extra,
+  archived: false, required: false, sharing: "community-visible", selection: "multiple", options, ...extra,
 });
 const dateField = (extra: object = {}) => ({
-  id: randomUUID(), type: "date", name: "Birthday", helpText: "", format: "month-day", archived: false, sharing: "member-chooses", ...extra,
+  id: randomUUID(), type: "date", name: "Birthday", helpText: "", format: "month-day", archived: false, required: false, sharing: "member-chooses", ...extra,
 });
 
 interface SaveField { id: string; archived: unknown; [key: string]: unknown }
@@ -469,7 +469,7 @@ it("choice migration preserves existing fields, values, sharing choices, and gra
     try {
       expect(upgraded.db.select().from(profileDateField).where(eq(profileDateField.id, ids.field)).get()).toEqual({
         id: ids.field, communityId: ids.community, sectionId: ids.section, name: "Birthday", helpText: "", format: "month-day",
-        archived: false, sharing: "selected-or-community", position: 0, type: "date",
+        archived: false, required: false, sharing: "selected-or-community", position: 0, type: "date",
       });
       expect(upgraded.db.select().from(profileDateEntry).all()).toEqual([{
         communityId: ids.community, membershipId: ids.sharer, fieldId: ids.field, value: "06-01", shared: true, version: 3,

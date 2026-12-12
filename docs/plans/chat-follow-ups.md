@@ -1,8 +1,14 @@
 # Chat follow-up slices
 
-Status: Slice 1 (photos in Community Chat) is implemented and awaits the
-user's testing. It was authorized on Dec 12, 2026 and its mockup approved the
-same day. Slices 2 to 13 are proposed. Product decisions are listed below.
+Status: Slice 1 (photos in Community Chat) is implemented. It was authorized on
+Dec 12, 2026 and its mockup approved the same day. Slice 4 (formatting) is implemented ([PR #132](https://github.com/folkstead/folkstead/pull/132)).
+Slice 5 (mentions) is implemented, with **@everyone** for the owner only
+until the admin role exists.
+Slice 9 (community time zone and notice switches) is implemented in PR #131.
+Slice 7 (Chat sounds) is implemented in PR #134, except its push part. Slice
+13 (sender profile card) is implemented. Slice 8's three reactions are
+implemented in PR #136; its photo double tap follows Slice 1. Slices 2, 3, 6,
+and 10 to 12 are proposed. Product decisions are listed below.
 
 This is the one plan for Chat slices still to build. It combines the earlier
 Chat content plan with the earlier list of Chat follow-ups, so photos, polls,
@@ -19,7 +25,7 @@ Profile photos are planned here because they need the same protected uploads.
 Let a community turn on posts that Chat writes itself: a daily roundup, a daily
 tip, and milestone celebrations.
 
-This plan closes parity rows C6, C8 to C11, C15, C16, D2, D5, and J5.
+This plan closes parity rows C6 (done), C8 to C11, C15, C16, D2, D5, and J5.
 
 ## Confirmed decisions
 
@@ -131,7 +137,7 @@ and nobody else:
   message has one reader, so mentions add nothing there.
 - Mentioned members see the message highlighted. The Mentions notification
   category in the [notifications plan](notifications.md#categories) starts
-  with this slice. Mute and block rules apply as for any Chat alert.
+  once notifications exist; Slice 5 found none to wire. Mute and block rules apply as for any Chat alert.
 
 ### Polls
 
@@ -211,10 +217,92 @@ Depends on Slice 1.
 
 ### Slice 4 · Formatting
 
+Status: implemented in [PR #132](https://github.com/folkstead/folkstead/pull/132), authorized Dec 12, 2026.
+
 - Markdown rendering in Chat, direct messages, Announcements, and Discussions.
 - Plain-text previews everywhere a message is summarized.
 
 Depends on nothing.
+
+#### Implementation plan
+
+**Library.** The [unified](https://unifiedjs.com/) stack, as Virtue Crew uses
+it: `remark-parse` builds a syntax tree and `react-markdown` turns that tree
+into React elements, so no HTML string reaches the page and nothing uses
+`dangerouslySetInnerHTML`. Both are widely used, typed, and maintained. GitHub
+extensions are added one by one (`micromark-extension-gfm-strikethrough` and
+`micromark-extension-gfm-autolink-literal` with their `mdast-util-*`
+partners) rather than through `remark-gfm`, so tables, footnotes, and task
+lists stay plain text. `remark-breaks` keeps a single line break a line
+break, as messages show today. Strikethrough needs two tildes, so `~5 people`
+stays as typed.
+
+**One parser, two consumers.** `libs/contracts/src/message-markdown.ts` holds
+the parser and plain-text extraction. It has no React, so the API and the web
+app share it:
+
+- `parseMessageMarkdown(body)` returns the syntax tree with source positions.
+  Raw HTML becomes literal text there, so `<b>` and `<script>` show as typed
+  instead of vanishing. Slice 5 walks this same tree to find mentions and
+  skips link and code nodes.
+- `messagePlainText(body)` flattens the tree: text, code, and link text are
+  kept; image syntax keeps its alt text; whitespace collapses to single
+  spaces.
+
+`apps/web/src/features/chat/message-text.tsx` (`MessageText`) renders the
+tree for Chat, direct messages, Announcements, Discussions, their replies, and
+a Discussion outcome:
+
+- Allowed: paragraphs, line breaks, bold, italics, strikethrough, inline code,
+  code blocks, quotes, ordered and unordered lists, links, and a thematic break.
+- A heading renders as a bold paragraph at body size.
+- Image syntax renders as a link to the address with the alt text, never as an
+  image. Remote images are never fetched.
+- Links keep `http:`, `https:`, and `mailto:` only. Any other scheme,
+  including `javascript:` and `data:`, renders as its text with no link. Links
+  open in a new tab with `rel="noopener noreferrer nofollow"`.
+- Bare `https://…`, `www.…`, and email addresses become links.
+- Styling uses existing theme tokens; code uses the monospace token and wraps
+  rather than widening a bubble.
+
+**Plain-text places.** Everywhere a message is summarized uses
+`messagePlainText`:
+
+- Quotes: the API flattens the quoted message before cutting it to the quote
+  length, so a cut never leaves half a `**`. This covers Community Chat,
+  Announcements, and direct messages, and the client's own optimistic quote.
+- Search results, the pinned-messages strip and list, the "Replying to" line,
+  the message excerpt in the remove and report dialogs, and the Discussions
+  list excerpt.
+- Home shows unread counts, not message text, and Folkstead has no push
+  notifications yet, so neither needs a change. When notification previews
+  arrive they use `messagePlainText`.
+- A report keeps the text exactly as typed, Markdown included, in the member's
+  report confirmation and in the reviewer's evidence. Reviewers then see a
+  link's real address rather than its label.
+- Search still matches the stored text, so `bold` finds `**bold**`.
+
+**Existing messages.** Messages are stored unchanged, with no migration.
+Characters that now mean formatting: `*`, `_`, and `~~` pairs, backticks, a
+line starting with `>`, `-`, `*`, `+`, `1.`, or `#`, four leading spaces, and
+`[text](address)`. Several blank lines in a row now show as one paragraph
+break.
+
+Sample check, Dec 12, 2026, using local data only (no Virtue Crew data): 200
+thread, reply, Community Chat, and Announcements bodies from the demo seed
+(`apps/api/src/demo/demo-communities.ts`), and every string literal in the
+end-to-end suite (`apps/web-e2e/src`, 1,638) and the API test helpers
+(`apps/api/src/testing`, 68). No demo or existing fixture message changes:
+its plain text equals the text as typed and it parses as paragraphs only. The
+only formatted literals are the new formatting journey's. Bare email addresses
+in sign-up fixtures would become links, but they are never message bodies.
+The demo seed has no direct-message bodies.
+
+**Tests.** Parser and plain-text unit tests, run by the API suite (each
+element, raw HTML, image syntax, schemes, bare addresses, nesting, positions);
+renderer component tests in the web app; API tests that quotes are plain text;
+and a browser journey that posts a formatted message, sees it rendered, and
+sees a plain-text quote and search result.
 
 ### Slice 5 · Mentions
 
@@ -224,6 +312,130 @@ Depends on nothing.
 
 Depends on Slice 4, because mentions are found by the same parser. The admin
 part of **@everyone** follows the admin role; until then it is the owner only.
+
+Status: implemented, authorized Dec 12, 2026. **@everyone** is the owner's
+only, as the user restricted it, until the [admin role](community-admin.md)
+exists; admins gain it with that role. The Mentions notification category
+starts when [notifications](notifications.md#categories) exist: there are no
+notifications yet, so nothing is sent today.
+
+#### Implementation plan
+
+**What counts as a mention.** `libs/contracts/src/message-markdown.ts` gains
+`mentionCandidates(body)`, which walks the Slice 4 tree. An `@` is a
+candidate only in a text node outside a link, whose source text is exactly
+its value (so an escape or entity never shifts an offset), at the start of
+the text or after a space or an opening bracket or quote. Inline code and
+code blocks are separate nodes, so a mention inside code or a link is never
+a mention. Each candidate returns its offset and the text that follows in
+that node. Offsets are positions in the stored (trimmed) body.
+
+**Resolving on the server.** The client never sends member ids. When a
+message is created or edited, the API matches each candidate against the
+community's active members (`activeCommunityMember()`), comparing names
+the way unique display names are compared (`comparableDisplayName`: trim,
+collapse spaces, NFKC, lowercase). The longest name that ends at a word
+boundary wins, so `@Ana Lopez` beats `@Ana`. A name shared by two active
+members (a duplicate kept from before names were unique) is ambiguous and
+stays plain text. A member of another community, a suspended member, and a
+former member never resolve, so nothing outside the community can be saved.
+`@everyone` (any case) is reserved: it resolves to everyone only for the
+owner in Community Chat and Announcements. From anyone else, or in a
+Discussion, the server rejects the message with
+`Only the owner can mention everyone.` and the composer keeps the draft and
+shows the error inline. Writing it in code (`` `@everyone` ``) is not a
+mention. Because the word is reserved, a member named Everyone cannot be
+mentioned by name.
+
+**Storage.** Mention rows, one per span, written in the same transaction as
+the text:
+
+- `chat_message_mention` (community, feed, message, start, end, member):
+  `member` null means everyone. Composite foreign keys tie the row to its
+  message and the member to a membership of the same community.
+- `thread_mention` and `reply_mention` for a Discussion's opening message
+  and its replies, with the same keys and no everyone.
+
+A display-name change therefore never breaks a mention. Removing a message
+deletes its rows. Direct messages have no mention rows.
+
+**Edits.** An edit resolves the new text again in the same transaction and
+replaces the rows. So that editing a message never drops a mention of a
+member who was renamed since, the text of each existing mention also
+resolves to its member during the edit, while that member is still active.
+Discussions have no edits.
+
+**Reading.** Each message carries `mentions` (start, end, member id or null
+for everyone, current display name) for active members and everyone only. A
+mention of a member who is no longer active is left out and so renders as the
+text that was typed. `mentionsYou` is true when the message mentions the
+viewer or everyone and the viewer is not its author. Community Chat,
+Announcements, search, pins, change feeds, Discussions, their replies, and a
+Discussion outcome all carry both.
+
+**Rendering.** `MessageText` takes the mentions and renders each span as
+`@CurrentName` in bold primary text (`.message-mention`). A mentioned message
+gets a primary bar on its inline-start edge using the existing `--primary`
+token, and a visually hidden "Mentions you" for screen readers. Discussions
+show the same bar on a mentioning post.
+
+**Plain-text previews.** Quotes, search snippets, pinned messages, the
+Replying to line, report excerpts, and the Discussions list show the text as
+it was typed. A preview is a short excerpt and search matches the stored
+text, so the current name appears only in the message itself.
+
+**Suggestions.** `GET /api/communities/:id/mention-suggestions?q=` returns up
+to 8 active members of the community (`{ id, displayName }`), names starting
+with the query first, then names containing it, then alphabetical. It
+requires active membership like every community route, leaves out the
+viewer, and takes a query of at most 60 characters. There is no separate rate
+limit: the query is bounded and membership-gated, and the composer asks only
+while an `@` token is open, debounced by 150 ms, with the latest answer
+winning. Blocking applies to direct messages only, as the directory and
+sender card already treat it, so blocked members are still suggested and
+their mentions still highlight. Mutes are for direct conversations, which
+have no mentions. Notifications will apply mute and block when they send
+Mentions alerts.
+
+**Composer.** Community Chat, Announcements, the Chat edit form, a new
+Discussion's message, and a reply use one `MentionTextarea` behavior.
+Typing `@` after a space or at the start opens a listbox under the existing
+`.chat-composer-menu` look. The textarea gets `aria-autocomplete="list"`,
+`aria-controls`, and `aria-activedescendant`; options have `role="option"`
+and `aria-selected`. Arrow Up and Down move, Enter or Tab inserts
+`@Name ` at the token, Escape closes the list without leaving an edit or a
+reply, and Enter does not send while the list is open. The owner sees
+**Everyone** first when the query matches it, in Community Chat and
+Announcements only. Direct messages have no suggestions.
+
+**Reference record.** Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee),
+source inspected, not run.
+
+| Behavior | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| Mentions found by the Markdown parser, never inside a link or code, only after a space or opening punctuation | [`server/src/chat-markdown.mts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat-markdown.mts#L43-L76) (`rewriteMentions`) | Yes | Folkstead walks the Slice 4 tree instead of adding an `@` syntax token |
+| Mentions resolved on the server, active members only | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L236-L251) (`resolveMentions`) | Yes | Matches display names, which are unique in a community, instead of a separate handle; scoped to one community |
+| Everyone limited to admins | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L247) | Yes | The owner only until the admin role exists. Virtue Crew ignores the token from others; Folkstead rejects it, as the plan requires |
+| Spans saved with the message and replaced on edit | [`server/src/chat-mentions.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat-mentions.ts), [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L1035-L1038) | Yes | Rows with foreign keys instead of JSON with a body hash; an edit keeps mentions of renamed members |
+| Mentions only in the main Chat | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L825) | Partly | Also Announcements and Discussions, as the plan decides; never direct messages |
+| Mention rendered bold in the primary color | [`client/src/chat-message-body.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat-message-body.tsx#L34-L57), `client/src/styles.css` (`.chat-mention`) | Yes | Shows the current name; not a button, since the sender card already opens from the author line |
+| Suggestion listbox above the composer, Everyone first for admins | [`client/src/chat.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L2457-L2540) (`mentionAtCaret`, `ChatComposer`) | Yes | A textarea with `aria-activedescendant` instead of an editable div; suggestions come from a capped server query instead of the whole member list |
+| Mentioned message highlighted for the member | None found in Virtue Crew | Not applicable | The plan asks for it; an inline-start primary bar plus hidden text |
+
+**Verification.** Parser tests: candidates in text, after punctuation, not
+inside words, emails, links, inline code, or code blocks, and offsets with
+escapes before them. API tests: suggestions are scoped to the community and
+to active members, leave out the viewer, and cap at 8; a name from another
+community, a suspended member, and an ambiguous name do not resolve;
+`@everyone` is accepted from the owner in Community Chat and Announcements
+and rejected from a member and in Discussions; a removed member's mention is
+left out; a renamed member shows the new name and survives an edit;
+`mentionsYou` for the mentioned member, for everyone, and not for the author.
+Web tests: the combobox keyboard flow, insertion, Escape, the owner-only
+Everyone option, and the highlight. A browser journey: a member mentions
+another, who sees the highlight; the owner uses `@everyone`; a member is not
+offered it. At phone width the list fits without horizontal scrolling.
 
 ### Slice 6 · Polls
 
@@ -238,6 +450,83 @@ Depends on nothing. Needs a mockup review of the poll card.
 
 Depends on nothing; the push part follows the notifications plan.
 
+Status: implemented without the push part, authorized Dec 12, 2026. The rule
+that a push notification and the open page make one sound, not two, remains
+and ships with [notifications](notifications.md) Slice 2, which brings Chat
+pushes. Parity row C16 is Partial until then.
+
+**Implementation details settled for this slice**
+
+- *Which messages play.* A new message from another member in Community Chat,
+  Announcements, or one of the member's direct conversations. Nothing plays
+  for the member's own messages, edits, reactions, removals, or automated
+  posts (join and attendance notices and later scheduled posts), which send
+  no notifications.
+- *Who decides.* The server, as in Virtue Crew, because it owns the facts:
+  the author, direct-message participants, and mutes. After a message
+  commits, Chat and Direct Messages publish an in-process arrival. A new
+  stream, `GET /api/communities/:id/chat-arrivals`, built on the existing
+  wakeup stream (session and membership rechecked before every delivery),
+  sends the member an event naming only the message id, and only when they
+  are not the author, the message is in a shared feed or a direct
+  conversation they are part of, and they have not muted that conversation.
+  An arrival missed while a stream reconnects makes no sound; sounds are a
+  courtesy, and unread counts remain the record.
+- *Muted community.* Folkstead has no community mute yet. It arrives with
+  notifications Slice 1, which must add it to the arrival check.
+- *Where it listens.* The community frame holds the stream, so any page in a
+  community plays for that community only. Switching community closes it and
+  opens the new one; signing out closes it. Platform pages outside a
+  community play nothing.
+- *Interaction gate.* A trusted pointer or key press creates or resumes one
+  Web Audio context. An incoming message never starts or resumes it, so
+  nothing plays until the member has interacted with the page.
+- *One tab, and at most once in five seconds.* The tab that plays takes the
+  Web Lock `folkstead:chat-sound` with `ifAvailable` and holds it for five
+  seconds. Every tab of the device receives the same arrival at about the
+  same time; only one gets the lock, and further arrivals in those five
+  seconds are quiet in every tab. A browser without Web Locks plays only in a
+  visible tab, with the same five-second limit inside that tab. Chosen over a
+  BroadcastChannel leader because a lock needs no election and cannot be
+  left held by a closed tab.
+- *The tone.* Original: two short sine notes generated with Web Audio, about
+  a quarter second, soft attack and decay. No audio file ships.
+- *The setting.* On by default. Stored on the device in `localStorage` as
+  `folkstead:chat-sounds` (`on` or `off`; anything else, or unreadable
+  storage, counts as on). It belongs to the device, not the account or a
+  community, so signing out keeps it. Other open tabs follow a change.
+- *Notifications page.* No Notifications page existed, so this slice adds a
+  minimal **Notifications** page at `/account/notifications`, linked from the
+  account menu after Usual Times. It holds one **Chat Sounds** panel with On
+  and Off radios, the same pattern as Admin's on/off settings, a hint, and a
+  **Play sound** button to hear the tone. A choice saves at once, because it
+  stays on the device, and confirms with the shared toast. Notifications
+  Slice 1 still owns its mockup review for the whole page, and adds its
+  sections around this one.
+
+**Reference record.** Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee),
+source inspected, not run.
+
+| Behavior | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| A short generated tone, on by default, stored on the device | [`client/src/chat-sounds.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat-sounds.ts) | Yes | Folkstead's own two-note tone |
+| A trusted click or key press unlocks audio; messages never resume it | `client/src/chat-sounds.ts` (`listenForChatSoundGestures`) | Yes | Pointer down instead of click, so a tap counts at once |
+| The server sends a sound event to recipients only, skipping muted conversations | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts) (`chat:incoming`) | Yes | A per-community stream; the event carries only the message id |
+| One sound across tabs and push, with a five-second cooldown | [`client/src/chat-sound-receipts.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat-sound-receipts.ts) (IndexedDB receipts) | Partly | A Web Lock replaces the receipts while there is no push; the push half follows notifications Slice 2 |
+| The switch and a Play sound button in notification settings | [`client/src/notifications.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/notifications.tsx) (`ChatSoundsSetting`) | Yes | On and Off radios on a minimal Notifications page |
+
+**Verification.** API tests: the arrival stream sends nothing for the
+member's own message, a notice, a direct conversation they are not part of,
+or a muted conversation, and sends the id otherwise; it closes when the
+membership ends. Unit tests for the player: nothing before an interaction,
+nothing when off, one tone when two tabs race for the lock, nothing again
+within five seconds, and the visible-tab fallback. Web tests for the
+Notifications page. A browser journey with the tone stubbed: after a click,
+another member's Community Chat message plays once; the member's own message
+does not; with the switch off, nothing plays. At phone width the page fits
+without horizontal scrolling.
+
 ### Slice 8 · Three more reactions
 
 - Laugh, surprised, and folded hands join like, love, and celebrate in Chat
@@ -245,6 +534,50 @@ Depends on nothing; the push part follows the notifications plan.
 - A double tap on a photo adds a heart, as in Virtue Crew.
 
 Depends on nothing; the double tap follows Slice 1.
+
+Status: the three reactions are implemented in PR #136, authorized Dec 12, 2026. The
+double tap on a photo remains, and is built after Slice 1 (photos) lands. It
+is not part of parity row C6, which is Done.
+
+**Implementation details settled for this slice**
+
+- *Names.* The contract values are `laugh`, `surprised`, and `folded-hands`,
+  with the labels **Laugh**, **Surprised**, and **Folded hands** and the
+  emoji 😂, 😮, and 🙏. Like the existing three, they are Unicode emoji drawn
+  by the device's font, so there are no icon files to license.
+- *Order.* Everywhere reactions are listed (the action sheet, the Add reaction
+  picker, and the pills under a message) they follow Virtue Crew's order:
+  like, love, laugh, celebrate, surprised, folded hands.
+- *Storage.* The `chat_reaction` and `direct_message_reaction` emoji checks
+  accept the six values, in one migration generated by drizzle-kit. Existing
+  reactions are unchanged.
+- *Rules.* Reacting with a new kind follows the existing rules unchanged:
+  members of the conversation only, community scoping, block rules for direct
+  messages, at most one reaction for each member, message, and emoji.
+- *Layout.* The pills keep their current size. The six choices stay in one row
+  in the action sheet and the picker down to a 320 px wide phone; at that width
+  each choice shrinks from 44 px to fit instead of wrapping onto a second line.
+- *Where reactions appear.* Only on messages in Community Chat and direct
+  messages. No Home or unread surface summarizes reactions today, so nothing
+  else changes.
+- *Not included.* Notifications for reactions (Notifications Slice 2).
+
+**Reference.** Virtue Crew at `129cfe1`:
+[`client/src/chat.tsx` (`reactionOptions`)](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L38-L40)
+and
+[`server/src/chat.ts` (`reactionEmojis`)](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L73-L74).
+Folkstead keeps the six reactions, their labels, their order, and the
+"Label, N reactions" accessible names on the pills. It differs by storing a
+short name rather than the emoji character, as its first three reactions
+already do, so the stored value does not depend on emoji presentation
+variants.
+
+**Verification.** Contract tests accept the six values and reject others.
+API tests add and remove each new reaction in Community Chat and a direct
+message, and refuse them to a non-member, a member of another community, and a
+blocked participant. Web tests show six choices in the sheet and picker and
+labelled pills. A browser journey reacts with Laugh in Community Chat and
+Folded hands in a direct message at phone width.
 
 ### Scheduled posts
 
@@ -271,6 +604,79 @@ when Slice 9 starts, and not before.
 - The scheduled-post publisher, with no new post type yet.
 
 Depends on nothing. Closes parity row J5.
+
+Status: implemented, authorized Dec 12, 2026.
+
+**Implementation details settled for this slice**
+
+- *Storage.* `community` gains `time_zone` (text, not null), `join_notices`
+  and `attendance_notices` (`on` or `off`, default `on`), following the
+  existing `direct_messages` switch.
+- *Existing communities.* A generated custom migration sets each existing
+  community's zone to the planning zone of its most recently created Meetup,
+  which an organizer already chose, and to `UTC` when it has none. `UTC` is
+  the column default. The owner can change it at any time.
+- *New communities.* The create form sends the creator's device zone. The
+  field is optional in the contract, so an older client still creates a
+  community, in `UTC`. The zone is not part of the create retry fingerprint:
+  it describes the device, not the request.
+- *Validation.* One shared Zod schema accepts at most 100 characters in IANA
+  form (letters, digits, `_+-/`) that `Intl.DateTimeFormat` accepts as a
+  `timeZone`. It is used by the create and settings contracts on the API and
+  in the browser. Values are stored as given, not canonicalized.
+- *Who sees it.* The zone is part of the community summary every member
+  already receives, because it is the default when planning a Meetup. New
+  Meetup and time ballot forms start with the community zone instead of the
+  device zone; editing keeps the Meetup's own zone. Only the owner can read
+  or change the notice switches.
+- *Admin.* The zone is a **Time Zone** panel on Community Details, with the
+  shared `Field` select listing `Intl.supportedValuesOf("timeZone")` plus
+  `UTC` and the current value when the list lacks them. A new Admin section,
+  **Automatic Posts**, holds one form with On and Off radio groups for join
+  and attendance notices, reusing the Direct Messages pattern. Both use the
+  existing expected-value conflict check and saved confirmations. The
+  Automatic Posts entry sits after Privacy & Access in the Admin list. Slices 10
+  to 12 add their switches to Automatic Posts.
+- *Turning a notice off* stops new notices only. Notices already posted stay,
+  as other messages do, and an attendance notice is still removed when its
+  Yes ends. A Yes still waiting for its short delay when the switch is turned
+  off is settled without posting.
+- *Publisher.* `ScheduledPosts` (`apps/api/src/chat/scheduled-posts.ts`, in
+  its own small module, since the Chat module already imports Meetups) owns one unref'd timer,
+  the startup run, and retries. A post source registers with it and supplies
+  its next due time and a `publishDue` step that runs in an immediate
+  transaction, re-reads the community switch there, and returns the
+  communities it posted to so their feeds wake. Attendance notices are the
+  first source. Each post kind keeps a partial unique index over the
+  community and its period (join: the membership; attendance: the member's
+  live notice for a Meetup), and a notice that already exists counts as
+  posted: the writer checks inside the immediate transaction and the index is
+  the backstop. One failing source does not stop another from posting.
+  Slice 10 adds a daily kind keyed by the community's local date.
+- *Unread and notifications.* Notices are already excluded from unread counts
+  and Home; tests keep that covered. Folkstead sends no push notifications yet.
+
+**Reference record.** Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee),
+source inspected, not run.
+
+| Behavior | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| Join and attendance notices in the Chat timeline | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts) (timeline kinds `member-joined`, `meetup-attendance`) | Yes, since PR #91 | None |
+| Each viewer hides attendance, tips, and roundups with request headers | `server/src/chat.ts` (`includesAttendance`, `includesDailyTips`) | No | Decision 7 makes these community choices by the owner, since Folkstead hosts many communities |
+| Scheduled posts use one fixed zone | [`server/src/schedule.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/schedule.ts) (`legacyTimeZone`), `server/src/chat-roundup.ts` | Partly | Each community has its own zone (decision 43) |
+| Zones are validated with `Intl` after a pattern check | `server/src/schedule.ts` (`parseTimeZone`) | Yes | Not canonicalized, so the stored value is what the owner chose |
+| A new account takes the device zone | `server/src/auth.ts` (`deviceTimeZone`) | Yes, for a new community | Folkstead stores the zone on the community, not the member |
+
+**Verification.** API tests: the zone and switch contracts reject invalid
+input; only the owner can read or change the switches, and only in their own
+community; a join or a due attendance notice is not posted when its switch is
+off, including when it is turned off after the Yes and before the delay ends;
+publishing twice posts once; a notice overdue at startup posts on bootstrap.
+Web tests for both forms. A browser journey: the owner sets the zone, sees it
+as the default on a new Meetup, turns join notices off, and a new member's
+join posts no notice. At phone width, the Time Zone select and Automatic Posts
+radios fit without horizontal scrolling.
 
 ### Slice 10 · Daily roundup
 
@@ -321,6 +727,66 @@ Depends on Slice 9. Closes parity row D5.
 
 Depends on nothing. Better after Slice 3, so the card has a photo.
 
+Status: implemented, authorized Dec 12, 2026. It was built before Slice 3, so
+the card shows the initial avatar Chat already uses. The photo follows Slice 3.
+
+**Implementation details settled for this slice**
+
+- *Surfaces.* The card belongs to the shared Chat message row, so it serves
+  Community Chat, Announcements, and direct messages. Discussions render their
+  own author lines from a name alone, with no membership ID, so they are not
+  part of this slice. Pinned Messages and search results keep plain names.
+- *Trigger.* In a message's author line, the initial avatar and the name are
+  one button named "View profile for {name}". Grouped messages have no author
+  line and no trigger. A long press that starts on the button still opens the
+  message actions, as on the rest of the bubble.
+- *Who gets a card.* Other members' messages only. Your own messages keep the
+  plain name, since your profile is under **Profile**. A message whose author
+  is gone ("Former member") and activity notices keep plain text, as before.
+- *Data.* The card loads the existing shared profile endpoint
+  (`GET /api/communities/:id/members/:membershipId/profile`) each time it
+  opens. That endpoint already requires active membership in the community,
+  applies each field's sharing on the server (Community Members, Selected
+  Members, not shared), and answers not found for a member outside the
+  community. The response gains `owner`, the subject's current Owner role in
+  this community, which the directory already shows. Nothing is cached between
+  opens, so there is no community state to clear on a switch or sign-out.
+- *Summary.* The display name, the **Owner** label when it applies, and the
+  first three shared fields in the community's field order (the layout's
+  sections, then their subsections), rendered as the full profile renders
+  them. Then **View full profile**, which opens the member's page in the
+  Members directory. The full profile page also shows the **Owner** label.
+- *A member who is no longer active.* Chat still shows the name of a suspended
+  or removed member's messages, but the endpoint answers not found for them,
+  as the directory and profile page already do. The card then says
+  "This profile isn’t available." with no link. It does not say why.
+- *Blocked members.* Blocking applies to direct messages only. The directory
+  and profile pages ignore it, and so does the card.
+- *Control.* Chat's existing modal dialog (`chat-dialog`, as for removing or
+  reporting a message), with a Close button. Escape and a backdrop press close
+  it, and focus returns to the name. While loading it shows a skeleton in
+  place; a failed load shows an inline error with **Retry**.
+
+**Reference record.** Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee),
+source inspected, not run.
+
+| Behavior | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| The sender's avatar and name are one button that opens their profile | [`client/src/chat.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L2255-L2259) (`chat-sender`, `onAuthor`) | Yes | Not on your own messages |
+| The profile opens in a dialog over Chat | [`client/src/chat.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L1804) (`CrewProfileDialog`), `client/src/crew-profile.tsx` | Partly | A short summary with a link to the full profile, since Folkstead's profiles have owner-defined sections that are long on a phone |
+
+**Verification.** API tests: the response carries `owner`; a field shared with
+Community Members, with the viewer as a selected member, with someone else as
+a selected member, and not shared; a non-member and a member of another
+community get not found. Web tests: only the fields the response holds appear,
+at most three, in layout order; the link targets the member's profile; the
+dialog opens from the keyboard, closes on Escape, and returns focus to the
+name; your own messages and Former member have no button. A browser journey:
+open a sender's card from Community Chat, see the shared field, and follow
+**View full profile** to their page. At phone width the card fits without
+horizontal scrolling.
+
 ## Not in this plan
 
 - Several photos in one message, albums, video, and file attachments.
@@ -343,8 +809,9 @@ Source inspected, not run.
 | Photos served only to the conversation's readers | `server/src/chat.ts` (`photos/:messageId`) | Yes | Also checks the community and its history setting |
 | Retry attaches the same photo once | `server/src/chat.ts` (`clientId`) | Yes | None |
 | Profile photo: square JPEG, re-encoded, versioned address | `server/src/profile-photo.ts` | Yes | One for each community membership; 320 px |
-| Markdown with bare links | `server/src/chat-markdown.mts`, `client/src/chat-message-body.tsx` | Yes | Also used by Discussions |
-| Plain text for excerpts | `server/src/chat-markdown.mts` (`markdownPlainText`) | Yes | None |
+| Markdown with bare links | [`server/src/chat-markdown.mts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat-markdown.mts), [`client/src/chat-message-body.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat-message-body.tsx) | Yes: the same unified, `remark-parse`, and `react-markdown` stack, one shared parser, autolinked bare addresses, line breaks kept, images never shown | Also used by Discussions. Adds strikethrough. Raw HTML shows as typed rather than being dropped. Headings render at body size. Links allow only http, https, and mailto, always open in a new tab, and add `nofollow`; Virtue Crew opens its own pages in place, and Folkstead has no public site to match yet |
+| Plain text for excerpts | [`server/src/chat-markdown.mts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat-markdown.mts) (`markdownPlainText`) | Yes | Quotes are flattened before they are cut. Reports keep the text as typed |
+| Mentions found by the Markdown parser, never inside a link | [`server/src/chat-markdown.mts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat-markdown.mts) (`remarkChatMentions`) | Slice 5 | Slice 4 exports the shared parser it will extend |
 | Mentions by a handle built from the display name | `server/src/mention-handles.ts` | Partly | Suggestions match display names, which are unique in a community; no separate handle to learn |
 | Mentions saved as positions tied to the message text | `server/src/chat-mentions.ts` | Yes | None |
 | Mention of everyone limited to admins | `server/src/chat.ts` (`resolveMentions`) | Yes | Owner and admins |
@@ -354,7 +821,7 @@ Source inspected, not run.
 | A daily tip card | `client/src/daily-tips.ts` | Yes | Folkstead's own library, or the owner's tips |
 | Milestone celebrations at weeks, months, and years | `server/src/sobriety.ts` | Yes | Any Profile Date field the owner picks, with separate consent |
 | Selecting a sender opens their profile | `client/src/chat.tsx` (`onAuthor`) | Yes | A card first, then the profile |
-| Tap, double-tap, and hold gestures on a photo | `client/src/help-content.tsx` (`chat-photo-gestures`) | Yes | The double tap arrives with Slice 8 |
+| Tap, double-tap, and hold gestures on a photo | `client/src/help-content.tsx` (`chat-photo-gestures`) | Yes | The double tap is the part of Slice 8 that remains; it follows Slice 1 |
 
 ## Verification
 

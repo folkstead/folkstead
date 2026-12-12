@@ -7,11 +7,11 @@ import type { MeetupListSummary } from "@folkstead/contracts/meetup";
 import type { MeetupBallotList } from "@folkstead/contracts/meetup-ballot";
 import { Button, Chip, EmptyState, PageHeader } from "@folkstead/ui/controls";
 import { api } from "../../api";
-import { useAction, useOlderPages } from "../../state";
+import { accessDenied, useAction, useOlderPages } from "../../state";
 import { BallotSection, useBallotList } from "./ballot-section";
 import { MeetupNoticeCard } from "./meetup-change-notice";
 import { answerLabels, MeetupStatus, MeetupTime } from "./meetup-time";
-import { meetupAccessDenied, meetupListPath, useMeetupResource } from "./resource";
+import { meetupListPath, useMeetupResource } from "./resource";
 import type { MeetupPage, MeetupView } from "./resource";
 
 function MeetupCard({ meetup, slug, featured = false }: { meetup: MeetupListSummary; slug: string; featured?: boolean }) {
@@ -161,7 +161,7 @@ function MeetupViewList({ community, view, resource, ballots, stale, focusViews 
               const next = await api(meetupListPath(community.id, view, cursor), meetupPageSchema);
               if (isCurrent()) page.append(next);
             } catch (error) {
-              if (isCurrent() && meetupAccessDenied(error)) await resource.denyAccess();
+              if (isCurrent() && accessDenied(error)) await resource.denyAccess();
               else throw error;
             }
           }, "We couldn’t load more meetups. Try again.");

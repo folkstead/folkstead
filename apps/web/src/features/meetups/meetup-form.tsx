@@ -8,7 +8,7 @@ import type { CreateMeetup, MeetupDetail } from "@folkstead/contracts/meetup";
 import { BackLink, Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { NoticeContext } from "../../state";
 import { SuggestedTimes } from "../usual-times/suggested-times";
-import { localZone, MeetupStatus, MeetupTime, modeLabels, wallTime } from "./meetup-time";
+import { MeetupStatus, MeetupTime, modeLabels, wallTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
 
@@ -17,9 +17,10 @@ type Draft = Omit<CreateMeetup, "durationMinutes" | "utcOffsetMinutes"> & {
   utcOffsetMinutes: number | null;
 };
 
-function makeDraft(meetup?: MeetupDetail, source?: MeetupDetail): Draft {
+/** A new Meetup starts in the community's zone; editing keeps the Meetup's own. */
+function makeDraft(communityZone: string, meetup?: MeetupDetail, source?: MeetupDetail): Draft {
   if (!meetup) return {
-    title: source?.title ?? "", description: source?.description ?? "", localStart: "", planningZone: localZone(), utcOffsetMinutes: null,
+    title: source?.title ?? "", description: source?.description ?? "", localStart: "", planningZone: communityZone, utcOffsetMinutes: null,
     durationMinutes: String(source?.durationMinutes ?? 60), mode: source?.mode ?? "in-person", location: "", meetingUrl: "",
     arrivalNote: source?.arrivalNote ?? "",
   };
@@ -60,7 +61,7 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
   refreshError?: string;
   denyAccess?: () => Promise<void>;
 }) {
-  const [base, setBase] = useState(() => ({ draft: makeDraft(latest, source), version: latest?.version }));
+  const [base, setBase] = useState(() => ({ draft: makeDraft(community.timeZone, latest, source), version: latest?.version }));
   const [draft, setDraft] = useState(base.draft);
   const [saved, setSaved] = useState<string>();
   const action = useMeetupWrite(denyAccess);
@@ -89,7 +90,7 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
   }
 
   function review(meetup: MeetupDetail) {
-    const next = makeDraft(meetup);
+    const next = makeDraft(community.timeZone, meetup);
     const original = base.draft;
     const timeChanged = draft.localStart !== original.localStart || draft.planningZone.trim() !== original.planningZone
       || (draft.utcOffsetMinutes !== null && draft.utcOffsetMinutes !== original.utcOffsetMinutes);

@@ -10,7 +10,7 @@ test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
 const staffEmail = "chat-reports-staff@example.test";
 
 function message(page: Page, body: string) {
-  return page.getByRole("article").filter({ has: page.locator("p.reading-text").getByText(body, { exact: true }) });
+  return page.getByRole("article").filter({ has: page.locator(".message-text").getByText(body, { exact: true }) });
 }
 
 async function openChat(page: Page) {

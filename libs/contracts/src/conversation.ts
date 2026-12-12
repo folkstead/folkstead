@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { messageMentionSchema } from "./mention.js";
 
 export const createThreadSchema = z.object({
   title: z.string().trim().min(1, "Enter a topic.").max(120),
@@ -16,6 +17,9 @@ export const replySchema = z.object({
   body: z.string(),
   authorDisplayName: z.string(),
   createdAt: z.iso.datetime(),
+  // Saved mentions by position in `body` (members only: a Discussion has no @everyone), with current names.
+  mentions: z.array(messageMentionSchema),
+  mentionsYou: z.boolean(),
 });
 
 export const threadSchema = replySchema.extend({ title: z.string() });

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, lt, lte, or, sql } from "drizzle-orm";
 import type { CreateReply, CreateThread, Reply, SetOutcome, SharedThread, Thread, ThreadDetail } from "../../../../libs/contracts/src/conversation.js";
+import { readReplyMentions, readThreadMentions, resolveMentions, saveReplyMentions, saveThreadMentions } from "../chat/mentions.js";
 import { MembershipGuard } from "../communities/membership.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
@@ -17,8 +18,8 @@ function topicMissing() {
   return new NotFoundException({ code: "THREAD_NOT_FOUND" });
 }
 
-const replyProjection = { id: reply.id, body: reply.body, createdAt: reply.createdAt, authorDisplayName: membership.displayName };
-const threadProjection = { id: thread.id, title: thread.title, body: thread.body, createdAt: thread.createdAt, authorDisplayName: membership.displayName };
+const replyProjection = { id: reply.id, body: reply.body, createdAt: reply.createdAt, authorDisplayName: membership.displayName, authorId: reply.authorId };
+const threadProjection = { id: thread.id, title: thread.title, body: thread.body, createdAt: thread.createdAt, authorDisplayName: membership.displayName, authorId: thread.authorId };
 
 function replyMissing() {
   return new NotFoundException({ code: "REPLY_NOT_FOUND" });
@@ -33,14 +34,28 @@ function activityAt(asOf: number | undefined) {
   return sql<number>`coalesce((select max(${reply.createdAt}) from ${reply} where ${reply.communityId} = ${thread.communityId} and ${reply.threadId} = ${thread.id}${upTo(asOf)}), ${thread.createdAt})`;
 }
 
+type Reading = Pick<AppDatabase, "select">;
+interface ReplyRow { id: string; body: string; createdAt: Date; authorDisplayName: string; authorId: string }
+interface ThreadRow extends ReplyRow { title: string }
+
 function displayed<T extends { createdAt: Date }>(row: T) {
   return { ...row, createdAt: row.createdAt.toISOString() };
 }
 
-function toPage<T extends { id: string; createdAt: Date }>(rows: T[]) {
+// A reply or topic as this viewer reads it: the saved mentions of members who are still active, with their current
+// names, and whether they mention the viewer (never for the viewer's own post).
+function replyView(db: Reading, communityId: string, { authorId, ...row }: ReplyRow, viewerId: string): Reply {
+  return displayed({ ...row, ...readReplyMentions(db, communityId, row.id, viewerId, authorId === viewerId) });
+}
+
+function threadView(db: Reading, communityId: string, { authorId, ...row }: ThreadRow, viewerId: string): Thread {
+  return displayed({ ...row, ...readThreadMentions(db, communityId, row.id, viewerId, authorId === viewerId) });
+}
+
+function toPage<T extends { id: string; createdAt: Date }, R>(rows: T[], present: (row: T) => R) {
   const page = rows.slice(0, pageSize);
   return {
-    items: page.map(displayed),
+    items: page.map(present),
     nextCursor: rows.length > pageSize ? page.at(-1)?.id ?? null : null,
   };
 }
@@ -61,15 +76,20 @@ export class ConversationsService {
       if (original && (original.title !== content.title || original.body !== content.body)) {
         throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
       }
-      const row = original ?? tx.insert(thread).values({
-        ...content, id: randomUUID(), communityId, authorId: membership.id, createOperationKey: operationKey, createdAt: new Date(),
-      }).returning().get();
-      return displayed({ id: row.id, title: row.title, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName });
+      let row = original;
+      if (!row) {
+        const spans = resolveMentions(tx, { communityId, body: content.body, author: membership, place: "discussion" });
+        row = tx.insert(thread).values({
+          ...content, id: randomUUID(), communityId, authorId: membership.id, createOperationKey: operationKey, createdAt: new Date(),
+        }).returning().get();
+        saveThreadMentions(tx, communityId, row.id, spans);
+      }
+      return threadView(tx, communityId, { id: row.id, title: row.title, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName, authorId: row.authorId }, membership.id);
     }, { behavior: "immediate" });
   }
 
   threads(accountId: string, communityId: string, cursor?: { asOf: number; id: string }) {
-    this.memberships.require(accountId, communityId);
+    const viewer = this.memberships.require(accountId, communityId).membership;
     const scoped = eq(thread.communityId, communityId);
     const asOf = cursor?.asOf;
     const activity = activityAt(asOf);
@@ -98,7 +118,9 @@ export class ConversationsService {
     }
     const last = page.at(-1);
     return {
-      items: page.map(({ activity: latest, ...row }) => ({ ...displayed(row), lastActivityAt: new Date(latest).toISOString() })),
+      items: page.map(({ activity: latest, replyCount: replies, ...row }) => ({
+        ...threadView(this.db, communityId, row, viewer.id), replyCount: replies, lastActivityAt: new Date(latest).toISOString(),
+      })),
       nextCursor: rows.length > pageSize && last && pinned !== undefined ? `${pinned}_${last.id}` : null,
     };
   }
@@ -141,15 +163,20 @@ export class ConversationsService {
       if (original && original.body !== content.body) {
         throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
       }
-      const row = original ?? tx.insert(reply).values({
-        ...content, id: randomUUID(), communityId, threadId, authorId: membership.id, createOperationKey: operationKey, createdAt: new Date(),
-      }).returning().get();
-      return displayed({ id: row.id, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName });
+      let row = original;
+      if (!row) {
+        const spans = resolveMentions(tx, { communityId, body: content.body, author: membership, place: "discussion" });
+        row = tx.insert(reply).values({
+          ...content, id: randomUUID(), communityId, threadId, authorId: membership.id, createOperationKey: operationKey, createdAt: new Date(),
+        }).returning().get();
+        saveReplyMentions(tx, communityId, threadId, row.id, spans);
+      }
+      return replyView(tx, communityId, { id: row.id, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName, authorId: row.authorId }, membership.id);
     }, { behavior: "immediate" });
   }
 
   replies(accountId: string, communityId: string, threadId: string, cursor?: string) {
-    this.memberships.require(accountId, communityId);
+    const viewer = this.memberships.require(accountId, communityId).membership;
     this.findThread(communityId, threadId);
     const scoped = and(eq(reply.communityId, communityId), eq(reply.threadId, threadId));
     const position = cursor
@@ -163,7 +190,7 @@ export class ConversationsService {
       eq(reply.communityId, membership.communityId), eq(reply.authorId, membership.id),
     )).where(and(scoped, fromCursor))
       .orderBy(desc(reply.createdAt), desc(reply.id)).limit(pageSize + 1).all();
-    return toPage(rows);
+    return toPage(rows, (row) => replyView(this.db, communityId, row, viewer.id));
   }
 
   shareable(db: Pick<AppDatabase, "select">, communityId: string, threadId: string) {
@@ -182,7 +209,7 @@ export class ConversationsService {
       .where(and(eq(thread.communityId, communityId), eq(thread.id, threadId))).get();
   }
 
-  private detail(db: Pick<AppDatabase, "select">, communityId: string, threadId: string, memberId: string): ThreadDetail {
+  private detail(db: Reading, communityId: string, threadId: string, memberId: string): ThreadDetail {
     const row = this.findThread(communityId, threadId, db);
     const outcome = db.select(replyProjection).from(threadOutcome)
       .innerJoin(reply, and(
@@ -190,12 +217,15 @@ export class ConversationsService {
       ))
       .innerJoin(membership, and(eq(reply.communityId, membership.communityId), eq(reply.authorId, membership.id)))
       .where(and(eq(threadOutcome.communityId, communityId), eq(threadOutcome.threadId, threadId))).get();
-    const { authorId, ...topic } = row;
-    return { ...displayed(topic), canSetOutcome: authorId === memberId, outcome: outcome ? displayed(outcome) : null };
+    return {
+      ...threadView(db, communityId, row, memberId),
+      canSetOutcome: row.authorId === memberId,
+      outcome: outcome ? replyView(db, communityId, outcome, memberId) : null,
+    };
   }
 
-  private findThread(communityId: string, threadId: string, db: Pick<AppDatabase, "select"> = this.db) {
-    const row = db.select({ ...threadProjection, authorId: thread.authorId }).from(thread).innerJoin(membership, and(
+  private findThread(communityId: string, threadId: string, db: Reading = this.db) {
+    const row = db.select(threadProjection).from(thread).innerJoin(membership, and(
       eq(thread.communityId, membership.communityId), eq(thread.authorId, membership.id),
     )).where(and(eq(thread.communityId, communityId), eq(thread.id, threadId))).get();
     if (!row) throw topicMissing();

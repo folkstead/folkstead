@@ -8,6 +8,7 @@ import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { AttendanceNotices, ATTENDANCE_NOTICE_DELAY_MS, defaultAttendanceNoticeDelayMs } from "../chat/attendance-notices.js";
 import { ChatFeedWakeupsModule } from "../chat/feed-changes.js";
+import { ScheduledPostsModule } from "../chat/scheduled-posts.js";
 import { MeetupBallotsController } from "./meetup-ballots.controller.js";
 import { MeetupBallotsService } from "./meetup-ballots.service.js";
 import { MeetupsController } from "./meetups.controller.js";
@@ -25,6 +26,7 @@ export class MeetupsModule {
   static register(db: AppDatabase, auth: PlatformAuth, attendanceNoticeDelayMs = defaultAttendanceNoticeDelayMs): DynamicModule {
     return {
       module: MeetupsModule,
+      imports: [ScheduledPostsModule.register(db)],
       providers: [
         { provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth },
         { provide: ATTENDANCE_NOTICE_DELAY_MS, useValue: attendanceNoticeDelayMs },

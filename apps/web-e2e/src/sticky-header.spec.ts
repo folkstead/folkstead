@@ -13,7 +13,13 @@ async function box(locator: Locator) {
   return found;
 }
 
+/**
+ * Scrolls the window once the current navigation has settled. The router resets the window to the top as it
+ * settles, in the same step that ends the pending state shown by <main aria-busy>, and the heading can appear
+ * before that. A scroll made earlier would be undone, hiding the bar title and action again.
+ */
 async function scrollTo(page: Page, top: number) {
+  await expect(page.getByRole("main")).not.toHaveAttribute("aria-busy");
   await page.evaluate((value) => window.scrollTo(0, value), top);
 }
 

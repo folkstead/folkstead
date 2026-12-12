@@ -3,12 +3,12 @@ import type { FormEvent } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import {
   allowsCommunityMembers, allowsSelectedMembers, profileChoiceSelectionSchema, profileDateFormatSchema, profileDateSettingsSchema,
-  profileDateSharingSchema, profileTextFormatSchema, updateProfileDateSettingsSchema,
+  profileDateSharingSchema, profileTextFormatSchema, requiredProfileCountsSchema, updateProfileDateSettingsSchema,
 } from "@folkstead/contracts/profile-dates";
 import type { ProfileDateSettings } from "@folkstead/contracts/profile-dates";
 import { Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
-import { NoticeContext, useAction } from "../../state";
+import { accessDenied, NoticeContext, useAction, useLoad } from "../../state";
 import { moveBy, removeSection, removeSubsection, sectionReceiver, updateFieldOrder, updateSection, updateSubsection, withDefaultSection } from "./profile-date-layout";
 import type { DateField, DateLayout, DateSection, DateSubsection, NewField, SettingsField } from "./profile-date-layout";
 import { DateAddMenu, DateDragCanvas, DateEndTarget, DateToolbox, DateWidget, templateKind, useDateCanvasMotion, widgetLabels } from "./profile-date-drag";
@@ -21,24 +21,28 @@ import {
 } from "./profile-date-settings-controls";
 
 function emptyField(kind: WidgetKind): NewField {
-  const base = { name: "", helpText: "" };
+  const base = { name: "", helpText: "", required: false };
   switch (kind) {
     case "date": return { ...base, type: "date", format: "month-day", sharing: "selected-or-community" };
     case "text": return { ...base, type: "text", format: "short", sharing: "community-visible" };
     case "link": return { ...base, type: "link", sharing: "community-visible" };
     case "choice": return { ...base, type: "choice", sharing: "community-visible", selection: "multiple", options: [newOption()] };
+    case "phone":
+    case "email": return { ...base, type: kind, sharing: "selected-or-community" };
   }
 }
 type Selection = { kind: "field" | "group"; id: string };
 type PendingField = { field: NewField; placement: DatePlacement; launcher: string };
 
+function requiredCount(missing: number | undefined) {
+  if (missing === undefined) return "Save changes to count members.";
+  if (missing === 0) return "Every member has completed this.";
+  return missing === 1 ? "1 member hasn\u2019t completed this." : `${missing.toLocaleString("en-US")} members haven\u2019t completed this.`;
+}
+
 function insertBefore(ids: string[], id: string, before: string | null) {
   const index = before === null ? -1 : ids.indexOf(before);
   return index < 0 ? [...ids, id] : [...ids.slice(0, index), id, ...ids.slice(index)];
-}
-
-function settingsAccessDenied(error: unknown) {
-  return error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404);
 }
 
 export function ProfileDateSettingsPage(props: { community: Community; initial: ProfileDateSettings }) {
@@ -85,6 +89,14 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   const firstSection = layout.sections[0];
   const creationContainer = newField && destinations.find(({ id }) => id === newField.placement.container);
   const dragDisabled = !!newField || action.pending;
+  const savedSelected = lastSaved.fields.find(({ id }) => id === selectedField?.id);
+  const counted = !newField && !!savedSelected?.required && !savedSelected.archived;
+  const counts = useLoad((signal) => api(path.replace("/settings", "/required-counts"), requiredProfileCountsSchema, { signal, cache: "no-store" }), {
+    key: community.id + ":" + lastSaved.revision, enabled: counted,
+    onError: (error) => {
+      if (accessDenied(error)) setUnavailable(true);
+    },
+  });
 
   useLayoutEffect(() => {
     if (!focusTarget) return;
@@ -109,7 +121,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     motion.capture();
     setNewField({ field: emptyField(kind), placement, launcher });
     setInvalidName(false);
-    announce(`Adding a ${kind} to ${destinations.find(({ id }) => id === placement.container)?.name}.`);
+    announce(`Adding ${widgetLabels[kind]} widget to ${destinations.find(({ id }) => id === placement.container)?.name}.`);
     focus("inspect-name");
   }
 
@@ -118,13 +130,13 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     setDraft((current) => ({ ...current, layout: update(current.layout) }));
   }
 
-  function changeField(id: string, update: { name?: string; helpText?: string }) {
+  function changeField(id: string, update: { name?: string; helpText?: string; required?: boolean }) {
     setDraft((current) => ({ ...current, fields: current.fields.map((field) => field.id === id ? { ...field, ...update } : field) }));
   }
 
   function changeSharing(id: string, sharing: DateField["sharing"]) {
     setDraft((current) => ({
-      ...current, fields: current.fields.map((field) => field.id === id && field.type === "date" ? { ...field, sharing } : field),
+      ...current, fields: current.fields.map((field) => field.id === id && (field.type === "date" || field.type === "phone" || field.type === "email") ? { ...field, sharing } : field),
     }));
   }
 
@@ -173,9 +185,9 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   function dropField(source: string, placement: DatePlacement) {
     if (dragDisabled) return;
-    const template = templateKind(source);
-    if (template) {
-      startAdd(placement, `add:${placement.container}`, template);
+    const kind = templateKind(source);
+    if (kind) {
+      startAdd(placement, `add:${placement.container}`, kind);
       return;
     }
     const field = definitions.get(source);
@@ -224,7 +236,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           focus("add-date");
         }
       } catch (error) {
-        if (isCurrent() && settingsAccessDenied(error)) setUnavailable(true);
+        if (isCurrent() && accessDenied(error)) setUnavailable(true);
         else throw error;
       }
     });
@@ -266,7 +278,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
             setConflict(true);
             focus("conflict");
           }
-        } else if (settingsAccessDenied(error)) {
+        } else if (accessDenied(error)) {
           if (isCurrent()) setUnavailable(true);
         } else throw error;
         return;
@@ -279,7 +291,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
         }
       } catch (error) {
         if (!isCurrent()) return;
-        if (settingsAccessDenied(error)) setUnavailable(true);
+        if (accessDenied(error)) setUnavailable(true);
         else action.setStatus({ message: "Settings were saved. The latest settings couldn't be loaded.", fields: {} });
       }
     });
@@ -347,10 +359,10 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     setSelection(undefined);
   }
 
-  function sharingHint(sharing: DateField["sharing"], saved: DateField["sharing"] | undefined) {
+  function sharingHint(sharing: DateField["sharing"], saved: DateField["sharing"] | undefined, noun: string) {
     if (sharing === "only-me") return "Saving Only Me clears existing sharing choices for this field.";
-    const base = sharing === "selected-members" ? "Members can choose Only Me or pick specific members for this date."
-      : sharing === "member-chooses" ? "Members can choose Only Me or Community Members for this date."
+    const base = sharing === "selected-members" ? `Members can choose Only Me or pick specific members for this ${noun}.`
+      : sharing === "member-chooses" ? `Members can choose Only Me or Community Members for this ${noun}.`
         : "Members can choose Only Me, pick specific members, or share with Community Members.";
     const removed = [
       saved && allowsSelectedMembers(saved) && !allowsSelectedMembers(sharing) ? " Saving this clears members\u2019 Selected Members choices for this field." : "",
@@ -388,8 +400,24 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           if (newField) setNewField({ ...newField, field: { ...field, helpText } });
           else if (selectedField) changeField(selectedField.id, { helpText });
         } }} />
-      {field.type === "date" && <Field as="select" label="Sharing options"
-        hint={sharingHint(field.sharing, savedField?.type === "date" ? savedField.sharing : undefined)}
+      <div className="stack-tight">
+        <label className="check check-row">
+          <input type="checkbox" checked={field.required} onChange={(event) => {
+            const required = event.target.checked;
+            if (newField) setNewField({ ...newField, field: { ...field, required } });
+            else if (selectedField) changeField(selectedField.id, { required });
+          }} />
+          <span>Required</span>
+        </label>
+        <p className="hint">Members are asked to complete this field. They can still use the community without it, and sharing does not change.</p>
+        {counted && field.required && selectedField && <p className="hint" role="status">{counts.state.status === "ready"
+          ? requiredCount(counts.state.data.fields.find(({ fieldId }) => fieldId === selectedField.id)?.missing)
+          : counts.state.status === "error" ? <>We couldn{"\u2019"}t count members. <button type="button" className="date-text-button" onClick={counts.reload}>Try again</button></>
+            : "Counting members\u2026"}</p>}
+      </div>
+      {(field.type === "date" || field.type === "phone" || field.type === "email") && <Field as="select" label="Sharing options"
+        hint={sharingHint(field.sharing, savedField && savedField.sharing !== "community-visible" ? savedField.sharing : undefined,
+          field.type === "date" ? "date" : field.type === "phone" ? "number" : "email address")}
         controlProps={{
           value: field.sharing,
           onChange: (event) => {
@@ -511,10 +539,12 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                 <h2 id={prefix + "structure"}>Fields and Sections</h2>
                 <button type="button" className="date-text-button" disabled={dragDisabled} onClick={() => addGroup()}>Add section</button>
               </header>
-              <DateToolbox ids={{ date: prefix + "add-date", text: prefix + "add-text", link: prefix + "add-link", choice: prefix + "add-choice" }}
-                disabled={dragDisabled} onAdd={(kind) => startAdd({
-                  container: selectedGroup?.group.id ?? fieldContainer?.id ?? firstSection?.id ?? "", before: null,
-                }, "add-" + kind, kind)} />
+              <DateToolbox ids={{
+                date: prefix + "add-date", text: prefix + "add-text", link: prefix + "add-link", choice: prefix + "add-choice",
+                phone: prefix + "add-phone", email: prefix + "add-email",
+              }} disabled={dragDisabled} onAdd={(kind) => startAdd({
+                container: selectedGroup?.group.id ?? fieldContainer?.id ?? firstSection?.id ?? "", before: null,
+              }, "add-" + kind, kind)} />
               {layout.sections.map((section, index) => <section className="date-group" aria-label={groupName(section)} key={section.id}>
                 {groupHeader(section, index, layout.sections.length, (offset) => {
                   changeLayout((current) => ({ ...current, sections: moveBy(current.sections, index, offset) }));

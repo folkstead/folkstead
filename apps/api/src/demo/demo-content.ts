@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { eq, and } from "drizzle-orm";
-import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
+import { chatEmojis } from "../../../../libs/contracts/src/chat.js";
+import type { ChatEmoji, ChatFeed } from "../../../../libs/contracts/src/chat.js";
 import { meetupNoticeChangeSchema, meetupTimeOptions } from "../../../../libs/contracts/src/meetup.js";
 import type { MeetupNoticeChange } from "../../../../libs/contracts/src/meetup.js";
 import { allowsCommunityMembers, allowsSelectedMembers, isProfileDateValue } from "../../../../libs/contracts/src/profile-dates.js";
@@ -17,7 +18,9 @@ type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
 const hour = 3_600_000;
 const day = 24 * hour;
-const planningZone = "America/New_York";
+/** The zone the demo Meetups are planned in, and so the zone of every demo community. */
+export const demoTimeZone = "America/New_York";
+const planningZone = demoTimeZone;
 
 type Answer = "yes" | "maybe" | "no";
 type Mode = "in-person" | "online" | "hybrid";
@@ -46,7 +49,7 @@ export type BallotSeed = {
   options: WhenSeed[]; responses: Array<[member: string, options: number[]]>;
 };
 
-type ReactionSeed = Partial<Record<"like" | "love" | "celebrate", string[]>>;
+type ReactionSeed = Partial<Record<ChatEmoji, string[]>>;
 /** An activity notice about `author`, in Community Chat only. It has no body and takes a feed position like a message. */
 type NoticeSeed = { kind: "member-joined" } | { kind: "meetup-attendance"; meetup: string; shared: boolean };
 export type ChatSeed = {
@@ -222,7 +225,7 @@ export function seedContent(
       // Reactions and pins arrive after the message, one change each, like the live mutations.
       const where = and(eq(schema.chatMessage.communityId, communityId), eq(schema.chatMessage.feed, feed), eq(schema.chatMessage.id, id));
       let reactionRevision = 0;
-      for (const emoji of ["like", "love", "celebrate"] as const) {
+      for (const emoji of chatEmojis) {
         for (const name of seed.reactions?.[emoji] ?? []) {
           tx.insert(schema.chatReaction).values({ communityId, feed, messageId: id, memberId: member(name), emoji }).run();
           reactionRevision += 1;

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d442140e-3837-4a2c-abf5-dbc4c4a9dd1e",
+  "id": "4c79a401-dee0-4901-ba41-7ecaca7131fa",
   "prevId": "7f0ad79a-35cc-4d51-867e-65038d2e468e",
   "tables": {
     "account": {
@@ -808,13 +808,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "evidence_photo_id": {
-          "name": "evidence_photo_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -950,19 +943,6 @@
         }
       },
       "foreignKeys": {
-        "chat_message_report_evidence_photo_id_chat_photo_id_fk": {
-          "name": "chat_message_report_evidence_photo_id_chat_photo_id_fk",
-          "tableFrom": "chat_message_report",
-          "tableTo": "chat_photo",
-          "columnsFrom": [
-            "evidence_photo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "chat_message_report_resolved_by_staff_id_user_id_fk": {
           "name": "chat_message_report_resolved_by_staff_id_user_id_fk",
           "tableFrom": "chat_message_report",
@@ -1363,166 +1343,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "chat_photo": {
-      "name": "chat_photo",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "community_id": {
-          "name": "community_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "uploader_id": {
-          "name": "uploader_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "operation_key": {
-          "name": "operation_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "fingerprint": {
-          "name": "fingerprint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "storage_key": {
-          "name": "storage_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "width": {
-          "name": "width",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "height": {
-          "name": "height",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "message_id": {
-          "name": "message_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "discarded_at": {
-          "name": "discarded_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "retain_until": {
-          "name": "retain_until",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "file_removed_at": {
-          "name": "file_removed_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "chat_photo_storage_key_unique": {
-          "name": "chat_photo_storage_key_unique",
-          "columns": [
-            "storage_key"
-          ],
-          "isUnique": true
-        },
-        "chat_photo_operation": {
-          "name": "chat_photo_operation",
-          "columns": [
-            "community_id",
-            "uploader_id",
-            "operation_key"
-          ],
-          "isUnique": true
-        },
-        "chat_photo_message": {
-          "name": "chat_photo_message",
-          "columns": [
-            "community_id",
-            "message_id"
-          ],
-          "isUnique": true,
-          "where": "\"chat_photo\".\"message_id\" is not null"
-        },
-        "chat_photo_upload_rate": {
-          "name": "chat_photo_upload_rate",
-          "columns": [
-            "community_id",
-            "uploader_id",
-            "created_at"
-          ],
-          "isUnique": false
-        },
-        "chat_photo_sweep": {
-          "name": "chat_photo_sweep",
-          "columns": [
-            "file_removed_at",
-            "discarded_at"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "chat_photo_community_id_uploader_id_membership_community_id_id_fk": {
-          "name": "chat_photo_community_id_uploader_id_membership_community_id_id_fk",
-          "tableFrom": "chat_photo",
-          "tableTo": "membership",
-          "columnsFrom": [
-            "community_id",
-            "uploader_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "chat_reaction": {
       "name": "chat_reaction",
       "columns": {
@@ -1756,8 +1576,24 @@
           "autoincrement": false,
           "default": "'on'"
         },
-        "chat_photos": {
-          "name": "chat_photos",
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'UTC'"
+        },
+        "join_notices": {
+          "name": "join_notices",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'on'"
+        },
+        "attendance_notices": {
+          "name": "attendance_notices",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
