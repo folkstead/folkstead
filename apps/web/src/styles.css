@@ -448,8 +448,8 @@ main { padding-top: 16px; }
 }
 .chat-composer .chat-composer-icon { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .chat-composer-menu { position: absolute; bottom: 100%; left: 0; z-index: 20; display: grid; min-width: 12rem; margin-bottom: var(--space-2); padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); box-shadow: var(--elevation-2); }
-.chat-composer-menu a { display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-sm, var(--radius-md)); color: inherit; text-decoration: none; white-space: nowrap; }
-.chat-composer-menu a:hover, .chat-composer-menu a:focus-visible { background: var(--muted); }
+.chat-composer-menu a, .chat-composer-menu button { display: flex; width: 100%; border: 0; background: transparent; font: inherit; text-align: start; cursor: pointer; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-sm, var(--radius-md)); color: inherit; text-decoration: none; white-space: nowrap; }
+.chat-composer-menu a:hover, .chat-composer-menu a:focus-visible, .chat-composer-menu button:hover, .chat-composer-menu button:focus-visible { background: var(--muted); }
 .chat-replying { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--muted); }
 
 /* Direct messages: the rail group and Messages tab, the header icons and actions, the notices that replace the composer, and the list and picker. */

@@ -4,13 +4,14 @@ import { eq } from "drizzle-orm";
 import type {
   ChatReportListQuery, ResolveStaffChatReport, StaffChatReportItem, StaffChatReportList, StaffSession,
 } from "../../../../libs/contracts/src/chat-report.js";
-import { findReport, missingReport, projectReport, purgeExpiredChatReports, reportPage, resolveReport, staffReports } from "../chat/chat-report-records.js";
+import { findReport, isExpired, missingReport, projectReport, purgeExpiredChatReports, reportPage, resolveReport, staffReports } from "../chat/chat-report-records.js";
 import type { JoinedReport, ReportDatabase, ReportRecord } from "../chat/chat-report-records.js";
 import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
-import { staffAccessLog, user } from "../db/schema.js";
+import { chatPhoto, staffAccessLog, user } from "../db/schema.js";
+import { ChatPhotoFiles, photoNotFound } from "../chat/chat-photo-files.js";
 
 function project(row: JoinedReport, now: Date): StaffChatReportItem {
   return { ...projectReport(row, now), communityId: row.report.communityId, communityName: row.communityName };
@@ -23,6 +24,7 @@ export class StaffReportsService {
   constructor(
     @Inject(DATABASE) private readonly db: AppDatabase,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(ChatPhotoFiles) private readonly photoFiles: ChatPhotoFiles,
   ) {}
 
   session(accountId: string): StaffSession {
@@ -30,7 +32,7 @@ export class StaffReportsService {
   }
 
   list(accountId: string, query: ChatReportListQuery): StaffChatReportList {
-    purgeExpiredChatReports(this.db);
+    this.purge();
     return this.db.transaction((tx) => {
       this.requireStaff(tx, accountId);
       const now = new Date();
@@ -41,7 +43,7 @@ export class StaffReportsService {
   }
 
   detail(accountId: string, reportId: string): StaffChatReportItem {
-    purgeExpiredChatReports(this.db);
+    this.purge();
     return this.db.transaction((tx) => {
       this.requireStaff(tx, accountId);
       const found = findReport(tx, staffReports(), reportId);
@@ -52,8 +54,21 @@ export class StaffReportsService {
     });
   }
 
+  async evidencePhoto(accountId: string, reportId: string) {
+    this.purge();
+    const photo = this.db.transaction((tx) => {
+      this.requireStaff(tx, accountId);
+      const found = findReport(tx, staffReports(), reportId);
+      if (!found?.report.evidencePhotoId || isExpired(found.report.expiresAt, new Date())) throw photoNotFound();
+      this.log(tx, accountId, found.report, "view", new Date());
+      return tx.select().from(chatPhoto).where(eq(chatPhoto.id, found.report.evidencePhotoId)).get();
+    });
+    if (!photo) throw photoNotFound();
+    return this.photoFiles.read(photo.communityId, photo.storageKey);
+  }
+
   resolve(accountId: string, reportId: string, operationKey: string, input: ResolveStaffChatReport): StaffChatReportItem {
-    purgeExpiredChatReports(this.db);
+    this.purge();
     return this.db.transaction((tx) => {
       this.requireStaff(tx, accountId);
       const found = findReport(tx, staffReports(), reportId);
@@ -65,6 +80,12 @@ export class StaffReportsService {
       if (!resolved) throw missingReport();
       return project(resolved, now);
     }, { behavior: "immediate" });
+  }
+
+  // Expired evidence goes with its photo file, once nothing else needs it.
+  private purge() {
+    purgeExpiredChatReports(this.db);
+    void this.photoFiles.sweep();
   }
 
   // Staff are listed by email in the configuration and must have a verified, active platform account.

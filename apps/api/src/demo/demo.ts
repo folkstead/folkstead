@@ -22,7 +22,7 @@ import type { SeededDateField } from "./demo-content.js";
 export const demoResetTables = [
   schema.directMessageReport, schema.directMutation, schema.directBlock, schema.directMute, schema.directReadPosition,
   schema.directMessageChange, schema.directMessageReaction, schema.directMessage, schema.directConversation,
-  schema.staffAccessLog, schema.chatMessageReport, schema.chatModerationAction, schema.chatMutation, schema.chatChange, schema.chatReadPosition,
+  schema.staffAccessLog, schema.chatMessageReport, schema.chatPhoto, schema.chatModerationAction, schema.chatMutation, schema.chatChange, schema.chatReadPosition,
   schema.chatReaction, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatMessage, schema.chatFeedHead,
   schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,
   schema.meetupChangeNotice, schema.meetupMutation, schema.meetupRsvp, schema.meetup, schema.threadOutcome, schema.reply, schema.thread,
@@ -57,6 +57,17 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
     });
     if (stat && (stat.isSymbolicLink() || !stat.isDirectory())) throw new Error("Demo logos must use an ordinary directory");
     return Boolean(stat);
+  }
+  const photoDirectory = resolve(dirname(config.databasePath), "chat-photos");
+  // Chat photos live in one directory for each community; a demo reset removes them all, as it removes the rows that name them.
+  async function removePhotos() {
+    const stat = await lstat(photoDirectory).catch((error: unknown) => {
+      if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return undefined;
+      throw error;
+    });
+    if (!stat) return;
+    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error("Demo chat photos must use an ordinary directory");
+    await rm(photoDirectory, { recursive: true, force: true });
   }
   async function seed(reset: boolean) {
     const hashed = await passwordHash;
@@ -189,6 +200,7 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
       }
     }, { behavior: "immediate" });
     if (reset) inbox?.messages.splice(0);
+    if (reset) await removePhotos();
     for (const file of oldFiles) {
       await ordinaryLogoDirectory();
       await rm(resolve(logoDirectory, file), { force: true });

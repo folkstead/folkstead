@@ -2149,6 +2149,7 @@ function mockAdmin(chatHistory: { value: string; patch?: (body: unknown) => Resp
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base + "/invitations") return Response.json([]);
     if (url === base + "/settings/direct-messages") return Response.json({ directMessages: "on" });
+    if (url === base + "/settings/chat-photos") return Response.json({ chatPhotos: "on" });
     if (url === base + "/settings/chat-history") {
       return options?.method === "PATCH" && chatHistory.patch ? chatHistory.patch(JSON.parse(typeof options.body === "string" ? options.body : "null")) : Response.json({ chatHistory: chatHistory.value });
     }
@@ -2265,7 +2266,7 @@ it("gives Admin pages a back link with a decorative chevron", async () => {
   expect(back?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   const headings = Array.from(container.querySelectorAll(".panel-heading"), (heading) => [heading.querySelector("h2")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
-  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Direct Messages", "chat"], ["Profile Fields", "calendar"]]);
+  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Photos in Community Chat", "chat"], ["Direct Messages", "chat"], ["Profile Fields", "calendar"]]);
   expect(container.textContent).toContain("Text, Link, and Choice fields, such as Volunteer interests, are Community Visible: a member\u2019s details appear on their profile for Community Members only after they confirm, and they can save a draft first or leave the field blank.");
 });
 

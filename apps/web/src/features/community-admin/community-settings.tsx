@@ -3,8 +3,8 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { ZodType } from "zod";
-import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSchema, communitySchema, directMessagesModeSchema, directMessagesSettingSchema, noCommunityLogoVersion } from "@folkstead/contracts/community";
-import type { ChatHistoryAccess, Community, CommunityDetails, DirectMessagesMode } from "@folkstead/contracts/community";
+import { chatHistoryAccessSchema, chatHistorySettingSchema, chatPhotosModeSchema, chatPhotosSettingSchema, communityDetailsSchema, communitySchema, directMessagesModeSchema, directMessagesSettingSchema, noCommunityLogoVersion } from "@folkstead/contracts/community";
+import type { ChatHistoryAccess, ChatPhotosMode, Community, CommunityDetails, DirectMessagesMode } from "@folkstead/contracts/community";
 import { Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
@@ -104,6 +104,33 @@ export function ChatHistoryForm({ community, chatHistory }: { community: Communi
       </div>
     </fieldset>
     <p className="hint">Changing this applies to people who join from now on. Current members keep the history they can already read.</p>
+    <SettingsSave {...action} changed={changed} />
+  </form>;
+}
+
+const chatPhotosOptions: Record<ChatPhotosMode, string> = { on: "On", off: "Off" };
+
+export function ChatPhotosForm({ community, chatPhotos }: { community: Community; chatPhotos: ChatPhotosMode }) {
+  const [draft, setDraft] = useState<{ expected: ChatPhotosMode; value: ChatPhotosMode }>();
+  const value = draft?.value ?? chatPhotos;
+  const action = useSettingsSave(communityPath(community.id) + "/settings/chat-photos", "Photos setting saved.", () => setDraft(undefined), chatPhotosSettingSchema);
+  const changed = !!draft && draft.value !== draft.expected;
+  return <form className="panel form-stack" aria-labelledby="chat-photos-heading" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+    event.preventDefault();
+    if (draft && changed) action.save({ chatPhotos: draft.value, expectedChatPhotos: draft.expected });
+  }}>
+    <PanelHeading icon="chat"><h2 id="chat-photos-heading">Photos in Community Chat</h2></PanelHeading>
+    <fieldset className="theme-field" disabled={action.pending}>
+      <legend>Photos in Community Chat</legend>
+      <div className="stack-tight">
+        {chatPhotosModeSchema.options.map((option) => <label key={option} className="check check-row">
+          <input type="radio" name="chatPhotos" value={option} checked={value === option}
+            onChange={() => setDraft({ expected: draft?.expected ?? chatPhotos, value: option })} />
+          <span>{chatPhotosOptions[option]}</span>
+        </label>)}
+      </div>
+    </fieldset>
+    <p className="hint">When off, members can’t send new photos. Photos already in Community Chat stay visible, and removing a message removes its photo.</p>
     <SettingsSave {...action} changed={changed} />
   </form>;
 }

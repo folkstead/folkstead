@@ -1,7 +1,7 @@
 import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ErrorComponentProps, ParsedLocation } from "@tanstack/react-router";
 import { Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { chatHistorySettingSchema, communitiesSchema, communitySchema, directMessagesSettingSchema } from "@folkstead/contracts/community";
+import { chatHistorySettingSchema, chatPhotosSettingSchema, communitiesSchema, communitySchema, directMessagesSettingSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { invitationPreviewSchema } from "@folkstead/contracts/invitation";
 import { replyPageSchema, threadDetailSchema, threadPageSchema } from "@folkstead/contracts/conversation";
@@ -797,16 +797,17 @@ const privacyAndAccess = createRoute({
   getParentRoute: () => communityAdmin,
   path: "/privacy-and-access",
   loader: async ({ context, abortController }) => {
-    const [history, direct] = await Promise.all([
+    const [history, photos, direct] = await Promise.all([
       api(communityPath(context.community.id) + "/settings/chat-history", chatHistorySettingSchema, { signal: abortController.signal, cache: "no-store" }),
+      api(communityPath(context.community.id) + "/settings/chat-photos", chatPhotosSettingSchema, { signal: abortController.signal, cache: "no-store" }),
       api(communityPath(context.community.id) + "/settings/direct-messages", directMessagesSettingSchema, { signal: abortController.signal, cache: "no-store" }),
     ]).catch(routeResourceError);
-    return { chatHistory: history.chatHistory, directMessages: direct.directMessages };
+    return { chatHistory: history.chatHistory, chatPhotos: photos.chatPhotos, directMessages: direct.directMessages };
   },
   component: function Privacy() {
     const current = privacyAndAccess.useRouteContext().community;
-    const { chatHistory, directMessages } = privacyAndAccess.useLoaderData();
-    return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} chatHistory={chatHistory} directMessages={directMessages} /></AdminSection>;
+    const { chatHistory, chatPhotos, directMessages } = privacyAndAccess.useLoaderData();
+    return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} chatHistory={chatHistory} chatPhotos={chatPhotos} directMessages={directMessages} /></AdminSection>;
   },
 });
 

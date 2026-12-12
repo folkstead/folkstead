@@ -17,6 +17,7 @@ import { SessionGuard, platformAccount, readPlatformSession } from "./auth/sessi
 import { CommunitiesController } from "./communities/communities.controller.js";
 import { CommunitiesService } from "./communities/communities.service.js";
 import { ConversationsModule } from "./conversations/conversations.module.js";
+import { chatPhotoMaxBytes } from "../../../libs/contracts/src/chat.js";
 import { LogoService, logoMaxBytes } from "./communities/logo.service.js";
 import { MembershipGuard } from "./communities/membership.guard.js";
 import { DATABASE, openDatabase } from "./db/database.js";
@@ -35,6 +36,7 @@ import { MAIL } from "./mail/mail.service.js";
 import type { MailService, TestInbox } from "./mail/mail.service.js";
 import { ChatModule } from "./chat/chat.module.js";
 import { ChatFeedWakeupsModule } from "./chat/feed-changes.js";
+import { ChatPhotoFiles } from "./chat/chat-photo-files.js";
 import { purgeExpiredChatReports } from "./chat/chat-report-records.js";
 import { StaffModule } from "./staff/staff.module.js";
 import { DirectMessagesModule } from "./direct-messages/direct-messages.module.js";
@@ -141,6 +143,19 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
     });
   });
 
+  const rawPhoto = express.raw({ type: () => true, limit: chatPhotoMaxBytes, inflate: false });
+  server.post("/api/communities/:id/chat/:feed/photos", (request, response, next) => {
+    rawPhoto(request, response, (error?: unknown) => {
+      if (!error) {
+        next();
+      } else if (typeof error === "object" && "status" in error && error.status === 413) {
+        response.status(413).json({ code: "CHAT_PHOTO_TOO_LARGE" });
+      } else {
+        response.status(400).json({ code: "INVALID_CHAT_PHOTO" });
+      }
+    });
+  });
+
   try {
     // Report evidence that expired while the app was down, or that a restore brought back, goes before any request is served.
     purgeExpiredChatReports(database.db);
@@ -191,6 +206,8 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
         response.json({ messages: inbox.messages });
       });
     }
+    // Photo files that a restart or restore left behind after their photos were discarded.
+    await app.get(ChatPhotoFiles, { strict: false }).sweep();
     return {
       app,
       server,

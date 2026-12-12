@@ -226,7 +226,7 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C5 | Quoted replies | Same | Done | |
 | C6 | Six reactions: thumbs up, heart, laugh, celebrate, surprised, and folded hands | Like, love, and celebrate | Partial | Add the three missing (decision 31); [Chat follow-ups](chat-follow-ups.md) Slice 8 |
 | C7 | Resume at the first unread message; unread counts | Same | Done | |
-| C8 | Photos, including photo-only messages, captions, and a full-size view | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slices 1 and 2. Slice 1 is authorized and paused (decisions 40 and 49) |
+| C8 | Photos, including photo-only messages, captions, and a full-size view | Photos in Community Chat, with captions, a full-size view, and an owner's switch | Partial | Direct messages, Announcements, and Discussions: [Chat follow-ups](chat-follow-ups.md) Slice 2 |
 | C9 | Mentions of a member or of everyone | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 5 |
 | C10 | Polls with private votes and closing | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 6 |
 | C11 | Markdown formatting | Plain text | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 4 |
@@ -339,7 +339,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 
 | Step | Slice | Waits on | Rows |
 | --- | --- | --- | --- |
-| 1 | [Chat follow-ups](chat-follow-ups.md) 1, photos in Community Chat | Nothing. Authorized; mockup approved | C8 |
+| 1 | [Chat follow-ups](chat-follow-ups.md) 1, photos in Community Chat | Implemented; awaits testing | C8 |
 | 2 | [Community Admin](community-admin.md) 10, admin role | Mockup review | AD1 |
 | 3 | [Notifications](notifications.md) 1, alerts for direct messages on this device | Mockup review; an outbound network rule | N1, N5 |
 | 4 | [Chat follow-ups](chat-follow-ups.md) 9, community time zone and notice switches | Nothing | J5 |
