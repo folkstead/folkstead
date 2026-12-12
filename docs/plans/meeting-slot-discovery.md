@@ -31,9 +31,11 @@ These three were chosen as worth designing. Order and slice boundaries are open.
 The details below were confirmed on Dec 11, 2026; a mockup is under review.
 
 1. **Usual times.** A member marks when they are usually free on a small grid
-   of the seven days by morning, afternoon, and evening. Each day and each
-   time of day is a labeled button: pressing it fills all of its cells, or
-   clears them when they are already full. Show the grid once as a
+   with the seven days down the side, labeled "Mon" to "Sun", and morning,
+   afternoon, and evening across the top. Each day and each time of day is a
+   labeled button: pressing it fills all of its cells, or clears them when
+   they are already full. Days run down the grid so every button keeps a 44px
+   target at phone width. Show the grid once as a
    dismissible prompt after a member's first RSVP, and keep it editable from
    their community profile. It is optional and not part of onboarding.
 2. **One-tap reconfirmation.** Occasionally ask a member who saved usual times
@@ -77,9 +79,6 @@ history to be meaningful, so it follows the preferred direction.
 
 ## Open questions
 
-- Whether days run across the grid or down it. Days down is taller but leaves
-  room for "Mon" to "Sun" labels and a 44px target on every button at phone
-  width; it is the recommended layout.
 - The hours each time of day covers, and the default start a suggestion fills
   in. The mockup used before noon, noon to 5, and after 5.
 - The decline reasons to offer, and whether a member can pick more than one.
