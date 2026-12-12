@@ -15,6 +15,8 @@ const schedule = {
   title: "Garden walk", description: "Bring boots", localStart: "2040-01-15T15:00", planningZone: "America/New_York",
   utcOffsetMinutes: -300, durationMinutes: 60, mode: "in-person", location: "Old gate room",
 };
+// Every scenario registers and signs in eight people, and password hashing is slow on a busy runner.
+const heavy = { timeout: 30_000 };
 const soon = () => new Date(Date.now() + 9_000);
 const later = () => new Date(Date.now() + 11_000);
 
@@ -105,7 +107,7 @@ async function openScenario(options: { attendanceNoticeDelayMs?: number } = {}) 
   return { app, cookie, base, createCommunity, addMember, join, createMeetup, rsvp, page, pageText, changes, changesText, unread, notices };
 }
 
-it("announces a join in Community Chat only, never for the creator, and never as unread", async () => {
+it("announces a join in Community Chat only, never for the creator, and never as unread", heavy, async () => {
   const { app, cookie, createCommunity, join, page, changes, unread } = await openScenario();
   try {
     const communityId = await createCommunity("Joiners");
@@ -138,7 +140,7 @@ it("announces a join in Community Chat only, never for the creator, and never as
   }
 });
 
-it("posts an attendance notice only after the delay, once, and withdraws it when the answer leaves Yes", async () => {
+it("posts an attendance notice only after the delay, once, and withdraws it when the answer leaves Yes", heavy, async () => {
   const { app, createCommunity, addMember, createMeetup, rsvp, page, changes, notices } = await openScenario();
   try {
     const communityId = await createCommunity("Attendance");
@@ -197,7 +199,7 @@ it("posts an attendance notice only after the delay, once, and withdraws it when
   }
 });
 
-it("posts nothing when the answer leaves Yes inside the window", async () => {
+it("posts nothing when the answer leaves Yes inside the window", heavy, async () => {
   const { app, createCommunity, addMember, createMeetup, rsvp, page, notices } = await openScenario();
   try {
     const communityId = await createCommunity("Changed mind");
@@ -214,7 +216,7 @@ it("posts nothing when the answer leaves Yes inside the window", async () => {
   }
 });
 
-it("does not name a member whose attendance is not shared, in pages or in the change feed", async () => {
+it("does not name a member whose attendance is not shared, in pages or in the change feed", heavy, async () => {
   const { app, createCommunity, addMember, createMeetup, rsvp, pageText, changes, changesText } = await openScenario();
   try {
     const communityId = await createCommunity("Private attendance");
@@ -250,7 +252,7 @@ it("does not name a member whose attendance is not shared, in pages or in the ch
   }
 });
 
-it("follows the Meetup's title and publishes overdue notices when the API starts", async () => {
+it("follows the Meetup's title and publishes overdue notices when the API starts", heavy, async () => {
   const { app, cookie, createCommunity, addMember, createMeetup, rsvp, changes, notices } = await openScenario();
   try {
     const communityId = await createCommunity("Titles");
@@ -279,7 +281,7 @@ it("follows the Meetup's title and publishes overdue notices when the API starts
   }
 });
 
-it("publishes from its own timer once the delay has passed", async () => {
+it("publishes from its own timer once the delay has passed", heavy, async () => {
   const { app, createCommunity, addMember, createMeetup, rsvp, notices } = await openScenario({ attendanceNoticeDelayMs: 40 });
   try {
     const communityId = await createCommunity("Timer");
@@ -292,7 +294,7 @@ it("publishes from its own timer once the delay has passed", async () => {
   }
 });
 
-it("keeps notices out of unread counts, search, and pins", async () => {
+it("keeps notices out of unread counts, search, and pins", heavy, async () => {
   const { app, cookie, base, createCommunity, addMember, createMeetup, rsvp, page, unread } = await openScenario();
   try {
     const communityId = await createCommunity("Quiet notices");
@@ -326,7 +328,7 @@ it("keeps notices out of unread counts, search, and pins", async () => {
   }
 });
 
-it("rejects every action on a notice and keeps notices inside their community", async () => {
+it("rejects every action on a notice and keeps notices inside their community", heavy, async () => {
   const { app, cookie, base, createCommunity, addMember, createMeetup, rsvp, page, changes, pageText } = await openScenario();
   try {
     const communityId = await createCommunity("Actions");
@@ -372,7 +374,7 @@ it("rejects every action on a notice and keeps notices inside their community", 
   }
 });
 
-it("lets a member who joined under after-join history see their own join notice but nothing earlier", async () => {
+it("lets a member who joined under after-join history see their own join notice but nothing earlier", heavy, async () => {
   const { app, cookie, base, createCommunity, join, page, unread } = await openScenario();
   try {
     const communityId = await createCommunity("Fresh start");
@@ -389,7 +391,7 @@ it("lets a member who joined under after-join history see their own join notice 
   }
 });
 
-it("wakes a live Community Chat stream when a join notice and a published attendance notice land, but not Announcements", { timeout: 15_000 }, async () => {
+it("wakes a live Community Chat stream when a join notice and a published attendance notice land, but not Announcements", heavy, async () => {
   const { app, cookie, base, createCommunity, addMember, createMeetup, join, rsvp } = await openScenario();
   try {
     const communityId = await createCommunity("Live notices");
@@ -437,7 +439,7 @@ async function changeMeetup(
   expect(response.status).toBe(200);
 }
 
-it.each(["reschedule", "cancel"] as const)("removes published and pending attendance notices when the Meetup is %sd", async (action) => {
+it.each(["reschedule", "cancel"] as const)("removes published and pending attendance notices when the Meetup is %sd", heavy, async (action) => {
   const scenario = await openScenario();
   const { app, createCommunity, addMember, createMeetup, rsvp, changes, notices } = scenario;
   try {
@@ -475,7 +477,7 @@ it.each(["reschedule", "cancel"] as const)("removes published and pending attend
   }
 });
 
-it("posts a notice only when the answer moves into Yes, not when a saved Yes is saved again", async () => {
+it("posts a notice only when the answer moves into Yes, not when a saved Yes is saved again", heavy, async () => {
   const { app, createCommunity, addMember, createMeetup, rsvp, notices } = await openScenario();
   try {
     const communityId = await createCommunity("Resaves");
@@ -500,7 +502,7 @@ it("posts a notice only when the answer moves into Yes, not when a saved Yes is 
 });
 
 it("never lets a scheduling failure escape, and retries", async () => {
-  const { app } = await openScenario();
+  const app = await openTestApp();
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
   try {
     const select = vi.spyOn(app.db, "select").mockImplementationOnce(() => { throw new Error("database unavailable"); });
