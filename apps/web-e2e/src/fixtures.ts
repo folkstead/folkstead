@@ -1,7 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import sharp from "sharp";
 import { z } from "zod";
+import { communitySchema } from "../../../libs/contracts/src/community.js";
+import { createOperationHeader } from "../../../libs/contracts/src/create-operation.js";
+import { generatedInvitationSchema } from "../../../libs/contracts/src/invitation.js";
 
 const password = "local-e2e-strong-password";
 export const guidelines = "Respect privacy and give everyone room to join the conversation.";
@@ -116,6 +120,44 @@ export async function createCommunity(page: Page, name: string, displayName: str
     await submit.click();
   }
   await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
+}
+
+/** The Origin header the API's same-origin check expects from the test's requests. */
+function originHeader() {
+  const { baseURL } = test.info().project.use;
+  if (!baseURL) throw new Error("Expected a Playwright baseURL");
+  return { origin: new URL(baseURL).origin };
+}
+
+/**
+ * Creates a community through the API, for journeys about something else. The creation steps are a browser journey of
+ * their own (createCommunity); repeating them here only spends the test's time budget.
+ */
+export async function createCommunityWithApi(page: Page, name: string, displayName: string) {
+  const response = await page.request.post("/api/communities", {
+    headers: { ...originHeader(), [createOperationHeader]: randomUUID() },
+    data: { name, purpose: "Neighbors sharing food and stories.", displayName, guidelines, theme: "clay" },
+  });
+  expect(response.status(), "create community").toBe(201);
+  return communitySchema.parse(await response.json());
+}
+
+/** Generates an invitation link for an email address through the API, without the owner's Members page or the local inbox. */
+export async function inviteWithApi(page: Page, communityId: string, email: string) {
+  const response = await page.request.post(`/api/communities/${communityId}/invitations/generate`, { headers: originHeader(), data: { email } });
+  expect(response.status(), "invitation").toBe(201);
+  return generatedInvitationSchema.parse(await response.json()).url;
+}
+
+/** Accepts an invitation link through the API, agreeing to the community guidelines the fixtures set. */
+export async function joinWithApi(page: Page, invitation: string, displayName: string) {
+  const token = new URL(invitation).pathname.split("/").at(-1);
+  if (!token) throw new Error("Expected an invitation token in " + invitation);
+  const response = await page.request.post(`/api/invitations/${token}/accept`, {
+    headers: originHeader(), data: { displayName, guidelinesAccepted: true, guidelines },
+  });
+  expect(response.status(), "join").toBe(201);
+  return communitySchema.parse(await response.json());
 }
 
 export async function invite(page: Page, email: string) {
