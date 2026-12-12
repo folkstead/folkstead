@@ -22,7 +22,7 @@ function MeetupSection({ id, icon, title, entries, empty }: {
 }) {
   const format = new Intl.DateTimeFormat(undefined, {
     timeZone: localZone(), weekday: "short", month: "short", day: "numeric", year: "numeric",
-    hour: "numeric", minute: "2-digit", timeZoneName: "short",
+    hour: "numeric", minute: "2-digit",
   });
   return (
     <section className="stack-tight" aria-labelledby={id}>

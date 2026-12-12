@@ -172,8 +172,8 @@ from changes in totals.
 - Add a **Find a time** entry point next to the existing manual proposal flow.
   Require a title, shared setup, and distinct future start instants. Use
   `meetupTimeOptions` and the existing server-side time validation. Reject a DST
-  gap and require an explicit offset for an ambiguous wall time. Show both
-  viewer-local time and the planning zone. Ask for location and meeting link
+  gap and require an explicit offset for an ambiguous wall time. Show the
+  viewer-local time without a zone label. Ask for location and meeting link
   when the organizer turns the selected time into a proposal.
 - Show open ballots in a bounded section of Upcoming, with a separate scoped
   ballot detail route. Keep closed details reachable through their links and

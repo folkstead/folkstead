@@ -6,6 +6,7 @@ import type { MeetupChangeField, MeetupChangeNotice } from "../../../../../libs/
 import { Button, Notice } from "../../../../../libs/ui/src/controls";
 import { apiAction, jsonPost } from "../../api";
 import { NoticeContext, useAction } from "../../state";
+import { localZone } from "./meetup-time";
 import { meetupAccessDenied, meetupPath } from "./resource";
 
 const fieldLabels: Partial<Record<MeetupChangeField, string>> = {
@@ -15,15 +16,14 @@ const minutes = new Intl.NumberFormat("en", { style: "unit", unit: "minute", uni
 
 function ComparisonRow({ label, time, duration }: { label: string; time: MeetupChangeNotice["currentTime"]; duration: number | undefined }) {
   const formatted = time && new Intl.DateTimeFormat(undefined, {
-    timeZone: time.planningZone, weekday: "short", year: "numeric", month: "short", day: "numeric",
-    hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset",
+    timeZone: localZone(), weekday: "short", year: "numeric", month: "short", day: "numeric",
+    hour: "numeric", minute: "2-digit",
   }).format(new Date(time.startAt));
   return <div>
     <dt>{label}</dt>
     <dd>
       {time && <time dateTime={time.startAt}>{formatted}</time>}
       <div className={time ? "meetup-comparison-meta hint" : "meetup-comparison-meta"}>
-        {time && <span>{time.planningZone}</span>}
         {duration !== undefined && <span>{minutes.format(duration)}</span>}
       </div>
     </dd>
