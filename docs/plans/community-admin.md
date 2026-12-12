@@ -144,9 +144,12 @@ the display mode leaves saved community palettes intact.
 [base styles](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/styles.css#L5-L11)
 set `color-scheme: dark` with no viewer setting, so there is no mode switch to
 carry forward. Folkstead keeps its light palettes and adds a viewer choice. A
-**Display mode** select in the header offers System, Light, and Dark on
-signed-in and signed-out pages. The choice is stored per browser under
-`folkstead.display-mode`. A small script in `index.html` applies it before
+display mode icon button in the header, on signed-in and signed-out pages,
+shows a moon or sun and is named for the mode it switches to ("Switch to dark
+mode" or "Switch to light mode"). Until a viewer chooses, the page follows the
+device (System). Choosing stores Light or Dark per browser under
+`folkstead.display-mode`; browser storage, rather than the account, keeps the
+choice available before sign-in and before first paint. A small script in `index.html` applies it before
 first paint, and `display-mode.ts` follows device changes and changes made in
 other tabs. In dark mode, one shared palette replaces the base and community
 tokens. Saved community palettes are untouched and return in light mode. The

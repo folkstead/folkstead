@@ -9,8 +9,34 @@ export function withoutAccents(colors: Record<string, string>) {
   return Object.fromEntries(Object.entries(colors).filter(([name]) => !accentTokens.some((accent) => accent === name)));
 }
 
+/** The header's display mode toggle, named for the mode it switches to. */
 export function displayMode(page: Page) {
-  return page.getByRole("banner").getByRole("combobox", { name: "Display mode", exact: true });
+  return page.getByRole("banner").getByRole("button", { name: /^Switch to (light|dark) mode$/ });
+}
+
+/** The display mode this browser has saved, or null while it follows the device. */
+export function savedDisplayMode(page: Page) {
+  return page.evaluate(() => localStorage.getItem("folkstead.display-mode"));
+}
+
+/** Uses the header toggle to choose a mode, then checks the page shows it and the browser saved it. */
+export async function chooseDisplayMode(page: Page, mode: "light" | "dark") {
+  const html = page.locator("html");
+  // While following the device, the page may already show the mode without saving it; switch away and back to save it.
+  if (await html.getAttribute("data-mode") === mode && await savedDisplayMode(page) !== mode) {
+    await displayMode(page).click();
+    await expect(html).not.toHaveAttribute("data-mode", mode);
+  }
+  if (await html.getAttribute("data-mode") !== mode) await displayMode(page).click();
+  await expect(html).toHaveAttribute("data-mode", mode);
+  await expect(displayMode(page)).toHaveAccessibleName(mode === "dark" ? "Switch to light mode" : "Switch to dark mode");
+  await expect.poll(() => savedDisplayMode(page)).toBe(mode);
+}
+
+/** Forgets the saved choice so the page follows the device again. */
+export async function followDeviceDisplayMode(page: Page) {
+  await page.evaluate(() => localStorage.removeItem("folkstead.display-mode"));
+  await page.reload();
 }
 
 /** Resolves theme tokens to computed colors as seen from the given element. */

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { createCommunity, signIn, signOut, signUp } from "./fixtures.js";
-import { accentTokens, contrast, displayMode, expectReadable, luminance, rgb, tokens, withoutAccents } from "./theme.js";
+import { accentTokens, chooseDisplayMode, contrast, displayMode, expectReadable, luminance, rgb, savedDisplayMode, tokens, withoutAccents } from "./theme.js";
 
 function colorScheme(page: Page) {
   return page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
@@ -11,21 +11,31 @@ test("System follows the device until a choice is saved, and the saved choice ap
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/sign-in");
   const control = displayMode(page);
-  await expect(control).toHaveValue("system");
+  await expect(control).toHaveAccessibleName("Switch to dark mode");
+  expect(await savedDisplayMode(page)).toBeNull();
   await expect.poll(() => colorScheme(page)).toBe("light");
 
+  // Until a choice is saved, the page and the button follow the device.
   await page.emulateMedia({ colorScheme: "dark" });
   await expect.poll(() => colorScheme(page)).toBe("dark");
+  await expect(control).toHaveAccessibleName("Switch to light mode");
+  expect(await savedDisplayMode(page)).toBeNull();
 
-  await control.selectOption({ label: "Light" });
+  await control.click();
   await expect.poll(() => colorScheme(page)).toBe("light");
+  await expect(control).toHaveAccessibleName("Switch to dark mode");
+  await expect.poll(() => savedDisplayMode(page)).toBe("light");
   await page.reload();
-  await expect(displayMode(page)).toHaveValue("light");
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to dark mode");
   await expect.poll(() => colorScheme(page)).toBe("light");
+  expect(await savedDisplayMode(page)).toBe("light");
 
-  await displayMode(page).selectOption({ label: "Dark" });
+  await displayMode(page).click();
+  await expect.poll(() => savedDisplayMode(page)).toBe("dark");
+  // A saved choice no longer follows the device.
   await page.emulateMedia({ colorScheme: "light" });
   await expect.poll(() => colorScheme(page)).toBe("dark");
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
 
   // Without the application bundle, only the document's own startup can apply the saved mode.
   // The dev server injects styles from the bundle, so check the mode the stylesheet keys on.
@@ -34,16 +44,18 @@ test("System follows the device until a choice is saved, and the saved choice ap
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.mode)).toBe("dark");
   await page.unroute(/\/src\/main\.tsx/);
   await page.reload();
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
 
-  await displayMode(page).selectOption({ label: "System" });
+  // Another tab's choice applies here too.
+  const other = await page.context().newPage();
+  await other.goto("/sign-in");
+  await chooseDisplayMode(other, "light");
   await expect.poll(() => colorScheme(page)).toBe("light");
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect.poll(() => colorScheme(page)).toBe("dark");
-  await page.reload();
-  await expect(displayMode(page)).toHaveValue("system");
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to dark mode");
+  await other.close();
 });
 
-test("Display mode falls back to System when browser storage is unavailable", async ({ page }) => {
+test("Display mode still switches when browser storage is unavailable", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", {
       configurable: true,
@@ -52,15 +64,16 @@ test("Display mode falls back to System when browser storage is unavailable", as
   });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/sign-in");
-  await expect(displayMode(page)).toHaveValue("system");
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
   await expect.poll(() => colorScheme(page)).toBe("dark");
 
-  await displayMode(page).selectOption({ label: "Light" });
+  await displayMode(page).click();
   await expect.poll(() => colorScheme(page)).toBe("light");
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to dark mode");
   await expect(page.getByRole("heading", { name: "Your people are here." })).toBeVisible();
 
   await page.reload();
-  await expect(displayMode(page)).toHaveValue("system");
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
   await expect.poll(() => colorScheme(page)).toBe("dark");
 });
 
@@ -79,7 +92,7 @@ test("Dark mode covers signed-out and community pages, keeps the shell on Grove,
   expectReadable(lightCommunity, "light");
   expect(lightCommunity.primary, "the saved Clay palette applies in light mode").not.toBe(lightShell.primary);
 
-  await displayMode(page).selectOption({ label: "Dark" });
+  await chooseDisplayMode(page, "dark");
   await expect.poll(() => colorScheme(page)).toBe("dark");
   const darkShell = await tokens(shell);
   const darkCommunity = await tokens(community);
@@ -114,43 +127,53 @@ test("Dark mode covers signed-out and community pages, keeps the shell on Grove,
   await page.goto("/c/lantern-kitchen/admin/appearance");
   await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
   await expect.poll(() => colorScheme(page)).toBe("dark");
-  await displayMode(page).selectOption({ label: "Light" });
+  await chooseDisplayMode(page, "light");
   await page.goto("/c/lantern-kitchen/home");
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   expect((await tokens(community)).primary).toBe(lightCommunity.primary);
 
   // The choice belongs to this browser, so it survives signing out and back in.
-  await displayMode(page).selectOption({ label: "Dark" });
+  await chooseDisplayMode(page, "dark");
   await signOut(page);
   await expect(page).toHaveURL(/\/sign-in/);
-  await expect(displayMode(page)).toHaveValue("dark");
+  expect(await savedDisplayMode(page)).toBe("dark");
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
   await expect.poll(() => colorScheme(page)).toBe("dark");
   expectReadable(await tokens(shell), "dark");
   await signIn(page, "display-mode-owner@example.test");
   await expect(page.getByRole("heading", { name: "Your Communities", exact: true })).toBeVisible();
-  await expect(displayMode(page)).toHaveValue("dark");
+  expect(await savedDisplayMode(page)).toBe("dark");
+  await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
   await expect.poll(() => colorScheme(page)).toBe("dark");
 });
 
-test("Display mode stays compact, operable, and focus-visible at phone width", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 700 });
+test("Display mode is an icon button that stays compact, keyboard-operable, and focus-visible at every width", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/sign-in");
   const control = displayMode(page);
-  const wrapper = page.locator(".display-mode");
-  const box = await wrapper.boundingBox();
-  if (!box) throw new Error("Expected the display mode control to be present");
-  expect(box.width).toBeLessThanOrEqual(44);
-  expect(box.height).toBeGreaterThanOrEqual(44);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    const box = await control.boundingBox();
+    if (!box) throw new Error("Expected the display mode control to be present");
+    expect(box.width).toBe(44);
+    expect(box.height).toBe(44);
+    await expect(control).toHaveText("");
+    await expect(control.locator("svg")).toBeVisible();
+  }
 
   await control.focus();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   await expect(control).toBeFocused();
-  expect(await wrapper.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe("none");
+  expect(await control.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe("none");
 
-  await control.selectOption({ label: "Dark" });
+  await page.keyboard.press("Enter");
   await expect.poll(() => colorScheme(page)).toBe("dark");
+  await expect.poll(() => savedDisplayMode(page)).toBe("dark");
+  await expect(control).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect.poll(() => colorScheme(page)).toBe("light");
+  await expect.poll(() => savedDisplayMode(page)).toBe("light");
 });
 
 test("the phone header stays on one row with wide fonts", async ({ page }) => {
@@ -167,7 +190,7 @@ test("the phone header stays on one row with wide fonts", async ({ page }) => {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const brandRow = await top(header.getByRole("link", { name: "folkstead", exact: true }));
-    expect(Math.abs(await top(page.locator(".display-mode")) - brandRow)).toBeLessThanOrEqual(8);
+    expect(Math.abs(await top(displayMode(page)) - brandRow)).toBeLessThanOrEqual(8);
     expect(Math.abs(await top(header.getByRole("button", { name: "Account menu", exact: true })) - brandRow)).toBeLessThanOrEqual(8);
     expect((await header.boundingBox())?.height ?? 0).toBeLessThanOrEqual(60);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

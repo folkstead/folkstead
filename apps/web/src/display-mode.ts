@@ -58,10 +58,6 @@ export function setDisplayMode(mode: DisplayMode) {
   applyMode();
 }
 
-export function useDisplayMode() {
-  return useHookstate(preference).get();
-}
-
 /** The mode the page is rendered in right now, after resolving System. */
 export function useResolvedDisplayMode() {
   return useHookstate(resolved).get();
