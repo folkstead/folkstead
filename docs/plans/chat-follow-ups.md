@@ -318,7 +318,7 @@ without horizontal scrolling.
 
 Depends on nothing; the double tap follows Slice 1.
 
-Status: the three reactions are implemented, authorized Dec 12, 2026. The
+Status: the three reactions are implemented in PR #136, authorized Dec 12, 2026. The
 double tap on a photo remains, and is built after Slice 1 (photos) lands. It
 is not part of parity row C6, which is Done.
 
