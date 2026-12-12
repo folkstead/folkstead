@@ -1,6 +1,6 @@
 # Community switcher
 
-Status: Approved on Dec 11, 2026; implemented.
+Status: Approved on Dec 11, 2026; merged in PR #90.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [Communities Dashboard](communities-dashboard.md) · [Visual foundation](visual-foundation.md) ·
