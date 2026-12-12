@@ -265,12 +265,12 @@ describe("community switcher", () => {
     expect(rows()).toHaveLength(1);
   });
 
-  it("shows a loading hint while the first list loads", async () => {
+  it("shows a labelled skeleton while the first list loads", async () => {
     const pending = Promise.withResolvers<Response>();
     mockApi((path) => path === listPath ? pending.promise : standard()(path));
     await visit("/c/sunday-table/members");
     await interact(() => trigger().click());
-    expect(container.querySelector("#community-switcher-menu [role=status]")?.textContent).toBe("Loading communities…");
+    expect(container.querySelector("#community-switcher-menu [role=status]")?.textContent).toBe("Loading communities");
     expect(container.querySelectorAll("#community-switcher-menu .community-switcher-links a")).toHaveLength(3);
     await interact(() => pending.resolve(Response.json(all)));
     await act(() => Promise.resolve());
@@ -387,7 +387,7 @@ describe("community switcher", () => {
     await interact(() => trigger().click());
     expect(container.textContent).not.toContain("Sunday Table");
     expect(container.textContent).not.toContain("Morning Grove");
-    expect(container.querySelector("#community-switcher-menu [role=status]")?.textContent).toBe("Loading communities…");
+    expect(container.querySelector("#community-switcher-menu [role=status]")?.textContent).toBe("Loading communities");
     await interact(() => next.resolve(Response.json([hollow])));
     await act(() => Promise.resolve());
     expect(rows().map((row) => row.querySelector(".community-switcher-row-name")?.textContent)).toEqual(["Quiet Hollow"]);

@@ -310,9 +310,9 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
       {isCurrentField && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
       <div className="row">
         <Button type="submit" disabled={blocked || !dirty || !complete}
-          aria-busy={action.pending && isCurrentField && mutation.method === "PUT"}>Save {field.name}</Button>
+          pending={action.pending && isCurrentField && mutation.method === "PUT"}>Save {field.name}</Button>
         {field.value && <Button type="button" variant="quiet" disabled={blocked}
-          aria-busy={action.pending && isCurrentField && mutation.method === "DELETE"}
+          pending={action.pending && isCurrentField && mutation.method === "DELETE"}
           onClick={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version },
             field.name + " cleared.")}>Clear {field.name}</Button>}
       </div>
@@ -324,7 +324,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
     <PageHeader eyebrow={community.name} title="Edit Profile" actions={<>
       <Button type="button" variant="secondary" onClick={() => void copyLink()}>Copy profile link</Button>
       <Button type="button" variant="quiet" disabled={action.pending}
-        aria-busy={action.pending && !mutation} onClick={() => {
+        pending={action.pending && !mutation} onClick={() => {
           setMutation(undefined);
           if (directory.status !== "idle") void loadDirectory();
           void action.run((isCurrent) => refresh(isCurrent));
@@ -372,7 +372,7 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
             <p>{field.type === "date" ? <ProfileDateValue format={field.format} value={field.value} /> : field.choices.join(", ")}</p>
             {mutation?.id === field.id && action.status.message && <p className="error" role="alert">{action.status.message}</p>}
             <div><Button type="button" variant="danger" disabled={needsRefresh || action.pending}
-              aria-busy={action.pending && mutation?.id === field.id}
+              pending={action.pending && mutation?.id === field.id}
               onClick={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version },
                 field.name + " deleted.")}>Delete {field.name}</Button></div>
           </li>)}

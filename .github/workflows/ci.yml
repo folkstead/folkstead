@@ -22,10 +22,13 @@ jobs:
     outputs:
       plan_only: ${{ steps.hygiene.outputs.plan_only }}
     env:
-      # Pull requests get a read-only Nx Cloud token; the merge queue and protected
-      # branches get read-write. Fork pull requests receive no secrets and run
-      # without the remote cache.
-      NX_CLOUD_ACCESS_TOKEN: ${{ github.event_name == 'pull_request' && secrets.NX_CLOUD_READ_TOKEN || secrets.NX_CLOUD_ACCESS_TOKEN }}
+      # Keep the Nx cache and its task database inside the checkout under a fixed
+      # name. Nx otherwise names the database after the machine ID, which changes
+      # on every runner, and ignores restored outputs it has no record of.
+      NX_CACHE_DIRECTORY: .nx/cache
+      NX_WORKSPACE_DATA_DIRECTORY: .nx/workspace-data
+      NX_DB_NAME: ci
+      NX_MAX_CACHE_SIZE: 1GB
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -139,10 +142,22 @@ jobs:
             echo "FOLKSTEAD_PR_NUMBER=$PR_NUMBER" >> "$GITHUB_ENV"
           fi
           echo "App version: $version"
+      # Restores the newest Nx cache this run can read: its own branch first, then
+      # the base branch. Pull request caches are scoped to the pull request, so they
+      # never reach master or other branches. Saved only when the job succeeds.
+      - name: Cache Nx task outputs
+        if: steps.hygiene.outputs.plan_only != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data/ci*.db
+          key: nx-${{ runner.os }}-${{ github.sha }}
+          restore-keys: nx-${{ runner.os }}-
       - name: Lint, type check, test, build, browser journey, and community isolation
         if: steps.hygiene.outputs.plan_only != 'true'
         # One invocation lets Nx schedule all targets in parallel; unchanged tasks are
-        # restored from the Nx Cloud remote cache.
+        # restored from the Nx cache.
         run: npx --yes pnpm@12.26.0 exec nx run-many -t lint typecheck test build e2e
       # Playwright keeps a trace and error context for each failing browser test
       # (fixture accounts only; the e2e data directory lives outside test-results).
@@ -165,9 +180,6 @@ jobs:
     if: needs.ci.outputs.plan_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      # Release archives are always built from this checkout, never from a cache.
-      NX_NO_CLOUD: true
     outputs:
       artifact-id: ${{ steps.release.outputs.artifact-id }}
     steps:
@@ -201,6 +213,7 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected app version: '$version'"; exit 1; }
           echo "FOLKSTEAD_APP_VERSION=$version" >> "$GITHUB_ENV"
           echo "App version: $version"
+      # Release archives are always built from this checkout, never from a cache.
       - name: Build the API and web app
         run: npx --yes pnpm@12.26.0 exec nx run-many -t build -p api web --skip-nx-cache
       - name: Check the web build carries the release version

@@ -149,7 +149,6 @@ main { padding-top: 16px; }
 .member-row-identity { display: flex; flex: 1 1 8rem; align-items: center; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
 .member-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
 .confirm-inset { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--muted); }
-.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .discussion-list-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
 .discussion-list-heading h2 { margin-bottom: 0; }
 .discussion-list-heading .button { min-height: 44px; min-width: 44px; }
@@ -303,6 +302,8 @@ main { padding-top: 16px; }
 .chat-timeline-frame > .chat-timeline { flex: 1; min-height: 0; }
 .chat-status { position: absolute; z-index: 1; top: var(--space-2); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); width: max-content; max-width: calc(100% - 24px); padding: 6px var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--popover); box-shadow: var(--elevation-2); font-size: .875rem; }
 .chat-status:empty { display: none; }
+/* A status that only shows a spinner appears with it, after the loading delay. */
+.chat-status[data-loading] { animation: loading-reveal 0s linear var(--loading-delay) both; }
 .chat-header + .chat-timeline-frame, .chat-context + .chat-timeline-frame { border-top: 1px solid var(--border); }
 .chat-timeline { overflow-y: auto; overscroll-behavior: contain; background: var(--background); padding: var(--space-1) 20px; scroll-padding-block: 24px; }
 .chat-timeline > .button { display: flex; margin: var(--space-2) auto; }
@@ -386,7 +387,7 @@ main { padding-top: 16px; }
 .chat-dm-pick { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: var(--space-2) var(--space-4); border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .chat-dm-pick:hover { background: var(--muted); }
 .chat-dm-pick[aria-disabled="true"] { cursor: default; }
-.chat-dm-pending { flex: none; min-width: 5.5rem; text-align: end; }
+.chat-dm-pending { flex: none; display: grid; place-items: center; width: 24px; height: 24px; }
 .chat-dm-profile-action { display: grid; gap: var(--space-2); justify-items: start; }
 .chat-page[data-thread="direct"] .chat-header > h2, .chat-page[data-thread="direct-new"] .chat-header > h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
@@ -602,6 +603,7 @@ main { padding-top: 16px; }
 .member-picker-list > p, .member-picker-list > div { padding: var(--space-3); margin: 0; }
 .member-picker-list ul { list-style: none; margin: 0; padding: 0; }
 .member-picker-list li { display: flex; align-items: center; gap: var(--space-3); padding-inline-end: var(--space-3); }
+.member-picker-list > [role="status"] { padding: 0; }
 .member-picker-list li:hover { background: var(--muted); }
 .member-picker-list li > a { font-size: .875rem; }
 .member-picker .member-option { display: flex; font-size: 1rem; font-weight: 400; flex: 1; min-width: 0; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-1) var(--space-3); cursor: pointer; overflow-wrap: anywhere; }

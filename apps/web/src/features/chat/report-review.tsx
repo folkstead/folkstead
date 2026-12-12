@@ -68,7 +68,7 @@ export function ReportList<T extends ReviewedReport>({ initial, loadMore, link }
       </>)}</li>)}
     </ul>
     {error && <p className="error" role="alert">{error}</p>}
-    {pages.nextCursor && <div><Button type="button" variant="secondary" disabled={pending} onClick={() => void more()}>Load more</Button></div>}
+    {pages.nextCursor && <div><Button type="button" variant="secondary" pending={pending} onClick={() => void more()}>Load more</Button></div>}
   </section>;
 }
 
@@ -173,7 +173,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
         </fieldset>
         <Field as="textarea" label="Note (optional)" controlProps={{ value: note, rows: 3, maxLength: chatReportNoteMaxLength, disabled: pending, onChange: (event) => setNote(event.target.value) }} />
         {error && <p className="error" role="alert">{error}</p>}
-        <div><Button type="submit" disabled={pending || !outcome}>Mark resolved</Button></div>
+        <div><Button type="submit" pending={pending} disabled={!outcome}>Mark resolved</Button></div>
       </form>}
   </div>;
 }

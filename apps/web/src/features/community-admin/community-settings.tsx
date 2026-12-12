@@ -55,7 +55,7 @@ function SettingsSave({ pending, conflict, reload, status, changed }: ReturnType
       <p className="error" role="alert">These settings changed while you were editing. Reload to review the latest settings.</p>
       <div><Button type="button" variant="secondary" disabled={pending} onClick={reload}>Discard draft and reload</Button></div>
     </div>}
-    <div><Button type="submit" disabled={pending || conflict || !changed} aria-busy={pending}>Save changes</Button></div>
+    <div><Button type="submit" pending={pending} disabled={conflict || !changed}>Save changes</Button></div>
   </>;
 }
 
@@ -239,6 +239,6 @@ function CommunityLogoForm({ community }: { community: Community }) {
       <p className="error" role="alert">The community logo changed while you were editing. Reload to review the latest logo.</p>
       <div><Button type="button" variant="secondary" disabled={pending} onClick={(event) => reload(event.currentTarget.form)}>Discard file and reload</Button></div>
     </div>}
-    <div><Button type="submit" disabled={pending || conflict || !selection} aria-busy={pending}>Save logo</Button></div>
+    <div><Button type="submit" pending={pending} disabled={conflict || !selection}>Save logo</Button></div>
   </form>;
 }

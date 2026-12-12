@@ -4,6 +4,7 @@ import type { FormEvent } from "react";
 import { Button, Field, Notice, PageHeader } from "../../../../libs/ui/src/controls";
 import { auth } from "../auth-client";
 import { forgetLastCommunity } from "../last-community";
+import { clearListMemory } from "../list-memory";
 import { flushSession } from "../native";
 import { formText, NoticeContext, useAction } from "../state";
 
@@ -43,6 +44,7 @@ export function useSignOut(next?: string) {
       forgetLastCommunity();
       await flushSession();
       setNotice("");
+      clearListMemory();
       router.clearCache();
       await router.navigate({ to: "/sign-in", search: next ? { next } : {}, replace: true });
     }, "We couldn't sign you out. Please try again."),
@@ -53,7 +55,7 @@ export function SignOut({ next, label = "Sign out", variant = "quiet" }: { next?
   const { pending, error, signOut } = useSignOut(next);
   return (
     <div className="stack-tight">
-      <Button type="button" variant={variant} disabled={pending} onClick={signOut}>{label}</Button>
+      <Button type="button" variant={variant} pending={pending} onClick={signOut}>{label}</Button>
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );

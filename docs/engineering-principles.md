@@ -59,7 +59,10 @@ client state. Never expose a member's profiles or memberships in other communiti
 ## Interaction, failure, and concurrency
 
 Design failure paths alongside success. Preserve drafts, prevent duplicate
-submissions, provide actionable retries, and keep pending controls stable. Chat
+submissions, provide actionable retries, and keep pending controls stable.
+Show loading with shared spinners and skeletons after a short delay, never with
+loading text, and reserve the loaded content's space so nothing shifts or
+overflows when it arrives. Chat
 must distinguish sending, sent, and failed messages when that behavior is built.
 Meetup operations such as capacity-limited RSVPs need transactions and constraints
 that remain correct under concurrent requests. Define retry safety for mutations

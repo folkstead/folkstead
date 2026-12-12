@@ -46,7 +46,7 @@ export function BallotSection({ slug, list, loading, retry }: {
       {list === null
         ? <div className="stack-tight">
           <p className="error" role="alert">We couldn’t load the times being planned.</p>
-          <div><Button variant="secondary" disabled={loading} onClick={retry}>Try again</Button></div>
+          <div><Button variant="secondary" pending={loading} onClick={retry}>Try again</Button></div>
         </div>
         : <div className="panel">
           <ul className="item-rows ballot-rows">
