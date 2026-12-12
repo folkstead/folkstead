@@ -26,6 +26,8 @@ async function moveDate(page: Page, name: string, destination: string) {
 }
 
 test("owners arrange profile dates and members share them independently within each community", async ({ page, browser }) => {
+  // This journey covers two communities and two accounts, and runs past the default limit on slower machines.
+  test.setTimeout(120_000);
   const memberContext = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   try {
     await page.setViewportSize({ width: 1280, height: 1200 });
