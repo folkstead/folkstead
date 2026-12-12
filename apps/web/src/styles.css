@@ -44,6 +44,7 @@ main:focus { outline: none; }
 .brand-community { display: none; }
 .brand-mark-tile { fill: var(--primary); }
 .brand-mark-glyph { fill: var(--primary-foreground); }
+.brand-mark-roof { fill: none; stroke: var(--primary-foreground); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 main { padding-top: 16px; }
 .status-page { display: grid; gap: var(--space-6); max-width: 34rem; }
 .status-page > .intro { margin-bottom: 0; }
