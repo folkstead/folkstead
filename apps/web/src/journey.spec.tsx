@@ -288,6 +288,19 @@ it("opens the account menu with the email and platform links, and closes it with
   expect(document.activeElement).toBe(trigger);
 });
 
+it("names the current community beside the brand mark on community routes only", async () => {
+  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ nextConfirmed: null, needsReply: [], changeNotices: [] }));
+  const app = await visit("/c/sunday-table/home");
+  expect(container.querySelector(".header-brand .brand-community")?.textContent).toBe("Sunday Table");
+  const brand = element(".header-brand a.brand", HTMLAnchorElement);
+  expect(brand.getAttribute("href")).toBe("/");
+  expect(brand.textContent).toBe("folkstead");
+  expect(brand.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  expect(brand.contains(container.querySelector(".brand-community"))).toBe(false);
+  await interact(() => { void app.navigate({ to: "/communities" }); });
+  expect(container.querySelector(".brand-community")).toBeNull();
+});
+
 it("opens the changelog from the version beside the brand, retrying when it fails to load", async () => {
   mockApi(() => Response.json([first]));
   changelogImport.fail = true;

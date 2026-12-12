@@ -20,7 +20,7 @@ slice per implementation thread and leave the next slice for its own handoff.
 | [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed; passkey spike passed; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices merged | Reviewing Meetup change notices or starting the next Meetup follow-up |
-| [Community Chat](plans/community-chat.md) | Slices 1–3 merged; reporting deferred | Reviewing message search and pins, or planning history access and direct messages |
+| [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout implemented; reporting deferred | Reviewing message search, pins, and the compact layout, or planning history access and direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community Dashboard](plans/community-dashboard.md) | Slices 1–3 merged; Slice 4 proposed | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |

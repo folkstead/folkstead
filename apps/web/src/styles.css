@@ -40,6 +40,8 @@ main:focus { outline: none; }
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--foreground); text-decoration: none; font-family: var(--font-heading); font-size: 1.3125rem; font-weight: 700; letter-spacing: -.01em; }
 .brand-mark { flex: none; }
+/* The community name replaces the wordmark on phones; see the phone rules. */
+.brand-community { display: none; }
 .brand-mark-tile { fill: var(--primary); }
 .brand-mark-glyph { fill: var(--primary-foreground); }
 main { padding-top: 16px; }
@@ -235,13 +237,19 @@ main { padding-top: 16px; }
 .community-view:has(> .chat-page) > .community-nav { flex: none; margin-bottom: 16px; }
 .chat-page { width: 100%; }
 .chat-page > .intro { flex: none; margin-bottom: 14px; }
-.chat-workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 12rem minmax(0, 1fr); align-items: stretch; gap: 16px; }
+/* The feed names itself in the panel header and the community in the rail; keep the title for the document and assistive technology. */
+.chat-page:not(.chat-search-page) > .intro { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.chat-workspace { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 12rem minmax(0, 1fr); align-items: stretch; gap: 16px; }
 .chat-feeds { display: flex; flex-direction: column; align-self: start; gap: 4px; }
+.chat-community-name { margin: 0 0 2px; padding-inline: 12px; overflow: hidden; color: var(--muted-foreground); font-size: .8125rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .chat-feeds a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 12px; border-radius: var(--radius-md); text-decoration: none; }
 .chat-feeds a[aria-current="page"] { background: var(--secondary); color: var(--foreground); font-weight: 700; }
 .chat-panel { position: relative; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
-.chat-heading { flex: none; padding: 14px 20px 10px; }
-.chat-heading h2 { margin: 0; }
+/* One header row: feed heading, pinned strip, search. An open pins list takes the full width below it. */
+.chat-header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); padding: 0 8px 0 20px; }
+.chat-header > h2 { order: 0; margin: 0; padding-block: 8px; }
+.chat-search-link { order: 3; display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-inline-start: auto; border-radius: var(--radius-md); color: var(--muted-foreground); }
+.chat-search-link:hover { background: var(--muted); color: var(--foreground); }
 .chat-context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 20px 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--secondary); }
 .chat-panel > .button { align-self: flex-start; margin-inline: 20px; }
 
@@ -250,7 +258,7 @@ main { padding-top: 16px; }
 .chat-timeline-frame > .chat-timeline { flex: 1; min-height: 0; }
 .chat-status { position: absolute; z-index: 1; top: var(--space-2); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); width: max-content; max-width: calc(100% - 24px); padding: 6px var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--popover); box-shadow: var(--elevation-2); font-size: .875rem; }
 .chat-status:empty { display: none; }
-.chat-pins-shell + .chat-timeline-frame, .chat-context + .chat-timeline-frame { border-top: 1px solid var(--border); }
+.chat-header + .chat-timeline-frame, .chat-context + .chat-timeline-frame { border-top: 1px solid var(--border); }
 .chat-timeline { overflow-y: auto; overscroll-behavior: contain; background: var(--background); padding: var(--space-1) 20px; scroll-padding-block: 24px; }
 .chat-timeline > .button { display: flex; margin: var(--space-2) auto; }
 .chat-timeline .empty { border: 0; padding: var(--space-8) var(--space-4); }
@@ -285,14 +293,16 @@ main { padding-top: 16px; }
 .chat-actions .button, .chat-replying .button, .chat-status .button { min-height: 44px; }
 .chat-inline-form { margin-top: 4px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); }
 .chat-outbound { opacity: .8; }
-.chat-composer { position: relative; flex: none; display: grid; gap: var(--space-2); padding: var(--space-3) 20px var(--space-4); border-top: 1px solid var(--border); background: var(--card); }
+.chat-composer { position: relative; flex: none; display: grid; gap: var(--space-2); padding: var(--space-2) 20px var(--space-3); border-top: 1px solid var(--border); background: var(--card); }
 .chat-composer .textarea { min-height: 44px; max-height: 12rem; resize: none; field-sizing: content; }
 @supports not (field-sizing: content) {
   .chat-composer .textarea { min-height: 68px; resize: vertical; }
 }
-.chat-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.chat-composer-footer > .hint { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.chat-composer-footer > .button { flex: none; }
+.chat-composer-row { display: flex; align-items: flex-end; gap: var(--space-2); }
+.chat-composer-row > .field { flex: 1; min-width: 0; }
+.chat-composer-row > .button { flex: none; }
+/* The placeholder and the field's accessible name carry the label. */
+.chat-composer .field > label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .chat-replying { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--muted); }
 .chat-jump { align-self: center !important; box-shadow: var(--elevation-2); }
 
@@ -387,12 +397,20 @@ main { padding-top: 16px; }
   .chat-feeds { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; border-bottom: 1px solid var(--border); }
   .chat-feeds a { min-width: 0; justify-content: center; text-align: center; font-size: clamp(12px, 3.6vw, 14px); border-radius: 0; padding-inline: 2px; border-bottom: 2px solid transparent; }
   .chat-feeds a[aria-current="page"] { border-bottom-color: var(--primary); background: transparent; }
+  .chat-community-name { display: none; }
   .chat-panel { flex: 1; }
   /* The feed tabs already name the current feed; keep the heading for assistive technology. */
-  .chat-heading { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .chat-header > h2 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .chat-context { margin: 10px 14px; }
   .chat-panel > .button { margin-inline: 14px; }
   .chat-timeline, .chat-composer { padding-inline: 14px; }
+  .chat-header { padding-inline: 0; }
+  /* The feed page: two natural-width tabs with search at the right end, and a panel that runs to the screen edges. */
+  .chat-page:not(.chat-search-page) .chat-workspace { gap: 0; }
+  .chat-page:not(.chat-search-page) .chat-feeds { display: flex; flex-direction: row; padding-inline-end: 48px; }
+  .chat-page:not(.chat-search-page) .chat-feeds a { flex: none; justify-content: flex-start; padding-inline: 6px; font-size: .875rem; }
+  .chat-page:not(.chat-search-page) .chat-panel { position: static; margin-inline: calc(-1 * max(14px, env(safe-area-inset-left))) calc(-1 * max(14px, env(safe-area-inset-right))); border: 0; border-radius: 0; box-shadow: none; }
+  .chat-search-link { position: absolute; z-index: 1; top: 0; right: 0; margin: 0; }
 }
 
 @media (max-width: 620px) {
@@ -403,6 +421,14 @@ main { padding-top: 16px; }
   .topbar { min-height: 52px; padding-block: 4px; }
   main { padding-top: 12px; }
   .brand { font-size: 1.1875rem; gap: 8px; }
+  /* On a community page the top bar names the community; the wordmark stays for assistive technology. */
+  .header-brand:has(.brand-community) { flex: 1 1 0; }
+  .header-brand:has(.brand-community) .brand { flex: none; min-width: 44px; justify-content: center; }
+  .header-brand:has(.brand-community) .brand-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .header-brand:has(.brand-community) .header-version { display: none; }
+  .brand-community { display: block; min-width: 0; overflow: hidden; color: var(--foreground); font: 700 1.1875rem/1.2 var(--font-heading); letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-actions { flex: none; }
+  .shell:has(.brand-community) .eyebrow { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .account-nav-link { display: none; }
   .menu-popover .account-menu-communities { display: flex; }
   .display-mode { position: relative; justify-content: center; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--muted-foreground); }

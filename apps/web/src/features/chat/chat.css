@@ -29,13 +29,17 @@
 .chat-unread-divider { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0; color: var(--primary); font-size: .8125rem; font-weight: 600; }
 .chat-unread-divider::before, .chat-unread-divider::after { content: ""; flex: 1; border-top: 1px solid var(--primary); }
 
-/* Pinned messages: a quiet row under the heading, not a tinted box. */
-.chat-pins-shell { flex: none; border-top: 1px solid var(--border); }
-.chat-pins summary { min-height: 44px; padding: 10px 20px; cursor: pointer; color: var(--muted-foreground); font-size: .875rem; font-weight: 600; }
+/* Pinned messages: a slim one-line strip inside the chat header row. The wrappers drop out of the layout so the summary,
+   the newest preview, and (when open) the list are items of that row; the list takes the full width below it. */
+.chat-pins-shell, .chat-pins { display: contents; }
+.chat-pins summary { order: 1; flex: none; display: flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; color: var(--muted-foreground); font-size: .875rem; font-weight: 600; }
 .chat-pins summary:hover { color: var(--foreground); }
-.chat-pins-content { max-height: min(28vh, 220px); overflow-y: auto; padding: 0 20px 10px; }
+.chat-pin-icon { flex: none; }
+/* Browsers that wrap a details body in ::details-content place that box, not the list, in the row. */
+.chat-pins::details-content { order: 4; flex-basis: 100%; }
+.chat-pins-content { order: 4; flex-basis: 100%; max-height: min(28vh, 220px); overflow-y: auto; padding: 0 0 10px; }
 .chat-pins[open] + .chat-pin-preview { display: none; }
-.chat-pin-preview { margin: 0 20px 10px; color: var(--muted-foreground); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chat-pin-preview { order: 2; flex: 1 1 0; min-width: 0; margin: 0; color: var(--muted-foreground); font-size: .8125rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chat-pin { display: grid; gap: 4px; padding: 8px 0; overflow-wrap: anywhere; }
 .chat-pin + .chat-pin { border-top: 1px solid var(--border); }
 .chat-pin p { margin: 0; }
@@ -53,8 +57,9 @@
 .chat-search-pages:empty { display: none; }
 
 @media (max-width: 620px) {
-  .chat-pins summary, .chat-pins-content { padding-inline: 14px; }
-  .chat-pin-preview { margin-inline: 14px; }
+  .chat-pins summary { padding-inline-start: 14px; }
+  .chat-pins-content { padding-inline: 14px; }
+  .chat-pin-preview { padding-inline-end: 14px; }
   .chat-search-page .chat-workspace { align-items: stretch; }
   .chat-search-page .chat-search-panel { padding: 14px; }
   .chat-search-form { align-items: stretch; flex-direction: column; }

@@ -147,7 +147,7 @@ it("keeps the composer stable and preserves a newer draft while an earlier send 
   vi.stubGlobal("fetch", withPins(vi.fn(() => outgoing.promise)));
   await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community" initial={initial} contextMessageId={undefined} />)));
   expect(container.querySelector("h1")?.textContent).toBe("Chat");
-  expect(container.textContent).toContain("Posting as North in Sunday Table");
+  expect(container.textContent).not.toContain("Posting as");
   expect(container.textContent).toContain("New messages");
   await interact(() => write("First message"));
   await interact(() => button("Send").click());
@@ -404,6 +404,60 @@ function composerButton(name: string) {
 }
 
 const composerStatus = () => container.querySelector(".chat-composer [role=status].sr-only")?.textContent;
+
+it("keeps the composer to one row with a screen-reader label and a placeholder naming the member", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  await renderChat();
+  const field = container.querySelector("textarea[name=message]");
+  expect(field?.getAttribute("placeholder")).toBe("Message as North");
+  expect(container.querySelector("label[for=" + CSS.escape(field?.id ?? "") + "]")?.textContent).toBe("Message");
+  const row = container.querySelector(".chat-composer-row");
+  expect(row?.contains(field ?? null)).toBe(true);
+  expect(row?.querySelector("button[type=submit]")?.textContent).toBe("Send");
+});
+
+it("offers one Search Messages icon link outside the two-feed rail, with the community named above the feeds", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  await renderChat();
+  const links = [...container.querySelectorAll("a")].filter((link) => link.textContent === "Search Messages" || link.getAttribute("aria-label") === "Search Messages");
+  expect(links).toHaveLength(1);
+  const [search] = links;
+  expect(search?.getAttribute("aria-label")).toBe("Search Messages");
+  expect(search?.getAttribute("title")).toBe("Search Messages");
+  expect(search?.getAttribute("href")).toBe("/c/sunday-table/chat/search");
+  expect(search?.textContent).toBe("");
+  expect(search?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  const rail = container.querySelector("nav[aria-label='Chat feeds']");
+  expect([...(rail?.querySelectorAll("a") ?? [])].map((link) => link.textContent)).toEqual(["Community Chat", "Announcements"]);
+  expect(rail?.querySelector(".chat-community-name")?.textContent).toBe("Sunday Table");
+  expect(container.querySelector("h1")?.textContent).toBe("Chat");
+});
+
+it("renders no pinned strip while loading or when a feed has no pins, and keeps Retry reachable on error", async () => {
+  const pins = Promise.withResolvers<Response>();
+  vi.stubGlobal("fetch", vi.fn(() => pins.promise));
+  await renderChat();
+  expect(container.querySelector(".chat-pins")).toBeNull();
+  await act(() => { pins.resolve(Response.json({ items: [], nextCursor: null, changeCursor: 0 })); return Promise.resolve(); });
+  expect(container.querySelector(".chat-pins")).toBeNull();
+  act(() => root.unmount());
+  root = createRoot(container);
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ code: "BOOM" }, { status: 500 }))));
+  await renderChat();
+  expect(container.querySelector(".chat-pins")).not.toBeNull();
+  expect(button("Retry pinned messages")).toBeDefined();
+});
+
+it("shows pins as a one-line strip with an icon, the summary text, and the newest preview", async () => {
+  vi.stubGlobal("fetch", vi.fn((input: string) => input.endsWith("/pins")
+    ? Promise.resolve(Response.json({ items: [{ ...firstMessage, pinned: true, pinRevision: 1 }], nextCursor: null, changeCursor: 1 }))
+    : Promise.resolve(Response.json({}))));
+  await renderChat();
+  const summary = container.querySelector(".chat-pins > summary");
+  expect(summary?.textContent).toBe("Pinned Messages");
+  expect(summary?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  expect(container.querySelector(".chat-pin-preview")?.textContent).toBe(firstMessage.body);
+});
 
 it("attaches a staged discussion to the composer, focuses the message field, and announces it", async () => {
   vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
