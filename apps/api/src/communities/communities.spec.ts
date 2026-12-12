@@ -182,3 +182,89 @@ it("restricts community settings writes to the active owner of that community", 
   app.db.update(membership).set({ status: "suspended" }).where(eq(membership.communityId, created.id)).run();
   expect((await app.request(path + "details", { ...details, cookie: ownerCookie })).status).toBe(404);
 });
+
+it("stores the creator's device zone, defaults to UTC for an older client, and rejects an invalid zone", async () => {
+  const withZone = communitySchema.parse(await (await create({ ...draft, name: "Zoned Table", timeZone: "Pacific/Auckland" })).json());
+  expect(withZone.timeZone).toBe("Pacific/Auckland");
+  const without = communitySchema.parse(await (await create({ ...draft, name: "Older Client Table" })).json());
+  expect(without.timeZone).toBe("UTC");
+  const invalid = await create({ ...draft, name: "Invalid Zone Table", timeZone: "Not/AZone" });
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toHaveProperty("fieldErrors.timeZone");
+  const summary = await app.request("/api/communities/" + withZone.slug, { cookie: ownerCookie });
+  expect(communitySchema.parse(await summary.json()).timeZone).toBe("Pacific/Auckland");
+});
+
+it("does not count the device zone in the creation retry, so a retry from a travelling device returns the community", async () => {
+  const operationKey = randomUUID();
+  const request = (timeZone?: string) => app.request("/api/communities", {
+    cookie: ownerCookie, json: { ...draft, name: "Travelling Table", ...(timeZone ? { timeZone } : {}) }, headers: { "idempotency-key": operationKey },
+  });
+  const first = communitySchema.parse(await (await request("Asia/Tokyo")).json());
+  const retry = await request("Europe/Berlin");
+  expect(retry.status).toBe(201);
+  expect(communitySchema.parse(await retry.json())).toMatchObject({ id: first.id, timeZone: "Asia/Tokyo" });
+  expect(communitySchema.parse(await (await request()).json()).id).toBe(first.id);
+});
+
+it("lets only the owner change the time zone, with the expected-value conflict check", async () => {
+  const created = communitySchema.parse(await (await create({ ...draft, name: "Zone Settings", timeZone: "Europe/Paris" })).json());
+  const foreign = communitySchema.parse(await (await create({ ...draft, name: "Foreign Zone" }, outsiderCookie)).json());
+  const path = "/api/communities/" + created.id + "/settings/time-zone";
+  const change = (timeZone: string, expectedTimeZone: string, cookie = ownerCookie) =>
+    app.request(path, { method: "PATCH", cookie, json: { timeZone, expectedTimeZone } });
+
+  expect((await change("Asia/Tokyo", "Europe/Paris", "")).status).toBe(401);
+  expect((await change("Asia/Tokyo", "Europe/Paris", outsiderCookie)).status).toBe(404);
+  expect((await app.request("/api/communities/" + foreign.id + "/settings/time-zone", {
+    method: "PATCH", cookie: ownerCookie, json: { timeZone: "Asia/Tokyo", expectedTimeZone: "UTC" },
+  })).status).toBe(404);
+  expect(communitySchema.parse(await (await app.request("/api/communities/" + foreign.slug, { cookie: outsiderCookie })).json()).timeZone).toBe("UTC");
+
+  const saved = await change("Asia/Tokyo", "Europe/Paris");
+  expect(saved.status).toBe(200);
+  expect(communitySchema.parse(await saved.json())).toMatchObject({ id: created.id, timeZone: "Asia/Tokyo", name: "Zone Settings" });
+  // A retry of the same save is a no-op, and a stale draft conflicts.
+  expect((await change("Asia/Tokyo", "Europe/Paris")).status).toBe(200);
+  const stale = await change("America/Chicago", "Europe/Paris");
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toHaveProperty("code", "COMMUNITY_SETTINGS_CONFLICT");
+  const invalid = await change("Not/AZone", "Asia/Tokyo");
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toHaveProperty("fieldErrors.timeZone");
+  expect(app.db.select({ zone: community.timeZone }).from(community).where(eq(community.id, created.id)).get()).toEqual({ zone: "Asia/Tokyo" });
+});
+
+it("lets only the owner read and change the automatic post switches, with the expected-value conflict check", async () => {
+  const created = communitySchema.parse(await (await create({ ...draft, name: "Notice Settings" })).json());
+  const foreign = communitySchema.parse(await (await create({ ...draft, name: "Foreign Notices" }, outsiderCookie)).json());
+  const path = (id: string) => "/api/communities/" + id + "/settings/chat-notices";
+  const read = (id = created.id, cookie = ownerCookie) => app.request(path(id), { cookie });
+  const on = { joinNotices: "on", attendanceNotices: "on" };
+  const change = (json: object, id = created.id, cookie = ownerCookie) => app.request(path(id), { method: "PATCH", cookie, json });
+
+  expect(await (await read()).json()).toEqual(on);
+  expect((await read(created.id, "")).status).toBe(401);
+  expect((await read(created.id, outsiderCookie)).status).toBe(404);
+  expect((await read(foreign.id, ownerCookie)).status).toBe(404);
+  const otherAccount = app.db.select().from(user).where(eq(user.email, "outsider@example.test")).get();
+  if (!otherAccount) throw new Error("Expected a member account");
+  app.db.insert(membership).values({ id: randomUUID(), communityId: created.id, accountId: otherAccount.id, role: "member", displayName: "Notice visitor", createdAt: new Date() }).run();
+  expect((await read(created.id, outsiderCookie)).status).toBe(404);
+  expect((await change({ ...on, joinNotices: "off", expected: on }, created.id, outsiderCookie)).status).toBe(404);
+  expect((await change({ ...on, joinNotices: "off", expected: on }, foreign.id, ownerCookie)).status).toBe(404);
+
+  const off = { joinNotices: "off", attendanceNotices: "on" };
+  const saved = await change({ ...off, expected: on });
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toEqual(off);
+  expect(await (await read()).json()).toEqual(off);
+  expect(await (await read(foreign.id, outsiderCookie)).json()).toEqual(on);
+  expect((await change({ ...off, expected: on })).status).toBe(200);
+  const stale = await change({ joinNotices: "on", attendanceNotices: "off", expected: on });
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toHaveProperty("code", "COMMUNITY_SETTINGS_CONFLICT");
+  expect((await change({ joinNotices: "sometimes", attendanceNotices: "on", expected: off })).status).toBe(400);
+  expect((await change({ ...off })).status).toBe(400);
+  expect(await (await read()).json()).toEqual(off);
+});

@@ -2,8 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type {
-  ChatHistorySetting, Community, CommunityDetails, CreateCommunity, DirectMessagesSetting, UpdateChatHistory, UpdateCommunityAppearance, UpdateCommunityDetails,
-  UpdateDirectMessages,
+  ChatHistorySetting, ChatNoticesSetting, Community, CommunityDetails, CreateCommunity, DirectMessagesSetting, UpdateChatHistory, UpdateChatNotices,
+  UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone, UpdateDirectMessages,
 } from "../../../../libs/contracts/src/community.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
@@ -12,9 +12,9 @@ import { communityLogoVersion } from "./logo.service.js";
 import { MembershipGuard } from "./membership.guard.js";
 
 function project(row: { community: typeof community.$inferSelect; membership: typeof membership.$inferSelect; logo?: { storageKey: string } | null }): Community {
-  const { id, slug, name, purpose, guidelines, theme } = row.community;
+  const { id, slug, name, purpose, guidelines, theme, timeZone } = row.community;
   const logoVersion = row.logo ? communityLogoVersion(row.logo.storageKey) : undefined;
-  return { id, slug, name, purpose, guidelines, theme, hasLogo: Boolean(row.logo), logoVersion, membership: { displayName: row.membership.displayName, role: row.membership.role } };
+  return { id, slug, name, purpose, guidelines, theme, timeZone, hasLogo: Boolean(row.logo), logoVersion, membership: { displayName: row.membership.displayName, role: row.membership.role } };
 }
 
 function sameDetails(left: CommunityDetails, right: CommunityDetails) {
@@ -25,6 +25,7 @@ function settingsConflict() {
   return new ConflictException({ code: "COMMUNITY_SETTINGS_CONFLICT" });
 }
 
+// The zone describes the creator's device, not the request, so a retry from another zone still matches.
 function createFingerprint({ name, purpose, guidelines, theme, displayName }: CreateCommunity) {
   return createHash("sha256").update(JSON.stringify([name, purpose, guidelines, theme, displayName])).digest("hex");
 }
@@ -62,6 +63,7 @@ export class CommunitiesService {
       purpose: input.purpose,
       guidelines: input.guidelines,
       theme: input.theme,
+      timeZone: input.timeZone ?? "UTC",
       createdAt,
     };
 
@@ -147,6 +149,32 @@ export class CommunitiesService {
       preserveLegacyCreateRequest(tx, access.community);
       const updated = tx.update(community).set({ theme }).where(eq(community.id, id)).returning().get();
       return project({ ...access, community: updated });
+    }, { behavior: "immediate" });
+  }
+
+  updateTimeZone(accountId: string, id: string, { timeZone, expectedTimeZone }: UpdateCommunityTimeZone): Community {
+    return this.db.transaction((tx) => {
+      const access = this.memberships.require(accountId, id, "owner");
+      if (access.community.timeZone === timeZone) return project(access);
+      if (access.community.timeZone !== expectedTimeZone) throw settingsConflict();
+      const updated = tx.update(community).set({ timeZone }).where(eq(community.id, id)).returning().get();
+      return project({ ...access, community: updated });
+    }, { behavior: "immediate" });
+  }
+
+  chatNotices(accountId: string, id: string): ChatNoticesSetting {
+    const { joinNotices, attendanceNotices } = this.memberships.require(accountId, id, "owner").community;
+    return { joinNotices, attendanceNotices };
+  }
+
+  // Off stops new notices only; notices already posted stay.
+  updateChatNotices(accountId: string, id: string, { joinNotices, attendanceNotices, expected }: UpdateChatNotices): ChatNoticesSetting {
+    return this.db.transaction((tx) => {
+      const current = this.memberships.require(accountId, id, "owner").community;
+      if (current.joinNotices === joinNotices && current.attendanceNotices === attendanceNotices) return { joinNotices, attendanceNotices };
+      if (current.joinNotices !== expected.joinNotices || current.attendanceNotices !== expected.attendanceNotices) throw settingsConflict();
+      const updated = tx.update(community).set({ joinNotices, attendanceNotices }).where(eq(community.id, id)).returning().get();
+      return { joinNotices: updated.joinNotices, attendanceNotices: updated.attendanceNotices };
     }, { behavior: "immediate" });
   }
 }

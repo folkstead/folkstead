@@ -17,7 +17,9 @@ type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
 const hour = 3_600_000;
 const day = 24 * hour;
-const planningZone = "America/New_York";
+/** The zone the demo Meetups are planned in, and so the zone of every demo community. */
+export const demoTimeZone = "America/New_York";
+const planningZone = demoTimeZone;
 
 type Answer = "yes" | "maybe" | "no";
 type Mode = "in-person" | "online" | "hybrid";

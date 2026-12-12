@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateChatHistorySchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateDirectMessagesSchema } from "../../../../libs/contracts/src/community.js";
+import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateChatHistorySchema, updateChatNoticesSchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateCommunityTimeZoneSchema, updateDirectMessagesSchema } from "../../../../libs/contracts/src/community.js";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
 import { platformAccount, SessionGuard } from "../auth/session.guard.js";
 import { validation } from "../validation.js";
@@ -47,6 +47,21 @@ export class CommunitiesController {
   @Patch("communities/:id/settings/appearance")
   updateAppearance(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
     return this.communities.updateAppearance(platformAccount(request).id, id, validation(updateCommunityAppearanceSchema, body));
+  }
+
+  @Patch("communities/:id/settings/time-zone")
+  updateTimeZone(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.communities.updateTimeZone(platformAccount(request).id, id, validation(updateCommunityTimeZoneSchema, body));
+  }
+
+  @Get("communities/:id/settings/chat-notices")
+  chatNotices(@Req() request: Request, @Param("id") id: string) {
+    return this.communities.chatNotices(platformAccount(request).id, id);
+  }
+
+  @Patch("communities/:id/settings/chat-notices")
+  updateChatNotices(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.communities.updateChatNotices(platformAccount(request).id, id, validation(updateChatNoticesSchema, body));
   }
 
   @Get("communities/:id/settings/chat-history")

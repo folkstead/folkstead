@@ -2,7 +2,9 @@
 
 Status: Slice 1 was authorized on Dec 12, 2026 and its mockup approved the same
 day. Its build is paused until the remaining plans are written and put in one
-build order. Slices 2 to 13 are proposed. Product decisions are listed below.
+build order. Slice 9 (community time zone and notice switches) is implemented
+in PR #PRNUM. Slices 2 to 8 and 10 to 13 are proposed. Product decisions are
+listed below.
 
 This is the one plan for Chat slices still to build. It combines the earlier
 Chat content plan with the earlier list of Chat follow-ups, so photos, polls,
@@ -292,20 +294,24 @@ Status: implemented, authorized Dec 12, 2026.
   `UTC` and the current value when the list lacks them. A new Admin section,
   **Automatic Posts**, holds one form with On and Off radio groups for join
   and attendance notices, reusing the Direct Messages pattern. Both use the
-  existing expected-value conflict check and saved confirmations. Slices 10
+  existing expected-value conflict check and saved confirmations. The
+  Automatic Posts entry sits after Privacy & Access in the Admin list. Slices 10
   to 12 add their switches to Automatic Posts.
 - *Turning a notice off* stops new notices only. Notices already posted stay,
   as other messages do, and an attendance notice is still removed when its
   Yes ends. A Yes still waiting for its short delay when the switch is turned
   off is settled without posting.
-- *Publisher.* `ScheduledPosts` in the Chat module owns one unref'd timer,
+- *Publisher.* `ScheduledPosts` (`apps/api/src/chat/scheduled-posts.ts`, in
+  its own small module, since the Chat module already imports Meetups) owns one unref'd timer,
   the startup run, and retries. A post source registers with it and supplies
   its next due time and a `publishDue` step that runs in an immediate
   transaction, re-reads the community switch there, and returns the
   communities it posted to so their feeds wake. Attendance notices are the
   first source. Each post kind keeps a partial unique index over the
   community and its period (join: the membership; attendance: the member's
-  live notice for a Meetup), and inserts treat a conflict as already posted.
+  live notice for a Meetup), and a notice that already exists counts as
+  posted: the writer checks inside the immediate transaction and the index is
+  the backstop. One failing source does not stop another from posting.
   Slice 10 adds a daily kind keyed by the community's local date.
 - *Unread and notifications.* Notices are already excluded from unread counts
   and Home; tests keep that covered. Folkstead sends no push notifications yet.

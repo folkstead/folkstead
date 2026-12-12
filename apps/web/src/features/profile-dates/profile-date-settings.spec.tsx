@@ -8,7 +8,7 @@ import { ProfileDateSettingsPage } from "./profile-date-settings";
 
 const community: Community = {
   id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "Share food.",
-  guidelines: "Make room for everyone.", theme: "clay", hasLogo: false, membership: { displayName: "North", role: "owner" },
+  guidelines: "Make room for everyone.", theme: "clay", timeZone: "UTC", hasLogo: false, membership: { displayName: "North", role: "owner" },
 };
 
 const birthday = "20000000-0000-4000-8000-000000000001";

@@ -1,15 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import type { ReactNode } from "react";
-import type { ChatHistoryAccess, Community, DirectMessagesMode } from "@folkstead/contracts/community";
+import type { ChatHistoryAccess, ChatNoticesSetting, Community, DirectMessagesMode } from "@folkstead/contracts/community";
 import { BackLink, ChevronIcon, PageHeader, UnreadCount } from "@folkstead/ui/controls";
 import { IconTile, PanelHeading } from "@folkstead/ui/icons";
-import { ChatHistoryForm, DirectMessagesForm } from "./community-settings";
+import { AutomaticPostsForm, ChatHistoryForm, DirectMessagesForm } from "./community-settings";
 
 const adminSections = [
   { title: "Community Details", icon: "info", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
   { title: "Appearance", icon: "palette", to: "/c/$slug/admin/appearance", description: "Preview and choose a color theme for your community." },
   { title: "Privacy & Access", icon: "shield", to: "/c/$slug/admin/privacy-and-access", description: "See who can join and what members can share." },
+  { title: "Automatic Posts", icon: "chat", to: "/c/$slug/admin/automatic-posts", description: "Choose what Community Chat posts on its own, such as when someone joins." },
   { title: "Members & Invitations", icon: "users", to: "/c/$slug/admin/members-and-invitations", description: "Manage member access, invite people to join, and review outstanding invitations." },
   { title: "Profile Fields", icon: "list", to: "/c/$slug/admin/profile-fields", description: "Choose which dates members can add, organize them, and set the sharing options for each field." },
   { title: "Reports", icon: "flag", to: "/c/$slug/admin/reports", description: "Review reports about messages in Chat." },
@@ -39,6 +40,13 @@ export function AdminSection({ slug, children }: { slug: string; children: React
   return <>
     <BackLink><Link to="/c/$slug/admin" params={{ slug }}>Back to Admin</Link></BackLink>
     {children}
+  </>;
+}
+
+export function AutomaticPostsPage({ community, notices }: { community: Community; notices: ChatNoticesSetting }) {
+  return <>
+    <PageHeader eyebrow={community.name} title="Automatic Posts">Choose what Community Chat posts on its own.</PageHeader>
+    <AutomaticPostsForm community={community} notices={notices} />
   </>;
 }
 

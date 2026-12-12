@@ -1,0 +1,185 @@
+import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { router } from "./router";
+
+vi.mock("./auth-client", () => ({ auth: { signUp: { email: vi.fn() }, sendVerificationEmail: vi.fn(), signOut: vi.fn() } }));
+vi.mock("virtual:folkstead-changelog", () => ({ default: [] }));
+
+const container = document.createElement("div");
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const communityId = "635e6d96-edfa-417a-976d-5e7df718e19f";
+const owner = {
+  id: communityId, slug: "sunday-table", name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone.",
+  theme: "clay", timeZone: "Pacific/Auckland", hasLogo: false, membership: { displayName: "North", role: "owner" },
+};
+const settings = "/api/communities/" + communityId + "/settings/";
+
+type Call = { method: string; path: string; body: unknown };
+type Reply = Response | object | (() => Response);
+
+function mockApi(routes: Record<string, Reply>) {
+  const calls: Call[] = [];
+  const table = new Map<string, Reply>(Object.entries({ "GET /api/session": { email: "north@example.test" }, "GET /api/communities/sunday-table": owner, ...routes }));
+  vi.stubGlobal("fetch", vi.fn((input: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    calls.push({ method, path: input, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
+    const entry = table.get(method + " " + input.split("?")[0]);
+    if (entry === undefined) return Promise.resolve(new Response(null, { status: 404 }));
+    if (typeof entry === "function") return Promise.resolve(entry());
+    return Promise.resolve(entry instanceof Response ? entry : Response.json(entry));
+  }));
+  return calls;
+}
+
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+async function visit(path: string) {
+  const app = createRouter({ ...router.options, history: createMemoryHistory({ initialEntries: [path] }) });
+  await act(() => Promise.resolve(root.render(<RouterProvider router={app} />)));
+  await settle();
+}
+
+async function interact(action: () => void) {
+  await act(() => { action(); return Promise.resolve(); });
+  await settle();
+}
+
+function submit(form: string) {
+  container.querySelector(form + " button[type=submit]")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+}
+
+function choose(select: HTMLSelectElement | null, value: string) {
+  if (!select) throw new Error("Missing select");
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, value);
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+const alerts = () => [...container.querySelectorAll("[role=alert]")].map((alert) => alert.textContent);
+
+describe("the Time Zone panel on Community Details", () => {
+  const form = "form[aria-labelledby=time-zone-heading]";
+  const select = () => container.querySelector<HTMLSelectElement>(form + " select");
+
+  it("shows the saved zone with the field's hint, lists UTC and the saved value, and saves with the expected zone and a toast", async () => {
+    const calls = mockApi({ ["PATCH " + settings + "time-zone"]: { ...owner, timeZone: "Europe/Paris" } });
+    await visit("/c/sunday-table/admin/community-details");
+    expect(container.querySelector(form + " h2")?.textContent).toBe("Time Zone");
+    expect(container.querySelector(form + " label")?.textContent).toBe("Community time zone");
+    expect(select()?.value).toBe("Pacific/Auckland");
+    expect(container.querySelector(form + " .hint")?.textContent).toBe("Decides when a day starts for Chat’s scheduled posts, and is the starting zone for new Meetups.");
+    const options = [...(select()?.options ?? [])].map((option) => option.value);
+    expect(options).toEqual(expect.arrayContaining(["UTC", "Pacific/Auckland", "Europe/Paris"]));
+    expect(options).toEqual([...options].sort((left, right) => left.localeCompare(right)));
+    expect(new Set(options).size).toBe(options.length);
+    expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
+
+    await interact(() => choose(select(), "Europe/Paris"));
+    await interact(() => submit(form));
+    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ timeZone: "Europe/Paris", expectedTimeZone: "Pacific/Auckland" });
+    expect(container.querySelector(".toast")?.textContent).toBe("Community time zone saved.");
+  });
+
+  it("includes the saved zone when the browser does not list it", async () => {
+    mockApi({ "GET /api/communities/sunday-table": { ...owner, timeZone: "Etc/Unlisted" } });
+    await visit("/c/sunday-table/admin/community-details");
+    expect(select()?.value).toBe("Etc/Unlisted");
+  });
+
+  it("keeps the choice and offers a reload when the zone changed first", async () => {
+    mockApi({ ["PATCH " + settings + "time-zone"]: () => Response.json({ code: "COMMUNITY_SETTINGS_CONFLICT" }, { status: 409 }) });
+    await visit("/c/sunday-table/admin/community-details");
+    await interact(() => choose(select(), "Asia/Tokyo"));
+    await interact(() => submit(form));
+    expect(alerts().join()).toContain("These settings changed while you were editing.");
+    expect(select()?.value).toBe("Asia/Tokyo");
+  });
+});
+
+describe("the Automatic Posts page", () => {
+  const form = "form[aria-label='Automatic Posts']";
+  const path = settings + "chat-notices";
+  const radio = (name: string, value: string) => container.querySelector<HTMLInputElement>(`${form} input[name=${name}][value=${value}]`);
+
+  it("is listed in Admin with its description", async () => {
+    mockApi({});
+    await visit("/c/sunday-table/admin");
+    const link = [...container.querySelectorAll("nav[aria-label='Admin sections'] a")].find((item) => item.getAttribute("href")?.endsWith("/admin/automatic-posts"));
+    expect(link?.textContent).toContain("Automatic Posts");
+    expect(link?.textContent).toContain("Choose what Community Chat posts on its own, such as when someone joins.");
+  });
+
+  it("shows On and Off for each notice with its hint, and saves both with the expected values and a toast", async () => {
+    const calls = mockApi({
+      ["GET " + path]: { joinNotices: "on", attendanceNotices: "on" }, ["PATCH " + path]: { joinNotices: "off", attendanceNotices: "on" },
+    });
+    await visit("/c/sunday-table/admin/automatic-posts");
+    expect(container.querySelector("h1")?.textContent).toBe("Automatic Posts");
+    const groups = [...container.querySelectorAll(form + " fieldset")];
+    expect(groups.map((group) => group.querySelector("legend")?.textContent)).toEqual(["Join notices", "Attendance notices"]);
+    expect(groups.map((group) => [...group.querySelectorAll("label")].map((label) => label.textContent?.trim()))).toEqual([["On", "Off"], ["On", "Off"]]);
+    expect(groups.map((group) => group.querySelector(".hint")?.textContent)).toEqual([
+      "Posts a notice in Community Chat when someone joins.",
+      "Posts a notice when someone says Yes to a Meetup. It names them only if they chose to share their attendance.",
+    ]);
+    expect(container.querySelector(form + " > .hint")?.textContent).toBe("Turning a notice off stops new ones. Notices already posted stay.");
+    expect(radio("joinNotices", "on")?.checked).toBe(true);
+    expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
+
+    await interact(() => radio("joinNotices", "off")?.click());
+    await interact(() => submit(form));
+    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({
+      joinNotices: "off", attendanceNotices: "on", expected: { joinNotices: "on", attendanceNotices: "on" },
+    });
+    expect(container.querySelector(".toast")?.textContent).toBe("Automatic posts saved.");
+  });
+
+  it("starts from the saved choices, and keeps the draft with a reload offer when they changed first", async () => {
+    mockApi({
+      ["GET " + path]: { joinNotices: "off", attendanceNotices: "on" },
+      ["PATCH " + path]: () => Response.json({ code: "COMMUNITY_SETTINGS_CONFLICT" }, { status: 409 }),
+    });
+    await visit("/c/sunday-table/admin/automatic-posts");
+    expect(radio("joinNotices", "off")?.checked).toBe(true);
+    await interact(() => radio("attendanceNotices", "off")?.click());
+    await interact(() => submit(form));
+    expect(alerts().join()).toContain("These settings changed while you were editing.");
+    expect(radio("attendanceNotices", "off")?.checked).toBe(true);
+  });
+
+  it("is not available to a member who is not an owner", async () => {
+    mockApi({ "GET /api/communities/sunday-table": { ...owner, membership: { displayName: "North", role: "member" } }, ["GET " + path]: { joinNotices: "on", attendanceNotices: "on" } });
+    await visit("/c/sunday-table/admin/automatic-posts");
+    expect(container.querySelector(form)).toBeNull();
+  });
+});
+
+describe("planning a Meetup in the community's zone", () => {
+  it("starts a new Meetup in the community zone, not the device zone", async () => {
+    mockApi({});
+    await visit("/c/sunday-table/meetups/new");
+    expect(container.querySelector<HTMLInputElement>("[name=planningZone]")?.value).toBe("Pacific/Auckland");
+  });
+
+  it("starts a new time ballot in the community zone", async () => {
+    mockApi({});
+    await visit("/c/sunday-table/meetups/find-a-time");
+    expect(container.querySelector<HTMLInputElement>("[name=planningZone]")?.value).toBe("Pacific/Auckland");
+  });
+});

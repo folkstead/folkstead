@@ -8,6 +8,7 @@ import { generatedInvitationSchema } from "../../../../libs/contracts/src/invita
 import { meetupDetailSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { chatMessage, meetupRsvp, membership, user } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
+import { recordAttendance, recordMemberJoined } from "./chat-notices.js";
 
 const people = ["owner", "alice", "bob", "carol", "dave", "erin", "newcomer", "outsider"] as const;
 type Person = (typeof people)[number];
@@ -507,10 +508,149 @@ it("never lets a scheduling failure escape, and retries", async () => {
   try {
     const select = vi.spyOn(app.db, "select").mockImplementationOnce(() => { throw new Error("database unavailable"); });
     expect(() => app.attendanceNotices().arm()).not.toThrow();
-    expect(log).toHaveBeenCalledWith("A Folkstead chat attendance notice could not be scheduled.");
+    expect(log).toHaveBeenCalledWith("A Folkstead scheduled post could not be scheduled.");
     select.mockRestore();
   } finally {
     log.mockRestore();
+    await app.close();
+  }
+});
+
+async function setNotices(app: Awaited<ReturnType<typeof openScenario>>["app"], cookie: string, communityId: string, settings: { joinNotices: "on" | "off"; attendanceNotices: "on" | "off" }) {
+  const response = await app.request(`/api/communities/${communityId}/settings/chat-notices`, {
+    method: "PATCH", cookie, json: { ...settings, expected: { joinNotices: "on", attendanceNotices: "on" } },
+  });
+  expect(response.status).toBe(200);
+}
+
+it("posts no join notice while join notices are off, in that community only, and posts again once they are back on", heavy, async () => {
+  const { app, cookie, createCommunity, join, notices } = await openScenario();
+  try {
+    const quiet = await createCommunity("Quiet joins");
+    const loud = await createCommunity("Loud joins");
+    await setNotices(app, cookie("owner"), quiet, { joinNotices: "off", attendanceNotices: "on" });
+
+    await join(quiet, "alice", "Alice");
+    await join(loud, "bob", "Bob");
+    expect(await notices(quiet)).toEqual([]);
+    expect((await notices(loud)).map(({ author }) => author?.displayName)).toEqual(["Bob"]);
+    // Alice is a full member; only the notice is missing.
+    expect(app.db.select({ id: membership.id }).from(membership).where(eq(membership.communityId, quiet)).all()).toHaveLength(2);
+
+    const response = await app.request(`/api/communities/${quiet}/settings/chat-notices`, {
+      method: "PATCH", cookie: cookie("owner"), json: { joinNotices: "on", attendanceNotices: "on", expected: { joinNotices: "off", attendanceNotices: "on" } },
+    });
+    expect(response.status).toBe(200);
+    await join(quiet, "carol", "Carol");
+    expect((await notices(quiet)).map(({ author }) => author?.displayName)).toEqual(["Carol"]);
+  } finally {
+    await app.close();
+  }
+});
+
+it("settles a Yes without posting when attendance notices are turned off before its delay ends, and keeps notices already posted", heavy, async () => {
+  const { app, cookie, createCommunity, addMember, createMeetup, rsvp, notices } = await openScenario();
+  try {
+    const communityId = await createCommunity("Attendance off");
+    addMember(communityId, "alice", "Alice");
+    addMember(communityId, "bob", "Bob");
+    const meetupId = await createMeetup(communityId);
+    await rsvp(communityId, meetupId, "alice", "yes");
+    app.publishDueAttendance(later());
+    expect(await notices(communityId)).toHaveLength(1);
+
+    await rsvp(communityId, meetupId, "bob", "yes");
+    expect(app.db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp).all().filter(({ due }) => due !== null)).toHaveLength(1);
+    await setNotices(app, cookie("owner"), communityId, { joinNotices: "on", attendanceNotices: "off" });
+
+    expect(app.publishDueAttendance(later())).toBe(0);
+    expect(app.db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp).all().every(({ due }) => due === null)).toBe(true);
+    // Alice's earlier notice stays, and Bob's is not posted later when the switch comes back on.
+    expect((await notices(communityId)).map(({ author }) => author?.displayName)).toEqual(["Alice"]);
+    const response = await app.request(`/api/communities/${communityId}/settings/chat-notices`, {
+      method: "PATCH", cookie: cookie("owner"), json: { joinNotices: "on", attendanceNotices: "on", expected: { joinNotices: "on", attendanceNotices: "off" } },
+    });
+    expect(response.status).toBe(200);
+    expect(app.publishDueAttendance(later())).toBe(0);
+    expect((await notices(communityId)).map(({ author }) => author?.displayName)).toEqual(["Alice"]);
+
+    // While off, a notice that is still live is removed when its Yes ends; a new Yes posts nothing.
+    await setNotices(app, cookie("owner"), communityId, { joinNotices: "on", attendanceNotices: "off" });
+    await rsvp(communityId, meetupId, "alice", "no");
+    expect(await notices(communityId)).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+it("keeps posting to a community whose neighbour turned attendance notices off", heavy, async () => {
+  const { app, cookie, createCommunity, addMember, createMeetup, rsvp, notices } = await openScenario();
+  try {
+    const off = await createCommunity("Neighbour off");
+    const on = await createCommunity("Neighbour on", "alice");
+    addMember(off, "bob", "Bob");
+    addMember(on, "carol", "Carol");
+    await setNotices(app, cookie("owner"), off, { joinNotices: "on", attendanceNotices: "off" });
+    await rsvp(off, await createMeetup(off), "bob", "yes");
+    await rsvp(on, await createMeetup(on, "alice"), "carol", "yes");
+    expect(app.publishDueAttendance(later())).toBe(1);
+    expect(await notices(off)).toEqual([]);
+    expect((await notices(on, "alice")).map(({ author }) => author?.displayName)).toEqual(["Carol"]);
+  } finally {
+    await app.close();
+  }
+});
+
+it("settles a Yes that came due while the API was down without posting when the switch is off", heavy, async () => {
+  const { app, cookie, createCommunity, addMember, createMeetup, rsvp, notices } = await openScenario();
+  try {
+    const communityId = await createCommunity("Off at startup");
+    addMember(communityId, "erin", "Erin");
+    await rsvp(communityId, await createMeetup(communityId), "erin", "yes");
+    await setNotices(app, cookie("owner"), communityId, { joinNotices: "on", attendanceNotices: "off" });
+    app.db.update(meetupRsvp).set({ chatNoticeDueAt: new Date(Date.now() - 1_000) }).run();
+    await app.restart();
+    expect(await notices(communityId)).toEqual([]);
+    expect(app.db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp).all()).toEqual([{ due: null }]);
+  } finally {
+    await app.close();
+  }
+});
+
+it("treats a notice that its unique index already holds as posted, and publishing twice posts once", heavy, async () => {
+  const { app, createCommunity, addMember, createMeetup, rsvp, notices } = await openScenario();
+  try {
+    const communityId = await createCommunity("Twice");
+    const aliceId = addMember(communityId, "alice", "Alice");
+    const meetupId = await createMeetup(communityId);
+    await rsvp(communityId, meetupId, "alice", "yes");
+    expect(app.publishDueScheduledPosts(later())).toBe(1);
+    expect(app.publishDueScheduledPosts(later())).toBe(0);
+    expect(await notices(communityId)).toHaveLength(1);
+
+    const now = new Date();
+    const results = app.db.transaction((tx) => [
+      recordAttendance(tx, communityId, aliceId, meetupId, true, now),
+      recordMemberJoined(tx, communityId, aliceId, now),
+      recordMemberJoined(tx, communityId, aliceId, now),
+    ], { behavior: "immediate" });
+    expect(results.map((row) => row !== undefined)).toEqual([false, true, false]);
+    expect((await notices(communityId)).map(({ notice }) => notice?.kind)).toEqual(["meetup-attendance", "member-joined"]);
+  } finally {
+    await app.close();
+  }
+});
+
+it("keeps publishing the other sources when one scheduled post source fails, then reports the failure", heavy, async () => {
+  const { app, createCommunity, addMember, createMeetup, rsvp, notices } = await openScenario();
+  try {
+    const communityId = await createCommunity("Failing source");
+    addMember(communityId, "alice", "Alice");
+    await rsvp(communityId, await createMeetup(communityId), "alice", "yes");
+    app.scheduledPosts().register({ name: "failing", nextDueAt: () => undefined, publishDue: () => { throw new Error("source unavailable"); } });
+    expect(() => app.publishDueScheduledPosts(later())).toThrow(AggregateError);
+    expect(await notices(communityId)).toHaveLength(1);
+  } finally {
     await app.close();
   }
 });

@@ -6,10 +6,24 @@ export const communityThemeSchema = z.enum(communityThemes);
 export const communityRoleSchema = z.enum(["owner", "member"]);
 export const chatHistoryAccessSchema = z.enum(["all", "after-join"]);
 export const directMessagesModeSchema = z.enum(["on", "off"]);
+export const noticeModeSchema = z.enum(["on", "off"]);
 const communityLogoVersionSchema = z.string().regex(/^[a-f0-9]{16}$/);
 export const expectedCommunityLogoVersionHeader = "x-expected-logo-version";
 export const noCommunityLogoVersion = "none";
 export const expectedCommunityLogoVersionSchema = z.union([communityLogoVersionSchema, z.literal(noCommunityLogoVersion)]);
+
+/** An IANA zone name the runtime accepts. It is stored as given, not canonicalized. */
+export const communityTimeZoneSchema = z.string().trim().max(100, "Choose a valid time zone.")
+  .regex(/^[A-Za-z][A-Za-z0-9_+/\-]*$/, "Choose a valid time zone.")
+  .refine((timeZone) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone });
+      return true;
+    } catch (error) {
+      if (error instanceof RangeError) return false;
+      throw error;
+    }
+  }, "Choose a valid time zone.");
 
 export const createCommunitySchema = z.object({
   name: z.string().trim().min(1, "Enter a community name.").max(70),
@@ -17,16 +31,22 @@ export const createCommunitySchema = z.object({
   displayName: displayNameSchema,
   guidelines: z.string().trim().min(1, "Enter community guidelines.").max(1_000),
   theme: communityThemeSchema,
+  timeZone: communityTimeZoneSchema.optional(),
 }).strict();
 
 export const communityDetailsSchema = createCommunitySchema.pick({ name: true, purpose: true, guidelines: true });
 export const updateCommunityDetailsSchema = communityDetailsSchema.extend({ expected: communityDetailsSchema });
 export const updateCommunityAppearanceSchema = z.strictObject({ theme: communityThemeSchema, expectedTheme: communityThemeSchema });
+export const updateCommunityTimeZoneSchema = z.strictObject({ timeZone: communityTimeZoneSchema, expectedTimeZone: communityTimeZoneSchema });
 
 export const chatHistorySettingSchema = z.strictObject({ chatHistory: chatHistoryAccessSchema });
 export const updateChatHistorySchema = z.strictObject({ chatHistory: chatHistoryAccessSchema, expectedChatHistory: chatHistoryAccessSchema });
 export const directMessagesSettingSchema = z.strictObject({ directMessages: directMessagesModeSchema });
 export const updateDirectMessagesSchema = z.strictObject({ directMessages: directMessagesModeSchema, expectedDirectMessages: directMessagesModeSchema });
+export const chatNoticesSettingSchema = z.strictObject({ joinNotices: noticeModeSchema, attendanceNotices: noticeModeSchema });
+export const updateChatNoticesSchema = z.strictObject({
+  joinNotices: noticeModeSchema, attendanceNotices: noticeModeSchema, expected: chatNoticesSettingSchema,
+});
 
 export const communitySchema = z.object({
   id: z.uuid(),
@@ -35,6 +55,7 @@ export const communitySchema = z.object({
   purpose: z.string(),
   guidelines: z.string(),
   theme: communityThemeSchema,
+  timeZone: z.string(),
   hasLogo: z.boolean(),
   logoVersion: communityLogoVersionSchema.optional(),
   membership: z.object({ displayName: displayNameSchema, role: communityRoleSchema }),
@@ -53,3 +74,7 @@ export type DirectMessagesMode = z.infer<typeof directMessagesModeSchema>;
 export type DirectMessagesSetting = z.infer<typeof directMessagesSettingSchema>;
 export type UpdateDirectMessages = z.infer<typeof updateDirectMessagesSchema>;
 export type UpdateCommunityAppearance = z.infer<typeof updateCommunityAppearanceSchema>;
+export type NoticeMode = z.infer<typeof noticeModeSchema>;
+export type ChatNoticesSetting = z.infer<typeof chatNoticesSettingSchema>;
+export type UpdateChatNotices = z.infer<typeof updateChatNoticesSchema>;
+export type UpdateCommunityTimeZone = z.infer<typeof updateCommunityTimeZoneSchema>;
