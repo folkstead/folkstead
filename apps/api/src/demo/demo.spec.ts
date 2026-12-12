@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import * as schema from "../db/schema.js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { eq, is, sql } from "drizzle-orm";
+import { and, eq, is, sql } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { communitiesSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
 import { memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
@@ -24,6 +24,30 @@ async function enter(persona: string) {
   const value = response.headers.getSetCookie().find((cookie) => cookie.startsWith("folkstead-demo-test.session_token="));
   if (!value) throw new Error("Expected demo session cookie");
   return value.split(";", 1).join("");
+}
+
+const seededPicks = [
+  { name: "Dylan H", options: ["Can set up"], shared: false },
+  { name: "Lisa M", options: ["Can drive"], shared: true },
+  { name: "Val M", options: ["Can host", "Can set up"], shared: true },
+];
+
+/** Every seeded Volunteer interests entry with its membership's display name and chosen option labels. */
+function volunteerPicks(testApp: TestApp) {
+  const entries = testApp.db.select({ name: schema.membership.displayName, shared: schema.profileDateEntry.shared, value: schema.profileDateEntry.value, version: schema.profileDateEntry.version,
+    membershipId: schema.profileDateEntry.membershipId, fieldId: schema.profileDateEntry.fieldId })
+    .from(schema.profileDateEntry).innerJoin(schema.membership, eq(schema.membership.id, schema.profileDateEntry.membershipId))
+    .innerJoin(schema.profileDateField, and(eq(schema.profileDateField.communityId, schema.profileDateEntry.communityId),
+      eq(schema.profileDateField.id, schema.profileDateEntry.fieldId)))
+    .where(eq(schema.profileDateField.type, "choice")).all();
+  expect(entries.every(({ value, version }) => value === null && version === 1)).toBe(true);
+  return entries.map(({ name, shared, membershipId, fieldId }) => ({
+    name, shared,
+    options: testApp.db.select({ label: schema.profileFieldOption.label }).from(schema.profileFieldChoice)
+      .innerJoin(schema.profileFieldOption, eq(schema.profileFieldOption.id, schema.profileFieldChoice.optionId))
+      .where(sql`${schema.profileFieldChoice.membershipId} = ${membershipId} and ${schema.profileFieldChoice.fieldId} = ${fieldId}`).all()
+      .map(({ label }) => label).sort(),
+  })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 async function dateSettings(testApp: TestApp, communityId: string, cookie: string) {
@@ -54,7 +78,7 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   expect(new Set(folded).size).toBe(folded.length);
   expect(directory.members.filter(({ owner }) => owner).map(({ displayName }) => displayName)).toEqual(["Mary B"]);
   const tableDates = await dateSettings(app, first.id, mary);
-  expect(tableDates.fields.map(({ name, format }) => ({ name, format }))).toEqual([
+  expect(tableDates.fields.map((field) => ({ name: field.name, format: field.type === "date" ? field.format : field.type }))).toEqual([
     { name: "Birthday", format: "month-day" }, { name: "Joined", format: "full-date" },
   ]);
   expect(tableDates.layout).toEqual({ fieldIds: tableDates.fields.map(({ id }) => id), sections: [] });
@@ -74,13 +98,28 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   expect((await app.request("/api/communities/mahjong-2", { cookie: await enter("lisa-m") })).status).toBe(404);
   const kyle = await enter("kyle-g");
   const sambaDates = await dateSettings(app, second.id, kyle);
-  const firstParade = sambaDates.fields.find(({ name, format }) => name === "First Parade" && format === "full-date");
+  const firstParade = sambaDates.fields.find((field) => field.name === "First Parade" && field.type === "date" && field.format === "full-date");
   if (!firstParade) throw new Error("Expected First Parade");
   expect(sambaDates.layout.fieldIds).toHaveLength(2);
   expect(sambaDates.layout.sections).toMatchObject([{
     name: "Samba journey", icon: "star", fieldIds: [], subsections: [{ name: "Milestones", fieldIds: [firstParade.id] }],
   }]);
   expect(app.db.select().from(schema.profileDateEntry).all().length).toBeGreaterThan(0);
+  const social = rows.find((row) => row.name === "Social Group 1");
+  if (!social) throw new Error("Expected Social Group 1");
+  const socialDates = await dateSettings(app, social.id, await enter("debbie-n"));
+  expect(socialDates.fields.map((field) => field.type === "date"
+    ? { name: field.name, type: field.type, format: field.format }
+    : { name: field.name, type: field.type, sharing: field.sharing, helpText: field.helpText, options: field.options.map(({ label }) => label) })).toEqual([
+    { name: "Birthday", type: "date", format: "month-day" },
+    { name: "Joined", type: "date", format: "full-date" },
+    {
+      name: "Volunteer interests", type: "choice", sharing: "community-visible", helpText: "Tick anything you\u2019re happy to help with.",
+      options: ["Can host", "Can drive", "Can set up", "Can bring food"],
+    },
+  ]);
+  expect(socialDates.layout.fieldIds).toEqual(socialDates.fields.map(({ id }) => id));
+  expect(volunteerPicks(app)).toEqual(seededPicks);
   const kyleRows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: kyle })).json());
   expect(kyleRows.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Mahjong 1", "Samba 1"]);
   expect((await app.request("/api/dev/demo/enter/other", { method: "POST" })).status).toBe(404);
@@ -184,6 +223,7 @@ it("resets created domain data, removes old logos, and rejects old invitation to
     expect(app.db.select().from(table).all()).toEqual([]);
   }
   const next = await enter("mary-b");
+  expect(volunteerPicks(app)).toEqual(seededPicks);
   const fresh = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: next })).json())
     .find((row) => row.membership.role === "owner");
   if (!fresh) throw new Error("Expected fresh owner community");

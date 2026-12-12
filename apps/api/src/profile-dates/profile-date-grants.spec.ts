@@ -59,8 +59,8 @@ async function scenario(name: string, sharing: Sharing = "selected-members") {
     sharer: join(communityId, "sharer", "Sam Sharer"), recipient: join(communityId, "recipient", "Rae Recipient"),
     bystander: join(communityId, "bystander", "Bo Bystander"),
   };
-  const field = { id: randomUUID(), name: "Birthday", format: "month-day", helpText: "", archived: false, sharing };
-  const other = { id: randomUUID(), name: "Anniversary", format: "month-day", helpText: "", archived: false, sharing };
+  const field = { id: randomUUID(), name: "Birthday", type: "date", format: "month-day", helpText: "", archived: false, sharing };
+  const other = { id: randomUUID(), name: "Anniversary", type: "date", format: "month-day", helpText: "", archived: false, sharing };
   const layout = { fieldIds: [field.id, other.id], sections: [] };
   const base = { fields: [field, other], layout };
   async function saveSettings(expectedRevision: number, policies: [Sharing, Sharing] = [sharing, sharing], archived = false) {
@@ -107,7 +107,7 @@ it("only selected active members read a selectively shared date", async () => {
   const s = await scenario("Selected readers");
   expect((await share(s, [s.ids.recipient])).status).toBe(204);
   const read = await profile(s, "recipient");
-  expect(read.fields).toEqual([{ id: s.field.id, name: "Birthday", format: "month-day", value: "04-01", audience: "selected-members" }]);
+  expect(read.fields).toEqual([{ id: s.field.id, name: "Birthday", type: "date", format: "month-day", value: "04-01", audience: "selected-members" }]);
   expect(read.isViewer).toBe(false);
   for (const viewer of ["bystander", "owner"] as const) {
     expect(await profile(s, viewer)).toMatchObject({ fields: [], layout: emptyLayout, isViewer: false });

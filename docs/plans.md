@@ -15,18 +15,19 @@ slice per implementation thread and leave the next slice for its own handoff.
 | Document | Status | Read when |
 | --- | --- | --- |
 | [Engineering principles](engineering-principles.md) | Approved | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
-| [Community Admin](plans/community-admin.md) | Slices 1–2 and 5–8 merged; Slice 3 superseded; Slice 9 authorized; Slice 4 designed and paused | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
+| [Community Admin](plans/community-admin.md) | Slices 1–2 and 5–8 merged; Slice 3 superseded; Slice 9 implemented; Slice 4 designed and paused | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
 | [Copyable community invitations](plans/copyable-community-invitations.md) | Approved | Reviewing owner-generated invitation links for verified recipients |
 | [Community email requirements](plans/community-email-policy.md) | Email-free joining confirmed with two owner policies; passkey spike re-verified against `master` on Dec 11, 2026; integration proposed | Designing owner email policies, email-free sign-in and recovery, or unbound invitation links |
 | [Meetups and Chat](plans/meetups-and-chat.md) | First Meetup slice merged | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Upcoming priorities, calendar download, and change notices, Meet again, and time ballot merged; instant Upcoming and Past switching merged in PR #76; optional cross-fade implemented | Reviewing Meetup change notices or starting the next Meetup follow-up |
+| [Meeting slot discovery](plans/meeting-slot-discovery.md) | Proposed; direction chosen, not designed or authorized | Planning time preferences, decline reasons, or suggested Meetup times |
 | [Community Chat](plans/community-chat.md) | Slices 1–3 merged; compact layout, history setting, and Slice 4 implemented; Slice 5 authorized | Reviewing message search, pins, and the compact layout, or planning history access, member reporting, or direct messages |
 | [Communities Dashboard](plans/communities-dashboard.md) | Slices 1–3 merged | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships |
 | [Community Dashboard](plans/community-dashboard.md) | Slices 1–3 merged; Slice 4 proposed | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
 | [First journey review fixes](plans/first-journey-review-fixes.md) | Implemented; tested and merged in PR #2; CI passed | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
 | [Product scope](plans/product-scope.md) | Confirmed scope; some details open | Checking goals, features, privacy, naming, or exclusions |
 | [Monetization](plans/monetization.md) | Pilot approved; billing proposed | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
-| [Profile fields and Profile Dates](plans/profile-fields.md) | First slice, per-field sharing, and Selected Members merged | Planning field types, community-defined dates, profile layout, and member sharing |
+| [Profile fields and Profile Dates](plans/profile-fields.md) | First slice, per-field sharing, and Selected Members merged; Choice (multiple selection) implemented | Planning field types, community-defined dates, profile layout, and member sharing |
 | [Members directory](plans/members-directory.md) | Initial slice, Owner label, and unique names merged | Browsing a community’s members and opening their shared profiles |
 | [Accounts and owner access](plans/accounts-and-owner-access.md) | Account model, lifecycle defaults, retention defaults, report support access, and optional profile copying direction confirmed; operational details open | Designing identity, permissions, onboarding, or account lifecycle |
 | [Architecture options](plans/architecture.md) | Initial stack selected; operational decisions remain | Choosing stack, routing, storage, or tenancy; also read account boundaries |
@@ -69,7 +70,8 @@ messages). The Chat history setting and Slice 4 (member reporting) are
 implemented. Also authorized on Dec 11, 2026:
 [Discussions](plans/discussions.md) Slices 3 and 4 and
 [Community Admin](plans/community-admin.md) Slice 9 (community-visible
-Volunteer interests), each in its own PR.
+Volunteer interests), each in its own PR. Community Admin Slice 9 is
+implemented.
 
 Designed and paused: Community Admin Slice 4 (ownership transfer).
 

@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
 import { PlusIcon } from "./profile-date-settings-controls";
 
 export const dateTemplate = "date-template";
+export const choiceTemplate = "choice-template";
+export type WidgetKind = "date" | "choice";
 
 export interface DatePlacement {
   container: string;
@@ -93,20 +95,30 @@ export function DateDragCanvas({ children, onDrop, onDragStart, announce }: {
     }}>
     {children}
     <DragOverlay className="date-drag-preview" dropAnimation={null}>
-      {(source) => <span aria-hidden="true">{typeof source.data.name === "string" ? source.data.name : "Date"}</span>}
+      {(source) => <span aria-hidden="true">{typeof source.data.name === "string" ? source.data.name : "Field"}</span>}
     </DragOverlay>
   </DragDropProvider>;
 }
 
-export function DateToolbox({ id, disabled, onAdd }: { id: string; disabled: boolean; onAdd: () => void }) {
-  const drag = useDraggable({ id: dateTemplate, disabled, data: { name: "Date" } });
+function ToolboxWidget({ template, kind, id, disabled, onAdd }: {
+  template: string; kind: WidgetKind; id: string; disabled: boolean; onAdd: () => void;
+}) {
+  const label = kind === "date" ? "Date" : "Choice";
+  const drag = useDraggable({ id: template, disabled, data: { name: label } });
+  return <button type="button" id={id} className="date-toolbox-widget" ref={drag.ref} disabled={disabled}
+    aria-label={`Add ${kind}`} data-dragging={drag.isDragging || undefined} onClick={onAdd}>
+    <span aria-hidden="true">⠿</span> {label}
+  </button>;
+}
+
+export function DateToolbox({ dateId, choiceId, disabled, onAdd }: {
+  dateId: string; choiceId: string; disabled: boolean; onAdd: (kind: WidgetKind) => void;
+}) {
   return <section className="date-toolbox" aria-label="Widget Toolbox">
     <h3>Widgets</h3>
-    <button type="button" id={id} className="date-toolbox-widget" ref={drag.ref} disabled={disabled}
-      aria-label="Add date" data-dragging={drag.isDragging || undefined} onClick={onAdd}>
-      <span aria-hidden="true">⠿</span> Date
-    </button>
-    <p className="hint">Drag Date into the layout, or select it to add one.</p>
+    <ToolboxWidget template={dateTemplate} kind="date" id={dateId} disabled={disabled} onAdd={() => onAdd("date")} />
+    <ToolboxWidget template={choiceTemplate} kind="choice" id={choiceId} disabled={disabled} onAdd={() => onAdd("choice")} />
+    <p className="hint">Drag a widget into the layout, or select it to add one.</p>
   </section>;
 }
 
@@ -129,11 +141,11 @@ export function DateWidget({ id, name, container, disabled, selected, children }
 export function DateEndTarget({ container, disabled }: { container: string; disabled: boolean }) {
   const drop = useDroppable({ id: `end:${container}`, disabled, data: { container, before: null }, collisionDetector: pointerIntersection });
   return <div className="date-end-target" aria-hidden="true" data-date-drop-end data-drop-target={drop.isDropTarget || undefined} ref={drop.ref}>
-    <span>Drop date here</span>
+    <span>Drop field here</span>
   </div>;
 }
 
-export function DateAddMenu({ name, id, disabled, onAdd }: { name: string; id: string; disabled: boolean; onAdd: () => void }) {
+export function DateAddMenu({ name, id, disabled, onAdd }: { name: string; id: string; disabled: boolean; onAdd: (kind: WidgetKind) => void }) {
   const [open, setOpen] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
   const option = useRef<HTMLButtonElement>(null);
@@ -157,7 +169,8 @@ export function DateAddMenu({ name, id, disabled, onAdd }: { name: string; id: s
       <PlusIcon />
     </button>
     {open && !disabled && <div className="date-add-menu-popup" id={popupId}>
-      <button type="button" className="date-text-button" ref={option} onClick={() => { setOpen(false); onAdd(); }}>Date</button>
+      <button type="button" className="date-text-button" ref={option} onClick={() => { setOpen(false); onAdd("date"); }}>Date</button>
+      <button type="button" className="date-text-button" onClick={() => { setOpen(false); onAdd("choice"); }}>Choice</button>
     </div>}
   </div>;
 }
