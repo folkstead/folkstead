@@ -1,7 +1,7 @@
 # Meetup Follow-ups Implementation Plan
 
 Status: Upcoming Meetup priorities and calendar download merged in PRs #15 and
-#19. Meetup change notices merged in PR #23. Meet again, the time ballot, and instant Upcoming and Past switching are implemented. An optional cross-fade is proposed.
+#19. Meetup change notices merged in PR #23. Meet again, the time ballot, instant Upcoming and Past switching, and the optional cross-fade are implemented.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
@@ -31,7 +31,7 @@ PR. Hands-on testing and explicit merge approval apply separately to each PR.
 | 4 | [Meet again](#4-meet-again) | Shipped Meetups. Coordinate details-page edits with 2 |
 | 5 | [Time ballot](#5-time-ballot) | 1 for the Upcoming page. Coordinate proposal-form changes with 4 |
 | 6 | [Instant Upcoming and Past switching](#6-instant-upcoming-and-past-switching) | 1 and 5 for the Upcoming page. Implemented |
-| 7 | [Upcoming and Past cross-fade](#7-upcoming-and-past-cross-fade) | 6. Optional, its own PR so it can be reverted alone |
+| 7 | [Upcoming and Past cross-fade](#7-upcoming-and-past-cross-fade) | 6. Optional, its own PR so it can be reverted alone. Implemented |
 
 The order is a priority recommendation. Avoid concurrent editing of the same
 Meetup files. Each section below defines a complete user outcome and the tests
@@ -295,7 +295,7 @@ with no progress bar. Press Refresh and confirm the list updates.
 
 ## 7. Upcoming and Past cross-fade
 
-Status: Proposed. Optional.
+Status: Implemented. Optional.
 
 Add a light cross-fade when the list changes between **Upcoming** and **Past**.
 Keep it in its own PR so reverting it leaves Slice 6 intact.
@@ -318,6 +318,23 @@ Keep it in its own PR so reverting it leaves Slice 6 intact.
 fades, briefly, with no flash of the header or tabs and no visible delay. With
 reduced motion on, the swap is immediate. Keep this slice only if it looks
 better than Slice 6 alone.
+
+**As implemented.**
+
+- The **Upcoming** and **Past** links set the router's `viewTransition` option,
+  unless the viewer prefers reduced motion. No other link or route uses it. The
+  router wraps only the commit in the transition, after the chosen view's data
+  arrives, so a slow load still shows the busy list from Slice 6.
+- `.meetup-view` has `view-transition-name: meetup-view`. Its fade and size
+  change last 150 ms. The page snapshot (`root`) does not animate, so the
+  header, **Find a time**, and the tabs stay still.
+- Without `document.startViewTransition`, the router commits directly and the
+  switch is the Slice 6 swap. Under reduced motion the links start no
+  transition.
+- Journey tests cover the missing API, one transition per view switch and none
+  for Refresh or other navigation, and no transition under reduced motion.
+  Reverting the slice means reverting the link option, the CSS block after
+  `.meetup-view[aria-busy="true"]`, and those tests.
 
 ## Later candidates and boundaries
 

@@ -204,6 +204,16 @@ main { padding-top: 16px; }
 }
 .meetup-toolbar { gap: var(--space-2); }
 .meetup-view[aria-busy="true"] { opacity: .6; }
+/* Only the Meetup view links start view transitions; the page header and tabs stay still. */
+.meetup-view { view-transition-name: meetup-view; }
+:root:has(.meetup-view)::view-transition-group(root),
+:root:has(.meetup-view)::view-transition-old(root),
+:root:has(.meetup-view)::view-transition-new(root) { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(meetup-view),
+  ::view-transition-old(meetup-view),
+  ::view-transition-new(meetup-view) { animation-duration: 150ms; }
+}
 .meetup-group { gap: var(--space-3); }
 .meetup-group > h2 { margin-bottom: 0; }
 .meetup-card { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
