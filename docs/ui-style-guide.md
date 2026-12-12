@@ -222,7 +222,9 @@ need the same thing.
 - **Icon tiles.** Use `IconTile` for a decorative icon in a tinted square
   beside a settings row (large) or, through `PanelHeading`, a panel heading
   (small). Icons are `aria-hidden` and never replace the text. Do not add them
-  to buttons, the desktop community tabs, member lists, or community cards. See
+  to buttons, the desktop community tabs, member lists, or community cards. The
+  one exception is the community switcher's three platform links, which carry
+  bare 20px muted icons with no tile. See
   [Card icons](plans/visual-foundation.md#card-icons).
 - **Avatars and marks.** People are circles. Communities are rounded squares.
   Fall back to the first letter of the name. Use the large avatar beside a
@@ -366,7 +368,8 @@ display mode icon button, and the account menu. The switcher is a pill beside
 the brand: inside a community it shows that community's mark and name, and on
 platform pages it reads Communities. It opens a menu under the header, or a
 bottom sheet on phones, that lists the member's communities with unread counts,
-then Communities Dashboard, Your Communities, and Create a community. On
+then Communities Dashboard, Your Communities, and Create a community, each
+with a bare muted line icon and no tile. On
 phones the switcher replaces the wordmark and version so a long name can
 truncate. Development builds and the hosted demo add a Debug menu just before
 the display mode button. The account menu shows who is signed in, Staff Reports

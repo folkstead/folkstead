@@ -5,6 +5,7 @@ import type { Community } from "../../../../libs/contracts/src/community";
 import { communityUnreadTotalsSchema } from "../../../../libs/contracts/src/communities-dashboard";
 import type { CommunityUnreadTotals } from "../../../../libs/contracts/src/communities-dashboard";
 import { Button, ChevronIcon, Skeleton, SkeletonList, UnreadCount } from "../../../../libs/ui/src/controls";
+import { Icon } from "../../../../libs/ui/src/icons";
 import { ApiError, api } from "../api";
 import { useDisclosure } from "../menu";
 import { CommunityMark, communityLogo } from "./communities";
@@ -144,14 +145,15 @@ function Switcher({ current }: { current: Community | undefined }) {
             </div>}
             <hr />
             <div className="community-switcher-links">
-              <Link to="/communities/dashboard" onClick={close}>Communities Dashboard</Link>
-              <Link to="/communities" activeOptions={{ exact: true }} onClick={close}>Your Communities</Link>
-              <Link to="/communities/new" onClick={close}>Create a community</Link>
+              <Link to="/communities/dashboard" onClick={close}><Icon name="dashboard" />Communities Dashboard</Link>
+              <Link to="/communities" activeOptions={{ exact: true }} onClick={close}><Icon name="communities" />Your Communities</Link>
+              <Link to="/communities/new" onClick={close}><Icon name="plus" />Create a community</Link>
             </div>
           </nav>
         </div>}
       </div>
-      {open && <div className="community-switcher-scrim" aria-hidden="true" />}
+      {/* The scrim owns the tap, including over the pill it covers: its pointerdown must not reach useDisclosure's outside-press listener, or the sheet would close on pointerdown and the click would reopen it through the pill. */}
+      {open && <div className="community-switcher-scrim" aria-hidden="true" onPointerDown={(event) => event.stopPropagation()} onClick={close} />}
     </>
   );
 }
