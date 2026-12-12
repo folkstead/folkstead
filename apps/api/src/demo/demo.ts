@@ -20,6 +20,8 @@ import type { SeededDateField } from "./demo-content.js";
 
 /** Every table, children before the rows they reference, so a reset never trips a foreign key. */
 export const demoResetTables = [
+  schema.directMessageReport, schema.directMutation, schema.directBlock, schema.directMute, schema.directReadPosition,
+  schema.directMessageChange, schema.directMessageReaction, schema.directMessage, schema.directConversation,
   schema.staffAccessLog, schema.chatMessageReport, schema.chatModerationAction, schema.chatMutation, schema.chatChange, schema.chatReadPosition,
   schema.chatReaction, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatMessage, schema.chatFeedHead,
   schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateChatHistorySchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema } from "../../../../libs/contracts/src/community.js";
+import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateChatHistorySchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateDirectMessagesSchema } from "../../../../libs/contracts/src/community.js";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
 import { platformAccount, SessionGuard } from "../auth/session.guard.js";
 import { validation } from "../validation.js";
@@ -57,6 +57,16 @@ export class CommunitiesController {
   @Patch("communities/:id/settings/chat-history")
   updateChatHistory(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
     return this.communities.updateChatHistory(platformAccount(request).id, id, validation(updateChatHistorySchema, body));
+  }
+
+  @Get("communities/:id/settings/direct-messages")
+  directMessages(@Req() request: Request, @Param("id") id: string) {
+    return this.communities.directMessages(platformAccount(request).id, id);
+  }
+
+  @Patch("communities/:id/settings/direct-messages")
+  updateDirectMessages(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.communities.updateDirectMessages(platformAccount(request).id, id, validation(updateDirectMessagesSchema, body));
   }
 
   @Get("communities/:slug")

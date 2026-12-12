@@ -2,7 +2,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, desc, eq, exists, gt, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { z } from "zod";
 import type {
   ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, ChatPinsQuery, ChatSearchQuery, CreateChatMessage, EditChatMessage, RemoveChatMessage, SetChatPin, SetChatReaction, ChatUnreadSummary,
 } from "../../../../libs/contracts/src/chat.js";
@@ -18,6 +17,7 @@ import {
 import { ConversationsService } from "../conversations/conversations.service.js";
 import { MeetupsService } from "../meetups/meetups.service.js";
 import { ChatFeedWakeups, recordChatChange } from "./feed-changes.js";
+import { encodePageCursor, pageCursor } from "./page-cursor.js";
 
 type ReadDatabase = Pick<AppDatabase, "select">;
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
@@ -29,27 +29,6 @@ export function fingerprint(value: object) {
 
 function missingMessage() {
   return new NotFoundException({ code: "CHAT_MESSAGE_NOT_FOUND" });
-}
-
-const pageCursorSchema = z.object({ communityId: z.uuid(), scope: z.enum(["search", "pins"]), key: z.string(), at: z.number().int().min(0).max(8_640_000_000_000_000), id: z.uuid() }).strict();
-type PageCursor = z.infer<typeof pageCursorSchema>;
-
-function pageCursor(value: string | undefined, communityId: string, scope: PageCursor["scope"], key: string) {
-  if (!value) return undefined;
-  try {
-    if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("Invalid encoding");
-    const decoded = Buffer.from(value, "base64url");
-    if (decoded.toString("base64url") !== value) throw new Error("Invalid encoding");
-    const parsed = pageCursorSchema.parse(JSON.parse(decoded.toString("utf8")));
-    if (parsed.communityId !== communityId || parsed.scope !== scope || parsed.key !== key) throw new Error("Wrong page context");
-    return parsed;
-  } catch {
-    throw new BadRequestException({ code: "INVALID_CHAT_PAGE_CURSOR" });
-  }
-}
-
-function encodePageCursor(value: PageCursor) {
-  return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
 function unreadMessages(
