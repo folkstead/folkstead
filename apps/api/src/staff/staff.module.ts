@@ -7,10 +7,11 @@ import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
+import { ChatPhotoFiles } from "../chat/chat-photo-files.js";
 import { StaffController } from "./staff.controller.js";
 import { StaffReportsService } from "./staff-reports.service.js";
 
-@Module({ controllers: [StaffController], providers: [SessionGuard, StaffReportsService] })
+@Module({ controllers: [StaffController], providers: [SessionGuard, StaffReportsService, ChatPhotoFiles] })
 export class StaffModule {
   static register(db: AppDatabase, auth: PlatformAuth, config: AppConfig): DynamicModule {
     return {

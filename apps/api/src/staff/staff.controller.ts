@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Query, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { chatReportListQuerySchema, resolveStaffChatReportSchema } from "../../../../libs/contracts/src/chat-report.js";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
@@ -28,6 +28,12 @@ export class StaffController {
   @Get("chat-reports/:reportId")
   detail(@Req() request: Request, @Param("reportId") reportId: string) {
     return this.reports.detail(platformAccount(request).id, reportId);
+  }
+
+  @Get("chat-reports/:reportId/photo")
+  @Header("Cache-Control", "private, no-store")
+  async photo(@Req() request: Request, @Param("reportId") reportId: string) {
+    return new StreamableFile(await this.reports.evidencePhoto(platformAccount(request).id, reportId), { type: "image/webp" });
   }
 
   @Post("chat-reports/:reportId/resolve")

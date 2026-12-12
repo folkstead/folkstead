@@ -53,6 +53,8 @@ export type ChatReportMine = z.infer<typeof chatReportMineSchema>;
 export const chatReportEvidenceSchema = z.strictObject({
   text: z.string().nullable(),
   attachment: z.strictObject({ kind: z.enum(["meetup", "discussion"]), title: z.string() }).nullable(),
+  // The reported photo, readable by reviewers from the report's photo route until the evidence expires.
+  photo: z.strictObject({ width: z.number().int().positive(), height: z.number().int().positive() }).nullable().optional(),
 });
 
 // Owners cannot remove a direct message, so "message-removed" is not an outcome for a direct-message report.

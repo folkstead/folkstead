@@ -59,6 +59,7 @@ export const community = sqliteTable("community", {
   theme: text("theme", { enum: communityThemes }).notNull(),
   chatHistory: text("chat_history", { enum: ["all", "after-join"] }).notNull().default("all"),
   directMessages: text("direct_messages", { enum: ["on", "off"] }).notNull().default("on"),
+  chatPhotos: text("chat_photos", { enum: ["on", "off"] }).notNull().default("on"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 
@@ -340,6 +341,31 @@ export const chatMessage = sqliteTable("chat_message", {
     .where(sql`${table.noticeKind} = 'meetup-attendance' and ${table.removedAt} is null`),
 ]);
 
+// A photo uploaded for Community Chat. It is staged until a message claims it, and follows that message afterwards.
+// The row outlives the file: it keeps the hourly upload count honest and lets a report refer to its evidence.
+export const chatPhoto = sqliteTable("chat_photo", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  uploaderId: text("uploader_id").notNull(),
+  operationKey: text("operation_key").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  storageKey: text("storage_key").notNull().unique(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  messageId: text("message_id"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  // The file goes once the photo is discarded (its message removed, or never sent) and no report needs it any longer.
+  discardedAt: integer("discarded_at", { mode: "timestamp_ms" }),
+  retainUntil: integer("retain_until", { mode: "timestamp_ms" }),
+  fileRemovedAt: integer("file_removed_at", { mode: "timestamp_ms" }),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.uploaderId], foreignColumns: [membership.communityId, membership.id] }),
+  uniqueIndex("chat_photo_operation").on(table.communityId, table.uploaderId, table.operationKey),
+  uniqueIndex("chat_photo_message").on(table.communityId, table.messageId).where(sql`${table.messageId} is not null`),
+  index("chat_photo_upload_rate").on(table.communityId, table.uploaderId, table.createdAt),
+  index("chat_photo_sweep").on(table.fileRemovedAt, table.discardedAt),
+]);
+
 export const chatMessageMeetup = sqliteTable("chat_message_meetup", {
   communityId: text("community_id").notNull(),
   feed: text("feed", { enum: ["community"] }).notNull(),
@@ -453,6 +479,8 @@ export const chatMessageReport = sqliteTable("chat_message_report", {
   evidenceText: text("evidence_text"),
   attachmentKind: text("attachment_kind", { enum: ["meetup", "discussion"] }),
   attachmentTitle: text("attachment_title"),
+  // The reported photo, kept (with its file) only until the evidence expires.
+  evidencePhotoId: text("evidence_photo_id").references(() => chatPhoto.id),
   reason: text("reason"),
   submittedAt: integer("submitted_at", { mode: "timestamp_ms" }).notNull(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),

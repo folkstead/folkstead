@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Head, HttpCode, Inject, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Head, Header, HttpCode, Inject, Param, Patch, Post, Put, Query, Req, Res, StreamableFile, UseGuards } from "@nestjs/common";
 import type { OnModuleDestroy } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
@@ -13,6 +13,7 @@ import { platformAccount, SessionGuard } from "../auth/session.guard.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import { validation } from "../validation.js";
+import { ChatPhotosService } from "./chat-photos.service.js";
 import { ChatService } from "./chat.service.js";
 import { streamWakeups } from "./wakeup-stream.js";
 
@@ -31,6 +32,7 @@ export class ChatController implements OnModuleDestroy {
 
   constructor(
     @Inject(ChatService) private readonly chat: ChatService,
+    @Inject(ChatPhotosService) private readonly photos: ChatPhotosService,
     @Inject(AUTH) private readonly auth: PlatformAuth,
     @Inject(DATABASE) private readonly db: AppDatabase,
   ) {}
@@ -43,6 +45,18 @@ export class ChatController implements OnModuleDestroy {
   @Post("messages")
   create(@Req() request: Request, @Param("id") id: string, @Param("feed") value: string, @Body() body: unknown) {
     return this.chat.create(platformAccount(request).id, id, feed(value), operationKey(request), validation(createChatMessageSchema, body));
+  }
+
+  @Post("photos")
+  uploadPhoto(@Req() request: Request, @Param("id") id: string, @Param("feed") value: string, @Body() data: unknown) {
+    return this.photos.upload(platformAccount(request).id, id, feed(value), operationKey(request), data);
+  }
+
+  // Private: only the reader's own browser may keep it. Access is checked on every request.
+  @Get("messages/:messageId/photo")
+  @Header("Cache-Control", "private, max-age=300")
+  async photo(@Req() request: Request, @Param("id") id: string, @Param("feed") value: string, @Param("messageId") messageId: string) {
+    return new StreamableFile(await this.photos.read(platformAccount(request).id, id, feed(value), messageId), { type: "image/webp" });
   }
 
   @Patch("messages/:messageId")

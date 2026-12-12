@@ -2,8 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type {
-  ChatHistorySetting, Community, CommunityDetails, CreateCommunity, DirectMessagesSetting, UpdateChatHistory, UpdateCommunityAppearance, UpdateCommunityDetails,
-  UpdateDirectMessages,
+  ChatHistorySetting, ChatPhotosSetting, Community, CommunityDetails, CreateCommunity, DirectMessagesSetting, UpdateChatHistory, UpdateCommunityAppearance, UpdateCommunityDetails,
+  UpdateChatPhotos, UpdateDirectMessages,
 } from "../../../../libs/contracts/src/community.js";
 import { DATABASE } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
@@ -136,6 +136,20 @@ export class CommunitiesService {
       if (current === directMessages) return { directMessages };
       if (current !== expectedDirectMessages) throw settingsConflict();
       return { directMessages: tx.update(community).set({ directMessages }).where(eq(community.id, id)).returning().get().directMessages };
+    }, { behavior: "immediate" });
+  }
+
+  chatPhotos(accountId: string, id: string): ChatPhotosSetting {
+    return { chatPhotos: this.memberships.require(accountId, id, "owner").community.chatPhotos };
+  }
+
+  // Off stops new photos in Community Chat; photos already sent stay visible.
+  updateChatPhotos(accountId: string, id: string, { chatPhotos, expectedChatPhotos }: UpdateChatPhotos): ChatPhotosSetting {
+    return this.db.transaction((tx) => {
+      const current = this.memberships.require(accountId, id, "owner").community.chatPhotos;
+      if (current === chatPhotos) return { chatPhotos };
+      if (current !== expectedChatPhotos) throw settingsConflict();
+      return { chatPhotos: tx.update(community).set({ chatPhotos }).where(eq(community.id, id)).returning().get().chatPhotos };
     }, { behavior: "immediate" });
   }
 
