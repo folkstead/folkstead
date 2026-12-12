@@ -27,6 +27,7 @@ export function useDeviceCalendar(
   community: Pick<Community, "id" | "slug">,
   meetup: Pick<MeetupDetail, "id" | "title" | "startAt" | "durationMinutes" | "status">,
   unavailable: boolean,
+  refresh: () => Promise<void>,
 ) {
   const router = useRouter();
   const notice = useContext(NoticeContext);
@@ -34,21 +35,38 @@ export function useDeviceCalendar(
   const [state, setState] = useState<AddState>("idle");
   const inFlight = useRef(false);
   const mounted = useRef(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const continueButton = useRef<HTMLButtonElement>(null);
+  const refreshRef = useRef(refresh);
   const { id, title, startAt, durationMinutes, status } = meetup;
+  useEffect(() => {
+    refreshRef.current = refresh;
+  });
+  useEffect(() => {
+    if (state === "explaining") continueButton.current?.focus();
+  }, [state]);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  // Syncs this Meetup's event, then re-reads whether it is still linked. Runs on load, on changes, and when the app resumes.
+  // Syncs this Meetup's event, then re-reads whether it is still linked. Runs on load and when the loaded Meetup changes.
   useEffect(() => {
     if (!isNative) return;
-    const sync = () => void calendarSyncFor(account).syncMeetup(meetupSnapshot(community.id, { id, title, startAt, durationMinutes, status })).then(() => {
+    void calendarSyncFor(account).syncMeetup(meetupSnapshot(community.id, { id, title, startAt, durationMinutes, status })).then(() => {
       if (mounted.current) setLinked(calendarLinkExists(account, community.id, id));
     });
-    sync();
-    const resume = App.addListener("resume", sync);
-    return () => void resume.then((handle) => handle.remove());
   }, [account, community.id, id, title, startAt, durationMinutes, status]);
+  // On resume this page's copy may be old, so never sync from it: refresh the page (a change syncs above), and let syncAll load fresh state.
+  useEffect(() => {
+    if (!isNative) return;
+    const resume = App.addListener("resume", () => {
+      void refreshRef.current();
+      void calendarSyncFor(account).syncAll().then(() => {
+        if (mounted.current) setLinked(calendarLinkExists(account, community.id, id));
+      });
+    });
+    return () => void resume.then((handle) => handle.remove());
+  }, [account, community.id, id]);
   useEffect(() => {
     if (!isNative || !unavailable) return;
     void calendarSyncFor(account).syncAll().then(() => {
@@ -94,8 +112,13 @@ export function useDeviceCalendar(
   return {
     linked,
     state,
+    addButton,
+    continueButton,
     start: () => void run(false),
     continueAdd: () => void run(true),
-    dismiss: () => setState("idle"),
+    dismiss: () => {
+      setState("idle");
+      addButton.current?.focus();
+    },
   };
 }

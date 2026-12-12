@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const linkSchema = z.object({
-  account: z.string(), communityId: z.string(), meetupId: z.string(), eventId: z.string(), url: z.string(), fingerprint: z.string(),
+  account: z.string(), communityId: z.string(), meetupId: z.string(), eventId: z.string(), startAt: z.number(), url: z.string(), fingerprint: z.string(),
 });
 
 export type CalendarLink = z.infer<typeof linkSchema>;

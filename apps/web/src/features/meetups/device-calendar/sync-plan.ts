@@ -40,7 +40,8 @@ export function planCalendarSync(
     const snapshot = meetups.find((meetup) => meetup.communityId === link.communityId && meetup.meetupId === link.meetupId);
     if (!snapshot) continue;
     if (snapshot.state === "gone" || snapshot.status === "cancelled") {
-      operations.push({ kind: "remove", link });
+      // A Meetup that already started keeps its event; the gone snapshot has no start, so the link remembers it.
+      operations.push({ kind: link.startAt <= context.now ? "forget" : "remove", link });
     } else if (Date.parse(snapshot.startAt) <= context.now) {
       operations.push({ kind: "forget", link });
     } else {

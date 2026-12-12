@@ -88,7 +88,7 @@ describe("account runners and links", () => {
   });
 
   it("finds a link for the account, community, and Meetup", () => {
-    createLinkStore(window.localStorage, "a@x.com").save({ communityId: "c1", meetupId, eventId: "e", url: "u", fingerprint: "f" });
+    createLinkStore(window.localStorage, "a@x.com").save({ communityId: "c1", meetupId, eventId: "e", url: "u", fingerprint: "f", startAt: 0 });
     expect(calendarLinkExists("A@x.com", "c1", meetupId)).toBe(true);
     expect(calendarLinkExists("b@x.com", "c1", meetupId)).toBe(false);
     expect(calendarLinkExists("a@x.com", "c2", meetupId)).toBe(false);

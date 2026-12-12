@@ -69,6 +69,7 @@ describe("add", () => {
     expect(link?.eventId).toBe("e1");
     expect(link?.fingerprint).toBe(calendarFingerprint(calendarEvent(meetup, url)));
     expect(s.events.get("e1")).toEqual(calendarEvent(meetup, url));
+    expect(link?.startAt).toBe(Date.parse(future));
   });
   it("makes one event when added twice or concurrently", async () => {
     const s = setup();
@@ -113,6 +114,7 @@ describe("syncAll", () => {
     for (const id of ["m1", "m2", "m3", "m4"]) await track(s, id);
     await s.sync.syncAll();
     expect(s.events.get("e1")?.title).toBe("Renamed");
+    expect(s.store.find("c1", "m1")?.startAt).toBe(Date.parse(future));
     expect(s.store.find("c1", "m1")?.fingerprint).toBe(calendarFingerprint(calendarEvent({ ...meetup, title: "Renamed" }, "https://x/m1")));
     expect(s.events.has("e2")).toBe(false);
     expect(s.store.find("c1", "m2")).toBeUndefined();
@@ -130,7 +132,7 @@ describe("syncAll", () => {
   });
   it("keeps links and never asks when access is not granted", async () => {
     const s = setup({ access: "denied", load: () => Promise.resolve({ communityId: "c1", meetupId: "m1", state: "gone" }) });
-    s.store.save({ communityId: "c1", meetupId: "m1", eventId: "e9", url, fingerprint: "f" });
+    s.store.save({ communityId: "c1", meetupId: "m1", eventId: "e9", startAt: Date.parse(future), url, fingerprint: "f" });
     await s.sync.syncAll();
     expect(s.store.list()).toHaveLength(1);
     expect(s.calls).toEqual(["access"]);
@@ -178,6 +180,24 @@ describe("syncAll", () => {
   });
 });
 
+describe("started Meetups and reschedules", () => {
+  it("stores the new start on update", async () => {
+    const later = "2040-01-16T20:00:00.000Z";
+    const s = setup();
+    await track(s);
+    await s.sync.syncMeetup(snap({ startAt: later }));
+    expect(s.store.find("c1", "m1")?.startAt).toBe(Date.parse(later));
+  });
+  it("keeps the event of a started Meetup that is later gone", async () => {
+    const s = setup();
+    s.store.save({ communityId: "c1", meetupId: "m1", eventId: "e9", startAt: now - 1, url, fingerprint: "f" });
+    s.events.set("e9", calendarEvent(meetup, url));
+    await s.sync.syncMeetup({ communityId: "c1", meetupId: "m1", state: "gone" });
+    expect(s.events.has("e9")).toBe(true);
+    expect(s.store.list()).toEqual([]);
+  });
+});
+
 describe("syncMeetup", () => {
   it("updates from the snapshot without loading", async () => {
     const s = setup();
@@ -201,7 +221,7 @@ describe("syncMeetup", () => {
   });
   it("does nothing when access is not granted", async () => {
     const s = setup({ access: "prompt" });
-    s.store.save({ communityId: "c1", meetupId: "m1", eventId: "e9", url, fingerprint: "f" });
+    s.store.save({ communityId: "c1", meetupId: "m1", eventId: "e9", startAt: Date.parse(future), url, fingerprint: "f" });
     await s.sync.syncMeetup({ communityId: "c1", meetupId: "m1", state: "gone" });
     expect(s.store.list()).toHaveLength(1);
   });

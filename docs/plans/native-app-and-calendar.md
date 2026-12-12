@@ -174,8 +174,8 @@ Structure, under `apps/web/src/features/meetups/device-calendar/`:
 - `plugin-calendar.ts`: the implementation over the calendar plugin, and the
   only file that imports it.
 - `link-store.ts`: a device-local store of links: account, community, Meetup,
-  device event identifier, the Folkstead link, and a fingerprint of what was
-  last written.
+  device event identifier, the Folkstead link, the start last written, and a
+  fingerprint of what was last written.
 - `sync-plan.ts`: `planCalendarSync(links, meetups, context)`, a pure function
   from tracked links and current Meetup state to a list of operations. This is
   the sync engine, and Slice 3 feeds it a larger set of Meetups rather than
@@ -199,6 +199,10 @@ Decisions:
   calendar has no link field, so the link is the event's notes text. The
   Meetup's own description, address, meeting URL, and attendees are never
   written.
+- **Updates.** An update rewrites the title, start, and end only, so notes
+  the member added to the event survive.
+- **Passed Meetups.** The link remembers the start last written. Once that
+  start has passed, a cancellation or lost access leaves the event in place.
 - **Sync timing.** The app syncs when it runs. A member who never reopens the
   app after a reschedule keeps the old time; the hint says so. Push-triggered
   sync belongs with push notifications.
@@ -212,6 +216,10 @@ Decisions:
   ended applies nothing.
 - **Removing.** There is no remove action. A member deletes the event in
   their calendar and Folkstead stops tracking it.
+- **Known limit.** Events are recognized by the device's event identifier
+  alone. If the phone's calendar storage is wiped while Folkstead's data
+  stays, an old identifier could match an unrelated event. Revisit with a
+  marker on the event if this proves real.
 - **Failures.** A Meetup whose state cannot be read (offline, server error)
   is left alone until the next sync. A failed calendar write is retried on
   the next sync.

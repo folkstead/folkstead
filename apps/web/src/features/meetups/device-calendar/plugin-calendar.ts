@@ -8,10 +8,7 @@ function toAccess({ readCalendar, writeCalendar }: Pick<CheckAllPermissionsResul
   return "prompt";
 }
 
-// Android's calendar has no URL field, so the link goes in the notes text; iOS also shows the url field.
-function fields(event: DeviceCalendarEvent) {
-  return { title: event.title, startDate: event.startAt, endDate: event.endAt, isAllDay: false, description: event.url, url: event.url };
-}
+const timing = (event: DeviceCalendarEvent) => ({ title: event.title, startDate: event.startAt, endDate: event.endAt, isAllDay: false });
 
 /** Writes Meetups to the phone's default calendar through the Capacitor calendar plugin (Android now, iOS later). Native app only. */
 export const pluginCalendar: DeviceCalendar = {
@@ -21,12 +18,18 @@ export const pluginCalendar: DeviceCalendar = {
     return toAccess(await CapacitorCalendar.checkAllPermissions());
   },
   async create(event) {
-    const { id } = await CapacitorCalendar.createEvent(fields(event));
+    const { id } = await CapacitorCalendar.createEvent({
+      ...timing(event),
+      // Android's calendar has no URL field, so the link goes in the notes; iOS also shows the url field.
+      description: event.url,
+      url: event.url,
+    });
     if (id === null) throw new Error("The phone calendar did not return an event id.");
     return id;
   },
   async update(eventId, event) {
-    await CapacitorCalendar.modifyEvent({ id: eventId, ...fields(event) });
+    // The link never changes, and an omitted description leaves the member's own notes untouched.
+    await CapacitorCalendar.modifyEvent({ id: eventId, ...timing(event) });
   },
   async remove(eventId) {
     await CapacitorCalendar.deleteEvent({ id: eventId });

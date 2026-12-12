@@ -9,7 +9,7 @@ import { NoticeContext } from "../../state";
 const platform = vi.hoisted(() => ({ native: false }));
 vi.mock("../../native", () => ({
   get isNative() { return platform.native; },
-  urls: { share: (path: string) => "https://folkstead.app" + path },
+  urls: { share: (path: string) => "https://folkstead.app" + path, api: (path: string) => path },
 }));
 
 const calendar = vi.hoisted(() => ({
@@ -43,6 +43,7 @@ const meetup: MeetupDetail = {
 };
 const url = "https://folkstead.app/c/sunday-table/meetups/" + meetup.id;
 const added = "In your phone’s calendar.";
+const server = { detail: meetup };
 const notice = vi.fn<(message: string) => void>();
 
 const container = document.createElement("div");
@@ -53,6 +54,10 @@ beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
   document.body.append(container);
   root = createRoot(container);
+  server.detail = meetup;
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(
+    input === "/api/session" ? Response.json({ email: "a@x.com" }) : Response.json(server.detail),
+  )));
   calendar.access.mockResolvedValue("granted");
   calendar.requestAccess.mockResolvedValue("granted");
   calendar.create.mockResolvedValue("event-1");
@@ -88,7 +93,7 @@ async function tap(label: string) {
 }
 function link(overrides: Partial<MeetupDetail> = {}) {
   const event = calendarEvent({ ...meetup, ...overrides }, url);
-  createLinkStore(window.localStorage, "a@x.com").save({ communityId: community.id, meetupId: meetup.id, eventId: "event-1", url, fingerprint: calendarFingerprint(event) });
+  createLinkStore(window.localStorage, "a@x.com").save({ communityId: community.id, meetupId: meetup.id, eventId: "event-1", url, fingerprint: calendarFingerprint(event), startAt: event.startAt });
   return event;
 }
 
@@ -192,10 +197,39 @@ describe("in the app", () => {
     await show();
     expect(text()).toContain(added);
     calendar.exists.mockResolvedValue(false);
-    await act(async () => { app.onResume?.(); await Promise.resolve(); });
+    await act(async () => { app.onResume?.(); await new Promise((done) => setTimeout(done, 20)); });
     expect(text()).not.toContain(added);
     expect(button("Add to phone calendar")).toBeDefined();
     expect(calendar.create).not.toHaveBeenCalled();
+  });
+
+  it("never writes the page's old copy back when the app resumes", async () => {
+    link();
+    await show();
+    server.detail = { ...meetup, title: "Recipe swap" };
+    await act(async () => { app.onResume?.(); await new Promise((done) => setTimeout(done, 20)); });
+    expect(calendar.update).toHaveBeenCalled();
+    expect(calendar.update.mock.calls.map(([, event]) => event)).toSatisfy((events: unknown[]) =>
+      events.every((event) => typeof event === "object" && event !== null && "title" in event && event.title === "Recipe swap"));
+    expect(text()).toContain("Recipe swap");
+  });
+
+  it("moves focus to Continue when the explanation opens, and back to the add button on Not now", async () => {
+    calendar.access.mockResolvedValue("prompt");
+    await show();
+    await tap("Add to phone calendar");
+    expect(document.activeElement).toBe(button("Continue"));
+    await tap("Not now");
+    expect(document.activeElement).toBe(button("Add to phone calendar"));
+  });
+
+  it("leaves the explanation open when the add button is tapped again", async () => {
+    calendar.access.mockResolvedValue("prompt");
+    await show();
+    await tap("Add to phone calendar");
+    await tap("Add to phone calendar");
+    expect(button("Continue")).toBeDefined();
+    expect(calendar.requestAccess).not.toHaveBeenCalled();
   });
 
   it("does not touch the calendar for a Meetup that is not linked", async () => {

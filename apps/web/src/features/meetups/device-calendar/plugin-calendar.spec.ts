@@ -66,10 +66,10 @@ describe("pluginCalendar events", () => {
     await expect(pluginCalendar.create(event)).rejects.toThrow("No calendars available");
   });
 
-  it("updates exactly the title, times, and link of the event", async () => {
+  it("updates only the title and times, leaving notes and link alone", async () => {
     plugin.modifyEvent.mockResolvedValue(undefined);
     await pluginCalendar.update("42", event);
-    expect(plugin.modifyEvent).toHaveBeenCalledWith({ id: "42", ...expectedFields });
+    expect(plugin.modifyEvent).toHaveBeenCalledWith({ id: "42", title: "Board games", startDate: event.startAt, endDate: event.endAt, isAllDay: false });
   });
 
   it("removes the event by id", async () => {

@@ -36,7 +36,7 @@ export function createCalendarSync(deps: Deps): CalendarSync {
     try {
       if (operation.kind === "update") {
         await calendar.update(link.eventId, operation.event);
-        store.save({ communityId: link.communityId, meetupId: link.meetupId, eventId: link.eventId, url: link.url, fingerprint: operation.fingerprint });
+        store.save({ communityId: link.communityId, meetupId: link.meetupId, eventId: link.eventId, startAt: operation.event.startAt, url: link.url, fingerprint: operation.fingerprint });
       } else if (operation.kind === "remove") {
         await calendar.remove(link.eventId);
         store.forget(link.communityId, link.meetupId);
@@ -71,7 +71,7 @@ export function createCalendarSync(deps: Deps): CalendarSync {
         const event = calendarEvent(meetup, url);
         const eventId = await calendar.create(event);
         try {
-          store.save({ communityId, meetupId: meetup.id, eventId, url, fingerprint: calendarFingerprint(event) });
+          store.save({ communityId, meetupId: meetup.id, eventId, startAt: event.startAt, url, fingerprint: calendarFingerprint(event) });
         } catch (error) {
           await calendar.remove(eventId).catch(() => undefined);
           throw error;

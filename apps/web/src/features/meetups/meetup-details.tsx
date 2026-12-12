@@ -26,7 +26,7 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
   const router = useRouter();
   const calendarHint = useId();
   const [expiredStart, setExpiredStart] = useState<number>();
-  const phone = useDeviceCalendar(account, community, meetup, unavailable);
+  const phone = useDeviceCalendar(account, community, meetup, unavailable, refresh);
   const params = { slug: community.slug, meetupId: meetup.id };
   const writeBlocked = action.pending || refreshing || !!refreshError;
   const start = Date.parse(meetup.startAt);
@@ -117,15 +117,15 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
                 search={{ from: meetup.id }}>Meet again</Link></Button>}
               {showCalendar && <Button type="button" variant="secondary" aria-describedby={calendarHint} disabled={calendarBlocked}
                 onClick={downloadCalendar}>Download calendar file</Button>}
-              {showPhoneAdd && <Button type="button" variant="secondary" aria-describedby={calendarHint} aria-busy={phoneAdding}
-                disabled={calendarBlocked || phoneAdding || phone.state === "explaining"} onClick={phone.start}>Add to phone calendar</Button>}
+              {showPhoneAdd && <Button type="button" variant="secondary" ref={phone.addButton} aria-describedby={calendarHint} aria-busy={phoneAdding}
+                disabled={calendarBlocked || phoneAdding} onClick={phone.start}>Add to phone calendar</Button>}
             </div>
             {showCalendar && <p className="hint" id={calendarHint}>This is a copy. If the meetup changes, update or remove it in your calendar.</p>}
             {showPhoneAdd && <p className="hint" id={calendarHint}>Adds this meetup to your phone’s calendar. Folkstead updates the event when you open the app.</p>}
             {showPhoneAdd && phone.state === "explaining" && <Notice>
               <p>Folkstead needs access to your calendar to add this meetup, and to update or remove the event if the meetup changes. It only changes events it added.</p>
               <div className="row">
-                <Button type="button" variant="secondary" disabled={calendarBlocked} onClick={phone.continueAdd}>Continue</Button>
+                <Button type="button" variant="secondary" ref={phone.continueButton} disabled={calendarBlocked} onClick={phone.continueAdd}>Continue</Button>
                 <Button type="button" variant="secondary" onClick={phone.dismiss}>Not now</Button>
               </div>
             </Notice>}

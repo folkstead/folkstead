@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createLinkStore } from "./link-store";
 
 const KEY = "folkstead.device-calendar.v1";
-const link = { communityId: "c1", meetupId: "m1", eventId: "e1", url: "https://x/m1", fingerprint: "f1" };
+const link = { communityId: "c1", meetupId: "m1", eventId: "e1", startAt: 1000, url: "https://x/m1", fingerprint: "f1" };
 
 function memory(initial?: string) {
   const data = new Map<string, string>();
@@ -67,7 +67,8 @@ describe("link store", () => {
 
   it("drops invalid entries and keeps valid ones", () => {
     const good = { ...link, account: "a" };
-    const store = createLinkStore(memory(JSON.stringify([good, { account: "a" }, 5, null])), "a");
+    const withoutStart = { account: good.account, communityId: good.communityId, meetupId: good.meetupId, eventId: good.eventId, url: good.url, fingerprint: good.fingerprint };
+    const store = createLinkStore(memory(JSON.stringify([good, withoutStart, { account: "a" }, 5, null])), "a");
     expect(store.list()).toEqual([good]);
   });
 
