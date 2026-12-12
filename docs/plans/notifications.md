@@ -109,7 +109,10 @@ the night's alerts in a burst.
 - The worker checks that the signed-in account is the one the push was meant
   for and stays silent otherwise.
 - A tap opens the community page the notification refers to. Links stay scoped
-  to that community.
+  to that community, and the worker opens only paths that match a known
+  Folkstead page.
+- When the worker cannot confirm the session, such as offline, it shows the
+  Private wording and opens the app's start page.
 - On iPhone and iPad, Web Push works only from the installed Home Screen app.
   The settings page says so in place of a switch that cannot work.
 - The Android app's web view cannot receive Web Push. Until Slice 6, its

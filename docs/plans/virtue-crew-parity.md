@@ -191,7 +191,7 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C11 | Markdown formatting | Plain text | Missing | |
 | C12 | Meetup cards in Chat | Same | Done | Slice 2 |
 | C13 | Quick invite cards and shared Meetup photos in Chat | None | Missing | Follows P3 and M11 |
-| C14 | Mute Crew Chat or Announcements | Mute for direct messages | Partial | Matters once notifications exist |
+| C14 | Mute Crew Chat or Announcements | Mute for direct messages | Partial | [Notifications](notifications.md) Slice 2 |
 | C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | None | Missing | All four, each a community setting; celebrations and attendance need member consent (decision 7) |
 | C16 | Chat sounds | None | Missing | |
 
@@ -204,13 +204,13 @@ Source: `server/src/notifications.ts`, `server/src/fcm.ts`,
 
 | ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
 | --- | --- | --- | --- | --- |
-| N1 | Web Push, opted in per device | None | Missing | Needs its own plan; excluded from every slice so far |
-| N2 | Android push, and a tap opens the right page | Android app without push | Missing | [Native app](native-app-and-calendar.md) |
-| N3 | Categories for Chat, mentions, direct messages, reactions, Announcements, Meetup invitations and reminders, quick invites, check-ins, and personal reminders | None | Missing | |
-| N4 | Quiet hours, pause, and timing per device | None | Missing | |
-| N5 | Grouped alerts, no message text in the payload, and no alert for the conversation in focus | None | Missing | |
-| N6 | Prompts to turn on notifications and to install the app | None | Missing | |
-| N7 | An admin sends a test notification or a reminder to a member | None | Missing | |
+| N1 | Web Push, opted in per device | None | Missing | [Notifications](notifications.md) Slice 1, proposed |
+| N2 | Android push, and a tap opens the right page | Android app without push | Missing | [Notifications](notifications.md) Slice 6 |
+| N3 | Categories for Chat, mentions, direct messages, reactions, Announcements, Meetup invitations and reminders, quick invites, check-ins, and personal reminders | None | Missing | [Notifications](notifications.md) Slices 1–3 and 7. Mentions, quick invites, and personal reminders join with their features |
+| N4 | Quiet hours, pause, and timing per device | None | Missing | [Notifications](notifications.md) Slice 4 |
+| N5 | Grouped alerts, no message text in the payload, and no alert for the conversation in focus | None | Missing | [Notifications](notifications.md) Slices 1–2. Detail is full by default and the owner or member can reduce it, by the user's decision |
+| N6 | Prompts to turn on notifications and to install the app | None | Missing | [Notifications](notifications.md) Slice 5 |
+| N7 | An admin sends a test notification or a reminder to a member | None | Missing | Test notification in [Notifications](notifications.md) Slice 5; reminders with AD6 |
 
 ## Profiles and directory
 
