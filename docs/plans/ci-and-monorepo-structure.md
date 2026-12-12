@@ -258,7 +258,7 @@ runs that feature's journeys and the cross-feature ones.
 
 ### Remote cache
 
-Status: spike done in #PRNUM; awaiting hosting authorization.
+Status: spike done in [#153](https://github.com/folkstead/folkstead/pull/153); awaiting hosting authorization.
 
 **13. Remote cache.** The `master` run after a merge reuses the queue's
 results for the same commit instead of repeating them.
