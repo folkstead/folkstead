@@ -68,7 +68,18 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 710 });
     const feeds = page.getByRole("navigation", { name: "Chat feeds" });
-    await expect(feeds.getByRole("link")).toHaveCount(3);
+    await expect(feeds.getByRole("link")).toHaveCount(2);
+    const search = page.getByRole("link", { name: "Search Messages" });
+    await expect(search).toHaveCount(1);
+    const searchBox = await search.boundingBox();
+    expect(searchBox?.width).toBeGreaterThanOrEqual(44);
+    expect(searchBox?.height).toBeGreaterThanOrEqual(44);
+    expect((searchBox?.x ?? 0) + (searchBox?.width ?? 0)).toBeLessThanOrEqual(width);
+    expect((searchBox?.x ?? 0) + (searchBox?.width ?? 0)).toBeGreaterThanOrEqual(width - 16);
+    const tabs = await feeds.getByRole("link").all();
+    const tabBoxes = await Promise.all(tabs.map((tab) => tab.boundingBox()));
+    expect(new Set(tabBoxes.map((box) => box?.y)).size).toBe(1);
+    expect((tabBoxes.at(-1)?.x ?? 0) + (tabBoxes.at(-1)?.width ?? 0)).toBeLessThanOrEqual(searchBox?.x ?? 0);
     await expect(feeds.getByRole("link").first()).toBeVisible();
     const boxes = () => feeds.evaluate((nav) => {
       const bounds = nav.getBoundingClientRect();
@@ -79,13 +90,10 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
     });
     await expect.poll(async () => {
       const current = await boxes();
-      return current.length === 3 && current.every((box) => box.height >= 44 && box.left >= 0 && box.right <= 1);
+      return current.length === 2 && current.every((box) => box.height >= 44 && box.left >= 0 && box.right <= 1);
     }).toBe(true);
-    await expect.poll(() => feeds.getByRole("link", { name: "Announcements" }).evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return range.getClientRects().length;
-    })).toBe(1);
+    // The label stays on one line (it truncates before it wraps), so the tab never grows past its 44px row.
+    await expect.poll(async () => (await feeds.getByRole("link", { name: "Announcements" }).boundingBox())?.height).toBeLessThanOrEqual(46);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const [actionsBox, fieldBox, sendBox] = await Promise.all([
       page.getByRole("button", { name: "Chat actions", exact: true }).boundingBox(),
@@ -104,9 +112,9 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
       return send.y + send.height - mobileNav.y;
     }).toBeLessThanOrEqual(0);
 
-    await feeds.getByRole("link", { name: "Search Messages" }).click();
+    await search.click();
     const card = page.locator(".chat-search-panel");
-    const input = page.getByLabel("Search messages");
+    const input = page.getByLabel("Search messages", { exact: true });
     const [cardBox, inputBox] = await Promise.all([card.boundingBox(), input.boundingBox()]);
     if (!cardBox || !inputBox) throw new Error("Expected search card and input");
     expect(inputBox.x - cardBox.x).toBeGreaterThanOrEqual(13);
@@ -121,6 +129,36 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   const row = await openActions(page, longMessage);
   await row.getByRole("button", { name: "Pin message" }).click();
   await expect(page.locator(".chat-pin-preview")).toBeVisible();
+  const phone = await Promise.all([
+    page.locator(".chat-pins summary").boundingBox(), page.locator(".chat-panel").boundingBox(),
+    page.getByLabel("Message", { exact: true }).boundingBox(), page.getByRole("button", { name: "Send", exact: true }).boundingBox(),
+  ]);
+  const [strip, panel, field, sendButton] = phone;
+  if (!strip || !panel || !field || !sendButton) throw new Error("Expected phone chat geometry");
+  expect(strip.height).toBeLessThanOrEqual(36);
+  expect(panel.x).toBe(0);
+  expect(panel.width).toBe(320);
+  expect(sendButton.x).toBeGreaterThanOrEqual(field.x + field.width);
+  expect(Math.abs(sendButton.y + sendButton.height - (field.y + field.height))).toBeLessThanOrEqual(1);
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const [heading, desktopStrip, search] = await Promise.all([
+    page.getByRole("heading", { name: "Community Chat", exact: true }).boundingBox(),
+    page.locator(".chat-pins summary").boundingBox(), page.getByRole("link", { name: "Search Messages" }).boundingBox(),
+  ]);
+  if (!heading || !desktopStrip || !search) throw new Error("Expected desktop header geometry");
+  const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+  expect(Math.abs(middle(heading) - middle(search))).toBeLessThanOrEqual(2);
+  expect(Math.abs(middle(desktopStrip) - middle(search))).toBeLessThanOrEqual(2);
+  await page.locator(".chat-pins summary").click();
+  const [content, desktopPanel, openSearch] = await Promise.all([
+    page.locator(".chat-pins-content").boundingBox(), page.locator(".chat-panel").boundingBox(), page.getByRole("link", { name: "Search Messages" }).boundingBox(),
+  ]);
+  if (!content || !desktopPanel || !openSearch) throw new Error("Expected open pins geometry");
+  expect(content.y).toBeGreaterThanOrEqual(openSearch.y + openSearch.height - 1);
+  expect(content.width).toBeGreaterThan(desktopPanel.width * 0.9);
+  await page.locator(".chat-pins summary").click();
+  await page.setViewportSize({ width: 320, height: 844 });
   await page.locator(".chat-pins summary").click();
   await expect(page.locator(".chat-pin-preview")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
@@ -130,8 +168,8 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   if (!composer || !bottomNav) throw new Error("Expected composer above mobile navigation");
   expect(composer.y + composer.height).toBeLessThanOrEqual(bottomNav.y);
 
-  await page.getByRole("navigation", { name: "Chat feeds" }).getByRole("link", { name: "Search Messages" }).click();
-  await page.getByLabel("Search messages").fill("long note");
+  await page.getByRole("link", { name: "Search Messages" }).click();
+  await page.getByLabel("Search messages", { exact: true }).fill("long note");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   const resultLink = page.getByRole("region", { name: "Search results" }).getByRole("link", { name: "View in conversation" });
   await expect(resultLink).toBeVisible();
@@ -145,7 +183,7 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
 
   await page.setViewportSize({ width: 1024, height: 768 });
   const card = await page.locator(".chat-search-panel").boundingBox();
-  const input = await page.getByLabel("Search messages").boundingBox();
+  const input = await page.getByLabel("Search messages", { exact: true }).boundingBox();
   if (!card || !input) throw new Error("Expected desktop search card and input");
   expect(input.x - card.x).toBeGreaterThanOrEqual(19);
   expect(input.width).toBeGreaterThanOrEqual(card.width * 0.6);
@@ -437,7 +475,7 @@ test("search opens both feeds in context and pins update for another member", as
 
     await member.getByRole("link", { name: "Search Messages" }).click();
     await expect(member.getByRole("heading", { name: "Search Messages" })).toBeVisible();
-    await member.getByLabel("Search messages").fill("library");
+    await member.getByLabel("Search messages", { exact: true }).fill("library");
     await member.getByRole("button", { name: "Search", exact: true }).press("Enter");
     const results = member.getByRole("region", { name: "Search results" });
     await expect(results.getByRole("article")).toHaveCount(2);
@@ -465,13 +503,14 @@ test("search opens both feeds in context and pins update for another member", as
     await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
 
     await ownerRow.getByRole("button", { name: "Unpin message" }).click();
-    await member.locator(".chat-pins summary").press("Enter");
-    await expect(memberPins.getByText("No pinned messages yet.")).toBeVisible();
+    // With no pins left the strip goes away entirely.
+    await expect(memberPins).toHaveCount(0);
     await ownerRow.getByRole("button", { name: "Pin message" }).click();
+    await member.locator(".chat-pins summary").press("Enter");
     await expect(memberPins.getByText("Library hours begin at noon.")).toBeVisible();
     await member.getByRole("link", { name: "Search Messages" }).click();
     await expect(member.getByRole("heading", { name: "Search Messages" })).toBeVisible();
-    await member.getByLabel("Search messages").fill("library");
+    await member.getByLabel("Search messages", { exact: true }).fill("library");
     await member.getByRole("button", { name: "Search", exact: true }).click();
     await expect(member.getByRole("region", { name: "Search results" }).getByRole("article")).toHaveCount(2);
     await ownerRow.getByRole("button", { name: "Remove" }).click();
@@ -479,11 +518,10 @@ test("search opens both feeds in context and pins update for another member", as
     await expect(member.getByRole("region", { name: "Search results" }).getByRole("article")).toHaveCount(1);
     await member.getByRole("link", { name: "Announcements", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
-    await member.locator(".chat-pins summary").press("Enter");
-    await expect(member.locator(".chat-pins").getByText("No pinned messages yet.")).toBeVisible();
+    await expect(member.locator(".chat-pins")).toHaveCount(0);
     await member.getByRole("link", { name: "Search Messages" }).click();
     await expect(member.getByRole("heading", { name: "Search Messages" })).toBeVisible();
-    await member.getByLabel("Search messages").fill("not-present-anywhere");
+    await member.getByLabel("Search messages", { exact: true }).fill("not-present-anywhere");
     await member.getByRole("button", { name: "Search", exact: true }).click();
     await expect(member.getByText("No messages found.")).toBeVisible();
     await expect(member.getByRole("navigation", { name: "Community mobile" })).toBeVisible();

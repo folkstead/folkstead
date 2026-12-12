@@ -65,6 +65,7 @@ function Shell() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const mainRef = useRef<HTMLElement>(null);
   const [announcement, setAnnouncement] = useState("");
+  const communityName = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community.name : undefined });
   const signedIn = email !== undefined;
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
@@ -121,9 +122,10 @@ function Shell() {
                 <rect className="brand-mark-tile" width="64" height="64" rx="12" />
                 <path className="brand-mark-glyph" d="M39 15h-6a9 9 0 0 0-9 9v5h-5v6h5v14h7V35h8v-6h-8v-5a3 3 0 0 1 3-3h5z" />
               </svg>
-              folkstead
+              <span className="brand-name">folkstead</span>
             </Link>
             <HeaderChangelog />
+            {communityName !== undefined && <span className="brand-community">{communityName}</span>}
           </div>
           <div className="topbar-actions">
             <DisplayModeControl />

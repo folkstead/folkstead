@@ -107,7 +107,12 @@ test("mobile community navigation stays reachable and reserves content space", a
   await nav.getByRole("link", { name: "Discussions", exact: true }).click();
   await expect(page).toHaveURL(/\/c\/mobile-garden\/conversations$/);
   await expect(page.getByRole("heading", { name: "Discussions", exact: true })).toBeVisible();
-  await expect(page.getByText("Mobile Garden", { exact: true })).toBeVisible();
+  // At phone width the top bar names the community; the page eyebrow stays in the DOM for assistive technology.
+  await expect(page.locator(".brand-community")).toHaveText("Mobile Garden");
+  await expect(page.locator(".brand-community")).toBeVisible();
+  const eyebrow = page.locator(".intro .eyebrow", { hasText: "Mobile Garden" });
+  await expect(eyebrow).toHaveCount(1);
+  expect((await eyebrow.boundingBox())?.width).toBeLessThanOrEqual(1);
   await expect(page.getByRole("heading", { name: "Start a Discussion" })).toBeVisible();
   await page.getByLabel("Topic", { exact: true }).fill("Existing Discussion");
   await page.getByLabel("Your message", { exact: true }).fill("This topic is already here.");

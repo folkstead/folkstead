@@ -41,7 +41,8 @@ PR, and CI.
   can read both feeds and post in Community Chat. Only a current community
   owner can post or reply in Announcements. Owners can remove messages from
   either shared feed and cannot edit another member's text.
-- Show the community and posting display name near the composer. Use a labeled,
+- Show the community and posting display name near the composer (revised in
+  [Compact Chat layout](#compact-chat-layout)). Use a labeled,
   multiline plain-text input with a 2,000-character limit and visible Send button.
   Enforce the same limit on the server. Preserve keyboard access
   to message actions without requiring gestures. Give the timeline its own
@@ -250,11 +251,52 @@ per-feed pin list so the timeline and composer stay available on phones.
   removal in an already open feed. At phone width, use the keyboard to open
   search, follow a result, and access pinned messages and the composer.
 
+## Compact Chat layout
+
+Status: implemented. This supersedes the Slice 1 composer labeling and the
+Slice 3 always-visible pin row where they differ.
+
+The chat page spent about a third of a phone screen above the first message.
+The timeline and composer now get that space on phones and desktop.
+
+- The page title block is hidden visually on the feed page and kept for the
+  document title, the skip link, and assistive technology. The active
+  navigation item and the feed tabs or panel heading already name the page.
+- The community name sits above the feed list on desktop. On phones the top
+  bar shows it in place of the wordmark on every community page, the version
+  control is hidden there, and the page eyebrow is hidden visually.
+- Pinned Messages is a one-line strip with the newest pin's preview. It is
+  absent while loading and when nothing is pinned, and stays for errors so the
+  retry is reachable. On desktop it shares a row with the feed heading.
+- Search Messages is one icon link: at the end of the feed tabs on phones and
+  of the panel header on desktop.
+- The composer is one row. The Message label is kept for assistive technology,
+  the placeholder reads "Message as" plus the posting display name, and Send
+  sits beside the field. The community name moved to the top bar or the rail.
+- On phones the panel runs to the screen edges.
+
+Reference: Virtue Crew's composer at
+[`client/src/chat.tsx#L2705-L2756`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/chat.tsx#L2705-L2756)
+is a single row with an unlabeled field named "Message" for assistive
+technology, which Folkstead now follows. It has no pins, message search, or
+community name to place, since it serves one crew; those placements are
+Folkstead's own. Its one-row header is unchanged here apart from the phone
+wordmark, which differs because a member can belong to several communities.
+
+Verify with the layout journey in `apps/web-e2e/src/chat.spec.ts` at 320px and
+1024px, and by hand at phone width: the first message starts under the tab row,
+the pin strip appears only after a message is pinned, and the top bar names the
+community without wrapping.
+
 ## Slice 4 — Community-local direct messages
 
 - Add 1:1 messages and a current-community member picker. Require participant
   authorization on every operation, including links, read state, and live
   updates. Community owners receive no general access to private conversations.
+- Follow the [Compact Chat layout](#compact-chat-layout) for direct messages
+  and for starting a new one, on phones and desktop: no visible page title
+  block, conversations listed in the desktop rail and the phone tab row, the
+  start-a-chat action as an icon beside search, and the one-row composer.
 - Before approval, establish who can review submitted evidence, blocking and
   unblocking behavior, retention, and what happens to history on departure or
   account deletion. Explain that blocking DMs leaves shared-feed posts visible.

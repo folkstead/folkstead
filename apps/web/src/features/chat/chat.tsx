@@ -393,8 +393,10 @@ function PinnedMessages({ community, feed, navigate, refresh }: {
     return () => window.removeEventListener("focus", focus);
   }, []);
 
+  // Nothing to show: no strip while the first load is in flight, or when the first page is empty.
+  if (!error && (loadedBase !== base || (items.length === 0 && !pageCursor))) return null;
   return <div className="chat-pins-shell"><details className="chat-pins">
-    <summary>Pinned Messages</summary>
+    <summary><svg className="chat-pin-icon" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 4H7l3-4z" /></svg>Pinned Messages</summary>
     <div className="chat-pins-content">
       {loadedBase !== base && !error && <p className="hint" role="status">Loading pinned messages…</p>}
       {loadedBase === base && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
@@ -875,14 +877,19 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     <PageHeader eyebrow={community.name} title="Chat" />
     <div className="chat-workspace">
       <nav className="chat-feeds" aria-label="Chat feeds">
+        <p className="chat-community-name">{community.name}</p>
         <a href={feedUrl(community.slug, "community")} onClick={clientLink(navigate)} aria-current={feed === "community" ? "page" : undefined}>Community Chat</a>
         <a href={feedUrl(community.slug, "announcements")} onClick={clientLink(navigate)} aria-current={feed === "announcements" ? "page" : undefined}>Announcements</a>
-        <a href={`/c/${encodeURIComponent(community.slug)}/chat/search`} onClick={clientLink(navigate)}>Search Messages</a>
       </nav>
       <div className="chat-panel panel">
-        <header className="chat-heading"><h2>{title}</h2></header>
+        <header className="chat-header">
+          <h2>{title}</h2>
+          <PinnedMessages community={community} feed={feed} navigate={navigate} refresh={pinRefresh} />
+          <a className="chat-search-link" href={`/c/${encodeURIComponent(community.slug)}/chat/search`} onClick={clientLink(navigate)} aria-label="Search Messages" title="Search Messages">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+          </a>
+        </header>
         {contextMessageId && <aside className="chat-context" data-testid="chat-context"><p className="hint">Viewing a linked message in context.</p><a href={feedUrl(community.slug, feed)} onClick={clientLink(navigate)}>Return to chat</a></aside>}
-        <PinnedMessages community={community} feed={feed} navigate={navigate} refresh={pinRefresh} />
         <div className="chat-timeline-frame">
         <div className="chat-status" data-testid="chat-status" aria-live="polite">
           {olderPending && <span>Loading earlier messages…</span>}
@@ -946,7 +953,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
               <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Discussion</a>
             </div>}
           </div>}
-          <Textarea className="chat-composer-input" aria-label={attachment ? "Message (optional)" : "Message"} id={composerId} name="message" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2_000} required={!attachment} aria-describedby={attachment && !incoming ? cardId + " " + hintId : hintId}
+          <Textarea className="chat-composer-input" aria-label={attachment ? "Message (optional)" : "Message"} id={composerId} name="message" placeholder={"Message as " + community.membership.displayName} value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2_000} required={!attachment} aria-describedby={attachment && !incoming ? cardId + " " + hintId : hintId}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
               if (event.nativeEvent.isComposing || event.keyCode === 229 || isTouchKeyboard()) return;
