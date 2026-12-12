@@ -1,6 +1,6 @@
 # Virtue Crew parity
 
-Status: Tracking plan with thirty parity decisions confirmed on Dec 11, 2026.
+Status: Tracking plan with forty parity decisions confirmed on Dec 11 and 12, 2026.
 First audit on Dec 11, 2026 compared Virtue Crew at `129cfe1` with Folkstead
 `master` at `8bb5ac6`. This document records gaps and decisions. It does not
 authorize implementation, data migration, or a cutover; each gap needs its own
@@ -62,7 +62,7 @@ confirmed a different approach, the row is different by design, not a defect.
 
 ## Confirmed decisions
 
-The user confirmed these on Dec 11, 2026. They set the scope of parity and
+The user confirmed these on Dec 11 and 12, 2026. They set the scope of parity and
 supersede the earlier position named in each row. They do not authorize
 implementation.
 
@@ -98,6 +98,16 @@ implementation.
 | 28 | Terms? | Everyone accepts Folkstead's terms and privacy policy once, and again when they change. Community guidelines stay as today | Guidelines only | A6, L2 |
 | 29 | Roles after migration? | The Virtue Crew operator becomes the community owner; its admins get the admin role | None | O2, AD1 |
 | 30 | Profile photos? | Carried, planned with Chat photos because they share protected uploads | None | D2 |
+| 31 | Reactions? | Add laugh, surprised, and folded hands to Folkstead's three, so all six Virtue Crew reactions exist. Confirmed Dec 12, 2026 | Three reactions | C6 |
+| 32 | Photo limits? | Uploads up to 8 MB, stored at 1600 px on the longest side, one photo for each message | None | C8 |
+| 33 | Can an owner turn photos off? | Yes, separately for Community Chat, direct messages, and Discussions | None | C8 |
+| 34 | Polls in Discussions? | Not now | None | C10 |
+| 35 | Unclaimed migrated accounts? | Kept locked for 90 days, then deleted | None | O2 |
+| 36 | Posts by a migrated member who declines or never claims? | Kept without their name. Direct messages they sent are removed for them and kept for the other person | None | O2 |
+| 37 | Combining a migrated account with an existing one? | Not planned. Every Virtue Crew member is expected to arrive through migration | None | O2 |
+| 38 | Activity log retention? | 90 days | None | S4 |
+| 39 | Keeping this plan current? | A PR that changes a row's status updates this plan in the same PR | None | All |
+| 40 | What is built first? | [Chat content](chat-content.md) Slice 1, photos in Community Chat. Authorized for implementation on Dec 12, 2026 | None | C8 |
 
 The sign-in answer selected every option offered, including keeping email only.
 It is recorded here as every method being available, with email and password
@@ -135,7 +145,7 @@ Source: `server/src/members.ts`, `client/src/setup.tsx`, `client/src/crew-inform
 | J2 | An admin creates a member without an invitation | None | Missing | Decide whether owners need it |
 | J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Display name and guidelines on joining; a usual-times reminder | Partial | A guided setup, once profile fields and notifications exist |
 | J4 | About pages: welcome, Crew Code, and commitment | Purpose, guidelines, and a welcome page | Partial | Owner-written pages (decision 9) |
-| J5 | A notice in Crew Chat when someone joins | None | Missing | A community setting (decision 7) |
+| J5 | A notice in Crew Chat when someone joins | Join notices in Community Chat (PR #91) | Partial | The owner's switch to turn them off (decision 7) |
 | J6 | Display names unique across case and Unicode spelling | Unique names | Done | [Members directory](members-directory.md) |
 | J7 | Deactivate and reactivate a member | Suspend and restore access | Done | [Community Admin](community-admin.md) Slice 2 |
 
@@ -202,17 +212,17 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C3 | Direct messages with mute and block | Same | Done | Slice 5 |
 | C4 | Edit and remove your own messages; admins remove others | Same | Done | |
 | C5 | Quoted replies | Same | Done | |
-| C6 | Reactions | Like, love, and celebrate | Done | |
+| C6 | Six reactions: thumbs up, heart, laugh, celebrate, surprised, and folded hands | Like, love, and celebrate | Partial | Add the three missing (decision 31); [Chat content](chat-content.md) Slice 8 |
 | C7 | Resume at the first unread message; unread counts | Same | Done | |
-| C8 | Photos, including photo-only messages, captions, and a full-size view | None | Missing | A later candidate |
-| C9 | Mentions of a member or of everyone | None | Missing | A later candidate |
-| C10 | Polls with private votes and closing | None | Missing | A later candidate |
-| C11 | Markdown formatting | Plain text | Missing | |
+| C8 | Photos, including photo-only messages, captions, and a full-size view | None | Missing | [Chat content](chat-content.md) Slices 1–2, proposed |
+| C9 | Mentions of a member or of everyone | None | Missing | [Chat content](chat-content.md) Slice 5 |
+| C10 | Polls with private votes and closing | None | Missing | [Chat content](chat-content.md) Slice 6 |
+| C11 | Markdown formatting | Plain text | Missing | [Chat content](chat-content.md) Slice 4 |
 | C12 | Meetup cards in Chat | Same | Done | Slice 2 |
 | C13 | Quick invite cards and shared Meetup photos in Chat | None | Missing | Follows P3 and M11 |
 | C14 | Mute Crew Chat or Announcements | Mute for direct messages | Partial | [Notifications](notifications.md) Slice 2 |
-| C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | None | Missing | All four, each a community setting; celebrations and attendance need member consent (decision 7) |
-| C16 | Chat sounds | None | Missing | |
+| C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | Join and attendance notices (PR #91) | Partial | The daily tip, roundup, and celebrations, and an owner switch for each; celebrations and attendance need member consent (decision 7) |
+| C16 | Chat sounds | None | Missing | [Chat content](chat-content.md) Slice 7 |
 
 Folkstead also has message search, pins, and Discussions.
 
@@ -238,7 +248,7 @@ Source: `server/src/members.ts`, `client/src/profile.tsx`, `client/src/crew-prof
 | ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
 | --- | --- | --- | --- | --- |
 | D1 | A directory and a profile page for each member | Same | Done | |
-| D2 | Profile photo and bio | Display name only | Missing | A bio is a Text field, decided in [profile fields](profile-fields.md#additional-widgets). A photo needs protected uploads and is unplanned |
+| D2 | Profile photo and bio | Display name only | Missing | A bio is a Text field, decided in [profile fields](profile-fields.md#additional-widgets). A photo is [Chat content](chat-content.md) Slice 3 |
 | D3 | Optional phone and email, shared with the crew or with chosen members | Date and choice fields; Selected Members sharing for dates | Partial | Phone and Email widgets with member-chosen audiences, decided in [profile fields](profile-fields.md#additional-widgets); implementation pending |
 | D4 | Preferred Meetup areas | Choice fields | Partial | Likely configuration, once confirmed |
 | D5 | A sobriety date with separate choices for showing it and celebrating it | Profile Dates with per-field sharing | Partial | Opt-in celebrations (decision 7) |
@@ -315,7 +325,7 @@ its own plan divided into slices where that fits:
 
 1. Notifications: Web Push first, then categories, timing, and Android.
 2. Profile fields: text, phone, and email are decided in [profile fields](profile-fields.md#additional-widgets). A profile photo remains, and shares protected uploads with Chat photos.
-3. Chat content: photos, mentions, then polls and formatting.
+3. Chat content: planned in [Chat content](chat-content.md).
 4. Migration design: map Virtue Crew's data onto Folkstead's model early, so
    later slices are built to receive it.
 
