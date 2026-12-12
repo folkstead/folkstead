@@ -234,7 +234,7 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C13 | Quick invite cards and shared Meetup photos in Chat | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slices 11 and 13 |
 | C14 | Mute Crew Chat or Announcements | Mute for direct messages | Partial | [Notifications](notifications.md) Slice 2 |
 | C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | Join and attendance notices (PR #91) with owner switches (Slice 9, PR #131) | Partial | [Chat follow-ups](chat-follow-ups.md) Slices 10 to 12: the tip, and celebrations with member consent (decision 7) |
-| C16 | Chat sounds | A tone for new messages while Folkstead is open, one tab plays, with a switch for each device on the Notifications page (PR #PRNUM) | Partial | [Chat follow-ups](chat-follow-ups.md#slice-7--chat-sounds) Slice 7: one sound, not two, when a push arrives for the same message, after [Notifications](notifications.md) Slice 2 |
+| C16 | Chat sounds | A tone for new messages while Folkstead is open, one tab plays, with a switch for each device on the Notifications page (PR #134) | Partial | [Chat follow-ups](chat-follow-ups.md#slice-7--chat-sounds) Slice 7: one sound, not two, when a push arrives for the same message, after [Notifications](notifications.md) Slice 2 |
 
 Folkstead also has message search, pins, and Discussions.
 
@@ -358,7 +358,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | 12 | [Chat follow-ups](chat-follow-ups.md) 6, polls | Mockup review | C10 |
 | 13 | [Chat follow-ups](chat-follow-ups.md) 8, three more reactions | Nothing | C6 |
 | 14 | [Notifications](notifications.md) 2, Chat, Announcements, and reactions | Step 3 | C14, N3 |
-| 15 | [Chat follow-ups](chat-follow-ups.md) 7, Chat sounds. Done in PR #PRNUM, except the push part | The push part after step 14 | C16 |
+| 15 | [Chat follow-ups](chat-follow-ups.md) 7, Chat sounds. Done in PR #134, except the push part | The push part after step 14 | C16 |
 | 16 | [Chat follow-ups](chat-follow-ups.md) 13, sender profile card | Better after step 8 | None |
 
 ### Phase 3 · Meetups and making plans
