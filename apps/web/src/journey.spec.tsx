@@ -2585,3 +2585,146 @@ it("drops a malformed ballot destination after sign-in", async () => {
   const signupLink = container.querySelector('a[href^="/sign-up"]');
   expect(new URL(signupLink?.getAttribute("href") ?? "", location.origin).searchParams.get("next")).toBeNull();
 });
+
+function viewLink(name: "Upcoming" | "Past") {
+  const link = Array.from(container.querySelectorAll('nav[aria-label="Meetup views"] a')).find((item) => item.textContent === name);
+  if (link instanceof HTMLAnchorElement) return link;
+  throw new Error("Missing view link: " + name);
+}
+
+function listCalls(fetcher: ReturnType<typeof mockApi>, view?: "upcoming" | "past") {
+  return fetcher.mock.calls.filter(([url]) => view ? url === meetupsBase + "?view=" + view : url.startsWith(meetupsBase + "?")).length;
+}
+
+const soonSupper = listItem("00000000-0000-4000-8000-000000000021", "Soon supper");
+const oldPicnic = listItem("00000000-0000-4000-8000-000000000022", "Old picnic");
+
+it("switches Meetup views in place and shows a recently loaded view at once", async () => {
+  const pastResponse = Promise.withResolvers<Response>();
+  const fetcher = mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === ballotsBase) return Response.json({ items: [] });
+    if (url === meetupsBase + "?view=past") return pastResponse.promise;
+    return Response.json({ ...emptyPage, items: [soonSupper] });
+  });
+  await visit("/c/sunday-table/meetups");
+  const heading = element("main h1", HTMLElement);
+  const toolbar = element(".meetup-toolbar", HTMLElement);
+  const findATime = element('a[href="/c/sunday-table/meetups/find-a-time"]', HTMLAnchorElement);
+  const before = fetcher.mock.calls.length;
+  const past = viewLink("Past");
+  past.focus();
+  await interact(() => past.click());
+  expect(past.getAttribute("aria-current")).toBe("page");
+  expect(viewLink("Upcoming").getAttribute("aria-current")).toBeNull();
+  expect(element(".meetup-view", HTMLElement).getAttribute("aria-busy")).toBe("true");
+  expect(container.textContent).toContain("Soon supper");
+  expect(button("Refresh")?.disabled).toBe(true);
+  await interact(() => pastResponse.resolve(Response.json({ ...emptyPage, items: [oldPicnic] })));
+  expect(container.textContent).toContain("Old picnic");
+  expect(container.textContent).not.toContain("Soon supper");
+  expect(element(".meetup-view", HTMLElement).getAttribute("aria-busy")).toBeNull();
+  expect(container.querySelector("main h1")).toBe(heading);
+  expect(container.querySelector(".meetup-toolbar")).toBe(toolbar);
+  expect(container.querySelector('a[href="/c/sunday-table/meetups/find-a-time"]')).toBe(findATime);
+  expect(document.activeElement).toBe(past);
+  // Only the new view's list loads: the session and community verified for this page are reused.
+  expect(fetcher.mock.calls.slice(before).map(([url]) => url)).toEqual([meetupsBase + "?view=past"]);
+
+  const loaded = fetcher.mock.calls.length;
+  await interact(() => viewLink("Upcoming").click());
+  expect(viewLink("Upcoming").getAttribute("aria-current")).toBe("page");
+  expect(container.textContent).toContain("Soon supper");
+  expect(fetcher.mock.calls.length).toBe(loaded);
+
+  await interact(() => button("Refresh")?.click());
+  expect(listCalls(fetcher, "upcoming")).toBe(2);
+  expect(fetcher.mock.calls.filter(([url]) => url === ballotsBase)).toHaveLength(2);
+});
+
+it("preloads a Meetup view on intent so choosing it makes no new request", async () => {
+  const fetcher = mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === ballotsBase) return Response.json({ items: [] });
+    if (url === meetupsBase + "?view=past") return Response.json({ ...emptyPage, items: [oldPicnic] });
+    return Response.json({ ...emptyPage, items: [soonSupper] });
+  });
+  await visit("/c/sunday-table/meetups");
+  const past = viewLink("Past");
+  await interact(() => past.focus());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  expect(listCalls(fetcher, "past")).toBe(1);
+  const preloaded = fetcher.mock.calls.length;
+  await interact(() => past.click());
+  expect(container.textContent).toContain("Old picnic");
+  expect(fetcher.mock.calls.length).toBe(preloaded);
+});
+
+it("never mixes older Meetup pages between views", async () => {
+  const older = Promise.withResolvers<Response>();
+  const olderPast = listItem("00000000-0000-4000-8000-000000000023", "Older picnic");
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === ballotsBase) return Response.json({ items: [] });
+    if (url === meetupsBase + "?view=past&cursor=" + oldPicnic.id) return older.promise;
+    if (url === meetupsBase + "?view=past") return Response.json({ ...emptyPage, items: [oldPicnic], nextCursor: oldPicnic.id });
+    return Response.json({ ...emptyPage, items: [soonSupper] });
+  });
+  await visit("/c/sunday-table/meetups?view=past");
+  await interact(() => button("Load more meetups")?.click());
+  await interact(() => viewLink("Upcoming").click());
+  await interact(() => older.resolve(Response.json({ ...emptyPage, items: [olderPast] })));
+  expect(container.textContent).toContain("Soon supper");
+  expect(container.textContent).not.toMatch(/Old picnic|Older picnic/);
+  expect(container.textContent).not.toContain("Showing the latest meetups.");
+  await interact(() => viewLink("Past").click());
+  expect(container.textContent).toContain("Old picnic");
+  expect(container.textContent).not.toContain("Older picnic");
+  expect(button("Load more meetups")?.disabled).toBe(false);
+});
+
+it("keeps the chosen Meetup view with an inline error and a retry when it fails to load", async () => {
+  let fail = true;
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === ballotsBase) return Response.json({ items: [] });
+    if (url === meetupsBase + "?view=past") return fail ? new Response(null, { status: 500 }) : Response.json({ ...emptyPage, items: [oldPicnic] });
+    return Response.json({ ...emptyPage, items: [soonSupper] });
+  });
+  await visit("/c/sunday-table/meetups");
+  await interact(() => viewLink("Past").click());
+  expect(viewLink("Past").getAttribute("aria-current")).toBe("page");
+  expect(container.querySelector("main h1")?.textContent).toBe("Meetups");
+  expect(container.querySelector("main [role=alert]")?.textContent).toBe("We couldn’t load these meetups. Try again.");
+  fail = false;
+  await interact(() => button("Try again")?.click());
+  expect(container.textContent).toContain("Old picnic");
+  expect(container.querySelector("main [role=alert]")).toBeNull();
+  expect(viewLink("Past").getAttribute("aria-current")).toBe("page");
+});
+
+it("loads Meetups again after leaving the page, changing community, or signing out", async () => {
+  const fetcher = mockApi((url) => {
+    if (url === "/api/me/communities") return Response.json([first, second]);
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === "/api/communities/" + second.slug) return Response.json(second);
+    if (url.startsWith("/api/communities/" + second.id + "/meetups?")) return Response.json({ ...emptyPage, items: [oldPicnic] });
+    if (url.endsWith("/meetup-ballots")) return Response.json({ items: [] });
+    return Response.json({ ...emptyPage, items: [soonSupper] });
+  });
+  const app = await visit("/c/sunday-table/meetups");
+  await interact(() => void app.navigate({ to: "/c/$slug/meetups", params: { slug: second.slug } }));
+  expect(container.textContent).toContain("Old picnic");
+  expect(container.textContent).not.toContain("Soon supper");
+  await interact(() => void app.navigate({ to: "/c/$slug/meetups", params: { slug: first.slug } }));
+  expect(container.textContent).toContain("Soon supper");
+  expect(container.textContent).not.toContain("Old picnic");
+  expect(listCalls(fetcher, "upcoming")).toBe(2);
+  signOutRequest.mockResolvedValue({ error: null });
+  await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
+  await interact(() => element("#account-menu button", HTMLButtonElement).click());
+  expect(app.state.location.pathname).toBe("/sign-in");
+  await interact(() => void app.navigate({ to: "/c/$slug/meetups", params: { slug: first.slug } }));
+  expect(container.textContent).toContain("Soon supper");
+  expect(listCalls(fetcher, "upcoming")).toBe(3);
+});
