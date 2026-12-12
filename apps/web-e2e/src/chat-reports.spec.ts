@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { chatReportMineSchema } from "../../../libs/contracts/src/chat-report.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { createCommunity, invite, join, openAccountMenu, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, openAccountMenu, openMessageActions, signUp } from "./fixtures.js";
 
 // Every journey below runs at phone width, where a report dialog or a review page is most likely to overflow.
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -25,22 +25,21 @@ async function send(page: Page, body: string) {
 }
 
 async function openActions(page: Page, body: string) {
-  const row = message(page, body);
-  if (await row.locator("details").getAttribute("open") === null) await row.locator("summary").click();
-  return row;
+  return openMessageActions(message(page, body));
 }
 
 async function expectNoOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 }
 
-/** Opens the report panel from the keyboard: focus the action and press Enter. */
+/** Opens the report dialog from the keyboard: open the action sheet, focus Report, and press Enter. */
 async function openReportPanel(page: Page, body: string) {
-  const row = await openActions(page, body);
-  const action = row.getByRole("button", { name: "Report message", exact: true });
-  await action.focus();
-  await action.press("Enter");
-  return { row, action, panel: row.getByRole("form", { name: "Report message" }) };
+  const row = message(page, body);
+  const { opener, sheet } = await openMessageActions(row);
+  const report = sheet.getByRole("button", { name: "Report", exact: true });
+  await report.focus();
+  await report.press("Enter");
+  return { row, opener, panel: row.getByRole("form", { name: "Report message" }) };
 }
 
 test("members report messages to owners or staff and reviewers resolve them", async ({ page, browser }) => {
@@ -77,11 +76,14 @@ test("members report messages to owners or staff and reviewers resolve them", as
     const reported = "That plan is a bad idea, and so are you.";
     await send(birch, reported);
     await expect(message(alder, reported)).toBeVisible();
-    await openActions(birch, reported);
-    await expect(message(birch, reported).getByRole("button", { name: "Report message" })).toHaveCount(0);
+    const { sheet: birchSheet } = await openActions(birch, reported);
+    await expect(birchSheet.getByRole("button", { name: "Remove", exact: true })).toBeVisible();
+    await expect(birchSheet.getByRole("button", { name: "Report", exact: true })).toHaveCount(0);
+    await birch.keyboard.press("Escape");
+    await expect(birchSheet).toBeHidden();
 
     // Alder reports it from the keyboard and sees exactly what will be shared.
-    const { action, panel } = await openReportPanel(alder, reported);
+    const { opener, panel } = await openReportPanel(alder, reported);
     await expect(panel).toContainText("This report goes to the owners of Reports Garden.");
     await expect(panel.getByRole("blockquote")).toHaveText(reported);
     await expect(panel).toContainText("Your name in this community: Alder");
@@ -94,7 +96,7 @@ test("members report messages to owners or staff and reviewers resolve them", as
     await sendReport.press("Enter");
     await expect(alder.getByText("Report sent.", { exact: true })).toBeVisible();
     await expect(panel).toHaveCount(0);
-    await expect(action).toBeFocused();
+    await expect(opener).toBeFocused();
 
     // Birch sees nothing change, and Alder cannot report the same message twice.
     await expect(message(birch, reported)).toBeVisible();
@@ -127,7 +129,7 @@ test("members report messages to owners or staff and reviewers resolve them", as
     await expectNoOverflow(page);
     await page.getByRole("link", { name: "View message in Chat", exact: true }).click();
     await expect(page.getByTestId("chat-context")).toBeVisible();
-    const target = await openActions(page, reported);
+    const { sheet: target } = await openActions(page, reported);
     await target.getByRole("button", { name: "Remove", exact: true }).click();
     await page.getByLabel("Reason", { exact: true }).fill("Removed for tone.");
     await page.getByRole("button", { name: "Remove message", exact: true }).click();

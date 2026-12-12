@@ -1,0 +1,204 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
+import type { ChatMessage } from "../../../../../libs/contracts/src/chat";
+
+const prefersReducedMotion = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+type Anchor = { id?: string; offset: number };
+
+/**
+ * Scroll behavior of a chat timeline, after Virtue Crew's `useChatScroll`.
+ *
+ * The timeline follows the latest message while the reader is within 2 px of the bottom. One new message while following
+ * scrolls smoothly (instantly under reduced motion); a reader who scrolls up stops following and keeps their place when
+ * messages arrive, load, or resize. Attach `timeline` to the scrolling element and `content` to its single child, spread
+ * `handlers` on the scroller, and call `captureAnchor()` just before every change to the rendered messages.
+ */
+export function useChatScroll({ messages, pending, contextMessageId, firstUnreadSequence, hasNewer, loadNewer }: {
+  messages: ChatMessage[];
+  /** Anything else rendered at the end of the timeline (for example an unsent message); a change re-pins the bottom. */
+  pending: unknown;
+  contextMessageId: string | undefined;
+  firstUnreadSequence: number | null;
+  /** True while messages newer than the loaded window exist. */
+  hasNewer: () => boolean;
+  loadNewer: () => Promise<void>;
+}) {
+  const timeline = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [following, setFollowing] = useState(true);
+  const [jumpRequest, setJumpRequest] = useState(0);
+  const follow = useRef(true);
+  const mounted = useRef(true);
+  const smoothTarget = useRef<number | null>(null);
+  const lastScroll = useRef<{ top: number; height: number; viewport: number }>();
+  const viewAnchor = useRef<{ id: string; offset: number }>();
+  const pendingAnchor = useRef<Anchor & { bottom: boolean }>();
+  const previousMessages = useRef(messages);
+  const positioned = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  function followLatest(value: boolean) {
+    follow.current = value;
+    setFollowing(value);
+  }
+
+  function firstVisible(host: HTMLElement): Anchor {
+    const hostTop = host.getBoundingClientRect().top;
+    const first = [...host.querySelectorAll<HTMLElement>("article[id]")].find((row) => row.getBoundingClientRect().bottom > hostTop);
+    return first ? { id: first.id, offset: first.getBoundingClientRect().top - hostTop } : { offset: 0 };
+  }
+
+  function rememberView(host: HTMLElement) {
+    const { id, offset } = firstVisible(host);
+    viewAnchor.current = id === undefined ? undefined : { id, offset };
+  }
+
+  function recordScroll(host: HTMLElement) {
+    lastScroll.current = { top: host.scrollTop, height: host.scrollHeight, viewport: host.clientHeight };
+  }
+
+  function scrollToBottom(host: HTMLElement, smooth = false) {
+    smoothTarget.current = null;
+    const bottom = host.scrollHeight - host.clientHeight;
+    if (smooth && bottom - host.scrollTop > 2 && !prefersReducedMotion()) {
+      smoothTarget.current = bottom;
+      host.scrollTo({ top: bottom, behavior: "smooth" });
+    } else {
+      host.scrollTop = host.scrollHeight;
+    }
+    recordScroll(host);
+  }
+
+  function restoreOffset(host: HTMLElement, anchor: Anchor) {
+    const row = anchor.id === undefined ? null : document.getElementById(anchor.id);
+    if (row) host.scrollTop += row.getBoundingClientRect().top - host.getBoundingClientRect().top - anchor.offset;
+    recordScroll(host);
+  }
+
+  /** The viewport or content changed size: keep the bottom pinned while following, else keep the first visible message steady. */
+  function settle(host: HTMLElement) {
+    if (follow.current) scrollToBottom(host);
+    else if (viewAnchor.current) restoreOffset(host, viewAnchor.current);
+    else recordScroll(host);
+  }
+
+  /** Remember where the reader is, so the next change to the messages keeps that place (or the bottom, while following). */
+  function captureAnchor() {
+    const host = timeline.current;
+    if (!host) return;
+    pendingAnchor.current = { ...firstVisible(host), bottom: follow.current };
+  }
+
+  // The first position: a linked message or the first unread message centered, otherwise the bottom.
+  useLayoutEffect(() => {
+    if (positioned.current) return;
+    positioned.current = true;
+    const host = timeline.current;
+    const target = contextMessageId
+      ? document.getElementById("message-" + contextMessageId)
+      : firstUnreadSequence === null ? null : host?.querySelector<HTMLElement>(`[data-sequence="${firstUnreadSequence}"]`);
+    if (target && "scrollIntoView" in target) {
+      target.scrollIntoView({ block: "center", behavior: "instant" });
+      if (contextMessageId) target.focus({ preventScroll: true });
+    } else if (host) host.scrollTop = host.scrollHeight;
+    if (host) {
+      followLatest(host.scrollHeight - host.clientHeight - host.scrollTop <= 2);
+      recordScroll(host);
+      rememberView(host);
+    }
+  }, [contextMessageId, firstUnreadSequence]);
+
+  useLayoutEffect(() => {
+    const before = previousMessages.current;
+    previousMessages.current = messages;
+    const anchor = pendingAnchor.current;
+    const host = timeline.current;
+    if (!anchor || !host) return;
+    pendingAnchor.current = undefined;
+    if (anchor.bottom) {
+      const oneNew = messages.length === before.length + 1 && messages.at(-1)?.id !== before.at(-1)?.id;
+      scrollToBottom(host, oneNew);
+    } else restoreOffset(host, anchor);
+    rememberView(host);
+  }, [messages, pending]);
+
+  // Runs after any newer window loaded by the jump has rendered.
+  useLayoutEffect(() => {
+    const host = timeline.current;
+    if (!jumpRequest || !host) return;
+    scrollToBottom(host);
+    host.focus({ preventScroll: true });
+  }, [jumpRequest]);
+
+  useLayoutEffect(() => {
+    const host = timeline.current;
+    if (!host || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const previous = lastScroll.current;
+      if (host.scrollHeight !== previous?.height || host.clientHeight !== previous.viewport) settle(host);
+    });
+    observer.observe(host);
+    if (content.current) observer.observe(content.current);
+    return () => observer.disconnect();
+  }, []);
+
+  function interruptSmooth(host: HTMLElement) {
+    if (smoothTarget.current === null) return;
+    smoothTarget.current = null;
+    host.scrollTo({ top: host.scrollTop, behavior: "instant" });
+    followLatest(false);
+  }
+
+  /** Load any newer window, then go to the bottom and resume following. */
+  async function jumpToBottom() {
+    if (hasNewer()) await loadNewer();
+    if (!mounted.current || hasNewer()) return;
+    followLatest(true);
+    setJumpRequest((count) => count + 1);
+  }
+
+  const handlers = {
+    onScroll() {
+      const host = timeline.current;
+      if (!host) return;
+      const previous = lastScroll.current;
+      const { scrollTop: top, scrollHeight: height, clientHeight: viewport } = host;
+      // A reflow, or a scroll we just restored, is not a change in reading intent.
+      if (!previous || height !== previous.height || viewport !== previous.viewport) {
+        settle(host);
+        return;
+      }
+      if (top === previous.top) return;
+      recordScroll(host);
+      if (smoothTarget.current === null) followLatest(height - viewport - top <= 2);
+      else if (top < previous.top) interruptSmooth(host);
+      else if (top >= smoothTarget.current - 2) smoothTarget.current = null;
+      rememberView(host);
+    },
+    onWheel(event: { deltaY: number }) {
+      if (event.deltaY < 0 && timeline.current) interruptSmooth(timeline.current);
+    },
+    onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+      const host = event.currentTarget;
+      if (event.target !== host) return;
+      if (event.key === "ArrowUp" || event.key === "PageUp") interruptSmooth(host);
+      if (event.key === "End") {
+        event.preventDefault();
+        void jumpToBottom();
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        followLatest(host.scrollHeight <= host.clientHeight);
+        host.scrollTop = 0;
+        recordScroll(host);
+        rememberView(host);
+      }
+    },
+  };
+
+  return { timeline, content, following, follow, followLatest, captureAnchor, jumpToBottom, handlers };
+}

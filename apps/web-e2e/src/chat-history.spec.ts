@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { chatPageSchema } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { createCommunity, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, openMessageActions, signUp } from "./fixtures.js";
 
 function message(page: Page, body: string) {
   return page.getByRole("article").filter({
@@ -118,8 +118,8 @@ test("an owner limits Chat history for new members while earlier members keep th
     await expect(early.getByRole("region", { name: "Search results" }).getByRole("article")).toHaveCount(1);
     await early.goto(`/c/${community.slug}/chat`);
     const oldRow = message(early, "Old greenhouse plan.");
-    await oldRow.getByText("Actions", { exact: true }).click();
-    await oldRow.getByRole("button", { name: "Reply", exact: true }).click();
+    const { sheet } = await openMessageActions(oldRow);
+    await sheet.getByRole("button", { name: "Reply", exact: true }).click();
     await send(early, "Thanks for the plan.");
     await openChat(late);
     await expect(message(late, "Thanks for the plan.")).toBeVisible();

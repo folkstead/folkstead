@@ -4,7 +4,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { memberAccessListSchema } from "../../../libs/contracts/src/members.js";
-import { createCommunity, invite, join, post, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, openMessageActions, post, signUp } from "./fixtures.js";
 
 const longTitle = "Planning the long garden discussion ".repeat(4).slice(0, 119) + "!";
 
@@ -234,8 +234,8 @@ test("a foreign or missing discussion is refused alike, removal hides the card, 
     await expect(shareRow(member, title)).toBeVisible();
     await expect(shareRow(page, title)).toBeVisible();
     const memberRow = shareRow(member, title);
-    await memberRow.getByText("Actions", { exact: true }).click();
-    await memberRow.getByRole("button", { name: "Remove", exact: true }).click();
+    const { sheet } = await openMessageActions(memberRow);
+    await sheet.getByRole("button", { name: "Remove", exact: true }).click();
     await memberRow.getByRole("button", { name: "Remove message", exact: true }).click();
     await expect(member.getByText("Message removed", { exact: true })).toBeVisible();
     await expect(page.getByText("Message removed", { exact: true })).toBeVisible();

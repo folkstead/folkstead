@@ -134,6 +134,29 @@ function requiredButton(name: string) {
   return found;
 }
 
+/** Opens a message's action sheet from its toolbar button and returns the sheet. */
+async function openSheet(article: Element | undefined) {
+  await interact(() => article?.querySelector<HTMLButtonElement>(".chat-message-toolbar button[aria-label='Message actions']")?.click());
+  const sheet = article?.querySelector("dialog[open]");
+  if (!sheet) throw new Error("Missing action sheet");
+  return sheet;
+}
+
+const sheetLabels = (sheet: Element) => [...sheet.querySelectorAll("button")].map((item) => item.getAttribute("aria-label") ?? item.textContent);
+
+function sheetButton(sheet: Element, name: string) {
+  const found = [...sheet.querySelectorAll("button")].find((item) => (item.getAttribute("aria-label") ?? item.textContent) === name);
+  if (!found) throw new Error("Missing sheet button: " + name);
+  return found;
+}
+
+async function sheetActions(article: Element | undefined) {
+  const sheet = await openSheet(article);
+  const labels = sheetLabels(sheet);
+  await interact(() => sheetButton(sheet, "Close").click());
+  return labels;
+}
+
 function write(selector: string, value: string) {
   const input = container.querySelector(selector);
   if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) throw new Error("Missing field: " + selector);
@@ -353,28 +376,31 @@ describe("a conversation", () => {
     expect(post?.headers.get("idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
     expect(text()).toContain("Plain");
 
-    await interact(() => [...container.querySelectorAll<HTMLButtonElement>("article .chat-actions button")].find((item) => item.textContent === "Reply")?.click());
+    const row = (body: string) => [...container.querySelectorAll("article")].find((article) => article.querySelector(".reading-text")?.textContent === body);
+    const replySheet = await openSheet(row("Hello from River"));
+    await interact(() => sheetButton(replySheet, "Reply").click());
     expect(text()).toContain("Replying to River: Hello from River");
     await interact(() => write("textarea", "Replying"));
     await interact(() => requiredButton("Send").click());
     expect(calls.filter((call) => call.method === "POST" && call.path === conversationBase + "/messages")[1]?.body).toEqual({ body: "Replying", quoteMessageId: received.id });
     expect(container.querySelector(".chat-quote a")?.getAttribute("href")).toBe("/c/sunday-table/chat/messages/" + conversationId + "?message=" + received.id);
 
-    const row = (body: string) => [...container.querySelectorAll("article")].find((article) => article.querySelector(".reading-text")?.textContent === body);
-    await interact(() => [...(row("Hello from River")?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Add reaction")?.click());
-    await interact(() => row("Hello from River")?.querySelector<HTMLButtonElement>("button[aria-label='Like']")?.click());
+    const reactionSheet = await openSheet(row("Hello from River"));
+    await interact(() => sheetButton(reactionSheet, "Like").click());
     const react = calls.find((call) => call.method === "PUT" && call.path.endsWith("/reactions"));
     expect(react?.path).toBe(conversationBase + "/messages/" + received.id + "/reactions");
     expect(react?.body).toMatchObject({ emoji: "like", active: true });
 
-    await interact(() => [...(row("Hi River")?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Edit")?.click());
+    const editSheet = await openSheet(row("Hi River"));
+    await interact(() => sheetButton(editSheet, "Edit").click());
     await interact(() => write("textarea[maxlength='2000'][required]", "Edited hi"));
     await interact(() => requiredButton("Save changes").click());
     const edit = calls.find((call) => call.method === "PATCH");
     expect(edit?.path).toBe(conversationBase + "/messages/" + sent.id);
     expect(edit?.body).toMatchObject({ body: "Edited hi", expectedVersion: 1 });
 
-    await interact(() => [...(row("Edited hi")?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Remove")?.click());
+    const removeSheet = await openSheet(row("Edited hi"));
+    await interact(() => sheetButton(removeSheet, "Remove").click());
     await interact(() => requiredButton("Remove message").click());
     const removal = calls.find((call) => call.method === "DELETE");
     expect(removal?.path).toBe(conversationBase + "/messages/" + sent.id);
@@ -390,11 +416,14 @@ describe("a conversation", () => {
     expect(container.querySelector("a[aria-label='Search Messages']")).toBeNull();
     expect(button("Chat actions")).toBeUndefined();
     const articles = [...container.querySelectorAll("article")];
-    const labels = (article: Element | undefined) => [...(article?.querySelectorAll("button") ?? [])].map((item) => item.textContent);
-    expect(labels(articles[0])).not.toContain("Remove");
-    expect(labels(articles[0])).toContain("Report message");
-    expect(labels(articles[1])).toContain("Remove");
-    expect(labels(articles[1])).not.toContain("Report message");
+    const theirsLabels = await sheetActions(articles[0]);
+    expect(theirsLabels).not.toContain("Remove");
+    expect(theirsLabels).toContain("Report");
+    expect(theirsLabels).not.toContain("Pin message");
+    const mineLabels = await sheetActions(articles[1]);
+    expect(mineLabels).toContain("Remove");
+    expect(mineLabels).not.toContain("Report");
+    expect(mineLabels).not.toContain("Pin message");
   });
 
   it("reports a message through the conversation's endpoints and says only that message is shared", async () => {
@@ -404,7 +433,8 @@ describe("a conversation", () => {
       ["POST " + conversationBase + "/messages/" + received.id + "/reports"]: { id: "8f1ac8a4-91c3-4fb8-a3c4-3f1a8d6c1a10", feed: "direct", messageId: received.id, status: "open", submittedAt: "2026-12-11T10:00:00.000Z", expiresAt: "2027-01-10T10:00:00.000Z" },
     }));
     await visit("/c/sunday-table/chat/messages/" + conversationId);
-    await interact(() => requiredButton("Report message").click());
+    await openSheet(container.querySelector("article") ?? undefined);
+    await interact(() => sheetButton(container.querySelector("dialog[open]") ?? document.body, "Report").click());
     expect(calls.some((call) => call.path === conversationBase + "/messages/" + received.id + "/report-preview")).toBe(true);
     expect(text()).toContain("Only this message is shared, not the rest of the conversation.");
     await interact(() => requiredButton("Send report").click());
@@ -452,12 +482,14 @@ describe("a conversation", () => {
     expect(container.querySelector(".chat-dm-notice")?.textContent).toBe("Direct messages are turned off in Sunday Table.");
     expect(container.querySelector("textarea")).toBeNull();
     expect(text()).toContain("Hello from River");
-    const labels = [...container.querySelectorAll("article")].map((article) => [...article.querySelectorAll("button")].map((item) => item.textContent));
-    expect(labels[0]).toContain("Report message");
+    const articles = [...container.querySelectorAll("article")];
+    const labels = [await sheetActions(articles[0]), await sheetActions(articles[1])];
+    expect(labels[0]).toContain("Report");
     expect(labels[1]).toContain("Remove");
     expect(labels.flat()).not.toContain("Reply");
     expect(labels.flat()).not.toContain("Edit");
-    expect(labels.flat()).not.toContain("Add reaction");
+    expect(labels.flat()).not.toContain("Like");
+    expect(container.querySelector("button[aria-label='Add reaction']")).toBeNull();
   });
 
   it("confirms before blocking, then blocks and shows the blocked notice", async () => {

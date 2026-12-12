@@ -1,10 +1,23 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import sharp from "sharp";
 import { z } from "zod";
 
 const password = "local-e2e-strong-password";
 export const guidelines = "Respect privacy and give everyone room to join the conversation.";
+
+/**
+ * Opens a message's action sheet from the keyboard, which works for the desktop hover toolbar and the touch-only
+ * "Message actions" button alike. Returns the opener, which regains focus when the sheet closes, and the sheet.
+ */
+export async function openMessageActions(row: Locator) {
+  const opener = row.getByRole("button", { name: "Message actions", exact: true });
+  await opener.focus();
+  await opener.press("Enter");
+  const sheet = row.getByRole("dialog", { name: "Message actions" });
+  await expect(sheet).toBeVisible();
+  return { opener, sheet };
+}
 
 export async function emailLink(page: Page, email: string, subject: string) {
   const inbox = await page.context().newPage();

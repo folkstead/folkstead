@@ -1,0 +1,419 @@
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { MouseEvent, PointerEvent, ReactNode } from "react";
+import type { ZodType } from "zod";
+import { chatEmojiSchema } from "../../../../../libs/contracts/src/chat";
+import type { ChatEmoji, ChatMessage, SetChatReaction } from "../../../../../libs/contracts/src/chat";
+import { Button, Field } from "../../../../../libs/ui/src/controls";
+import { Icon } from "../../../../../libs/ui/src/icons";
+import { ApiError, api } from "../../api";
+
+const holdDelay = 500;
+const holdTolerance = 10;
+export const actionsHintKey = "folkstead:chat-actions-hint";
+
+const reactionLabels = {
+  like: { icon: "👍", label: "Like" },
+  love: { icon: "❤️", label: "Love" },
+  celebrate: { icon: "🎉", label: "Celebrate" },
+};
+
+type Panel = "none" | "sheet" | "picker" | "remove" | "report" | "edit";
+
+function formatClock(value: string) {
+  return new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(new Date(value));
+}
+
+/** True when a click lands on the dialog's backdrop rather than on the dialog itself. */
+function isBackdrop({ currentTarget, target, clientX, clientY }: MouseEvent<HTMLDialogElement>) {
+  if (target !== currentTarget) return false;
+  const { left, right, top, bottom } = currentTarget.getBoundingClientRect();
+  return clientX < left || clientX > right || clientY < top || clientY > bottom;
+}
+
+function excerptOf(text: string) {
+  return text.length > 160 ? text.slice(0, 160).trimEnd() + "…" : text;
+}
+
+/**
+ * One message bubble with its actions: a hover toolbar on desktop, a bottom action sheet (opened by pressing and holding
+ * on touch, or by the "Message actions" button), dialogs for reactions, removal, and reports, and an inline editor.
+ *
+ * It knows nothing about feeds: the caller says what the viewer may do and where the message lives, so a shared feed and
+ * a direct conversation can differ in permissions without changing the bubble.
+ */
+export function MessageBubble({
+  message, messagePath, parseMessage, shareLink, fallbackText, canPost, canReact, canPin, canRemove, report,
+  highlighted, grouped, onReply, onChanged, children,
+}: {
+  message: ChatMessage;
+  /** The API path of this message; reactions, pin, edit, and remove are requests beneath it. */
+  messagePath: string;
+  parseMessage: ZodType<ChatMessage>;
+  /** The link that "Copy link" puts on the clipboard. */
+  shareLink: string;
+  /** Stands in for a body-less message in the remove confirmation. */
+  fallbackText: string;
+  /** The viewer may reply, and edit their own messages. */
+  canPost: boolean;
+  canReact: boolean;
+  /** The viewer may pin and unpin. */
+  canPin: boolean;
+  /** The viewer may remove this message; removing another member's message requires a reason. */
+  canRemove: boolean;
+  /** Renders the report form for this message, or is undefined when the viewer may not report it. */
+  report: ((close: () => void) => ReactNode) | undefined;
+  highlighted: boolean;
+  grouped: boolean;
+  onReply: () => void;
+  onChanged: (message: ChatMessage) => void;
+  children: ReactNode;
+}) {
+  const [panel, setPanel] = useState<Panel>("none");
+  const [body, setBody] = useState(message.body ?? "");
+  const [reason, setReason] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [stale, setStale] = useState(false);
+  const [reviewedVersion, setReviewedVersion] = useState(message.version);
+  const [copyStatus, setCopyStatus] = useState("");
+  const [reactionPending, setReactionPending] = useState(false);
+  const [failedReaction, setFailedReaction] = useState<SetChatReaction>();
+  const [pinPending, setPinPending] = useState(false);
+  const [pinError, setPinError] = useState(false);
+  const pinAttempt = useRef<{ pinned: boolean; key: string }>();
+  const [heldChip, setHeldChip] = useState<{ reaction: ChatMessage["reactions"][number]; trigger: HTMLButtonElement }>();
+  const reactionInFlight = useRef(false);
+  const article = useRef<HTMLElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const desktopMore = useRef<HTMLButtonElement>(null);
+  const touchMore = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const backdropPressed = useRef(false);
+  const gesture = useRef<{ timer: ReturnType<typeof setTimeout>; scroller: Element; pointerId: number; x: number; y: number } | null>(null);
+  const attempt = useRef<{ payload: string; key: string }>();
+  const headingId = useId();
+  const excerptId = useId();
+  const actionable = !message.removed;
+  const active: Panel = actionable ? panel : "none";
+  const canEdit = canPost && message.isOwn;
+  const path = messagePath;
+  const chipDisappeared = heldChip && !message.reactions.some(({ emoji }) => emoji === heldChip.reaction.emoji);
+  const visibleReactions = chipDisappeared ? [...message.reactions, heldChip.reaction] : message.reactions;
+
+  /** Focus the control that opened a panel, or the nearest visible "Message actions" control, or the message itself. */
+  function restoreFocus(from: HTMLElement | null) {
+    const visible = [from, desktopMore.current, touchMore.current].find((element) => element?.isConnected && element.getClientRects().length > 0);
+    (visible ?? (from?.isConnected ? from : undefined) ?? touchMore.current ?? article.current)?.focus({ preventScroll: true });
+  }
+
+  useLayoutEffect(() => {
+    if (active === "edit") {
+      article.current?.querySelector<HTMLTextAreaElement>(".chat-inline-form textarea")?.focus({ preventScroll: true });
+    } else if (active !== "none") {
+      const node = dialog.current;
+      if (node && !node.open) node.showModal();
+      (node?.querySelector<HTMLElement>("[data-initial-focus]") ?? node?.querySelector<HTMLElement>("input, textarea"))?.focus({ preventScroll: true });
+    } else if (opener.current) {
+      const from = opener.current;
+      opener.current = null;
+      restoreFocus(from);
+    }
+  }, [active]);
+
+  useLayoutEffect(() => {
+    if (!heldChip || reactionPending) return;
+    if (chipDisappeared && document.activeElement === heldChip.trigger) restoreFocus(null);
+    setHeldChip(undefined);
+  }, [heldChip, reactionPending, chipDisappeared]);
+
+  const stopHold = useCallback(() => {
+    const current = gesture.current;
+    if (!current) return;
+    clearTimeout(current.timer);
+    current.scroller.removeEventListener("scroll", stopHold);
+    gesture.current = null;
+  }, []);
+  useEffect(() => stopHold, [actionable, stopHold]);
+
+  function open(next: Exclude<Panel, "none">, from?: HTMLElement | null) {
+    if (from !== undefined) opener.current = from;
+    backdropPressed.current = false;
+    setError("");
+    setCopyStatus("");
+    if (next === "edit") {
+      dialog.current?.close();
+      setBody(message.body ?? "");
+    }
+    if (next === "edit" || next === "remove") {
+      setReviewedVersion(message.version);
+      setStale(false);
+      attempt.current = undefined;
+    }
+    setPanel(next);
+  }
+
+  function closePanel() {
+    dialog.current?.close();
+    setPanel("none");
+  }
+
+  function startHold(event: PointerEvent<HTMLElement>) {
+    if (!event.isPrimary) stopHold();
+    if (!actionable || panel !== "none" || !event.isPrimary || event.pointerType === "mouse") return;
+    if (event.target instanceof Element && event.target.closest("button, a, input, textarea")) return;
+    stopHold();
+    const scroller = event.currentTarget.closest(".chat-timeline");
+    if (!scroller) return;
+    const timer = setTimeout(() => {
+      stopHold();
+      open("sheet", touchMore.current);
+    }, holdDelay);
+    scroller.addEventListener("scroll", stopHold, { passive: true });
+    gesture.current = { timer, scroller, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+
+  function moveHold(event: PointerEvent<HTMLElement>) {
+    const start = gesture.current;
+    if (start?.pointerId === event.pointerId && Math.hypot(event.clientX - start.x, event.clientY - start.y) > holdTolerance) stopHold();
+  }
+
+  function finishHold(event: PointerEvent<HTMLElement>) {
+    if (gesture.current?.pointerId === event.pointerId) stopHold();
+  }
+
+  async function react(input: SetChatReaction, trigger?: HTMLButtonElement) {
+    if (reactionInFlight.current) return;
+    reactionInFlight.current = true;
+    setReactionPending(true);
+    try {
+      const next = await api(path + "/reactions", parseMessage, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+      });
+      if (trigger === document.activeElement) restoreFocus(null);
+      setFailedReaction(undefined);
+      onChanged(next);
+    } catch {
+      setFailedReaction(input);
+    } finally {
+      reactionInFlight.current = false;
+      setReactionPending(false);
+    }
+  }
+
+  const reactionBlocked = reactionPending || !!failedReaction || !canReact;
+
+  function reactionChip(emoji: ChatEmoji) {
+    const reaction = visibleReactions.find((item) => item.emoji === emoji);
+    const { icon, label } = reactionLabels[emoji];
+    const count = reaction?.count ?? 0;
+    const pressed = reaction?.isOwn ?? false;
+    return <Button key={emoji} type="button" variant="secondary" className="chat-reaction"
+      aria-label={`${label}, ${count} ${count === 1 ? "reaction" : "reactions"}`}
+      aria-pressed={pressed} aria-disabled={reactionBlocked}
+      onClick={(event) => {
+        if (reactionBlocked || reactionInFlight.current) return;
+        if (reaction) setHeldChip({ reaction, trigger: event.currentTarget });
+        void react({ emoji, active: !pressed, operationKey: crypto.randomUUID() });
+      }}>
+      <span aria-hidden="true">{icon}</span> {count}
+    </Button>;
+  }
+
+  /** Reaction choices for the sheet and picker: choosing one closes the dialog, and any failure is retried inline. */
+  function reactionOptions() {
+    return <div className="chat-reaction-options" role="group" aria-label="Choose a reaction">
+      {chatEmojiSchema.options.map((emoji) => {
+        const pressed = message.reactions.find((item) => item.emoji === emoji)?.isOwn ?? false;
+        const { icon, label } = reactionLabels[emoji];
+        return <Button key={emoji} type="button" variant="secondary" className="chat-reaction-option" aria-label={label}
+          aria-pressed={pressed} aria-disabled={reactionBlocked}
+          onClick={() => {
+            if (reactionBlocked || reactionInFlight.current) return;
+            closePanel();
+            void react({ emoji, active: !pressed, operationKey: crypto.randomUUID() });
+          }}>
+          <span aria-hidden="true">{icon}</span>
+        </Button>;
+      })}
+    </div>;
+  }
+
+  async function copyLink() {
+    setCopyStatus("");
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(shareLink);
+      setCopyStatus("Link copied.");
+      closePanel();
+    } catch {
+      setCopyStatus("We couldn’t copy the link. Please try again.");
+    }
+  }
+
+  async function setPin(pinned: boolean) {
+    if (pinPending) return;
+    setPinPending(true);
+    setPinError(false);
+    if (pinAttempt.current?.pinned !== pinned) pinAttempt.current = { pinned, key: crypto.randomUUID() };
+    try {
+      const next = await api(path + "/pin", parseMessage, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pinned, operationKey: pinAttempt.current.key }),
+      });
+      pinAttempt.current = undefined;
+      onChanged(next);
+    } catch {
+      setPinError(true);
+    } finally {
+      setPinPending(false);
+    }
+  }
+
+  async function mutate(kind: "edit" | "remove") {
+    setPending(true);
+    setError("");
+    const payload = JSON.stringify(kind === "edit"
+      ? { body, expectedVersion: reviewedVersion }
+      : { expectedVersion: reviewedVersion, ...(reason.trim() ? { reason } : {}) });
+    if (attempt.current?.payload !== payload) attempt.current = { payload, key: crypto.randomUUID() };
+    const operationKey = attempt.current.key;
+    try {
+      const next = await api(path, parseMessage, {
+        method: kind === "edit" ? "PATCH" : "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(kind === "edit"
+          ? { body, expectedVersion: reviewedVersion, operationKey }
+          : { expectedVersion: reviewedVersion, operationKey, ...(reason.trim() ? { reason } : {}) }),
+      });
+      attempt.current = undefined;
+      onChanged(next);
+      closePanel();
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.code === "CHAT_VERSION_CONFLICT") {
+        setError("This message changed. Your draft is still here; review the latest message before saving again.");
+        setStale(true);
+      } else {
+        setError("We couldn’t save that change. Try again.");
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const reviewLatest = stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>;
+  const copyNote = copyStatus && <p className={copyStatus === "Link copied." ? "hint" : "error"} role="status">{copyStatus}</p>;
+  const reportDialog = active === "report";
+  const removeDialog = active === "remove";
+  const ownerReason = removeDialog && !message.isOwn;
+  const dialogOpen = active === "sheet" || active === "picker" || removeDialog || reportDialog;
+
+  return <article ref={article} tabIndex={-1} id={"message-" + message.id}
+    className={"chat-message" + (message.isOwn ? " own-message" : "") + (actionable ? " chat-message-actionable" : "")}
+    data-sequence={message.sequence} data-highlighted={highlighted || undefined} data-grouped={grouped || undefined}
+    data-selected={active === "sheet" || undefined}
+    onPointerDown={startHold} onPointerMove={moveHold} onPointerUp={finishHold} onPointerCancel={stopHold}
+    onContextMenu={(event) => { if (gesture.current || panel === "sheet") event.preventDefault(); }}>
+    {actionable && <>
+      <div className="chat-message-toolbar" hidden={active === "edit"}>
+        {canReact && <Button variant="quiet" aria-label="Add reaction" title="Add reaction" aria-haspopup="dialog"
+          onClick={(event) => open("picker", event.currentTarget)}><Icon name="smile-plus" size={16} /></Button>}
+        {canPost && <Button variant="quiet" aria-label="Reply" title="Reply" onClick={onReply}><Icon name="reply" size={16} /></Button>}
+        {canEdit && <Button variant="quiet" aria-label="Edit" title="Edit" onClick={(event) => open("edit", event.currentTarget)}><Icon name="pencil" size={16} /></Button>}
+        {canRemove && <Button variant="quiet" className="chat-danger-icon" aria-label="Remove" title="Remove" aria-haspopup="dialog"
+          onClick={(event) => open("remove", event.currentTarget)}><Icon name="trash" size={16} /></Button>}
+        <Button ref={desktopMore} variant="quiet" aria-label="Message actions" title="Message actions" aria-haspopup="dialog"
+          onClick={(event) => open("sheet", event.currentTarget)}><Icon name="more" size={16} /></Button>
+      </div>
+      <Button ref={touchMore} variant="quiet" className="chat-message-more" aria-label="Message actions" aria-haspopup="dialog" hidden={active === "edit"}
+        onClick={(event) => open("sheet", event.currentTarget)}><Icon name="more" size={20} /></Button>
+    </>}
+    {children}
+    {actionable && visibleReactions.length > 0 && <div className="row chat-reactions" aria-label="Reactions" role="group">
+      {chatEmojiSchema.options.map((emoji) => visibleReactions.some((reaction) => reaction.emoji === emoji) && reactionChip(emoji))}
+    </div>}
+    {actionable && failedReaction && <div className="row">
+      <p className="error" role="alert">We couldn’t save your reaction.</p>
+      <Button variant="secondary" aria-disabled={reactionPending} onClick={(event) => void react(failedReaction, event.currentTarget)}>Retry reaction</Button>
+    </div>}
+    {pinError && <p className="error" role="alert">We couldn’t update the pin. Try again.</p>}
+    {!dialogOpen && copyNote}
+    {active === "edit" && <form className="chat-inline-form form-stack" data-release-editing onSubmit={(event) => { event.preventDefault(); void mutate("edit"); }}>
+      <Field as="textarea" label="Edit message" error={error || undefined} controlProps={{ value: body, onChange: (event) => setBody(event.target.value), maxLength: 2_000, required: true }} />
+      {reviewLatest}
+      <div className="row"><Button type="submit" pending={pending} disabled={stale}>Save changes</Button><Button type="button" variant="quiet" onClick={closePanel}>Cancel</Button></div>
+    </form>}
+    <time className="chat-message-time" dateTime={message.createdAt}>{formatClock(message.createdAt)}</time>
+    {dialogOpen && <dialog ref={dialog}
+      className={"chat-dialog" + (active === "sheet" ? " chat-action-sheet" : active === "picker" ? " chat-reaction-picker" : "")}
+      role={removeDialog && message.isOwn ? "alertdialog" : undefined}
+      aria-labelledby={reportDialog ? undefined : headingId} aria-label={reportDialog ? "Report message" : undefined}
+      aria-describedby={removeDialog ? excerptId : undefined}
+      onCancel={(event) => { event.preventDefault(); if (!pending) closePanel(); }}
+      onPointerDown={(event) => { backdropPressed.current = isBackdrop(event); }}
+      onPointerCancel={() => { backdropPressed.current = false; }}
+      onClick={(event) => {
+        // Releasing the long press can send a click to the newly opened backdrop.
+        const clicked = backdropPressed.current && isBackdrop(event);
+        backdropPressed.current = false;
+        if (clicked && !pending) closePanel();
+      }}>
+      {active === "sheet" && <>
+        <div className="chat-action-sheet-header">
+          <h2 id={headingId}>Message actions</h2>
+          <Button variant="quiet" className="chat-action-sheet-close" aria-label="Close" title="Close" data-initial-focus onClick={closePanel}><Icon name="x" /></Button>
+        </div>
+        {canReact && reactionOptions()}
+        <div className="chat-action-tiles">
+          {canPost && <Button variant="quiet" onClick={() => { opener.current = null; closePanel(); onReply(); }}><Icon name="reply" />Reply</Button>}
+          {canEdit && <Button variant="quiet" onClick={() => open("edit")}><Icon name="pencil" />Edit</Button>}
+          <Button variant="quiet" onClick={() => void copyLink()}><Icon name="link" />Copy link</Button>
+          {report && <Button variant="quiet" onClick={() => open("report")}><Icon name="flag" />Report</Button>}
+          {canPin && <Button variant="quiet" aria-disabled={pinPending} onClick={() => { closePanel(); void setPin(!message.pinned); }}>
+            <Icon name="pin" />{message.pinned ? "Unpin message" : "Pin message"}</Button>}
+          {canRemove && <Button variant="quiet" className="chat-danger-tile" onClick={() => open("remove")}><Icon name="trash" />Remove</Button>}
+        </div>
+        {copyNote}
+      </>}
+      {active === "picker" && <>
+        <h2 id={headingId}>Add reaction</h2>
+        {reactionOptions()}
+        <div className="row"><Button type="button" variant="quiet" data-initial-focus onClick={closePanel}>Cancel</Button></div>
+      </>}
+      {removeDialog && <>
+        <h2 id={headingId}>Remove message?</h2>
+        <blockquote id={excerptId} className="chat-message-excerpt">{excerptOf(message.body ?? fallbackText)}</blockquote>
+        <form className="chat-inline-form form-stack" data-release-editing={reason.trim() !== "" || pending || undefined}
+          onSubmit={(event) => { event.preventDefault(); void mutate("remove"); }}>
+          {ownerReason && <Field label="Reason" error={error || undefined} controlProps={{ value: reason, onChange: (event) => setReason(event.target.value), maxLength: 500, required: true }} />}
+          {!ownerReason && error && <p className="error" role="alert">{error}</p>}
+          {reviewLatest}
+          <div className="row">
+            <Button type="submit" variant="danger" pending={pending} disabled={stale || (ownerReason && !reason.trim())}>Remove message</Button>
+            <Button type="button" variant="quiet" disabled={pending} data-initial-focus={!ownerReason || undefined} onClick={closePanel}>Cancel</Button>
+          </div>
+        </form>
+      </>}
+      {reportDialog && report?.(closePanel)}
+    </dialog>}
+  </article>;
+}
+
+/** The one-time touch hint above the composer: how to open a message's actions. */
+export function ChatActionsHint({ messages }: { messages: boolean }) {
+  const [seen, setSeen] = useState(() => {
+    try {
+      return localStorage.getItem(actionsHintKey) !== null;
+    } catch {
+      return false;
+    }
+  });
+  const [touch] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(hover: none), (pointer: coarse)").matches);
+  if (!touch || seen || !messages) return null;
+  return <div className="chat-action-hint">
+    <p>Press and hold a message for actions.</p>
+    <Button type="button" variant="quiet" onClick={() => {
+      setSeen(true);
+      try { localStorage.setItem(actionsHintKey, "seen"); } catch { /* The hint stays dismissed for this visit. */ }
+    }}>Got it</Button>
+  </div>;
+}
