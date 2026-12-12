@@ -1,6 +1,7 @@
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { withAccountQuery } from "./account";
 import { isNativeOrigin, nativeBackAction, nativeUrls } from "./native-urls";
 
 /** True inside the Capacitor shell, which serves the bundled web app from its own origin. */
@@ -29,7 +30,8 @@ export async function openExternal(url: string) {
 
 /** `EventSource` that carries the session cookie across origins in the native app. */
 export function openEventStream(path: string) {
-  return isNative ? new EventSource(urls.api(path), { withCredentials: true }) : new EventSource(path);
+  const claimed = withAccountQuery(path);
+  return isNative ? new EventSource(urls.api(claimed), { withCredentials: true }) : new EventSource(claimed);
 }
 
 function openExternalLink(event: MouseEvent) {

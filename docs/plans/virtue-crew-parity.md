@@ -145,7 +145,7 @@ Source: `server/src/auth.ts`, `server/src/google-auth.ts`, `client/src/auth.tsx`
 | A5 | Explicit activity reporting gives admins a last-active time | None | Missing | [Community Admin](community-admin.md) Slice 15 |
 | A6 | Versioned terms that every member must accept | Guidelines accepted on joining | Partial | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2 |
 | A7 | Delete my own account with my password or a fresh Google proof | Lifecycle defaults confirmed; no flow | Missing | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 3 |
-| A8 | A stale tab cannot act as a newly signed-in account | *Check* | Partial | [Sign-in options](community-email-policy.md#sign-in-options) Slice 4: confirm and add a regression test |
+| A8 | A stale tab cannot act as a newly signed-in account | Every request names its account; a stale tab is refused and reloads | Done | [Sign-in options](community-email-policy.md#sign-in-slice-4--a-stale-tab-cannot-act-as-someone-else) Slice 4 |
 
 ## Joining and onboarding
 
@@ -388,7 +388,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | 32 | [Community Admin](community-admin.md) 12, add a member directly | Steps 2 and 5 | J2 |
 | 33 | [Sign-in options](community-email-policy.md#sign-in-options) 2, reset link from an owner or admin | Steps 2 and 5 | A3 |
 | 34 | [Sign-in options](community-email-policy.md#sign-in-options) 3, sign in with Google | A Google project and network rule | A2, X3 |
-| 35 | [Sign-in options](community-email-policy.md#sign-in-options) 4, stale tab check | Nothing | A8 |
+| 35 | [Sign-in options](community-email-policy.md#sign-in-options) 4, stale tab check. Done | Nothing | A8 |
 | 36 | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 1, Terms, privacy, and deletion pages | Step 6 | L2 |
 | 37 | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 2, accepting the terms | Step 36 | A6 |
 | 38 | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 3, delete my account | Step 36 | A7 |

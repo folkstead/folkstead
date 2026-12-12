@@ -2,6 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Field, Notice, PageHeader } from "@folkstead/ui/controls";
+import { forgetAccount } from "../account";
 import { auth } from "../auth-client";
 import { forgetLastCommunity } from "../last-community";
 import { clearListMemory } from "../list-memory";
@@ -41,6 +42,7 @@ export function useSignOut(next?: string) {
     signOut: () => void run(async () => {
       const result = await auth.signOut();
       if (result.error) throw new Error("Sign-out failed");
+      forgetAccount();
       forgetLastCommunity();
       await flushSession();
       setNotice("");
