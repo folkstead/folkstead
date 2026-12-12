@@ -7,7 +7,8 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"],
     "allowImportingTsExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": { "@folkstead/ui/*": ["../../libs/ui/src/*"], "@folkstead/contracts/*": ["../../libs/contracts/src/*"] }
   },
   "include": ["**/*.ts", "**/*.tsx", "../../libs/**/*.ts", "../../libs/**/*.tsx"]
 }

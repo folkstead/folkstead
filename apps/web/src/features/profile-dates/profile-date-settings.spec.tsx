@@ -1,9 +1,9 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import { updateProfileDateSettingsSchema } from "../../../../../libs/contracts/src/profile-dates";
-import type { ProfileDateSettings } from "../../../../../libs/contracts/src/profile-dates";
+import type { Community } from "@folkstead/contracts/community";
+import { updateProfileDateSettingsSchema } from "@folkstead/contracts/profile-dates";
+import type { ProfileDateSettings } from "@folkstead/contracts/profile-dates";
 import { ProfileDateSettingsPage } from "./profile-date-settings";
 
 const community: Community = {

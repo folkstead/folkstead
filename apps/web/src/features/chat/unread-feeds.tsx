@@ -1,9 +1,9 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
-import { chatUnreadSummarySchema } from "../../../../../libs/contracts/src/chat";
-import type { ChatUnreadSummary } from "../../../../../libs/contracts/src/chat";
-import { Button, Skeleton, SkeletonRegion, UnreadCount } from "../../../../../libs/ui/src/controls";
-import { PanelHeading } from "../../../../../libs/ui/src/icons";
+import { chatUnreadSummarySchema } from "@folkstead/contracts/chat";
+import type { ChatUnreadSummary } from "@folkstead/contracts/chat";
+import { Button, Skeleton, SkeletonRegion, UnreadCount } from "@folkstead/ui/controls";
+import { PanelHeading } from "@folkstead/ui/icons";
 import { api, ApiError, communityPath } from "../../api";
 
 type Load = { status: "loading" | "error" | "retrying" } | { status: "ready"; data: ChatUnreadSummary };

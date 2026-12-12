@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { Button, PageHeader } from "../../../../libs/ui/src/controls";
+import { Button, PageHeader } from "@folkstead/ui/controls";
 import { api } from "../api";
 import { useAction } from "../state";
 

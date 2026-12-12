@@ -1,8 +1,8 @@
 import { useId, useState } from "react";
-import { Button, Field } from "../../../../../libs/ui/src/controls";
-import { Icon } from "../../../../../libs/ui/src/icons";
-import { profileSectionIcons } from "../../../../../libs/contracts/src/profile-dates";
-import type { ProfileDateFormat, ProfileSectionIcon } from "../../../../../libs/contracts/src/profile-dates";
+import { Button, Field } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
+import { profileSectionIcons } from "@folkstead/contracts/profile-dates";
+import type { ProfileDateFormat, ProfileSectionIcon } from "@folkstead/contracts/profile-dates";
 import type { DateField, DateLayout, SettingsField } from "./profile-date-layout";
 
 function GlyphIcon({ path }: { path: string }) {

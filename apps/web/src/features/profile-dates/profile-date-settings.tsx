@@ -1,11 +1,11 @@
 import { Fragment, useContext, useId, useLayoutEffect, useState } from "react";
 import type { FormEvent } from "react";
-import type { Community } from "../../../../../libs/contracts/src/community";
+import type { Community } from "@folkstead/contracts/community";
 import {
   allowsCommunityMembers, allowsSelectedMembers, profileDateFormatSchema, profileDateSettingsSchema, profileDateSharingSchema, updateProfileDateSettingsSchema,
-} from "../../../../../libs/contracts/src/profile-dates";
-import type { ProfileDateSettings } from "../../../../../libs/contracts/src/profile-dates";
-import { Button, Field, PageHeader } from "../../../../../libs/ui/src/controls";
+} from "@folkstead/contracts/profile-dates";
+import type { ProfileDateSettings } from "@folkstead/contracts/profile-dates";
+import { Button, Field, PageHeader } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath, jsonPost } from "../../api";
 import { NoticeContext, useAction } from "../../state";
 import { moveBy, removeSection, removeSubsection, sectionReceiver, updateFieldOrder, updateSection, updateSubsection, withDefaultSection } from "./profile-date-layout";

@@ -1,5 +1,5 @@
-import { comparableOptionLabel, profileChoiceOptionLimit } from "../../../../../libs/contracts/src/profile-dates";
-import { Button, Input } from "../../../../../libs/ui/src/controls";
+import { comparableOptionLabel, profileChoiceOptionLimit } from "@folkstead/contracts/profile-dates";
+import { Button, Input } from "@folkstead/ui/controls";
 import { moveBy } from "./profile-date-layout";
 import { MoveControls } from "./profile-date-settings-controls";
 

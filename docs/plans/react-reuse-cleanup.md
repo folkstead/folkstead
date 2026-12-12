@@ -2,8 +2,14 @@
 
 Status: Proposed on Dec 12, 2026, from an audit of `apps/web`, `libs/ui`, and
 `libs/contracts` at `163e4fc`. The four open questions were decided the same
-day (see [Decisions](#decisions)). No slice is authorized. Each slice needs the
-user's authorization before implementation starts.
+day (see [Decisions](#decisions)). On Dec 12, 2026, the user authorized all
+eight slices, one PR per slice, run in order. Merging each still needs the
+user's testing and approval.
+
+| Slice | Status |
+| --- | --- |
+| 1. Import aliases | Implemented |
+| 2–8 | Authorized |
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
 
@@ -100,6 +106,13 @@ imports that Slice 1 would then rewrite.
   rule needs `@nx/eslint-plugin`, library projects, and tags. The lint rule
   above covers the two boundaries that matter today.
 - The native app consumes the web build and needs nothing.
+
+**As implemented** The audit counts held on `67bd88c`: 232 import lines in 81
+files. Vite 8.4's built-in `resolve.tsconfigPaths` reads the mapping from
+`apps/web/tsconfig.json`, so it is stated once. The codemod rewrites each
+specifier in place and can be rerun on a rebase; rerun on `63f5245` it
+rewrote 238 lines in 82 files. The spec that reads
+`libs/ui/src` files as text, to check its styles, keeps its file path.
 
 **Tests** No new tests. Type checking and the build fail on an unresolved
 alias.

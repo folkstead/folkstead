@@ -1,5 +1,5 @@
-import { usualDays, usualParts } from "../../../../../libs/contracts/src/usual-times";
-import type { UsualDay, UsualPart, UsualTimeSlot } from "../../../../../libs/contracts/src/usual-times";
+import { usualDays, usualParts } from "@folkstead/contracts/usual-times";
+import type { UsualDay, UsualPart, UsualTimeSlot } from "@folkstead/contracts/usual-times";
 import "./usual-times.css";
 
 const dayNames: Record<UsualDay, { short: string; full: string }> = {

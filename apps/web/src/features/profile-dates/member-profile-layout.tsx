@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { isProfileDateValue } from "../../../../../libs/contracts/src/profile-dates";
-import type { ProfileDateFormat, ProfileDateSettings } from "../../../../../libs/contracts/src/profile-dates";
-import { PanelHeading } from "../../../../../libs/ui/src/icons";
+import { isProfileDateValue } from "@folkstead/contracts/profile-dates";
+import type { ProfileDateFormat, ProfileDateSettings } from "@folkstead/contracts/profile-dates";
+import { PanelHeading } from "@folkstead/ui/icons";
 
 const monthDay = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 const fullDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });

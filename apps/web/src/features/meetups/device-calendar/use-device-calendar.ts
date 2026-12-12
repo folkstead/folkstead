@@ -1,8 +1,8 @@
 import { App } from "@capacitor/app";
 import { useRouter } from "@tanstack/react-router";
 import { useContext, useEffect, useRef, useState } from "react";
-import type { Community } from "../../../../../../libs/contracts/src/community";
-import type { MeetupDetail } from "../../../../../../libs/contracts/src/meetup";
+import type { Community } from "@folkstead/contracts/community";
+import type { MeetupDetail } from "@folkstead/contracts/meetup";
 import { isNative, urls } from "../../../native";
 import { NoticeContext } from "../../../state";
 import { calendarLinkExists, calendarSyncFor, meetupSnapshot } from "./calendar-sync";

@@ -1,5 +1,5 @@
-import type { MeetupSummary } from "../../../../../libs/contracts/src/meetup";
-import { Chip } from "../../../../../libs/ui/src/controls";
+import type { MeetupSummary } from "@folkstead/contracts/meetup";
+import { Chip } from "@folkstead/ui/controls";
 
 export const modeLabels = { "in-person": "In person", online: "Online", hybrid: "Hybrid" };
 export const answerLabels = { yes: "Yes", maybe: "Maybe", no: "No" };

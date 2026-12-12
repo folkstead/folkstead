@@ -1,5 +1,5 @@
-import type { meetupTimeOptions } from "../../../../../libs/contracts/src/meetup";
-import { Field } from "../../../../../libs/ui/src/controls";
+import type { meetupTimeOptions } from "@folkstead/contracts/meetup";
+import { Field } from "@folkstead/ui/controls";
 
 export type TimeOption = ReturnType<typeof meetupTimeOptions>[number];
 

@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { communitySchema } from "../../../libs/contracts/src/community";
+import { communitySchema } from "@folkstead/contracts/community";
 
 const open = vi.fn<(options: { url: string }) => Promise<void>>(() => Promise.resolve());
 const minimizeApp = vi.fn(() => Promise.resolve());

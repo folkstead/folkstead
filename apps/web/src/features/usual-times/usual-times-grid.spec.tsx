@@ -1,7 +1,7 @@
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { UsualTimeSlot } from "../../../../../libs/contracts/src/usual-times";
+import type { UsualTimeSlot } from "@folkstead/contracts/usual-times";
 import { UsualTimesGrid } from "./usual-times-grid";
 
 let container: HTMLDivElement;

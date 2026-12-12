@@ -2,8 +2,8 @@ import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/rea
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MeetupChangeNotice, MeetupDetail, MeetupListSummary } from "../../../libs/contracts/src/meetup";
-import type { MeetupBallotDetail, MeetupBallotSummary } from "../../../libs/contracts/src/meetup-ballot";
+import type { MeetupChangeNotice, MeetupDetail, MeetupListSummary } from "@folkstead/contracts/meetup";
+import type { MeetupBallotDetail, MeetupBallotSummary } from "@folkstead/contracts/meetup-ballot";
 import { setDisplayMode } from "./display-mode";
 import { router } from "./router";
 

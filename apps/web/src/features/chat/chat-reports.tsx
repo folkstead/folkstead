@@ -1,12 +1,12 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
 import type { ZodType } from "zod";
-import { chatMeetupQuote, chatThreadQuote } from "../../../../../libs/contracts/src/chat";
-import type { ChatFeed, ChatMessage, ChatPage } from "../../../../../libs/contracts/src/chat";
-import { chatReportPreviewSchema, chatReportReasonMaxLength, chatReportReceiptSchema } from "../../../../../libs/contracts/src/chat-report";
-import type { ChatReportFeed, ChatReportMine, ChatReportPreview } from "../../../../../libs/contracts/src/chat-report";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import { BackLink, Button, Chip, EmptyState, Field, PageHeader, Skeleton, SkeletonRegion } from "../../../../../libs/ui/src/controls";
+import { chatMeetupQuote, chatThreadQuote } from "@folkstead/contracts/chat";
+import type { ChatFeed, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
+import { chatReportPreviewSchema, chatReportReasonMaxLength, chatReportReceiptSchema } from "@folkstead/contracts/chat-report";
+import type { ChatReportFeed, ChatReportMine, ChatReportPreview } from "@folkstead/contracts/chat-report";
+import type { Community } from "@folkstead/contracts/community";
+import { BackLink, Button, Chip, EmptyState, Field, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { ApiError, api } from "../../api";
 import { NoticeContext, useCreateOperation } from "../../state";
 import "./chat.css";

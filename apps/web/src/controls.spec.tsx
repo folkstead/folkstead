@@ -4,8 +4,8 @@ import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { Avatar, BackLink, Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Skeleton, SkeletonList, SkeletonRegion, SkeletonRows, Spinner, Toast, UnreadCount } from "../../../libs/ui/src/controls";
-import { IconTile, PanelHeading } from "../../../libs/ui/src/icons";
+import { Avatar, BackLink, Button, Chip, EmptyState, Field, Notice, PageHeader, Segmented, Skeleton, SkeletonList, SkeletonRegion, SkeletonRows, Spinner, Toast, UnreadCount } from "@folkstead/ui/controls";
+import { IconTile, PanelHeading } from "@folkstead/ui/icons";
 
 function render(element: ReactElement) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

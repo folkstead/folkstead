@@ -2,9 +2,9 @@ import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PageHeader } from "../../../libs/ui/src/controls";
-import { PageTitleContext, createPageTitleStore } from "../../../libs/ui/src/page-title";
-import type { PageTitleHandoff } from "../../../libs/ui/src/page-title";
+import { PageHeader } from "@folkstead/ui/controls";
+import { PageTitleContext, createPageTitleStore } from "@folkstead/ui/page-title";
+import type { PageTitleHandoff } from "@folkstead/ui/page-title";
 
 interface ObservedEntry {
   isIntersecting: boolean;

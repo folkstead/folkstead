@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { SelfUsualTimes } from "../../../../../libs/contracts/src/usual-times";
-import { Button, PageHeader } from "../../../../../libs/ui/src/controls";
+import type { SelfUsualTimes } from "@folkstead/contracts/usual-times";
+import { Button, PageHeader } from "@folkstead/ui/controls";
 import { sameUsualTimes, UsualTimesGrid } from "./usual-times-grid";
 import { usualTimesCopy, useSaveUsualTimes } from "./use-usual-times-save";
 

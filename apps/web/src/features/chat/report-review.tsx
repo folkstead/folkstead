@@ -1,9 +1,9 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { ZodType } from "zod";
-import { chatReportNoteMaxLength } from "../../../../../libs/contracts/src/chat-report";
-import type { ChatReportItem, ChatReportOutcome } from "../../../../../libs/contracts/src/chat-report";
-import { Button, Chip, EmptyState, Field } from "../../../../../libs/ui/src/controls";
+import { chatReportNoteMaxLength } from "@folkstead/contracts/chat-report";
+import type { ChatReportItem, ChatReportOutcome } from "@folkstead/contracts/chat-report";
+import { Button, Chip, EmptyState, Field } from "@folkstead/ui/controls";
 import { ApiError, api } from "../../api";
 import { NoticeContext, useCreateOperation, useOlderPages } from "../../state";
 import { reportDate, reportFeedLabel } from "./chat-reports";

@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 import { z } from "zod";
-import { createCommunitySchema } from "../../../libs/contracts/src/community";
-import { createReplySchema, createThreadSchema } from "../../../libs/contracts/src/conversation";
-import { createMeetupSchema } from "../../../libs/contracts/src/meetup";
-import { profileDateSettingsSchema } from "../../../libs/contracts/src/profile-dates";
+import { createCommunitySchema } from "@folkstead/contracts/community";
+import { createReplySchema, createThreadSchema } from "@folkstead/contracts/conversation";
+import { createMeetupSchema } from "@folkstead/contracts/meetup";
+import { profileDateSettingsSchema } from "@folkstead/contracts/profile-dates";
 
 function messages(result: { success: boolean; error?: z.ZodError }, field: string) {
   const fieldErrors: Record<string, string[] | undefined> = result.error ? z.flattenError(result.error).fieldErrors : {};

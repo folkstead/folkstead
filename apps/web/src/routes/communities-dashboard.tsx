@@ -1,11 +1,11 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ZodType } from "zod";
-import { communitiesDashboardSchema, dashboardMeetupLimit, dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard";
-import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard";
-import { BackLink, Button, EmptyState, PageHeader, Skeleton, SkeletonList, SkeletonRegion, SkeletonRows } from "../../../../libs/ui/src/controls";
-import { PanelHeading } from "../../../../libs/ui/src/icons";
-import type { IconName } from "../../../../libs/ui/src/icons";
+import { communitiesDashboardSchema, dashboardMeetupLimit, dashboardUnreadCommunitiesSchema } from "@folkstead/contracts/communities-dashboard";
+import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "@folkstead/contracts/communities-dashboard";
+import { BackLink, Button, EmptyState, PageHeader, Skeleton, SkeletonList, SkeletonRegion, SkeletonRows } from "@folkstead/ui/controls";
+import { PanelHeading } from "@folkstead/ui/icons";
+import type { IconName } from "@folkstead/ui/icons";
 import { ApiError, api, sessionSchema } from "../api";
 import { localZone } from "../features/meetups/meetup-time";
 import { rememberCount, skeletonCount } from "../list-memory";

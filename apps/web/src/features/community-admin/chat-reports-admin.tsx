@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { chatReportDetailSchema, chatReportListSchema } from "../../../../../libs/contracts/src/chat-report";
-import type { ChatReportDetail, ChatReportList } from "../../../../../libs/contracts/src/chat-report";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import { BackLink, PageHeader } from "../../../../../libs/ui/src/controls";
+import { chatReportDetailSchema, chatReportListSchema } from "@folkstead/contracts/chat-report";
+import type { ChatReportDetail, ChatReportList } from "@folkstead/contracts/chat-report";
+import type { Community } from "@folkstead/contracts/community";
+import { BackLink, PageHeader } from "@folkstead/ui/controls";
 import { api, communityPath } from "../../api";
 import { ReportDetailView, ReportList, directOwnerOutcomes, ownerOutcomes } from "../chat/report-review";
 

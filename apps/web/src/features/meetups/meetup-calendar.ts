@@ -1,4 +1,4 @@
-import type { MeetupDetail } from "../../../../../libs/contracts/src/meetup";
+import type { MeetupDetail } from "@folkstead/contracts/meetup";
 
 type CalendarMeetup = Pick<MeetupDetail, "id" | "title" | "startAt" | "durationMinutes">;
 

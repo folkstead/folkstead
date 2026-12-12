@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { meetupBallotListSchema } from "../../../../../libs/contracts/src/meetup-ballot";
-import type { MeetupBallotList } from "../../../../../libs/contracts/src/meetup-ballot";
-import { Button, Chip } from "../../../../../libs/ui/src/controls";
+import { meetupBallotListSchema } from "@folkstead/contracts/meetup-ballot";
+import type { MeetupBallotList } from "@folkstead/contracts/meetup-ballot";
+import { Button, Chip } from "@folkstead/ui/controls";
 import { api } from "../../api";
 import { ballotPath } from "./resource";
 

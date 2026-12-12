@@ -2,7 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
-import type { Community } from "../../../../libs/contracts/src/community";
+import type { Community } from "@folkstead/contracts/community";
 import {
   createReplySchema,
   createThreadSchema,
@@ -11,9 +11,9 @@ import {
   threadDetailSchema,
   threadPageSchema,
   threadSchema,
-} from "../../../../libs/contracts/src/conversation";
-import type { Reply, ThreadDetail } from "../../../../libs/contracts/src/conversation";
-import { Avatar, BackLink, Button, Chip, EmptyState, Field, PageHeader } from "../../../../libs/ui/src/controls";
+} from "@folkstead/contracts/conversation";
+import type { Reply, ThreadDetail } from "@folkstead/contracts/conversation";
+import { Avatar, BackLink, Button, Chip, EmptyState, Field, PageHeader } from "@folkstead/ui/controls";
 import { api, communityPath } from "../api";
 import { stageChatThread } from "../features/chat/draft-store";
 import { NoticeContext, useAction, useCreateOperation, useOlderPages, useRefreshedResource } from "../state";

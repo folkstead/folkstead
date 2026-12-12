@@ -2,13 +2,13 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import { meetupJoinDetailsSchema } from "../../../../../libs/contracts/src/meetup";
+import type { Community } from "@folkstead/contracts/community";
+import { meetupJoinDetailsSchema } from "@folkstead/contracts/meetup";
 import {
   convertMeetupBallotSchema, meetupBallotDetailSchema, meetupBallotTransitionSchema, meetupBallotVoteSchema,
-} from "../../../../../libs/contracts/src/meetup-ballot";
-import type { MeetupBallotDetail, MeetupBallotState } from "../../../../../libs/contracts/src/meetup-ballot";
-import { BackLink, Button, Chip, Field, Notice, PageHeader } from "../../../../../libs/ui/src/controls";
+} from "@folkstead/contracts/meetup-ballot";
+import type { MeetupBallotDetail, MeetupBallotState } from "@folkstead/contracts/meetup-ballot";
+import { BackLink, Button, Chip, Field, Notice, PageHeader } from "@folkstead/ui/controls";
 import { NoticeContext } from "../../state";
 import { localZone, modeLabels, timeRange } from "./meetup-time";
 import { ballotPath, useMeetupResource, useMeetupWrite } from "./resource";

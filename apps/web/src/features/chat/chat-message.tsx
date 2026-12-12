@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, PointerEvent, ReactNode } from "react";
 import type { ZodType } from "zod";
-import { chatEmojiSchema } from "../../../../../libs/contracts/src/chat";
-import type { ChatEmoji, ChatMessage, SetChatReaction } from "../../../../../libs/contracts/src/chat";
-import { Button, Field } from "../../../../../libs/ui/src/controls";
-import { Icon } from "../../../../../libs/ui/src/icons";
+import { chatEmojiSchema } from "@folkstead/contracts/chat";
+import type { ChatEmoji, ChatMessage, SetChatReaction } from "@folkstead/contracts/chat";
+import { Button, Field } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
 import { ApiError, api } from "../../api";
 
 const holdDelay = 500;

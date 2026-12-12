@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { chatUnreadSummarySchema } from "../../../../../libs/contracts/src/chat";
+import { chatUnreadSummarySchema } from "@folkstead/contracts/chat";
 import { api, communityPath } from "../../api";
 import { refreshDirectUnread, useDirectInbox } from "./direct-inbox";
 

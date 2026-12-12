@@ -1,13 +1,13 @@
 import { useRouter } from "@tanstack/react-router";
 import { useContext, useEffect, useId, useRef, useState } from "react";
-import type { ChatChanges, ChatMessage, ChatPage } from "../../../../../libs/contracts/src/chat";
-import type { Community } from "../../../../../libs/contracts/src/community";
+import type { ChatChanges, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
+import type { Community } from "@folkstead/contracts/community";
 import {
   directChangesSchema, directConversationSchema, directMessagePageSchema, directMessageSchema,
-} from "../../../../../libs/contracts/src/direct-message";
-import type { DirectConversation, DirectMessage, DirectMessagePage } from "../../../../../libs/contracts/src/direct-message";
-import type { MemberDirectory } from "../../../../../libs/contracts/src/members";
-import { Button, ChevronIcon, EmptyState, Field, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "../../../../../libs/ui/src/controls";
+} from "@folkstead/contracts/direct-message";
+import type { DirectConversation, DirectMessage, DirectMessagePage } from "@folkstead/contracts/direct-message";
+import type { MemberDirectory } from "@folkstead/contracts/members";
+import { Button, ChevronIcon, EmptyState, Field, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
 import { ApiError, api, communityPath } from "../../api";
 import { NoticeContext, useCreateOperation } from "../../state";
 import { skeletonCount } from "../../list-memory";

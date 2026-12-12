@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SelfUsualTimes } from "../../../../../libs/contracts/src/usual-times";
+import type { SelfUsualTimes } from "@folkstead/contracts/usual-times";
 import { NoticeContext } from "../../state";
 import { UsualTimesPage } from "./usual-times-page";
 

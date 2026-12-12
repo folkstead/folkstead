@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useContext, useEffect, useState } from "react";
-import { selfUsualTimesSchema } from "../../../../../libs/contracts/src/usual-times";
-import type { UsualTimesReminder } from "../../../../../libs/contracts/src/usual-times";
-import { Button } from "../../../../../libs/ui/src/controls";
+import { selfUsualTimesSchema } from "@folkstead/contracts/usual-times";
+import type { UsualTimesReminder } from "@folkstead/contracts/usual-times";
+import { Button } from "@folkstead/ui/controls";
 import { api, apiAction } from "../../api";
 import { NoticeContext, useAction } from "../../state";
 import { usualTimesPath } from "./use-usual-times-save";

@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useContext } from "react";
 import type { MouseEvent } from "react";
-import type { Community } from "../../../../../libs/contracts/src/community";
-import type { MeetupChangeField, MeetupChangeNotice } from "../../../../../libs/contracts/src/meetup";
-import { Button, Notice } from "../../../../../libs/ui/src/controls";
+import type { Community } from "@folkstead/contracts/community";
+import type { MeetupChangeField, MeetupChangeNotice } from "@folkstead/contracts/meetup";
+import { Button, Notice } from "@folkstead/ui/controls";
 import { apiAction, jsonPost } from "../../api";
 import { NoticeContext, useAction } from "../../state";
 import { localZone } from "./meetup-time";

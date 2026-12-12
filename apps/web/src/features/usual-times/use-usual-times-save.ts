@@ -1,6 +1,6 @@
 import { useContext } from "react";
-import { saveUsualTimesSchema, selfUsualTimesSchema } from "../../../../../libs/contracts/src/usual-times";
-import type { SelfUsualTimes, UsualTimeSlot } from "../../../../../libs/contracts/src/usual-times";
+import { saveUsualTimesSchema, selfUsualTimesSchema } from "@folkstead/contracts/usual-times";
+import type { SelfUsualTimes, UsualTimeSlot } from "@folkstead/contracts/usual-times";
 import { api, ApiError, jsonPost } from "../../api";
 import { NoticeContext, useAction } from "../../state";
 
