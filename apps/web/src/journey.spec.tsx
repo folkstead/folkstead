@@ -1,7 +1,7 @@
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { MeetupChangeNotice, MeetupDetail, MeetupListSummary } from "../../../libs/contracts/src/meetup";
 import type { MeetupBallotDetail, MeetupBallotSummary } from "../../../libs/contracts/src/meetup-ballot";
 import { setDisplayMode } from "./display-mode";
@@ -3221,4 +3221,67 @@ it("labels a direct-message report for staff", async () => {
   await visitAnother("/staff/reports/" + reportId);
   expect(container.textContent).toContain("Sunday Table · Direct message · Sent");
   expect(container.querySelector('a[href*="/c/"]')).toBeNull();
+});
+
+function meetupViewApi() {
+  return mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === ballotsBase) return Response.json({ items: [] });
+    if (url === meetupsBase + "?view=past") return Response.json({ ...emptyPage, items: [oldPicnic] });
+    return Response.json({ ...emptyPage, items: [soonSupper] });
+  });
+}
+
+/** Gives the document a view transition that runs the update at once, and returns its spy; removed on cleanup. */
+function stubViewTransitions() {
+  const start = vi.fn((update?: () => void | Promise<void>) => {
+    const done = Promise.resolve(update?.()).then(() => undefined);
+    return { updateCallbackDone: done, ready: done, finished: done, skipTransition: () => undefined };
+  });
+  Object.defineProperty(document, "startViewTransition", { value: start, configurable: true, writable: true });
+  onTestFinished(() => void Reflect.deleteProperty(document, "startViewTransition"));
+  return start;
+}
+
+it("switches Meetup views at once when the browser has no view transitions", async () => {
+  expect("startViewTransition" in document).toBe(false);
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  meetupViewApi();
+  await visit("/c/sunday-table/meetups");
+  await interact(() => viewLink("Past").click());
+  expect(container.textContent).toContain("Old picnic");
+  expect(viewLink("Past").getAttribute("aria-current")).toBe("page");
+  await interact(() => viewLink("Upcoming").click());
+  expect(container.textContent).toContain("Soon supper");
+  expect(container.textContent).not.toContain("Old picnic");
+  expect(viewLink("Upcoming").getAttribute("aria-current")).toBe("page");
+  expect(errors).not.toHaveBeenCalled();
+});
+
+it("cross-fades only the Meetup view switch when the browser supports it", async () => {
+  const start = stubViewTransitions();
+  meetupViewApi();
+  const app = await visit("/c/sunday-table/meetups");
+  expect(start).not.toHaveBeenCalled();
+  await interact(() => viewLink("Past").click());
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toContain("Old picnic");
+  await interact(() => button("Refresh")?.click());
+  expect(start).toHaveBeenCalledTimes(1);
+  await interact(() => void app.navigate({ to: "/c/$slug/meetups", params: { slug: first.slug } }));
+  expect(start).toHaveBeenCalledTimes(1);
+});
+
+it("switches Meetup views without a transition under reduced motion", async () => {
+  const start = stubViewTransitions();
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(prefers-reduced-motion: reduce)", media: query,
+    addEventListener: () => undefined, removeEventListener: () => undefined,
+  }));
+  meetupViewApi();
+  await visit("/c/sunday-table/meetups");
+  await interact(() => viewLink("Past").click());
+  expect(container.textContent).toContain("Old picnic");
+  expect(viewLink("Past").getAttribute("aria-current")).toBe("page");
+  expect(start).not.toHaveBeenCalled();
 });
