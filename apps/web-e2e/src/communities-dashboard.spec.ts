@@ -8,8 +8,15 @@ import { backLink, createCommunity, goToYourCommunities, invite, join, signIn, s
 
 const dashboardPath = "/communities/dashboard";
 const dashboardApi = "**/api/me/communities/dashboard";
-const announcementDashboardApi = dashboardApi + "/announcements";
-const chatDashboardApi = dashboardApi + "/chat";
+const dashboardRequestUrl = "/api/me/communities/dashboard";
+const hideTab = () => {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+  document.dispatchEvent(new Event("visibilitychange"));
+};
+const showTab = () => {
+  Reflect.deleteProperty(document, "visibilityState");
+  document.dispatchEvent(new Event("visibilitychange"));
+};
 const schedule = { localStart: "2040-01-15T10:00", planningZone: "UTC", utcOffsetMinutes: 0,
   durationMinutes: 60, mode: "in-person", location: "Private garden gate" };
 
@@ -29,6 +36,18 @@ async function propose(page: Page, communityName: string, title: string) {
 /** A meetup row is one link holding its time, community mark, title and community name; find it by its title text. */
 function meetupRow(section: Locator, title: string) {
   return section.getByRole("link").filter({ has: section.page().getByText(title, { exact: true }) });
+}
+
+/**
+ * The URLs of the requests to the dashboard API that the page makes from now on and lets finish. Development mounts the page
+ * twice (StrictMode), and the first request is cancelled, so a cancelled request is not counted.
+ */
+function recordDashboardRequests(page: Page) {
+  const urls: string[] = [];
+  page.on("requestfinished", (request) => {
+    if (request.url().includes(dashboardRequestUrl)) urls.push(new URL(request.url()).pathname);
+  });
+  return urls;
 }
 
 async function holdNextDashboardResponse(page: Page, path = dashboardApi) {
@@ -64,6 +83,7 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await createCommunity(page, communityName, "Garden owner");
   await goToYourCommunities(page);
   const dashboard = page.getByRole("link", { name: "Communities Dashboard", exact: true });
+  const opened = recordDashboardRequests(page);
   await dashboard.press("Enter");
   await expect(page).toHaveTitle("Communities Dashboard · Folkstead");
   await backLink(page, "Back to Your Communities");
@@ -71,6 +91,9 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   const needsReply = page.getByRole("region", { name: "Needs Your Reply", exact: true });
   await expect(upcoming.getByText("No upcoming meetups.", { exact: true })).toBeVisible();
   await expect(needsReply.getByText("No meetups need your reply.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Unread Announcements", exact: true }).getByText("You’re caught up.", { exact: true })).toBeVisible();
+  // Opening the page asks for the whole dashboard once.
+  await expect.poll(() => opened).toEqual([dashboardRequestUrl]);
 
   const title = "Garden planning";
   const { id, path, slug, headers } = await propose(page, communityName, title);
@@ -79,7 +102,11 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await page.route(dashboardApi, (route) => route.fulfill({ status: 500 }), { times: 1 });
   const refresh = page.getByRole("button", { name: "Refresh", exact: true });
   await refresh.click();
-  await expect(page.getByRole("alert")).toContainText("We couldn’t load meetups.");
+  // The page stays on screen, with one error and one way to try again.
+  await expect(page.getByRole("alert")).toHaveText("We couldn’t refresh this page.");
+  await expect(page.getByRole("alert")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Try again", exact: true })).toHaveCount(1);
+  await expect(upcoming.getByText("No upcoming meetups.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   const link = meetupRow(upcoming, title);
   await expect(upcoming.getByText(communityName, { exact: true })).toBeVisible();
@@ -104,26 +131,24 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await expect(link).toHaveCount(0);
   expect(await page.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth)).toBe(true);
 
+  // Hiding the tab cancels a refresh that is still loading, and showing it loads the page again.
   const interrupted = await holdNextDashboardResponse(page);
-  await page.route(announcementDashboardApi, async (route) => {
-    await interrupted.captured;
-    await route.fulfill({ status: 401 });
-  }, { times: 1 });
   try {
     const cancelled = page.waitForEvent("requestfailed", {
       predicate: (request) => request.url().endsWith("/api/me/communities/dashboard"),
       timeout: 5_000,
     });
     await refresh.click();
+    await interrupted.captured;
+    await page.evaluate(hideTab);
     await cancelled;
-    await expect(refresh).toBeEnabled();
     await expect(page).toHaveURL(dashboardPath);
   } finally {
     interrupted.release();
     await interrupted.completed;
   }
   await expect(updatedLink).toHaveCount(0);
-  await refresh.click();
+  await page.evaluate(showTab);
   await expect(updatedLink).toBeVisible();
 
   const oldSession = await holdNextDashboardResponse(page);
@@ -153,7 +178,7 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await expect(page).toHaveURL(/\/communities$/);
 });
 
-test("retries unread feeds independently, resumes each feed, and removes links after suspension", async ({ page, browser }) => {
+test("retries the whole dashboard once, resumes each feed, and removes links after suspension", async ({ page, browser }) => {
   const memberContext = await browser.newContext();
   try {
     const member = await memberContext.newPage();
@@ -176,37 +201,38 @@ test("retries unread feeds independently, resumes each feed, and removes links a
     const announcement = await post(announcementFeedPath, "The focus community has an update.");
     const chatMessage = await post(chatFeedPath, "The focus community chat has an update.");
     const unavailable = (route: Route) => route.fulfill({ status: 503 });
-    await member.route(announcementDashboardApi, unavailable);
-    await member.route(chatDashboardApi, unavailable);
+    const requests = recordDashboardRequests(member);
+    await member.route(dashboardApi, unavailable);
     await member.goto(dashboardPath);
+    // One request for the whole page, one error, one way to try again, and no section.
+    await expect(member.getByRole("alert")).toHaveText("We couldn’t load your dashboard.");
+    await expect(member.getByRole("alert")).toHaveCount(1);
+    const retry = member.getByRole("button", { name: "Try again", exact: true });
+    await expect(retry).toHaveCount(1);
+    await expect(member.getByRole("region", { name: "Needs Your Reply" })).toHaveCount(0);
+    await expect.poll(() => requests).toEqual([dashboardRequestUrl]);
+    await member.unroute(dashboardApi, unavailable);
+    const pendingDashboard = await holdNextDashboardResponse(member);
+    try {
+      await retry.click();
+      await pendingDashboard.captured;
+      await expect(retry).toBeDisabled();
+    } finally {
+      pendingDashboard.release();
+    }
+    await pendingDashboard.completed;
+    await expect.poll(() => requests).toEqual([dashboardRequestUrl, dashboardRequestUrl]);
     const needsReply = member.getByRole("region", { name: "Needs Your Reply" });
     const link = meetupRow(needsReply, title);
     await expect(link).toBeVisible();
     await expect(link.locator(".chip")).toHaveText("Reply");
+    await expect(member.getByRole("alert")).toHaveCount(0);
     const announcements = member.getByRole("region", { name: "Unread Announcements" });
-    await expect(announcements.getByRole("alert")).toBeVisible();
     const chats = member.getByRole("region", { name: "Unread Community Chat" });
-    await expect(chats.getByRole("alert")).toBeVisible();
-    await member.unroute(announcementDashboardApi, unavailable);
-    await member.unroute(chatDashboardApi, unavailable);
     const announcementLink = announcements.getByRole("link", { name: `${communityName}, Announcements`, exact: true });
     const chatLink = chats.getByRole("link", { name: `${communityName}, Community Chat`, exact: true });
-    await member.route(dashboardApi, unavailable);
-    const pendingChat = await holdNextDashboardResponse(member, chatDashboardApi);
-    const retryChat = chats.getByRole("button", { name: "Try again", exact: true });
-    try {
-      await retryChat.click();
-      await pendingChat.captured;
-      await announcements.getByRole("button", { name: "Try again", exact: true }).click();
-      await expect(announcementLink).toHaveAttribute("href", `/c/${slug}/chat/announcements`);
-      await expect(retryChat).toBeDisabled();
-    } finally {
-      pendingChat.release();
-    }
-    await pendingChat.completed;
+    await expect(announcementLink).toHaveAttribute("href", `/c/${slug}/chat/announcements`);
     await expect(chatLink).toHaveAttribute("href", `/c/${slug}/chat`);
-    await expect(link).toBeVisible();
-    await member.unroute(dashboardApi, unavailable);
 
     await announcementLink.press("Enter");
     await expect(member).toHaveURL(new RegExp(`/c/${slug}/chat/announcements$`));
