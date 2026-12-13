@@ -42,8 +42,10 @@ will require a separate routing and session-security design when introduced.
 
 Vite, pnpm, and Better Auth are selected for the first slice. Hosting is a shared
 GCE VM behind Caddy, described in the [deployment plan](deployment.md).
-The planned layout is
-`apps/web`, `apps/api`, `libs/ui`, and `libs/contracts`; it is not final.
+The apps `apps/web` and
+`apps/api` compose feature libraries in `libs/<feature>/{contracts,web,api}`,
+with shared code in `libs/platform`, `libs/ui`, and `libs/contracts`; see
+[structure and ownership](../engineering-principles.md#structure-and-ownership).
 
 ## Initial tenancy decision
 
