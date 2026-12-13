@@ -42,7 +42,7 @@ export interface FeatureSuiteEntry {
     /** A raw upload instead of JSON, sent with this content type. */
     upload?: { contentType: string; bytes: () => Promise<Uint8Array<ArrayBuffer>> };
     status?: number;
-    /** The code of the 404 when off, for an endpoint whose route hides every refusal behind its own answer, as Chat's photo routes do. */
+    /** The code of the 404 when off, for an endpoint whose route hides every refusal behind its own answer, as the photo routes do. */
     offCode?: string;
   }[];
   /** For endpoints that need rows to exist: makes them by direct database setup, so it runs whether the feature is on or off. `author` is the member who calls the endpoints. */
@@ -300,7 +300,7 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
     ],
   },
   {
-    // Chat hosts the photo routes and answers every refusal with the photo-not-found code, so they are listed here with it. They also 404 when
+    // The photo routes answer every refusal with the photo-not-found code of Chat's photo store, so they are listed here with it. They also 404 when
     // Discussions is off; the suite does not run an entry whose parent is off, so feature-suite.spec.ts and discussions-switch.spec.ts cover that.
     id: "discussion-photos",
     records: discussionRecords,
@@ -388,7 +388,7 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
     ],
   },
   {
-    // Nests under Chat (decision 5). Chat hosts its report route.
+    // Nests under Chat (decision 5). Chat hosts the route that reports one of its messages.
     id: "direct-messages",
     records: directRecords,
     endpoints: [
@@ -413,7 +413,7 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
     ],
   },
   {
-    // Chat hosts the photo routes and answers every refusal with the photo-not-found code.
+    // The photo routes answer every refusal with the photo-not-found code of Chat's photo store.
     id: "direct-message-photos",
     records: directRecords,
     endpoints: [

@@ -28,8 +28,13 @@ module that the root module imports.
 
 Each project carries a layer tag and, for features, a `feature:<name>` tag.
 Lint enforces the dependency rules:
-- A feature reaches only its own libraries, shared libraries, and the features
-  `eslint.config.mjs` lists for it, always through their entry aliases.
+- A core library, which is always on, reaches only its own libraries, shared
+  libraries, and the core libraries `eslint.config.mjs` lists for it. It never
+  reaches an optional feature.
+- An optional feature reaches its own libraries, shared libraries, and core,
+  always through their entry aliases. It reaches another optional feature only
+  where a feature record declares a `requires`; anything else goes through an
+  extension point that the app wires.
 - Shared libraries reach only shared libraries.
 - No library imports an app.
 

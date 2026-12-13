@@ -1636,7 +1636,7 @@ and the browser journeys at 320px and desktop width.
 
 ### Slice 11: Close the dependency map
 
-- **Status:** in progress
+- **Status:** merged in #244
 - **Depends on:** Slice 10
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
@@ -1652,6 +1652,75 @@ requires, and do-nothing defaults.
 **Verify** Lint passes with no feature import outside core and declared
 `requires`. Chat's test setup no longer assembles Meetups, Discussions, and
 Direct Messages.
+
+#### Implementation
+
+Settled while building this slice. No behaviour changes for members or
+owners, and there is no migration.
+
+**The lint map is two maps.** `eslint.config.mjs` now separates what is always
+on from what an owner can turn off.
+
+- **`core`** holds the libraries of decision 2: Communities (membership and
+  Home), Members and Profile Dates (a member's profile and its fields),
+  Invitations, Community Admin, and Usual Times. Each lists the core libraries
+  it builds on. None reaches an optional feature, so core works with every
+  switch off. A switch that lives in a core library (Members Directory,
+  Celebrations, Available to Call) is checked by that library.
+- **`features`** holds the optional main areas. Each may build on core
+  (decision 17). It reaches another optional feature only through a declared
+  `requires`: the config reads the feature records and refuses to load with
+  any other entry.
+- **Shared** libraries are `contracts`, `ui`, `platform`, and now `messaging`,
+  which every messaging feature builds on and which imports no feature.
+
+| Map | Library | Reaches |
+| --- | --- | --- |
+| core | `communities`, `usual-times`, `profile-dates` | nothing |
+| core | `members` | `profile-dates` |
+| core | `invitations` | `communities` |
+| core | `community-admin` | `communities`, `invitations`, `members`, `profile-dates` |
+| features | `discussions`, `meetups` | nothing |
+| features | `chat` | `meetups` |
+
+- **`chat → meetups` is the one entry between optional features.** It is the
+  declared `attendance-notices → meetups`: Attendance Notices is a part of
+  Chat. It covers the `meetup` table (the notice title and the two foreign
+  keys), Chat's side of `MEETUP_CHAT`, and the card's time and status. No new
+  `requires` and no new extension point were needed.
+- **A sub-feature's library takes its main area's tag.** Direct Messages nests
+  under Chat and its pages are Chat's (decision 5), so `libs/direct-messages`
+  is tagged `feature:chat` and has no entry of its own. Direct Messages never
+  imports Chat.
+- **Usual Times is core and holds an extra.** Usual times belong to the
+  account (decision 2), so Meetups may suggest times from them. The library
+  keeps its `kind:extra` tags, so Available to Call still imports only shared
+  code.
+
+**How each remaining import closed.**
+
+| Import | Closed by |
+| --- | --- |
+| Chat hosting the photo routes for Discussions and Direct Messages | `MESSAGE_PHOTOS` gains `upload` and `read`. Each feature serves its own routes with its own access rule and switch. Paths, answers, and the photo store are unchanged |
+| Chat reading `directMute` for the arrival sound | Direct Messages names who may hear a message when it publishes the arrival |
+| Chat's reports using `DirectMessagesService` | Chat reads the reported message with Direct Messages' own access rule as plain functions, so `ChatModule` imports neither that module nor Discussions |
+| The foreign key from `chat_message_thread` to `thread` | Chat's schema names the table for the constraint and does not import Discussions. The database keeps the foreign key |
+| Community Admin importing Chat's report views and contracts | The review screens move to Community Admin, which Staff shares, and the report contracts to the shared contracts. Both review reports while Chat is off, so they cannot live in Chat |
+| Members calling `revokeReceivedGrants` on suspension | Profile Dates implements the member lifecycle point (`profileDatesLifecycle`). It withdraws shared dates on suspension and on leaving, in the caller's transaction |
+| The Members and Profile Dates cycle | The member directory contract moves to the shared contracts. Profile Dates no longer imports Members; Members still shows Profile Dates on a profile |
+| Chat downloading the Meetups pages for the card's time and status | Chat takes `MeetupTime` and `MeetupStatus` from the Meetups shell, which the app already loads |
+
+**Each feature's tests run alone.** `chatTestModules` is Chat with Communities
+and `quietChatShareables()`. The specs that need Chat with real Discussions,
+Meetups, and Direct Messages (mentions and shared topics) moved to
+`apps/api/src/chat`, where the app may compose them. `quietMessagePhotos()` is
+the do-nothing photo store for Discussions and Direct Messages on their own.
+
+**Left as it is.** Discussions still answers 403 `CHAT_PHOTOS_DISABLED` to a
+send that carries a photo after Photos in Discussions was turned off, so the
+member is told why. Chat and Direct Messages answer 404 (Slice 10). Changing
+it would change what a member reads, so it is not part of this slice; the
+"chat" and "direct" place names in `libs/messaging/web` stay unused.
 
 ## Considered and set aside
 
