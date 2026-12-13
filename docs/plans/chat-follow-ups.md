@@ -212,7 +212,7 @@ The slice covers:
 
 ### Slice 3 · Profile photos
 
-- **Status:** in progress
+- **Status:** merged in #224
 - **Depends on:** Slice 1
 - **Parity:** D2
 
