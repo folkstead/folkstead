@@ -5,6 +5,35 @@ const membershipId = "10000000-0000-4000-8000-000000000002";
 const selfProfile = { revision: 1, membershipId, displayName: "North at the table", photoVersion: null, fields: [], layout: { sections: [] }, inactiveEntries: [], celebration: null };
 const communityApi = "/api/communities/" + first.id;
 
+function mockProfile(features: string[]) {
+  return mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json({ ...first, features });
+    if (url === communityApi + "/profile-dates/me") return Response.json(selfProfile);
+    if (url === communityApi + "/available-to-call/me") return Response.json({ on: true, hasUsualTimes: true });
+    if (url === communityApi + "/attendance-sharing/me") return Response.json({ shown: false });
+    return new Response(null, { status: 404 });
+  });
+}
+const requested = (fetcher: ReturnType<typeof mockProfile>, path: string) => fetcher.mock.calls.some(([url]) => url === communityApi + path);
+const headings = () => Array.from(container.querySelectorAll("h2")).map((heading) => heading.textContent);
+
+it("leaves out and never loads Available to Call on Edit Profile while the feature is off, but keeps Privacy", async () => {
+  const fetcher = mockProfile(["members-directory"]);
+  await visit("/c/sunday-table/profile");
+  expect(requested(fetcher, "/available-to-call/me")).toBe(false);
+  expect(headings()).not.toContain("Available to Call");
+  expect(headings()).toContain("Privacy");
+});
+
+it("shows Available to Call, then Privacy, on Edit Profile while the feature is on", async () => {
+  const fetcher = mockProfile(["members-directory", "available-to-call"]);
+  await visit("/c/sunday-table/profile");
+  expect(requested(fetcher, "/available-to-call/me")).toBe(true);
+  const shown = headings();
+  expect(shown).toContain("Available to Call");
+  expect(shown.indexOf("Available to Call")).toBeLessThan(shown.indexOf("Privacy"));
+});
+
 it("shows the Privacy section on the member's own profile with the saved setting", async () => {
   const fetcher = mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);

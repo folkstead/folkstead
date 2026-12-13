@@ -2,8 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { Community } from "@folkstead/contracts/community";
 import type { MemberDirectory } from "#members/contracts";
 import { Avatar, Chip, PageHeader } from "@folkstead/ui/controls";
-import { memberPhoto } from "#platform/web";
-import { AvailableToCallBadge } from "#usual-times/web";
+import { MemberBadges, memberPhoto } from "#platform/web";
 
 export function MembersPage({ community, directory }: { community: Community; directory: MemberDirectory }) {
   const count = directory.members.length;
@@ -17,7 +16,7 @@ export function MembersPage({ community, directory }: { community: Community; di
           <Link to="/c/$slug/members/$membershipId" params={{ slug: community.slug, membershipId: member.membershipId }}>
             <Avatar name={member.displayName} photo={memberPhoto(community.id, member.membershipId, member.photoVersion)} />
             <span className="member-name">{member.displayName}{member.membershipId === directory.viewerMembershipId
-              ? <span className="member-you"> (You)</span> : null}<AvailableToCallBadge available={member.availableToCall} /></span>
+              ? <span className="member-you"> (You)</span> : null}<MemberBadges badges={member.badges} /></span>
             {member.owner && <Chip tone="accent">Owner</Chip>}
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
           </Link>

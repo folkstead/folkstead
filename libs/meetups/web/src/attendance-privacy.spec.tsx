@@ -102,7 +102,8 @@ describe("Privacy section", () => {
   it("loads the setting for the profile page", async () => {
     fetcher = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ shown: false })));
     vi.stubGlobal("fetch", fetcher);
-    await expect(attendancePrivacy.load(community.id, new AbortController().signal)).resolves.toEqual({ shown: false });
+    const Panel = await attendancePrivacy.load(community, new AbortController().signal);
+    expect(typeof Panel).toBe("function");
     expect(fetcher.mock.calls[0]?.[0]).toBe(path);
     expect(fetcher.mock.calls[0]?.[1]?.cache).toBe("no-store");
   });

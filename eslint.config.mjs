@@ -1,4 +1,5 @@
-import { globSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import nx from "@nx/eslint-plugin";
 import tseslint from "typescript-eslint";
 
@@ -30,11 +31,15 @@ const layers = {
  * which name its entry files, since relative imports between projects are rejected. Shared libraries reach only
  * shared libraries. Apps compose features, so they reach any library. See Slice 10 in
  * docs/plans/ci-and-monorepo-structure.md.
+ *
+ * An extra (decision 17 in docs/plans/community-features.md) is a feature whose libraries are all tagged
+ * `kind:extra`. It has no entry here: an extra may import only shared libraries and its own, so it reaches core only
+ * through the extension points core offers, and the app composes it in. A feature that already imports an extra
+ * (Meetups and Usual Times) keeps its entry above until that import is removed.
  */
 const features = {
-  "members": ["profile-dates", "usual-times"],
-  "profile-dates": ["members", "usual-times"],
-  "usual-times": ["direct-messages"],
+  "members": ["profile-dates"],
+  "profile-dates": ["members"],
   communities: [],
   discussions: ["messaging"],
   messaging: [],
@@ -44,6 +49,30 @@ const features = {
   "community-admin": ["chat", "communities", "invitations", "members", "profile-dates"],
   chat: ["communities", "direct-messages", "discussions", "meetups", "members", "messaging", "profile-dates"]
 };
+
+/** The features whose libraries are all tagged `kind:extra`, read from the project files. */
+function extraFeatures() {
+  const tagged = new Map();
+  for (const file of globSync("libs/*/*/project.json", { cwd: import.meta.dirname })) {
+    const { tags = [] } = JSON.parse(readFileSync(join(import.meta.dirname, file), "utf8"));
+    for (const tag of tags) {
+      if (!tag.startsWith("feature:")) continue;
+      const name = tag.slice("feature:".length);
+      const states = tagged.get(name) ?? [];
+      states.push(tags.includes("kind:extra"));
+      tagged.set(name, states);
+    }
+  }
+  const extras = [];
+  for (const [name, states] of tagged) {
+    if (!states.includes(true)) continue;
+    if (states.includes(false)) throw new Error(`Feature "${name}" tags only some of its libraries kind:extra; tag all of them or none.`);
+    if (name in features) throw new Error(`Feature "${name}" is an extra (kind:extra) and must not have an entry in the features map in eslint.config.mjs.`);
+    extras.push(name);
+  }
+  return extras;
+}
+const extras = extraFeatures();
 
 /** The module boundary rule, allowing only the given relative imports (regular expressions) into other projects. */
 const boundaries = (...allow) => ({
@@ -58,7 +87,8 @@ const boundaries = (...allow) => ({
       ...Object.entries(features).map(([feature, reaches]) => ({
         sourceTag: `feature:${feature}`,
         onlyDependOnLibsWithTags: ["scope:shared", ...[feature, ...reaches].map((target) => `feature:${target}`)]
-      }))
+      })),
+      ...extras.map((extra) => ({ sourceTag: `feature:${extra}`, onlyDependOnLibsWithTags: ["scope:shared", `feature:${extra}`] }))
     ]
   }]
 });

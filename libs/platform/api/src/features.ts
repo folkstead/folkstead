@@ -7,7 +7,8 @@ import type { Database } from "./database.js";
 import { activeCommunityAccount, missingCommunity } from "./membership.guard.js";
 import { community, membership, user } from "./schema.js";
 
-type FeatureRow = { featureSwitches: string; plan: string; featureAvailability: string };
+/** The community columns that decide which features are on: the owner's choices, the plan, and what staff made available. */
+export type FeatureRow = { featureSwitches: string; plan: string; featureAvailability: string };
 
 /** The owner's stored choices. Bad text gives none, so a damaged value never breaks a community. */
 export function storedFeatureSwitches({ featureSwitches }: FeatureRow): FeatureSwitches {

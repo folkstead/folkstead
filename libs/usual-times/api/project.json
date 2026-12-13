@@ -1,7 +1,7 @@
 {
   "name": "usual-times-api",
   "projectType": "library",
-  "tags": ["layer:api", "feature:usual-times"],
+  "tags": ["layer:api", "feature:usual-times", "kind:extra"],
   "sourceRoot": "libs/usual-times/api/src",
   "targets": {
     "lint": { "command": "eslint libs/usual-times/api" },

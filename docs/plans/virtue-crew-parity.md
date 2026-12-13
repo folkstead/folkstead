@@ -211,7 +211,7 @@ Source: `server/src/availability.ts`, `server/src/spontaneous.ts`,
 | P2 | A saved time zone, and a prompt when the device zone differs | A planning zone per Meetup; the device zone is recorded with usual times for the Available to call badge (PR #215), with no setting or prompt | Partial | *Check* whether a member zone setting is needed |
 | P3 | Anyone Free: a quick invite for the next 24 hours with interest, edits, cancellation, and history | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 11 (decision 18) |
 | P4 | Activity ideas: suggest, show interest, volunteer to organize, and turn into a Meetup | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 12 (decision 18) |
-| P5 | An Available to call badge during saved free time, by opt-in | An Available to call badge in Members and on profiles during usual times, turned on per community | Done | [Meeting slot discovery](meeting-slot-discovery.md#slice-4-available-to-call) Slice 4 (decision 4), PR #215. Follows usual times by day part, not exact hours |
+| P5 | An Available to call badge during saved free time, by opt-in | An Available to call badge in Members and on profiles during usual times, turned on per community | Done | [Meeting slot discovery](meeting-slot-discovery.md#slice-4-available-to-call) Slice 4 (decision 4), PR #215. Follows usual times by day part, not exact hours. An owner can turn it off for the community, and a new community starts with it off ([Community features](community-features.md#slice-2-member-badges-and-member-settings) Slice 2, PR #235) |
 | P6 | Private reminders to check in with a member | None | Different by design | Not carried (decision 19) |
 
 ## Chat

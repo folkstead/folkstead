@@ -242,9 +242,10 @@ date, not only a day of the week, for a clash to mean anything.
   times. The server computes it on each request from the grid and the
   device zone recorded on the account. Responses carry only
   `availableToCall`, never the grid, zone, or day part. A block in either
-  direction hides it from both members. Usual Times owns the rule, and
-  Members and Profile Dates ask it. Its switch fills the `settings` slot on
-  Edit Profile.
+  direction hides it from both members. Usual Times owns the rule and
+  contributes it as a member badge and a member setting. Members and Profile
+  Dates no longer import it, and an owner can turn it off for the community;
+  see [Community features](community-features.md#slice-2-member-badges-and-member-settings).
 
 ## Open questions
 

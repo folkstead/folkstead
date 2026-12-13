@@ -6,7 +6,7 @@ import Sqlite from "better-sqlite3";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { expect, it } from "vitest";
 import { z } from "zod";
-import { communityFeatures } from "#platform/api";
+import { communityFeatures, storedFeatureSwitches } from "#platform/api";
 import { community } from "#platform/api/schema";
 import { openDatabase } from "../db/database.js";
 
@@ -37,8 +37,9 @@ it("keeps the Members Directory on for a community created before feature switch
     const upgraded = openDatabase(path);
     try {
       const row = upgraded.db.select().from(community).get();
-      expect(row?.featureSwitches).toBe("{}");
-      expect(row ? communityFeatures(row) : []).toEqual(["members-directory"]);
+      // The column starts as {}; later migrations may write choices of their own, but none for the directory.
+      expect(row ? storedFeatureSwitches(row) : {}).not.toHaveProperty("members-directory");
+      expect(row ? communityFeatures(row) : []).toContain("members-directory");
     } finally {
       upgraded.close();
     }

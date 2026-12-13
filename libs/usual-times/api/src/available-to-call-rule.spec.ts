@@ -1,9 +1,10 @@
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { directBlock, directConversation } from "#direct-messages/api";
+import { membership } from "#platform/api/schema";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import type { UsualTimeSlot } from "#usual-times/contracts";
-import { availableToCallIds, usualSlotAt } from "./available-to-call.js";
+import { availableToCallBadge, availableToCallLifecycle, usualSlotAt } from "./available-to-call.js";
 import { accountUsualTimes, availableToCall } from "./schema.js";
 import { UsualTimesModule } from "./usual-times.module.js";
 
@@ -56,9 +57,10 @@ const member = (name: string) => {
   if (!id) throw new Error("Missing member " + name);
   return id;
 };
-const ids = (viewer: string, ...subjects: string[]) =>
-  availableToCallIds(app.db, { communityId, viewerId: member(viewer), subjectIds: subjects.map(member), now: monday });
-const everyone = ["viewer", "ready", "off", "elsewhere", "nozone", "empty", "blocker", "blocked", "third", "badzone"];
+const wearers = (now: Date, ...subjects: string[]) =>
+  availableToCallBadge.wearers(app.db, { communityId, viewerId: member("viewer"), subjectIds: subjects.map(member), now });
+const ids = (...subjects: string[]) => wearers(monday, ...subjects);
+const everyone = ["viewer", "ready", "off", "elsewhere", "nozone", "empty", "badzone", "leaver", "keeper"];
 
 function ready(name: string, extra: { slots?: string; timeZone?: string | null; on?: boolean } = {}) {
   const accountId = accounts.get(name);
@@ -66,15 +68,6 @@ function ready(name: string, extra: { slots?: string; timeZone?: string | null; 
   const values = { slots: extra.slots ?? grid(monAfternoon), timeZone: extra.timeZone === undefined ? "UTC" : extra.timeZone, checkedAt: new Date() };
   app.db.insert(accountUsualTimes).values({ accountId, ...values }).onConflictDoUpdate({ target: accountUsualTimes.accountId, set: values }).run();
   if (extra.on !== false) app.db.insert(availableToCall).values({ communityId, membershipId: member(name), createdAt: new Date() }).run();
-}
-
-function block(first: string, second: string, blocker: string) {
-  const [low, high] = member(first) < member(second) ? [member(first), member(second)] : [member(second), member(first)];
-  const id = crypto.randomUUID();
-  app.db.insert(directConversation).values({
-    id, communityId, lowMemberId: low, highMemberId: high, createdById: low, createOperationKey: id, createFingerprint: id, createdAt: new Date(), lastActivityAt: new Date(),
-  }).run();
-  app.db.insert(directBlock).values({ communityId, conversationId: id, blockerId: member(blocker), createdAt: new Date() }).run();
 }
 
 beforeAll(async () => {
@@ -94,34 +87,53 @@ beforeAll(async () => {
   ready("nozone", { timeZone: null });
   ready("empty", { slots: "[]" });
   ready("badzone", { timeZone: "Not/AZone" });
-  ready("blocker");
-  ready("blocked");
-  ready("third");
+  ready("leaver");
+  ready("keeper");
   ready("viewer", { slots: grid({ day: "tue", part: "morning" }) });
-  block("viewer", "blocker", "blocker");
-  block("blocked", "viewer", "viewer");
 });
 afterAll(async () => app?.close());
 
 it("lists a subject only while its cell is current", () => {
-  expect(ids("third", "ready")).toEqual(new Set([member("ready")]));
-  expect(availableToCallIds(app.db, { communityId, viewerId: member("third"), subjectIds: [member("ready")], now: new Date("2026-12-14T17:00:00Z") })).toEqual(new Set());
-  expect(availableToCallIds(app.db, { communityId, viewerId: member("third"), subjectIds: [member("ready")], now: new Date("2026-12-15T12:00:00Z") })).toEqual(new Set());
+  expect(ids("ready")).toEqual(new Set([member("ready")]));
+  expect(wearers(new Date("2026-12-14T17:00:00Z"), "ready")).toEqual(new Set());
+  expect(wearers(new Date("2026-12-15T12:00:00Z"), "ready")).toEqual(new Set());
 });
 
 it("leaves out members who are not opted in here, lack a zone or grid, or have an unusable zone", () => {
-  expect(ids("third", "off", "elsewhere", "nozone", "empty", "badzone")).toEqual(new Set());
-  expect(availableToCallIds(app.db, { communityId, viewerId: member("third"), subjectIds: [], now: monday })).toEqual(new Set());
+  expect(ids("off", "elsewhere", "nozone", "empty", "badzone")).toEqual(new Set());
+  expect(ids()).toEqual(new Set());
 });
 
-it("hides the badge both ways under a block but not from a third member", () => {
-  expect(ids("viewer", "blocker", "blocked", "ready")).toEqual(new Set([member("ready")]));
-  expect(ids("blocker", "viewer")).toEqual(new Set());
-  expect(ids("blocked", "viewer")).toEqual(new Set());
-  expect(ids("third", "blocker", "blocked")).toEqual(new Set([member("blocker"), member("blocked")]));
+it("answers a whole batch from the subjects given, including the viewer's own", () => {
+  expect(ids("ready", "viewer", "off", "keeper")).toEqual(new Set([member("ready"), member("keeper")]));
+  expect(ids("viewer")).toEqual(new Set());
 });
 
-it("shows members their own badge", () => {
-  expect(ids("ready", "ready")).toEqual(new Set([member("ready")]));
-  expect(ids("blocker", "blocker")).toEqual(new Set([member("blocker")]));
+const optedIn = (name: string, id = communityId) => app.db.select().from(availableToCall)
+  .where(and(eq(availableToCall.communityId, id), eq(availableToCall.membershipId, member(name)))).all().length === 1;
+
+it("keeps the choice of a suspended member", () => {
+  app.db.transaction((tx) => availableToCallLifecycle.suspended(tx, { communityId, membershipId: member("keeper") }));
+  expect(optedIn("keeper")).toBe(true);
+});
+
+it("removes the choice for the community a member left, and only that one", () => {
+  const elsewhere = app.join(otherCommunityId, accounts.get("leaver") ?? "", "leaver elsewhere");
+  app.db.insert(availableToCall).values({ communityId: otherCommunityId, membershipId: elsewhere, createdAt: new Date() }).run();
+  app.db.transaction((tx) => availableToCallLifecycle.left(tx, { communityId, membershipId: member("leaver") }));
+  expect(optedIn("leaver")).toBe(false);
+  expect(app.db.select().from(availableToCall).where(eq(availableToCall.membershipId, elsewhere)).all()).toHaveLength(1);
+  expect(optedIn("keeper")).toBe(true);
+});
+
+it("removes the choice in every community when the account is deleted, and nobody else's", () => {
+  const account = accounts.get("elsewhere") ?? "";
+  const here = member("elsewhere");
+  app.db.insert(availableToCall).values({ communityId, membershipId: here, createdAt: new Date() }).run();
+  app.db.transaction((tx) => availableToCallLifecycle.accountDeleted(tx, account));
+  const rows = app.db.select({ id: availableToCall.membershipId }).from(availableToCall).all().map(({ id }) => id);
+  expect(rows).not.toContain(here);
+  expect(app.db.select().from(membership).innerJoin(availableToCall, eq(availableToCall.membershipId, membership.id))
+    .where(eq(membership.accountId, account)).all()).toHaveLength(0);
+  expect(rows).toContain(member("keeper"));
 });

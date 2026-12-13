@@ -22,9 +22,8 @@ import type { Transaction } from "./profile-date-grants.js";
 import { readChoices, readOptions, replaceChoices, requireFieldOptions, saveOptions } from "./profile-field-choices.js";
 import type { ChoiceOption } from "./profile-field-choices.js";
 import { completions, readRequired, requiredFields } from "./profile-required.js";
-import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE, photoVersion, validation } from "#platform/api";
+import { activeCommunityMember, MemberBadges, MembershipGuard, missingCommunity, DATABASE, photoVersion, validation } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
-import { availableToCallIds } from "#usual-times/api";
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: "base" });
 type Layout = ProfileDateSettings["layout"];
@@ -214,6 +213,7 @@ export class ProfileDatesService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(ProfileCelebrationChanges) private readonly celebrationChanges: ProfileCelebrationChanges,
+    @Inject(MemberBadges) private readonly memberBadges: MemberBadges,
   ) {}
 
   settings(accountId: string, communityId: string): ProfileDateSettings {
@@ -495,7 +495,7 @@ export class ProfileDatesService {
 
   shared(accountId: string, communityId: string, membershipId: string): SharedMemberProfile {
     return this.db.transaction((tx) => {
-      const { membership: viewer } = this.memberships.require(accountId, communityId);
+      const { community: viewerCommunity, membership: viewer } = this.memberships.require(accountId, communityId);
       const subject = tx.select({ displayName: membership.displayName, role: membership.role, storageKey: memberPhoto.storageKey }).from(membership)
         .leftJoin(memberPhoto, eq(memberPhoto.membershipId, membership.id))
         .innerJoin(user, eq(user.id, membership.accountId)).where(and(
@@ -558,7 +558,7 @@ export class ProfileDatesService {
       }
       return {
         displayName: subject.displayName, photoVersion: subject.storageKey === null ? null : photoVersion(subject.storageKey), owner: subject.role === "owner", isViewer: viewer.id === membershipId, fields,
-        availableToCall: availableToCallIds(tx, { communityId, viewerId: viewer.id, subjectIds: [membershipId], now: new Date() }).has(membershipId),
+        badges: this.memberBadges.for(tx, viewerCommunity, { viewerId: viewer.id, subjectIds: [membershipId], now: new Date() }).get(membershipId) ?? [],
         layout: visibleLayout(layout, new Set(fields.map(({ id }) => id))),
       };
     });

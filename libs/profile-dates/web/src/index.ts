@@ -2,5 +2,4 @@
 export { ProfileDateSettingsPage } from "./profile-date-settings-page";
 export { OwnProfileRequiredPrompt, RequiredProfileCard } from "./required-profile";
 export { profileRoutes } from "./routes";
-export type { ProfileSection } from "./routes";
 export { ProfileFieldValue, SharedProfile } from "./shared-profile";

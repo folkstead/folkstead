@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { memberBadgeSchema } from "#contracts/member-badges";
 import { photoVersionSchema } from "#contracts/profile-photo";
 
 export const memberDirectoryEntrySchema = z.strictObject({
@@ -6,7 +7,7 @@ export const memberDirectoryEntrySchema = z.strictObject({
   displayName: z.string().min(1),
   owner: z.boolean(),
   photoVersion: photoVersionSchema.nullable(),
-  availableToCall: z.boolean(),
+  badges: z.array(memberBadgeSchema),
 });
 
 export const memberDirectorySchema = z.strictObject({

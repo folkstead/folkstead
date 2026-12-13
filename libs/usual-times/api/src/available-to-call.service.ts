@@ -2,7 +2,7 @@ import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNull } from "drizzle-orm";
 import { saveAvailableToCallSchema, usualTimeSlotsSchema } from "#usual-times/contracts";
 import type { AvailableToCallSetting } from "#usual-times/contracts";
-import { DATABASE, MembershipGuard, validation } from "#platform/api";
+import { DATABASE, MembershipGuard, requireFeature, validation } from "#platform/api";
 import type { Database } from "#platform/api";
 import { accountUsualTimes, availableToCall } from "./schema.js";
 
@@ -23,7 +23,8 @@ export class AvailableToCallService {
 
   read(accountId: string, communityId: string): AvailableToCallSetting {
     return this.db.transaction((tx) => {
-      const { membership } = this.memberships.require(accountId, communityId);
+      const { community, membership } = this.memberships.require(accountId, communityId);
+      requireFeature(community, "available-to-call");
       return this.setting(tx, accountId, communityId, membership.id);
     });
   }
@@ -31,7 +32,8 @@ export class AvailableToCallService {
   save(accountId: string, communityId: string, body: unknown): AvailableToCallSetting {
     const input = validation(saveAvailableToCallSchema, body);
     return this.db.transaction((tx) => {
-      const { membership } = this.memberships.require(accountId, communityId);
+      const { community, membership } = this.memberships.require(accountId, communityId);
+      requireFeature(community, "available-to-call");
       if (!input.on) {
         tx.delete(availableToCall).where(and(eq(availableToCall.communityId, communityId), eq(availableToCall.membershipId, membership.id))).run();
       } else {

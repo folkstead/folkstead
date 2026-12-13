@@ -15,6 +15,9 @@ import type { TestApp } from "../testing/test-app.js";
 const names = ["staff", "ownerA", "memberA", "ownerB"] as const;
 type Name = typeof names[number];
 const email = (name: Name) => `staff-access-${name.toLowerCase()}@example.test`;
+// Available to call is a second feature; these specs are about the directory, so it stays as a new community has it: off and following.
+const atc = { id: "available-to-call", availability: "follow" } as const;
+const atcSetting = { id: "available-to-call", mode: "off" } as const;
 const follow: StaffCommunityAccess = { plan: "standard", availability: {} };
 const unavailable: StaffCommunityAccess = { plan: "standard", availability: { "members-directory": "unavailable" } };
 const available: StaffCommunityAccess = { plan: "standard", availability: { "members-directory": "available" } };
@@ -86,7 +89,7 @@ describe("who can reach it", () => {
 
   it("reads one community, lists every feature, and does not log to the report access log", async () => {
     const detail = staffCommunityDetailSchema.parse(await (await staffGet("/" + a)).json());
-    expect(detail).toEqual({ id: a, name: "Alpha access", slug: slugOf(a), plan: "standard", features: [{ id: "members-directory", availability: "follow" }], changes: [] });
+    expect(detail).toEqual({ id: a, name: "Alpha access", slug: slugOf(a), plan: "standard", features: [{ id: "members-directory", availability: "follow" }, atc], changes: [] });
     expect(app.db.select().from(staffAccessLog).all()).toEqual([]);
     expect((await staffGet("/" + randomUUID())).status).toBe(404);
   });
@@ -103,12 +106,12 @@ describe("making the directory unavailable", () => {
   it("hides it from members, locks the owner out of the switch, and leaves the choice stored", async () => {
     const before = switches(a);
     const detail = await setAccess(a, unavailable, follow);
-    expect(detail.features).toEqual([{ id: "members-directory", availability: "unavailable", locked: "plan" }]);
+    expect(detail.features).toEqual([{ id: "members-directory", availability: "unavailable", locked: "plan" }, atc]);
     expect((await community_(a, "/members")).status).toBe(404);
     const mine = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: cookies.memberA })).json());
     expect(mine.find(({ id }) => id === a)?.features).toEqual([]);
     expect(featureSettingsSchema.parse(await (await community_(a, "/features", "ownerA")).json()).features)
-      .toEqual([{ id: "members-directory", mode: "on", locked: "plan" }]);
+      .toEqual([{ id: "members-directory", mode: "on", locked: "plan" }, atcSetting]);
     for (const [mode, expectedMode] of [["on", "on"], ["off", "on"]] as const) {
       const attempt = await setSwitch(a, mode, expectedMode);
       expect(attempt.status).toBe(409);
@@ -121,7 +124,7 @@ describe("making the directory unavailable", () => {
 
   it("is unchanged for another community", async () => {
     expect((await community_(b, "/members", "ownerB")).status).toBe(200);
-    expect(featureSettingsSchema.parse(await (await community_(b, "/features", "ownerB")).json()).features).toEqual([{ id: "members-directory", mode: "on" }]);
+    expect(featureSettingsSchema.parse(await (await community_(b, "/features", "ownerB")).json()).features).toEqual([{ id: "members-directory", mode: "on" }, atcSetting]);
     expect(staffCommunityDetailSchema.parse(await (await staffGet("/" + b)).json()).changes).toEqual([]);
     const list = staffCommunityListSchema.parse(await (await staffGet("")).json());
     expect(list.communities.map(({ overrides }) => overrides)).toEqual([1, 0]);
@@ -141,7 +144,7 @@ describe("making the directory unavailable", () => {
     expect((await setSwitch(a, "on", "off")).status).toBe(409);
     await setAccess(a, available, unavailable);
     expect((await community_(a, "/members")).status).toBe(404);
-    expect(featureSettingsSchema.parse(await (await community_(a, "/features", "ownerA")).json()).features).toEqual([{ id: "members-directory", mode: "off" }]);
+    expect(featureSettingsSchema.parse(await (await community_(a, "/features", "ownerA")).json()).features).toEqual([{ id: "members-directory", mode: "off" }, atcSetting]);
     expect((await setSwitch(a, "on", "off")).status).toBe(200);
     expect((await community_(a, "/members")).status).toBe(200);
   });

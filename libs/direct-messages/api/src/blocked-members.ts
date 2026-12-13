@@ -1,5 +1,5 @@
 import { and, eq, exists, or } from "drizzle-orm";
-import type { Database } from "#platform/api";
+import type { Database, MemberBlocks } from "#platform/api";
 import { directBlock, directConversation } from "./schema.js";
 
 /** The other members of every conversation of `memberId` where either participant has set a block. */
@@ -13,3 +13,6 @@ export function blockedMemberIds(db: Pick<Database, "select">, communityId: stri
   )).all();
   return new Set(rows.map(({ low, high }) => (low === memberId ? high : low)));
 }
+
+/** Direct Messages' answer to Core's block question, asked whether or not Direct Messages is on (decision 31). */
+export const directMessageBlocks: MemberBlocks = { blockedWith: blockedMemberIds };

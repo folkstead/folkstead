@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
-import { createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, goToYourCommunities, invite, join, setFeature, signUp } from "./fixtures.js";
 
 const first = { name: "Call Garden", slug: "call-garden" };
 const second = { name: "Call Orchard", slug: "call-orchard" };
@@ -50,9 +50,12 @@ test.beforeAll(async ({ browser }) => {
   await createCommunity(owner, first.name, "Garden owner");
   const aliceLink = await invite(owner, "call-alice@example.test");
   const bobLink = await invite(owner, "call-bob@example.test");
+  // New communities start with Available to call off.
+  await setFeature(owner, first.slug, "Available to Call", "On");
   await goToYourCommunities(owner);
   await createCommunity(owner, second.name, "Orchard owner");
   const secondLink = await invite(owner, "call-alice@example.test");
+  await setFeature(owner, second.slug, "Available to Call", "On");
   await signUp(alice, "call-alice@example.test", new URL(aliceLink).pathname);
   await join(alice, first.name, aliceName);
   await signUp(bob, "call-bob@example.test", new URL(bobLink).pathname);
@@ -132,4 +135,37 @@ test("turning it off removes the badge", async () => {
   await expect(bob.getByText(badge, { exact: true })).toHaveCount(0);
   await owner.goto("/c/" + first.slug + "/members");
   await expect(owner.getByText(badge, { exact: true })).toHaveCount(0);
+});
+
+test("the owner turning the feature off hides the badge and the setting, and turning it on brings both back", async () => {
+  test.setTimeout(120_000);
+  await alice.goto("/c/" + first.slug + "/profile");
+  await switchBox(alice).click();
+  await expect(alice.getByText("Available to call turned on.", { exact: true })).toBeVisible();
+  await bob.goto("/c/" + first.slug + "/members");
+  await expect(row(bob, aliceName)).toContainText(badge);
+
+  await setFeature(owner, first.slug, "Available to Call", "Off");
+
+  await bob.goto("/c/" + first.slug + "/members");
+  await expect(row(bob, aliceName)).toBeVisible();
+  await expect(bob.getByText(badge, { exact: true })).toHaveCount(0);
+  await row(bob, aliceName).getByRole("link").click();
+  await expect(bob.getByRole("heading", { name: aliceName, level: 1 })).toBeVisible();
+  await expect(bob.locator(".profile-header").getByText(badge, { exact: true })).toHaveCount(0);
+  expect(await noOverflow(bob)).toBe(true);
+
+  await alice.goto("/c/" + first.slug + "/profile");
+  await expect(alice.getByRole("heading", { name: "Privacy", level: 2 })).toBeVisible();
+  await expect(alice.getByRole("heading", { name: "Available to Call", level: 2 })).toHaveCount(0);
+  await expect(switchBox(alice)).toHaveCount(0);
+  expect(await noOverflow(alice)).toBe(true);
+
+  await setFeature(owner, first.slug, "Available to Call", "On");
+
+  await bob.goto("/c/" + first.slug + "/members");
+  await expect(row(bob, aliceName)).toContainText(badge);
+  await alice.goto("/c/" + first.slug + "/profile");
+  await expect(alice.getByRole("heading", { name: "Available to Call", level: 2 })).toBeVisible();
+  await expect(switchBox(alice)).toBeChecked();
 });

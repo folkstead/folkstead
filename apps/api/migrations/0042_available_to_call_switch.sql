@@ -1,0 +1,2 @@
+-- Available to call became a switch (off by default). Existing communities keep it: write the explicit choice, plain string functions only.
+UPDATE `community` SET `feature_switches` = CASE WHEN substr(trim(`feature_switches`), 1, 1) = '{' AND trim(substr(trim(`feature_switches`), 2)) <> '}' THEN '{"available-to-call":"on",' || substr(trim(`feature_switches`), 2) ELSE '{"available-to-call":"on"}' END;

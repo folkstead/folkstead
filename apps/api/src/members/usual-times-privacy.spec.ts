@@ -5,6 +5,7 @@ import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { openTestApp } from "../testing/test-app.js";
 import { membership, user } from "#platform/api/schema";
 import { availableToCall } from "#usual-times/api";
+import { setSwitches } from "../testing/community-world.js";
 import type { TestApp } from "../testing/test-app.js";
 
 // Usual Times is tested in libs/usual-times/api; this checks, with the whole app, that Members never shows them.
@@ -24,6 +25,7 @@ it("does not expose usual times through profile or directory responses", async (
   });
   expect(created.status).toBe(201);
   const communityId = communitySchema.parse(await created.json()).id;
+  setSwitches(app, communityId, { "available-to-call": "on" });
   const aliceAccount = app.db.select({ id: user.id }).from(user).where(eq(user.email, "utp-alice@example.test")).get();
   if (!aliceAccount) throw new Error("Missing fixture account");
   const aliceMembershipId = randomUUID();
@@ -40,8 +42,8 @@ it("does not expose usual times through profile or directory responses", async (
   expect(directory.status).toBe(200);
   for (const response of [profile, directory]) {
     const body = JSON.stringify(await response.json());
-    // The badge is a boolean, `availableToCall`, which names none of these.
-    expect(body).toMatch(/"availableToCall":true/);
+    // The badge is only its feature id and label, which name none of these.
+    expect(body).toContain('"badges":[{"feature":"available-to-call","label":"Available to call"}]');
     expect(body).not.toMatch(/usual|slots|morning|afternoon|evening|zone|london|reminder/i);
   }
 });

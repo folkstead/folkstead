@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { communitySchema } from "@folkstead/contracts/community";
 import type { AvailableToCallSetting } from "#usual-times/contracts";
 import { NoticeContext } from "#platform/web";
-import { AvailableToCallBadge, AvailableToCallSetting as Setting } from "./available-to-call";
+import { availableToCallSetting, AvailableToCallSetting as Setting } from "./available-to-call";
 
 const notice = vi.fn<(message: string) => void>();
 const denied = vi.fn<() => void>();
@@ -50,13 +50,14 @@ const toggle = () => act(async () => { checkbox().click(); await Promise.resolve
 const text = () => container.textContent;
 const link = () => container.querySelector("a")?.textContent;
 
-describe("AvailableToCallBadge", () => {
-  it("shows the chip only when available", async () => {
-    await act(async () => { root.render(<AvailableToCallBadge available />); await Promise.resolve(); });
-    expect(container.querySelector(".chip")?.textContent).toBe("Available to call");
-    expect(container.querySelector(".chip")?.getAttribute("data-tone")).toBe("success");
-    await act(async () => { root.render(<AvailableToCallBadge available={false} />); await Promise.resolve(); });
-    expect(container.textContent).toBe("");
+describe("availableToCallSetting", () => {
+  it("belongs to the Available to Call feature and loads without a stored copy", async () => {
+    respond.mockResolvedValue(Response.json({ on: true, hasUsualTimes: true }));
+    expect(availableToCallSetting).toMatchObject({ id: "available-to-call", feature: "available-to-call" });
+    const Panel = await availableToCallSetting.load(community, new AbortController().signal);
+    expect(respond.mock.calls[0]?.[0]).toBe("/api/communities/10000000-0000-4000-8000-000000000001/available-to-call/me");
+    expect(respond.mock.calls[0]?.[1]?.cache).toBe("no-store");
+    expect(typeof Panel).toBe("function");
   });
 });
 

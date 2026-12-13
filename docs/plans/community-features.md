@@ -312,7 +312,7 @@ Direct Messages, and the in-place confirmation used to suspend a member.
 
 ### Slice 2: Member badges and member settings
 
-- **Status:** in progress
+- **Status:** merged in #235
 - **Depends on:** Slice 1, meeting-slot-discovery/4
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
@@ -344,6 +344,118 @@ the first extra:
 journey unchanged in what they assert. API tests that with the feature off the
 directory adds nothing and runs no query for it, and that a batch of 50 members
 costs one query for each contributing feature.
+
+#### Implementation
+
+Settled while building this slice. Later slices build on these.
+
+Reference: Virtue Crew has no feature switches (Slice 1, at `129cfe1`), so the
+owner switch and the extension points have nothing to carry forward. Available
+to call itself follows the reference recorded with
+[#215](https://github.com/folkstead/folkstead/pull/215): the
+[`available-to-call` help topic](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx#L122-L125),
+the [setting](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/profile.tsx#L486-L489),
+the [per-request check](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L243-L276),
+and the [badge](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/crew-profile.tsx#L36-L58).
+What a member sees and sets is unchanged. The intentional difference is that
+the owner can turn it off for the community, and a new community starts with
+it off, because Folkstead serves communities that have no use for it. The
+[boundaries](meeting-slot-discovery.md#boundaries-to-keep) #231 recorded still
+hold: responses carry the badge only, never the times, zone, or day part.
+
+**Where core lives.** The server side of every point below is in
+`libs/platform/api/src/member-extensions.ts`, exported from `#platform/api`.
+Implementers are plain objects that take the caller's database or transaction
+as an argument, so they need no injection. The app wires them once with
+`memberExtensions({ blocks, badges, lifecycle })`, a module it passes to
+Members and Profile Dates. Called with nothing, it is the do-nothing default
+that feature specs use.
+
+**Member badges** (decisions 16, 20 and 29).
+
+- A badge is data: `{ feature, label }` (`memberBadgeSchema` in
+  `libs/contracts/src/member-badges.ts`). A directory entry and a shared
+  profile each carry `badges`, which replaces `availableToCall`. The label
+  comes from the feature record's `contributes.badge`. There is one look, the
+  green chip Available to call had; a second badge feature that needs another
+  adds it then.
+- A feature contributes with a `MemberBadgeSource`: its feature id and
+  `wearers(db, { communityId, viewerId, subjectIds, now })`, which answers for
+  the whole batch in one query.
+- `MemberBadges.for(...)` composes. It skips a source whose feature is off for
+  the community, read from the row the membership check loaded, and with no
+  source on it runs no query at all. Otherwise it asks the visibility question
+  once and hands each source only the members the viewer can see. This is how
+  a badge source's switch is checked (decision 18): the source names its
+  feature and core checks, so an extra cannot forget.
+- On the web, `MemberBadges` in `#platform/web` draws them. Members and
+  profiles import no badge feature.
+
+**The visibility question** (decision 23). `MemberVisibility.visibleIds(db, {
+communityId, viewerId, subjectIds })` returns the subjects that are active in
+the community and have no block with the viewer in either direction. A member
+sees themself.
+
+- Suspension is the existing active-member rule. Blocks come through
+  `MEMBER_BLOCKS`, an interface core owns and Direct Messages implements
+  (`directMessageBlocks`), with a default of no blocks. A block is recorded on
+  a direct conversation, so the rows stay in Direct Messages; the question
+  moved to core, and no feature imports Direct Messages to ask it.
+- The block source is asked whether or not Direct Messages is on
+  (decision 31).
+- Meetups still reads blocks directly for feedback. That moves in Slice 8.
+
+**Member lifecycle** (decisions 23 and 31). A feature states what it does with
+a `MemberLifecycleSource`: `suspended`, `left`, and `accountDeleted`, each
+given the caller's transaction (decision 30). `MemberLifecycle` calls every
+source, whether or not its feature is on.
+
+- Suspension calls it today, from member access in Members. Folkstead has no
+  flow yet for leaving a community or deleting an account; whichever slice
+  builds one calls `left` or `accountDeleted` in its transaction.
+- Available to call: a suspended member keeps their choice and the badge is
+  hidden by the visibility question, so it returns with their access. Leaving
+  removes the choice for that community. Deleting the account removes it for
+  every community. A block is answered when the badge is read, so there is
+  nothing stored to withdraw.
+- Profile Dates withdrawing received grants on suspension is still a direct
+  call from Members. It moves with the Members and Profile Dates cycle in
+  Slice 11.
+
+**Member settings** are a web extension point, because a setting needs its own
+controls. `MemberSetting` and `memberSetting(...)` are in `#platform/web`: an
+id, an optional feature, a loader, and a panel. The router passes the list to
+`profileRoutes`, replacing the single `privacy` section, so Edit Profile
+imports no feature for them. A setting whose feature is off is neither loaded
+nor shown, so it costs no request. There are two users: Available to call, and
+the attendance privacy setting from #227, which has no feature id until
+Slice 8.
+
+**Available to call as an extra.**
+
+- Its record is `available-to-call`: an extra, off by default. The migration
+  writes `"available-to-call":"on"` into every existing community's switches
+  with plain string functions, so existing communities keep it (decision 8).
+- Its own endpoint, `/available-to-call/me`, answers 404 when off. A member's
+  choice is kept while it is off and returns with the switch (decision 4).
+- The demo community that shows the badge turns the feature on when seeded.
+
+**The lint rule** (decision 17). A feature whose libraries carry the
+`kind:extra` tag in `project.json` may import only shared libraries and its
+own. `eslint.config.mjs` reads the tags, and fails if an extra also has an
+entry in the `features` map or if only some of its libraries are tagged. The
+Usual Times libraries carry the tag because they hold Available to call. The
+tag describes what they may import; usual times themselves stay always on
+(decision 2). The three map entries from #215 are gone.
+
+**The shared suite** (decision 25) is `apps/api/src/features/feature-suite.spec.ts`,
+on the whole app. A feature joins with one entry in
+`apps/api/src/features/feature-suite.ts`: its id, its endpoints, and, when it
+contributes to a shared screen, how to set one up and how to read it back.
+For every entry the suite checks that off answers 404 and contributes
+nothing, whether the owner turned it off or staff locked it (Slice 6), that all on and each feature off alone behave, that two communities
+with different switches do not affect each other, and that a block or a
+suspension hides a contribution about a member.
 
 ### Slice 3: Tabs, Home, and background work from the feature records
 
