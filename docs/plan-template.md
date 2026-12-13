@@ -46,7 +46,10 @@ no equivalent>.
 that prove the outcome, and the browser journey that covers it.>
 ```
 
-Leave out fields a slice does not need, and keep `Status` first. A long value
+Give each slice the next unused number, or a letter suffix such as `3a` when it
+belongs between two others, and never renumber slices: the reference
+`<plan>/<id>`, such as `chat-follow-ups/3`, must keep pointing at the same
+slice. Leave out fields a slice does not need, and keep `Status` first. A long value
 may wrap onto indented continuation lines. Put any explanation in its own
 paragraph after the list; if a bullet list follows the fields, put a lead-in
 sentence between them. When a slice's PR opens, set its `Status` item to

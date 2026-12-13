@@ -36,12 +36,23 @@ plus the candidates worth doing next, chosen so their files do not overlap
 (slices in different feature areas rarely do) and preferring slices that
 unblock others or close [parity](../../../docs/plans/virtue-crew-parity.md)
 rows. Show the three groups briefly, then the recommended batch with each
-slice's outcome and why. Stop and wait for the user to pick. Their pick is the
-authorization for those slices; record it in the thread. No separate docs PR is
+slice's outcome and why, and the merge order from step 4 when the slices
+share hotspots. Number every slice you list and show its reference
+beside it, such as `1. chat-follow-ups/3: Profile photos`. Stop and wait for the
+user to pick, by number or by reference. Repeat the references you understood
+before launching anything ("Building `chat-follow-ups/3` and
+`chat-follow-ups/2`"). Their pick is the authorization for those slices; record
+it in the thread by reference. No separate docs PR is
 needed, since each slice PR sets its own line to `merged in #N`.
 
-**With a plan name**, do the same for that plan only. If the user already named
-the slices to build, skip the recommendation.
+**With a plan name**, do the same for that plan only.
+
+**With slices named**, skip the recommendation and build them. Arguments and
+replies may mix references (`chat-follow-ups/3`) with numbers, such as
+`/folkstead-build 1 2 chat-follow-ups/12`. Numbers mean positions in the latest
+menu shown in this thread. Without one, ask for references instead of guessing.
+Refuse a slice that has merged, is gated, or has unmerged dependencies, and say
+why.
 
 ## 2. Establish scope and authority
 
@@ -64,6 +75,17 @@ down the following in the thread:
   slice thread, and record them there. Escalate only product, security, or
   privacy decisions the plan does not cover.
 
+**Mark the slices in progress.** Before launching any slice thread, open one
+docs-only PR that sets each chosen slice's `- **Status:**` item to
+`in progress`, records the user's pick in the paragraph after its field list
+(for example "Authorized by the user on Dec 13, 2026, in a `/folkstead-build`
+run"), and changes nothing else. Then `plans:status` on `master` shows every
+thread what is being built. The user's pick approves merging this PR: add it to
+the merge queue (`gh pr merge --squash --auto`) once its checks pass. Launch the
+slice threads only after it merges, so each slice branch starts from the
+`in progress` line it later sets to `merged in #N`. If a slice is dropped
+later, set it back in the Finish PR.
+
 ## 3. Find existing work
 
 Before launching anything, check for threads, branches, and PRs already working
@@ -78,8 +100,28 @@ slice only after its prerequisites have merged and the merge SHA is on a freshly
 fetched `origin/master`.
 
 Name the conflict hotspots that parallel slices share, such as contract unions,
-shared editors, and Drizzle migrations. Tell each thread that **whichever merges
-second** must rebase onto the new `origin/master` and resolve conflicts by keeping
+shared editors, components, the demo seed, and Drizzle migrations. Migrations
+always collide but are mechanical; the shared code is where behavior gets lost.
+
+When slices in the batch share hotspots beyond migrations, set a **merge order**
+and enforce it:
+
+1. **Foundations first.** A slice whose components or data others build on
+   merges first, so later slices reuse it instead of each making their own.
+2. **Then the smallest or least shared**, so each rebase stays small.
+3. **Hold back heavy overlap.** If two slices would rewrite the same component,
+   rather than both add to it, start the later one, or pause that part of it,
+   only after the earlier one merges.
+4. **Slices without shared hotspots** merge whenever they are ready.
+
+Show the order with its reasons when you recommend the batch, and tell each
+thread its place: which slices it waits for, and what it must reuse from them.
+Ask the user to test and approve slices in this order. If a later slice is
+green first, report that it is waiting instead of asking for testing early.
+The user may override the order.
+
+Each later slice must rebase onto the new `origin/master` once the slices ahead
+of it merge, before its own CI and testing, and resolve conflicts by keeping
 both sides' behavior. It must regenerate its migration with drizzle-kit so the
 numbering and snapshot are correct, and never hand-edit a snapshot: after
 resolving `schema.ts`, run `pnpm db:renumber` (see the
@@ -92,8 +134,10 @@ the full journey suite.
 Use `t3_thread_launch` with `title` `<plan title> · <slice heading>`, both as
 written in the plan (for example `Meetup follow-ups · Slice 3: Decline reason`),
 and `workspaceStrategy` `{type: "worktree", baseRef: "origin/master",
-startFromOrigin: true, branch: "dh/<slice-name>"}`. Each prompt
-must stand alone, because the thread starts without this conversation. Include:
+startFromOrigin: true, branch: "dh/<plan>-<id>"}`, such as
+`dh/chat-follow-ups-3`. Each prompt must stand alone, because the thread starts
+without this conversation. Open it with the slice's reference and ask for a
+`Slice: <ref>` line in the PR body. Include:
 
 1. The authority from step 2, stated exactly, with the merge and deployment
    limits.
@@ -135,7 +179,8 @@ report as evidence to check, not proof.
 After each merge:
 
 1. Fetch `origin/master` and confirm the merge SHA is on it.
-2. Tell any still-open parallel slice to rebase under the step 4 rule.
+2. Tell the next slices in the merge order to rebase under the step 4 rule,
+   then bring the next green slice to the user for testing.
 3. Launch any slice whose prerequisites have now all merged, based on that fresh
    `origin/master`.
 
@@ -156,7 +201,9 @@ docs-only PR per plan touched, once no other open PR touches that plan:
   [plan status format](../../../docs/plans/plan-status-format.md#slice-5-summarize-merged-slices)
   describes, moving lasting decisions to the plan's decisions section first;
 - update the plan's own `**Status:**` line if the plan as a whole changed state
-  (for example to `complete`).
+  (for example to `complete`);
+- set any slice still marked `in progress` but no longer being built back to
+  its earlier state, with a sentence on why.
 
 Then report:
 

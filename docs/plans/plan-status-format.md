@@ -24,7 +24,7 @@ Three problems remain:
 
 | Problem | Evidence on `master` at `524147c` |
 | --- | --- |
-| Status goes stale after merge | [Community Chat](community-chat.md#message-bubbles-and-actions) still says "authorized and in progress" for the message bubbles, which merged in PR #91. [Communities Dashboard](communities-dashboard.md) Slice 4 still says "implemented in this PR, pending merge"; it merged in PR #141. Both lines were true when written and nobody returned to them |
+| Status goes stale after merge | [Community Chat](community-chat.md#slice-6--message-bubbles-and-actions) still says "authorized and in progress" for the message bubbles, which merged in PR #91. [Communities Dashboard](communities-dashboard.md) Slice 4 still says "implemented in this PR, pending merge"; it merged in PR #141. Both lines were true when written and nobody returned to them |
 | Status is written in several places and in free text | Slice tables, a plan's top Status line, each slice section, and the list of approved plans in `AGENTS.md` all carry status. Wording varies: "Implemented", "implemented in #151", "merged in PR #24", "Status —", "Option B implemented in #159" |
 | Slice tables are shared rows | Parallel slices conflict on adjacent rows, so `AGENTS.md` defers table edits to one coordinator PR, and the tables are stale until it lands |
 
@@ -49,8 +49,8 @@ Free prose goes here, as its own paragraph.
 - **States:** `proposed`, `authorized on <date>`, `in progress`,
   `merged in #N`, `not kept`, and `superseded by <link>`. Explanation goes in
   its own paragraph after the list.
-- **Optional fields:** `Depends on` (slices in this plan, or linked slices in
-  another), `Gates` (steps that must pass before implementation, such as a
+- **Optional fields:** `Depends on` (slices in this plan, linked slices in
+  another, or references such as `chat-follow-ups/3`), `Gates` (steps that must pass before implementation, such as a
   mockup review or a decision), and `Parity` (row ids in the
   [Virtue Crew parity plan](virtue-crew-parity.md)). Each appears at most once.
   A value runs to the end of the line and may wrap onto indented continuation
@@ -68,6 +68,17 @@ Free prose goes here, as its own paragraph.
 - **Authorization** is the `authorized` state, set through a reviewed PR like
   any decision. The prose list of approved plans in `AGENTS.md` is replaced by
   a pointer to these items.
+
+- **Every slice has an id and a reference.** A slice heading starts with
+  `Slice <id>` or `<n>.`, where the id is a number with an optional letter
+  (`3`, `3a`) or a capital letter (`A`). Ids are unique within a plan. A
+  slice's reference is `<plan>/<id>`, the plan's filename without `.md`, such
+  as `chat-follow-ups/3`. Use it to name a slice anywhere outside its plan: in
+  messages, thread prompts, PR bodies, and branch names
+  (`dh/chat-follow-ups-3`).
+- **Slices are never renumbered.** A new slice takes the next unused number,
+  or a letter suffix such as `3a` when it belongs between two others, so a
+  reference written once keeps pointing at the same slice.
 
 A plan's own state is a single line under its title, `**Status:** active`,
 with any explanation in the paragraph after it.
@@ -116,10 +127,11 @@ assemble the index before using it, and the file now changes rarely.
 The same parser answers questions about slices, with `--json` output for
 agents:
 
-- `status [plan]`: every slice with its state, dependencies, and gates.
+- `status [plan | ref]`: every slice with its reference, state, dependencies,
+  and gates, or a single slice when given a reference.
 - `ready`: slices that are authorized, have no open gates, and whose
   dependencies have merged.
-- `show <plan> <slice>`: that slice's section plus the numbered decisions it
+- `show <ref>`: that slice's section plus the numbered decisions it
   cites, so an agent reads one slice instead of a plan of 700 to 1,300 lines.
 
 `status` and `ready` ship in Slice 2, so the next parallel run picks slices with
@@ -224,6 +236,36 @@ point into it for migration, library, and remote cache rules, so its lasting
 rules now sit in its Decisions section. A plan that holds too many active slices
 is split by scope into separate plans instead; plans keep one layout, one file
 each.
+
+### Slice 6: Slice references
+
+- **Status:** merged in #214
+- **Depends on:** Slice 5
+
+Authorized by the user on Dec 13, 2026, after the first `/folkstead-build` run
+picked slices by their position in a list (`1 2`), which means nothing outside
+that message. Every slice gets the `<plan>/<id>` reference described above:
+
+- The check requires an id on every slice and rejects duplicates within a plan.
+  Four slices that had none get the next free id: `community-chat/1a`, `/3a`,
+  and `/6`, and `profile-fields/1`.
+- `plans:status` and `plans:ready` print the reference as their first column
+  and as `ref` in `--json`, and `plans:status <ref>` shows a single slice.
+- `Depends on` accepts a reference, which the check confirms exists.
+- `/folkstead-build` lists references beside its numbered menu, confirms the
+  references it understood, and uses them in slice-thread titles, prompts,
+  branches, and PR bodies.
+- Before launching slice threads, `/folkstead-build` merges a status-only PR
+  that marks the picked slices `in progress`, so any thread reading
+  `plans:status` on `master` sees what is being built and doesn't plan over it.
+  The pick approves that PR. Slice threads start after it merges, so each slice
+  PR changes `in progress` to `merged in #N` without a conflict.
+- When batched slices share code beyond migrations, `/folkstead-build` also
+  sets a merge order: foundations first, then the smallest. Later slices rebase
+  onto earlier ones and reuse their work, and slices that would rewrite the same
+  component wait. The first run had five slices sharing the directory card, the
+  Chat timeline, and the demo seed, with only "whichever merges second rebases"
+  to go on.
 
 ## Considered and set aside
 
