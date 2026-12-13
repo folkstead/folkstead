@@ -19,8 +19,8 @@ it("tells members what to enter instead of showing validator text", () => {
 
   const thread = createThreadSchema.safeParse({ title: "", body: " " });
   expect(messages(thread, "title")).toEqual(["Enter a topic."]);
-  expect(messages(thread, "body")).toEqual(["Enter a message."]);
-  expect(messages(createReplySchema.safeParse({ body: "" }), "body")).toEqual(["Enter a reply."]);
+  expect(messages(thread, "body")).toEqual(["Enter a message or add a photo."]);
+  expect(messages(createReplySchema.safeParse({ body: "" }), "body")).toEqual(["Enter a reply or add a photo."]);
 
   const meetup = createMeetupSchema.safeParse({
     title: "", description: "", localStart: "2040-01-15T10:00", planningZone: "UTC", utcOffsetMinutes: 0,

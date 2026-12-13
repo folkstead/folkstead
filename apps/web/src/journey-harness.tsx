@@ -181,7 +181,7 @@ export const emptyPage = { items: [], nextCursor: null, nextConfirmed: null, nee
 
 export const sharedTopic = {
   id: "6769c75d-9da3-4f0f-a15c-75913abe7fd2", title: "Current topic", body: "Example body",
-  authorDisplayName: "North", mentions: [], mentionsYou: false, createdAt: "2026-12-12T00:00:00Z", canSetOutcome: false, outcome: null,
+  authorDisplayName: "North", mentions: [], mentionsYou: false, photo: null, createdAt: "2026-12-12T00:00:00Z", canSetOutcome: false, outcome: null, photosEnabled: false,
 };
 
 export const ballotsBase = "/api/communities/" + first.id + "/meetup-ballots";

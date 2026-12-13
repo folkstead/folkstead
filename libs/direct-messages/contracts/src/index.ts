@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsQuerySchema, messageTextSchema, removeChatMessageSchema } from "#contracts/chat";
+import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsQuerySchema, removeChatMessageSchema } from "#contracts/chat";
 
 // Each member may start this many new conversations per community in any rolling 24 hours.
 export const directConversationDailyLimit = 20;
@@ -42,14 +42,20 @@ export type DirectUnreadSummary = z.infer<typeof directUnreadSummarySchema>;
 
 export const directMessageSchema = chatMessageSchema.pick({
   id: true, sequence: true, version: true, body: true, createdAt: true, updatedAt: true, isOwn: true, edited: true, removed: true,
-  quote: true, reactionRevision: true, reactions: true,
+  quote: true, reactionRevision: true, reactions: true, photo: true,
 }).extend({ conversationId: z.uuid() });
 export type DirectMessage = z.infer<typeof directMessageSchema>;
 
 export const directMessagePageSchema = chatPageSchema.extend({ items: z.array(directMessageSchema) });
 export type DirectMessagePage = z.infer<typeof directMessagePageSchema>;
 
-export const createDirectMessageSchema = z.strictObject({ body: messageTextSchema, quoteMessageId: z.uuid().optional() });
+export const createDirectMessageSchema = z.strictObject({
+  body: z.string().trim().max(2_000).default(""),
+  quoteMessageId: z.uuid().optional(),
+  photoId: z.uuid().optional(),
+}).refine(({ body, photoId }) => body.length > 0 || photoId !== undefined, {
+  path: ["body"], message: "Enter a message or attach a photo.",
+});
 export type CreateDirectMessage = z.infer<typeof createDirectMessageSchema>;
 
 // Only the author removes a direct message, so there is no moderation reason.

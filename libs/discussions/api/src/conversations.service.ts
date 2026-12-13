@@ -47,11 +47,11 @@ function displayed<T extends { createdAt: Date }>(row: T) {
 // A reply or topic as this viewer reads it: the saved mentions of members who are still active, with their current
 // names, and whether they mention the viewer (never for the viewer's own post).
 function replyView(db: Reading, communityId: string, { authorId, ...row }: ReplyRow, viewerId: string): Reply {
-  return displayed({ ...row, ...readReplyMentions(db, communityId, row.id, viewerId, authorId === viewerId) });
+  return displayed({ ...row, ...readReplyMentions(db, communityId, row.id, viewerId, authorId === viewerId), photo: null });
 }
 
 function threadView(db: Reading, communityId: string, { authorId, ...row }: ThreadRow, viewerId: string): Thread {
-  return displayed({ ...row, ...readThreadMentions(db, communityId, row.id, viewerId, authorId === viewerId) });
+  return displayed({ ...row, ...readThreadMentions(db, communityId, row.id, viewerId, authorId === viewerId), photo: null });
 }
 
 function toPage<T extends { id: string; createdAt: Date }, R>(rows: T[], present: (row: T) => R) {
@@ -124,6 +124,7 @@ export class ConversationsService {
         ...threadView(this.db, communityId, row, viewer.id), replyCount: replies, lastActivityAt: new Date(latest).toISOString(),
       })),
       nextCursor: rows.length > pageSize && last && pinned !== undefined ? `${pinned}_${last.id}` : null,
+      photosEnabled: false,
     };
   }
 
@@ -223,6 +224,7 @@ export class ConversationsService {
       ...threadView(db, communityId, row, memberId),
       canSetOutcome: row.authorId === memberId,
       outcome: outcome ? replyView(db, communityId, outcome, memberId) : null,
+      photosEnabled: false,
     };
   }
 

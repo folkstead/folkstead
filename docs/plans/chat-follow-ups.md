@@ -210,6 +210,101 @@ The slice covers:
   switches for direct messages and Discussions.
 - Direct-message reports include the photo, shared only with reviewers.
 
+Authorized on Dec 12, 2026.
+
+#### Implementation plan
+
+**One photo store, four places.** Slice 1's `chat_photo` rows, files,
+re-encoding, hourly limit, client-key retry, and 24-hour cleanup serve every
+place. Each row gains a `place` (`community`, `announcements`, `direct`, or
+`discussion`), set when the photo is uploaded. A message claims only its
+author's own staged photo for the same place, so a photo staged where the
+switch is on cannot be attached where it is off. The hourly limit counts a
+member's uploads across all places in the community.
+
+**Who may post.**
+
+| Place | Upload route | Posting rule |
+| --- | --- | --- |
+| Community Chat | `POST …/chat/community/photos` (Slice 1) | Active member; **Photos in Community Chat** on |
+| Announcements | `POST …/chat/announcements/photos` | The owner (and admins, once the role exists); no switch |
+| Direct messages | `POST …/direct-messages/:conversationId/photos` | A participant who can send; **Photos in Direct Messages** on |
+| Discussions | `POST …/threads/photos` | Active member; **Photos in Discussions** on; for a topic or a reply |
+
+The send itself re-checks the rule in its own transaction, so a switch turned
+off between upload and send refuses the message and keeps the draft.
+
+**Who may see.** Each place reads a photo through its own route, which first
+loads the message exactly as that reader would, and answers
+`CHAT_PHOTO_NOT_FOUND` for every refusal:
+
+- `GET …/chat/:feed/messages/:messageId/photo`: active members within the
+  history setting (Slice 1, now for Announcements too).
+- `GET …/direct-messages/:conversationId/messages/:messageId/photo`: the two
+  participants while active members.
+- `GET …/threads/:threadId/photo` and
+  `GET …/threads/:threadId/replies/:replyId/photo`: active members.
+
+**Code layout.** Chat owns the photo store; Direct Messages and Discussions do
+not depend on Chat. As with `MEETUP_CHAT`, Messaging declares a
+`MESSAGE_PHOTOS` interface (claim a staged photo, read a message's photo size,
+release a removed message's photo, sweep files, read a switch), Chat implements
+it, and the app passes it to both modules. Chat hosts the upload and read
+routes for direct messages and Discussions, beside its direct-message report
+routes, and checks access through `DirectMessagesService` and
+`ConversationsService`. On the web, the photo button, viewer, and photo checks
+move from Chat into Messaging, so Discussions reuse them.
+
+**Direct messages.** A message may be a photo alone or a photo with a caption.
+Removing a message discards its photo and deletes the file unless a report
+keeps it. A quote of a photo-only message reads **Photo**.
+
+**Announcements.** The same composer, bubble, and viewer as Community Chat for
+whoever can post there. Removal, quotes, pins, search, and reports already
+follow the message.
+
+**Discussions.** A new topic and a reply each take one photo, with the text
+optional when a photo is attached. The form shows **Add a photo**, the photo
+with **Remove photo**, and errors inline. A failed post keeps the text, the
+photo, and both keys, so **Post discussion** or **Reply** retries the same
+upload and post once. The photo appears below the text and opens the same
+full-size viewer with **Save**. Discussions have no removal or reports yet,
+so their photos stay until those exist.
+
+**Reports.** A direct-message report records the reported photo and keeps its
+file for the 30-day evidence window, as Slice 1 does for Community Chat.
+Reviewers read it from the existing report photo routes; when evidence expires
+the photo goes with it.
+
+**Owner switches.** **Photos in Direct Messages** and **Photos in
+Discussions** sit under Privacy & Access after **Photos in Community Chat**,
+in the same On and Off form, each with its own setting route. Off stops new
+photos only. Every page that can post tells the client whether the viewer
+may add a photo there now (`photosEnabled`), so **Add a photo** is hidden
+where it would be refused.
+
+**Storage.** One migration: `chat_photo.place`, two `community` switches
+defaulting on, and `direct_message_report.evidence_photo_id` (no foreign key,
+since Direct Messages cannot reach Chat's table; Chat sets and reads it).
+
+**Reference record.** Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee).
+Source inspected, not run. Findings are recorded in the table below this
+plan's slices.
+
+**Verification.** Contract tests for each place's create schema (photo alone,
+caption, two attachments refused). API tests: upload and read in each place;
+a non-participant, a suspended member, a former member, and another
+community's member get not found; an Announcements reader past the history
+cutoff gets not found; only the owner uploads to Announcements; each switch
+off refuses upload and send while existing photos stay readable; a direct
+message removed deletes its file; a direct-message report keeps the photo for
+reviewers only and drops it on expiry. Web component tests for the composer
+and viewer in direct messages, Announcements, and Discussions, and for both
+switches. A browser journey at phone and desktop widths posts a photo in a
+direct message, an Announcement, and a Discussion reply, opens each full
+size, and checks that turning a switch off hides **Add a photo**.
+
 ### Slice 3 · Profile photos
 
 - **Status:** merged in #224

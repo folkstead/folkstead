@@ -51,6 +51,14 @@ export const updateChatNoticesSchema = z.strictObject({
 
 export const chatPhotosSettingSchema = z.strictObject({ chatPhotos: chatPhotosModeSchema });
 export const updateChatPhotosSchema = z.strictObject({ chatPhotos: chatPhotosModeSchema, expectedChatPhotos: chatPhotosModeSchema });
+export const directMessagePhotosSettingSchema = z.strictObject({ directMessagePhotos: chatPhotosModeSchema });
+export const updateDirectMessagePhotosSchema = z.strictObject({
+  directMessagePhotos: chatPhotosModeSchema, expectedDirectMessagePhotos: chatPhotosModeSchema,
+});
+export const discussionPhotosSettingSchema = z.strictObject({ discussionPhotos: chatPhotosModeSchema });
+export const updateDiscussionPhotosSchema = z.strictObject({
+  discussionPhotos: chatPhotosModeSchema, expectedDiscussionPhotos: chatPhotosModeSchema,
+});
 
 export const communitySchema = z.object({
   id: z.uuid(),
@@ -79,6 +87,10 @@ export type DirectMessagesSetting = z.infer<typeof directMessagesSettingSchema>;
 export type ChatPhotosMode = z.infer<typeof chatPhotosModeSchema>;
 export type ChatPhotosSetting = z.infer<typeof chatPhotosSettingSchema>;
 export type UpdateChatPhotos = z.infer<typeof updateChatPhotosSchema>;
+export type DirectMessagePhotosSetting = z.infer<typeof directMessagePhotosSettingSchema>;
+export type UpdateDirectMessagePhotos = z.infer<typeof updateDirectMessagePhotosSchema>;
+export type DiscussionPhotosSetting = z.infer<typeof discussionPhotosSettingSchema>;
+export type UpdateDiscussionPhotos = z.infer<typeof updateDiscussionPhotosSchema>;
 export type UpdateDirectMessages = z.infer<typeof updateDirectMessagesSchema>;
 export type UpdateCommunityAppearance = z.infer<typeof updateCommunityAppearanceSchema>;
 export type NoticeMode = z.infer<typeof noticeModeSchema>;

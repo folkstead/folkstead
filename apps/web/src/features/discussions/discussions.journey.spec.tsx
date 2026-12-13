@@ -6,8 +6,8 @@ it("presents the topic list as Discussions with community context and clear brow
     if (path === "/api/communities/" + first.slug) return Response.json(first);
     return Response.json({ items: [{
       id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Choosing a garden day", body: "How about Saturday?",
-      authorDisplayName: "Another member", mentions: [], mentionsYou: false, createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
-    }], nextCursor: null });
+      authorDisplayName: "Another member", mentions: [], mentionsYou: false, photo: null, createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
+    }], nextCursor: null, photosEnabled: false });
   });
   await visit("/c/sunday-table/conversations");
   expect(container.querySelector("h1")?.textContent).toBe("Discussions");
@@ -26,7 +26,7 @@ it("presents the topic list as Discussions with community context and clear brow
 });
 
 it("offers no browse or start links before the first discussion and shows the shared empty state", async () => {
-  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ items: [], nextCursor: null }));
+  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ items: [], nextCursor: null, photosEnabled: false }));
   await visit("/c/sunday-table/conversations");
   const links = (name: string) => Array.from(container.querySelectorAll("a")).filter((link) => link.textContent === name);
   expect(links("Start a discussion")).toHaveLength(0);
@@ -36,7 +36,7 @@ it("offers no browse or start links before the first discussion and shows the sh
 
 const topicRow = {
   id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Choosing a garden day", body: "How about Saturday?",
-  authorDisplayName: "Another member", mentions: [], mentionsYou: false, createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
+  authorDisplayName: "Another member", mentions: [], mentionsYou: false, photo: null, createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
 };
 
 it("confirms a posted discussion in the toast and moves focus to the list heading", async () => {
@@ -49,7 +49,7 @@ it("confirms a posted discussion in the toast and moves focus to the list headin
       items = [topicRow];
       return Response.json(topicRow, { status: 201 });
     }
-    return Response.json({ items, nextCursor: null });
+    return Response.json({ items, nextCursor: null, photosEnabled: false });
   });
   await visit("/c/sunday-table/conversations");
   await interact(() => { write("[name=title]", topicRow.title); write("[name=body]", topicRow.body); });
@@ -64,7 +64,7 @@ it("shows a form error under the form and a load-more error under the list", asy
   mockApi((path) => {
     if (path === "/api/communities/" + first.slug) return Response.json(first);
     if (path.includes("?cursor=")) return new Response(null, { status: 500 });
-    return Response.json({ items: [topicRow], nextCursor: topicRow.id });
+    return Response.json({ items: [topicRow], nextCursor: topicRow.id, photosEnabled: false });
   });
   await visit("/c/sunday-table/conversations");
   await interact(submit);
@@ -80,7 +80,7 @@ it("shows a form error under the form and a load-more error under the list", asy
 it("refreshes teammates' conversations, resets loaded pages, and preserves the draft", async () => {
   const path = "/api/communities/" + first.id + "/threads";
   const list = {
-    authorDisplayName: "Another member", mentions: [], mentionsYou: false, body: "Hello from the table.", createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
+    authorDisplayName: "Another member", mentions: [], mentionsYou: false, photo: null, body: "Hello from the table.", createdAt: "2026-12-12T00:00:00Z", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z",
   };
   const original = { ...list, id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Original topic" };
   const older = { ...list, id: "67c23dde-cf67-4470-80de-1365f81917c2", title: "Earlier topic" };
@@ -89,10 +89,10 @@ it("refreshes teammates' conversations, resets loaded pages, and preserves the d
   const inFlight = Promise.withResolvers<Response>();
   mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
-    if (url === path + "?cursor=" + original.id) return Response.json({ items: [older], nextCursor: older.id });
+    if (url === path + "?cursor=" + original.id) return Response.json({ items: [older], nextCursor: older.id, photosEnabled: false });
     if (url === path + "?cursor=" + older.id) return inFlight.promise;
-    if (url === path + "?cursor=" + fresh.id) return Response.json({ items: [original, older], nextCursor: null });
-    return Response.json({ items: [latest], nextCursor: latest.id });
+    if (url === path + "?cursor=" + fresh.id) return Response.json({ items: [original, older], nextCursor: null, photosEnabled: false });
+    return Response.json({ items: [latest], nextCursor: latest.id, photosEnabled: false });
   });
   const app = await visit("/c/sunday-table/conversations");
   await interact(() => button("Load more discussions")?.click());
@@ -105,7 +105,7 @@ it("refreshes teammates' conversations, resets loaded pages, and preserves the d
   expect(container.textContent).not.toContain(older.title);
   expect(container.textContent).toContain("Showing the latest discussions");
   expect(element("[name=title]", HTMLInputElement).value).toBe("Preserved draft");
-  await interact(() => inFlight.resolve(Response.json({ items: [older], nextCursor: null })));
+  await interact(() => inFlight.resolve(Response.json({ items: [older], nextCursor: null, photosEnabled: false })));
   expect(container.textContent).not.toContain(older.title);
   await interact(() => button("Load more discussions")?.click());
   expect(Array.from(container.querySelectorAll("article h3"), (item) => item.textContent)).toEqual([fresh.title, original.title, older.title]);
@@ -113,7 +113,7 @@ it("refreshes teammates' conversations, resets loaded pages, and preserves the d
 
 describe("discussion activity", () => {
   const listPath = "/api/communities/" + first.id + "/threads";
-  const base = { authorDisplayName: "Another member", mentions: [], mentionsYou: false, body: "Hello from the table.", createdAt: "2026-12-12T00:00:00Z" };
+  const base = { authorDisplayName: "Another member", mentions: [], mentionsYou: false, photo: null, body: "Hello from the table.", createdAt: "2026-12-12T00:00:00Z" };
   const alpha = { ...base, id: "cf4da075-af79-4923-8ec8-8e91b53ea70b", title: "Alpha topic", replyCount: 0, lastActivityAt: "2026-12-12T00:00:00Z" };
   const beta = { ...base, id: "67c23dde-cf67-4470-80de-1365f81917c2", title: "Beta topic", replyCount: 0, lastActivityAt: "2026-12-11T00:00:00Z" };
   const repliedBeta = { ...beta, replyCount: 1, lastActivityAt: "2026-12-13T00:00:00Z" };
@@ -129,7 +129,7 @@ describe("discussion activity", () => {
   }
 
   it("describes replies and recent activity on each row", async () => {
-    serve(() => Response.json({ items: [busyBeta, repliedBeta, alpha], nextCursor: null }));
+    serve(() => Response.json({ items: [busyBeta, repliedBeta, alpha], nextCursor: null, photosEnabled: false }));
     await visit("/c/sunday-table/conversations");
     const metas = Array.from(container.querySelectorAll("article .meta"), (item) => item.textContent ?? "");
     expect(metas[0]).toMatch(/^Another member · 3 replies · Last reply /);
@@ -142,7 +142,7 @@ describe("discussion activity", () => {
 
   it("re-sorts on Refresh, keeps the draft and the focus on the button, and announces the change", async () => {
     let items = [alpha, beta];
-    const fetcher = serve(() => Response.json({ items, nextCursor: null }));
+    const fetcher = serve(() => Response.json({ items, nextCursor: null, photosEnabled: false }));
     await visit("/c/sunday-table/conversations");
     expect(titles()).toEqual(["Alpha topic", "Beta topic"]);
     await interact(() => write("[name=title]", "Draft in progress"));
@@ -163,7 +163,7 @@ describe("discussion activity", () => {
   it("blocks repeat refreshes without disabling the focused controls", async () => {
     const pending = Promise.withResolvers<Response>();
     let calls = 0;
-    serve(() => (++calls === 1 ? Response.json({ items: [alpha], nextCursor: alpha.id }) : pending.promise));
+    serve(() => (++calls === 1 ? Response.json({ items: [alpha], nextCursor: alpha.id, photosEnabled: false }) : pending.promise));
     await visit("/c/sunday-table/conversations");
     const refresh = button("Refresh");
     refresh?.focus();
@@ -176,14 +176,14 @@ describe("discussion activity", () => {
     await interact(() => refresh?.click());
     await interact(() => button("Load more discussions")?.click());
     expect(calls).toBe(2);
-    await interact(() => pending.resolve(Response.json({ items: [alpha], nextCursor: alpha.id })));
+    await interact(() => pending.resolve(Response.json({ items: [alpha], nextCursor: alpha.id, photosEnabled: false })));
     expect(button("Refresh")?.hasAttribute("aria-busy")).toBe(false);
     expect(button("Load more discussions")?.getAttribute("aria-disabled")).toBe("false");
   });
 
   it("keeps a focused topic link on its topic when the list reorders", async () => {
     let items = [alpha, beta];
-    serve(() => Response.json({ items, nextCursor: null }));
+    serve(() => Response.json({ items, nextCursor: null, photosEnabled: false }));
     await visit("/c/sunday-table/conversations");
     const link = Array.from(container.querySelectorAll("article h3 a")).find((item) => item.textContent === "Beta topic");
     if (!(link instanceof HTMLElement)) throw new Error("Missing topic link");
@@ -197,7 +197,7 @@ describe("discussion activity", () => {
 
   it("moves focus to the list heading when the focused topic leaves the list", async () => {
     let items = [alpha, beta];
-    serve(() => Response.json({ items, nextCursor: null }));
+    serve(() => Response.json({ items, nextCursor: null, photosEnabled: false }));
     await visit("/c/sunday-table/conversations");
     const link = Array.from(container.querySelectorAll("article h3 a")).find((item) => item.textContent === "Beta topic");
     if (!(link instanceof HTMLElement)) throw new Error("Missing topic link");
@@ -211,8 +211,8 @@ describe("discussion activity", () => {
     let items = [alpha];
     mockApi((url) => {
       if (url === "/api/communities/" + first.slug) return Response.json(first);
-      if (url === listPath + "?cursor=" + alpha.id) return Response.json({ items: [beta], nextCursor: null });
-      return Response.json({ items, nextCursor: alpha.id });
+      if (url === listPath + "?cursor=" + alpha.id) return Response.json({ items: [beta], nextCursor: null, photosEnabled: false });
+      return Response.json({ items, nextCursor: alpha.id, photosEnabled: false });
     });
     await visit("/c/sunday-table/conversations");
     await interact(() => button("Load more discussions")?.click());
@@ -230,7 +230,7 @@ describe("discussion activity", () => {
 
   it("shows an inline error and keeps the list when a refresh fails", async () => {
     let fail = false;
-    serve(() => fail ? new Response(null, { status: 500 }) : Response.json({ items: [alpha], nextCursor: null }));
+    serve(() => fail ? new Response(null, { status: 500 }) : Response.json({ items: [alpha], nextCursor: null, photosEnabled: false }));
     await visit("/c/sunday-table/conversations");
     fail = true;
     await interact(() => button("Refresh")?.click());
@@ -245,7 +245,7 @@ describe("discussion activity", () => {
         denied = false;
         return new Response(null, { status: 404 });
       }
-      return Response.json({ items: [alpha], nextCursor: null });
+      return Response.json({ items: [alpha], nextCursor: null, photosEnabled: false });
     });
     await visit("/c/sunday-table/conversations");
     denied = true;
@@ -257,15 +257,15 @@ describe("discussion activity", () => {
 
 it("confirms a reply in the toast and returns focus to the reply field", async () => {
   const base = "/api/communities/" + first.id + "/threads/" + sharedTopic.id;
-  let replies: Array<{ id: string; body: string; authorDisplayName: string; mentions: unknown[]; mentionsYou: boolean; createdAt: string }> = [];
+  let replies: Array<{ id: string; body: string; authorDisplayName: string; mentions: unknown[]; mentionsYou: boolean; photo: null; createdAt: string }> = [];
   mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base) return Response.json(sharedTopic);
     if (url === base + "/replies" && options?.method === "POST") {
-      replies = [{ id: "b5916d35-6b75-42d8-8ce1-4093199c12d9", body: "Thanks", authorDisplayName: "North", mentions: [], mentionsYou: false, createdAt: sharedTopic.createdAt }];
+      replies = [{ id: "b5916d35-6b75-42d8-8ce1-4093199c12d9", body: "Thanks", authorDisplayName: "North", mentions: [], mentionsYou: false, photo: null, createdAt: sharedTopic.createdAt }];
       return Response.json(replies[0], { status: 201 });
     }
-    return Response.json({ items: replies, nextCursor: null });
+    return Response.json({ items: replies, nextCursor: null, photosEnabled: false });
   });
   await visit("/c/sunday-table/conversations/" + sharedTopic.id);
   await interact(() => write("[name=body]", "Thanks"));
@@ -278,7 +278,7 @@ it("confirms a reply in the toast and returns focus to the reply field", async (
 
 const outcomeReplies = Array.from({ length: 4 }, (_, index) => ({
   id: "00000000-0000-4000-8000-00000000000" + (index + 1), body: "Reply number " + (index + 1),
-  authorDisplayName: index === 3 ? "Guest" : "Neighbor " + (index + 1), mentions: [], mentionsYou: false, createdAt: sharedTopic.createdAt,
+  authorDisplayName: index === 3 ? "Guest" : "Neighbor " + (index + 1), mentions: [], mentionsYou: false, photo: null, createdAt: sharedTopic.createdAt,
 }));
 
 function mockOutcomeThread(options: { canSetOutcome: boolean; outcome?: typeof outcomeReplies[number]; put?: Handler; replies?: Handler }) {
@@ -289,7 +289,7 @@ function mockOutcomeThread(options: { canSetOutcome: boolean; outcome?: typeof o
     if (url === base) return Response.json(detail);
     if (url === base + "/outcome") return options.put?.(url, init) ?? new Response(null, { status: 500 });
     if (options.replies && url.startsWith(base + "/replies?cursor=")) return options.replies(url, init);
-    return Response.json({ items: outcomeReplies.slice(0, 2), nextCursor: outcomeReplies[1]?.id });
+    return Response.json({ items: outcomeReplies.slice(0, 2), nextCursor: outcomeReplies[1]?.id, photosEnabled: false });
   });
   return { base, fetcher };
 }
@@ -364,8 +364,8 @@ it("loads older replies to reach the outcome reply and focuses it", async () => 
   mockOutcomeThread({
     canSetOutcome: false, outcome: four,
     replies: (url) => url === base + "?cursor=" + two.id
-      ? Response.json({ items: [three], nextCursor: three.id })
-      : Response.json({ items: [four], nextCursor: null }),
+      ? Response.json({ items: [three], nextCursor: three.id, photosEnabled: false })
+      : Response.json({ items: [four], nextCursor: null, photosEnabled: false }),
   });
   await visit("/c/sunday-table/conversations/" + sharedTopic.id);
   expect(container.querySelector("#reply-" + four.id)).toBeNull();
@@ -406,7 +406,7 @@ it("blocks loading more replies while jumping and jumping while loading more", a
   expect(button("Load more replies")?.disabled).toBe(true);
   expect(button("View in replies")?.disabled).toBe(true);
   expect(element("section.form-stack", HTMLElement).getAttribute("aria-busy")).toBe("true");
-  await interact(() => pending.resolve(Response.json({ items: [four], nextCursor: null })));
+  await interact(() => pending.resolve(Response.json({ items: [four], nextCursor: null, photosEnabled: false })));
   expect(button("View in replies")?.disabled).toBe(false);
 });
 
@@ -432,7 +432,7 @@ it("reports a failed jump inline and lets the member retry", async () => {
   let fail = true;
   mockOutcomeThread({
     canSetOutcome: false, outcome: four,
-    replies: () => fail ? new Response(null, { status: 500 }) : Response.json({ items: [four], nextCursor: null }),
+    replies: () => fail ? new Response(null, { status: 500 }) : Response.json({ items: [four], nextCursor: null, photosEnabled: false }),
   });
   await visit("/c/sunday-table/conversations/" + sharedTopic.id);
   await interact(() => button("View in replies")?.click());

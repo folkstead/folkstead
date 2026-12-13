@@ -198,7 +198,7 @@ it("clears conversation drafts and shows the matching display name after communi
   mockApi((path) => {
     if (path === "/api/communities/" + first.slug) return Response.json(first);
     if (path === "/api/communities/" + second.slug) return Response.json(second);
-    return Response.json({ items: [], nextCursor: null });
+    return Response.json({ items: [], nextCursor: null, photosEnabled: false });
   });
   const app = await visit("/c/sunday-table/conversations");
   expect(container.textContent).toContain("Posting as North at the table");
@@ -214,8 +214,8 @@ it("clears conversation drafts and shows the matching display name after communi
 it("revalidates replies and invitations while preserving each open draft", async () => {
   const threadId = "6769c75d-9da3-4f0f-a15c-75913abe7fd2";
   const base = "/api/communities/" + first.id;
-  const topic = { id: threadId, title: "Current topic", body: "Example body", authorDisplayName: "North", mentions: [], mentionsYou: false, createdAt: "2026-12-12T00:00:00Z", canSetOutcome: false, outcome: null };
-  const reply = { id: "b5916d35-6b75-42d8-8ce1-4093199c12d9", body: "A reply from someone else", authorDisplayName: "Guest", mentions: [], mentionsYou: false, createdAt: topic.createdAt };
+  const topic = { id: threadId, title: "Current topic", body: "Example body", authorDisplayName: "North", mentions: [], mentionsYou: false, photo: null, createdAt: "2026-12-12T00:00:00Z", canSetOutcome: false, outcome: null, photosEnabled: false };
+  const reply = { id: "b5916d35-6b75-42d8-8ce1-4093199c12d9", body: "A reply from someone else", authorDisplayName: "Guest", mentions: [], mentionsYou: false, photo: null, createdAt: topic.createdAt };
   let updated = false;
   mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);

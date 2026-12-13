@@ -113,7 +113,7 @@ export const chatPageSchema = z.object({
   readSequence: sequenceSchema,
   firstUnreadSequence: sequenceSchema.nullable(),
   unreadCount: sequenceSchema,
-  // Whether the owner allows new photos in this feed. Sent for Community Chat only.
+  // Whether the viewer may add a new photo in this place now. Sent for every place.
   photosEnabled: z.boolean().optional(),
 });
 export type ChatPage = z.infer<typeof chatPageSchema>;

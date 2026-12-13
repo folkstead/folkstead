@@ -57,7 +57,7 @@ it("persists plain-text topics and replies under the local membership", async ()
   const answer = replySchema.parse(await replyResponse.json());
   expect(answer).toMatchObject({ body: "A careful reply", authorDisplayName: "First profile" });
   const loaded = await app.request(path(first) + "/" + topic.id, { cookie });
-  expect(threadDetailSchema.parse(await loaded.json())).toEqual({ ...topic, canSetOutcome: true, outcome: null });
+  expect(threadDetailSchema.parse(await loaded.json())).toEqual({ ...topic, canSetOutcome: true, outcome: null, photosEnabled: false });
   const replies = await app.request(path(first) + "/" + topic.id + "/replies", { cookie });
   expect(replyPageSchema.parse(await replies.json()).items).toEqual([answer]);
 });
@@ -270,8 +270,8 @@ it("lets the topic author mark, replace, and clear the outcome", async () => {
   const other = await postReply(first, topic.id, "Meet on Saturday");
   const set = await setOutcome(first, topic.id, { replyId: answer.id });
   expect(set.status).toBe(200);
-  expect(threadDetailSchema.parse(await set.json())).toEqual({ ...topic, canSetOutcome: true, outcome: answer });
-  expect(await detail(first, topic.id, member)).toEqual({ ...topic, canSetOutcome: false, outcome: answer });
+  expect(threadDetailSchema.parse(await set.json())).toEqual({ ...topic, canSetOutcome: true, outcome: answer, photosEnabled: false });
+  expect(await detail(first, topic.id, member)).toEqual({ ...topic, canSetOutcome: false, outcome: answer, photosEnabled: false });
   expect((await setOutcome(first, topic.id, { replyId: answer.id })).status).toBe(200);
   expect(outcomeRows(topic.id)).toHaveLength(1);
   const replaced = await setOutcome(first, topic.id, { replyId: other.id });
