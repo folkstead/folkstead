@@ -157,8 +157,13 @@ without this conversation. Open it with the slice's reference and ask for a
 6. The tests the slice needs: contracts and validation, API authorization and
    community isolation, web components, and a Playwright journey through the
    slice's user-visible outcome.
-7. Instructions to run lint, typecheck, unit tests, builds, and the full e2e suite
-   locally before pushing, and to use Conventional Commits with no AI
+7. The draft PR rule from `AGENTS.md`. Open a draft PR at the first meaningful
+   commit, with `Slice: <ref>` in its body and the slice's Status item set to
+   `merged in #N` for that PR. Push at task boundaries only, after lint, type
+   checks, and the touched unit tests pass. Treat CI failures on the draft as
+   information to fix in the next task. Before marking the PR ready, run lint,
+   type checks, unit tests, the build, and the affected features' journeys;
+   CI runs the full journey suite. Use Conventional Commits with no AI
    attribution.
 8. The merge-coordination rule from step 4, and an instruction to repair ordinary
    CI failures without asking.
@@ -167,7 +172,7 @@ without this conversation. Open it with the slice's reference and ask for a
    on green, end at a green PR with the preview and test checklist required by
    `AGENTS.md`, and stop for the user's testing.
 10. The coordinator's thread ID (`currentThreadId` from `t3_thread_list`), with
-    an instruction to `t3_thread_send` it the PR URL when the PR opens and a
+    an instruction to `t3_thread_send` it the PR URL when the draft opens and a
     message on merge, a blocker, or a handoff for testing.
 
 ## 6. Monitor and sequence
@@ -189,7 +194,8 @@ decisions. Stop and ask the user only for one of these blockers:
 
 - a product decision the plan does not cover
 - a security or privacy tradeoff
-- CI failing for reasons outside the slice
+- CI failing for reasons outside the slice, on a PR marked ready. Failures on
+  draft PRs belong to their slice thread.
 - missing authority
 
 **Adding slices to a running build.** When the user brings in more slices
