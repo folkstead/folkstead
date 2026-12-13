@@ -22,7 +22,7 @@ import type { Transaction } from "./profile-date-grants.js";
 import { readChoices, readOptions, replaceChoices, requireFieldOptions, saveOptions } from "./profile-field-choices.js";
 import type { ChoiceOption } from "./profile-field-choices.js";
 import { completions, readRequired, requiredFields } from "./profile-required.js";
-import { activeCommunityMember, MemberBadges, MembershipGuard, missingCommunity, DATABASE, photoVersion, validation } from "#platform/api";
+import { activeCommunityMember, featureEnabled, MemberBadges, MembershipGuard, missingCommunity, DATABASE, photoVersion, requireFeature, validation } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: "base" });
@@ -296,11 +296,12 @@ export class ProfileDatesService {
         )).run();
       clearFieldGrants(tx, communityId, input.fields
         .filter((field) => field.archived || !allowsSelectedMembers(field.sharing)).map((field) => field.id));
-      // An archived field cannot be celebrated: its consents go and celebrations turn off, as the owner would have to choose again.
+      // An archived field cannot be celebrated: the choice and its consents go, and nothing is celebrated until the owner chooses
+      // again. The Celebrations switch stays as the owner left it.
       const celebrated = readCelebrationValues(tx, communityId).fieldId;
       if (celebrated !== null && definitions.get(celebrated)?.archived !== false) {
         deleteFieldConsents(tx, communityId, celebrated);
-        writeCelebrationValues(tx, communityId, { celebrations: "off", fieldId: null });
+        writeCelebrationValues(tx, communityId, { fieldId: null });
       }
       return this.readSettings(tx, communityId);
     }, { behavior: "immediate" });
@@ -320,10 +321,10 @@ export class ProfileDatesService {
       this.memberships.require(accountId, communityId, "owner");
       const input = validation(updateCelebrationSettingsSchema, body);
       const current = readCelebrationValues(tx, communityId);
-      if (current.celebrations === input.celebrations && current.fieldId === input.fieldId) {
+      if (current.fieldId === input.fieldId) {
         return { saved: this.readCelebrationSettings(tx, communityId), changed: false };
       }
-      if (current.celebrations !== input.expected.celebrations || current.fieldId !== input.expected.fieldId) {
+      if (current.fieldId !== input.expected.fieldId) {
         throw new ConflictException({ code: "COMMUNITY_SETTINGS_CONFLICT" });
       }
       if (input.fieldId !== null && !eligibleCelebrationFields(this.readSettings(tx, communityId)).some(({ id }) => id === input.fieldId)) {
@@ -331,17 +332,21 @@ export class ProfileDatesService {
       }
       // Consents belong to one field: choosing another, or none, removes them, so choosing the old one again celebrates nobody.
       if (current.fieldId !== null && current.fieldId !== input.fieldId) deleteFieldConsents(tx, communityId, current.fieldId);
-      writeCelebrationValues(tx, communityId, { celebrations: input.celebrations, fieldId: input.fieldId });
+      writeCelebrationValues(tx, communityId, { fieldId: input.fieldId });
       return { saved: this.readCelebrationSettings(tx, communityId), changed: true };
     }, { behavior: "immediate" });
     if (changed) this.celebrationChanges.notify();
     return saved;
   }
 
-  /** The session's own consent. Withdrawing is always accepted; consenting needs the field to be the celebrated one. */
+  /**
+   * The session's own consent. Withdrawing is always accepted; consenting needs the field to be the celebrated one. Both answer as a
+   * missing community while Celebrations is off, and every consent is kept.
+   */
   saveCelebrationConsent(accountId: string, communityId: string, fieldId: string, body: unknown): CelebrationConsent {
     const saved = this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor, community: current } = this.memberships.require(accountId, communityId);
+      requireFeature(current, "celebrations");
       const { consent } = validation(putCelebrationConsentSchema, body);
       const where = and(
         eq(profileCelebrationConsent.communityId, communityId), eq(profileCelebrationConsent.membershipId, actor.id),
@@ -368,7 +373,7 @@ export class ProfileDatesService {
 
   self(accountId: string, communityId: string): SelfProfileDates {
     return this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor, community: viewerCommunity } = this.memberships.require(accountId, communityId);
       const { revision, fields, layout } = this.readSettings(tx, communityId);
       const entries = tx.select().from(profileDateEntry).where(and(
         eq(profileDateEntry.communityId, communityId), eq(profileDateEntry.membershipId, actor.id),
@@ -444,13 +449,13 @@ export class ProfileDatesService {
             unreachable(field);
         }
       }
-      const celebrated = readCelebrationValues(tx, communityId);
+      const celebrated = featureEnabled(viewerCommunity, "celebrations") ? readCelebrationValues(tx, communityId) : { fieldId: null };
       return {
         revision, membershipId: actor.id, displayName: actor.displayName, photoVersion: photoVersionOf(tx, actor.id),
         fields: activeFields, layout: activeFields.length ? layout : emptyLayout, inactiveEntries,
+        // Only while Celebrations is on, so Edit Profile offers consent only then.
         celebration: celebrated.fieldId === null ? null : {
-          fieldId: celebrated.fieldId, celebrations: celebrated.celebrations,
-          consent: hasCelebrationConsent(tx, communityId, actor.id, celebrated.fieldId),
+          fieldId: celebrated.fieldId, consent: hasCelebrationConsent(tx, communityId, actor.id, celebrated.fieldId),
         },
       };
     });

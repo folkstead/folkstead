@@ -31,32 +31,35 @@ export class ChatPhotoPlaces {
     @Inject(ConversationsService) private readonly conversations: ConversationsService,
   ) {}
 
-  // Community Chat takes any active member; Announcements take only whoever may post there.
+  // Community Chat takes any active member while its photos are on; Announcements take only whoever may post there.
   uploadToFeed(accountId: string, communityId: string, feed: ChatFeed, operationKey: string, data: unknown) {
     return this.photos.upload(communityId, feed, operationKey, data, (db) => hidden(() => {
-      const member = this.chat.access(accountId, communityId, db);
+      const member = this.chat.feedAccess(accountId, communityId, feed, db);
       this.chat.requirePosting(member, feed);
+      this.chat.requirePhotos(member, feed);
       return member;
     }));
   }
 
+  // A message's photo is served only as the message reads, so a photo its switch hides is not found.
   readFromFeed(accountId: string, communityId: string, feed: ChatFeed, messageId: string) {
     return this.photos.read(communityId, (db) => {
-      const message = this.chat.visibleMessage(db, this.chat.access(accountId, communityId, db), feed, messageId);
+      const message = this.chat.visibleMessage(db, this.chat.feedAccess(accountId, communityId, feed, db), feed, messageId);
       return message && !message.removed && message.photo ? livePhoto(db, communityId, messageId) : undefined;
     });
   }
 
-  // A participant who can send in the conversation now.
+  // A participant who can send a photo in the conversation now.
   uploadToConversation(accountId: string, communityId: string, conversationId: string, operationKey: string, data: unknown) {
     return this.photos.upload(communityId, "direct", operationKey, data, (db) => hidden(
-      () => this.directMessages.sender(db, accountId, communityId, conversationId).member,
+      () => this.directMessages.photoSender(db, accountId, communityId, conversationId).member,
     ));
   }
 
   readFromConversation(accountId: string, communityId: string, conversationId: string, messageId: string) {
     return this.photos.read(communityId, (db) => {
       const participant = this.directMessages.participant(db, accountId, communityId, conversationId);
+      if (!this.directMessages.photosShown(participant)) return undefined;
       const message = this.directMessages.message(db, participant, messageId);
       return message && !message.removedAt ? livePhoto(db, communityId, messageId) : undefined;
     });

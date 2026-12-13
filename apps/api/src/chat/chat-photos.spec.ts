@@ -11,7 +11,7 @@ import { chatReportDetailSchema, chatReportReceiptSchema } from "#chat/contracts
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { chatMessageReport, chatPhoto, chatReadPosition } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
-import { community, membership, user } from "#platform/api/schema";
+import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
 let app: TestApp;
@@ -183,26 +183,50 @@ it("returns the same photo and message when a send is retried", async () => {
   expect((await send({ body: "Twice", photoId: first.id })).status).toBe(404);
 });
 
-it("lets an owner turn photos off for new uploads while old photos stay visible", async () => {
-  const kept = await sendPhoto("Stays visible");
-  const settings = `/api/communities/${communityId}/settings/chat-photos`;
-  expect(await (await app.request(settings, { cookie: owner })).json()).toEqual({ chatPhotos: "on" });
-  expect((await app.request(settings, { cookie: member, method: "PATCH", json: { chatPhotos: "off", expectedChatPhotos: "on" } })).status).toBe(404);
+it("hides photos already sent while the owner has photos off, refuses new ones, and returns the same photos with the switch", async () => {
+  const captioned = await sendPhoto("Stays as text");
+  const alone = await sendPhoto();
+  const quoting = chatMessageSchema.parse(await (await send({ body: "Quoting the photo", quoteMessageId: alone.id })).json());
+  const before = Buffer.from(await (await app.request(photoPath(alone.id), { cookie: watcher })).arrayBuffer());
+  const elsewhere = await app.request(`/api/communities/${otherCommunityId}/chat/community/photos`, {
+    cookie: outsider, body: bytes(await jpeg(8, 8)), headers: { "idempotency-key": randomUUID(), "content-type": "image/jpeg" },
+  });
+  expect(elsewhere.status).toBe(201);
   const staged = await stage();
-  const off = await app.request(settings, { cookie: owner, method: "PATCH", json: { chatPhotos: "off", expectedChatPhotos: "on" } });
-  expect(await off.json()).toEqual({ chatPhotos: "off" });
-  expect((await app.request(settings, { cookie: owner, method: "PATCH", json: { chatPhotos: "on", expectedChatPhotos: "on" } })).status).toBe(409);
-  const refused = await upload(bytes(await jpeg(8, 8)));
-  expect(refused.status).toBe(403);
-  expect(await code(refused)).toBe("CHAT_PHOTOS_DISABLED");
-  expect((await send({ body: "late", photoId: staged.id })).status).toBe(403);
-  expect((await send({ body: "plain text still works" })).status).toBe(201);
-  expect((await app.request(photoPath(kept.id), { cookie: watcher })).status).toBe(200);
-  const page = chatPageSchema.parse(await (await app.request(base() + "/messages", { cookie: member })).json());
-  expect(page.photosEnabled).toBe(false);
-  await app.request(settings, { cookie: owner, method: "PATCH", json: { chatPhotos: "on", expectedChatPhotos: "off" } });
-  expect(chatPageSchema.parse(await (await app.request(base() + "/messages", { cookie: member })).json()).photosEnabled).toBe(true);
-  expect(app.db.select({ mode: community.chatPhotos }).from(community).where(eq(community.id, communityId)).get()?.mode).toBe("on");
+  const feature = `/api/communities/${communityId}/features/chat-photos`;
+  expect((await app.request(feature, { cookie: member, method: "PATCH", json: { mode: "off", expectedMode: "on" } })).status).toBe(404);
+  expect((await app.request(feature, { cookie: owner, method: "PATCH", json: { mode: "off", expectedMode: "on" } })).status).toBe(200);
+  try {
+    const refused = await upload(bytes(await jpeg(8, 8)));
+    expect([refused.status, await code(refused)]).toEqual([404, "CHAT_PHOTO_NOT_FOUND"]);
+    const late = await send({ body: "late", photoId: staged.id });
+    expect([late.status, await code(late)]).toEqual([404, "COMMUNITY_NOT_FOUND"]);
+    expect((await send({ body: "plain text still works" })).status).toBe(201);
+    for (const id of [captioned.id, alone.id]) {
+      const image = await app.request(photoPath(id), { cookie: watcher });
+      expect([image.status, await code(image)]).toEqual([404, "CHAT_PHOTO_NOT_FOUND"]);
+    }
+    const page = chatPageSchema.parse(await (await app.request(base() + "/messages", { cookie: member })).json());
+    expect(page.photosEnabled).toBe(false);
+    const byId = new Map(page.items.map((item) => [item.id, item]));
+    expect(byId.get(captioned.id)).toMatchObject({ body: "Stays as text", photo: null, photoHidden: true });
+    // A message that was only a photo keeps its place and says its photo is hidden.
+    expect(byId.get(alone.id)).toMatchObject({ sequence: alone.sequence, body: null, photo: null, photoHidden: true });
+    expect(byId.get(quoting.id)?.quote).toMatchObject({ messageId: alone.id, body: null, unavailable: true });
+    // The other community keeps its own photos.
+    expect(chatPageSchema.parse(await (await app.request(base(otherCommunityId) + "/messages", { cookie: outsider })).json()).photosEnabled).toBe(true);
+  } finally {
+    expect((await app.request(feature, { cookie: owner, method: "PATCH", json: { mode: "on", expectedMode: "off" } })).status).toBe(200);
+  }
+  const back = chatPageSchema.parse(await (await app.request(base() + "/messages", { cookie: member })).json());
+  expect(back.photosEnabled).toBe(true);
+  const returned = new Map(back.items.map((item) => [item.id, item]));
+  expect(returned.get(alone.id)?.photo).toEqual(alone.photo);
+  expect(returned.get(alone.id)?.photoHidden).toBeUndefined();
+  expect(returned.get(quoting.id)?.quote).toMatchObject({ unavailable: false });
+  const after = Buffer.from(await (await app.request(photoPath(alone.id), { cookie: watcher })).arrayBuffer());
+  expect(after.equals(before)).toBe(true);
+  expect((await send({ body: "Sent once photos are back", photoId: staged.id })).status).toBe(201);
 });
 
 it("quotes a photo by its caption or as Photo, and searches captions", async () => {

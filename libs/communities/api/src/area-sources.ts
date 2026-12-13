@@ -1,4 +1,4 @@
-import type { Database } from "#platform/api";
+import type { Database, FeatureRow } from "#platform/api";
 import type { membership } from "#platform/api/schema";
 import type { AreaId } from "#contracts/areas";
 import type { DynamicModule } from "@nestjs/common";
@@ -6,8 +6,8 @@ import { Module } from "@nestjs/common";
 
 /** The read transaction core opens for one request; a source only reads from it. */
 export type AreaTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-/** A member's membership row, as the member checks in the features load it. */
-export type AreaMember = typeof membership.$inferSelect;
+/** A member's membership row, as the member checks in the features load it, with the community's feature columns so a source checks its sub-features without a query. */
+export type AreaMember = typeof membership.$inferSelect & { community: FeatureRow };
 
 /** The token that provides every area's `AreaSource` to core as a `readonly AreaSource[]`. */
 export const AREA_SOURCES = Symbol("area-sources");

@@ -6,6 +6,7 @@ import { celebrationMilestoneLabel, chatArrivalSchema, chatChangesSchema, chatMe
 import type { ChatArrival } from "../../../../libs/contracts/src/chat.js";
 import type { ChatMessage } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
+import { featureSettingsSchema } from "../../../../libs/contracts/src/features.js";
 import { celebrationSettingsSchema, profileDateSettingsSchema, selfProfileDatesSchema } from "#profile-dates/contracts";
 import { chatCelebration, chatMessage, profileDateCelebration, profileDateEntry } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
@@ -89,15 +90,28 @@ async function openScenario() {
   async function putCelebrations(communityId: string, body: object, owner: Person = "owner") {
     return app.request(profile(communityId) + "/celebrations", { method: "PUT", cookie: cookie(owner), json: body });
   }
-  async function enable(communityId: string, fieldId: string, owner: Person = "owner") {
-    const current = celebrationSettingsSchema.parse(await (await app.request(profile(communityId) + "/celebrations", { cookie: cookie(owner) })).json());
-    const response = await putCelebrations(communityId, { celebrations: "on", fieldId, expected: { celebrations: current.celebrations, fieldId: current.fieldId } }, owner);
+  // The owner's Celebrations switch on the Features page.
+  async function setFeature(communityId: string, mode: "on" | "off", owner: Person = "owner") {
+    const features = featureSettingsSchema.parse(await (await app.request(`/api/communities/${communityId}/features`, { cookie: cookie(owner) })).json()).features;
+    const current = features.find(({ id }) => id === "celebrations")?.mode;
+    if (current === mode) return;
+    const response = await app.request(`/api/communities/${communityId}/features/celebrations`, { method: "PATCH", cookie: cookie(owner), json: { mode, expectedMode: current } });
     expect(response.status).toBe(200);
   }
-  async function setSwitch(communityId: string, celebrations: "on" | "off", fieldId: string, owner: Person = "owner") {
+  // The field chosen on the Celebrations page.
+  async function chooseField(communityId: string, fieldId: string, owner: Person = "owner") {
     const current = celebrationSettingsSchema.parse(await (await app.request(profile(communityId) + "/celebrations", { cookie: cookie(owner) })).json());
-    const response = await putCelebrations(communityId, { celebrations, fieldId, expected: { celebrations: current.celebrations, fieldId: current.fieldId } }, owner);
+    if (current.fieldId === fieldId) return;
+    const response = await putCelebrations(communityId, { fieldId, expected: { fieldId: current.fieldId } }, owner);
     expect(response.status).toBe(200);
+  }
+  async function enable(communityId: string, fieldId: string, owner: Person = "owner") {
+    await setFeature(communityId, "on", owner);
+    await chooseField(communityId, fieldId, owner);
+  }
+  async function setSwitch(communityId: string, celebrations: "on" | "off", fieldId: string, owner: Person = "owner") {
+    await setFeature(communityId, celebrations, owner);
+    await chooseField(communityId, fieldId, owner);
   }
   async function consent(communityId: string, person: Person, fieldId: string, value: boolean) {
     const response = await app.request(profile(communityId) + `/me/${fieldId}/celebration`, { method: "PUT", cookie: cookie(person), json: { consent: value } });
@@ -144,7 +158,7 @@ async function openScenario() {
     return { communityId, aliceId, ...fields };
   }
   return {
-    app, cookie, base, profile, memberId, createCommunity, addMember, setupFields, putCelebrations, enable, setSwitch, consent, saveDate,
+    app, cookie, base, profile, memberId, createCommunity, addMember, setupFields, putCelebrations, enable, setSwitch, setFeature, chooseField, consent, saveDate,
     pageText, page, cards, changes, unread, celebrating, accountId,
   };
 }
@@ -222,6 +236,39 @@ it("posts nothing while celebrations are off, including when turned off just bef
     await setSwitch(communityId, "on", sober.id);
     expect(app.publishDueScheduledPosts(at("2041-03-11T08:30:00Z"))).toBe(1);
     expect(await cards(communityId)).toHaveLength(1);
+  } finally {
+    await app.close();
+  }
+});
+
+it("hides cards already posted while Celebrations is off, keeps the field and every consent, and shows them again with it", heavy, async () => {
+  const { app, celebrating, consent, cards, changes, setFeature, profile, cookie } = await openScenario();
+  try {
+    const { communityId, sober } = await celebrating("Hidden cards");
+    const other = await celebrating("Still celebrating");
+    await consent(communityId, "alice", sober.id, true);
+    await consent(other.communityId, "alice", other.sober.id, true);
+    expect(app.publishDueScheduledPosts(noon)).toBe(2);
+    const [card] = await cards(communityId);
+    await setFeature(communityId, "off");
+    expect(await cards(communityId)).toEqual([]);
+    expect(JSON.stringify(await changes(communityId, "owner", 0))).not.toContain(card?.id ?? "missing");
+    // Reacting to a hidden card finds nothing.
+    const react = await app.request(`/api/communities/${communityId}/chat/community/messages/${card?.id ?? ""}/reactions`, {
+      method: "PUT", cookie: cookie("bob"), json: { emoji: "like", active: true, operationKey: randomUUID() },
+    });
+    expect(react.status).toBe(404);
+    // The member's consent is kept but not offered, and cannot be changed while off.
+    const self = selfProfileDatesSchema.parse(await (await app.request(profile(communityId) + "/me", { cookie: cookie("alice") })).json());
+    expect(self.celebration).toBeNull();
+    const withdraw = await app.request(profile(communityId) + `/me/${sober.id}/celebration`, { method: "PUT", cookie: cookie("alice"), json: { consent: false } });
+    expect(withdraw.status).toBe(404);
+    // The neighbour that shares Alice is untouched.
+    expect(await cards(other.communityId)).toHaveLength(1);
+    await setFeature(communityId, "on");
+    expect((await cards(communityId)).map(({ id }) => id)).toEqual([card?.id]);
+    expect(selfProfileDatesSchema.parse(await (await app.request(profile(communityId) + "/me", { cookie: cookie("alice") })).json()).celebration)
+      .toEqual({ fieldId: sober.id, consent: true });
   } finally {
     await app.close();
   }
@@ -427,7 +474,7 @@ it("posts overdue celebrations once when the API starts", heavy, async () => {
 });
 
 it("posts from its own timer after a consent, a date, or the switch is saved over HTTP, without a manual publish", heavy, async () => {
-  const { app, createCommunity, addMember, setupFields, enable, consent, saveDate, cards } = await openScenario();
+  const { app, createCommunity, addMember, setupFields, enable, setFeature, consent, saveDate, cards } = await openScenario();
   try {
     // A milestone that is today by the real clock: a week after a date seven days into the celebration day.
     const day = new Date(Date.now() - 9 * 3_600_000);
@@ -455,9 +502,12 @@ it("posts from its own timer after a consent, a date, or the switch is saved ove
     const third = await createCommunity("Live switch");
     addMember(third, "carol", "Carol");
     const more = await setupFields(third);
-    await saveDate(third, "carol", more.sober.id, week);
     await enable(third, more.sober.id);
     await consent(third, "carol", more.sober.id, true);
+    await setFeature(third, "off");
+    await saveDate(third, "carol", more.sober.id, week);
+    expect(await cards(third)).toEqual([]);
+    await setFeature(third, "on");
     await vi.waitFor(async () => { expect(await cards(third)).toHaveLength(1); }, { timeout: 5_000, interval: 25 });
   } finally {
     await app.close();

@@ -58,7 +58,8 @@ describe("communityTabs", () => {
 describe("staff access", () => {
   it("gives no Members tab or area when staff lock the directory, even with its switch on", () => {
     const features = effectiveFeatures({ "members-directory": "on" }, featureRecords, { plan: "standard", availability: { "members-directory": "unavailable" } });
-    expect(features).toEqual(["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"]);
+    expect(features).not.toContain("members-directory");
+    expect(features).toContain("discussions");
     expect(areaOn(features, "members")).toBe(false);
     expect(communityTabs({ ...owner, features }).map(({ area }) => area)).not.toContain("members");
     const open = effectiveFeatures({ "members-directory": "on" }, featureRecords, { plan: "standard", availability: { "members-directory": "available" } });

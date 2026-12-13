@@ -100,6 +100,8 @@ export const chatMessageSchema = z.object({
   thread: sharedThreadSchema.nullable(),
   // Where the message has a photo, its size; the image itself is read from the photo route. Optional so existing clients compile unchanged.
   photo: chatPhotoSchema.nullable().optional(),
+  // Set when the message has a photo that the community's photo switch hides.
+  photoHidden: z.literal(true).optional(),
   reactionRevision: sequenceSchema,
   pinned: z.boolean(),
   pinRevision: sequenceSchema,

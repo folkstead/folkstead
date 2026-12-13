@@ -7,7 +7,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { featureRecords } from "@folkstead/contracts/features";
 import type { FeatureLock, FeatureMode, FeatureRecordOf, FeatureSettings } from "@folkstead/contracts/features";
 import { NoticeContext } from "#platform/web";
-import { FeaturePage, FeaturesPage } from "./features";
+import { FeaturePage, FeaturesPage, hiddenReason } from "./features";
 
 const community: Community = {
   id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC",
@@ -27,6 +27,16 @@ const settings = (modes: Record<string, FeatureMode> = {}, locks: Record<string,
     return { id, mode: modes[id] ?? mode, ...(locked ? { locked } : {}) };
   }),
 });
+
+/** The real records, every feature at its default unless a mode is given. */
+const realSettings = (modes: Record<string, FeatureMode> = {}): FeatureSettings => ({
+  features: featureRecords.map(({ id, default: mode }) => ({ id, mode: modes[id] ?? mode })),
+});
+const realRecord = (id: string) => {
+  const found = featureRecords.find((candidate) => candidate.id === id);
+  if (!found) throw new Error("Missing record " + id);
+  return found;
+};
 
 const notice = vi.fn<(message: string) => void>();
 const container = document.createElement("div");
@@ -291,5 +301,85 @@ describe("Feature page form", () => {
     expect(text()).toContain("These settings changed while you were editing.");
     expect(text()).not.toContain("Turn off Feature A?");
     expect(button("Discard draft and reload")).toBeTruthy();
+  });
+});
+
+describe("Features under Chat", () => {
+  const chatChildren = ["Announcements", "Direct Messages", "Photos in Community Chat", "Join Notices", "Attendance Notices", "Celebrations"];
+
+  it("lists the whole tree under Chat in order, with the right chips and Celebrations off by default", async () => {
+    await show(<FeaturesPage community={community} settings={realSettings()} />);
+    expect(rowFor("Chat").querySelector("button")?.textContent).toBe("Sub-features, 5 of 6 on");
+    await click("Sub-features, 5 of 6 on");
+    const titles = Array.from(rowFor("Chat").querySelectorAll(".feature-sub-list > ul > li > a .item-title"), (title) => title.firstChild?.textContent);
+    expect(titles).toEqual(chatChildren);
+    const chips = Object.fromEntries(chatChildren.map((title) => [title, rowFor(title).querySelector(".chip")?.textContent]));
+    expect(chips).toEqual({ Announcements: "On", "Direct Messages": "On", "Photos in Community Chat": "On", "Join Notices": "On", "Attendance Notices": "On", Celebrations: "Off" });
+  });
+
+  it("expands the third level under Direct Messages", async () => {
+    await show(<FeaturesPage community={community} settings={realSettings()} />);
+    await click("Sub-features, 5 of 6 on");
+    expect(container.querySelector("a[href$='/features/direct-message-photos']")).toBeNull();
+    const nested = rowFor("Direct Messages").querySelector("button");
+    expect(nested?.textContent).toBe("Sub-features, 1 of 1 on");
+    await act(async () => { nested?.click(); await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(rowFor("Photos in Direct Messages").querySelector(".chip")?.textContent).toBe("On");
+    expect(rowFor("Photos in Direct Messages").textContent).not.toContain("Hidden while");
+  });
+
+  it("shows a child's own choice and says it is hidden while Chat is off", async () => {
+    await show(<FeaturesPage community={community} settings={realSettings({ chat: "off", "join-notices": "off" })} />);
+    await click("Sub-features, 4 of 6 on");
+    expect(rowFor("Join Notices").querySelector(".chip")?.textContent).toBe("Off");
+    expect(rowFor("Announcements").querySelector(".chip")?.textContent).toBe("On");
+    expect(rowFor("Announcements").textContent).toContain("Hidden while Chat is off.");
+    expect(rowFor("Celebrations").textContent).toContain("Hidden while Chat is off.");
+  });
+
+  it("says Attendance Notices needs Meetups, and is not hidden while Meetups is on", async () => {
+    await show(<FeaturesPage community={community} settings={realSettings()} />);
+    await click("Sub-features, 5 of 6 on");
+    expect(rowFor("Attendance Notices").textContent).toContain("Needs Meetups.");
+    expect(rowFor("Attendance Notices").textContent).not.toContain("Hidden while");
+    expect(rowFor("Announcements").textContent).not.toContain("Needs");
+  });
+
+  it("hides Attendance Notices while Meetups is off, keeping its own choice", async () => {
+    await show(<FeaturesPage community={community} settings={realSettings({ meetups: "off" })} />);
+    await click("Sub-features, 5 of 6 on");
+    expect(rowFor("Attendance Notices").textContent).toContain("Needs Meetups. Hidden while Meetups is off.");
+    expect(rowFor("Attendance Notices").querySelector(".chip")?.textContent).toBe("On");
+    expect(rowFor("Join Notices").textContent).not.toContain("Hidden while");
+  });
+
+  it("names a locked required feature as unavailable", () => {
+    const settings: FeatureSettings = { features: realSettings().features.map((feature) => feature.id === "meetups" ? { ...feature, locked: "plan" } : feature) };
+    expect(hiddenReason(settings, realRecord("attendance-notices"))).toEqual({ parent: realRecord("meetups"), locked: true });
+  });
+
+  it("finds the nearest ancestor through three levels", () => {
+    expect(hiddenReason(realSettings({ chat: "off" }), realRecord("direct-message-photos"))?.parent.id).toBe("chat");
+    expect(hiddenReason(realSettings({ "direct-messages": "off" }), realRecord("direct-message-photos"))?.parent.id).toBe("direct-messages");
+    expect(hiddenReason(realSettings(), realRecord("direct-message-photos"))).toBeUndefined();
+  });
+
+  it.each(featureRecords.filter(({ parent }) => parent === "chat" || parent === "direct-messages"))("shows the page for $title with what turning it off does", async (record) => {
+    await show(<FeaturePage community={community} record={record} mode={record.default} />);
+    expect(container.querySelector("h1")?.textContent).toBe(record.title);
+    expect(text()).toContain(record.whenOff);
+    expect(radio(record.default).checked).toBe(true);
+  });
+
+  it("shows Needs Meetups and the hidden line on the Attendance Notices page", async () => {
+    await show(<FeaturePage community={community} record={realRecord("attendance-notices")} mode="on" needs="Meetups" ancestorOff="Meetups" />);
+    expect(text()).toContain("Needs Meetups.");
+    expect(text()).toContain("Hidden while Meetups is off. Your choice here is kept.");
+  });
+
+  it("shows Hidden while Chat is off on a child's page", async () => {
+    await show(<FeaturePage community={community} record={realRecord("celebrations")} mode="off" ancestorOff="Chat" />);
+    expect(text()).toContain("Hidden while Chat is off. Your choice here is kept.");
+    expect(radio("off").checked).toBe(true);
   });
 });

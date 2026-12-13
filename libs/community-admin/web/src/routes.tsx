@@ -1,3 +1,4 @@
+import { hasFeature } from "@folkstead/contracts/features";
 import { createRoute, notFound, redirect } from "@tanstack/react-router";
 import { areaPages, idSearch, onDemand, requireCommunityOwner } from "#platform/web";
 import type { CommunityAdminParent, CommunityParent, OwnRouter } from "#platform/web";
@@ -112,6 +113,13 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     },
   });
 
+  // Automatic Posts moved: its two switches are features and its date is on Celebrations.
+  const legacyAutomaticPosts = createRoute({
+    getParentRoute: () => communityAdmin,
+    path: "/automatic-posts",
+    beforeLoad: ({ params }) => redirect({ to: "/c/$slug/admin/features", params, replace: true, throw: true }),
+  });
+
   const privacyAndAccess = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/privacy-and-access",
@@ -119,20 +127,23 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     component: function Privacy() {
       const { AdminSection, PrivacyAndAccessPage } = adminPages.loaded();
       const current = privacyAndAccess.useRouteContext<OwnRouter<typeof privacyAndAccess>>().community;
-      const { chatHistory, photos, directMessages } = privacyAndAccess.useLoaderData<OwnRouter<typeof privacyAndAccess>>();
-      return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} chatHistory={chatHistory} photos={photos} directMessages={directMessages} /></AdminSection>;
+      const { chatHistory } = privacyAndAccess.useLoaderData<OwnRouter<typeof privacyAndAccess>>();
+      return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} chatHistory={chatHistory} /></AdminSection>;
     },
   });
 
-  const automaticPosts = createRoute({
+  const celebrations = createRoute({
     getParentRoute: () => communityAdmin,
-    path: "/automatic-posts",
-    loader: async ({ context, abortController }) => (await pages(context.community)).loadAutomaticPosts(context.community.id, abortController.signal),
-    component: function AutomaticPostsRoute() {
-      const { AdminSection, AutomaticPostsPage } = adminPages.loaded();
-      const current = automaticPosts.useRouteContext<OwnRouter<typeof automaticPosts>>().community;
-      const { notices, celebrations } = automaticPosts.useLoaderData<OwnRouter<typeof automaticPosts>>();
-      return <AdminSection slug={current.slug}><AutomaticPostsPage community={current} notices={notices} celebrations={celebrations} /></AdminSection>;
+    path: "/celebrations",
+    loader: async ({ context, abortController }) => {
+      // Off, the page does not exist: nothing is requested and nothing is downloaded.
+      if (!hasFeature(context.community, "celebrations")) notFound({ throw: true });
+      return (await pages(context.community)).loadCelebrations(context.community.id, abortController.signal);
+    },
+    component: function CelebrationsRoute() {
+      const { AdminSection, CelebrationsPage } = adminPages.loaded();
+      const current = celebrations.useRouteContext<OwnRouter<typeof celebrations>>().community;
+      return <AdminSection slug={current.slug}><CelebrationsPage community={current} celebrations={celebrations.useLoaderData<OwnRouter<typeof celebrations>>()} /></AdminSection>;
     },
   });
 
@@ -183,5 +194,5 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     },
   });
 
-  return [communityAdminHome, communityDetails, communityAppearance, features, feature, navigation, automaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport] as const;
+  return [communityAdminHome, communityDetails, communityAppearance, features, feature, navigation, celebrations, legacyAutomaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport] as const;
 }

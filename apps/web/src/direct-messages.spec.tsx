@@ -41,7 +41,7 @@ afterEach(() => {
 const communityId = "635e6d96-edfa-417a-976d-5e7df718e19f";
 const community = {
   id: communityId, slug: "sunday-table", name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone.",
-  theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "chat"], membership: { displayName: "North", role: "member" },
+  theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos"], membership: { displayName: "North", role: "member" },
 };
 const grove = { ...community, id: "f2bc488f-2120-4b20-b00d-cf188761c507", slug: "morning-grove", name: "Morning Grove" };
 const viewerId = "c622cd3a-0ef1-46fa-afae-10ca8f16b79a";
@@ -92,7 +92,7 @@ function mockApi(routes: Routes) {
     "GET /api/session": { email: "north@example.test" },
     "GET /api/communities/sunday-table": community,
     "GET /api/communities/morning-grove": grove,
-    ["GET " + base + "?limit=50"]: { items: [], nextCursor: null, enabled: true },
+    ["GET " + base + "?limit=50"]: { items: [], nextCursor: null },
     ["GET " + base + "/summary"]: { unread: 0 },
     "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/chat/unread": { announcements: 0, community: 0 },
   };
@@ -179,7 +179,7 @@ function conversationRoutes(header: Record<string, unknown>, items: unknown[], e
     ["GET " + conversationBase + "/messages"]: page(items),
     ["GET " + conversationBase + "/read"]: { sequence: items.length },
     ["GET " + conversationBase + "/changes"]: { changes: [], nextCursor: 1, capturedCursor: 1, hasMore: false, feedHead: items.length, resetRequired: false },
-    ["GET " + base + "?limit=50"]: { items: [header], nextCursor: null, enabled: true },
+    ["GET " + base + "?limit=50"]: { items: [header], nextCursor: null },
     ...extra,
   };
 }
@@ -191,7 +191,7 @@ describe("the Chat rail and conversation list", () => {
   ];
 
   it("lists conversations in the rail with unread counts, a muted indicator, and former members", async () => {
-    mockApi({ ["GET " + base + "?limit=50"]: { items: listed, nextCursor: null, enabled: true }, ["GET " + base + "/summary"]: { unread: 3 },
+    mockApi({ ["GET " + base + "?limit=50"]: { items: listed, nextCursor: null }, ["GET " + base + "/summary"]: { unread: 3 },
       "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/chat/community/messages": page([]),
       "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/chat/community/pins": { items: [], nextCursor: null, changeCursor: 0 } });
     await visit("/c/sunday-table/chat");
@@ -209,7 +209,7 @@ describe("the Chat rail and conversation list", () => {
   });
 
   it("shows the list page with an empty-state panel and no feed controls", async () => {
-    mockApi({ ["GET " + base + "?limit=50"]: { items: listed, nextCursor: null, enabled: true }, ["GET " + base + "/summary"]: { unread: 3 } });
+    mockApi({ ["GET " + base + "?limit=50"]: { items: listed, nextCursor: null }, ["GET " + base + "/summary"]: { unread: 3 } });
     await visit("/c/sunday-table/chat/messages");
     expect(container.querySelector(".chat-header h2")?.textContent).toBe("Direct Messages");
     expect(container.querySelector(".chat-dm-choose h3")?.textContent).toBe("Choose a conversation or start a new one.");
@@ -220,17 +220,9 @@ describe("the Chat rail and conversation list", () => {
     expect(container.querySelector(".chat-search-link")).toBeNull();
   });
 
-  it("keeps conversations readable and drops New message when direct messages are off", async () => {
-    mockApi({ ["GET " + base + "?limit=50"]: { items: listed, nextCursor: null, enabled: false } });
-    await visit("/c/sunday-table/chat/messages");
-    expect(container.querySelector("a[aria-label='New message']")).toBeNull();
-    expect(container.querySelectorAll(".chat-dm-list a")).toHaveLength(2);
-    expect(text()).toContain("Direct messages are turned off in Sunday Table.");
-  });
-
   it("explains an unloadable list and offers a retry", async () => {
     let attempts = 0;
-    mockApi({ ["GET " + base + "?limit=50"]: () => ++attempts === 1 ? new Response(null, { status: 500 }) : Response.json({ items: listed, nextCursor: null, enabled: true }) });
+    mockApi({ ["GET " + base + "?limit=50"]: () => ++attempts === 1 ? new Response(null, { status: 500 }) : Response.json({ items: listed, nextCursor: null }) });
     await visit("/c/sunday-table/chat/messages");
     expect(alerts()).toEqual(["We couldn’t load your direct messages."]);
     await interact(() => requiredButton("Try again").click());
@@ -312,16 +304,6 @@ describe("starting a conversation", () => {
     expect([...container.querySelectorAll(".chat-dm-pick .chat-dm-name")].map((name) => name.textContent)).toEqual(["Sage"]);
   });
 
-  it("explains that direct messages are off instead of offering the picker", async () => {
-    mockApi({
-      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/members/choices": directory,
-      ["GET " + base + "?limit=50"]: { items: [], nextCursor: null, enabled: false },
-    });
-    await visit("/c/sunday-table/chat/messages/new");
-    expect(text()).toContain("Direct messages are turned off in Sunday Table.");
-    expect(container.querySelector(".chat-dm-pick")).toBeNull();
-  });
-
   it("offers Message on another member's profile and opens the conversation", async () => {
     const profile = { displayName: "River", photoVersion: null, isViewer: false, owner: false, badges: [], fields: [], layout: { sections: [] } };
     const { calls } = mockApi({
@@ -335,18 +317,10 @@ describe("starting a conversation", () => {
     expect(app.state.location.pathname).toBe("/c/sunday-table/chat/messages/" + conversationId);
   });
 
-  it("hides Message on your own profile and when direct messages are off", async () => {
+  it("hides Message on your own profile", async () => {
     const profile = { displayName: "River", photoVersion: null, isViewer: false, owner: false, badges: [], fields: [], layout: { sections: [] } };
     mockApi({
       ["GET /api/communities/" + communityId + "/members/" + riverId + "/profile"]: { ...profile, isViewer: true },
-    });
-    await visit("/c/sunday-table/members/" + riverId);
-    expect(button("Message")).toBeUndefined();
-    act(() => root.unmount());
-    root = createRoot(container);
-    mockApi({
-      ["GET /api/communities/" + communityId + "/members/" + riverId + "/profile"]: profile,
-      ["GET " + base + "?limit=50"]: { items: [], nextCursor: null, enabled: false },
     });
     await visit("/c/sunday-table/members/" + riverId);
     expect(button("Message")).toBeUndefined();
@@ -492,23 +466,6 @@ describe("a conversation", () => {
     expect(calls.some((call) => call.method === "DELETE" && call.path === conversationBase + "/block")).toBe(true);
     expect(container.querySelector("textarea")).not.toBeNull();
     expect(container.querySelector(".chat-dm-notice")).toBeNull();
-  });
-
-  it("says direct messages are off, keeps history readable, and still lets the member remove their own message", async () => {
-    const off = conversation({ canSend: false, sendBlockedReason: "disabled" });
-    mockApi(conversationRoutes(off, [theirs(), mine()], { ["GET " + base + "?limit=50"]: { items: [off], nextCursor: null, enabled: false } }));
-    await visit("/c/sunday-table/chat/messages/" + conversationId);
-    expect(container.querySelector(".chat-dm-notice")?.textContent).toBe("Direct messages are turned off in Sunday Table.");
-    expect(container.querySelector("textarea")).toBeNull();
-    expect(text()).toContain("Hello from River");
-    const articles = [...container.querySelectorAll("article")];
-    const labels = [await sheetActions(articles[0]), await sheetActions(articles[1])];
-    expect(labels[0]).toContain("Report");
-    expect(labels[1]).toContain("Remove");
-    expect(labels.flat()).not.toContain("Reply");
-    expect(labels.flat()).not.toContain("Edit");
-    expect(labels.flat()).not.toContain("Like");
-    expect(container.querySelector("button[aria-label='Add reaction']")).toBeNull();
   });
 
   it("confirms before blocking, then blocks and shows the blocked notice", async () => {
@@ -669,20 +626,47 @@ describe("photos in a conversation", () => {
     expect(container.querySelector("input[type=file]")).toBeNull();
   });
 
-  it("explains that photos are off when the owner turned them off after the page loaded", async () => {
-    mockApi(withPhotos([], { ["POST " + conversationBase + "/photos"]: () => Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 403 }) }));
+  it("keeps the draft and the photo when photos were just turned off and the upload is refused", async () => {
+    mockApi(withPhotos([], { ["POST " + conversationBase + "/photos"]: () => Response.json({ code: "CHAT_PHOTO_NOT_FOUND" }, { status: 404 }) }));
     await visit("/c/sunday-table/chat/messages/" + conversationId);
     await interact(() => requiredButton("Chat actions").click());
     await interact(() => requiredButton("Add a photo").click());
     await choose(new File([new Uint8Array(8)], "IMG_0001.jpg", { type: "image/jpeg" }));
     await interact(() => write("textarea", "Look"));
     await interact(() => requiredButton("Send").click());
-    expect(alerts()).toContain("Photos are turned off in direct messages.");
+    expect(alerts()).toContain("We couldn’t send this photo. Add it again.");
     expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Look");
-    expect(button("Chat actions")).toBeUndefined();
+    expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
   });
 
-  it.each(["DIRECT_CONVERSATION_UNAVAILABLE", "DIRECT_MESSAGES_DISABLED"])("returns the caption and the photo to the composer when the send is refused with %s", async (code) => {
+  it("keeps a message with a photo to retry when the send is refused with 404 because photos were just turned off", async () => {
+    mockApi(withPhotos([], {
+      ["POST " + conversationBase + "/photos"]: () => Response.json({ id: photoId, width: 400, height: 300 }, { status: 201 }),
+      ["POST " + conversationBase + "/messages"]: () => Response.json({ code: "NOT_FOUND" }, { status: 404 }),
+    }));
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    await interact(() => requiredButton("Chat actions").click());
+    await interact(() => requiredButton("Add a photo").click());
+    await choose(new File([new Uint8Array(8)], "IMG_0001.jpg", { type: "image/jpeg" }));
+    await interact(() => write("textarea", "Look"));
+    await interact(() => requiredButton("Send").click());
+    expect(container.querySelector(".chat-outbound")?.textContent).toContain("Failed to send");
+    expect(container.querySelector(".chat-outbound")?.textContent).toContain("Look");
+    expect(button("Retry")).toBeDefined();
+  });
+
+  it("shows a photo that Photos off hides as a plain line, and the text alone when there is text", async () => {
+    mockApi(withPhotos([message({ body: null, photoHidden: true }), message({ body: "Look at this", photoHidden: true })]));
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    const rows = [...container.querySelectorAll(".chat-message")];
+    expect(rows[0]?.querySelector(".chat-gone")?.textContent).toBe("This photo is no longer available.");
+    expect(rows[0]?.querySelector("button.chat-photo")).toBeNull();
+    expect(rows[1]?.querySelector(".chat-gone")).toBeNull();
+    expect(rows[1]?.textContent).toContain("Look at this");
+  });
+
+  it("returns the caption and the photo to the composer when the send is refused with DIRECT_CONVERSATION_UNAVAILABLE", async () => {
+    const code = "DIRECT_CONVERSATION_UNAVAILABLE";
     mockApi(withPhotos([], {
       ["POST " + conversationBase + "/photos"]: () => Response.json({ id: photoId, width: 400, height: 300 }, { status: 201 }),
       ["POST " + conversationBase + "/messages"]: () => Response.json({ code }, { status: 403 }),
@@ -755,99 +739,97 @@ describe("unread on the Chat navigation item", () => {
   });
 });
 
-describe("the Direct Messages setting", () => {
-  const settings = "/api/communities/" + communityId + "/settings/direct-messages";
-  const owner = { ...community, membership: { displayName: "North", role: "owner" } };
-  const privacy = {
-    "GET /api/communities/sunday-table": owner,
-    ["GET /api/communities/" + communityId + "/settings/chat-history"]: { chatHistory: "all" },
-    ["GET /api/communities/" + communityId + "/settings/chat-photos"]: { chatPhotos: "on" },
-    ["GET /api/communities/" + communityId + "/settings/direct-message-photos"]: { directMessagePhotos: "on" },
+describe("with Direct Messages off", () => {
+  const underDirect = ["direct-messages", "direct-message-photos"];
+  const off = { ...community, features: community.features.filter((id) => !underDirect.includes(id)) };
+  const directRequests = (calls: Call[]) => calls.filter((call) => call.path.includes("/direct-messages")).map((call) => call.path);
+  const chatRoutes = {
+    "GET /api/communities/sunday-table": off,
+    "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/chat/community/messages": page([]),
+    "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/chat/community/pins": { items: [], nextCursor: null, changeCursor: 0 },
   };
 
-  it("shows a labelled On and Off choice with what it means, and saves it with a toast", async () => {
-    const { calls } = mockApi({ ...privacy, ["GET " + settings]: { directMessages: "on" }, ["PATCH " + settings]: { directMessages: "off" } });
-    await visit("/c/sunday-table/admin/privacy-and-access");
-    const group = [...container.querySelectorAll("fieldset")].find((item) => item.querySelector("legend")?.textContent === "Direct messages");
-    expect([...(group?.querySelectorAll("label") ?? [])].map((label) => label.textContent?.trim())).toEqual(["On", "Off"]);
-    expect(group?.querySelector<HTMLInputElement>("input[value=on]")?.checked).toBe(true);
-    expect(container.querySelector("form[aria-labelledby=direct-messages-heading] .hint")?.textContent).toBe(
-      "When off, members can’t start conversations or send direct messages. Existing conversations stay readable. You can’t see who messages whom.");
-    await interact(() => group?.querySelector<HTMLInputElement>("input[value=off]")?.click());
-    await interact(() => container.querySelector("form[aria-labelledby=direct-messages-heading] button[type=submit]")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
-    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ directMessages: "off", expectedDirectMessages: "on" });
-    expect(container.querySelector(".toast")?.textContent).toBe("Direct messages setting saved.");
+  it("shows no Direct Messages in the rail or New message, and asks for nothing about them", async () => {
+    const { calls } = mockApi(chatRoutes);
+    await visit("/c/sunday-table/chat");
+    expect(railLinks().map((link) => link.textContent)).toEqual(["Community Chat", "Announcements"]);
+    expect(container.querySelector(".chat-dm-group, .chat-messages-tab, a[aria-label='New message']")).toBeNull();
+    expect(directRequests(calls)).toEqual([]);
+    expect(streams.map((stream) => stream.url).filter((url) => url.includes("/direct-messages"))).toEqual([]);
   });
 
-  it("keeps the choice and offers a reload when the setting changed first", async () => {
-    mockApi({ ...privacy, ["GET " + settings]: { directMessages: "on" }, ["PATCH " + settings]: () => Response.json({ code: "COMMUNITY_SETTINGS_CONFLICT" }, { status: 409 }) });
-    await visit("/c/sunday-table/admin/privacy-and-access");
-    await interact(() => container.querySelector<HTMLInputElement>("input[name=directMessages][value=off]")?.click());
-    await interact(() => container.querySelector("form[aria-labelledby=direct-messages-heading] button[type=submit]")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
-    expect(alerts().join()).toContain("These settings changed while you were editing.");
-    expect(container.querySelector<HTMLInputElement>("input[name=directMessages][value=off]")?.checked).toBe(true);
-    expect(button("Discard draft and reload")).toBeDefined();
+  it.each(["/c/sunday-table/chat/messages", "/c/sunday-table/chat/messages/new", "/c/sunday-table/chat/messages/" + conversationId])(
+    "answers %s as unavailable before any request", async (path) => {
+      const { calls } = mockApi({ "GET /api/communities/sunday-table": off });
+      await visit(path);
+      expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");
+      expect(directRequests(calls)).toEqual([]);
+      expect(calls.some((call) => call.path.endsWith("/members/choices"))).toBe(false);
+    },
+  );
+
+  it("counts only the shared feeds on the Chat tab and never reads the direct summary", async () => {
+    const { calls } = mockApi({
+      "GET /api/communities/sunday-table": off,
+      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/chat/unread": { announcements: 1, community: 1 },
+      ["GET " + base + "/summary"]: { unread: 3 },
+    });
+    await visit("/c/sunday-table/home");
+    expect(container.querySelector("nav[aria-label='Community'] a[href='/c/sunday-table/chat'] .unread-count")?.textContent).toBe("2");
+    expect(directRequests(calls)).toEqual([]);
+  });
+
+  it("does not load or show Message on a member's profile", async () => {
+    const profile = { displayName: "River", photoVersion: null, isViewer: false, owner: false, badges: [], fields: [], layout: { sections: [] } };
+    const { calls } = mockApi({ "GET /api/communities/sunday-table": off, ["GET /api/communities/" + communityId + "/members/" + riverId + "/profile"]: profile });
+    await visit("/c/sunday-table/members/" + riverId);
+    expect(container.querySelector("h1")?.textContent).toContain("River");
+    expect(button("Message")).toBeUndefined();
+    expect(directRequests(calls)).toEqual([]);
+  });
+
+  it("keeps a message to retry when a send is refused with 404 because the owner just turned the feature off", async () => {
+    const header = conversation();
+    let gone = false;
+    mockApi(conversationRoutes(header, [message()], {
+      ["GET " + conversationBase]: () => gone ? Response.json({ code: "NOT_FOUND" }, { status: 404 }) : Response.json(header),
+      ["POST " + conversationBase + "/messages"]: () => { gone = true; return Response.json({ code: "NOT_FOUND" }, { status: 404 }); },
+    }));
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    await interact(() => write("textarea", "Hello"));
+    await interact(() => requiredButton("Send").click());
+    expect(container.querySelector(".chat-outbound")?.textContent).toContain("Failed to send");
+  });
+
+  it("answers the Message action's open with the generic refusal when the feature was just turned off", async () => {
+    const profile = { displayName: "River", photoVersion: null, isViewer: false, owner: false, badges: [], fields: [], layout: { sections: [] } };
+    mockApi({
+      ["GET /api/communities/" + communityId + "/members/" + riverId + "/profile"]: profile,
+      ["POST " + base]: () => Response.json({ code: "NOT_FOUND" }, { status: 404 }),
+    });
+    await visit("/c/sunday-table/members/" + riverId);
+    await interact(() => requiredButton("Message").click());
+    expect(alerts()).toEqual(["We couldn’t open that conversation. Try again."]);
   });
 });
 
-describe("the Photos in Community Chat setting", () => {
-  const settings = "/api/communities/" + communityId + "/settings/chat-photos";
-  const owner = { ...community, membership: { displayName: "North", role: "owner" } };
-  const privacy = {
-    "GET /api/communities/sunday-table": owner,
-    ["GET /api/communities/" + communityId + "/settings/chat-history"]: { chatHistory: "all" },
-    ["GET /api/communities/" + communityId + "/settings/direct-messages"]: { directMessages: "on" },
-    ["GET /api/communities/" + communityId + "/settings/direct-message-photos"]: { directMessagePhotos: "on" },
-  };
+describe("with Announcements off", () => {
+  const off = { ...community, features: community.features.filter((id) => id !== "announcements") };
 
-  it("shows a labelled On and Off choice, and saves it with the version it started from", async () => {
-    const { calls } = mockApi({ ...privacy, ["GET " + settings]: { chatPhotos: "on" }, ["PATCH " + settings]: { chatPhotos: "off" } });
-    await visit("/c/sunday-table/admin/privacy-and-access");
-    const group = [...container.querySelectorAll("fieldset")].find((item) => item.querySelector("legend")?.textContent === "Photos in Community Chat");
-    expect([...(group?.querySelectorAll("label") ?? [])].map((label) => label.textContent?.trim())).toEqual(["On", "Off"]);
-    expect(group?.querySelector<HTMLInputElement>("input[value=on]")?.checked).toBe(true);
-    expect(container.querySelector("form[aria-labelledby=chat-photos-heading] .hint")?.textContent).toContain("Photos already in Community Chat stay visible");
-    await interact(() => group?.querySelector<HTMLInputElement>("input[value=off]")?.click());
-    await interact(() => container.querySelector("form[aria-labelledby=chat-photos-heading] button[type=submit]")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
-    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ chatPhotos: "off", expectedChatPhotos: "on" });
-    expect(container.querySelector(".toast")?.textContent).toBe("Photos setting saved.");
-  });
-});
-
-describe.each([
-  {
-    title: "Photos in Direct Messages", route: "direct-message-photos", field: "directMessagePhotos", heading: "direct-message-photos-heading",
-    hint: "When off, members can’t send new photos in direct messages. Photos already sent stay visible, and removing a message removes its photo.",
-  },
-])("the $title setting", ({ title, route, field, heading, hint }) => {
-  const settings = "/api/communities/" + communityId + "/settings/" + route;
-  const owner = { ...community, membership: { displayName: "North", role: "owner" } };
-  const privacy = {
-    "GET /api/communities/sunday-table": owner,
-    ["GET /api/communities/" + communityId + "/settings/chat-history"]: { chatHistory: "all" },
-    ["GET /api/communities/" + communityId + "/settings/direct-messages"]: { directMessages: "on" },
-    ["GET /api/communities/" + communityId + "/settings/chat-photos"]: { chatPhotos: "on" },
-    ["GET /api/communities/" + communityId + "/settings/direct-message-photos"]: { directMessagePhotos: "on" },
-  };
-
-  it("shows a labelled On and Off choice, and saves it with the version it started from", async () => {
-    const { calls } = mockApi({ ...privacy, ["GET " + settings]: { [field]: "on" }, ["PATCH " + settings]: { [field]: "off" } });
-    await visit("/c/sunday-table/admin/privacy-and-access");
-    const group = [...container.querySelectorAll("fieldset")].find((item) => item.querySelector("legend")?.textContent === title);
-    expect([...(group?.querySelectorAll("label") ?? [])].map((label) => label.textContent?.trim())).toEqual(["On", "Off"]);
-    expect(group?.querySelector<HTMLInputElement>("input[value=on]")?.checked).toBe(true);
-    expect(container.querySelector("form[aria-labelledby=" + heading + "] .hint")?.textContent).toBe(hint);
-    await interact(() => group?.querySelector<HTMLInputElement>("input[value=off]")?.click());
-    await interact(() => container.querySelector("form[aria-labelledby=" + heading + "] button[type=submit]")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
-    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ [field]: "off", ["expected" + field.charAt(0).toUpperCase() + field.slice(1)]: "on" });
-    expect(container.querySelector(".toast")?.textContent).toBe("Photos setting saved.");
-  });
-
-  it("shows the switch Off when the community turned photos off there", async () => {
-    mockApi({ ...privacy, ["GET " + settings]: { [field]: "off" } });
-    await visit("/c/sunday-table/admin/privacy-and-access");
-    const group = [...container.querySelectorAll("fieldset")].find((item) => item.querySelector("legend")?.textContent === title);
-    expect(group?.querySelector<HTMLInputElement>("input[value=off]")?.checked).toBe(true);
+  it("leaves Announcements out of the rail and answers its page as unavailable before any request", async () => {
+    const { calls } = mockApi({
+      "GET /api/communities/sunday-table": off,
+      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/chat/community/messages": page([]),
+      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/chat/community/pins": { items: [], nextCursor: null, changeCursor: 0 },
+    });
+    await visit("/c/sunday-table/chat");
+    expect(railLinks().map((link) => link.textContent)).toContain("Community Chat");
+    expect(railLinks().map((link) => link.textContent)).not.toContain("Announcements");
+    act(() => root.unmount());
+    root = createRoot(container);
+    await visit("/c/sunday-table/chat/announcements");
+    expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");
+    expect(calls.some((call) => call.path.includes("/chat/announcements"))).toBe(false);
   });
 });
 

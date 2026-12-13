@@ -37,7 +37,6 @@ export function useComposerDraft(key: string, options: { communityId: string; sh
   const [reply, setReplyState] = useState<ChatMessage | undefined>(() => chatReply(key));
   const [menuOpen, setMenuOpen] = useState(false);
   const [photoError, setPhotoError] = useState("");
-  const [photosOff, setPhotosOff] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const actionsWrap = useRef<HTMLDivElement>(null);
   const actionsButton = useRef<HTMLButtonElement>(null);
@@ -73,7 +72,7 @@ export function useComposerDraft(key: string, options: { communityId: string; sh
     setAnnouncement(attachment?.kind === "photo" ? "Photo removed." : "Attachment removed.");
     document.getElementById(composerId)?.focus();
   }
-  const photosAllowed = options.photosEnabled && !photosOff;
+  const photosAllowed = options.photosEnabled;
   function addPhoto(file: File | undefined) {
     if (!file || !photosAllowed || options.busy) return;
     const problem = photoFileProblem(file);
@@ -122,7 +121,7 @@ export function useComposerDraft(key: string, options: { communityId: string; sh
   }, [incoming]);
   return {
     draft, setDraft, reply, setReply, setReplyState, attachment, attach, incoming, decide, removeAttachment, addPhoto,
-    photosAllowed, photoError, setPhotoError, setPhotosOff, announcement, setAnnouncement, composerId, choice, fileInput,
+    photosAllowed, photoError, setPhotoError, announcement, setAnnouncement, composerId, choice, fileInput,
     menuOpen, setMenuOpen, actionsWrap, actionsButton, menuId,
   };
 }

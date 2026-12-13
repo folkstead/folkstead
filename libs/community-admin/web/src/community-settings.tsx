@@ -3,10 +3,10 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { ZodType } from "zod";
-import { chatHistoryAccessSchema, chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosModeSchema, chatPhotosSettingSchema, communityDetailsSchema, communitySchema, directMessagePhotosSettingSchema, directMessagesModeSchema, directMessagesSettingSchema, noCommunityLogoVersion, noticeModeSchema } from "@folkstead/contracts/community";
-import type { ChatHistoryAccess, ChatNoticesSetting, ChatPhotosMode, Community, CommunityDetails, DirectMessagesMode, NoticeMode } from "@folkstead/contracts/community";
-import { celebrationModeSchema, celebrationSettingsSchema } from "#profile-dates/contracts";
-import type { CelebrationMode, CelebrationSettings } from "#profile-dates/contracts";
+import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSchema, communitySchema, noCommunityLogoVersion } from "@folkstead/contracts/community";
+import type { ChatHistoryAccess, Community, CommunityDetails } from "@folkstead/contracts/community";
+import { celebrationSettingsSchema } from "#profile-dates/contracts";
+import type { CelebrationSettings } from "#profile-dates/contracts";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { api, ApiError, communityLogo, CommunityMark, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
@@ -109,149 +109,27 @@ export function ChatHistoryForm({ community, chatHistory }: { community: Communi
   </form>;
 }
 
-const photosOptions: Record<ChatPhotosMode, string> = { on: "On", off: "Off" };
-
-/** The owner's On and Off switch for photos in one place: its heading, settings route, saved field, and what Off means. */
-const photoSwitches = {
-  chat: {
-    title: "Photos in Community Chat", headingId: "chat-photos-heading", route: "chat-photos", field: "chatPhotos", expected: "expectedChatPhotos",
-    schema: chatPhotosSettingSchema,
-    hint: "When off, members can’t send new photos. Photos already in Community Chat stay visible, and removing a message removes its photo.",
-  },
-  direct: {
-    title: "Photos in Direct Messages", headingId: "direct-message-photos-heading", route: "direct-message-photos", field: "directMessagePhotos",
-    expected: "expectedDirectMessagePhotos", schema: directMessagePhotosSettingSchema,
-    hint: "When off, members can’t send new photos in direct messages. Photos already sent stay visible, and removing a message removes its photo.",
-  },
-} as const;
-
-export type PhotoSwitch = keyof typeof photoSwitches;
-
-export function PhotosForm({ community, place, photos }: { community: Community; place: PhotoSwitch; photos: ChatPhotosMode }) {
-  const config = photoSwitches[place];
-  const [draft, setDraft] = useState<{ expected: ChatPhotosMode; value: ChatPhotosMode }>();
-  const value = draft?.value ?? photos;
-  const action = useSettingsSave(communityPath(community.id) + "/settings/" + config.route, "Photos setting saved.", () => setDraft(undefined), config.schema);
-  const changed = !!draft && draft.value !== draft.expected;
-  return <form className="panel form-stack" aria-labelledby={config.headingId} aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
-    event.preventDefault();
-    if (draft && changed) action.save({ [config.field]: draft.value, [config.expected]: draft.expected });
-  }}>
-    <PanelHeading icon="chat"><h2 id={config.headingId}>{config.title}</h2></PanelHeading>
-    <fieldset className="theme-field" disabled={action.pending}>
-      <legend>{config.title}</legend>
-      <div className="stack-tight">
-        {chatPhotosModeSchema.options.map((option) => <label key={option} className="check check-row">
-          <input type="radio" name={config.field} value={option} checked={value === option}
-            onChange={() => setDraft({ expected: draft?.expected ?? photos, value: option })} />
-          <span>{photosOptions[option]}</span>
-        </label>)}
-      </div>
-    </fieldset>
-    <p className="hint">{config.hint}</p>
-    <SettingsSave {...action} changed={changed} />
-  </form>;
-}
-
-const directMessagesOptions: Record<DirectMessagesMode, string> = { on: "On", off: "Off" };
-
-export function DirectMessagesForm({ community, directMessages }: { community: Community; directMessages: DirectMessagesMode }) {
-  const [draft, setDraft] = useState<{ expected: DirectMessagesMode; value: DirectMessagesMode }>();
-  const value = draft?.value ?? directMessages;
-  const action = useSettingsSave(communityPath(community.id) + "/settings/direct-messages", "Direct messages setting saved.", () => setDraft(undefined), directMessagesSettingSchema);
-  const changed = !!draft && draft.value !== draft.expected;
-  return <form className="panel form-stack" aria-labelledby="direct-messages-heading" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
-    event.preventDefault();
-    if (draft && changed) action.save({ directMessages: draft.value, expectedDirectMessages: draft.expected });
-  }}>
-    <PanelHeading icon="chat"><h2 id="direct-messages-heading">Direct Messages</h2></PanelHeading>
-    <fieldset className="theme-field" disabled={action.pending}>
-      <legend>Direct messages</legend>
-      <div className="stack-tight">
-        {directMessagesModeSchema.options.map((option) => <label key={option} className="check check-row">
-          <input type="radio" name="directMessages" value={option} checked={value === option}
-            onChange={() => setDraft({ expected: draft?.expected ?? directMessages, value: option })} />
-          <span>{directMessagesOptions[option]}</span>
-        </label>)}
-      </div>
-    </fieldset>
-    <p className="hint">When off, members can’t start conversations or send direct messages. Existing conversations stay readable. You can’t see who messages whom.</p>
-    <SettingsSave {...action} changed={changed} />
-  </form>;
-}
-
-const noticeOptions: Record<NoticeMode, string> = { on: "On", off: "Off" };
-const noticeKinds = [
-  { key: "joinNotices", legend: "Join notices", hint: "Posts a notice in Community Chat when someone joins." },
-  { key: "attendanceNotices", legend: "Attendance notices", hint: "Posts a notice when someone says Yes to a Meetup. It names them only if they chose to share their attendance." },
-] as const;
-
-export function AutomaticPostsForm({ community, notices }: { community: Community; notices: ChatNoticesSetting }) {
-  const [draft, setDraft] = useState<{ expected: ChatNoticesSetting; values: ChatNoticesSetting }>();
-  const values = draft?.values ?? notices;
-  const action = useSettingsSave(communityPath(community.id) + "/settings/chat-notices", "Automatic posts saved.", () => setDraft(undefined), chatNoticesSettingSchema);
-  const changed = !!draft && noticeKinds.some(({ key }) => draft.values[key] !== draft.expected[key]);
-  return <form className="panel form-stack" aria-label="Automatic Posts" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
-    event.preventDefault();
-    if (draft && changed) action.save({ ...draft.values, expected: draft.expected });
-  }}>
-    {noticeKinds.map(({ key, legend, hint }) => <fieldset key={key} className="theme-field" disabled={action.pending}>
-      <legend>{legend}</legend>
-      <div className="stack-tight">
-        {noticeModeSchema.options.map((option) => <label key={option} className="check check-row">
-          <input type="radio" name={key} value={option} checked={values[key] === option}
-            onChange={() => setDraft({ expected: draft?.expected ?? notices, values: { ...values, [key]: option } })} />
-          <span>{noticeOptions[option]}</span>
-        </label>)}
-      </div>
-      <p className="hint">{hint}</p>
-    </fieldset>)}
-    <p className="hint">Turning a notice off stops new ones. Notices already posted stay.</p>
-    <SettingsSave {...action} changed={changed} />
-  </form>;
-}
-
 const celebrationHint = "Posts a celebration in Community Chat on a member’s milestones in this date: weeks one to four, each month, and each year. Only members who turn it on for themselves are celebrated.";
-type CelebrationChoice = { celebrations: CelebrationMode; fieldId: string | null };
-const celebrationChoice = ({ celebrations, fieldId }: CelebrationSettings): CelebrationChoice => ({ celebrations, fieldId });
 
-/** The owner's choice of which Profile Date Community Chat celebrates, kept apart from the notice switches above it. */
+/** The owner's choice of which Profile Date Community Chat celebrates. Whether it celebrates at all is the Celebrations feature. */
 export function MilestoneCelebrationsForm({ community, settings }: { community: Community; settings: CelebrationSettings }) {
-  const saved = celebrationChoice(settings);
-  const [draft, setDraft] = useState<{ expected: CelebrationChoice; values: CelebrationChoice }>();
-  const values = draft?.values ?? saved;
+  const [draft, setDraft] = useState<{ expected: string | null; value: string | null }>();
+  const value = draft ? draft.value : settings.fieldId;
   const action = useSettingsSave(communityPath(community.id) + "/profile-dates/celebrations", "Milestone celebrations saved.", () => setDraft(undefined), celebrationSettingsSchema, "PUT");
-  const changed = !!draft && (draft.values.celebrations !== draft.expected.celebrations || draft.values.fieldId !== draft.expected.fieldId);
+  const changed = !!draft && draft.value !== draft.expected;
   const noFields = settings.fields.length === 0;
-  const fieldError = action.status.fields.fieldId?.[0];
-  const edit = (next: Partial<CelebrationChoice>) => {
-    setDraft({ expected: draft?.expected ?? saved, values: { ...values, ...next } });
-    action.setStatus({ message: "", fields: {} });
-  };
   return <form className="panel form-stack" aria-label="Milestone Celebrations" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
     event.preventDefault();
-    if (!draft || !changed) return;
-    if (draft.values.celebrations === "on" && !draft.values.fieldId) {
-      action.setStatus({ message: "", fields: { fieldId: ["Choose a date to celebrate."] } });
-      return;
-    }
-    action.save({ ...draft.values, expected: draft.expected });
+    if (draft && changed) action.save({ fieldId: draft.value, expected: { fieldId: draft.expected } });
   }}>
-    <fieldset className="theme-field" disabled={action.pending}>
-      <legend>Milestone celebrations</legend>
-      <div className="stack-tight">
-        {celebrationModeSchema.options.map((option) => <label key={option} className="check check-row">
-          <input type="radio" name="celebrations" value={option} checked={values.celebrations === option}
-            disabled={option === "on" && noFields} onChange={() => edit({ celebrations: option })} />
-          <span>{noticeOptions[option]}</span>
-        </label>)}
-      </div>
-    </fieldset>
-    <Field as="select" label="Celebrated date" hint={celebrationHint} error={fieldError} controlProps={{
-      name: "fieldId", value: values.fieldId ?? "", disabled: action.pending || noFields,
-      onChange: (event) => edit({ fieldId: event.target.value || null }),
+    <Field as="select" label="Celebrated date" hint={celebrationHint} error={action.status.fields.fieldId?.[0]} controlProps={{
+      name: "fieldId", value: value ?? "", disabled: action.pending || noFields,
+      onChange: (event) => {
+        setDraft({ expected: draft ? draft.expected : settings.fieldId, value: event.target.value || null });
+        action.setStatus({ message: "", fields: {} });
+      },
       children: <>
-        {values.fieldId === null && <option value="">Choose a date</option>}
+        <option value="">No date</option>
         {settings.fields.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
       </>,
     }} />

@@ -4,9 +4,9 @@ import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsQuerySche
 // Each member may start this many new conversations per community in any rolling 24 hours.
 export const directConversationDailyLimit = 20;
 
-// Why a participant cannot send: the community turned direct messages off, or the other member is not
-// available. "unavailable" covers a departed or suspended member and a block in either direction alike.
-export const directSendBlockedReasonSchema = z.enum(["disabled", "unavailable"]);
+// Why a participant cannot send: the other member is not available. It covers a departed or suspended
+// member and a block in either direction alike.
+export const directSendBlockedReasonSchema = z.enum(["unavailable"]);
 export type DirectSendBlockedReason = z.infer<typeof directSendBlockedReasonSchema>;
 
 export const openDirectConversationSchema = z.strictObject({ memberId: z.uuid() });
@@ -28,11 +28,9 @@ export type DirectConversation = z.infer<typeof directConversationSchema>;
 export const directConversationsQuerySchema = chatPinsQuerySchema;
 export type DirectConversationsQuery = z.infer<typeof directConversationsQuerySchema>;
 
-// `enabled` tells every member whether the community allows direct messages.
 export const directConversationListSchema = z.strictObject({
   items: z.array(directConversationSchema),
   nextCursor: z.string().nullable(),
-  enabled: z.boolean(),
 });
 export type DirectConversationList = z.infer<typeof directConversationListSchema>;
 
@@ -42,7 +40,7 @@ export type DirectUnreadSummary = z.infer<typeof directUnreadSummarySchema>;
 
 export const directMessageSchema = chatMessageSchema.pick({
   id: true, sequence: true, version: true, body: true, createdAt: true, updatedAt: true, isOwn: true, edited: true, removed: true,
-  quote: true, reactionRevision: true, reactions: true, photo: true,
+  quote: true, reactionRevision: true, reactions: true, photo: true, photoHidden: true,
 }).extend({ conversationId: z.uuid() });
 export type DirectMessage = z.infer<typeof directMessageSchema>;
 

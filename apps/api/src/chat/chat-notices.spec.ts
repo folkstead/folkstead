@@ -546,9 +546,9 @@ it("never lets a scheduling failure escape, and retries", async () => {
   }
 });
 
-async function setNotices(app: Awaited<ReturnType<typeof openScenario>>["app"], cookie: string, communityId: string, settings: { joinNotices: "on" | "off"; attendanceNotices: "on" | "off" }) {
-  const response = await app.request(`/api/communities/${communityId}/settings/chat-notices`, {
-    method: "PATCH", cookie, json: { ...settings, expected: { joinNotices: "on", attendanceNotices: "on" } },
+async function setNotice(app: Awaited<ReturnType<typeof openScenario>>["app"], cookie: string, communityId: string, id: "join-notices" | "attendance-notices", mode: "on" | "off") {
+  const response = await app.request(`/api/communities/${communityId}/features/${id}`, {
+    method: "PATCH", cookie, json: { mode, expectedMode: mode === "on" ? "off" : "on" },
   });
   expect(response.status).toBe(200);
 }
@@ -558,7 +558,7 @@ it("posts no join notice while join notices are off, in that community only, and
   try {
     const quiet = await createCommunity("Quiet joins");
     const loud = await createCommunity("Loud joins");
-    await setNotices(app, cookie("owner"), quiet, { joinNotices: "off", attendanceNotices: "on" });
+    await setNotice(app, cookie("owner"), quiet, "join-notices", "off");
 
     await join(quiet, "alice", "Alice");
     await join(loud, "bob", "Bob");
@@ -567,10 +567,7 @@ it("posts no join notice while join notices are off, in that community only, and
     // Alice is a full member; only the notice is missing.
     expect(app.db.select({ id: membership.id }).from(membership).where(eq(membership.communityId, quiet)).all()).toHaveLength(2);
 
-    const response = await app.request(`/api/communities/${quiet}/settings/chat-notices`, {
-      method: "PATCH", cookie: cookie("owner"), json: { joinNotices: "on", attendanceNotices: "on", expected: { joinNotices: "off", attendanceNotices: "on" } },
-    });
-    expect(response.status).toBe(200);
+    await setNotice(app, cookie("owner"), quiet, "join-notices", "on");
     await join(quiet, "carol", "Carol");
     expect((await notices(quiet)).map(({ author }) => author?.displayName)).toEqual(["Carol"]);
   } finally {
@@ -578,7 +575,28 @@ it("posts no join notice while join notices are off, in that community only, and
   }
 });
 
-it("settles a Yes without posting when attendance notices are turned off before its delay ends, and keeps notices already posted", heavy, async () => {
+it("hides join notices already posted while join notices are off, and shows them again once they are back on", heavy, async () => {
+  const { app, cookie, createCommunity, join, notices, page, changes } = await openScenario();
+  try {
+    const communityId = await createCommunity("Hidden joins");
+    await join(communityId, "alice", "Alice");
+    const [posted] = await notices(communityId);
+    expect(posted?.notice).toMatchObject({ kind: "member-joined" });
+    await setNotice(app, cookie("owner"), communityId, "join-notices", "off");
+    expect(await notices(communityId)).toEqual([]);
+    expect((await changes(communityId, "owner", 0)).changes).toEqual([]);
+    // A message after it keeps its sequence, so nothing else moves.
+    const sent = await app.request(`/api/communities/${communityId}/chat/community/messages`, { cookie: cookie("alice"), headers: { "idempotency-key": randomUUID() }, json: { body: "Hello" } });
+    expect(sent.status).toBe(201);
+    expect((await page(communityId, "owner")).items.map(({ sequence }) => sequence)).toEqual([2]);
+    await setNotice(app, cookie("owner"), communityId, "join-notices", "on");
+    expect((await notices(communityId)).map(({ id }) => id)).toEqual([posted?.id]);
+  } finally {
+    await app.close();
+  }
+});
+
+it("settles a Yes without posting when attendance notices are turned off before its delay ends, and hides notices already posted until they are back on", heavy, async () => {
   const { app, cookie, createCommunity, addMember, createMeetup, rsvp, notices } = await openScenario();
   try {
     const communityId = await createCommunity("Attendance off");
@@ -591,22 +609,23 @@ it("settles a Yes without posting when attendance notices are turned off before 
 
     await rsvp(communityId, meetupId, "bob", "yes");
     expect(app.db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp).all().filter(({ due }) => due !== null)).toHaveLength(1);
-    await setNotices(app, cookie("owner"), communityId, { joinNotices: "on", attendanceNotices: "off" });
+    await setNotice(app, cookie("owner"), communityId, "attendance-notices", "off");
 
     expect(app.publishDueAttendance(later())).toBe(0);
     expect(app.db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp).all().every(({ due }) => due === null)).toBe(true);
-    // Alice's earlier notice stays, and Bob's is not posted later when the switch comes back on.
-    expect((await notices(communityId)).map(({ author }) => author?.displayName)).toEqual(["Alice"]);
-    const response = await app.request(`/api/communities/${communityId}/settings/chat-notices`, {
-      method: "PATCH", cookie: cookie("owner"), json: { joinNotices: "on", attendanceNotices: "on", expected: { joinNotices: "on", attendanceNotices: "off" } },
-    });
-    expect(response.status).toBe(200);
+    // Alice's earlier notice is hidden while off; Bob's is not posted later when the switch comes back on.
+    expect(await notices(communityId)).toEqual([]);
+    await setNotice(app, cookie("owner"), communityId, "attendance-notices", "on");
     expect(app.publishDueAttendance(later())).toBe(0);
     expect((await notices(communityId)).map(({ author }) => author?.displayName)).toEqual(["Alice"]);
 
-    // While off, a notice that is still live is removed when its Yes ends; a new Yes posts nothing.
-    await setNotices(app, cookie("owner"), communityId, { joinNotices: "on", attendanceNotices: "off" });
+    // While off, a notice that is still live is removed when its Yes ends, and stays removed; a new Yes posts nothing.
+    await setNotice(app, cookie("owner"), communityId, "attendance-notices", "off");
     await rsvp(communityId, meetupId, "alice", "no");
+    await rsvp(communityId, meetupId, "bob", "no");
+    await rsvp(communityId, meetupId, "bob", "yes");
+    expect(app.publishDueAttendance(later())).toBe(0);
+    await setNotice(app, cookie("owner"), communityId, "attendance-notices", "on");
     expect(await notices(communityId)).toEqual([]);
   } finally {
     await app.close();
@@ -620,7 +639,7 @@ it("keeps posting to a community whose neighbour turned attendance notices off",
     const on = await createCommunity("Neighbour on", "alice");
     addMember(off, "bob", "Bob");
     addMember(on, "carol", "Carol");
-    await setNotices(app, cookie("owner"), off, { joinNotices: "on", attendanceNotices: "off" });
+    await setNotice(app, cookie("owner"), off, "attendance-notices", "off");
     await rsvp(off, await createMeetup(off), "bob", "yes");
     await rsvp(on, await createMeetup(on, "alice"), "carol", "yes");
     expect(app.publishDueAttendance(later())).toBe(1);
@@ -637,7 +656,7 @@ it("settles a Yes that came due while the API was down without posting when the 
     const communityId = await createCommunity("Off at startup");
     addMember(communityId, "erin", "Erin");
     await rsvp(communityId, await createMeetup(communityId), "erin", "yes");
-    await setNotices(app, cookie("owner"), communityId, { joinNotices: "on", attendanceNotices: "off" });
+    await setNotice(app, cookie("owner"), communityId, "attendance-notices", "off");
     app.db.update(meetupRsvp).set({ chatNoticeDueAt: new Date(Date.now() - 1_000) }).run();
     await app.restart();
     expect(await notices(communityId)).toEqual([]);

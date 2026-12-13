@@ -3,6 +3,7 @@ import type { FormEvent, MouseEvent } from "react";
 import { chatPhotoQuote, chatSearchPageSchema } from "#chat/contracts";
 import type { ChatFeed, ChatMessage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { Button, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { accessDenied, api, communityPath, formatPostedAt, openEventStream, rememberCount, skeletonCount } from "#platform/web";
@@ -45,6 +46,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
   const inFlight = useRef(false);
   const dirty = useRef(false);
   const base = communityPath(community.id) + "/chat";
+  const announcementsOn = hasFeature(community, "announcements");
 
   function invalidate() {
     if (inFlight.current) dirty.current = true;
@@ -92,7 +94,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
       }
       if (head === undefined || head > seen.current[feed]) invalidate();
     };
-    for (const feed of ["community", "announcements"] as const) {
+    for (const feed of announcementsOn ? ["community", "announcements"] as const : ["community"] as const) {
       const stream = openEventStream(base + "/" + feed + "/events");
       stream.addEventListener("wakeup", (event) => wake(feed, event));
       stream.addEventListener("open", () => { if (pending.current) invalidate(); pending.current = true; });
@@ -113,7 +115,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
       window.removeEventListener("online", revalidate);
       document.removeEventListener("visibilitychange", revalidate);
     };
-  }, [base, q]);
+  }, [base, q, announcementsOn]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -127,7 +129,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
     <div className="chat-workspace">
       <nav className="chat-feeds" aria-label="Chat feeds">
         <a href={`/c/${encodeURIComponent(community.slug)}/chat`} onClick={(event) => link(event, navigate)}>Community Chat</a>
-        <a href={`/c/${encodeURIComponent(community.slug)}/chat/announcements`} onClick={(event) => link(event, navigate)}>Announcements</a>
+        {announcementsOn && <a href={`/c/${encodeURIComponent(community.slug)}/chat/announcements`} onClick={(event) => link(event, navigate)}>Announcements</a>}
         <a href={`/c/${encodeURIComponent(community.slug)}/chat/search`} aria-current="page" onClick={(event) => link(event, navigate)}>Search Messages</a>
       </nav>
       <div className="chat-panel panel chat-search-panel">
@@ -135,7 +137,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
           <Field label="Search messages" controlProps={{ value: draft, onChange: (event) => setDraft(event.target.value), maxLength: 200, required: true }} />
           <Button type="submit" disabled={!draft.trim() || draft.trim().length > 200}>Search</Button>
         </form>
-        <p className="hint">Search Community Chat and Announcements in {community.name}.</p>
+        <p className="hint">{announcementsOn ? "Search Community Chat and Announcements in " : "Search Community Chat in "}{community.name}.</p>
         <p className="chat-search-reports"><a href={`/c/${encodeURIComponent(community.slug)}/chat/reports/mine`} onClick={(event) => link(event, navigate)}>My Reports</a></p>
         <div className="chat-search-results" role="region" aria-label="Search results" aria-busy={loading}>
           {loading && items.length === 0 && <SkeletonRegion label="Searching messages">

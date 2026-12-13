@@ -16,11 +16,11 @@ const shownCount = (count: number) => count > countLimit ? countLimit + "+" : St
 type UnreadCounts = Partial<Record<AreaId, number>>;
 
 /** Runs an area's unread watcher, which reports into the frame's counts. Mounted, and so downloaded, only while the area is on. */
-function UnreadWatcher({ area, communityId, pathname, onCount }: { area: AreaId; communityId: string; pathname: string; onCount: (area: AreaId, count: number) => void }) {
+function UnreadWatcher({ area, community, pathname, onCount }: { area: AreaId; community: Community; pathname: string; onCount: (area: AreaId, count: number) => void }) {
   // A failed download is tried again on the next page.
   const Unread = useOnDemand(areaWeb[area].frame, pathname)?.Unread;
   const report = useCallback((count: number) => onCount(area, count), [area, onCount]);
-  return Unread === undefined ? null : <Unread communityId={communityId} pathname={pathname} onCount={report} />;
+  return Unread === undefined ? null : <Unread communityId={community.id} community={community} pathname={pathname} onCount={report} />;
 }
 
 /** Runs an area's work for the open community. Mounted, and so downloaded, only while the area is on. */
@@ -104,7 +104,7 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
       </nav>
       <Outlet key={community.id} />
       {/* After the page, so the page's own requests and streams start first, as they did when this work was in the frame itself. */}
-      {enabled.map(({ id }) => <UnreadWatcher key={id} area={id} communityId={community.id} pathname={pathname} onCount={onCount} />)}
+      {enabled.map(({ id }) => <UnreadWatcher key={id} area={id} community={community} pathname={pathname} onCount={onCount} />)}
       {enabled.map(({ id }) => <AreaWork key={id} area={id} community={community} pathname={pathname} />)}
     </div>
   );

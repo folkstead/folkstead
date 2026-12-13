@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
+import { hasFeature } from "@folkstead/contracts/features";
 import type { ChatUnreadSummary } from "#chat/contracts";
 import { Button, InlineError, Skeleton, SkeletonRegion, UnreadCount } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
@@ -25,12 +26,13 @@ function status(count: number | undefined, one: string, many: string) {
 export function UnreadFeeds({ community, load, onRetry }: HomeCardProps<ChatUnreadSummary>) {
   const id = useId();
   const { slug } = community;
+  const shownFeeds = feeds.filter(({ feed }) => feed !== "announcements" || hasFeature(community, "announcements"));
   const errorId = id + "-error";
   return (
     <section aria-labelledby="community-home-unread">
-      <PanelHeading icon="megaphone"><h2 id="community-home-unread">Announcements & Chat</h2></PanelHeading>
+      <PanelHeading icon="megaphone"><h2 id="community-home-unread">{shownFeeds.length === feeds.length ? "Announcements & Chat" : "Community Chat"}</h2></PanelHeading>
       <ul className="item-rows" aria-busy={load.status === "loading"}>
-        {feeds.map(({ feed, name, to, one, many }) => {
+        {shownFeeds.map(({ feed, name, to, one, many }) => {
           const count = load.status === "ready" ? load.data[feed] : undefined;
           const loading = load.status === "loading";
           const text = status(count, one, many);

@@ -106,10 +106,11 @@ export class AttendanceNotices {
       .leftJoin(meetupAttendanceSharing, and(
         eq(meetupAttendanceSharing.communityId, meetupRsvp.communityId), eq(meetupAttendanceSharing.memberId, meetupRsvp.memberId),
       ))
-      .where(and(lte(meetupRsvp.chatNoticeDueAt, now), eq(meetupRsvp.answer, "yes"), eq(community.attendanceNotices, "on"), activeCommunityMember()))
+      .where(and(lte(meetupRsvp.chatNoticeDueAt, now), eq(meetupRsvp.answer, "yes"), activeCommunityMember()))
       .orderBy(asc(meetupRsvp.chatNoticeDueAt), asc(meetupRsvp.meetupId), asc(meetupRsvp.memberId)).all()
-      // Meetups is checked now, as the notice comes due, and read in the application so no SQL depends on the switches.
-      .filter(({ features }) => featureEnabled(features, "meetups"));
+      // Checked now, as the notice comes due, and read in the application so no SQL depends on the switches. Attendance Notices
+      // nests under Chat and needs Meetups, so this one answer covers all three.
+      .filter(({ features }) => featureEnabled(features, "attendance-notices"));
     const communities = new Set<string>();
     for (const { rsvp, shown, features } of due) {
       // A member with no saved setting shows their name.

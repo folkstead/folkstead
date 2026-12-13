@@ -72,9 +72,12 @@ and #221.
   Discussions reach it through Messaging's `MESSAGE_PHOTOS` interface, as with
   `MEETUP_CHAT`. The web photo button, viewer, and checks live in Messaging.
 - **Owner switches.** **Photos in Community Chat**, **Photos in Direct
-  Messages**, and **Photos in Discussions** under Privacy & Access. Each stops
-  new photos only. Every page that can post returns `photosEnabled`, and a
-  send re-checks the switch in its own transaction.
+  Messages**, and **Photos in Discussions** are feature switches on the
+  Features page since
+  [Community features](community-features.md#slice-10-chat-sub-features)
+  Slices 7 and 10. Off refuses new photos and hides those already sent, which
+  are kept and return with the switch. Every page that can post returns
+  `photosEnabled`, and a send re-checks the switch in its own transaction.
 - **Reports keep the stored photo** for the 30-day evidence window, for
   Community Chat and direct messages. Discussions have no removal or reports
   yet, so their photos stay until those exist.

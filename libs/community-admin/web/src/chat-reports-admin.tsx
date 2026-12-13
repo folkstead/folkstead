@@ -20,12 +20,16 @@ export function CommunityReportsPage({ community, initial }: { community: Commun
   </>;
 }
 
+/** Open reports stay reviewable while Chat, or Announcements for a report about one of its messages, is off; then there is nowhere to open the message. */
+function inChat(community: Community, report: ChatReportDetail) {
+  return hasFeature(community, "chat") && (report.feed !== "announcements" || hasFeature(community, "announcements"));
+}
+
 function MessageLink({ community, report }: { community: Community; report: ChatReportDetail }) {
   const { liveMessage } = report;
   // A direct-message report has no live message: reviewers never get a link to the conversation.
   if (!liveMessage) return null;
-  // Open reports stay reviewable while Chat is off, but there is no Chat to open the message in.
-  if (!hasFeature(community, "chat")) return null;
+  if (!inChat(community, report)) return null;
   if (liveMessage.state === "removed") return <p className="hint">The message was removed.</p>;
   if (liveMessage.state === "unavailable") return <p className="hint">The message is no longer available.</p>;
   return <p>{liveMessage.feed === "announcements"
@@ -40,6 +44,6 @@ export function CommunityReportPage({ community, initial }: { community: Communi
     <ReportDetailView key={initial.id} initial={initial} path={reportsPath(community) + "/" + encodeURIComponent(initial.id)}
       schema={chatReportDetailSchema} outcomes={(report) => report.feed === "direct" ? directOwnerOutcomes : ownerOutcomes}
       messageLink={(report) => <MessageLink community={community} report={report} />}
-      guidance={<p className="hint">{initial.feed === "direct" || !hasFeature(community, "chat") ? "To act, go to " : "To act, open the message in Chat or go to "}<Link to="/c/$slug/admin/members-and-invitations" params={{ slug: community.slug }}>Members &amp; Invitations</Link>, then come back to record what you decided.</p>} />
+      guidance={<p className="hint">{initial.feed === "direct" || !inChat(community, initial) ? "To act, go to " : "To act, open the message in Chat or go to "}<Link to="/c/$slug/admin/members-and-invitations" params={{ slug: community.slug }}>Members &amp; Invitations</Link>, then come back to record what you decided.</p>} />
   </>;
 }

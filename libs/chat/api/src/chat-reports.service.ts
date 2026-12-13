@@ -35,7 +35,7 @@ export class ChatReportsService {
 
   preview(accountId: string, communityId: string, feed: ChatFeed, messageId: string): ChatReportPreview {
     return this.db.transaction((tx) => {
-      const member = this.chat.access(accountId, communityId, tx);
+      const member = this.chat.feedAccess(accountId, communityId, feed, tx);
       const target = this.target(tx, member, feed, messageId);
       if (target.removed) throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
       return {
@@ -53,7 +53,7 @@ export class ChatReportsService {
     const reason = input.reason || null;
     const requestFingerprint = fingerprint({ feed, messageId, expectedMessageVersion: input.expectedMessageVersion, reason });
     return this.db.transaction((tx) => {
-      const member = this.chat.access(accountId, communityId, tx);
+      const member = this.chat.feedAccess(accountId, communityId, feed, tx);
       // A retry after a lost response returns the original report, even once it has been resolved.
       const original = tx.select().from(chatMessageReport).where(and(
         eq(chatMessageReport.communityId, communityId), eq(chatMessageReport.reporterId, member.id), eq(chatMessageReport.operationKey, operationKey),

@@ -1,21 +1,24 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { createCommunity, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, setFeature, signUp } from "./fixtures.js";
 
 const fitsWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
-test("an owner sets the community time zone and turns join notices off, and a new member's join posts no notice", async ({ page, browser }) => {
+test("an owner sets the community time zone and turns join notices off on the Features page, and a new member's join posts no notice", async ({ page, browser }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   const memberContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const laterContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
     const member = await memberContext.newPage();
+    const later = await laterContext.newPage();
     const errors: string[] = [];
-    for (const current of [page, member]) current.on("pageerror", (error) => errors.push(error.message));
+    for (const current of [page, member, later]) current.on("pageerror", (error) => errors.push(error.message));
 
     const name = "Notice Garden";
     const memberEmail = "automatic-posts-member@example.test";
+    const laterEmail = "automatic-posts-later@example.test";
     await signUp(page, "automatic-posts-owner@example.test");
     await createCommunity(page, name, "Notice owner");
     const community = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json()).find((item) => item.name === name);
@@ -45,43 +48,50 @@ test("an owner sets the community time zone and turns join notices off, and a ne
     await page.goto(`/c/${community.slug}/meetups/new`);
     await expect(page.getByLabel("Planning zone", { exact: true })).toHaveValue("Pacific/Auckland");
 
-    // The owner turns join notices off from the Admin menu, at phone width.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/c/${community.slug}/admin`);
-    await page.getByRole("link", { name: /^Automatic Posts/ }).click();
-    await expect(page.getByRole("heading", { name: "Automatic Posts", exact: true })).toBeVisible();
-    const joinNotices = page.getByRole("group", { name: "Join notices", exact: true });
-    const attendanceNotices = page.getByRole("group", { name: "Attendance notices", exact: true });
-    const save = page.getByRole("form", { name: "Automatic Posts", exact: true }).getByRole("button", { name: "Save changes", exact: true });
-    await expect(joinNotices.getByRole("radio", { name: "On", exact: true })).toBeChecked();
-    await expect(attendanceNotices.getByRole("radio", { name: "On", exact: true })).toBeChecked();
-    await expect(page.getByText("Posts a notice in Community Chat when someone joins.", { exact: true })).toBeVisible();
-    await expect(page.getByText("Posts a notice when someone says Yes to a Meetup. It names them only if they chose to share their attendance.", { exact: true })).toBeVisible();
-    await expect(page.getByText("Turning a notice off stops new ones. Notices already posted stay.", { exact: true })).toBeVisible();
-    await expect(save).toBeDisabled();
-    expect(await fitsWidth(page)).toBe(true);
-    await joinNotices.getByRole("radio", { name: "Off", exact: true }).check();
-    await save.click();
-    await expect(page.getByText("Automatic posts saved.", { exact: true })).toBeVisible();
-    await page.reload();
-    await expect(joinNotices.getByRole("radio", { name: "Off", exact: true })).toBeChecked();
-    await expect(attendanceNotices.getByRole("radio", { name: "On", exact: true })).toBeChecked();
-    expect(await fitsWidth(page)).toBe(true);
+    // A member joins while join notices are on, and the owner sees the notice.
     await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(`/c/${community.slug}/admin/members-and-invitations`);
+    const firstInvitation = await invite(page, memberEmail);
+    await signUp(member, memberEmail, new URL(firstInvitation).pathname);
+    await join(member, name, "Early member");
+    const notice = (current: Page, who: string) => current.getByText(`${who} joined the community.`, { exact: true });
+    await page.goto(`/c/${community.slug}/chat`);
+    await expect(notice(page, "Early member")).toBeVisible();
+
+    // The owner turns join notices off from the Features page, at phone width. The old notice is hidden, not deleted.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/c/${community.slug}/admin/automatic-posts`);
+    await expect(page).toHaveURL(new RegExp(`/c/${community.slug}/admin/features$`));
+    await expect(page.getByRole("heading", { name: "Features", exact: true, level: 1 })).toBeVisible();
+    expect(await fitsWidth(page)).toBe(true);
+    await setFeature(page, community.slug, "Join Notices", "Off");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(`/c/${community.slug}/chat`);
+    await expect(page.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
+    await expect(notice(page, "Early member")).toHaveCount(0);
 
     // A member who joins now is not announced, to themselves or to the owner.
     await page.goto(`/c/${community.slug}/admin/members-and-invitations`);
-    const invitation = await invite(page, memberEmail);
-    await signUp(member, memberEmail, new URL(invitation).pathname);
-    await join(member, name, "Quiet member");
-    for (const current of [member, page]) {
+    const secondInvitation = await invite(page, laterEmail);
+    await signUp(later, laterEmail, new URL(secondInvitation).pathname);
+    await join(later, name, "Quiet member");
+    for (const current of [later, page]) {
       await current.goto(`/c/${community.slug}/chat`);
       await expect(current.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
-      await expect(current.getByText("No messages yet", { exact: true })).toBeVisible();
-      await expect(current.getByText("Quiet member joined the community.", { exact: true })).toHaveCount(0);
+      await expect(notice(current, "Quiet member")).toHaveCount(0);
+      await expect(notice(current, "Early member")).toHaveCount(0);
+    }
+
+    // Turning it back on returns the notice that was hidden, and posts none for the member who joined meanwhile.
+    await setFeature(page, community.slug, "Join Notices", "On");
+    for (const current of [later, page]) {
+      await current.goto(`/c/${community.slug}/chat`);
+      await expect(notice(current, "Early member")).toBeVisible();
+      await expect(notice(current, "Quiet member")).toHaveCount(0);
     }
     expect(errors).toEqual([]);
   } finally {
     await memberContext.close();
+    await laterContext.close();
   }
 });

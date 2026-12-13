@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"] as const;
+export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices", "celebrations"] as const;
 export type FeatureId = (typeof featureIds)[number];
 export const featureIdSchema = z.enum(featureIds);
 export const featureModeSchema = z.enum(["on", "off"]);
@@ -40,7 +40,7 @@ export interface FeatureRecordOf<Id extends string> {
   plans: "all" | readonly string[];
   /** Omit for a released feature. `false` holds it back everywhere as "Coming soon" until staff make it available to chosen communities. */
   released?: boolean;
-  /** Features that must be on for this one to be turned on (enforced by the Features page in a later slice). */
+  /** Features that must be in effect for this one to be: while one is off or locked, this one is left out as under an off parent, and keeps its own choice. */
   requires: readonly Id[];
   /** What it adds to shared screens: a tab, Home cards, and unread totals (Slice 3); Slice 2 adds badges. */
   contributes: FeatureContributions;
@@ -152,6 +152,83 @@ export const featureRecords: readonly FeatureRecord[] = [{
   title: "Chat",
   summary: "Community Chat, Announcements, and direct messages between members.",
   whenOff: "Members no longer see the Chat tab, Community Chat, Announcements, or direct messages, and get no unread counts, sounds, or notifications from them. Join notices, attendance notices, and celebrations are not posted.",
+}, {
+  id: "announcements",
+  parent: "chat",
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: {},
+  title: "Announcements",
+  summary: "A feed where only the owner posts, for news every member should see.",
+  whenOff: "Members no longer see Announcements or its posts, and get no unread counts or notifications from it. Nobody can post there.",
+}, {
+  id: "direct-messages",
+  parent: "chat",
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: {},
+  title: "Direct Messages",
+  summary: "Private conversations between two members. You can’t see who messages whom.",
+  whenOff: "Members no longer see their conversations or the Message action on a profile, and get no unread counts or notifications from them. Blocks stay in force, and reports already made stay open for review.",
+}, {
+  id: "direct-message-photos",
+  parent: "direct-messages",
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: {},
+  title: "Photos in Direct Messages",
+  summary: "Members can send a photo in a direct message.",
+  whenOff: "Members can’t send photos in direct messages, and photos already sent are hidden.",
+}, {
+  id: "chat-photos",
+  parent: "chat",
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: {},
+  title: "Photos in Community Chat",
+  summary: "Members can send a photo in Community Chat.",
+  whenOff: "Members can’t send photos in Community Chat, and photos already sent are hidden. Photos in Announcements are not affected.",
+}, {
+  id: "join-notices",
+  parent: "chat",
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: {},
+  title: "Join Notices",
+  summary: "Community Chat posts a notice when someone joins.",
+  whenOff: "No notice is posted when someone joins, and notices already posted are hidden.",
+}, {
+  id: "attendance-notices",
+  parent: "chat",
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: ["meetups"],
+  contributes: {},
+  title: "Attendance Notices",
+  summary: "Community Chat posts a notice when someone says Yes to a meetup. It names them only if they chose to show their name.",
+  whenOff: "No notice is posted when someone says Yes to a meetup, and notices already posted are hidden.",
+}, {
+  id: "celebrations",
+  parent: "chat",
+  group: "main",
+  default: "off",
+  plans: "all",
+  requires: [],
+  contributes: {},
+  title: "Celebrations",
+  summary: "Community Chat posts a card on a member’s milestones in a date you choose under Celebrations in Admin. Only members who turn it on for themselves are celebrated.",
+  whenOff: "No celebration is posted, and cards already posted are hidden. The date you chose and each member’s choice are kept.",
 }];
 
 /** The owner's stored choices; a feature with none uses its record's default. */
@@ -225,7 +302,7 @@ export function featureChoice(switches: Choices<string>, id: string, records: re
   return switches[id] ?? records.find((record) => record.id === id)?.default ?? "off";
 }
 
-/** Features that are on and not locked, and whose every ancestor is too, in record order. */
+/** Features that are on and not locked, and whose every ancestor and every feature they require is too, in record order. */
 export function effectiveFeatures(switches: FeatureSwitches): FeatureId[];
 export function effectiveFeatures<Id extends string>(switches: Choices<Id>, records: readonly FeatureRecordOf<Id>[], access?: FeatureAccess<Id>): Id[];
 export function effectiveFeatures(
@@ -234,12 +311,16 @@ export function effectiveFeatures(
   access: FeatureAccess<string> = { plan: defaultPlan, availability: {} },
 ): string[] {
   const byId = new Map(records.map((record) => [record.id, record]));
-  const on = (id: string | null): boolean => {
+  // `visiting` guards against a cycle: a feature that depends on itself is never in effect.
+  const on = (id: string | null, visiting: ReadonlySet<string>): boolean => {
     if (id === null) return true;
     const record = byId.get(id);
-    return record !== undefined && featureChoice(switches, id, records) === "on" && featureLock(id, access, records) === null && on(record.parent);
+    if (record === undefined || visiting.has(id)) return false;
+    if (featureChoice(switches, id, records) !== "on" || featureLock(id, access, records) !== null) return false;
+    const next = new Set(visiting).add(id);
+    return on(record.parent, next) && record.requires.every((required) => on(required, next));
   };
-  return records.filter(({ id }) => on(id)).map(({ id }) => id);
+  return records.filter(({ id }) => on(id, new Set())).map(({ id }) => id);
 }
 
 export function hasFeature(community: { features: readonly string[] }, id: FeatureId): boolean {

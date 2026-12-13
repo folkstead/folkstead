@@ -113,6 +113,7 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
     </p>}
     {!grouped && quotation}
     {!message.removed && message.photo && <ChatPhoto message={message} photo={message.photo} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)} name={name} />}
+    {!message.removed && message.photoHidden && !message.body && <p className="chat-gone">This photo is no longer available.</p>}
     {message.removed ? <p className="reading-text">Message removed</p> : message.body && <MessageText body={message.body} mentions={message.mentions} />}
     {!message.removed && message.meetup && <ChatMessageMeetup meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}

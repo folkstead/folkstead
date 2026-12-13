@@ -27,7 +27,7 @@ export class CommunityAreasService {
       const areas: CommunityHome["areas"] = [];
       for (const { id } of communityAreas) {
         for (const source of this.sources) {
-          if (source.area === id && source.home && areaEnabled(row.community, id)) areas.push({ id, data: source.home(tx, row.membership) });
+          if (source.area === id && source.home && areaEnabled(row.community, id)) areas.push({ id, data: source.home(tx, { ...row.membership, community: row.community }) });
         }
       }
       return { areas };
@@ -45,7 +45,7 @@ export class CommunityAreasService {
       const sums = new Map<string, number>();
       for (const source of this.sources) {
         if (!source.unread) continue;
-        const members = rows.filter((row) => areaEnabled(row.community, source.area)).map((row) => row.member);
+        const members = rows.filter((row) => areaEnabled(row.community, source.area)).map((row) => ({ ...row.member, community: row.community }));
         if (members.length === 0) continue;
         for (const [memberId, unread] of source.unread(tx, members)) sums.set(memberId, (sums.get(memberId) ?? 0) + unread);
       }

@@ -6,7 +6,7 @@ import type { FeatureAvailabilities, FeatureAvailability, FeatureId } from "#con
 import type { StaffCommunityDetail, StaffCommunityList, UpdateStaffCommunityAccess } from "#contracts/staff-communities";
 import type { AppConfig } from "../config.js";
 import type { Database } from "#platform/api";
-import { APP_CONFIG, DATABASE, storedFeatureAvailability } from "#platform/api";
+import { APP_CONFIG, DATABASE, ScheduledPosts, storedFeatureAvailability } from "#platform/api";
 import { community, user } from "#platform/api/schema";
 import { staffCommunityChange } from "../db/schema.js";
 import { requireStaff } from "./staff-account.js";
@@ -30,7 +30,11 @@ function text(availability: FeatureAvailabilities) {
 // Platform staff set each community's plan and feature availability. They see nothing else about a community.
 @Injectable()
 export class StaffCommunitiesService {
-  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(ScheduledPosts) private readonly scheduled: ScheduledPosts,
+  ) {}
 
   list(accountId: string): StaffCommunityList {
     requireStaff(this.db, this.config, accountId);
@@ -49,7 +53,14 @@ export class StaffCommunitiesService {
     });
   }
 
-  update(accountId: string, id: string, { expected, ...next }: UpdateStaffCommunityAccess): StaffCommunityDetail {
+  // A saved change re-arms the scheduled-post timer, so what it makes available takes effect without waiting.
+  update(accountId: string, id: string, input: UpdateStaffCommunityAccess): StaffCommunityDetail {
+    const detail = this.save(accountId, id, input);
+    this.scheduled.arm();
+    return detail;
+  }
+
+  private save(accountId: string, id: string, { expected, ...next }: UpdateStaffCommunityAccess): StaffCommunityDetail {
     return this.db.transaction((tx) => {
       requireStaff(tx, this.config, accountId);
       const current = this.find(tx, id);

@@ -70,11 +70,11 @@ class AppModule {
     const chat = ChatModule.register(database.db, auth, config, conversations, directMessages, shareables);
     // Core reads Home and unread totals through the areas' sources; the same module objects are reused so Nest builds each once.
     const areaSources = areaSourcesFrom([chat, meetups], [ChatAreaSource, MeetupsAreaSource]);
-    const communities = CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"), areaSources);
+    const communities = CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"), areaSources, scheduled);
     return {
       module: AppModule,
       imports: [ChatFeedWakeupsModule, meetups, conversations, chat,
-        directMessages, StaffModule.register(database.db, auth, config),
+        directMessages, StaffModule.register(database.db, auth, config, scheduled),
         UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth, members, scheduled),
         communities, InvitationsModule.register(database.db, auth, config, mail, communities, members, chatPosts),
         MembersModule.register(database.db, auth, config, members)],

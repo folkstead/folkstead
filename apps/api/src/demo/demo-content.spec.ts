@@ -16,6 +16,7 @@ import { demoTimeZone } from "./demo-content.js";
 import { homePath, meetupsHome } from "../testing/meetups-home.js";
 import { openTestApp } from "../testing/test-app.js";
 import { communityHomeSchema } from "#communities/contracts";
+import { featureEnabled } from "#platform/api";
 import * as platformSchema from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
@@ -202,7 +203,7 @@ it("turns on celebrations for Rummikub's Joined date and posts one card for a me
   const mary = await enter("mary-b");
   const rummikub = required((await communityIds(mary)).get("Rummikub"), "Rummikub");
   const settings = required(app.db.select().from(schema.profileCelebrationSettings).where(eq(schema.profileCelebrationSettings.communityId, rummikub)).get(), "settings");
-  expect(settings.celebrations).toBe("on");
+  expect(featureEnabled(required(app.db.select().from(platformSchema.community).where(eq(platformSchema.community.id, rummikub)).get(), "community"), "celebrations")).toBe(true);
   expect(app.db.select().from(schema.profileCelebrationSettings).all()).toHaveLength(1);
   const consents = app.db.select().from(schema.profileCelebrationConsent).all();
   expect(consents).toHaveLength(1);

@@ -51,7 +51,6 @@ function validInvitation(db: Pick<Database, "select">, token: string, email: str
     purpose: community.purpose,
     guidelines: community.guidelines,
     chatHistory: community.chatHistory,
-    joinNotices: community.joinNotices,
     features: { featureSwitches: community.featureSwitches, plan: community.plan, featureAvailability: community.featureAvailability },
   }).from(invitation).innerJoin(community, eq(invitation.communityId, community.id))
     .where(and(
@@ -182,7 +181,7 @@ export class InvitationsService {
       this.lifecycle.joined(tx, { communityId: link.communityId, membershipId });
       // After the lifecycle, so the newcomer sees their own join notice. The owner's setting is read in this same transaction, so a
       // notice is never posted after it is turned off; whether Chat takes it is Chat's call.
-      if (link.joinNotices === "on") {
+      if (featureEnabled(link.features, "join-notices")) {
         this.posts.post(tx, { id: link.communityId, ...link.features }, { kind: "member-joined", memberId: membershipId }, now);
       }
       tx.update(invitation).set({ acceptedAt: now }).where(eq(invitation.id, link.id)).run();

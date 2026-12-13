@@ -7,7 +7,7 @@ import type { PhotoPlace } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { chatPhoto } from "./schema.js";
 import { ChatPhotoFiles, photoNotFound } from "./chat-photo-files.js";
-import { requirePhotosOn, requireUploadCapacity } from "./chat-photo-records.js";
+import { requireUploadCapacity } from "./chat-photo-records.js";
 import { DATABASE, encodePhoto } from "#platform/api";
 
 type ReadDatabase = Pick<Database, "select">;
@@ -33,13 +33,12 @@ export class ChatPhotosService {
     @Inject(ChatPhotoFiles) private readonly files: ChatPhotoFiles,
   ) {}
 
-  // Stores one photo for the member to attach to a message in the place. `authorize` is the place's own access rule: it
-  // returns the uploading member, or throws. The operation key makes a retry return the same photo.
+  // Stores one photo for the member to attach to a message in the place. `authorize` is the place's own access rule, its
+  // photo switch included: it returns the uploading member, or throws. The operation key makes a retry return the same photo.
   async upload(
     communityId: string, place: PhotoPlace, operationKey: string, data: unknown, authorize: (db: ReadDatabase) => { id: string },
   ): Promise<ChatPhotoUpload> {
     const member = authorize(this.db);
-    requirePhotosOn(this.db, communityId, place);
     if (!Buffer.isBuffer(data) || data.length === 0) throw invalidPhoto();
     if (data.length > chatPhotoMaxBytes) throw new PayloadTooLargeException({ code: "CHAT_PHOTO_TOO_LARGE" });
     const fingerprint = createHash("sha256").update(data).digest("hex");
@@ -60,7 +59,6 @@ export class ChatPhotosService {
     try {
       return this.db.transaction((tx) => {
         const current = authorize(tx);
-        requirePhotosOn(tx, communityId, place);
         const now = new Date();
         requireUploadCapacity(tx, communityId, current.id, now);
         const row = tx.insert(chatPhoto).values({

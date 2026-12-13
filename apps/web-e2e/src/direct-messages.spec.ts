@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { directConversationListSchema } from "#direct-messages/contracts";
-import { createCommunity, invite, join, openMessageActions, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, openMessageActions, setFeature, signUp } from "./fixtures.js";
 
 const unavailablePage = "This page is unavailable.";
 const cannotSend = "You can’t send messages in this conversation.";
@@ -265,28 +265,24 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect(page.getByRole("radio", { name: "Member access changed" })).toBeVisible();
     await expect(page.getByRole("radio", { name: "Message removed" })).toHaveCount(0);
 
-    // The owner turns direct messages off: history stays readable, composing and starting are gone.
-    await page.goto(`/c/${community.slug}/admin/privacy-and-access`);
-    const setting = page.getByRole("form", { name: "Direct Messages", exact: true });
-    await setting.getByRole("radio", { name: "Off", exact: true }).check();
-    await setting.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("Direct messages setting saved.", { exact: true })).toBeVisible();
+    // The owner turns Direct Messages off on the Features page: conversations are hidden, and nothing is deleted.
+    await setFeature(page, community.slug, "Direct Messages", "Off");
     for (const member of [aspen, birch]) {
       await member.goto(conversationUrl);
-      await expect(member.getByText("Direct messages are turned off in Direct Garden.", { exact: true })).toBeVisible();
+      await expect(member.getByRole("heading", { name: unavailablePage, exact: true })).toBeVisible();
       await expect(member.getByLabel("Message", { exact: true })).toHaveCount(0);
-      await expect(message(member, "Hello Birch, welcome.")).toBeVisible();
-      await expect(member.getByRole("link", { name: "New message" })).toHaveCount(0);
+      await expect(message(member, "Hello Birch, welcome.")).toHaveCount(0);
     }
     await birch.goto(`/c/${community.slug}/chat/messages/new`);
-    await expect(birch.getByText("Direct messages are turned off in Direct Garden.", { exact: true })).toBeVisible();
-    await expect(birch.getByLabel("Find a member")).toHaveCount(0);
-    await page.goto(`/c/${community.slug}/admin/privacy-and-access`);
-    await page.getByRole("form", { name: "Direct Messages", exact: true }).getByRole("radio", { name: "On", exact: true }).check();
-    await page.getByRole("form", { name: "Direct Messages", exact: true }).getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("Direct messages setting saved.", { exact: true })).toBeVisible();
+    await expect(birch.getByRole("heading", { name: unavailablePage, exact: true })).toBeVisible();
+    await birch.goto(`/c/${community.slug}/chat`);
+    await expect(feeds(birch).getByRole("link", { name: "Messages" })).toHaveCount(0);
+    await expect(birch.getByRole("link", { name: "New message" })).toHaveCount(0);
+    expect((await birch.request.get(`/api/communities/${community.id}/direct-messages`)).status()).toBe(404);
+    await setFeature(page, community.slug, "Direct Messages", "On");
     await aspen.reload();
     await expect(aspen.getByLabel("Message", { exact: true })).toBeVisible();
+    await expect(message(aspen, "Hello Birch, welcome.")).toBeVisible();
     await birch.goto(`/c/${community.slug}/chat`);
     await expect(birch.getByRole("link", { name: "New message" })).toBeVisible();
 

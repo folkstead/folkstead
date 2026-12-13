@@ -71,12 +71,11 @@ export const profileRequiredDismissal = sqliteTable("profile_required_dismissal"
 ]);
 
 /**
- * Whether Community Chat celebrates milestones of one Date field. No row means off with no field. The field is a full-date,
- * active Date field; archiving it turns celebrations off. Saving never changes the layout revision.
+ * Which Date field Community Chat celebrates while the `celebrations` feature is on. No row means no field. The field is a
+ * full-date, active Date field; archiving it clears the choice. Saving never changes the layout revision.
  */
 export const profileCelebrationSettings = sqliteTable("profile_celebration_settings", {
   communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),
-  celebrations: text("celebrations", { enum: ["on", "off"] }).notNull().default("off"),
   fieldId: text("field_id"),
 }, (table) => [
   foreignKey({ columns: [table.communityId, table.fieldId], foreignColumns: [profileDateField.communityId, profileDateField.id] }),

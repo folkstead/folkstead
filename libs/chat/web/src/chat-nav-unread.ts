@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import { chatUnreadSummarySchema } from "#chat/contracts";
 import { api, communityPath } from "#platform/web";
 import { refreshDirectUnread, useDirectInbox } from "./direct-inbox";
@@ -14,11 +16,14 @@ export function chatUnreadChanged() {
 
 /**
  * The total for the Chat navigation item: unread messages in Community Chat and Announcements plus unread direct
- * messages in unmuted conversations. It recounts on arrival, on every page change, on focus, and when a Chat page
+ * messages in unmuted conversations while Direct Messages is on. It recounts on arrival, on every page change, on focus, and when a Chat page
  * says a read position moved; Chat pages also push live direct-message changes into it.
  */
-export function useChatNavUnread(communityId: string, location: string) {
+export function useChatNavUnread(community: Pick<Community, "id" | "features">, location: string) {
+  const communityId = community.id;
+  const directOn = hasFeature(community, "direct-messages");
   const [shared, setShared] = useState(0);
+  // With Direct Messages off nothing is read and nothing counts, whatever an earlier read left.
   const direct = useDirectInbox(communityId).unread ?? 0;
   useEffect(() => {
     setShared(0);
@@ -29,7 +34,7 @@ export function useChatNavUnread(communityId: string, location: string) {
       void api(communityPath(communityId) + "/chat/unread", chatUnreadSummarySchema, { cache: "no-store", signal: controller.signal }).then((summary) => {
         if (!controller.signal.aborted) setShared(summary.announcements + summary.community);
       }).catch(() => undefined);
-      void refreshDirectUnread(communityId, controller.signal);
+      if (directOn) void refreshDirectUnread(communityId, controller.signal);
     };
     const visible = () => { if (document.visibilityState === "visible") recount(); };
     recount();
@@ -42,6 +47,6 @@ export function useChatNavUnread(communityId: string, location: string) {
       document.removeEventListener("visibilitychange", visible);
       changed.removeEventListener("change", recount);
     };
-  }, [communityId, location]);
-  return shared + direct;
+  }, [communityId, directOn, location]);
+  return shared + (directOn ? direct : 0);
 }

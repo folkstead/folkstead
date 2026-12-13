@@ -7,6 +7,7 @@ import { readMigrationFiles } from "drizzle-orm/migrator";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { openDatabase } from "../db/database.js";
+import { communityFeatures } from "#platform/api";
 import { community } from "#platform/api/schema";
 
 const journalSchema = z.object({ entries: z.array(z.object({ tag: z.string() })) });
@@ -55,8 +56,8 @@ it("backfills each community's zone from its most recent Meetup, and UTC when it
     try {
       const zones = Object.fromEntries(upgraded.db.select({ slug: community.slug, zone: community.timeZone }).from(community).all().map(({ slug, zone }) => [slug, zone]));
       expect(zones).toEqual({ with: "Europe/Paris", without: "UTC", other: "Australia/Perth" });
-      expect(upgraded.db.select({ joinNotices: community.joinNotices, attendanceNotices: community.attendanceNotices }).from(community).all())
-        .toEqual(Array(3).fill({ joinNotices: "on", attendanceNotices: "on" }));
+      // Both notices are on, now as the default of their switches.
+      for (const row of upgraded.db.select().from(community).all()) expect(communityFeatures(row)).toEqual(expect.arrayContaining(["join-notices", "attendance-notices"]));
     } finally {
       upgraded.close();
     }

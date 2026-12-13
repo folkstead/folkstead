@@ -11,6 +11,8 @@ import type { HomeCardProps, HomeLoad } from "./home-card";
 
 export interface UnreadWatcherProps {
   communityId: string;
+  /** The open community, for a watcher whose area has features of its own that may be off. */
+  community: Community;
   pathname: string;
   /** Reports the area's current count. The frame shows it on the area's tab, and the watcher resets it to zero when it unmounts. */
   onCount: (count: number) => void;

@@ -479,11 +479,13 @@ to private conversations. Owners can turn direct messages off.
   update its read state, or receive its live updates. Check this on every
   operation. Owners and platform staff have no access. Anyone else gets the
   same response as for a conversation that does not exist.
-- An owner can turn **Direct messages** off under **Admin → Privacy & Access**.
-  The setting is on by default, including for existing communities. When it is
-  off, members cannot start conversations or send messages. Existing
-  conversations stay readable, and blocking and reporting still work. Owners
-  cannot see who messages whom.
+- An owner can turn **Direct Messages** off under **Admin → Features**. It is
+  on by default, including for existing communities. Since
+  [Community features](community-features.md#slice-10-chat-sub-features)
+  Slice 10, off hides conversations and keeps them: members see none and can
+  send none, and everything returns when it is turned on again. Blocks stay in
+  force, and reports already made stay open for review. Owners cannot see who
+  messages whom.
 - Limit how many new conversations a member can start per day. Set the number
   from pilot evidence.
 

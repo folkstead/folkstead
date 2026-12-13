@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useEffect } from "react";
+import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import { directConversationListSchema, directEventSchema, directUnreadSummarySchema } from "#direct-messages/contracts";
 import type { DirectConversation } from "#direct-messages/contracts";
 import { api, communityPath, openEventStream, rememberCount } from "#platform/web";
@@ -12,15 +14,13 @@ import { onChatScopeReset } from "#messaging/web";
 export type DirectInbox = {
   status: "idle" | "loading" | "ready" | "error";
   items: readonly DirectConversation[];
-  /** Whether the community lets members start conversations and send. Unknown until the list loads. */
-  enabled: boolean;
   /** Unread messages across unmuted conversations, or null until it has been read. */
   unread: number | null;
 };
 
 export type DirectWakeup = "open" | { conversationId: string | null };
 
-const idle: DirectInbox = { status: "idle", items: [], enabled: true, unread: null };
+const idle: DirectInbox = { status: "idle", items: [], unread: null };
 const maxPages = 10;
 const entries = new Map<string, DirectInbox>();
 const listeners = new Set<() => void>();
@@ -59,19 +59,17 @@ export async function loadDirectInbox(communityId: string) {
       try {
         const items: DirectConversation[] = [];
         let cursor: string | null = null;
-        let enabled = true;
         for (let page = 0; page < maxPages; page++) {
           const query: string = cursor ? "?limit=50&cursor=" + encodeURIComponent(cursor) : "?limit=50";
           const result = await api(path(communityId) + query, directConversationListSchema, { cache: "no-store" });
           items.push(...result.items);
-          enabled = result.enabled;
           cursor = result.nextCursor;
           if (!cursor) break;
         }
         const summary = await api(path(communityId) + "/summary", directUnreadSummarySchema, { cache: "no-store" });
         if (scope === generation) {
           rememberCount("direct-conversations", communityId, items.length);
-          set(communityId, { status: "ready", items, enabled, unread: summary.unread });
+          set(communityId, { status: "ready", items, unread: summary.unread });
         }
       } catch {
         if (scope === generation && directInbox(communityId).status !== "ready") set(communityId, { status: "error" });
@@ -175,8 +173,10 @@ export function retainDirectInbox(communityId: string) {
   };
 }
 
-export function useLiveDirectInbox(communityId: string) {
-  useEffect(() => retainDirectInbox(communityId), [communityId]);
+/** Direct Messages off makes no request and opens no stream: the inbox is never retained. */
+export function useLiveDirectInbox(community: Pick<Community, "id" | "features">) {
+  const on = hasFeature(community, "direct-messages");
+  useEffect(() => on ? retainDirectInbox(community.id) : undefined, [community.id, on]);
 }
 
 export function useDirectInbox(communityId: string) {

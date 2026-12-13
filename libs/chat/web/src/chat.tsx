@@ -143,7 +143,6 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
     }
     if (chatAttachment(key)) releaseAttachment(photo);
     else composer.attach(restored);
-    if (code === "CHAT_PHOTOS_DISABLED") composer.setPhotosOff(true);
     composer.setPhotoError(reason);
     composer.setAnnouncement(reason);
   }
@@ -186,7 +185,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
       const photoReason = request.attachment?.kind === "photo" ? photoRefusal(caught, source.kind === "direct" ? "direct" : "chat") : undefined;
       if (request.attachment?.kind === "photo" && photoReason) {
         if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) returnPhoto(request, request.attachment, photoReason, refused);
-      } else if (source.onSendRefused && (refused === "DIRECT_CONVERSATION_UNAVAILABLE" || refused === "DIRECT_MESSAGES_DISABLED")) {
+      } else if (source.onSendRefused && refused === "DIRECT_CONVERSATION_UNAVAILABLE") {
         // Retrying cannot help, so the words and any photo go back to the draft and the conversation says why it is closed.
         saveChatOutbound(key, undefined);
         if (mounted.current) {

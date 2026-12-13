@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { areaOn, parseTabOrder } from "#contracts/areas";
 import type { AreaId } from "#contracts/areas";
-import { effectiveFeatures, featureRecords, parseFeatureAvailability, parseFeatureSwitches } from "#contracts/features";
+import { effectiveFeatures, featureChoice, featureLock, featureRecords, parseFeatureAvailability, parseFeatureSwitches } from "#contracts/features";
 import type { FeatureAccess, FeatureAvailabilities, FeatureId, FeatureSwitches } from "#contracts/features";
 import type { Database } from "./database.js";
 import { activeCommunityAccount, missingCommunity } from "./membership.guard.js";
@@ -53,6 +53,14 @@ export function featureEnabled(row: FeatureRow, id: FeatureId): boolean {
   return communityFeatures(row).includes(id);
 }
 
+/**
+ * True when the owner's own choice for the feature is on and it is not locked, whatever is above it. For work that must
+ * settle while a parent is off, such as a celebration that comes due while Chat is off; everything else uses featureEnabled.
+ */
+export function featureChosen(row: FeatureRow, id: FeatureId): boolean {
+  return featureChoice(storedFeatureSwitches(row), id) === "on" && featureLock(id, communityFeatureAccess(row)) === null;
+}
+
 /** A feature that is off answers exactly as a missing community does. */
 export function requireFeature(row: FeatureRow, id: FeatureId): void {
   if (!featureEnabled(row, id)) throw missingCommunity();
@@ -63,14 +71,23 @@ export function areaEnabled(row: FeatureRow, areaId: AreaId): boolean {
   return areaOn(communityFeatures(row), areaId);
 }
 
+function activeCommunities(db: Pick<Database, "select">, accountId: string, test: (row: FeatureRow) => boolean): string[] {
+  return db.select({ id: community.id, featureSwitches: community.featureSwitches, plan: community.plan, featureAvailability: community.featureAvailability }).from(membership)
+    .innerJoin(user, eq(user.id, membership.accountId))
+    .innerJoin(community, eq(community.id, membership.communityId))
+    .where(activeCommunityAccount(accountId)).all()
+    .filter(test).map(({ id }) => id);
+}
+
 /**
  * The ids of the account's active communities where the area is on. One query; the switches are read in the application, so
  * nothing depends on a database's JSON functions. Takes the database or a transaction.
  */
 export function communitiesWithArea(db: Pick<Database, "select">, accountId: string, area: AreaId): string[] {
-  return db.select({ id: community.id, featureSwitches: community.featureSwitches, plan: community.plan, featureAvailability: community.featureAvailability }).from(membership)
-    .innerJoin(user, eq(user.id, membership.accountId))
-    .innerJoin(community, eq(community.id, membership.communityId))
-    .where(activeCommunityAccount(accountId)).all()
-    .filter((row) => areaEnabled(row, area)).map(({ id }) => id);
+  return activeCommunities(db, accountId, (row) => areaEnabled(row, area));
+}
+
+/** As communitiesWithArea, for a feature that is not an area, such as Announcements. */
+export function communitiesWithFeature(db: Pick<Database, "select">, accountId: string, id: FeatureId): string[] {
+  return activeCommunities(db, accountId, (row) => featureEnabled(row, id));
 }

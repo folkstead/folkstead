@@ -5,7 +5,7 @@ import type { MessagePhotos, PhotoPlace } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { APP_CONFIG, DATABASE } from "#platform/api";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
-import { claimedPhoto, claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "./chat-photo-records.js";
+import { claimedPhoto, claimPhoto, livePhoto, releasePhoto } from "./chat-photo-records.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type ReadDatabase = Pick<Database, "select">;
@@ -16,7 +16,6 @@ export class ChatMessagePhotos implements MessagePhotos {
   constructor(@Inject(ChatPhotoFiles) private readonly files: ChatPhotoFiles) {}
 
   claim(tx: Transaction, place: PhotoPlace, communityId: string, authorId: string, photoId: string, messageId: string) {
-    requirePhotosOn(tx, communityId, place);
     claimPhoto(tx, place, communityId, authorId, photoId, messageId);
   }
 
@@ -35,10 +34,6 @@ export class ChatMessagePhotos implements MessagePhotos {
 
   sweep() {
     return this.files.sweep();
-  }
-
-  enabled(db: ReadDatabase, communityId: string, place: PhotoPlace) {
-    return photosOn(db, communityId, place);
   }
 }
 

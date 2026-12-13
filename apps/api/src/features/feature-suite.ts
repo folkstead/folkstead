@@ -1,15 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import sharp from "sharp";
 import type { FeatureId } from "#contracts/features";
 import { chatFeedHead, chatMessage, chatPhoto } from "#chat/api";
 import { directConversation, directMessage } from "#direct-messages/api";
 import { reply, thread } from "#discussions/api";
 import { meetup, meetupBallot, meetupBallotOption, meetupRsvp } from "#meetups/api";
+import { generatedInvitationSchema } from "#invitations/contracts";
 import { membership } from "#platform/api/schema";
-import { directoryBadges, mondayAfternoon, optInToCall, profileBadges } from "../testing/community-world.js";
+import { profileCelebrationSettings, profileDateField, profileDateSettings } from "../db/schema.js";
+import { createPerson, directoryBadges, mondayAfternoon, optInToCall, profileBadges } from "../testing/community-world.js";
 import type { Person } from "../testing/community-world.js";
 import type { TestApp } from "../testing/test-app.js";
 
@@ -45,6 +47,11 @@ export interface FeatureSuiteEntry {
   }[];
   /** For endpoints that need rows to exist: makes them by direct database setup, so it runs whether the feature is on or off. `author` is the member who calls the endpoints. */
   records?: (world: SuiteWorld, author: SuiteMember) => Promise<Record<string, string>>;
+  /**
+   * For a feature that does its work in the background, such as an automatic post: makes it happen once and says whether the
+   * feature did it. Runs whether the feature is on or off; `owner` is the community's owner.
+   */
+  effect?: (world: SuiteWorld, owner: SuiteMember) => Promise<boolean>;
   /** For a feature that adds something about a member to a shared screen. */
   contribution?: {
     /** The moment at which a member who contributes shows it, for a contribution that depends on the time. The suite fakes the clock to it. */
@@ -60,7 +67,7 @@ const photoNotFound = "CHAT_PHOTO_NOT_FOUND";
 const threads = ({ communityId }: EndpointWorld) => "/api/communities/" + communityId + "/threads";
 
 /** Stores a small photo file and its row, attached to the message, as an upload that a message claimed would be. */
-async function storedPhoto({ app, communityId }: SuiteWorld, uploaderId: string, place: "community" | "direct" | "discussion", messageId: string) {
+async function storedPhoto({ app, communityId }: SuiteWorld, uploaderId: string, place: "community" | "announcements" | "direct" | "discussion", messageId: string) {
   const webp = await sharp({ create: { width: 8, height: 8, channels: 3, background: { r: 30, g: 120, b: 200 } } }).webp().toBuffer();
   const storageKey = randomUUID();
   mkdirSync(join(app.directory, "chat-photos", communityId), { recursive: true });
@@ -90,37 +97,54 @@ function ownerOf({ app, communityId }: SuiteWorld) {
   return owner.id;
 }
 
-/** A Community Chat message, written directly at the feed's next sequence. */
-function feedMessage({ app, communityId }: SuiteWorld, authorId: string, body: string) {
+/** A Chat message in the feed, written directly at the feed's next sequence. */
+function feedMessage({ app, communityId }: SuiteWorld, authorId: string, body: string, feed: "community" | "announcements" = "community") {
   return app.db.transaction((tx) => {
-    tx.insert(chatFeedHead).values({ communityId, feed: "community" }).onConflictDoNothing().run();
+    tx.insert(chatFeedHead).values({ communityId, feed }).onConflictDoNothing().run();
     const head = tx.update(chatFeedHead).set({ messageHead: sql`${chatFeedHead.messageHead} + 1` })
-      .where(and(eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, "community"))).returning({ sequence: chatFeedHead.messageHead }).get();
+      .where(and(eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed))).returning({ sequence: chatFeedHead.messageHead }).get();
     if (!head) throw new Error("Missing chat feed head");
     const id = randomUUID();
     const now = new Date();
     tx.insert(chatMessage).values({
-      id, communityId, feed: "community", authorId, createOperationKey: randomUUID(), createFingerprint: "suite", sequence: head.sequence, body, createdAt: now, updatedAt: now,
+      id, communityId, feed, authorId, createOperationKey: randomUUID(), createFingerprint: "suite", sequence: head.sequence, body, createdAt: now, updatedAt: now,
     }).run();
     return id;
   });
 }
 
 /**
- * For Chat and Direct Messages: a Community Chat message from the owner with a photo, one from the member, and a conversation between
- * the two holding a message with a photo from the owner. Written directly, so they exist whatever the switches say.
+ * For Chat, Announcements, and Photos in Community Chat: a Community Chat message from the owner with a photo, one from the
+ * member, and an announcement from the owner with a photo. Written directly, so they exist whatever the switches say.
  */
-async function chatRecords(world: SuiteWorld, author: SuiteMember) {
-  const { app, communityId } = world;
+async function feedRecords(world: SuiteWorld, author: SuiteMember) {
   const ownerId = ownerOf(world);
   const theirs = feedMessage(world, ownerId, "Suite message from the owner");
   const own = feedMessage(world, author.membershipId, "Suite message");
+  const announcement = feedMessage(world, ownerId, "Suite announcement", "announcements");
   await storedPhoto(world, ownerId, "community", theirs);
+  await storedPhoto(world, ownerId, "announcements", announcement);
+  return { theirs, own, announcement };
+}
+
+/**
+ * For Direct Messages and its photos: the conversation between the owner and the member, holding a message with a photo from
+ * the owner. A community has one conversation per pair, so a second entry reuses it.
+ */
+async function directRecords(world: SuiteWorld, author: SuiteMember) {
+  const { app, communityId } = world;
+  const ownerId = ownerOf(world);
+  const [lowMemberId = ownerId, highMemberId = author.membershipId] = [ownerId, author.membershipId].sort();
+  const existing = app.db.select({ id: directConversation.id }).from(directConversation).where(and(
+    eq(directConversation.communityId, communityId), eq(directConversation.lowMemberId, lowMemberId), eq(directConversation.highMemberId, highMemberId),
+  )).get();
+  const first = existing && app.db.select({ id: directMessage.id }).from(directMessage)
+    .where(and(eq(directMessage.conversationId, existing.id), eq(directMessage.sequence, 1))).get();
+  if (existing && first) return { ownerId, conversationId: existing.id, directId: first.id };
   const now = new Date();
   const conversationId = randomUUID();
-  const [lowMemberId, highMemberId] = [ownerId, author.membershipId].sort();
   app.db.insert(directConversation).values({
-    id: conversationId, communityId, lowMemberId: lowMemberId ?? ownerId, highMemberId: highMemberId ?? author.membershipId, createdById: ownerId,
+    id: conversationId, communityId, lowMemberId, highMemberId, createdById: ownerId,
     createOperationKey: randomUUID(), createFingerprint: "suite", messageHead: 1, createdAt: now, lastActivityAt: now,
   }).run();
   const directId = randomUUID();
@@ -129,16 +153,63 @@ async function chatRecords(world: SuiteWorld, author: SuiteMember) {
     body: "Suite direct message", createdAt: now, updatedAt: now,
   }).run();
   await storedPhoto(world, ownerId, "direct", directId);
-  return { theirs, own, ownerId, conversationId, directId };
+  return { ownerId, conversationId, directId };
+}
+
+/** For Celebrations: a full-date field that the community celebrates, written directly so it exists whatever the switches say. */
+function celebrationRecords({ app, communityId }: SuiteWorld) {
+  const fieldId = randomUUID();
+  app.db.insert(profileDateSettings).values({ communityId, revision: 1 }).onConflictDoNothing().run();
+  app.db.insert(profileDateField).values({ id: fieldId, communityId, name: "Suite date", helpText: "", format: "full-date", archived: false, position: 99 }).run();
+  app.db.insert(profileCelebrationSettings).values({ communityId, fieldId }).run();
+  return Promise.resolve({ fieldId });
+}
+
+let joiners = 0;
+/** A new account joins through an invitation from the owner; true when Community Chat gained a join notice for it. */
+async function joinNoticePosted({ app, communityId }: SuiteWorld, owner: SuiteMember) {
+  joiners += 1;
+  const email = "suite-joiner-" + joiners + "@example.test";
+  const joiner = await createPerson(app, email);
+  const generated = await app.request("/api/communities/" + communityId + "/invitations/generate", { cookie: owner.cookie, json: { email } });
+  if (generated.status !== 201) throw new Error("The invitation was not made: " + generated.status);
+  const token = new URL(generatedInvitationSchema.parse(await generated.json()).url).pathname.split("/").at(-1) ?? "";
+  const accepted = await app.request("/api/invitations/" + token + "/accept", {
+    cookie: joiner.cookie, json: { displayName: "Joiner " + joiners, guidelinesAccepted: true, guidelines: "Be kind" },
+  });
+  if (accepted.status !== 201) throw new Error("The invitation was not accepted: " + accepted.status);
+  const joined = app.db.select({ id: membership.id }).from(membership)
+    .where(and(eq(membership.communityId, communityId), eq(membership.accountId, joiner.accountId))).get();
+  if (!joined) throw new Error("The joiner has no membership.");
+  return app.db.select({ id: chatMessage.id }).from(chatMessage)
+    .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.authorId, joined.id), eq(chatMessage.noticeKind, "member-joined"))).all().length > 0;
+}
+
+/** A Yes from the owner to a new Meetup, already past its delay, is published; true when its attendance notice was posted. */
+function attendanceNoticePosted(world: SuiteWorld, owner: SuiteMember) {
+  const { app, communityId } = world;
+  const { id: meetupId } = organizedMeetup(world, new Date("2040-01-15T15:00:00Z"), "confirmed");
+  app.db.insert(meetupRsvp).values({
+    communityId, meetupId, memberId: owner.membershipId, proposalRevision: 1, answer: "yes", participationMode: "in-person", version: 1,
+    chatNoticeDueAt: new Date(Date.now() - 1_000),
+  }).run();
+  app.publishDueAttendance(new Date());
+  const posted = app.db.select({ id: chatMessage.id }).from(chatMessage).where(and(
+    eq(chatMessage.communityId, communityId), eq(chatMessage.noticeKind, "meetup-attendance"), eq(chatMessage.noticeMeetupId, meetupId), isNull(chatMessage.removedAt),
+  )).all();
+  return Promise.resolve(posted.length > 0);
 }
 
 const community = ({ communityId }: EndpointWorld) => "/api/communities/" + communityId;
 const feedPath = (world: EndpointWorld) => community(world) + "/chat/community";
 const directPath = (world: EndpointWorld) => community(world) + "/direct-messages";
 const conversationPath = (world: EndpointWorld) => directPath(world) + "/" + world.records["conversationId"];
+const announcementsPath = (world: EndpointWorld) => community(world) + "/chat/announcements";
 const jpeg = { contentType: "image/jpeg", bytes: async () => new Uint8Array(await sharp({ create: { width: 8, height: 8, channels: 3, background: { r: 30, g: 120, b: 200 } } }).jpeg().toBuffer()) };
 // Fixed for the run, so repeating a write in one community replays it.
 const reactionKey = randomUUID();
+const announcementReactionKey = randomUUID();
+const directReactionKey = randomUUID();
 const editKey = randomUUID();
 
 const meetupsPath = ({ communityId }: EndpointWorld) => "/api/communities/" + communityId + "/meetups";
@@ -280,14 +351,12 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
     ],
   },
   {
-    // Chat, Announcements, and Direct Messages, which nests under Chat (decision 5). The photo routes answer every refusal with the
-    // photo-not-found code. The event streams never end, so chat-switch.spec.ts covers them; reports stay reachable to owners and staff.
+    // The event streams never end, so chat-switch.spec.ts covers them; reports stay reachable to owners and staff.
     id: "chat",
-    records: chatRecords,
+    records: feedRecords,
     endpoints: [
       { method: "GET", path: (world) => feedPath(world) + "/messages" },
       { method: "POST", path: (world) => feedPath(world) + "/messages", json: { body: "Suite new message" }, status: 201 },
-      { method: "GET", path: (world) => community(world) + "/chat/announcements/messages" },
       { method: "GET", path: (world) => feedPath(world) + "/changes?after=0" },
       { method: "GET", path: (world) => feedPath(world) + "/pins" },
       { method: "GET", path: (world) => feedPath(world) + "/read" },
@@ -298,18 +367,85 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
       { method: "GET", path: (world) => community(world) + "/chat/reports/mine" },
       { method: "GET", path: (world) => community(world) + "/chat/search?q=Suite" },
       { method: "GET", path: (world) => community(world) + "/chat/unread" },
-      { method: "POST", path: (world) => feedPath(world) + "/photos", status: 201, offCode: photoNotFound, upload: jpeg },
-      { method: "GET", path: (world) => feedPath(world) + "/messages/" + world.records["theirs"] + "/photo", offCode: photoNotFound },
+    ],
+  },
+  {
+    // Only the owner posts here, so the member reads, reacts, and reports. Its photos follow it and have no switch of their own.
+    id: "announcements",
+    records: feedRecords,
+    endpoints: [
+      { method: "GET", path: (world) => announcementsPath(world) + "/messages" },
+      { method: "GET", path: (world) => announcementsPath(world) + "/changes?after=0" },
+      { method: "GET", path: (world) => announcementsPath(world) + "/pins" },
+      { method: "GET", path: (world) => announcementsPath(world) + "/read" },
+      { method: "PUT", path: (world) => announcementsPath(world) + "/read", json: { sequence: 1 } },
+      {
+        method: "PUT", path: (world) => announcementsPath(world) + "/messages/" + world.records["announcement"] + "/reactions",
+        json: { emoji: "like", active: true, operationKey: announcementReactionKey },
+      },
+      { method: "GET", path: (world) => announcementsPath(world) + "/messages/" + world.records["announcement"] + "/report-preview" },
+      { method: "GET", path: (world) => announcementsPath(world) + "/messages/" + world.records["announcement"] + "/photo", offCode: photoNotFound },
+    ],
+  },
+  {
+    // Nests under Chat (decision 5). Chat hosts its report route.
+    id: "direct-messages",
+    records: directRecords,
+    endpoints: [
       { method: "GET", path: directPath },
       { method: "POST", path: directPath, jsonFrom: (world) => ({ memberId: world.records["ownerId"] }) },
       { method: "GET", path: (world) => directPath(world) + "/summary" },
       { method: "GET", path: conversationPath },
       { method: "GET", path: (world) => conversationPath(world) + "/messages" },
       { method: "POST", path: (world) => conversationPath(world) + "/messages", json: { body: "Suite new direct message" }, status: 201 },
+      { method: "GET", path: (world) => conversationPath(world) + "/changes?after=0" },
       { method: "GET", path: (world) => conversationPath(world) + "/read" },
+      { method: "PUT", path: (world) => conversationPath(world) + "/read", json: { sequence: 1 } },
+      {
+        method: "PUT", path: (world) => conversationPath(world) + "/messages/" + world.records["directId"] + "/reactions",
+        json: { emoji: "like", active: true, operationKey: directReactionKey },
+      },
       { method: "GET", path: (world) => conversationPath(world) + "/messages/" + world.records["directId"] + "/report-preview" },
+      { method: "PUT", path: (world) => conversationPath(world) + "/mute" },
+      { method: "DELETE", path: (world) => conversationPath(world) + "/mute" },
+      { method: "PUT", path: (world) => conversationPath(world) + "/block" },
+      { method: "DELETE", path: (world) => conversationPath(world) + "/block" },
+    ],
+  },
+  {
+    // Chat hosts the photo routes and answers every refusal with the photo-not-found code.
+    id: "direct-message-photos",
+    records: directRecords,
+    endpoints: [
       { method: "POST", path: (world) => conversationPath(world) + "/photos", status: 201, offCode: photoNotFound, upload: jpeg },
       { method: "GET", path: (world) => conversationPath(world) + "/messages/" + world.records["directId"] + "/photo", offCode: photoNotFound },
+    ],
+  },
+  {
+    id: "chat-photos",
+    records: feedRecords,
+    endpoints: [
+      { method: "POST", path: (world) => feedPath(world) + "/photos", status: 201, offCode: photoNotFound, upload: jpeg },
+      { method: "GET", path: (world) => feedPath(world) + "/messages/" + world.records["theirs"] + "/photo", offCode: photoNotFound },
+    ],
+  },
+  {
+    // Automatic posts have no endpoints of their own: the suite makes one happen and looks for the post.
+    id: "join-notices",
+    endpoints: [],
+    effect: joinNoticePosted,
+  },
+  {
+    id: "attendance-notices",
+    endpoints: [],
+    effect: attendanceNoticePosted,
+  },
+  {
+    // The owner's switch only: the celebrated field and each member's consent are kept while it is off.
+    id: "celebrations",
+    records: celebrationRecords,
+    endpoints: [
+      { method: "PUT", path: (world) => community(world) + "/profile-dates/me/" + world.records["fieldId"] + "/celebration", json: { consent: true } },
     ],
   },
 ];

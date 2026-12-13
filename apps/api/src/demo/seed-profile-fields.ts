@@ -79,7 +79,7 @@ export function seedProfileFields(tx: Transaction, communityId: string, { mainDa
 const dayMs = 24 * 3_600_000;
 
 /**
- * Turns celebrations on for the community's chosen date and records one member's consent, with a date whose first week
+ * Chooses the community's celebrated date (seedCommunity turns the feature on) and records one member's consent, with a date whose first week
  * ends today in the community's zone. Nothing is posted here: Chat's publisher posts the card once it is due, from 9:00
  * that day and within the hour of the seed, as it does for a member who consents in the app. The member must not
  * already have a value for the field.
@@ -94,7 +94,7 @@ export function seedCelebration(
   if (!field || field.format !== "full-date" || !membershipId) throw new Error("Unknown demo celebration " + celebration.field + " for " + celebration.member);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: demoTimeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   const start = new Date(Date.parse(today + "T00:00:00Z") - 7 * dayMs).toISOString().slice(0, 10);
-  tx.insert(schema.profileCelebrationSettings).values({ communityId, celebrations: "on", fieldId: field.id }).run();
+  tx.insert(schema.profileCelebrationSettings).values({ communityId, fieldId: field.id }).run();
   tx.insert(schema.profileDateEntry).values({ communityId, membershipId, fieldId: field.id, value: start, shared: true, version: 1 }).run();
   tx.insert(schema.profileCelebrationConsent).values({ communityId, membershipId, fieldId: field.id, consentedAt: now }).run();
 }

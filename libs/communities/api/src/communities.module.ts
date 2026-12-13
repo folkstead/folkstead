@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import { AUTH, DATABASE, MembershipGuard, SessionGuard } from "#platform/api";
+import { AUTH, DATABASE, MembershipGuard, ScheduledPostsModule, SessionGuard } from "#platform/api";
 import type { Database, SessionAuth } from "#platform/api";
 import { quietAreaSources } from "./area-sources.js";
 import { CommunityAreasService } from "./community-areas.service.js";
@@ -18,11 +18,14 @@ export class CommunitiesModule {
   /**
    * `logos` is the folder that holds logo files. The app reads logo uploads as raw bytes up to `logoMaxBytes`.
    * `areaSources` is the module that provides `AREA_SOURCES`; without one no area contributes to Home or unread totals.
+   * `scheduled` is the app's one `ScheduledPostsModule`, whose timer is re-armed when a feature switch is saved.
    */
-  static register(db: Database, auth: SessionAuth, logos: string, areaSources: DynamicModule = quietAreaSources()): DynamicModule {
+  static register(
+    db: Database, auth: SessionAuth, logos: string, areaSources: DynamicModule = quietAreaSources(), scheduled: DynamicModule = ScheduledPostsModule.register(db),
+  ): DynamicModule {
     return {
       module: CommunitiesModule,
-      imports: [areaSources],
+      imports: [areaSources, scheduled],
       providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: LOGO_DIRECTORY, useValue: logos }],
     };
   }

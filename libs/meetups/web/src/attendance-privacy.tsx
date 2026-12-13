@@ -74,7 +74,7 @@ export function AttendancePrivacySetting({ community, initial, onAccessDenied }:
         Show my name on Meetups I’m attending
       </label>
       <p className="hint">
-        Members of {community.name} see your name on Meetups you’ve said Yes or Maybe to{hasFeature(community, "chat") ? ", and in Chat attendance notices" : ""}.
+        Members of {community.name} see your name on Meetups you’ve said Yes or Maybe to{hasFeature(community, "attendance-notices") ? ", and in Chat attendance notices" : ""}.
         Other communities aren’t affected.
       </p>
       <InlineError>{action.status.message}</InlineError>

@@ -24,7 +24,6 @@ const noPhotos: MessagePhotos = {
   size: () => null,
   release() { /* nothing to release */ },
   sweep: () => Promise.resolve(),
-  enabled: () => false,
 };
 
 @Module({ providers: [{ provide: MESSAGE_PHOTOS, useValue: noPhotos }], exports: [MESSAGE_PHOTOS] })
@@ -193,7 +192,6 @@ it("lists conversations by latest activity with a stable cursor, unread counts, 
   await f.message(await f.send("alice", withAlice, "Hello Carol"));
   await f.message(await f.send("alice", withAlice, "Still there?"));
   const all = await list("carol");
-  expect(all.enabled).toBe(true);
   const relevant = all.items.filter((item) => [withBob, withAlice].includes(item.id));
   expect(relevant.map(({ id, unreadCount }) => [id, unreadCount])).toEqual([[withAlice, 2], [withBob, 1]]);
   const first = await list("carol", "?limit=1");

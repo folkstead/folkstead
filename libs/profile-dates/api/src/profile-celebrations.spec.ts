@@ -45,7 +45,10 @@ afterAll(async () => { await app.close(); });
 const base = (id: string) => "/api/communities/" + id + "/profile-dates";
 const celebrationsPath = (id: string) => base(id) + "/celebrations";
 const consentPath = (id: string, fieldId: string) => base(id) + "/me/" + fieldId + "/celebration";
-const off = { celebrations: "off", fieldId: null } as const;
+const none = { fieldId: null } as const;
+// The Celebrations feature switch is saved on the Features page, which this app does not serve, so specs set it directly.
+const setCelebrations = (id: string, mode: "on" | "off", availability = "{}") =>
+  app.db.update(community).set({ featureSwitches: JSON.stringify({ celebrations: mode }), featureAvailability: availability }).where(eq(community.id, id)).run();
 
 function setup(name: string) {
   const id = app.createCommunity(ownerAccountId, name, "Organizer");
@@ -92,14 +95,14 @@ async function ownCelebration(id: string, cookie = member) {
 }
 const candidatesIn = (id: string) => celebrationCandidates(app.db).filter(({ communityId }) => communityId === id);
 
-it("starts off with no field and lists only active full-date fields, in layout order, to the owner", async () => {
+it("starts with no field and lists only active full-date fields, in layout order, to the owner", async () => {
   const { id, sober, anniversary, saveLayout } = setup("Defaults");
   const read = async () => celebrationSettingsSchema.parse(await (await app.request(celebrationsPath(id), { cookie: owner })).json());
   // Nothing is listed until the community has a layout.
-  expect(await read()).toEqual({ ...off, fields: [] });
+  expect(await read()).toEqual({ ...none, fields: [] });
   await saveLayout(0);
   // The Sober Date is in the first section and the Anniversary in its subsection; the Birthday, the text field, and the archived date are not offered.
-  expect(await read()).toEqual({ ...off, fields: [{ id: sober.id, name: "Sober Date" }, { id: anniversary.id, name: "Anniversary" }] });
+  expect(await read()).toEqual({ ...none, fields: [{ id: sober.id, name: "Sober Date" }, { id: anniversary.id, name: "Anniversary" }] });
   expect(app.db.select().from(profileCelebrationSettings).where(eq(profileCelebrationSettings.communityId, id)).all()).toEqual([]);
 });
 
@@ -108,7 +111,7 @@ it("is for the owner of that community only", async () => {
   const second = setup("Elsewhere");
   await first.saveLayout(0);
   await second.saveLayout(0);
-  const turnOn = { celebrations: "on", fieldId: first.sober.id, expected: off };
+  const turnOn = { fieldId: first.sober.id, expected: none };
   expect((await app.request(celebrationsPath(first.id))).status).toBe(401);
   expect((await app.request(celebrationsPath(first.id), { method: "PUT", json: turnOn })).status).toBe(401);
   for (const cookie of [member, other]) {
@@ -122,44 +125,45 @@ it("is for the owner of that community only", async () => {
   expect((await app.request(celebrationsPath(first.id), { cookie: outsiderCookie })).status).toBe(404);
   expect((await putSettings(first.id, turnOn, outsiderCookie)).status).toBe(404);
   // A field of another community is not eligible here.
-  const foreign = await putSettings(first.id, { celebrations: "on", fieldId: second.sober.id, expected: off });
+  const foreign = await putSettings(first.id, { fieldId: second.sober.id, expected: none });
   expect(foreign.status).toBe(400);
-  expect(await (await app.request(celebrationsPath(first.id), { cookie: owner })).json()).toMatchObject(off);
+  expect(await (await app.request(celebrationsPath(first.id), { cookie: owner })).json()).toMatchObject(none);
   expect(app.db.select().from(profileCelebrationSettings).where(eq(profileCelebrationSettings.communityId, first.id)).all()).toEqual([]);
 });
 
-it("saves with the expected values, needs a field to turn on, and leaves the layout revision alone", async () => {
+it("saves the chosen field with the expected value, whatever the switch says, and leaves the layout revision alone", async () => {
   const { id, sober, anniversary, birthday, nickname, archivedDate, saveLayout } = setup("Saving");
   const revision = await saveLayout(0);
   const layoutRevision = async () => profileDateSettingsSchema.parse(await (await app.request(base(id) + "/settings", { cookie: owner })).json()).revision;
   const before = signals.count;
 
-  expect((await putSettings(id, { celebrations: "on", fieldId: null, expected: off })).status).toBe(400);
+  // Celebrations is off by default; the owner still chooses the date it will use.
   for (const fieldId of [birthday.id, nickname.id, archivedDate.id, randomUUID()]) {
-    const refused = await putSettings(id, { celebrations: "on", fieldId, expected: off });
+    const refused = await putSettings(id, { fieldId, expected: none });
     expect(refused.status, fieldId).toBe(400);
   }
-  expect((await putSettings(id, { celebrations: "on", fieldId: sober.id })).status).toBe(400);
-  expect((await putSettings(id, { celebrations: "on", fieldId: sober.id, expected: off, extra: true })).status).toBe(400);
+  expect((await putSettings(id, { fieldId: sober.id })).status).toBe(400);
+  expect((await putSettings(id, { fieldId: sober.id, expected: none, extra: true })).status).toBe(400);
+  expect((await putSettings(id, { celebrations: "on", fieldId: sober.id, expected: none })).status).toBe(400);
   expect(signals.count).toBe(before);
 
-  const saved = await putSettings(id, { celebrations: "on", fieldId: sober.id, expected: off });
+  const saved = await putSettings(id, { fieldId: sober.id, expected: none });
   expect(saved.status).toBe(200);
-  expect(celebrationSettingsSchema.parse(await saved.json())).toMatchObject({ celebrations: "on", fieldId: sober.id });
+  expect(celebrationSettingsSchema.parse(await saved.json())).toMatchObject({ fieldId: sober.id });
   expect(signals.count).toBe(before + 1);
   expect(await layoutRevision()).toBe(revision);
 
-  // The same values again are a no-op that succeeds, with no signal; stale expectations conflict.
-  expect((await putSettings(id, { celebrations: "on", fieldId: sober.id, expected: off })).status).toBe(200);
+  // The same value again is a no-op that succeeds, with no signal; a stale expectation conflicts.
+  expect((await putSettings(id, { fieldId: sober.id, expected: none })).status).toBe(200);
   expect(signals.count).toBe(before + 1);
-  const stale = await putSettings(id, { celebrations: "off", fieldId: sober.id, expected: off });
+  const stale = await putSettings(id, { fieldId: anniversary.id, expected: none });
   expect(stale.status).toBe(409);
   expect(await stale.json()).toMatchObject({ code: "COMMUNITY_SETTINGS_CONFLICT" });
-  expect(celebrationSettingsSchema.parse(await (await app.request(celebrationsPath(id), { cookie: owner })).json())).toMatchObject({ celebrations: "on", fieldId: sober.id });
+  expect(celebrationSettingsSchema.parse(await (await app.request(celebrationsPath(id), { cookie: owner })).json())).toMatchObject({ fieldId: sober.id });
 
-  const current = { celebrations: "on", fieldId: sober.id } as const;
-  expect((await putSettings(id, { celebrations: "on", fieldId: anniversary.id, expected: current })).status).toBe(200);
-  expect((await putSettings(id, { celebrations: "off", fieldId: null, expected: { celebrations: "on", fieldId: anniversary.id } })).status).toBe(200);
+  setCelebrations(id, "on");
+  expect((await putSettings(id, { fieldId: anniversary.id, expected: { fieldId: sober.id } })).status).toBe(200);
+  expect((await putSettings(id, { fieldId: null, expected: { fieldId: anniversary.id } })).status).toBe(200);
   expect(await layoutRevision()).toBe(revision);
 });
 
@@ -167,6 +171,7 @@ it("lets a member consent only for the celebrated field, withdraw any time, and 
   const { id, sober, anniversary, birthday, saveLayout } = setup("Consent");
   const revision = await saveLayout(0);
   expect(await ownCelebration(id)).toBeNull();
+  setCelebrations(id, "on");
 
   // Nothing is celebrated yet, so consent is refused, but withdrawing is always accepted.
   const refused = await putConsent(id, sober.id, { consent: true });
@@ -174,15 +179,14 @@ it("lets a member consent only for the celebrated field, withdraw any time, and 
   expect(await refused.json()).toMatchObject({ code: "PROFILE_CELEBRATION_UNAVAILABLE" });
   expect(await (await putConsent(id, sober.id, { consent: false })).json()).toEqual({ consent: false });
 
-  expect((await putSettings(id, { celebrations: "off", fieldId: sober.id, expected: off })).status).toBe(200);
-  expect(await ownCelebration(id)).toEqual({ fieldId: sober.id, celebrations: "off", consent: false });
-  // Consent is welcome while celebrations are paused, so a member can set it up first.
+  expect((await putSettings(id, { fieldId: sober.id, expected: none })).status).toBe(200);
+  expect(await ownCelebration(id)).toEqual({ fieldId: sober.id, consent: false });
   const before = signals.count;
   const given = await putConsent(id, sober.id, { consent: true });
   expect(given.status).toBe(200);
   expect(celebrationConsentSchema.parse(await given.json())).toEqual({ consent: true });
   expect(signals.count).toBe(before + 1);
-  expect(await ownCelebration(id)).toEqual({ fieldId: sober.id, celebrations: "off", consent: true });
+  expect(await ownCelebration(id)).toEqual({ fieldId: sober.id, consent: true });
   expect((await putConsent(id, sober.id, { consent: true })).status).toBe(200);
   expect(app.db.select().from(profileCelebrationConsent).where(eq(profileCelebrationConsent.communityId, id)).all()).toHaveLength(1);
 
@@ -193,7 +197,7 @@ it("lets a member consent only for the celebrated field, withdraw any time, and 
   expect((await putConsent(id, sober.id, { consent: true, membershipId: randomUUID() })).status).toBe(400);
 
   // Consent is the session's own: the owner's is separate, and nobody else reads it.
-  expect(await ownCelebration(id, owner)).toEqual({ fieldId: sober.id, celebrations: "off", consent: false });
+  expect(await ownCelebration(id, owner)).toEqual({ fieldId: sober.id, consent: false });
   const shared = await app.request("/api/communities/" + id + "/members/" + (app.db.select({ id: membership.id }).from(membership)
     .where(and(eq(membership.communityId, id), eq(membership.accountId, memberAccountId))).get()?.id ?? "") + "/profile", { cookie: owner });
   expect(shared.status).toBe(200);
@@ -213,12 +217,39 @@ it("lets a member consent only for the celebrated field, withdraw any time, and 
   const withdrawn = await putConsent(id, sober.id, { consent: false });
   expect(await withdrawn.json()).toEqual({ consent: false });
   expect((await putConsent(id, sober.id, { consent: false })).status).toBe(200);
-  expect(await ownCelebration(id)).toEqual({ fieldId: sober.id, celebrations: "off", consent: false });
+  expect(await ownCelebration(id)).toEqual({ fieldId: sober.id, consent: false });
   // Editing or clearing the date keeps consent.
   expect((await putConsent(id, sober.id, { consent: true })).status).toBe(200);
   const cleared = await app.request(base(id) + "/me/" + sober.id, { method: "DELETE", cookie: member, json: { expectedRevision: revision, expectedVersion: 1 } });
   expect(cleared.status).toBe(204);
   expect(await ownCelebration(id)).toMatchObject({ consent: true });
+});
+
+it("offers no consent while Celebrations is off, refuses both consenting and withdrawing, and keeps every consent", async () => {
+  const { id, sober, saveLayout } = setup("Consent switch");
+  await saveLayout(0);
+  expect((await putSettings(id, { fieldId: sober.id, expected: none })).status).toBe(200);
+  // Off by default: the field is chosen, but the profile offers nothing.
+  expect(await ownCelebration(id)).toBeNull();
+  for (const consent of [true, false]) {
+    const refused = await putConsent(id, sober.id, { consent });
+    expect(refused.status).toBe(404);
+    expect(await refused.json()).toMatchObject({ code: "COMMUNITY_NOT_FOUND" });
+  }
+  setCelebrations(id, "on");
+  expect((await putConsent(id, sober.id, { consent: true })).status).toBe(200);
+  const consents = () => app.db.select().from(profileCelebrationConsent).where(eq(profileCelebrationConsent.communityId, id)).all();
+  expect(consents()).toHaveLength(1);
+  // Off again, or held back by staff: hidden, with the choice and the consent kept.
+  for (const [mode, availability] of [["off", "{}"], ["on", '{"celebrations":"unavailable"}']] as const) {
+    setCelebrations(id, mode, availability);
+    expect(await ownCelebration(id)).toBeNull();
+    expect((await putConsent(id, sober.id, { consent: false })).status).toBe(404);
+    expect(consents()).toHaveLength(1);
+    expect(celebrationSettingsSchema.parse(await (await app.request(celebrationsPath(id), { cookie: owner })).json())).toMatchObject({ fieldId: sober.id });
+  }
+  setCelebrations(id, "on");
+  expect(await ownCelebration(id)).toEqual({ fieldId: sober.id, consent: true });
 });
 
 it("keeps consent inside its community and its own member", async () => {
@@ -227,14 +258,15 @@ it("keeps consent inside its community and its own member", async () => {
   await first.saveLayout(0);
   await second.saveLayout(0);
   for (const { id, sober } of [first, second]) {
-    expect((await putSettings(id, { celebrations: "on", fieldId: sober.id, expected: off })).status).toBe(200);
+    setCelebrations(id, "on");
+    expect((await putSettings(id, { fieldId: sober.id, expected: none })).status).toBe(200);
   }
   // Another community's field is unknown here, and a non-member has no consent to give.
   expect((await putConsent(first.id, second.sober.id, { consent: true })).status).toBe(404);
   expect((await putConsent(first.id, first.sober.id, { consent: true }, other)).status).toBe(404);
   expect((await app.request(consentPath(first.id, first.sober.id), { method: "PUT", json: { consent: true } })).status).toBe(401);
   expect((await putConsent(first.id, first.sober.id, { consent: true })).status).toBe(200);
-  expect(await ownCelebration(second.id)).toEqual({ fieldId: second.sober.id, celebrations: "on", consent: false });
+  expect(await ownCelebration(second.id)).toEqual({ fieldId: second.sober.id, consent: false });
   // Withdrawing for another community's field changes nothing there.
   expect((await putConsent(second.id, first.sober.id, { consent: false })).status).toBe(200);
   expect(await ownCelebration(first.id)).toMatchObject({ consent: true });
@@ -242,37 +274,40 @@ it("keeps consent inside its community and its own member", async () => {
   expect((await putConsent(first.id, first.sober.id, { consent: false })).status).toBe(404);
 });
 
-it("removes every consent when the celebrated field changes, and keeps them when celebrations are turned off", async () => {
+it("removes every consent when the celebrated field changes, and keeps them when Celebrations is turned off", async () => {
   const { id, sober, anniversary, saveLayout } = setup("Changing field");
   await saveLayout(0);
-  expect((await putSettings(id, { celebrations: "on", fieldId: sober.id, expected: off })).status).toBe(200);
+  setCelebrations(id, "on");
+  expect((await putSettings(id, { fieldId: sober.id, expected: none })).status).toBe(200);
   expect((await putConsent(id, sober.id, { consent: true })).status).toBe(200);
   expect((await putConsent(id, sober.id, { consent: true }, owner)).status).toBe(200);
   const consents = () => app.db.select().from(profileCelebrationConsent).where(eq(profileCelebrationConsent.communityId, id)).all();
   expect(consents()).toHaveLength(2);
 
-  expect((await putSettings(id, { celebrations: "off", fieldId: sober.id, expected: { celebrations: "on", fieldId: sober.id } })).status).toBe(200);
+  setCelebrations(id, "off");
   expect(consents()).toHaveLength(2);
   expect(candidatesIn(id)).toEqual([]);
+  setCelebrations(id, "on");
 
-  expect((await putSettings(id, { celebrations: "on", fieldId: anniversary.id, expected: { celebrations: "off", fieldId: sober.id } })).status).toBe(200);
+  expect((await putSettings(id, { fieldId: anniversary.id, expected: { fieldId: sober.id } })).status).toBe(200);
   expect(consents()).toEqual([]);
   // Choosing the first field again celebrates nobody until each member consents again.
   expect((await putConsent(id, anniversary.id, { consent: true })).status).toBe(200);
-  expect((await putSettings(id, { celebrations: "on", fieldId: sober.id, expected: { celebrations: "on", fieldId: anniversary.id } })).status).toBe(200);
+  expect((await putSettings(id, { fieldId: sober.id, expected: { fieldId: anniversary.id } })).status).toBe(200);
   expect(consents()).toEqual([]);
-  expect(await ownCelebration(id)).toEqual({ fieldId: sober.id, celebrations: "on", consent: false });
+  expect(await ownCelebration(id)).toEqual({ fieldId: sober.id, consent: false });
 
   expect((await putConsent(id, sober.id, { consent: true })).status).toBe(200);
-  expect((await putSettings(id, { celebrations: "off", fieldId: null, expected: { celebrations: "on", fieldId: sober.id } })).status).toBe(200);
+  expect((await putSettings(id, { fieldId: null, expected: { fieldId: sober.id } })).status).toBe(200);
   expect(consents()).toEqual([]);
   expect(await ownCelebration(id)).toBeNull();
 });
 
-it("turns celebrations off and removes consents when the layout archives the celebrated field", async () => {
+it("clears the chosen field and removes consents when the layout archives it, and leaves the switch as it was", async () => {
   const { id, sober, anniversary, saveLayout } = setup("Archiving");
   let revision = await saveLayout(0);
-  expect((await putSettings(id, { celebrations: "on", fieldId: sober.id, expected: off })).status).toBe(200);
+  setCelebrations(id, "on");
+  expect((await putSettings(id, { fieldId: sober.id, expected: none })).status).toBe(200);
   expect((await putConsent(id, sober.id, { consent: true })).status).toBe(200);
   const before = signals.count;
 
@@ -280,13 +315,14 @@ it("turns celebrations off and removes consents when the layout archives the cel
   revision = await saveLayout(revision, [anniversary.id]);
   expect(signals.count).toBe(before + 1);
   expect(celebrationSettingsSchema.parse(await (await app.request(celebrationsPath(id), { cookie: owner })).json())).toEqual({
-    celebrations: "on", fieldId: sober.id, fields: [{ id: sober.id, name: "Sober Date" }],
+    fieldId: sober.id, fields: [{ id: sober.id, name: "Sober Date" }],
   });
   expect(await ownCelebration(id)).toMatchObject({ consent: true });
 
   revision = await saveLayout(revision, [anniversary.id, sober.id]);
   expect(signals.count).toBe(before + 2);
-  expect(celebrationSettingsSchema.parse(await (await app.request(celebrationsPath(id), { cookie: owner })).json())).toEqual({ ...off, fields: [] });
+  expect(celebrationSettingsSchema.parse(await (await app.request(celebrationsPath(id), { cookie: owner })).json())).toEqual({ ...none, fields: [] });
+  expect(app.db.select({ switches: community.featureSwitches }).from(community).where(eq(community.id, id)).get()).toEqual({ switches: '{"celebrations":"on"}' });
   expect(app.db.select().from(profileCelebrationConsent).where(eq(profileCelebrationConsent.communityId, id)).all()).toEqual([]);
   expect(await ownCelebration(id)).toBeNull();
   expect(revision).toBe(3);
@@ -299,9 +335,10 @@ it("turns celebrations off and removes consents when the layout archives the cel
 it("signals once after each committed change that could make a celebration due, and not for a refused one", async () => {
   const { id, sober, saveLayout } = setup("Signals");
   const revision = await saveLayout(0);
+  setCelebrations(id, "on");
   let seen = signals.count;
   const added = () => { const delta = signals.count - seen; seen = signals.count; return delta; };
-  await putSettings(id, { celebrations: "on", fieldId: sober.id, expected: off });
+  await putSettings(id, { fieldId: sober.id, expected: none });
   expect(added()).toBe(1);
   await putConsent(id, sober.id, { consent: true });
   expect(added()).toBe(1);
@@ -325,12 +362,21 @@ it("finds the consenting, active members with a full date in a celebrating commu
   // A shared date without consent, and consent without the switch, celebrate nobody.
   expect(mine(id)).toEqual([]);
   expect(celebrationCommunities(app.db).some(({ communityId }) => communityId === id)).toBe(false);
-  await putSettings(id, { celebrations: "off", fieldId: sober.id, expected: off });
+  await putSettings(id, { fieldId: sober.id, expected: none });
+  setCelebrations(id, "on");
   await putConsent(id, sober.id, { consent: true });
+  setCelebrations(id, "off");
   expect(mine(id)).toEqual([]);
-  await putSettings(id, { celebrations: "on", fieldId: sober.id, expected: { celebrations: "off", fieldId: sober.id } });
+  expect(celebrationCommunities(app.db).some(({ communityId }) => communityId === id)).toBe(false);
+  setCelebrations(id, "on", '{"celebrations":"unavailable"}');
+  expect(mine(id)).toEqual([]);
+  setCelebrations(id, "on");
   expect(mine(id)).toEqual([dana]);
   expect(celebrationCommunities(app.db)).toContainEqual({ communityId: id, timeZone: "UTC" });
+  // The community's own choice counts, whatever Chat says, so a celebration that comes due while Chat is off is still settled.
+  app.db.update(community).set({ featureSwitches: '{"chat":"off","celebrations":"on"}' }).where(eq(community.id, id)).run();
+  expect(mine(id)).toEqual([dana]);
+  setCelebrations(id, "on");
 
   // The date does not have to be shared; the zone is the community's.
   await saveEntry(id, sober.id, "2021-02-06", revision, 1, false);

@@ -16,7 +16,7 @@ const community: Community = {
   purpose: "Share food.",
   guidelines: "Make room for everyone.",
   theme: "clay",
-  timeZone: "UTC", hasLogo: false, features: ["members-directory", "discussions", "meetups"],
+  timeZone: "UTC", hasLogo: false, features: ["members-directory", "discussions", "meetups", "chat", "announcements", "direct-messages"],
   membership: { displayName: "North", role: "owner" },
 };
 

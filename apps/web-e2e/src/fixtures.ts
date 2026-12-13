@@ -233,10 +233,24 @@ export async function saveSettings(page: Page) {
   await expect(page.getByText("Profile fields saved.", { exact: true })).toBeVisible();
 }
 
+/**
+ * On the Features page, opens one feature's page at any depth. Sub-features sit behind a "Sub-features" button on each
+ * parent's row, so collapsed buttons are expanded, outermost first, until the feature's link appears.
+ */
+export async function openFeature(page: Page, title: string) {
+  const main = page.getByRole("main");
+  const link = main.getByRole("link", { name: new RegExp(`^${title}`) });
+  await expect(main.getByRole("heading", { name: "Features", level: 1 })).toBeVisible();
+  // Each click moves a button from collapsed to expanded, so the first collapsed one is always a new one.
+  const collapsed = main.getByRole("button", { name: /^Sub-features/, expanded: false });
+  for (let clicks = 0; clicks < 20 && await link.count() === 0 && await collapsed.count() > 0; clicks++) await collapsed.first().click();
+  await link.click();
+}
+
 /** As the community owner, turns one feature On or Off on its page under Admin, then Features, and waits for the confirmation. */
 export async function setFeature(page: Page, slug: string, title: string, mode: "On" | "Off") {
   await page.goto(`/c/${slug}/admin/features`);
-  await page.getByRole("main").getByRole("link", { name: new RegExp(`^${title}`) }).click();
+  await openFeature(page, title);
   await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
   const radio = page.getByRole("radio", { name: mode, exact: true });
   if (await radio.isChecked()) return;

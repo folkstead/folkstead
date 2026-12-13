@@ -241,36 +241,12 @@ it("lets only the owner change the time zone, with the expected-value conflict c
   expect(app.db.select({ zone: community.timeZone }).from(community).where(eq(community.id, created.id)).get()).toEqual({ zone: "Asia/Tokyo" });
 });
 
-it("lets only the owner read and change the automatic post switches, with the expected-value conflict check", async () => {
-  const created = communitySchema.parse(await (await create({ ...draft, name: "Notice Settings" })).json());
-  const foreign = communitySchema.parse(await (await create({ ...draft, name: "Foreign Notices" }, outsiderCookie)).json());
-  const path = (id: string) => "/api/communities/" + id + "/settings/chat-notices";
-  const read = (id = created.id, cookie = ownerCookie) => app.request(path(id), { cookie });
-  const on = { joinNotices: "on", attendanceNotices: "on" };
-  const change = (json: object, id = created.id, cookie = ownerCookie) => app.request(path(id), { method: "PATCH", cookie, json });
-
-  expect(await (await read()).json()).toEqual(on);
-  expect((await read(created.id, "")).status).toBe(401);
-  expect((await read(created.id, outsiderCookie)).status).toBe(404);
-  expect((await read(foreign.id, ownerCookie)).status).toBe(404);
-  const otherAccount = app.db.select().from(user).where(eq(user.email, "outsider@example.test")).get();
-  if (!otherAccount) throw new Error("Expected a member account");
-  app.db.insert(membership).values({ id: randomUUID(), communityId: created.id, accountId: otherAccount.id, role: "member", displayName: "Notice visitor", createdAt: new Date() }).run();
-  expect((await read(created.id, outsiderCookie)).status).toBe(404);
-  expect((await change({ ...on, joinNotices: "off", expected: on }, created.id, outsiderCookie)).status).toBe(404);
-  expect((await change({ ...on, joinNotices: "off", expected: on }, foreign.id, ownerCookie)).status).toBe(404);
-
-  const off = { joinNotices: "off", attendanceNotices: "on" };
-  const saved = await change({ ...off, expected: on });
-  expect(saved.status).toBe(200);
-  expect(await saved.json()).toEqual(off);
-  expect(await (await read()).json()).toEqual(off);
-  expect(await (await read(foreign.id, outsiderCookie)).json()).toEqual(on);
-  expect((await change({ ...off, expected: on })).status).toBe(200);
-  const stale = await change({ joinNotices: "on", attendanceNotices: "off", expected: on });
-  expect(stale.status).toBe(409);
-  expect(await stale.json()).toHaveProperty("code", "COMMUNITY_SETTINGS_CONFLICT");
-  expect((await change({ joinNotices: "sometimes", attendanceNotices: "on", expected: off })).status).toBe(400);
-  expect((await change({ ...off })).status).toBe(400);
-  expect(await (await read()).json()).toEqual(off);
+it("no longer serves the settings the Features page replaced, and keeps Chat history", async () => {
+  const created = communitySchema.parse(await (await create({ ...draft, name: "Replaced Settings" })).json());
+  for (const setting of ["chat-notices", "chat-photos", "direct-message-photos", "direct-messages"]) {
+    const path = "/api/communities/" + created.id + "/settings/" + setting;
+    expect((await app.request(path, { cookie: ownerCookie })).status).toBe(404);
+    expect((await app.request(path, { method: "PATCH", cookie: ownerCookie, json: {} })).status).toBe(404);
+  }
+  expect((await app.request("/api/communities/" + created.id + "/settings/chat-history", { cookie: ownerCookie })).status).toBe(200);
 });
