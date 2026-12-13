@@ -962,7 +962,7 @@ The slice covers:
 
 ### Slice 12 · Profile Date celebrations
 
-- **Status:** in progress
+- **Status:** merged in #221
 - **Depends on:** Slice 9
 - **Parity:** C15, D5
 
