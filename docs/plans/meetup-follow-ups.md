@@ -759,10 +759,12 @@ modes, and keyboard focus is visible.
 
 ## 17. Attendance sharing from privacy settings
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 16, which edits the same RSVP form
 - **Gates:** none
 - **Parity:** M6, C15
+
+Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with merge on green.
 
 **Outcome** Whether a member's name shows on Meetups they attend comes from one
 per-community privacy setting, on by default, instead of a checkbox on every
