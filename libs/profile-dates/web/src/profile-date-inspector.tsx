@@ -158,7 +158,7 @@ export function FieldInspector({
         )),
       }} />}
       {messages}
-      <div className="row">
+      <div className="row dialog-actions">
         <Button type="button" className="date-compact-button" pending={pendingSave} onClick={onAdd}>Add field</Button>
         <Button type="button" variant="quiet" className="date-compact-button" onClick={onCancel}>Cancel</Button>
       </div>
@@ -170,7 +170,7 @@ export function FieldInspector({
         onMove={(container) => onMoveField(selectedField, fieldContainer.id, container)} />
       {locked && <p className="hint">Save or discard your changes to move or archive this field.</p>}
       {messages}
-      <div className="row spread">
+      <div className="row spread dialog-actions">
         <button type="button" className="date-text-button date-remove" aria-label={`Archive ${field.name.trim()}`}
           disabled={locked || !field.name.trim()} onClick={() => onArchive(selectedField, fieldContainer.id)}>Archive</button>
         {actions}
@@ -203,7 +203,7 @@ export function GroupInspector({ group, name: draftName, icon, parent, layout, p
     {locked && <p className="hint">Save or discard your changes to add or remove sections.</p>}
     {lastSection && <p className="hint" id={prefix + "last-section"}>A layout needs at least one section.</p>}
     {messages}
-    <div className="row spread">
+    <div className="row spread dialog-actions">
       <button type="button" className="date-text-button date-remove" aria-label={`Remove ${kind} ${name}`}
         disabled={locked || lastSection} aria-describedby={lastSection ? prefix + "last-section" : undefined} onClick={() => {
         changeLayout((current) => parent

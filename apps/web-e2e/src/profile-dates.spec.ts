@@ -237,6 +237,44 @@ test("owners arrange profile dates and members share them independently within e
     expect(discardBounds.y + discardBounds.height).toBeLessThanOrEqual(844);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await saveSettings(page);
+    // An add menu near the phone navigation opens upward, so every widget stays in view.
+    const addToMilestones = page.getByRole("button", { name: "Add widget to Milestones", exact: true });
+    const phoneNav = await page.getByRole("navigation", { name: "Community mobile", exact: true }).boundingBox();
+    if (!phoneNav) throw new Error("The phone navigation must be laid out.");
+    await addToMilestones.evaluate((button, navTop) => window.scrollBy(0, button.getBoundingClientRect().bottom - navTop + 16), phoneNav.y);
+    await addToMilestones.click();
+    const widgetChoices = page.locator(".date-add-menu-popup button");
+    const firstChoice = await widgetChoices.first().boundingBox();
+    const lastChoice = await widgetChoices.last().boundingBox();
+    if (!firstChoice || !lastChoice) throw new Error("The add menu must be laid out.");
+    expect(firstChoice.y).toBeGreaterThanOrEqual(0);
+    expect(lastChoice.y + lastChoice.height).toBeLessThanOrEqual(phoneNav.y);
+    await page.keyboard.press("Escape");
+    // With the on-screen keyboard open, the phone sheet sits above it with the name and the Save button in view.
+    await page.getByRole("button", { name: "Edit section Milestones", exact: true }).click();
+    const milestonesName = inspector.getByLabel("Section name", { exact: true });
+    await expect(milestonesName).toBeFocused();
+    await page.evaluate(() => {
+      const viewport = window.visualViewport;
+      if (!viewport) throw new Error("The browser must report the visual viewport.");
+      Object.defineProperty(viewport, "height", { configurable: true, value: 400 });
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    await expect.poll(async () => {
+      const sheet = await inspector.boundingBox();
+      const name = await milestonesName.boundingBox();
+      const save = await inspector.getByRole("button", { name: "Save", exact: true }).boundingBox();
+      if (!sheet || !name || !save) return false;
+      return sheet.y >= 0 && sheet.y + sheet.height <= 400 && name.y >= sheet.y && name.y + name.height <= save.y && save.y + save.height <= 400;
+    }).toBe(true);
+    await page.evaluate(() => {
+      const viewport = window.visualViewport;
+      if (!viewport) return;
+      Reflect.deleteProperty(viewport, "height");
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    await page.keyboard.press("Escape");
+    await expect(inspector).toHaveCount(0);
     await page.setViewportSize({ width: 1280, height: 1200 });
     await page.goto(sharedLink.pathname);
     await expect(page.getByText("Sober Date", { exact: true })).toBeVisible();
