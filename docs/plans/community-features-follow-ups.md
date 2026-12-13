@@ -262,31 +262,17 @@ the CI plan describes for a style move.
 
 ### Slice 5: One declaration for an on-demand member setting
 
-- **Status:** in progress
+- **Status:** merged in #252
 - **Merge:** on green
 
-Authorized by the user on Dec 13, 2026, at build start.
+Available to Call and Attendance Privacy each declare their `id` and `feature`
+once, in their library's `shell.ts`. The downloaded file exports only its
+loader and panel, `memberSetting` is gone, and so are the two tests that the
+declarations agreed. Nothing a member sees changed.
 
-**Outcome** A contributor adding a member setting writes its id and feature
-once.
-
-Available to Call and Attendance Privacy each declare `id` and `feature` in
-their library's shell (`onDemandMemberSetting`) and again in the downloaded
-file (`memberSetting`), and each has a test that the two agree. Both settings
-are on demand, and no setting uses `memberSetting` alone.
-
-- The shell keeps the one declaration. The downloaded file exports only its
-  loader and panel.
-- The two agreement tests are removed, since there is nothing left to
-  disagree.
-
-Files: `libs/platform/web/src/member-settings.tsx`; `shell.ts` and the
-setting's own file in `libs/usual-times/web/src` and `libs/meetups/web/src`;
-and their specs.
-
-**Verify** Type checks, the member settings specs, and both settings' specs
-pass. `apps/web/src/first-bundle.spec.ts` still passes, so neither setting's
-code joined the first bundle. The `available-to-call` browser journey passes.
+Rules: a member setting is declared with `onDemandMemberSetting` in its
+library's shell, and its own file exports a `MemberSettingPart` (`load` and
+`Panel`), never an id or a feature.
 
 ### Slice 6: Steady journeys for the header and the community logo
 
