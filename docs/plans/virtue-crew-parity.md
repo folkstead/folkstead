@@ -235,7 +235,7 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C12 | Meetup cards in Chat | Same | Done | Slice 2 |
 | C13 | Quick invite cards and shared Meetup photos in Chat | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slices 11 and 13 |
 | C14 | Mute Crew Chat or Announcements | Mute for direct messages | Partial | [Notifications](notifications.md) Slice 2 |
-| C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | Join and attendance notices (PR #91) with owner switches (Slice 9, PR #131) | Partial | [Chat follow-ups](chat-follow-ups.md) Slices 10 to 12: the tip, and celebrations with member consent (decision 7) |
+| C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | Join and attendance notices (PR #91) with owner switches (Slice 9, PR #131); Profile Date celebrations with member consent ([Slice 12](chat-follow-ups.md#slice-12--profile-date-celebrations), PR #221) | Partial | [Chat follow-ups](chat-follow-ups.md) Slices 10 and 11: the roundup and the tip |
 | C16 | Chat sounds | A tone for new messages while Folkstead is open, one tab plays, with a switch for each device on the Notifications page (PR #134) | Partial | [Chat follow-ups](chat-follow-ups.md#slice-7--chat-sounds) Slice 7: one sound, not two, when a push arrives for the same message, after [Notifications](notifications.md) Slice 2 |
 
 Folkstead also has message search, pins, and Discussions.
@@ -265,7 +265,7 @@ Source: `server/src/members.ts`, `client/src/profile.tsx`, `client/src/crew-prof
 | D2 | Profile photo and bio | A profile photo for each community membership, cropped to a square, plus owner-defined Text fields such as a multiline About Me, and Link and Choice fields | Done | Text fields shipped in [profile fields](profile-fields.md#additional-widgets) PR 1. Photos are [Chat follow-ups](chat-follow-ups.md#slice-3--profile-photos) Slice 3 |
 | D3 | Optional phone and email, shared with the crew or with chosen members | Phone and Email profile fields with member-chosen audiences, including Selected Members ([Slice B](profile-fields.md#slice-b--phone-and-email)) | Done | *Check* that an owner has added the fields |
 | D4 | Preferred Meetup areas | Choice fields | Partial | Likely configuration, once confirmed |
-| D5 | A sobriety date with separate choices for showing it and celebrating it | Profile Dates with per-field sharing | Partial | [Chat follow-ups](chat-follow-ups.md) Slice 12 (decision 7) |
+| D5 | A sobriety date with separate choices for showing it and celebrating it | Profile Dates with per-field sharing, and a separate consent to celebrate the date field the owner chooses ([Chat follow-ups](chat-follow-ups.md#slice-12--profile-date-celebrations) Slice 12, PR #221) | Done | |
 | D6 | Send a private message from a profile | Direct messages | Done | *Check* the entry point on the profile |
 | D7 | Block a member: no new messages, and contact details, call availability, grants, and reminders withdrawn | Block inside a direct conversation; it also hides the Available to call badge both ways (PR #215) | Partial | Extend as D3 and P6 arrive |
 
