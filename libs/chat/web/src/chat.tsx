@@ -20,7 +20,6 @@ import { dayDivider, groupsWithPrevious, useToday } from "./thread-messages";
 import { useThreadSync } from "./use-thread-sync";
 import type { ThreadSyncLinks } from "./use-thread-sync";
 import { useReadPosition } from "./use-read-position";
-import "./chat.css";
 
 export function chatPath(communityId: string, feed: ChatFeed) {
   return communityPath(communityId) + "/chat/" + feed;

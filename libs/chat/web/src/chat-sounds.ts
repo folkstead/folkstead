@@ -1,6 +1,7 @@
-import { useEffect } from "react";
-import { chatArrivalSchema } from "@folkstead/contracts/chat";
-import { communityPath, openEventStream } from "#platform/web";
+/*
+ * Chat's arrival sound on this device: the switch, the player, and the unlock that hears the member's first interaction.
+ * The app loads this at start, so it imports no schemas; the arrival stream that plays the sound is in `chat-frame.tsx`.
+ */
 
 /** The device's Chat sound switch. It belongs to the device, not the account or a community. */
 export const chatSoundsKey = "folkstead:chat-sounds";
@@ -157,21 +158,7 @@ export function listenForChatSoundUnlock() {
   window.addEventListener("keydown", unlock, { capture: true });
 }
 
-/** Plays the arrival tone for this community while its pages are open. Switching or leaving closes the stream. */
-export function useChatSounds(communityId: string) {
-  useEffect(() => {
-    if (typeof EventSource === "undefined") return;
-    listenForChatSoundUnlock();
-    const events = openEventStream(communityPath(communityId) + "/chat-arrivals");
-    events.addEventListener("wakeup", (event) => {
-      if (!(event instanceof MessageEvent) || typeof event.data !== "string") return;
-      try {
-        const arrival = chatArrivalSchema.safeParse(JSON.parse(event.data));
-        if (arrival.success && arrival.data.messageId) void devicePlayer().play();
-      } catch {
-        // An unreadable event is not an arrival.
-      }
-    });
-    return () => events.close();
-  }, [communityId]);
+/** Plays the arrival tone, when the member has unlocked sound on this device and left it on. */
+export function playChatSound() {
+  void devicePlayer().play();
 }

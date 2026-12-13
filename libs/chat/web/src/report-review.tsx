@@ -7,7 +7,6 @@ import { Button, Chip, EmptyState, Field, InlineError } from "@folkstead/ui/cont
 import { api, ApiError, NoticeContext, useCreateOperation, useOlderPages } from "#platform/web";
 import { chatPhotoUrl } from "#messaging/web";
 import { reportDate, reportFeedLabel } from "./chat-reports";
-import "./chat.css";
 
 /** Owners and staff review the same report shape; staff reports add the community's name. */
 export type ReviewedReport = ChatReportItem & { communityName?: string };

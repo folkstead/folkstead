@@ -1,24 +1,23 @@
 import { Link, Outlet, createRootRoute, createRoute, createRouter, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
-import type { ErrorComponentProps, ParsedLocation } from "@tanstack/react-router";
+import type { ParsedLocation } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { communitiesSchema, communitySchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
-import { staffCommunityDetailSchema, staffCommunityListSchema } from "@folkstead/contracts/staff-communities";
 import { invitationPreviewSchema } from "#invitations/contracts";
-import { staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "#chat/contracts";
+import { staffSessionSchema } from "#chat/contracts";
 import { Button, PageHeader, Toast } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
 import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
-import { api, ApiError, communityPath, forgetAccount, launchSlug, rememberedCommunityId, rememberLastCommunity, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
-import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "#community-admin/web";
-import { attendancePrivacy, meetupRoutes } from "#meetups/web";
-import { MessageMemberAction, chatRoutes } from "#chat/web";
-import { clearChatDrafts } from "#messaging/web";
-import { profileRoutes } from "#profile-dates/web";
-import { availableToCallSetting, usualTimesRoutes } from "#usual-times/web";
+import { api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, RouteFailure, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
+import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "#community-admin/web/shell";
+import { attendancePrivacy, meetupRoutes } from "#meetups/web/shell";
+import { chatRoutes, messageMemberAction } from "#chat/web/shell";
+import { clearChatDrafts } from "#messaging/web/shell";
+import { profileRoutes } from "#profile-dates/web/shell";
+import { availableToCallSetting, usualTimesRoutes } from "#usual-times/web/shell";
 import { communitiesRoutes } from "#communities/web";
-import { accountWork, areaSignInReturns } from "./areas";
+import { accountWork, areaSignInReturns, homeDownloads, startAreaParts } from "./areas";
 import type { SignInReturn } from "./areas";
 import { ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
@@ -26,14 +25,12 @@ import { NotificationsPage } from "./routes/notifications";
 import { AuthPage } from "./routes/auth";
 import { CommunityFrame } from "./routes/community-frame";
 import { CommunitySwitcher } from "./routes/community-switcher";
-import { discussionRoutes } from "#discussions/web";
+import { discussionRoutes } from "#discussions/web/shell";
 import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
 import { InvitationUnavailable, JoinPage } from "#invitations/web";
 import { CommunityHomePage } from "./routes/community-home";
-import { membersRoutes } from "#members/web";
-import { StaffCommunitiesPage, StaffCommunityPage } from "./routes/staff-communities";
-import { StaffReportPage, StaffReportsPage } from "./routes/staff-reports";
+import { membersRoutes } from "#members/web/shell";
 import { hostedBuild, hostedDemo } from "./hosted-demo";
 import { DebugLinks, useDebugLinks } from "./debug-links";
 import { useDisclosure } from "./menu";
@@ -270,22 +267,6 @@ function RouteUnavailable() {
   );
 }
 
-function RouteFailure({ reset }: ErrorComponentProps) {
-  const router = useRouter();
-  return (
-    <div className="status-page">
-      <PageHeader title="We couldn’t load this page.">Check your connection and try again.</PageHeader>
-      <div className="row">
-        <Button onClick={() => {
-          reset();
-          void router.invalidate();
-        }}>Try again</Button>
-        <Button asChild variant="secondary"><Link to="/communities">Your Communities</Link></Button>
-      </div>
-    </div>
-  );
-}
-
 /**
  * Remembers what a route verified before showing a page. A search-only change on that page, such as switching
  * Meetup views, reuses it; a new path, a retry, or reloading the same address checks again. Each router match
@@ -395,6 +376,8 @@ const community = createRoute({
     if (reused) return { community: reused };
     const current = await api(communityPath(params.slug), communitySchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError);
     context.verifiedCommunity.remember(location, preload, current);
+    // The frame's and Home's parts for the enabled areas start downloading while the page loads.
+    startAreaParts(current);
     return { community: current };
   },
   component: function CurrentCommunity() {
@@ -408,6 +391,10 @@ const community = createRoute({
 const home = createRoute({
   getParentRoute: () => community,
   path: "/home",
+  // Home's first render already has its cards, so nothing pops in. A failed download is Home's to show, with a retry.
+  loader: async ({ context }) => {
+    await Promise.allSettled(homeDownloads(context.community).map(({ part }) => part.load()));
+  },
   component: function Home() {
     const { community: current, email } = home.useRouteContext();
     return <CommunityHomePage key={email + "/" + current.id + "/" + current.membership.role} community={current} email={email} />;
@@ -429,11 +416,16 @@ const staffArea = createRoute({
   },
 });
 
+// Staff pages download when staff first open them, so members never download them.
+const staffReportPages = onDemand(() => import("./routes/staff-reports"));
+const staffCommunityPages = onDemand(() => import("./routes/staff-communities"));
+
 const staffReports = createRoute({
   getParentRoute: () => staffArea,
   path: "/reports",
-  loader: ({ abortController }) => api("/api/staff/chat-reports", staffChatReportListSchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError),
+  loader: async ({ abortController }) => (await staffReportPages.load()).loadStaffReports(abortController.signal),
   component: function StaffReports() {
+    const { StaffReportsPage } = staffReportPages.loaded();
     return <StaffReportsPage initial={staffReports.useLoaderData()} />;
   },
 });
@@ -441,11 +433,12 @@ const staffReports = createRoute({
 const staffReport = createRoute({
   getParentRoute: () => staffArea,
   path: "/reports/$reportId",
-  loader: ({ params, abortController }) => {
+  loader: async ({ params, abortController }) => {
     if (!idSearch(params.reportId)) notFound({ throw: true });
-    return api("/api/staff/chat-reports/" + encodeURIComponent(params.reportId), staffChatReportItemSchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError);
+    return (await staffReportPages.load()).loadStaffReport(params.reportId, abortController.signal);
   },
   component: function StaffReportDetail() {
+    const { StaffReportPage } = staffReportPages.loaded();
     return <StaffReportPage initial={staffReport.useLoaderData()} />;
   },
 });
@@ -453,8 +446,9 @@ const staffReport = createRoute({
 const staffCommunities = createRoute({
   getParentRoute: () => staffArea,
   path: "/communities",
-  loader: ({ abortController }) => api("/api/staff/communities", staffCommunityListSchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError),
+  loader: async ({ abortController }) => (await staffCommunityPages.load()).loadStaffCommunities(abortController.signal),
   component: function StaffCommunities() {
+    const { StaffCommunitiesPage } = staffCommunityPages.loaded();
     return <StaffCommunitiesPage initial={staffCommunities.useLoaderData()} />;
   },
 });
@@ -462,11 +456,12 @@ const staffCommunities = createRoute({
 const staffCommunity = createRoute({
   getParentRoute: () => staffArea,
   path: "/communities/$communityId",
-  loader: ({ params, abortController }) => {
+  loader: async ({ params, abortController }) => {
     if (!idSearch(params.communityId)) notFound({ throw: true });
-    return api("/api/staff/communities/" + encodeURIComponent(params.communityId), staffCommunityDetailSchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError);
+    return (await staffCommunityPages.load()).loadStaffCommunity(params.communityId, abortController.signal);
   },
   component: function StaffCommunityDetail() {
+    const { StaffCommunityPage } = staffCommunityPages.loaded();
     return <StaffCommunityPage detail={staffCommunity.useLoaderData()} />;
   },
 });
@@ -520,7 +515,7 @@ export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, community.addChildren([
-      home, legacyWelcome, ...membersRoutes(community, { MessageAction: MessageMemberAction }),
+      home, legacyWelcome, ...membersRoutes(community, { messageAction: { area: "chat", part: messageMemberAction } }),
       ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting, attendancePrivacy] }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
     ]), staffArea.addChildren([staffReports, staffReport, staffCommunities, staffCommunity])]),

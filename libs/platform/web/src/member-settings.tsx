@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import type { FeatureId } from "@folkstead/contracts/features";
+import type { OnDemand } from "./on-demand";
 
 /** A settings panel a feature adds to the member's own profile page. */
 export interface MemberSetting {
@@ -25,6 +26,20 @@ export function memberSetting<T>(setting: {
     async load(community, signal) {
       const data = await setting.load(community.id, signal);
       return (props) => <Panel community={community} initial={data} {...props} />;
+    },
+  };
+}
+
+/**
+ * A setting whose code downloads only when the profile page loads it. The page skips a setting whose feature is off
+ * before calling `load`, so an off feature downloads nothing. `id` and `feature` repeat what the downloaded setting declares.
+ */
+export function onDemandMemberSetting({ id, feature, part }: { id: string; feature: FeatureId | null; part: OnDemand<MemberSetting> }): MemberSetting {
+  return {
+    id,
+    feature,
+    async load(community, signal) {
+      return (await part.load()).load(community, signal);
     },
   };
 }

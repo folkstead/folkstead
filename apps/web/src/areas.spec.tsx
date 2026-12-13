@@ -7,15 +7,16 @@ it.each(communityAreas.map(({ id }) => id))("has a registry entry for %s with th
   expect(areaWeb[id].tab.to).toBe("/c/$slug/" + area?.contributes.tab?.path);
 });
 
-it("has a component for every Home card an area declares, and none it does not", () => {
+it("has a component for every Home card an area declares, and none it does not", async () => {
   for (const { id, contributes } of communityAreas) {
     const declared = (contributes.homeCards ?? []).map((card) => card.id).sort();
-    expect(areaWeb[id].home?.ids.slice().sort() ?? []).toEqual(declared);
+    const home = await areaWeb[id].home?.cards.load();
+    expect(home?.ids.slice().sort() ?? []).toEqual(declared);
   }
 });
 
-it("has an unread watcher for every area that counts unread items, and for no other", () => {
-  for (const { id, contributes } of communityAreas) expect(areaWeb[id].Unread !== undefined).toBe(contributes.unread === true);
+it("has an unread watcher for every area that counts unread items, and for no other", async () => {
+  for (const { id, contributes } of communityAreas) expect((await areaWeb[id].frame?.load())?.Unread !== undefined).toBe(contributes.unread === true);
 });
 
 it("reads Home's response only for the areas whose cards need data", () => {

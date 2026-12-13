@@ -2,8 +2,21 @@ import { Link } from "@tanstack/react-router";
 import { staffChatReportItemSchema, staffChatReportListSchema } from "#chat/contracts";
 import type { StaffChatReportItem, StaffChatReportList } from "#chat/contracts";
 import { BackLink, PageHeader } from "@folkstead/ui/controls";
-import { api } from "#platform/web";
+import { api, routeResourceError } from "#platform/web";
 import { ReportDetailView, ReportList, staffOutcomes } from "#chat/web";
+
+/*
+ * The staff reports pages and what their routes load. The router downloads this module when staff first open one of
+ * these pages, so members never download it.
+ */
+
+export function loadStaffReports(signal: AbortSignal) {
+  return api("/api/staff/chat-reports", staffChatReportListSchema, { signal, cache: "no-store" }).catch(routeResourceError);
+}
+
+export function loadStaffReport(reportId: string, signal: AbortSignal) {
+  return api("/api/staff/chat-reports/" + encodeURIComponent(reportId), staffChatReportItemSchema, { signal, cache: "no-store" }).catch(routeResourceError);
+}
 
 const staffNote = "Staff can see reported messages only, and each view is logged.";
 

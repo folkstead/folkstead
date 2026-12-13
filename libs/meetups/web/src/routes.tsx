@@ -1,18 +1,12 @@
 import { createRoute, notFound, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { meetupDetailSchema, meetupPageSchema } from "@folkstead/contracts/meetup";
-import { meetupBallotDetailSchema, meetupBallotListSchema } from "#meetups/contracts";
-import { api, idSearch, routeResourceError } from "#platform/web";
+import { areaPages, idSearch, onDemand, RouteFailure } from "#platform/web";
 import type { CommunityParent, OwnRouter } from "#platform/web";
-import { BallotDetails } from "./ballot-details";
-import { BallotForm } from "./ballot-form";
-import { MeetupDetails } from "./meetup-details";
-import { EditMeetup, MeetupForm } from "./meetup-form";
-import { MeetupList, MeetupListFailure } from "./meetup-list";
-import { meetupCompleted } from "./meetup-time";
-import { ballotPath, meetupListPath, meetupPath } from "./resource";
 import type { MeetupView } from "./resource";
+
+/** Meetups' pages, downloaded when a member first opens Meetups. A community with Meetups off never downloads them. */
+export const meetupsPages = onDemand(() => import("./meetups-pages"));
 
 const meetupViewStaleMs = 30_000;
 const meetupViewCacheMs = 5 * 60_000;
@@ -30,25 +24,22 @@ export function meetupRoutes(community: CommunityParent) {
     preloadStaleTime: meetupViewStaleMs,
     gcTime: meetupViewCacheMs,
     preloadGcTime: meetupViewCacheMs,
-    loader: async ({ context, deps, abortController }) => {
-      // Open ballots load beside the list, but a failed ballot load must not blank the Meetups.
-      const [page, ballots] = await Promise.all([
-        api(meetupListPath(context.community.id, deps.view), meetupPageSchema, { signal: abortController.signal }).catch(routeResourceError),
-        deps.view === "upcoming"
-          ? api(ballotPath(context.community.id), meetupBallotListSchema, { signal: abortController.signal }).catch(() => null)
-          : null,
-      ]);
-      return { page, ballots };
-    },
+    loader: async ({ context, deps, abortController }) =>
+      (await areaPages(context.community, "meetups", meetupsPages)).loadMeetups(context.community.id, deps.view, abortController.signal),
     component: function Meetups() {
+      const { MeetupList } = meetupsPages.loaded();
       const router = useRouter();
       useEffect(() => () => router.clearCache({ filter: (match) => match.routeId === meetups.id }), [router]);
       const view = meetups.useSearch<OwnRouter<typeof meetups>>().view ?? "upcoming";
       const { page, ballots } = meetups.useLoaderData<OwnRouter<typeof meetups>>();
       return <MeetupList community={meetups.useRouteContext<OwnRouter<typeof meetups>>().community} initial={page} ballots={ballots} view={view} />;
     },
-    errorComponent: function MeetupsFailure({ reset }: ErrorComponentProps) {
+    errorComponent: function MeetupsFailure(props: ErrorComponentProps) {
+      const { reset } = props;
       const router = useRouter();
+      // The list's own failure needs Meetups' pages; when they never arrived, the shared page offers the retry.
+      const MeetupListFailure = meetupsPages.peek()?.MeetupListFailure;
+      if (MeetupListFailure === undefined) return <RouteFailure {...props} />;
       return <MeetupListFailure community={meetups.useRouteContext<OwnRouter<typeof meetups>>().community} view={meetups.useSearch<OwnRouter<typeof meetups>>().view ?? "upcoming"} retry={() => {
         reset();
         void router.invalidate();
@@ -62,15 +53,10 @@ export function meetupRoutes(community: CommunityParent) {
     validateSearch: (search: Record<string, unknown>): { from?: string } =>
       idSearch(search.from) ? { from: search.from } : {},
     loaderDeps: ({ search }) => ({ from: idSearch(search.from) ? search.from : undefined }),
-    loader: async ({ context, deps, abortController }) => {
-      if (!deps.from) return undefined;
-      const source = await api(
-        meetupPath(context.community.id, deps.from), meetupDetailSchema, { signal: abortController.signal },
-      ).catch(routeResourceError);
-      if (!meetupCompleted(source)) notFound({ throw: true });
-      return source;
-    },
+    loader: async ({ context, deps, abortController }) =>
+      (await areaPages(context.community, "meetups", meetupsPages)).loadMeetupSource(context.community.id, deps.from, abortController.signal),
     component: function NewMeetup() {
+      const { MeetupForm } = meetupsPages.loaded();
       const source = newMeetup.useLoaderData<OwnRouter<typeof newMeetup>>();
       return <MeetupForm key={source?.id ?? "new"} community={newMeetup.useRouteContext<OwnRouter<typeof newMeetup>>().community} {...(source ? { source } : {})} />;
     },
@@ -79,7 +65,11 @@ export function meetupRoutes(community: CommunityParent) {
   const findATime = createRoute({
     getParentRoute: () => community,
     path: "/meetups/find-a-time",
+    loader: async ({ context }) => {
+      await areaPages(context.community, "meetups", meetupsPages);
+    },
     component: function FindATime() {
+      const { BallotForm } = meetupsPages.loaded();
       return <BallotForm community={findATime.useRouteContext<OwnRouter<typeof findATime>>().community} />;
     },
   });
@@ -87,11 +77,12 @@ export function meetupRoutes(community: CommunityParent) {
   const ballot = createRoute({
     getParentRoute: () => community,
     path: "/meetups/ballots/$ballotId",
-    loader: ({ context, params, abortController }) => {
+    loader: async ({ context, params, abortController }) => {
       if (!idSearch(params.ballotId)) notFound({ throw: true });
-      return api(ballotPath(context.community.id, params.ballotId), meetupBallotDetailSchema, { signal: abortController.signal }).catch(routeResourceError);
+      return (await areaPages(context.community, "meetups", meetupsPages)).loadBallot(context.community.id, params.ballotId, abortController.signal);
     },
     component: function Ballot() {
+      const { BallotDetails } = meetupsPages.loaded();
       const initial = ballot.useLoaderData<OwnRouter<typeof ballot>>();
       return <BallotDetails key={initial.id} community={ballot.useRouteContext<OwnRouter<typeof ballot>>().community} initial={initial} />;
     },
@@ -100,10 +91,10 @@ export function meetupRoutes(community: CommunityParent) {
   const meetup = createRoute({
     getParentRoute: () => community,
     path: "/meetups/$meetupId",
-    loader: ({ context, params, abortController }) => api(
-      meetupPath(context.community.id, params.meetupId), meetupDetailSchema, { signal: abortController.signal },
-    ).catch(routeResourceError),
+    loader: async ({ context, params, abortController }) =>
+      (await areaPages(context.community, "meetups", meetupsPages)).loadMeetup(context.community.id, params.meetupId, abortController.signal),
     component: function Meetup() {
+      const { MeetupDetails } = meetupsPages.loaded();
       const initial = meetup.useLoaderData<OwnRouter<typeof meetup>>();
       const { community: current, email } = meetup.useRouteContext<OwnRouter<typeof meetup>>();
       return <MeetupDetails key={initial.id} community={current} initial={initial} account={email} />;
@@ -113,10 +104,10 @@ export function meetupRoutes(community: CommunityParent) {
   const editMeetup = createRoute({
     getParentRoute: () => community,
     path: "/meetups/$meetupId/edit",
-    loader: ({ context, params, abortController }) => api(
-      meetupPath(context.community.id, params.meetupId), meetupDetailSchema, { signal: abortController.signal },
-    ).catch(routeResourceError),
+    loader: async ({ context, params, abortController }) =>
+      (await areaPages(context.community, "meetups", meetupsPages)).loadMeetup(context.community.id, params.meetupId, abortController.signal),
     component: function Edit() {
+      const { EditMeetup } = meetupsPages.loaded();
       const initial = editMeetup.useLoaderData<OwnRouter<typeof editMeetup>>();
       return <EditMeetup key={initial.id} community={editMeetup.useRouteContext<OwnRouter<typeof editMeetup>>().community} initial={initial} />;
     },

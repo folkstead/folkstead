@@ -8,7 +8,6 @@ import type { Community } from "@folkstead/contracts/community";
 import { BackLink, Button, Chip, EmptyState, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { api, ApiError, NoticeContext, useCreateOperation } from "#platform/web";
 import { attachmentQuote } from "./thread-messages";
-import "./chat.css";
 
 type Load =
   | { status: "loading" }

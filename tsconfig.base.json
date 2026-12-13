@@ -11,7 +11,11 @@
     // Library entry points: `#<area>/<layer>` is `libs/<area>/<layer>/src/index.ts`. Nx reads these paths to build
     // the project graph, so the module boundary rule applies to every library import. package.json `imports` repeats
     // the same patterns for Vite and Node. See Slice 10 in docs/plans/ci-and-monorepo-structure.md.
+    // A web library also has `#<area>/web/shell`, its `src/shell.ts`: what the app loads at start from it, such as its
+    // route declarations, while its pages download when first opened. It must come before `#*`, because TypeScript
+    // takes the first of two patterns whose text before the `*` is equally long.
     "paths": {
+      "#*/web/shell": ["./libs/*/web/src/shell.ts"],
       "#*": ["./libs/*/src/index.ts"],
       "#contracts/*": ["./libs/contracts/src/*.ts"],
       "#platform/api/schema": ["./libs/platform/api/src/schema.ts"],

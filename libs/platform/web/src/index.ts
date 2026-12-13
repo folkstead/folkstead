@@ -1,6 +1,7 @@
 // What every web feature builds on: the API client, the signed-in account, the native shell, shared state hooks,
 // how a community is shown, remembered list sizes, the device time zone, the display mode, the sign-in client and
-// sign-out, the community a device last opened, how posting times read, and the parent routes features attach to.
+// sign-out, the community a device last opened, how posting times read, the parent routes features attach to, the parts
+// of the app that download on demand, and what an area draws in the community frame and on Home.
 export { accountChange, accountHeaders, forgetAccount, reloadOnAccountChange, rememberAccount, withAccountQuery } from "./account";
 export { ApiError, api, apiAction, communityPath, jsonPost, sessionSchema } from "./api";
 export { auth } from "./auth-client";
@@ -16,9 +17,14 @@ export { chatSearch, chatSearchQuery, idSearch, requireCommunityOwner, routeReso
 export { accessDenied, formText, NoticeContext, useAction, useCreateOperation, useLoad, useNotice, useOlderPages, useRefreshedResource } from "./state";
 export type { ActionStatus, LoadState } from "./state";
 export { MemberBadges } from "./member-badges";
-export { memberSetting } from "./member-settings";
+export { memberSetting, onDemandMemberSetting } from "./member-settings";
 export type { MemberSetting } from "./member-settings";
 export { CommunityMark, CommunityPreview, communityLogo, memberPhoto } from "./community-mark";
 export type { CommunityAdminParent, CommunityParent, OwnRouter, ParentRoute, SecureParent } from "./routing";
 export type { HomeCardProps, HomeLoad } from "./home-card";
+export { dataCards, plainCards } from "./area-parts";
+export type { AreaFrame, AreaHome, HomeCardRender, HomeEntry, UnreadWatcherProps } from "./area-parts";
+export { areaPages, onDemand, useOnDemand } from "./on-demand";
+export type { OnDemand } from "./on-demand";
+export { RouteFailure } from "./route-failure";
 export { localZone } from "./time-zone";
