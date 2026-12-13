@@ -230,8 +230,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .confirm-dialog h2, .confirm-dialog p { margin: 0; }
 .confirm-dialog h2 { font-size: 1.125rem; }
 .confirm-dialog-wide { width: min(560px, 100vw - 32px); max-width: none; max-height: min(90dvh, 760px, var(--dialog-visible-height) - 2rem); }
-/* Keeps a dialog's buttons in view while its other content scrolls behind them. */
-.confirm-dialog .dialog-actions { position: sticky; bottom: 0; z-index: 1; margin-block-end: calc(-1 * var(--dialog-padding-end)); padding-block: var(--space-2) var(--dialog-padding-end); background: var(--card); }
+/* Keeps a dialog's buttons in view while its other content scrolls behind them. Sticky offsets count from inside the
+   dialog's padding, so the row reaches past it to the bottom edge and nothing shows below it. */
+.confirm-dialog .dialog-actions { position: sticky; bottom: calc(-1 * var(--dialog-padding-end)); z-index: 1; margin-block-end: calc(-1 * var(--dialog-padding-end)); padding-block: var(--space-2) var(--dialog-padding-end); background: var(--card); }
 @media (max-width: 560px) {
   .confirm-dialog-wide { inset: auto 0 var(--dialog-viewport-bottom, 0px); margin: 0; width: 100%; max-height: calc(var(--dialog-visible-height) * .9); border-width: 1px 0 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; --dialog-padding-end: calc(var(--space-4) + env(safe-area-inset-bottom)); }
 }
