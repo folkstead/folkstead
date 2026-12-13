@@ -21,10 +21,10 @@ const atcSetting = { id: "available-to-call", mode: "off" } as const;
 const follow: StaffCommunityAccess = { plan: "standard", availability: {} };
 const unavailable: StaffCommunityAccess = { plan: "standard", availability: { "members-directory": "unavailable" } };
 const available: StaffCommunityAccess = { plan: "standard", availability: { "members-directory": "available" } };
-// The Discussions, Meetups, and Chat features, which these specs leave as they are.
-const otherIds = ["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"];
-const discussionSettings = otherIds.map((id) => ({ id, mode: "on" }));
-const discussionAccess = otherIds.map((id) => ({ id, availability: "follow" }));
+// The Discussions, Meetups, and Chat features, which these specs leave as they are; Celebrations starts off.
+const otherIds = ["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices"];
+const discussionSettings = [...otherIds.map((id) => ({ id, mode: "on" })), { id: "celebrations", mode: "off" }];
+const discussionAccess = [...otherIds, "celebrations"].map((id) => ({ id, availability: "follow" }));
 
 let app: TestApp;
 let cookies: Record<Name, string>;

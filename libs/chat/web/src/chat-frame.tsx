@@ -30,8 +30,8 @@ export function useChatSounds(communityId: string) {
   }, [communityId]);
 }
 
-function ChatUnread({ communityId, pathname, onCount }: UnreadWatcherProps) {
-  const count = useChatNavUnread(communityId, pathname);
+function ChatUnread({ community, pathname, onCount }: UnreadWatcherProps) {
+  const count = useChatNavUnread(community, pathname);
   useEffect(() => {
     onCount(count);
   }, [count, onCount]);

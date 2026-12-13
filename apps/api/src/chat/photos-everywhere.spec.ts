@@ -65,11 +65,9 @@ async function expectHidden(response: Response) {
   expect(response.status).toBe(404);
   expect(await code(response)).toBe("CHAT_PHOTO_NOT_FOUND");
 }
-async function setSwitch(name: "direct-message-photos" | "discussion-photos", value: "on" | "off", expected: "on" | "off") {
-  // Photos in Discussions is a feature switch; the direct-message one is still a setting.
-  const response = name === "discussion-photos"
-    ? await f.app.request(`/api/communities/${f.communityId}/features/discussion-photos`, { cookie: f.cookies.owner, method: "PATCH", json: { mode: value, expectedMode: expected } })
-    : await f.app.request(settings(name), { cookie: f.cookies.owner, method: "PATCH", json: { directMessagePhotos: value, expectedDirectMessagePhotos: expected } });
+const featurePath = (name: string) => `/api/communities/${f.communityId}/features/${name}`;
+async function setSwitch(name: "chat-photos" | "direct-message-photos" | "discussion-photos", value: "on" | "off", expected: "on" | "off") {
+  const response = await f.app.request(featurePath(name), { cookie: f.cookies.owner, method: "PATCH", json: { mode: value, expectedMode: expected } });
   expect(response.status).toBe(200);
 }
 const idOf = async (response: Response) => z.object({ id: z.uuid() }).parse(await response.json()).id;
@@ -294,30 +292,38 @@ it("never lets a photo staged for one place be attached in another", async () =>
   expect((await sendFeed("community", "alice", { body: "x", photoId: forChat.id })).status).toBe(201);
 });
 
-it("lets only the owner turn direct-message photos off, and Discussion photos off and hidden", async () => {
+it("lets only the owner switch photos in direct messages and in Discussions, hides photos already sent while off, and keeps report evidence", async () => {
   const id = await f.between("bob", "carol");
   const sent = await f.message(await f.send("bob", id, "", { photoId: (await stage(directUpload(id), "bob")).id }));
+  const captioned = await f.message(await f.send("bob", id, "With words", { photoId: (await stage(directUpload(id), "bob")).id }));
   const topic = await idOf(await postThread("bob", { title: "Keep", body: "", photoId: (await stage(threads + "/photos", "bob")).id }));
-  expect(await (await get("owner", settings("direct-message-photos"))).json()).toEqual({ directMessagePhotos: "on" });
-  expect((await get("alice", settings("direct-message-photos"))).status).toBe(404);
-  expect((await f.app.request(settings("direct-message-photos"), { cookie: f.cookies.alice, method: "PATCH", json: { directMessagePhotos: "off", expectedDirectMessagePhotos: "on" } })).status).toBe(404);
-  const featurePath = `/api/communities/${f.communityId}/features/discussion-photos`;
-  expect((await f.app.request(featurePath, { cookie: f.cookies.alice, method: "PATCH", json: { mode: "off", expectedMode: "on" } })).status).toBe(404);
-  // The old setting is gone.
-  expect((await get("owner", settings("discussion-photos"))).status).toBe(404);
+  const reported = await f.app.request(f.base() + `/${id}/messages/${sent.id}/reports`, {
+    cookie: f.cookies.carol, headers: { "idempotency-key": randomUUID() }, json: { expectedMessageVersion: 1, reason: "Not welcome" },
+  });
+  expect(reported.status).toBe(201);
+  const report = `/api/communities/${f.communityId}/chat/reports/${chatReportReceiptSchema.parse(await reported.json()).id}`;
+  const before = Buffer.from(await (await get("carol", directPhoto(id, sent.id))).arrayBuffer());
+  for (const name of ["direct-message-photos", "discussion-photos"] as const) {
+    expect((await f.app.request(featurePath(name), { cookie: f.cookies.alice, method: "PATCH", json: { mode: "off", expectedMode: "on" } })).status).toBe(404);
+  }
+  // The old settings are gone.
+  for (const name of ["direct-message-photos", "discussion-photos", "chat-photos"]) expect((await get("owner", settings(name))).status).toBe(404);
   const stagedDirect = await stage(directUpload(id), "bob");
   const stagedDiscussion = await stage(threads + "/photos", "bob");
   await setSwitch("direct-message-photos", "off", "on");
-  const conflict = await f.app.request(settings("direct-message-photos"), {
-    cookie: f.cookies.owner, method: "PATCH", json: { directMessagePhotos: "on", expectedDirectMessagePhotos: "on" },
-  });
-  expect(conflict.status).toBe(409);
-  const refusedDirect = await uploadTo(directUpload(id), "bob", bytes(await jpeg(8, 8)));
-  expect([refusedDirect.status, await code(refusedDirect)]).toEqual([403, "CHAT_PHOTOS_DISABLED"]);
-  expect((await f.send("bob", id, "late", { photoId: stagedDirect.id })).status).toBe(403);
+  expect((await f.app.request(featurePath("direct-message-photos"), { cookie: f.cookies.owner, method: "PATCH", json: { mode: "on", expectedMode: "on" } })).status).toBe(409);
+  await expectHidden(await uploadTo(directUpload(id), "bob", bytes(await jpeg(8, 8))));
+  const late = await f.send("bob", id, "late", { photoId: stagedDirect.id });
+  expect([late.status, await code(late)]).toEqual([404, "COMMUNITY_NOT_FOUND"]);
   expect((await f.send("bob", id, "text still works")).status).toBe(201);
-  await expectImage(await get("carol", directPhoto(id, sent.id)));
-  expect(directMessagePageSchema.parse(await (await get("bob", f.base() + `/${id}/messages`)).json()).photosEnabled).toBe(false);
+  await expectHidden(await get("carol", directPhoto(id, sent.id)));
+  const hiddenPage = directMessagePageSchema.parse(await (await get("bob", f.base() + `/${id}/messages`)).json());
+  expect(hiddenPage.photosEnabled).toBe(false);
+  expect(hiddenPage.items.find((item) => item.id === sent.id)).toMatchObject({ sequence: sent.sequence, body: null, photo: null, photoHidden: true });
+  expect(hiddenPage.items.find((item) => item.id === captioned.id)).toMatchObject({ body: "With words", photo: null });
+  // A report already made keeps its photo for the owner.
+  expect(chatReportDetailSchema.parse(await (await get("owner", report)).json()).evidence).toMatchObject({ photo: { width: 40, height: 20 } });
+  await expectImage(await get("owner", report + "/photo"));
   // Discussions and Chat are unaffected until their own switches change.
   expect((await uploadTo(threads + "/photos", "bob", bytes(await jpeg(8, 8)))).status).toBe(201);
   await setSwitch("discussion-photos", "off", "on");
@@ -329,29 +335,39 @@ it("lets only the owner turn direct-message photos off, and Discussion photos of
   expect(textReply.status).toBe(201);
   await expectHidden(await get("carol", topicPhoto(topic)));
   expect(threadPageSchema.parse(await (await get("bob", threads)).json())).toMatchObject({ photosEnabled: false });
-  expect(threadPageSchema.parse(await (await get("bob", threads)).json()).items.find(({ id }) => id === topic)?.photo).toBeNull();
+  expect(threadPageSchema.parse(await (await get("bob", threads)).json()).items.find(({ id: item }) => item === topic)?.photo).toBeNull();
   expect(threadDetailSchema.parse(await (await get("bob", `${threads}/${topic}`)).json())).toMatchObject({ photosEnabled: false, photo: null });
   await setSwitch("direct-message-photos", "on", "off");
   await setSwitch("discussion-photos", "on", "off");
-  expect(directMessagePageSchema.parse(await (await get("bob", f.base() + `/${id}/messages`)).json()).photosEnabled).toBe(true);
+  const shownPage = directMessagePageSchema.parse(await (await get("bob", f.base() + `/${id}/messages`)).json());
+  expect(shownPage.photosEnabled).toBe(true);
+  expect(shownPage.items.find((item) => item.id === sent.id)?.photo).toEqual(sent.photo);
+  expect(Buffer.from(await (await get("carol", directPhoto(id, sent.id))).arrayBuffer()).equals(before)).toBe(true);
+  expect((await f.send("bob", id, "Back", { photoId: stagedDirect.id })).status).toBe(201);
   expect(threadPageSchema.parse(await (await get("bob", threads)).json()).photosEnabled).toBe(true);
   await expectImage(await get("carol", topicPhoto(topic)));
   // Announcements have no switch: turning off Community Chat photos leaves the owner's Announcement photos alone.
-  await f.app.request(settings("chat-photos"), { cookie: f.cookies.owner, method: "PATCH", json: { chatPhotos: "off", expectedChatPhotos: "on" } });
-  expect((await uploadTo(chat("announcements") + "/photos", "owner", bytes(await jpeg(8, 8)))).status).toBe(201);
-  expect((await uploadTo(chat("community") + "/photos", "bob", bytes(await jpeg(8, 8)))).status).toBe(403);
-  await f.app.request(settings("chat-photos"), { cookie: f.cookies.owner, method: "PATCH", json: { chatPhotos: "on", expectedChatPhotos: "off" } });
+  await setSwitch("chat-photos", "off", "on");
+  try {
+    expect((await uploadTo(chat("announcements") + "/photos", "owner", bytes(await jpeg(8, 8)))).status).toBe(201);
+    await expectHidden(await uploadTo(chat("community") + "/photos", "bob", bytes(await jpeg(8, 8))));
+  } finally {
+    await setSwitch("chat-photos", "on", "off");
+  }
 });
 
 it("offers Add a photo in direct messages only to a participant who can send", async () => {
   const id = await f.between("carol", "alice");
   f.setStatus("alice", "active");
-  await f.app.request(settings("direct-messages"), { cookie: f.cookies.owner, method: "PATCH", json: { directMessages: "off", expectedDirectMessages: "on" } });
-  const page = directMessagePageSchema.parse(await (await get("carol", f.base() + `/${id}/messages`)).json());
-  expect(page.photosEnabled).toBe(false);
-  const refused = await uploadTo(directUpload(id), "carol", bytes(await jpeg(8, 8)));
-  expect(refused.status).toBeGreaterThanOrEqual(400);
-  await f.app.request(settings("direct-messages"), { cookie: f.cookies.owner, method: "PATCH", json: { directMessages: "on", expectedDirectMessages: "off" } });
+  expect((await f.app.request(f.base() + `/${id}/block`, { cookie: f.cookies.alice, method: "PUT" })).status).toBe(200);
+  try {
+    const page = directMessagePageSchema.parse(await (await get("carol", f.base() + `/${id}/messages`)).json());
+    expect(page.photosEnabled).toBe(false);
+    const refused = await uploadTo(directUpload(id), "carol", bytes(await jpeg(8, 8)));
+    expect([refused.status, await code(refused)]).toEqual([409, "DIRECT_CONVERSATION_UNAVAILABLE"]);
+  } finally {
+    expect((await f.app.request(f.base() + `/${id}/block`, { cookie: f.cookies.alice, method: "DELETE" })).status).toBe(200);
+  }
   expect(directMessagePageSchema.parse(await (await get("carol", f.base() + `/${id}/messages`)).json()).photosEnabled).toBe(true);
 });
 

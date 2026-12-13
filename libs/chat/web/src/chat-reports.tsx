@@ -5,6 +5,7 @@ import type { ChatFeed, ChatMessage, ChatPage } from "@folkstead/contracts/chat"
 import { chatReportPreviewSchema, chatReportReasonMaxLength, chatReportReceiptSchema } from "#chat/contracts";
 import type { ChatReportFeed, ChatReportMine, ChatReportPreview } from "#chat/contracts";
 import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import { BackLink, Button, Chip, EmptyState, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { api, ApiError, NoticeContext, useCreateOperation } from "#platform/web";
 import { attachmentQuote } from "./thread-messages";
@@ -222,7 +223,7 @@ export function MyReportsPage({ community, initial, navigate }: {
             <div className="stack-tight">
               <strong>{reportFeedLabel(report.feed)}</strong>
               <span className="hint">Sent {reportDate(report.submittedAt)} · Expires {reportDate(report.expiresAt)}</span>
-              {report.feed !== "direct" && <a href={chatContextUrl(community.slug, report.feed, report.messageId)} onClick={link}>View message in Chat</a>}
+              {report.feed !== "direct" && (report.feed !== "announcements" || hasFeature(community, "announcements")) && <a href={chatContextUrl(community.slug, report.feed, report.messageId)} onClick={link}>View message in Chat</a>}
             </div>
             <Chip tone={report.status === "resolved" ? "success" : undefined}>{report.status === "resolved" ? "Resolved" : "Open"}</Chip>
           </div>

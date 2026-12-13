@@ -70,8 +70,8 @@ export class DirectMessageReportsService {
       if (audience === "unavailable") throw new ConflictException({ code: "CHAT_REPORT_NO_REVIEWER" });
       const now = new Date();
       requireReportCapacity(tx, communityId, member.id, now);
-      // The report keeps the photo for its evidence window, even if the message is removed meanwhile.
-      const photo = livePhoto(tx, communityId, messageId);
+      // The report keeps the photo the reporter can see for its evidence window, even if the message is removed meanwhile.
+      const photo = this.directMessages.photosShown(participant) ? livePhoto(tx, communityId, messageId) : undefined;
       const expiresAt = new Date(now.getTime() + chatReportEvidenceDays * day);
       if (photo) retainPhoto(tx, photo.id, expiresAt);
       const created = tx.insert(directMessageReport).values({

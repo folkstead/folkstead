@@ -1,0 +1,14 @@
+-- Chat's sub-features became switches. Each community keeps its choice: write only the value that differs from the record's default, plain string functions only.
+UPDATE `community` SET `feature_switches` = CASE WHEN substr(trim(`feature_switches`), 1, 1) = '{' AND trim(substr(trim(`feature_switches`), 2)) <> '}' THEN '{"direct-messages":"off",' || substr(trim(`feature_switches`), 2) ELSE '{"direct-messages":"off"}' END WHERE `direct_messages` = 'off';--> statement-breakpoint
+UPDATE `community` SET `feature_switches` = CASE WHEN substr(trim(`feature_switches`), 1, 1) = '{' AND trim(substr(trim(`feature_switches`), 2)) <> '}' THEN '{"direct-message-photos":"off",' || substr(trim(`feature_switches`), 2) ELSE '{"direct-message-photos":"off"}' END WHERE `direct_message_photos` = 'off';--> statement-breakpoint
+UPDATE `community` SET `feature_switches` = CASE WHEN substr(trim(`feature_switches`), 1, 1) = '{' AND trim(substr(trim(`feature_switches`), 2)) <> '}' THEN '{"chat-photos":"off",' || substr(trim(`feature_switches`), 2) ELSE '{"chat-photos":"off"}' END WHERE `chat_photos` = 'off';--> statement-breakpoint
+UPDATE `community` SET `feature_switches` = CASE WHEN substr(trim(`feature_switches`), 1, 1) = '{' AND trim(substr(trim(`feature_switches`), 2)) <> '}' THEN '{"join-notices":"off",' || substr(trim(`feature_switches`), 2) ELSE '{"join-notices":"off"}' END WHERE `join_notices` = 'off';--> statement-breakpoint
+UPDATE `community` SET `feature_switches` = CASE WHEN substr(trim(`feature_switches`), 1, 1) = '{' AND trim(substr(trim(`feature_switches`), 2)) <> '}' THEN '{"attendance-notices":"off",' || substr(trim(`feature_switches`), 2) ELSE '{"attendance-notices":"off"}' END WHERE `attendance_notices` = 'off';--> statement-breakpoint
+-- Celebrations is off by default; the chosen field stays in profile_celebration_settings.
+UPDATE `community` SET `feature_switches` = CASE WHEN substr(trim(`feature_switches`), 1, 1) = '{' AND trim(substr(trim(`feature_switches`), 2)) <> '}' THEN '{"celebrations":"on",' || substr(trim(`feature_switches`), 2) ELSE '{"celebrations":"on"}' END WHERE `id` IN (SELECT `community_id` FROM `profile_celebration_settings` WHERE `celebrations` = 'on');--> statement-breakpoint
+ALTER TABLE `community` DROP COLUMN `direct_messages`;--> statement-breakpoint
+ALTER TABLE `community` DROP COLUMN `chat_photos`;--> statement-breakpoint
+ALTER TABLE `community` DROP COLUMN `direct_message_photos`;--> statement-breakpoint
+ALTER TABLE `community` DROP COLUMN `join_notices`;--> statement-breakpoint
+ALTER TABLE `community` DROP COLUMN `attendance_notices`;--> statement-breakpoint
+ALTER TABLE `profile_celebration_settings` DROP COLUMN `celebrations`;

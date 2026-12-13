@@ -1,8 +1,8 @@
 import { Injectable, Module } from "@nestjs/common";
-import { and, asc, eq } from "drizzle-orm";
-import type { CelebrationMode, CelebrationSettings, ProfileDateSettings } from "#profile-dates/contracts";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import type { CelebrationSettings, ProfileDateSettings } from "#profile-dates/contracts";
 import type { Database, FeatureRow } from "#platform/api";
-import { activeCommunityMember } from "#platform/api";
+import { activeCommunityMember, featureChosen } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { profileCelebrationConsent, profileCelebrationSettings, profileDateEntry, profileDateField } from "./schema.js";
 import type { Transaction } from "./profile-date-grants.js";
@@ -10,8 +10,8 @@ import type { Transaction } from "./profile-date-grants.js";
 type ReadDatabase = Pick<Database, "select">;
 
 /**
- * A change that could make a celebration due is announced here after it commits: the owner's settings, a member's consent, any
- * date entry, or the layout. The celebration source (`CelebrationPosts`) listens and re-arms its timer.
+ * A change that could make a celebration due is announced here after it commits: the owner's chosen field, a member's consent, any
+ * date entry, or the layout. A saved feature switch re-arms the scheduled-post timer itself. The celebration source (`CelebrationPosts`) listens and re-arms its timer.
  */
 @Injectable()
 export class ProfileCelebrationChanges {
@@ -38,7 +38,7 @@ export class ProfileCelebrationChanges {
 @Module({ providers: [ProfileCelebrationChanges], exports: [ProfileCelebrationChanges] })
 export class ProfileCelebrationChangesModule {}
 
-export interface CelebrationValues { celebrations: CelebrationMode; fieldId: string | null }
+export interface CelebrationValues { fieldId: string | null }
 
 /** The active full-date Date fields an owner can choose, in layout order: sections, then each section's subsections. */
 export function eligibleCelebrationFields({ fields, layout }: ProfileDateSettings): CelebrationSettings["fields"] {
@@ -58,16 +58,16 @@ export function eligibleCelebrationFields({ fields, layout }: ProfileDateSetting
   return ordered;
 }
 
-/** No row means off with no field. */
+/** No row means no field. Whether celebrations post is the `celebrations` feature, not this. */
 export function readCelebrationValues(db: ReadDatabase, communityId: string): CelebrationValues {
-  const row = db.select({ celebrations: profileCelebrationSettings.celebrations, fieldId: profileCelebrationSettings.fieldId })
+  const row = db.select({ fieldId: profileCelebrationSettings.fieldId })
     .from(profileCelebrationSettings).where(eq(profileCelebrationSettings.communityId, communityId)).get();
-  return row ?? { celebrations: "off", fieldId: null };
+  return row ?? { fieldId: null };
 }
 
-export function writeCelebrationValues(tx: Transaction, communityId: string, { celebrations, fieldId }: CelebrationValues) {
-  tx.insert(profileCelebrationSettings).values({ communityId, celebrations, fieldId })
-    .onConflictDoUpdate({ target: profileCelebrationSettings.communityId, set: { celebrations, fieldId } }).run();
+export function writeCelebrationValues(tx: Transaction, communityId: string, { fieldId }: CelebrationValues) {
+  tx.insert(profileCelebrationSettings).values({ communityId, fieldId })
+    .onConflictDoUpdate({ target: profileCelebrationSettings.communityId, set: { fieldId } }).run();
 }
 
 /** Every consent for a field goes with the field being chosen, changed, or archived, so choosing it again celebrates nobody. */
@@ -97,12 +97,29 @@ export interface CelebrationCandidate {
 }
 
 /**
+ * The communities whose own Celebrations choice is on and not locked, with a chosen field, whatever Chat says: a celebration that
+ * comes due while Chat is off is still settled. The switches are read in the application, so no SQL depends on them.
+ */
+function celebratingCommunities(db: ReadDatabase) {
+  return db.select({
+    communityId: community.id, timeZone: community.timeZone,
+    features: { featureSwitches: community.featureSwitches, plan: community.plan, featureAvailability: community.featureAvailability },
+  }).from(profileCelebrationSettings)
+    .innerJoin(community, eq(community.id, profileCelebrationSettings.communityId))
+    .where(isNotNull(profileCelebrationSettings.fieldId)).orderBy(asc(community.id)).all()
+    .filter(({ features }) => featureChosen(features, "celebrations"));
+}
+
+/**
  * The one eligibility rule for celebrating: active members with a verified, active account who consented, in a community with
- * celebrations on and a chosen field that is still an active full-date Date field, and who have a value in it. `CelebrationPosts`
+ * Celebrations chosen and a chosen field that is still an active full-date Date field, and who have a value in it. `CelebrationPosts`
  * calls it both to find the next due time and inside its posting transaction, so the switch, field, consent, and membership are read
- * again at the moment of posting. Sharing a date is not consent, so the entry's audience is never read.
+ * again at the moment of posting. Sharing a date is not consent, so the entry's audience is never read. Nothing beyond the settings
+ * row is read for a community that has Celebrations off.
  */
 export function celebrationCandidates(db: ReadDatabase): CelebrationCandidate[] {
+  const communityIds = celebratingCommunities(db).map(({ communityId }) => communityId);
+  if (communityIds.length === 0) return [];
   const rows = db.select({
     communityId: community.id, timeZone: community.timeZone, membershipId: membership.id,
     features: { featureSwitches: community.featureSwitches, plan: community.plan, featureAvailability: community.featureAvailability },
@@ -124,14 +141,12 @@ export function celebrationCandidates(db: ReadDatabase): CelebrationCandidate[] 
       eq(profileDateEntry.communityId, membership.communityId), eq(profileDateEntry.membershipId, membership.id),
       eq(profileDateEntry.fieldId, profileDateField.id),
     ))
-    .where(and(eq(profileCelebrationSettings.celebrations, "on"), activeCommunityMember()))
+    .where(and(inArray(profileCelebrationSettings.communityId, communityIds), activeCommunityMember()))
     .orderBy(asc(community.id), asc(membership.id)).all();
   return rows.flatMap(({ value, ...row }) => value === null ? [] : [{ ...row, value }]);
 }
 
-/** The communities with celebrations on and a chosen field, and each one's time zone, for finding the next 9:00. */
+/** The communities with Celebrations chosen and a chosen field, and each one's time zone, for finding the next 9:00. */
 export function celebrationCommunities(db: ReadDatabase): Array<{ communityId: string; timeZone: string }> {
-  return db.select({ communityId: community.id, timeZone: community.timeZone }).from(profileCelebrationSettings)
-    .innerJoin(community, eq(community.id, profileCelebrationSettings.communityId))
-    .where(eq(profileCelebrationSettings.celebrations, "on")).orderBy(asc(community.id)).all();
+  return celebratingCommunities(db).map(({ communityId, timeZone }) => ({ communityId, timeZone }));
 }

@@ -1,9 +1,16 @@
 import { createRoute, notFound, useRouter, useRouterState } from "@tanstack/react-router";
+import { hasFeature } from "@folkstead/contracts/features";
+import type { FeatureId } from "@folkstead/contracts/features";
 import { areaPages, chatSearch, chatSearchQuery, idSearch, onDemand } from "#platform/web";
 import type { CommunityParent, OwnRouter } from "#platform/web";
 
 /** Chat's pages, downloaded when a member first opens Chat. A community with Chat off never downloads them. */
 export const chatPages = onDemand(() => import("./chat-pages"));
+
+/** A page of a feature that is off answers like a missing page, before any request or download. */
+function requireFeature(community: { features: readonly string[] }, id: FeatureId) {
+  if (!hasFeature(community, id)) notFound({ throw: true });
+}
 
 export function chatRoutes(community: CommunityParent) {
   const chat = createRoute({
@@ -20,7 +27,7 @@ export function chatRoutes(community: CommunityParent) {
       const current = chat.useRouteContext<OwnRouter<typeof chat>>().community;
       const message = chat.useSearch<OwnRouter<typeof chat>>().message;
       const initial = chat.useLoaderData<OwnRouter<typeof chat>>();
-      useLiveDirectInbox(current.id);
+      useLiveDirectInbox(current);
       return <ChatPageView key={initial.viewerMembershipId + ":community:" + (message ?? "live")} community={current} feed="community" initial={initial} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
     },
   });
@@ -30,15 +37,17 @@ export function chatRoutes(community: CommunityParent) {
     path: "/chat/announcements",
     validateSearch: chatSearch,
     loaderDeps: ({ search }) => ({ message: search.message }),
-    loader: async ({ context, deps, abortController }) =>
-      (await areaPages(context.community, "chat", chatPages)).loadFeed(context.community.id, "announcements", deps.message, abortController.signal),
+    loader: async ({ context, deps, abortController }) => {
+      requireFeature(context.community, "announcements");
+      return (await areaPages(context.community, "chat", chatPages)).loadFeed(context.community.id, "announcements", deps.message, abortController.signal);
+    },
     component: function Announcements() {
       const { ChatPageView, useLiveDirectInbox } = chatPages.loaded();
       const appRouter = useRouter<OwnRouter<typeof announcements>>();
       const current = announcements.useRouteContext<OwnRouter<typeof announcements>>().community;
       const message = announcements.useSearch<OwnRouter<typeof announcements>>().message;
       const initial = announcements.useLoaderData<OwnRouter<typeof announcements>>();
-      useLiveDirectInbox(current.id);
+      useLiveDirectInbox(current);
       return <ChatPageView key={initial.viewerMembershipId + ":announcements:" + (message ?? "live")} community={current} feed="announcements" initial={initial} contextMessageId={message} navigate={(url) => appRouter.history.push(url)} />;
     },
   });
@@ -47,6 +56,7 @@ export function chatRoutes(community: CommunityParent) {
     getParentRoute: () => community,
     path: "/chat/messages",
     loader: async ({ context }) => {
+      requireFeature(context.community, "direct-messages");
       await areaPages(context.community, "chat", chatPages);
     },
     component: function DirectMessages() {
@@ -59,8 +69,10 @@ export function chatRoutes(community: CommunityParent) {
   const newDirectMessage = createRoute({
     getParentRoute: () => community,
     path: "/chat/messages/new",
-    loader: async ({ context, abortController }) =>
-      (await areaPages(context.community, "chat", chatPages)).loadMessageChoices(context.community.id, abortController.signal),
+    loader: async ({ context, abortController }) => {
+      requireFeature(context.community, "direct-messages");
+      return (await areaPages(context.community, "chat", chatPages)).loadMessageChoices(context.community.id, abortController.signal);
+    },
     component: function NewDirectMessage() {
       const { NewMessagePage } = chatPages.loaded();
       const appRouter = useRouter<OwnRouter<typeof newDirectMessage>>();
@@ -75,6 +87,7 @@ export function chatRoutes(community: CommunityParent) {
     loaderDeps: ({ search }) => ({ message: search.message }),
     loader: async ({ context, deps, params, abortController }) => {
       if (!idSearch(params.conversationId)) notFound({ throw: true });
+      requireFeature(context.community, "direct-messages");
       const pages = await areaPages(context.community, "chat", chatPages);
       return pages.loadConversation(context.community, params.conversationId, deps.message, abortController.signal);
     },

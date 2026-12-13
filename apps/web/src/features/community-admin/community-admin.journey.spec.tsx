@@ -46,9 +46,6 @@ function mockAdmin(chatHistory: { value: string; patch?: (body: unknown) => Resp
   return mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base + "/invitations") return Response.json([]);
-    if (url === base + "/settings/direct-messages") return Response.json({ directMessages: "on" });
-    if (url === base + "/settings/chat-photos") return Response.json({ chatPhotos: "on" });
-    if (url === base + "/settings/direct-message-photos") return Response.json({ directMessagePhotos: "on" });
     if (url === base + "/settings/chat-history") {
       return options?.method === "PATCH" && chatHistory.patch ? chatHistory.patch(JSON.parse(typeof options.body === "string" ? options.body : "null")) : Response.json({ chatHistory: chatHistory.value });
     }
@@ -143,7 +140,7 @@ it("lists the Admin sections as linked rows with the community as the eyebrow", 
   mockAdmin();
   await visit("/c/sunday-table/admin");
   const links = Array.from(container.querySelectorAll('nav[aria-label="Admin sections"] a'));
-  expect(links.map((link) => link.getAttribute("href")?.split("/").pop())).toEqual(["community-details", "appearance", "features", "navigation", "privacy-and-access", "automatic-posts", "members-and-invitations", "profile-fields", "reports"]);
+  expect(links.map((link) => link.getAttribute("href")?.split("/").pop())).toEqual(["community-details", "appearance", "features", "navigation", "privacy-and-access", "members-and-invitations", "profile-fields", "reports"]);
   for (const link of links) {
     const title = document.getElementById(link.getAttribute("aria-labelledby") ?? "");
     const description = document.getElementById(link.getAttribute("aria-describedby") ?? "");
@@ -151,7 +148,7 @@ it("lists the Admin sections as linked rows with the community as the eyebrow", 
     expect(description?.textContent).toBeTruthy();
     expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   }
-  expect(links.map((link) => link.querySelector(".icon-tile")?.getAttribute("data-icon"))).toEqual(["info", "palette", "dashboard", "compass", "shield", "chat", "users", "list", "flag"]);
+  expect(links.map((link) => link.querySelector(".icon-tile")?.getAttribute("data-icon"))).toEqual(["info", "palette", "dashboard", "compass", "shield", "users", "list", "flag"]);
   expect(links.every((link) => link.firstElementChild?.classList.contains("icon-tile") && link.lastElementChild?.classList.contains("chevron"))).toBe(true);
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   expect(container.querySelector("h1")?.textContent).toBe("Admin");
@@ -165,8 +162,30 @@ it("gives Admin pages a back link with a decorative chevron", async () => {
   expect(back?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   const headings = Array.from(container.querySelectorAll(".panel-heading"), (heading) => [heading.querySelector("h2")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
-  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Photos in Community Chat", "chat"], ["Photos in Direct Messages", "chat"], ["Direct Messages", "chat"], ["Profile Fields", "calendar"]]);
+  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Direct Messages and Photos", "chat"], ["Profile Fields", "calendar"]]);
   expect(container.textContent).toContain("Text, Link, and Choice fields, such as Volunteer interests, are Community Visible: a member\u2019s details appear on their profile for Community Members only after they confirm, and they can save a draft first or leave the field blank.");
+});
+
+it("points to Features for direct messages and photos, and no longer holds their forms", async () => {
+  mockAdmin();
+  await visit("/c/sunday-table/admin/privacy-and-access");
+  const panel = Array.from(container.querySelectorAll("section.panel")).find((section) => section.querySelector("h2")?.textContent === "Direct Messages and Photos");
+  expect(panel?.querySelector("p")?.textContent).toBe("Choose whether members can send direct messages and photos under Features.");
+  expect(panel?.querySelector("a")?.textContent).toBe("Features");
+  expect(panel?.querySelector("a")?.getAttribute("href")).toBe("/c/sunday-table/admin/features");
+  expect(Array.from(container.querySelectorAll("form"), (form) => form.getAttribute("aria-labelledby"))).toEqual(["chat-history-heading"]);
+  expect(container.querySelector("input[name=directMessages], input[name=chatPhotos], input[name=directMessagePhotos]")).toBeNull();
+});
+
+it("redirects the old Automatic Posts address to Features", async () => {
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === "/api/communities/" + first.id + "/features") return Response.json({ features: [{ id: "chat", mode: "on" }] });
+    throw new Error("Unexpected API path " + url);
+  });
+  const app = await visit("/c/sunday-table/admin/automatic-posts");
+  expect(app.state.location.pathname).toBe("/c/sunday-table/admin/features");
+  expect(container.querySelector("h1")?.textContent).toBe("Features");
 });
 
 const historyRadio = (name: string) => Array.from(container.querySelectorAll('input[type="radio"][name="chatHistory"]'))

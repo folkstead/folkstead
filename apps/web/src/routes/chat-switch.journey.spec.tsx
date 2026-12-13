@@ -14,7 +14,9 @@ const memberId = "10000000-0000-4000-8000-000000000002";
 const reportId = "9d3a3f3e-5d5b-4a6b-8f4e-1b1c2d3e4f50";
 const messageId = "f2bc488f-2120-4b20-b00d-cf188761c507";
 const chatOn = first.features;
-const chatOff = first.features.filter((id) => id !== "chat");
+// A feature under Chat is not in the effective list while Chat is off.
+const underChat = ["announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices", "celebrations"];
+const chatOff = first.features.filter((id) => id !== "chat" && !underChat.includes(id));
 
 const streams: string[] = [];
 class FakeStream {
@@ -109,7 +111,7 @@ it("offers Message on a member's profile while Chat is on", async () => {
   const profile = { displayName: "River", photoVersion: null, isViewer: false, owner: false, badges: [], fields: [], layout: { sections: [] } };
   mockCommunity(chatOn, (path) => {
     if (path === "/api/communities/" + first.id + "/members/" + memberId + "/profile") return Response.json(profile);
-    if (path === "/api/communities/" + first.id + "/direct-messages?limit=50") return Response.json({ items: [], nextCursor: null, enabled: true });
+    if (path === "/api/communities/" + first.id + "/direct-messages?limit=50") return Response.json({ items: [], nextCursor: null });
     return Response.json({});
   });
   await visit("/c/sunday-table/members/" + memberId);

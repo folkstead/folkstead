@@ -14,8 +14,11 @@ export function seedCommunity(tx: Transaction, example: DemoCommunity, accounts:
   const id = randomUUID();
   const preferred = example.community.slug;
   const slug = tx.select().from(platformSchema.community).where(eq(platformSchema.community.slug, preferred)).get() ? preferred + "-" + id : preferred;
-  // A community that shows the Available to call badge has the feature on; a new community starts with it off.
-  const featureSwitches = JSON.stringify(example.availableToCall?.length ? { "available-to-call": "on" } : {});
+  // A community that shows the Available to call badge or celebrates a member has that feature on; a new community starts with both off.
+  const featureSwitches = JSON.stringify({
+    ...(example.availableToCall?.length ? { "available-to-call": "on" } : {}),
+    ...(example.celebration ? { celebrations: "on" } : {}),
+  });
   tx.insert(platformSchema.community).values({ ...example.community, id, slug, timeZone: demoTimeZone, featureSwitches, createdAt: joinedAt }).run();
   // Display name to membership, for the members who can take part. A suspended member is added after them.
   const members = new Map<string, string>();

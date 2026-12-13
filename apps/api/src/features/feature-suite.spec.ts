@@ -75,14 +75,35 @@ async function ownerSetting(world: World, id: FeatureId) {
   return featureSettingsSchema.parse(await response.json()).features.find((setting) => setting.id === id);
 }
 
-/** True when `ancestor` is above `id`: turning the ancestor off hides `id` too, so a case that turns it off does not expect `id` to answer. */
-function isBeneath(id: FeatureId, ancestor: FeatureId): boolean {
-  for (let next = featureRecords.find((record) => record.id === id)?.parent; next; next = featureRecords.find((record) => record.id === next)?.parent ?? null) {
-    if (next === ancestor) return true;
-  }
-  return false;
+const recordOf = (id: FeatureId) => {
+  const record = featureRecords.find((item) => item.id === id);
+  if (!record) throw new Error("Missing feature record " + id);
+  return record;
+};
+/** True when `id` is left out while `other` is off: `other` is above it, or is required by it or by anything above it. */
+function dependsOn(id: FeatureId, other: FeatureId): boolean {
+  const { parent, requires } = recordOf(id);
+  return [...(parent ? [parent] : []), ...requires].some((next) => next === other || dependsOn(next, other));
 }
-const others = (entry: FeatureSuiteEntry) => featureSuite.filter(({ id }) => id !== entry.id && !isBeneath(id, entry.id));
+const others = (entry: FeatureSuiteEntry) => featureSuite.filter(({ id }) => id !== entry.id && !dependsOn(id, entry.id));
+/** The features above `id`, nearest first. */
+function ancestors(id: FeatureId): FeatureId[] {
+  const { parent } = recordOf(id);
+  return parent ? [parent, ...ancestors(parent)] : [];
+}
+const entryOf = (id: FeatureId) => {
+  const entry = featureSuite.find((item) => item.id === id);
+  if (!entry) throw new Error("Missing suite entry " + id);
+  return entry;
+};
+
+/** The owner switches a feature on the Features page. */
+async function setOwnerChoice(world: World, id: FeatureId, mode: "on" | "off") {
+  const response = await app.request("/api/communities/" + world.communityId + "/features/" + id, {
+    method: "PATCH", cookie: world.members.owner.cookie, json: { mode, expectedMode: mode === "on" ? "off" : "on" },
+  });
+  expect(response.status).toBe(200);
+}
 
 /** A stable, valid operation key for each request, so repeating a create replays it. */
 function operationKey(method: string, path: string) {
@@ -112,6 +133,7 @@ function atContributionTime(entry: FeatureSuiteEntry) {
 async function expectOff(world: World, entry: FeatureSuiteEntry) {
   atContributionTime(entry);
   const { viewer, subject } = world.members;
+  if (entry.effect) expect(await entry.effect(world, world.members.owner), entry.id + " does nothing").toBe(false);
   if (entry.contribution) {
     const shown = await entry.contribution.seenOn(world, viewer, subject);
     expect(shown.length).toBeGreaterThan(0);
@@ -127,6 +149,7 @@ async function expectOff(world: World, entry: FeatureSuiteEntry) {
 async function expectOn(world: World, entry: FeatureSuiteEntry) {
   atContributionTime(entry);
   const { viewer, subject } = world.members;
+  if (entry.effect) expect(await entry.effect(world, world.members.owner), entry.id + " does its work").toBe(true);
   if (entry.contribution) {
     const shown = await entry.contribution.seenOn(world, viewer, subject);
     expect(shown.length).toBeGreaterThan(0);
@@ -145,8 +168,44 @@ const visible = async (entry: FeatureSuiteEntry, world: World, viewer: SuiteMemb
   return answers.length > 0 && answers.every(Boolean);
 };
 
-it("has an entry for every feature, once", () => {
+it("has an entry for every feature, once, and each one checks something", () => {
   expect(featureSuite.map(({ id }) => id).sort()).toEqual([...featureIds].sort());
+  for (const entry of featureSuite) expect(entry.endpoints.length > 0 || entry.effect !== undefined || entry.contribution !== undefined, entry.id).toBe(true);
+});
+
+// Decision 17: a feature is left out while one it requires is off, keeps its own choice, and returns with it.
+describe.each(featureRecords.flatMap(({ id, requires }) => requires.map((required) => ({ id, required }))))("$id requires $required", ({ id, required }) => {
+  it("is off while the required feature is off or locked, keeps the owner's choice, and returns with it", async () => {
+    const entry = entryOf(id);
+    const world = await openCommunity(allOn);
+    await expectOn(world, entry);
+    await setOwnerChoice(world, required, "off");
+    await expectOff(world, entry);
+    expect(await ownerSetting(world, id)).toMatchObject({ mode: "on" });
+    await setOwnerChoice(world, required, "on");
+    await expectOn(world, entry);
+    await setLocked(world, required, true);
+    await expectOff(world, entry);
+    expect(await ownerSetting(world, id)).toMatchObject({ mode: "on" });
+    await setLocked(world, required, false);
+    await expectOn(world, entry);
+  });
+});
+
+// Decision 3: a child is hidden while any feature above it is off, keeps its own choice, and returns with it, however deep.
+describe.each(featureSuite.flatMap((entry) => ancestors(entry.id).map((ancestor) => ({ id: entry.id, ancestor }))))("$id beneath $ancestor", ({ id, ancestor }) => {
+  it("is off while the feature above it is off, keeps the owner's choice, and returns with it", async () => {
+    const entry = entryOf(id);
+    const world = await openCommunity(allOn);
+    await setOwnerChoice(world, ancestor, "off");
+    await expectOff(world, entry);
+    for (const between of ancestors(id).filter((above) => above !== ancestor && !ancestors(ancestor).includes(above))) {
+      expect(await ownerSetting(world, between)).toMatchObject({ mode: "on" });
+    }
+    expect(await ownerSetting(world, id)).toMatchObject({ mode: "on" });
+    await setOwnerChoice(world, ancestor, "on");
+    await expectOn(world, entry);
+  });
 });
 
 describe.each(featureSuite)("$id", (entry) => {

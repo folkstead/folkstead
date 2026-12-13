@@ -6,7 +6,6 @@ import Sqlite from "better-sqlite3";
 import { count, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
-import { directMessagesSettingSchema } from "../../../../libs/contracts/src/community.js";
 import {
   directConversationListSchema, directMessagePageSchema, directUnreadSummarySchema,
 } from "#direct-messages/contracts";
@@ -26,7 +25,7 @@ const path = (conversationId: string, suffix = "", id = f.communityId) => f.base
 const get = (name: DirectName, url: string) => f.app.request(url, { cookie: f.cookies[name] });
 const write = (name: DirectName, url: string, method: string, json?: object) =>
   f.app.request(url, { cookie: f.cookies[name], method, ...(json ? { json } : {}) });
-const settingPath = (id = f.communityId) => `/api/communities/${id}/settings/direct-messages`;
+const featurePath = (id = f.communityId) => `/api/communities/${id}/features/direct-messages`;
 const sendState = ({ canSend, sendBlockedReason, blockedByMe, muted }: DirectConversation) => ({ canSend, sendBlockedReason, blockedByMe, muted });
 const summary = async (name: DirectName) => directUnreadSummarySchema.parse(await (await get(name, f.base() + "/summary")).json()).unread;
 
@@ -134,54 +133,69 @@ it("ends a suspended participant's access at once and restores history and read 
   expect((await f.header("carol", id))).toMatchObject({ canSend: true, sendBlockedReason: null, otherMember: { displayName: "Dave" } });
 });
 
-it("lets only owners turn direct messages off, keeping reads, removal, blocking, muting, and reports working", async () => {
-  const current = await get("owner", settingPath());
-  expect(directMessagesSettingSchema.parse(await current.json())).toEqual({ directMessages: "on" });
-  for (const name of ["alice", "staff", "other"] as const) {
-    expect((await get(name, settingPath())).status).toBe(404);
-    expect((await write(name, settingPath(), "PATCH", { directMessages: "off", expectedDirectMessages: "on" })).status).toBe(404);
-  }
-  expect((await write("owner", settingPath(), "PATCH", { directMessages: "maybe", expectedDirectMessages: "on" })).status).toBe(400);
-  const stale = await write("owner", settingPath(), "PATCH", { directMessages: "off", expectedDirectMessages: "off" });
-  expect(stale.status).toBe(409);
-  expect(await f.code(stale)).toBe("COMMUNITY_SETTINGS_CONFLICT");
+it("hides every Direct Messages route while the owner has it off, and returns conversations, read positions, mutes, blocks, and reports with it", async () => {
   const id = await f.between("alice", "carol");
   const mine = await f.message(await f.send("alice", id, "Before the switch"));
   const theirs = await f.message(await f.send("carol", id, "Reply before the switch"));
+  expect((await write("carol", path(id, "/read"), "PUT", { sequence: mine.sequence })).status).toBe(200);
+  expect((await write("carol", path(id, "/mute"), "PUT")).status).toBe(200);
+  const blockedId = await f.between("alice", "dave");
+  await f.message(await f.send("alice", blockedId, "Before the block"));
+  expect((await write("dave", path(blockedId, "/block"), "PUT")).status).toBe(200);
+  const reported = await f.app.request(path(id, `/messages/${mine.id}/reports`), {
+    cookie: f.cookies.carol, headers: { "idempotency-key": randomUUID() }, json: { expectedMessageVersion: 1, reason: "Unkind" },
+  });
+  expect(reported.status).toBe(201);
+  const reportId = z.object({ id: z.string() }).parse(await reported.json()).id;
   const otherId = await f.between("alice", "bob", f.otherCommunityId);
-  const off = await write("owner", settingPath(), "PATCH", { directMessages: "off", expectedDirectMessages: "on" });
-  expect(directMessagesSettingSchema.parse(await off.json())).toEqual({ directMessages: "off" });
-  expect(directMessagesSettingSchema.parse(await (await write("owner", settingPath(), "PATCH", { directMessages: "off", expectedDirectMessages: "on" })).json()))
-    .toEqual({ directMessages: "off" });
+  expect((await write("owner", featurePath(), "PATCH", { mode: "off", expectedMode: "on" })).status).toBe(200);
   try {
-    expect(directConversationListSchema.parse(await (await get("alice", f.base())).json()).enabled).toBe(false);
-    expect(await f.header("alice", id)).toMatchObject({ canSend: false, sendBlockedReason: "disabled" });
-    const rejected = [
-      await f.send("alice", id, "After the switch"),
-      await write("alice", path(id, `/messages/${mine.id}`), "PATCH", { body: "Edit", expectedVersion: 1, operationKey: randomUUID() }),
-      await write("alice", path(id, `/messages/${theirs.id}/reactions`), "PUT", { emoji: "like", active: true, operationKey: randomUUID() }),
-      await f.open("alice", f.member("dave").id),
-    ];
-    for (const response of rejected) expect([response.status, await f.code(response)]).toEqual([409, "DIRECT_MESSAGES_DISABLED"]);
-    expect((await f.conversation(await f.open("carol", f.member("alice").id))).id).toBe(id);
-    expect((await get("carol", path(id, "/messages"))).status).toBe(200);
-    expect((await write("carol", path(id, "/read"), "PUT", { sequence: mine.sequence })).status).toBe(200);
-    expect((await write("carol", path(id, "/mute"), "PUT")).status).toBe(200);
-    expect((await write("carol", path(id, "/mute"), "DELETE")).status).toBe(200);
-    expect((await write("carol", path(id, "/block"), "PUT")).status).toBe(200);
-    expect((await write("carol", path(id, "/block"), "DELETE")).status).toBe(200);
-    expect((await get("carol", path(id, `/messages/${mine.id}/report-preview`))).status).toBe(200);
-    expect((await f.app.request(path(id, `/messages/${mine.id}/reports`), {
-      cookie: f.cookies.carol, headers: { "idempotency-key": randomUUID() }, json: { expectedMessageVersion: 1 },
-    })).status).toBe(201);
-    expect((await write("alice", path(id, `/messages/${mine.id}`), "DELETE", { expectedVersion: 1, operationKey: randomUUID() })).status).toBe(200);
-    // Another community keeps its own setting.
+    for (const name of ["alice", "carol"] as const) {
+      for (const [method, url, json] of [
+        ["GET", f.base()], ["GET", f.base() + "/summary"], ["GET", f.base() + "/events"], ["HEAD", f.base() + "/events"],
+        ["POST", f.base(), { memberId: f.member(name === "alice" ? "carol" : "alice").id }],
+        ["GET", path(id)], ["GET", path(id, "/messages")], ["GET", path(id, "/changes")], ["GET", path(id, "/read")],
+        ["POST", path(id, "/messages"), { body: "After the switch" }],
+        ["PATCH", path(id, `/messages/${mine.id}`), { body: "Edit", expectedVersion: 1, operationKey: randomUUID() }],
+        ["DELETE", path(id, `/messages/${mine.id}`), { expectedVersion: 1, operationKey: randomUUID() }],
+        ["PUT", path(id, `/messages/${theirs.id}/reactions`), { emoji: "like", active: true, operationKey: randomUUID() }],
+        ["PUT", path(id, "/read"), { sequence: theirs.sequence }], ["PUT", path(id, "/mute")], ["DELETE", path(id, "/mute")],
+        ["PUT", path(id, "/block")], ["DELETE", path(id, "/block")],
+        ["GET", path(id, `/messages/${mine.id}/report-preview`)], ["POST", path(id, `/messages/${mine.id}/reports`), { expectedMessageVersion: 1 }],
+      ] as const satisfies ReadonlyArray<readonly [string, string, object?]>) {
+        const response = await f.app.request(url, {
+          method, cookie: f.cookies[name], headers: { "idempotency-key": randomUUID() }, ...(json ? { json } : {}),
+        });
+        expect([name, method, url, response.status]).toEqual([name, method, url, 404]);
+        if (method !== "HEAD") expect(await f.code(response)).toBe("COMMUNITY_NOT_FOUND");
+      }
+    }
+    // The owner still reviews the report already made, with the reported text.
+    const report = await get("owner", `/api/communities/${f.communityId}/chat/reports/${reportId}`);
+    expect(report.status).toBe(200);
+    expect(await report.text()).toContain("Before the switch");
+    // Another community keeps its own switch.
     expect((await f.send("alice", otherId, "Still on here", {}, randomUUID(), f.otherCommunityId)).status).toBe(201);
-    expect(directConversationListSchema.parse(await (await get("alice", f.base(f.otherCommunityId))).json()).enabled).toBe(true);
+    expect((await get("alice", f.base(f.otherCommunityId))).status).toBe(200);
   } finally {
-    expect((await write("owner", settingPath(), "PATCH", { directMessages: "on", expectedDirectMessages: "off" })).status).toBe(200);
+    expect((await write("owner", featurePath(), "PATCH", { mode: "on", expectedMode: "off" })).status).toBe(200);
   }
+  const page = directMessagePageSchema.parse(await (await get("carol", path(id, "/messages"))).json());
+  expect(page.items.map((item) => item.id)).toEqual([mine.id, theirs.id]);
+  expect(await (await get("carol", path(id, "/read"))).json()).toEqual({ sequence: mine.sequence });
+  expect((await f.header("carol", id)).muted).toBe(true);
+  expect(sendState(await f.header("dave", blockedId))).toMatchObject({ blockedByMe: true, canSend: false });
+  expect(directConversationListSchema.parse(await (await get("alice", f.base())).json()).items.map((item) => item.id)).toEqual(expect.arrayContaining([id, blockedId]));
   expect((await f.send("alice", id, "Back on")).status).toBe(201);
+  expect((await write("carol", path(id, "/mute"), "DELETE")).status).toBe(200);
+  expect((await write("dave", path(blockedId, "/block"), "DELETE")).status).toBe(200);
+});
+
+it("lets only the owner switch Direct Messages", async () => {
+  for (const name of ["alice", "staff", "other"] as const) {
+    expect((await write(name, featurePath(), "PATCH", { mode: "off", expectedMode: "on" })).status).toBe(404);
+  }
+  expect((await get("alice", f.base())).status).toBe(200);
 });
 
 it("turns direct messages on for communities that existed before the migration", () => {

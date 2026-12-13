@@ -5,7 +5,7 @@ import { areaOn } from "@folkstead/contracts/areas";
 import { areaPages, onDemand } from "#platform/web";
 import type { CommunityParent, OnDemand, OwnRouter } from "#platform/web";
 
-/** What a member's profile shows beside another member's name: the app passes Chat's Message action, which Members does not know. */
+/** What a member's profile shows beside another member's name: the app passes Direct Messages' Message action, which Members does not know. */
 export type MemberAction = ComponentType<{ community: Community; membershipId: string; navigate(url: string): void }>;
 
 /** The directory, downloaded when a member first opens it. A community with the directory off never downloads it. */
@@ -16,9 +16,9 @@ export const memberProfilePages = onDemand(() => import("./member-profile-pages"
 
 /**
  * The community's Members directory and each member's profile, with the profile's action for another member passed in.
- * The action belongs to another area: it is downloaded, and shown, only while that area is on.
+ * The action belongs to another feature: it is downloaded, and shown, only while `on` answers true for the community.
  */
-export function membersRoutes(community: CommunityParent, { messageAction }: { messageAction: { area: string; part: OnDemand<MemberAction> } }) {
+export function membersRoutes(community: CommunityParent, { messageAction }: { messageAction: { on: (community: Community) => boolean; part: OnDemand<MemberAction> } }) {
   const members = createRoute({
     getParentRoute: () => community,
     path: "/members",
@@ -42,7 +42,7 @@ export function membersRoutes(community: CommunityParent, { messageAction }: { m
       const [profile] = await Promise.all([
         memberProfilePages.load().then((pages) => pages.loadMemberProfile(context.community.id, params.membershipId, abortController.signal)),
         // The profile shows without the action when it cannot download.
-        areaOn(context.community.features, messageAction.area) ? messageAction.part.load().catch(() => undefined) : undefined,
+        messageAction.on(context.community) ? messageAction.part.load().catch(() => undefined) : undefined,
       ]);
       return profile;
     },
@@ -52,7 +52,7 @@ export function membersRoutes(community: CommunityParent, { messageAction }: { m
       const current = memberProfile.useRouteContext<OwnRouter<typeof memberProfile>>().community;
       const { membershipId } = memberProfile.useParams<OwnRouter<typeof memberProfile>>();
       const profile = memberProfile.useLoaderData<OwnRouter<typeof memberProfile>>();
-      const MessageAction = areaOn(current.features, messageAction.area) ? messageAction.part.peek() : undefined;
+      const MessageAction = messageAction.on(current) ? messageAction.part.peek() : undefined;
       return <MemberProfilePage community={current} membershipId={membershipId} profile={profile}
         action={MessageAction && <MessageAction community={current} membershipId={membershipId} navigate={(url) => appRouter.history.push(url)} />} />;
     },

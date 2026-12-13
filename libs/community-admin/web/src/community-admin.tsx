@@ -2,11 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import type { CelebrationSettings } from "#profile-dates/contracts";
-import type { ChatHistoryAccess, ChatNoticesSetting, ChatPhotosMode, Community, DirectMessagesMode } from "@folkstead/contracts/community";
+import type { ChatHistoryAccess, Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import { BackLink, ChevronIcon, PageHeader, UnreadCount } from "@folkstead/ui/controls";
 import { IconTile, PanelHeading } from "@folkstead/ui/icons";
-import type { PhotoSwitch } from "./community-settings";
-import { AutomaticPostsForm, ChatHistoryForm, DirectMessagesForm, MilestoneCelebrationsForm, PhotosForm } from "./community-settings";
+import { ChatHistoryForm, MilestoneCelebrationsForm } from "./community-settings";
 
 const adminSections = [
   { title: "Community Details", icon: "info", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
@@ -14,7 +14,7 @@ const adminSections = [
   { title: "Features", icon: "dashboard", to: "/c/$slug/admin/features", description: "Choose which features your community uses." },
   { title: "Navigation", icon: "compass", to: "/c/$slug/admin/navigation", description: "Choose the order of your community’s tabs." },
   { title: "Privacy & Access", icon: "shield", to: "/c/$slug/admin/privacy-and-access", description: "See who can join and what members can share." },
-  { title: "Automatic Posts", icon: "chat", to: "/c/$slug/admin/automatic-posts", description: "Choose what Community Chat posts on its own, such as when someone joins." },
+  { title: "Celebrations", icon: "chat", to: "/c/$slug/admin/celebrations", description: "Choose which date Community Chat celebrates.", feature: "celebrations" },
   { title: "Members & Invitations", icon: "users", to: "/c/$slug/admin/members-and-invitations", description: "Manage member access, invite people to join, and review outstanding invitations." },
   { title: "Profile Fields", icon: "list", to: "/c/$slug/admin/profile-fields", description: "Choose which dates members can add, organize them, and set the sharing options for each field." },
   { title: "Reports", icon: "flag", to: "/c/$slug/admin/reports", description: "Review reports about messages in Chat." },
@@ -22,11 +22,12 @@ const adminSections = [
 
 export function CommunityAdminPage({ community, openReports }: { community: Community; openReports: number }) {
   const id = useId();
+  const sections = adminSections.filter((section) => !("feature" in section) || hasFeature(community, section.feature));
   return <>
     <PageHeader eyebrow={community.name} title="Admin">Manage this community’s settings.</PageHeader>
     <nav className="panel settings-list" aria-label="Admin sections">
       <ul className="item-rows">
-        {adminSections.map(({ title, icon, to, description }, index) => <li key={to}>
+        {sections.map(({ title, icon, to, description }, index) => <li key={to}>
           <Link to={to} params={{ slug: community.slug }} aria-labelledby={id + "-title-" + index} aria-describedby={id + "-description-" + index}>
             <IconTile name={icon} />
             <span className="item-title" id={id + "-title-" + index}>{title}{to.endsWith("/reports") && openReports > 0 && <>
@@ -47,19 +48,14 @@ export function AdminSection({ slug, children }: { slug: string; children: React
   </>;
 }
 
-export function AutomaticPostsPage({ community, notices, celebrations }: { community: Community; notices: ChatNoticesSetting; celebrations: CelebrationSettings }) {
+export function CelebrationsPage({ community, celebrations }: { community: Community; celebrations: CelebrationSettings }) {
   return <>
-    <PageHeader eyebrow={community.name} title="Automatic Posts">Choose what Community Chat posts on its own.</PageHeader>
-    <div className="stack">
-      <AutomaticPostsForm community={community} notices={notices} />
-      <MilestoneCelebrationsForm community={community} settings={celebrations} />
-    </div>
+    <PageHeader eyebrow={community.name} title="Celebrations">Choose which date Community Chat celebrates.</PageHeader>
+    <MilestoneCelebrationsForm community={community} settings={celebrations} />
   </>;
 }
 
-export function PrivacyAndAccessPage({ community, chatHistory, photos, directMessages }: {
-  community: Community; chatHistory: ChatHistoryAccess; photos: Record<PhotoSwitch, ChatPhotosMode>; directMessages: DirectMessagesMode;
-}) {
+export function PrivacyAndAccessPage({ community, chatHistory }: { community: Community; chatHistory: ChatHistoryAccess }) {
   const { slug } = community;
   return <>
     <PageHeader eyebrow={community.name} title="Privacy & Access" />
@@ -76,9 +72,11 @@ export function PrivacyAndAccessPage({ community, chatHistory, photos, directMes
         <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Manage Member Access</Link></p>
       </section>
       <ChatHistoryForm community={community} chatHistory={chatHistory} />
-      <PhotosForm community={community} place="chat" photos={photos.chat} />
-      <PhotosForm community={community} place="direct" photos={photos.direct} />
-      <DirectMessagesForm community={community} directMessages={directMessages} />
+      <section className="panel admin-prose">
+        <PanelHeading icon="chat"><h2>Direct Messages and Photos</h2></PanelHeading>
+        <p>Choose whether members can send direct messages and photos under Features.</p>
+        <p><Link to="/c/$slug/admin/features" params={{ slug }}>Features</Link></p>
+      </section>
       <section className="panel admin-prose">
         <PanelHeading icon="calendar"><h2>Profile Fields</h2></PanelHeading>
         <p>Dates are private by default, including from community owners. Members can share an individual date with members they select or with all Community Members, when the field allows it. Only the member can see who they selected.</p>

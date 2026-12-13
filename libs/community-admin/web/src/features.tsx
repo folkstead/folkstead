@@ -13,23 +13,45 @@ function ownChoice(settings: FeatureSettings, record: FeatureRecordOf<string>): 
   return settings.features.find(({ id }) => id === record.id)?.mode ?? record.default;
 }
 
-/** The nearest ancestor whose own choice is off, which hides this feature from members. */
-export function hiddenBy(settings: FeatureSettings, record: FeatureRecordOf<string>, records: Records = featureRecords): FeatureRecordOf<string> | undefined {
-  const parent = records.find(({ id }) => id === record.parent);
-  if (!parent) return undefined;
-  return ownChoice(settings, parent) === "off" ? parent : hiddenBy(settings, parent, records);
-}
-
 function lockOf(settings: FeatureSettings, record: FeatureRecordOf<string>): FeatureLock | undefined {
   return settings.features.find(({ id }) => id === record.id)?.locked;
 }
 
-/** The nearest ancestor that is off or locked, which hides this feature from members. `hiddenBy` answers for off alone. */
-export function hiddenReason(settings: FeatureSettings, record: FeatureRecordOf<string>, records: Records = featureRecords): { parent: FeatureRecordOf<string>; locked: boolean } | undefined {
-  const parent = records.find(({ id }) => id === record.parent);
-  if (!parent) return undefined;
-  const locked = lockOf(settings, parent) !== undefined;
-  return locked || ownChoice(settings, parent) === "off" ? { parent, locked } : hiddenReason(settings, parent, records);
+type Hidden = { parent: FeatureRecordOf<string>; locked: boolean };
+
+/** The nearest ancestor, or feature it requires, that `hides` this feature; nearer ones first. */
+function hiddenWhere(record: FeatureRecordOf<string>, records: Records, hides: (found: FeatureRecordOf<string>) => Hidden | undefined, seen: ReadonlySet<string> = new Set()): Hidden | undefined {
+  const next = new Set(seen).add(record.id);
+  const depends = [record.parent, ...record.requires]
+    .flatMap((id) => records.find((candidate) => candidate.id === id) ?? []).filter(({ id }) => !next.has(id));
+  for (const found of depends) {
+    const reason = hides(found);
+    if (reason) return reason;
+  }
+  for (const found of depends) {
+    const reason = hiddenWhere(found, records, hides, next);
+    if (reason) return reason;
+  }
+  return undefined;
+}
+
+/** The nearest ancestor, or required feature, whose own choice is off, which hides this feature from members. */
+export function hiddenBy(settings: FeatureSettings, record: FeatureRecordOf<string>, records: Records = featureRecords): FeatureRecordOf<string> | undefined {
+  return hiddenWhere(record, records, (found) => ownChoice(settings, found) === "off" ? { parent: found, locked: false } : undefined)?.parent;
+}
+
+/** The nearest ancestor, or required feature, that is off or locked, which hides this feature from members. `hiddenBy` answers for off alone. */
+export function hiddenReason(settings: FeatureSettings, record: FeatureRecordOf<string>, records: Records = featureRecords): Hidden | undefined {
+  return hiddenWhere(record, records, (found) => {
+    const locked = lockOf(settings, found) !== undefined;
+    return locked || ownChoice(settings, found) === "off" ? { parent: found, locked } : undefined;
+  });
+}
+
+/** "Meetups", "Meetups and Chat": the features this one needs, for the Features page. */
+export function needsOf(record: FeatureRecordOf<string>, records: Records = featureRecords): string {
+  return new Intl.ListFormat("en", { style: "long", type: "conjunction" })
+    .format(record.requires.flatMap((id) => records.find((candidate) => candidate.id === id)?.title ?? []));
 }
 
 function FeatureRows({ community, settings, records, list }: { community: Community; settings: FeatureSettings; records: Records; list: Records }) {
@@ -38,6 +60,7 @@ function FeatureRows({ community, settings, records, list }: { community: Commun
     {list.map((record) => {
       const children = subFeatures(record.id, records);
       const hidden = hiddenReason(settings, record, records);
+      const needs = needsOf(record, records);
       const locked = lockOf(settings, record);
       return <li key={record.id}>
         {locked ? <div className="feature-locked">
@@ -49,7 +72,7 @@ function FeatureRows({ community, settings, records, list }: { community: Commun
           <span className="item-title" id={id + "-title-" + record.id}>{record.title}{" "}
             <Chip tone={ownChoice(settings, record) === "on" ? "success" : undefined}>{ownChoice(settings, record) === "on" ? "On" : "Off"}</Chip>
           </span>
-          <span className="hint" id={id + "-summary-" + record.id}>{record.summary}{hidden && ` Hidden while ${hidden.parent.title} is ${hidden.locked ? "unavailable" : "off"}.`}</span>
+          <span className="hint" id={id + "-summary-" + record.id}>{record.summary}{needs && ` Needs ${needs}.`}{hidden && ` Hidden while ${hidden.parent.title} is ${hidden.locked ? "unavailable" : "off"}.`}</span>
           <ChevronIcon />
         </Link>}
         {children.length > 0 && <SubFeatures community={community} settings={settings} records={records} list={children} />}
@@ -91,8 +114,8 @@ export function FeaturesPage({ community, settings, records = featureRecords }: 
 
 const modeOptions: Record<FeatureMode, string> = { on: "On", off: "Off" };
 
-export function FeaturePage({ community, record, mode, ancestorOff, ancestorLocked, locked }: {
-  community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff?: string; ancestorLocked?: string; locked?: FeatureLock;
+export function FeaturePage({ community, record, mode, ancestorOff, ancestorLocked, locked, needs }: {
+  community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff?: string; ancestorLocked?: string; locked?: FeatureLock; needs?: string;
 }) {
   if (locked) return <>
     <PageHeader eyebrow={community.name} title={record.title}>{record.summary}</PageHeader>
@@ -102,11 +125,11 @@ export function FeaturePage({ community, record, mode, ancestorOff, ancestorLock
       <p>Your community’s choice is kept and returns when the feature is available.</p>
     </Notice>
   </>;
-  return <FeatureForm community={community} record={record} mode={mode} ancestorOff={ancestorOff} ancestorLocked={ancestorLocked} />;
+  return <FeatureForm community={community} record={record} mode={mode} ancestorOff={ancestorOff} ancestorLocked={ancestorLocked} needs={needs} />;
 }
 
-function FeatureForm({ community, record, mode, ancestorOff, ancestorLocked }: {
-  community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff: string | undefined; ancestorLocked: string | undefined;
+function FeatureForm({ community, record, mode, ancestorOff, ancestorLocked, needs }: {
+  community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff: string | undefined; ancestorLocked: string | undefined; needs: string | undefined;
 }) {
   const [draft, setDraft] = useState<{ expected: FeatureMode; value: FeatureMode }>();
   const [confirming, setConfirming] = useState(false);
@@ -151,6 +174,7 @@ function FeatureForm({ community, record, mode, ancestorOff, ancestorLocked }: {
         </div>
       </fieldset>
       <p className="hint">{record.whenOff} Nothing is deleted, and turning it on again brings everything back.</p>
+      {needs && <p className="hint">Needs {needs}.</p>}
       {ancestorOff && <p className="hint">Hidden while {ancestorOff} is off. Your choice here is kept.</p>}
       {ancestorLocked && <p className="hint">Hidden while {ancestorLocked} is unavailable. Your choice here is kept.</p>}
       {confirming && draft ? <Notice tone="danger" className="feature-confirm">

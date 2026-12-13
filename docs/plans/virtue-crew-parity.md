@@ -223,12 +223,12 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | --- | --- | --- | --- | --- |
 | C1 | Crew Chat with paged history, safe retries, and live updates | Community Chat | Done | [Community Chat](community-chat.md) |
 | C2 | Announcements written by the operator | Announcements written by the owner | Done | |
-| C3 | Direct messages with mute and block | Same | Done | Slice 5 |
+| C3 | Direct messages with mute and block | Same. An owner can turn Direct Messages off, which hides conversations and keeps them | Done | Slice 5; the switch in [Community features](community-features.md#slice-10-chat-sub-features) Slice 10, [PR #243](https://github.com/folkstead/folkstead/pull/243) |
 | C4 | Edit and remove your own messages; admins remove others | Same | Done | |
 | C5 | Quoted replies | Same | Done | |
 | C6 | Six reactions: thumbs up, heart, laugh, celebrate, surprised, and folded hands | Like, love, laugh, celebrate, surprised, and folded hands | Done | [Chat follow-ups](chat-follow-ups.md#slice-8--three-more-reactions) Slice 8 (decision 31), PR #136; its photo double tap follows Slice 1 |
 | C7 | Resume at the first unread message; unread counts | Same | Done | |
-| C8 | Photos, including photo-only messages, captions, and a full-size view | Photos in Community Chat, direct messages, Announcements, and Discussions, with captions, a full-size view, and owner's switches | Done | [Chat follow-ups](chat-follow-ups.md#slice-2--photos-in-direct-messages-announcements-and-discussions) Slices 1 and 2, [PR #223](https://github.com/folkstead/folkstead/pull/223) |
+| C8 | Photos, including photo-only messages, captions, and a full-size view | Photos in Community Chat, direct messages, Announcements, and Discussions, with captions, a full-size view, and owner's switches on the Features page, which hide photos while off and keep them | Done | [Chat follow-ups](chat-follow-ups.md#slice-2--photos-in-direct-messages-announcements-and-discussions) Slices 1 and 2, [PR #223](https://github.com/folkstead/folkstead/pull/223); the switches in [Community features](community-features.md#slice-10-chat-sub-features) Slices 7 and 10, [PR #243](https://github.com/folkstead/folkstead/pull/243) |
 | C9 | Mentions of a member or of everyone | Mentions of a member in Community Chat, Announcements, and Discussions, with suggestions and highlighting; **@everyone** for the owner | Partial | [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) Slice 5. Admins gain **@everyone** with the admin role; the Mentions notification category arrives with notifications |
 | C10 | Polls with private votes and closing | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 6 |
 | C11 | Markdown formatting | Markdown in Chat, direct messages, Announcements, and Discussions, with plain-text summaries | Done | [Chat follow-ups](chat-follow-ups.md#slice-4--formatting) Slice 4, [PR #132](https://github.com/folkstead/folkstead/pull/132) |

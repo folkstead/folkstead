@@ -98,18 +98,17 @@ export class ChatController implements OnModuleDestroy {
   @Head("events")
   @HttpCode(204)
   eventsHead(@Req() request: Request, @Param("id") communityId: string, @Param("feed") value: string) {
-    this.chat.access(platformAccount(request).id, communityId);
-    feed(value);
+    this.chat.feedAccess(platformAccount(request).id, communityId, feed(value));
   }
 
   @Get("events")
   events(@Req() request: Request, @Res() response: Response, @Param("id") communityId: string, @Param("feed") value: string) {
     const selectedFeed = feed(value);
     const accountId = platformAccount(request).id;
-    this.chat.access(accountId, communityId);
+    this.chat.feedAccess(accountId, communityId, selectedFeed);
     streamWakeups({
       request, response, auth: this.auth, db: this.db, accountId, streams: this.closeStreams,
-      authorize: () => this.chat.access(accountId, communityId),
+      authorize: () => this.chat.feedAccess(accountId, communityId, selectedFeed),
       head: () => this.chat.head(accountId, communityId, selectedFeed),
       subscribe: (wake) => this.chat.subscribe(communityId, selectedFeed, wake),
       data: (head) => ({ head }),

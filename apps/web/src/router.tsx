@@ -3,6 +3,7 @@ import type { ParsedLocation } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { communitiesSchema, communitySchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffSessionSchema } from "#chat/contracts";
 import { Button, PageHeader, Toast } from "@folkstead/ui/controls";
@@ -515,7 +516,7 @@ export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, community.addChildren([
-      home, legacyWelcome, ...membersRoutes(community, { messageAction: { area: "chat", part: messageMemberAction } }),
+      home, legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
       ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting, attendancePrivacy] }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
     ]), staffArea.addChildren([staffReports, staffReport, staffCommunities, staffCommunity])]),

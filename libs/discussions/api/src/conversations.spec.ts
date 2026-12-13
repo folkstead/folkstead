@@ -19,7 +19,6 @@ const noPhotos: MessagePhotos = {
   size: () => null,
   release() { /* nothing to release */ },
   sweep: () => Promise.resolve(),
-  enabled: () => false,
 };
 
 @Module({ providers: [{ provide: MESSAGE_PHOTOS, useValue: noPhotos }], exports: [MESSAGE_PHOTOS] })

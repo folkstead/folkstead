@@ -3,16 +3,20 @@ import {
   effectiveFeatures, featureChoice, featureIds, featureRecords, featureSettingSchema, featureSettingsSchema, hasFeature, parseFeatureSwitches,
   subFeatures, updateFeatureSchema,
 } from "./features.js";
-import type { FeatureRecordOf } from "./features.js";
+import type { FeatureId, FeatureRecordOf } from "./features.js";
 import { defaultPlan, featureAvailabilitySchema, featureLock, featureLockReasons, parseFeatureAvailability, planIds, planRecords } from "./features.js";
 import { memberBadgeSchema } from "./member-badges.js";
 
-type Id = "a" | "b" | "c" | "d" | "e";
+type Id = "a" | "b" | "c" | "d" | "e" | "f" | "g";
 const record = (id: Id, parent: Id | null, mode: "on" | "off" = "on"): FeatureRecordOf<Id> => ({
   id, parent, group: "main", default: mode, plans: "all", requires: [], contributes: {}, title: id, summary: "", whenOff: "",
 });
+const withRecord = (id: Id, parent: Id | null, extra: Partial<FeatureRecordOf<Id>>): FeatureRecordOf<Id> => ({ ...record(id, parent), ...extra });
 // a > b > c (three deep), d beside a, e a sub-feature that is off by default.
 const tree = [record("a", null), record("b", "a"), record("c", "b"), record("d", null), record("e", "a", "off")];
+// Chat and the sub-features that are on by default, with and without Meetups (Attendance Notices requires it).
+const chatTree = ["chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices"];
+const chatWithoutMeetups = chatTree.filter((id) => id !== "attendance-notices");
 
 describe("feature records", () => {
   it("have unique ids that match featureIds", () => {
@@ -30,6 +34,28 @@ describe("feature records", () => {
         expect(seen.has(next)).toBe(false);
         seen.add(next);
       }
+    }
+  });
+
+  it("never require themselves, an ancestor, or a feature that leads back to them", () => {
+    const byId = new Map(featureRecords.map((record) => [record.id, record]));
+    const ancestors = (id: FeatureId): FeatureId[] => {
+      const parent = byId.get(id)?.parent ?? null;
+      return parent === null ? [] : [parent, ...ancestors(parent)];
+    };
+    // Everything a feature depends on, through parents and requirements.
+    const dependsOn = (id: FeatureId, path: readonly FeatureId[]): void => {
+      const record = byId.get(id);
+      if (record === undefined) return;
+      for (const next of [...(record.parent === null ? [] : [record.parent]), ...record.requires]) {
+        expect(path).not.toContain(next);
+        dependsOn(next, [...path, next]);
+      }
+    };
+    for (const { id, requires } of featureRecords) {
+      expect(requires).not.toContain(id);
+      for (const required of requires) expect(ancestors(id)).not.toContain(required);
+      dependsOn(id, [id]);
     }
   });
 
@@ -66,15 +92,15 @@ describe("featureChoice", () => {
 
 describe("effectiveFeatures", () => {
   it("lists on features in record order", () => {
-    expect(effectiveFeatures({})).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"]);
-    expect(effectiveFeatures({ "members-directory": "off" })).toEqual(["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"]);
+    expect(effectiveFeatures({})).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", ...chatTree]);
+    expect(effectiveFeatures({ "members-directory": "off" })).toEqual(["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", ...chatTree]);
     expect(effectiveFeatures({}, tree)).toEqual(["a", "b", "c", "d"]);
   });
 
   it("nests Photos in Discussions under Discussions, both on by default", () => {
-    expect(effectiveFeatures({})).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"]);
-    expect(effectiveFeatures({ discussions: "off" })).toEqual(["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"]);
-    expect(effectiveFeatures({ "discussion-photos": "off" })).toEqual(["members-directory", "discussions", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"]);
+    expect(effectiveFeatures({})).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", ...chatTree]);
+    expect(effectiveFeatures({ discussions: "off" })).toEqual(["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names", ...chatTree]);
+    expect(effectiveFeatures({ "discussion-photos": "off" })).toEqual(["members-directory", "discussions", "meetups", "find-a-time", "meetup-feedback", "attendee-names", ...chatTree]);
     expect(subFeatures("discussions").map(({ id }) => id)).toEqual(["discussion-photos"]);
   });
 
@@ -96,17 +122,74 @@ describe("Meetups features", () => {
   });
 
   it("hide the three sub-features when Meetups is off but keep their own choices", () => {
-    expect(effectiveFeatures({ meetups: "off" })).toEqual(["members-directory", "discussions", "discussion-photos", "chat"]);
-    expect(effectiveFeatures({ meetups: "off", "find-a-time": "on" })).toEqual(["members-directory", "discussions", "discussion-photos", "chat"]);
-    expect(effectiveFeatures({ "find-a-time": "off" })).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "meetup-feedback", "attendee-names", "chat"]);
+    expect(effectiveFeatures({ meetups: "off" })).toEqual(["members-directory", "discussions", "discussion-photos", ...chatWithoutMeetups]);
+    expect(effectiveFeatures({ meetups: "off", "find-a-time": "on" })).toEqual(["members-directory", "discussions", "discussion-photos", ...chatWithoutMeetups]);
+    expect(effectiveFeatures({ "find-a-time": "off" })).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "meetup-feedback", "attendee-names", ...chatTree]);
   });
 });
 
 describe("Chat feature", () => {
-  it("is a main area, on by default on every plan, with no sub-features yet", () => {
+  it("is a main area, on by default on every plan", () => {
     expect(featureRecords.find(({ id }) => id === "chat")).toMatchObject({ parent: null, group: "main", default: "on", plans: "all", requires: [] });
-    expect(subFeatures("chat")).toEqual([]);
     expect(effectiveFeatures({ chat: "off" })).not.toContain("chat");
+  });
+
+  it("nests its sub-features under it, with Photos in Direct Messages three levels deep", () => {
+    expect(subFeatures("chat").map(({ id }) => id)).toEqual(["announcements", "direct-messages", "chat-photos", "join-notices", "attendance-notices", "celebrations"]);
+    expect(subFeatures("direct-messages").map(({ id }) => id)).toEqual(["direct-message-photos"]);
+    for (const record of featureRecords.filter(({ parent }) => parent === "chat" || parent === "direct-messages")) {
+      expect(record).toMatchObject({ group: "main", plans: "all", contributes: {} });
+    }
+  });
+
+  it("has every sub-feature on by default except Celebrations", () => {
+    expect(featureChoice({}, "celebrations")).toBe("off");
+    expect(effectiveFeatures({})).not.toContain("celebrations");
+    expect(effectiveFeatures({ celebrations: "on" })).toContain("celebrations");
+  });
+
+  it("hides every sub-feature while Chat is off, and keeps each choice", () => {
+    expect(effectiveFeatures({ chat: "off", celebrations: "on", "direct-messages": "on" })).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
+    expect(effectiveFeatures({ "direct-messages": "off" })).not.toContain("direct-message-photos");
+    expect(effectiveFeatures({ "direct-messages": "off", "direct-message-photos": "on" })).not.toContain("direct-message-photos");
+  });
+
+  it("needs Meetups for Attendance Notices", () => {
+    expect(featureRecords.find(({ id }) => id === "attendance-notices")).toMatchObject({ parent: "chat", requires: ["meetups"] });
+    expect(effectiveFeatures({ meetups: "off" })).not.toContain("attendance-notices");
+    expect(effectiveFeatures({ meetups: "off", "attendance-notices": "on" })).not.toContain("attendance-notices");
+    expect(effectiveFeatures({}, featureRecords, { plan: "standard", availability: { meetups: "unavailable" } })).not.toContain("attendance-notices");
+  });
+});
+
+describe("requires", () => {
+  // f needs d; g is under a and needs f, so it needs a, f, and d.
+  const needs = [...tree, withRecord("f", null, { requires: ["d"] }), withRecord("g", "a", { requires: ["f"] })];
+
+  it("leaves a feature out while one it requires is off, and keeps its choice", () => {
+    expect(effectiveFeatures({}, needs)).toEqual(["a", "b", "c", "d", "f", "g"]);
+    expect(effectiveFeatures({ d: "off" }, needs)).toEqual(["a", "b", "c"]);
+    expect(effectiveFeatures({ d: "off", f: "on", g: "on" }, needs)).toEqual(["a", "b", "c"]);
+    expect(effectiveFeatures({ f: "off" }, needs)).toEqual(["a", "b", "c", "d"]);
+    expect(effectiveFeatures({ a: "off" }, needs)).toEqual(["d", "f"]);
+  });
+
+  it("brings it back when the required feature is on again", () => {
+    const switches: Partial<Record<Id, "on" | "off">> = { d: "off", g: "on" };
+    expect(effectiveFeatures(switches, needs)).not.toContain("g");
+    switches.d = "on";
+    expect(effectiveFeatures(switches, needs)).toContain("g");
+  });
+
+  it("leaves it out while a required feature is locked", () => {
+    expect(effectiveFeatures({}, needs, { plan: "standard", availability: { d: "unavailable" } })).toEqual(["a", "b", "c"]);
+    expect(effectiveFeatures({}, needs, { plan: "standard", availability: { f: "unavailable" } })).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("never recurses forever on a cycle", () => {
+    const loop = [withRecord("a", null, { requires: ["b"] }), withRecord("b", null, { requires: ["a"] }), record("c", null)];
+    expect(effectiveFeatures({}, loop)).toEqual(["c"]);
+    expect(effectiveFeatures({}, [withRecord("a", "a", {})])).toEqual([]);
   });
 });
 
@@ -157,7 +240,6 @@ describe("schemas", () => {
   });
 });
 
-const withRecord = (id: Id, parent: Id | null, extra: Partial<FeatureRecordOf<Id>>): FeatureRecordOf<Id> => ({ ...record(id, parent), ...extra });
 const gated = [
   withRecord("a", null, { released: false }),
   withRecord("b", "a", {}),
@@ -213,8 +295,8 @@ describe("effectiveFeatures with access", () => {
 
   it("applies the plan, and works with the built-in records", () => {
     expect(effectiveFeatures({}, gated, { plan: "plus", availability: { a: "available" } })).toEqual(["a", "b", "c", "d"]);
-    expect(effectiveFeatures({}, featureRecords, { plan: "standard", availability: { "members-directory": "unavailable" } })).toEqual(["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"]);
-    expect(effectiveFeatures({}, featureRecords, standard)).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"]);
+    expect(effectiveFeatures({}, featureRecords, { plan: "standard", availability: { "members-directory": "unavailable" } })).toEqual(["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", ...chatTree]);
+    expect(effectiveFeatures({}, featureRecords, standard)).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", ...chatTree]);
   });
 });
 

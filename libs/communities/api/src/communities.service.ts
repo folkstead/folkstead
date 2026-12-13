@@ -2,9 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type {
-  ChatHistorySetting, ChatNoticesSetting, ChatPhotosMode, ChatPhotosSetting, Community, CommunityDetails, CreateCommunity, DirectMessagePhotosSetting, DirectMessagesSetting,
-  UpdateChatHistory, UpdateChatNotices, UpdateChatPhotos, UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone,
-  UpdateDirectMessagePhotos, UpdateDirectMessages,
+  ChatHistorySetting, Community, CommunityDetails, CreateCommunity, UpdateChatHistory, UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone,
 } from "#contracts/community";
 import type { Database } from "#platform/api";
 import { featureChoice, featureIds, featureIdSchema, featureLock } from "#contracts/features";
@@ -12,7 +10,7 @@ import { communityTabs, movableAreaIds } from "#contracts/areas";
 import type { UpdateNavigation } from "#contracts/areas";
 import type { FeatureSetting, FeatureSettings, UpdateFeature } from "#contracts/features";
 import { communityLogoVersion } from "./logo.service.js";
-import { communityFeatureAccess, communityFeatures, DATABASE, MembershipGuard, missingCommunity, storedFeatureSwitches, storedTabOrder } from "#platform/api";
+import { communityFeatureAccess, communityFeatures, DATABASE, MembershipGuard, missingCommunity, ScheduledPosts, storedFeatureSwitches, storedTabOrder } from "#platform/api";
 import { community, membership } from "#platform/api/schema";
 
 function project(row: { community: typeof community.$inferSelect; membership: typeof membership.$inferSelect; logo?: { storageKey: string } | null }): Community {
@@ -52,6 +50,7 @@ export class CommunitiesService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
+    @Inject(ScheduledPosts) private readonly scheduled: ScheduledPosts,
   ) {}
 
   create(accountId: string, operationKey: string, input: CreateCommunity): Community {
@@ -131,48 +130,6 @@ export class CommunitiesService {
     }, { behavior: "immediate" });
   }
 
-  directMessages(accountId: string, id: string): DirectMessagesSetting {
-    return { directMessages: this.memberships.require(accountId, id, "owner").community.directMessages };
-  }
-
-  // Off stops new conversations, messages, edits, and reactions; existing conversations stay readable.
-  updateDirectMessages(accountId: string, id: string, { directMessages, expectedDirectMessages }: UpdateDirectMessages): DirectMessagesSetting {
-    return this.db.transaction((tx) => {
-      const current = this.memberships.require(accountId, id, "owner").community.directMessages;
-      if (current === directMessages) return { directMessages };
-      if (current !== expectedDirectMessages) throw settingsConflict();
-      return { directMessages: tx.update(community).set({ directMessages }).where(eq(community.id, id)).returning().get().directMessages };
-    }, { behavior: "immediate" });
-  }
-
-  chatPhotos(accountId: string, id: string): ChatPhotosSetting {
-    return { chatPhotos: this.memberships.require(accountId, id, "owner").community.chatPhotos };
-  }
-
-  // Off stops new photos in Community Chat; photos already sent stay visible.
-  updateChatPhotos(accountId: string, id: string, { chatPhotos, expectedChatPhotos }: UpdateChatPhotos): ChatPhotosSetting {
-    return { chatPhotos: this.switchPhotos(accountId, id, "chatPhotos", chatPhotos, expectedChatPhotos) };
-  }
-
-  directMessagePhotos(accountId: string, id: string): DirectMessagePhotosSetting {
-    return { directMessagePhotos: this.memberships.require(accountId, id, "owner").community.directMessagePhotos };
-  }
-
-  // Off stops new photos in direct messages; photos already sent stay visible.
-  updateDirectMessagePhotos(accountId: string, id: string, { directMessagePhotos, expectedDirectMessagePhotos }: UpdateDirectMessagePhotos): DirectMessagePhotosSetting {
-    return { directMessagePhotos: this.switchPhotos(accountId, id, "directMessagePhotos", directMessagePhotos, expectedDirectMessagePhotos) };
-  }
-
-  // The owner's On or Off for new photos in one place, changed only from the value the owner was looking at.
-  private switchPhotos(accountId: string, id: string, column: "chatPhotos" | "directMessagePhotos", mode: ChatPhotosMode, expected: ChatPhotosMode) {
-    return this.db.transaction((tx) => {
-      const current = this.memberships.require(accountId, id, "owner").community[column];
-      if (current === mode) return mode;
-      if (current !== expected) throw settingsConflict();
-      return tx.update(community).set({ [column]: mode }).where(eq(community.id, id)).returning().get()[column];
-    }, { behavior: "immediate" });
-  }
-
   features(accountId: string, id: string): FeatureSettings {
     const { community: current } = this.memberships.require(accountId, id, "owner");
     const switches = storedFeatureSwitches(current);
@@ -186,7 +143,14 @@ export class CommunitiesService {
   }
 
   // The owner's own choice, whatever a parent feature does to what members see; a sub-feature can be switched while its parent is off.
-  updateFeature(accountId: string, id: string, featureId: string, { mode, expectedMode }: UpdateFeature): FeatureSetting {
+  // A saved change re-arms the scheduled-post timer, so turning Celebrations on takes effect without waiting.
+  updateFeature(accountId: string, id: string, featureId: string, input: UpdateFeature): FeatureSetting {
+    const setting = this.saveFeature(accountId, id, featureId, input);
+    this.scheduled.arm();
+    return setting;
+  }
+
+  private saveFeature(accountId: string, id: string, featureId: string, { mode, expectedMode }: UpdateFeature): FeatureSetting {
     return this.db.transaction((tx) => {
       const { community: current } = this.memberships.require(accountId, id, "owner");
       const feature = featureIdSchema.safeParse(featureId);
@@ -246,22 +210,6 @@ export class CommunitiesService {
       if (access.community.timeZone !== expectedTimeZone) throw settingsConflict();
       const updated = tx.update(community).set({ timeZone }).where(eq(community.id, id)).returning().get();
       return project({ ...access, community: updated });
-    }, { behavior: "immediate" });
-  }
-
-  chatNotices(accountId: string, id: string): ChatNoticesSetting {
-    const { joinNotices, attendanceNotices } = this.memberships.require(accountId, id, "owner").community;
-    return { joinNotices, attendanceNotices };
-  }
-
-  // Off stops new notices only; notices already posted stay.
-  updateChatNotices(accountId: string, id: string, { joinNotices, attendanceNotices, expected }: UpdateChatNotices): ChatNoticesSetting {
-    return this.db.transaction((tx) => {
-      const current = this.memberships.require(accountId, id, "owner").community;
-      if (current.joinNotices === joinNotices && current.attendanceNotices === attendanceNotices) return { joinNotices, attendanceNotices };
-      if (current.joinNotices !== expected.joinNotices || current.attendanceNotices !== expected.attendanceNotices) throw settingsConflict();
-      const updated = tx.update(community).set({ joinNotices, attendanceNotices }).where(eq(community.id, id)).returning().get();
-      return { joinNotices: updated.joinNotices, attendanceNotices: updated.attendanceNotices };
     }, { behavior: "immediate" });
   }
 }

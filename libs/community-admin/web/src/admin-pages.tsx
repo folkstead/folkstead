@@ -1,6 +1,6 @@
 import { Link, notFound } from "@tanstack/react-router";
 import { Suspense, useContext } from "react";
-import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSchema, directMessagePhotosSettingSchema, directMessagesSettingSchema } from "@folkstead/contracts/community";
+import { chatHistorySettingSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { areaOn } from "@folkstead/contracts/areas";
 import { featureRecords, featureSettingsSchema } from "@folkstead/contracts/features";
@@ -12,7 +12,7 @@ import { api, communityPath, NoticeContext, routeResourceError } from "#platform
 import { ProfileDateSettingsPage } from "#profile-dates/web";
 import { InvitationsPage, requestInvitations } from "#invitations/web";
 import { AdminSection } from "./community-admin";
-import { FeaturePage, hiddenReason } from "./features";
+import { FeaturePage, hiddenReason, needsOf } from "./features";
 import { MemberAccess, requestMemberAccess } from "./member-access";
 
 /*
@@ -21,7 +21,7 @@ import { MemberAccess, requestMemberAccess } from "./member-access";
  */
 
 export { CommunityReportPage, CommunityReportsPage } from "./chat-reports-admin";
-export { AdminSection, AutomaticPostsPage, CommunityAdminPage, PrivacyAndAccessPage } from "./community-admin";
+export { AdminSection, CelebrationsPage, CommunityAdminPage, PrivacyAndAccessPage } from "./community-admin";
 export { FeaturesPage } from "./features";
 export { NavigationPage } from "./navigation";
 export { AppearancePage, CommunityDetailsPage } from "./community-settings";
@@ -51,38 +51,25 @@ export async function loadFeature(communityId: string, featureId: string, signal
   const hidden = hiddenReason(settings, record);
   return {
     record, mode: own.mode, locked: own.locked, ancestorOff: hidden && !hidden.locked ? hidden.parent.title : undefined,
-    ancestorLocked: hidden?.locked ? hidden.parent.title : undefined,
+    ancestorLocked: hidden?.locked ? hidden.parent.title : undefined, needs: needsOf(record),
   };
 }
 
 export function SingleFeaturePage({ community, feature }: { community: Community; feature: Awaited<ReturnType<typeof loadFeature>> }) {
-  const { record, mode, ancestorOff, ancestorLocked, locked } = feature;
+  const { record, mode, ancestorOff, ancestorLocked, locked, needs } = feature;
   return <>
     <BackLink><Link to="/c/$slug/admin/features" params={{ slug: community.slug }}>Back to Features</Link></BackLink>
-    <FeaturePage key={record.id} community={community} record={record} mode={mode} {...(ancestorOff ? { ancestorOff } : {})} {...(ancestorLocked ? { ancestorLocked } : {})} {...(locked ? { locked } : {})} />
+    <FeaturePage key={record.id} community={community} record={record} mode={mode} {...(ancestorOff ? { ancestorOff } : {})} {...(ancestorLocked ? { ancestorLocked } : {})} {...(locked ? { locked } : {})} {...(needs ? { needs } : {})} />
   </>;
 }
 
 export async function loadPrivacyAndAccess(communityId: string, signal: AbortSignal) {
-  const path = communityPath(communityId);
-  const [history, photos, directPhotos, direct] = await Promise.all([
-    api(path + "/settings/chat-history", chatHistorySettingSchema, { signal, cache: "no-store" }),
-    api(path + "/settings/chat-photos", chatPhotosSettingSchema, { signal, cache: "no-store" }),
-    api(path + "/settings/direct-message-photos", directMessagePhotosSettingSchema, { signal, cache: "no-store" }),
-    api(path + "/settings/direct-messages", directMessagesSettingSchema, { signal, cache: "no-store" }),
-  ]).catch(routeResourceError);
-  return {
-    chatHistory: history.chatHistory, directMessages: direct.directMessages,
-    photos: { chat: photos.chatPhotos, direct: directPhotos.directMessagePhotos },
-  };
+  const { chatHistory } = await api(communityPath(communityId) + "/settings/chat-history", chatHistorySettingSchema, { signal, cache: "no-store" }).catch(routeResourceError);
+  return { chatHistory };
 }
 
-export async function loadAutomaticPosts(communityId: string, signal: AbortSignal) {
-  const [notices, celebrations] = await Promise.all([
-    api(communityPath(communityId) + "/settings/chat-notices", chatNoticesSettingSchema, { signal, cache: "no-store" }),
-    api(communityPath(communityId) + "/profile-dates/celebrations", celebrationSettingsSchema, { signal, cache: "no-store" }),
-  ]).catch(routeResourceError);
-  return { notices, celebrations };
+export function loadCelebrations(communityId: string, signal: AbortSignal) {
+  return api(communityPath(communityId) + "/profile-dates/celebrations", celebrationSettingsSchema, { signal, cache: "no-store" }).catch(routeResourceError);
 }
 
 export async function loadMembersAndInvitations(communityId: string, signal: AbortSignal) {

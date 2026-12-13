@@ -18,6 +18,7 @@ it("registers every route under its id and path", () => {
     "/secure/c/$slug/admin/ /c/$slug/admin/",
     "/secure/c/$slug/admin/appearance /c/$slug/admin/appearance",
     "/secure/c/$slug/admin/automatic-posts /c/$slug/admin/automatic-posts",
+    "/secure/c/$slug/admin/celebrations /c/$slug/admin/celebrations",
     "/secure/c/$slug/admin/community-details /c/$slug/admin/community-details",
     "/secure/c/$slug/admin/features /c/$slug/admin/features",
     "/secure/c/$slug/admin/features/$featureId /c/$slug/admin/features/$featureId",

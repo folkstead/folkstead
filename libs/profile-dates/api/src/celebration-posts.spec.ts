@@ -48,7 +48,8 @@ function world(name: string) {
   const fieldId = randomUUID();
   app.db.insert(profileDateSettings).values({ communityId, revision: 1 }).run();
   app.db.insert(profileDateField).values({ id: fieldId, communityId, name: "Joined", helpText: "", type: "date", format: "full-date", archived: false, position: 0 }).run();
-  app.db.insert(profileCelebrationSettings).values({ communityId, celebrations: "on", fieldId }).run();
+  app.db.update(community).set({ featureSwitches: '{"celebrations":"on"}' }).where(eq(community.id, communityId)).run();
+  app.db.insert(profileCelebrationSettings).values({ communityId, fieldId }).run();
   app.db.insert(profileCelebrationConsent).values({ communityId, membershipId, fieldId, consentedAt: new Date() }).run();
   app.db.insert(profileDateEntry).values({ communityId, membershipId, fieldId, value: "2041-03-02", shared: false, version: 1 }).run();
   return { communityId, membershipId, fieldId };
@@ -63,7 +64,7 @@ it("asks for a card when a milestone comes due, records it, and asks once", () =
   expect(source.nextDueAt(app.db, weekOne)).toEqual(weekOne);
   scheduled.publishDue(weekOne);
   expect(mine(communityId)).toEqual([{
-    community: { id: communityId, featureSwitches: "{}", plan: "standard", featureAvailability: "{}" },
+    community: { id: communityId, featureSwitches: '{"celebrations":"on"}', plan: "standard", featureAvailability: "{}" },
     post: { kind: "celebration", memberId: membershipId, fieldId, startDate: "2041-03-02", day: "2041-03-09", milestone: { unit: "week", count: 1 } },
   }]);
   expect(marks(communityId)).toEqual([{ communityId, membershipId, fieldId, startDate: "2041-03-02", day: "2041-03-09", unit: "week", count: 1 }]);
@@ -88,8 +89,25 @@ it("records a celebration the point did not take, so it is never asked for again
 
 it("passes the community's own switches, so the implementer can check its feature", () => {
   const { communityId } = world("celebrate-switches");
-  app.db.update(community).set({ featureSwitches: '{"chat":"off"}' }).where(eq(community.id, communityId)).run();
+  app.db.update(community).set({ featureSwitches: '{"chat":"off","celebrations":"on"}' }).where(eq(community.id, communityId)).run();
   taken = false;
   scheduled.publishDue(weekOne);
-  expect(mine(communityId).map(({ community: { featureSwitches } }) => featureSwitches)).toEqual(['{"chat":"off"}']);
+  expect(mine(communityId).map(({ community: { featureSwitches } }) => featureSwitches)).toEqual(['{"chat":"off","celebrations":"on"}']);
+});
+
+it("asks for nothing while Celebrations is off or held back by staff, keeps the field and consent, and celebrates once it is on", () => {
+  const { communityId, membershipId, fieldId } = world("celebrate-feature-off");
+  for (const [switches, availability] of [['{"celebrations":"off"}', "{}"], ["{}", "{}"], ['{"celebrations":"on"}', '{"celebrations":"unavailable"}']]) {
+    app.db.update(community).set({ featureSwitches: switches, featureAvailability: availability }).where(eq(community.id, communityId)).run();
+    expect(source.nextDueAt(app.db, weekOne)).not.toEqual(weekOne);
+    scheduled.publishDue(weekOne);
+    expect(mine(communityId)).toEqual([]);
+    expect(marks(communityId)).toEqual([]);
+  }
+  expect(app.db.select().from(profileCelebrationSettings).where(eq(profileCelebrationSettings.communityId, communityId)).all()).toEqual([{ communityId, fieldId }]);
+  expect(app.db.select().from(profileCelebrationConsent).where(eq(profileCelebrationConsent.communityId, communityId)).all())
+    .toEqual([expect.objectContaining({ membershipId, fieldId })]);
+  app.db.update(community).set({ featureSwitches: '{"celebrations":"on"}', featureAvailability: "{}" }).where(eq(community.id, communityId)).run();
+  scheduled.publishDue(weekOne);
+  expect(mine(communityId)).toHaveLength(1);
 });

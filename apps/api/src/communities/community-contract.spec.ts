@@ -1,7 +1,5 @@
 import { expect, it } from "vitest";
-import {
-  chatNoticesSettingSchema, communitySchema, communityTimeZoneSchema, createCommunitySchema, updateChatNoticesSchema, updateCommunityTimeZoneSchema,
-} from "../../../../libs/contracts/src/community.js";
+import { communitySchema, communityTimeZoneSchema, createCommunitySchema, updateCommunityTimeZoneSchema } from "../../../../libs/contracts/src/community.js";
 
 const draft = { name: "Table", purpose: "Eat", displayName: "Alex", guidelines: "Kind", theme: "grove" };
 
@@ -31,16 +29,6 @@ it("requires both zones to be valid when changing the zone", () => {
   expect(updateCommunityTimeZoneSchema.safeParse({ timeZone: "UTC" }).success).toBe(false);
   expect(updateCommunityTimeZoneSchema.safeParse({ timeZone: "Bad/Zone", expectedTimeZone: "UTC" }).success).toBe(false);
   expect(updateCommunityTimeZoneSchema.safeParse({ timeZone: "UTC", expectedTimeZone: "UTC", extra: 1 }).success).toBe(false);
-});
-
-it("accepts only on and off for each notice, and requires the expected values", () => {
-  const on = { joinNotices: "on", attendanceNotices: "off" };
-  expect(chatNoticesSettingSchema.safeParse(on).success).toBe(true);
-  expect(chatNoticesSettingSchema.safeParse({ ...on, joinNotices: "maybe" }).success).toBe(false);
-  expect(chatNoticesSettingSchema.safeParse({ joinNotices: "on" }).success).toBe(false);
-  expect(updateChatNoticesSchema.safeParse({ ...on, expected: on }).success).toBe(true);
-  expect(updateChatNoticesSchema.safeParse(on).success).toBe(false);
-  expect(updateChatNoticesSchema.safeParse({ ...on, expected: { ...on, extra: 1 } }).success).toBe(false);
 });
 
 it("requires a zone on every community summary", () => {

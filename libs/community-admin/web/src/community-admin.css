@@ -28,6 +28,11 @@
 .feature-subs { padding: 0 var(--space-1) var(--space-2); }
 .feature-sub-list { margin-top: var(--space-1); padding: var(--space-1) var(--space-3); border-radius: var(--radius-md); background: var(--muted); }
 .feature-sub-list[hidden] { display: none; }
+/* Three levels deep (Chat, Direct Messages, Photos in Direct Messages) must still fit 320px: each level inside the first gives back its inset. */
+.feature-sub-list { min-width: 0; }
+.feature-sub-list .feature-subs { padding-inline: 0; }
+.feature-sub-list .feature-sub-list { padding-inline: var(--space-2); }
+.feature-subs .button { max-width: 100%; }
 .feature-sub-list .item-rows > li + li { border-top-color: var(--border-strong); }
 .feature-confirm { display: grid; gap: var(--space-3); }
 .navigation-list { list-style: none; margin: 0; padding: 0; display: grid; }

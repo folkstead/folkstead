@@ -12,14 +12,16 @@ import type {
 } from "#direct-messages/contracts";
 import { ChatArrivals, encodePageCursor, fingerprint, MESSAGE_PHOTOS, pageCursor } from "#messaging/api";
 import type { MessagePhotos } from "#messaging/api";
-import type { Database } from "#platform/api";
-import { activeCommunityMember, missingCommunity, DATABASE, requireFeature } from "#platform/api";
+import type { Database, FeatureRow } from "#platform/api";
+import { activeCommunityMember, missingCommunity, DATABASE, featureEnabled, requireFeature } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMutation, directMute, directReadPosition } from "./schema.js";
 
 type ReadDatabase = Pick<Database, "select">;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-type Member = typeof membership.$inferSelect;
+// The active member with the community's feature columns, which the membership check loads in the same query, so the
+// photo switch costs no query.
+type Member = typeof membership.$inferSelect & { community: FeatureRow };
 type ConversationRow = typeof directConversation.$inferSelect;
 type MessageRow = typeof directMessage.$inferSelect;
 
@@ -38,15 +40,21 @@ export function missingDirectMessage() {
   return new NotFoundException({ code: "DIRECT_MESSAGE_NOT_FOUND" });
 }
 
-// Direct Messages nests under Chat (decision 5): while Chat is off, every endpoint answers as for a missing community.
+// Direct Messages nests under Chat (decision 5): while it or Chat is off, every endpoint answers as for a missing community.
 function activeMember(db: ReadDatabase, accountId: string, communityId: string): Member | undefined {
   const row = db.select({
     membership, features: { featureSwitches: community.featureSwitches, plan: community.plan, featureAvailability: community.featureAvailability },
   }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).innerJoin(community, eq(community.id, membership.communityId)).where(and(
     eq(membership.communityId, communityId), eq(membership.accountId, accountId), activeCommunityMember(),
   )).get();
-  if (row) requireFeature(row.features, "chat");
-  return row?.membership;
+  if (!row) return undefined;
+  requireFeature(row.features, "direct-messages");
+  return { ...row.membership, community: row.features };
+}
+
+// Photos in Direct Messages: while off, photos already sent are hidden and none can be sent.
+function photosShown(member: Member) {
+  return featureEnabled(member.community, "direct-message-photos");
 }
 
 function requireMember(db: ReadDatabase, accountId: string, communityId: string) {
@@ -81,12 +89,8 @@ function readSequence(db: ReadDatabase, conversation: ConversationRow, memberId:
   )).get()?.sequence ?? 0;
 }
 
-function directMessagesOn(db: ReadDatabase, communityId: string) {
-  return db.select({ mode: community.directMessages }).from(community).where(eq(community.id, communityId)).get()?.mode === "on";
-}
-
-function sendBlocked(reason: DirectSendBlockedReason) {
-  return new ConflictException({ code: reason === "disabled" ? "DIRECT_MESSAGES_DISABLED" : "DIRECT_CONVERSATION_UNAVAILABLE" });
+function sendBlocked() {
+  return new ConflictException({ code: "DIRECT_CONVERSATION_UNAVAILABLE" });
 }
 
 function recordChange(tx: Transaction, conversation: ConversationRow, kind: typeof directMessageChange.$inferInsert["kind"], message: MessageRow) {
@@ -149,11 +153,18 @@ export class DirectMessagesService {
     return { member, conversation, otherId: conversation.lowMemberId === member.id ? conversation.highMemberId : conversation.lowMemberId };
   }
 
-  // A participant who can send in the conversation now: Chat checks this before it takes a photo for a message.
-  sender(db: ReadDatabase, accountId: string, communityId: string, conversationId: string): Participant {
+  // A participant who can send a photo in the conversation now: Chat checks this before it takes a photo for a message.
+  // Photos off answers as a missing community does.
+  photoSender(db: ReadDatabase, accountId: string, communityId: string, conversationId: string): Participant {
     const participant = this.participant(db, accountId, communityId, conversationId);
+    requireFeature(participant.member.community, "direct-message-photos");
     this.requireSending(db, participant);
     return participant;
+  }
+
+  // Whether the participant may see the photos of this conversation now. Chat asks before it serves one.
+  photosShown({ member }: Participant) {
+    return photosShown(member);
   }
 
   message(db: ReadDatabase, { conversation }: Participant, messageId: string) {
@@ -179,7 +190,6 @@ export class DirectMessagesService {
         eq(directConversation.communityId, communityId), eq(directConversation.lowMemberId, lowMemberId), eq(directConversation.highMemberId, highMemberId),
       )).get();
       if (existing) return this.projectConversation(tx, member, existing);
-      if (!directMessagesOn(tx, communityId)) throw sendBlocked("disabled");
       const now = new Date();
       const started = tx.select({ value: count() }).from(directConversation).where(and(
         eq(directConversation.communityId, communityId), eq(directConversation.createdById, member.id),
@@ -212,7 +222,6 @@ export class DirectMessagesService {
         nextCursor: rows.length > query.limit && last
           ? encodePageCursor({ communityId, scope: "direct-conversations", key: member.id, at: last.lastActivityAt.getTime(), id: last.id })
           : null,
-        enabled: directMessagesOn(tx, communityId),
       };
     });
   }
@@ -277,7 +286,7 @@ export class DirectMessagesService {
       const first = rows.at(0)?.sequence;
       const last = rows.at(-1)?.sequence;
       return {
-        items: rows.map((row) => this.project(tx, member.id, row)),
+        items: rows.map((row) => this.project(tx, member, row)),
         hasOlder: first !== undefined && tx.select({ id: directMessage.id }).from(directMessage).where(and(within, lt(directMessage.sequence, first))).get() !== undefined,
         hasNewer: last !== undefined && tx.select({ id: directMessage.id }).from(directMessage).where(and(within, gt(directMessage.sequence, last))).get() !== undefined,
         changeCursor: conversation.changeHead,
@@ -286,7 +295,7 @@ export class DirectMessagesService {
         readSequence: readPosition,
         firstUnreadSequence,
         unreadCount,
-        photosEnabled: this.blockedReason(tx, participant) === null && this.photos.enabled(tx, communityId, "direct"),
+        photosEnabled: this.blockedReason(tx, participant) === null && photosShown(member),
       };
     });
   }
@@ -302,8 +311,9 @@ export class DirectMessagesService {
       // A retry after a lost response returns the message as it is now, even once it has been removed.
       if (original) {
         if (original.createFingerprint !== requestFingerprint) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
-        return { message: this.project(tx, member.id, original), participant: undefined };
+        return { message: this.project(tx, member, original), participant: undefined };
       }
+      if (input.photoId) requireFeature(member.community, "direct-message-photos");
       this.requireSending(tx, participant);
       if (input.quoteMessageId) {
         const quote = this.message(tx, participant, input.quoteMessageId);
@@ -320,7 +330,7 @@ export class DirectMessagesService {
       }).returning().get();
       if (input.photoId) this.photos.claim(tx, "direct", communityId, member.id, input.photoId, row.id);
       recordChange(tx, conversation, "created", row);
-      return { message: this.project(tx, member.id, row), participant };
+      return { message: this.project(tx, member, row), participant };
     }, { behavior: "immediate" });
     if (result.participant) {
       this.notifyBoth(result.participant);
@@ -342,7 +352,7 @@ export class DirectMessagesService {
     });
   }
 
-  // Removing your own message always works: while blocked, with direct messages off, or after the other member left.
+  // Removing your own message always works: while blocked, or after the other member left.
   async remove(accountId: string, communityId: string, conversationId: string, messageId: string, input: RemoveDirectMessage): Promise<DirectMessage> {
     const removed = this.mutate(accountId, communityId, conversationId, messageId, "remove", input, (tx, participant, row) => {
       if (row.authorId !== participant.member.id) throw missingDirectMessage();
@@ -392,7 +402,7 @@ export class DirectMessagesService {
       return {
         changes: page.flatMap((change) => {
           const row = tx.select().from(directMessage).where(and(inConversation(conversation), eq(directMessage.id, change.messageId))).get();
-          return row ? [{ cursor: change.cursor, kind: change.kind, message: this.project(tx, member.id, row) }] : [];
+          return row ? [{ cursor: change.cursor, kind: change.kind, message: this.project(tx, member, row) }] : [];
         }),
         nextCursor: page.at(-1)?.cursor ?? query.after,
         capturedCursor,
@@ -482,7 +492,7 @@ export class DirectMessagesService {
         }
         const replay = this.message(tx, participant, messageId);
         if (!replay) throw missingDirectMessage();
-        return { message: this.project(tx, member.id, replay), participant: undefined };
+        return { message: this.project(tx, member, replay), participant: undefined };
       }
       const row = this.message(tx, participant, messageId);
       if (!row || (kind === "reaction" && row.removedAt)) throw missingDirectMessage();
@@ -495,15 +505,14 @@ export class DirectMessagesService {
       tx.insert(directMutation).values({
         communityId, conversationId: conversation.id, memberId: member.id, messageId, operationKey: input.operationKey, kind, fingerprint: requestFingerprint,
       }).run();
-      return { message: this.project(tx, member.id, updated), participant: changed ? participant : undefined };
+      return { message: this.project(tx, member, updated), participant: changed ? participant : undefined };
     }, { behavior: "immediate" });
     if (result.participant) this.notifyBoth(result.participant);
     return result.message;
   }
 
-  // Sending, editing, and reacting need direct messages on, the other member active, and no block either way.
+  // Sending, editing, and reacting need the other member active and no block either way.
   private sendBlockedReason(db: ReadDatabase, conversation: ConversationRow, otherActive: boolean): DirectSendBlockedReason | null {
-    if (!directMessagesOn(db, conversation.communityId)) return "disabled";
     const blocked = db.select({ blockerId: directBlock.blockerId }).from(directBlock).where(and(
       eq(directBlock.communityId, conversation.communityId), eq(directBlock.conversationId, conversation.id),
     )).get();
@@ -517,7 +526,7 @@ export class DirectMessagesService {
 
   private requireSending(db: ReadDatabase, participant: Participant) {
     const reason = this.blockedReason(db, participant);
-    if (reason) throw sendBlocked(reason);
+    if (reason) throw sendBlocked();
   }
 
   private notifyBoth({ member, conversation }: Participant) {
@@ -547,13 +556,15 @@ export class DirectMessagesService {
     };
   }
 
-  // A quote reads as the message's text, or as Photo when the message is a photo alone.
-  private quoteExcerpt(db: ReadDatabase, row: MessageRow) {
+  // A quote reads as the message's text, or as Photo when the message is a photo alone. Null, so the quote is unavailable,
+  // when nothing of the message can be shown: a photo alone while photos are off.
+  private quoteExcerpt(db: ReadDatabase, viewer: Member, row: MessageRow) {
     if (row.body !== null) return messageExcerpt(row.body, chatQuoteExcerptLength);
-    return this.photos.size(db, row.communityId, row.id) ? chatPhotoQuote : null;
+    return photosShown(viewer) && this.photos.size(db, row.communityId, row.id) ? chatPhotoQuote : null;
   }
 
-  private project(db: ReadDatabase, viewerId: string, row: MessageRow): DirectMessage {
+  private project(db: ReadDatabase, viewer: Member, row: MessageRow): DirectMessage {
+    const viewerId = viewer.id;
     const quoteRow = !row.removedAt && row.quoteMessageId ? db.select().from(directMessage).where(and(
       eq(directMessage.communityId, row.communityId), eq(directMessage.conversationId, row.conversationId), eq(directMessage.id, row.quoteMessageId),
     )).get() : undefined;
@@ -564,6 +575,9 @@ export class DirectMessagesService {
       eq(directMessageReaction.communityId, row.communityId), eq(directMessageReaction.conversationId, row.conversationId),
       eq(directMessageReaction.messageId, row.id),
     )).groupBy(directMessageReaction.emoji).all();
+    const quoteBody = !quoteRow || quoteRow.removedAt ? null : this.quoteExcerpt(db, viewer, quoteRow);
+    const photo = row.removedAt ? null : this.photos.size(db, row.communityId, row.id);
+    const shown = photosShown(viewer);
     return {
       id: row.id,
       conversationId: row.conversationId,
@@ -575,13 +589,14 @@ export class DirectMessagesService {
       isOwn: row.authorId === viewerId,
       edited: row.version > 1 && !row.removedAt,
       removed: row.removedAt !== null,
-      photo: row.removedAt ? null : this.photos.size(db, row.communityId, row.id),
+      photo: shown ? photo : null,
+      ...(photo && !shown ? { photoHidden: true as const } : {}),
       quote: row.removedAt ? null : row.quoteMessageId ? {
         messageId: row.quoteMessageId,
         version: quoteRow?.version ?? 1,
-        body: !quoteRow || quoteRow.removedAt ? null : this.quoteExcerpt(db, quoteRow),
+        body: quoteBody,
         edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt,
-        unavailable: !quoteRow || quoteRow.removedAt !== null,
+        unavailable: quoteBody === null,
       } : null,
       reactionRevision: row.reactionRevision,
       reactions,

@@ -125,10 +125,11 @@ it("withdraws every notice for a Meetup and cancels every pending one when it is
   expect(dueOf(scene)).toEqual([null]);
 });
 
-it("asks for nothing when Meetups or attendance notices are off as it comes due, and settles the due time", () => {
+it("asks for nothing when Meetups, attendance notices, or Chat is off as it comes due, and settles the due time", () => {
   for (const [name, set] of [
     ["meetups-off", { featureSwitches: '{"meetups":"off"}' }],
-    ["notices-off", { attendanceNotices: "off" as const }],
+    ["notices-off", { featureSwitches: '{"attendance-notices":"off"}' }],
+    ["chat-off", { featureSwitches: '{"chat":"off"}' }],
   ] as const) {
     const scene = world(name);
     answer(scene, "yes", null, start);

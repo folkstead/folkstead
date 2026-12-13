@@ -7,7 +7,7 @@ import { attendancePrivacy, AttendancePrivacySetting } from "./attendance-privac
 import { attendancePrivacy as declared } from "./shell";
 
 const community: Community = {
-  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"],
+  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat", "attendance-notices"],
   membership: { displayName: "North", role: "member" },
 };
 const path = "/api/communities/" + community.id + "/attendance-sharing/me";
@@ -65,8 +65,14 @@ describe("Privacy section", () => {
     expect(text()).toContain("Other communities aren’t affected.");
   });
 
+  it("does not mention Chat attendance notices while Attendance Notices is off, though Chat is on", async () => {
+    await show(true, () => Response.json({ shown: true }), { ...community, features: community.features.filter((id) => id !== "attendance-notices") });
+    expect(text()).toContain("Members of Sunday Table see your name on Meetups you’ve said Yes or Maybe to.");
+    expect(text()).not.toContain("Chat");
+  });
+
   it("does not mention Chat attendance notices while Chat is off", async () => {
-    await show(true, () => Response.json({ shown: true }), { ...community, features: community.features.filter((id) => id !== "chat") });
+    await show(true, () => Response.json({ shown: true }), { ...community, features: community.features.filter((id) => id !== "chat" && id !== "attendance-notices") });
     expect(text()).toContain("Members of Sunday Table see your name on Meetups you’ve said Yes or Maybe to. Other communities aren’t affected.");
     expect(text()).not.toContain("Chat");
   });

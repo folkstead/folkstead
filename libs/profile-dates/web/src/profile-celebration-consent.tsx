@@ -48,7 +48,7 @@ export function CelebrationConsent({ communityId, celebration, onAccessDenied }:
         disabled={action.pending} aria-busy={action.pending || undefined} onChange={(event) => save(event.target.checked)} />
       <span>Celebrate my milestones in Community Chat</span>
     </label>
-    <p className="hint" id={hintId}>{hint}{celebration.celebrations === "off" && " Celebrations are paused in this community."}</p>
+    <p className="hint" id={hintId}>{hint}</p>
     <InlineError>{action.status.message}</InlineError>
   </div>;
 }

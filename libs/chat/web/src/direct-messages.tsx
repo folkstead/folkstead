@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { ChatChanges, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import {
   directChangesSchema, directConversationSchema, directMessagePageSchema, directMessageSchema,
 } from "#direct-messages/contracts";
@@ -23,7 +24,6 @@ const conversationPath = (communityId: string, conversationId: string) => direct
 
 // One notice, whether the other member left or blocked the viewer, so it never reveals which.
 export const cannotSendNotice = "You can’t send messages in this conversation.";
-const directOffNotice = (community: Community) => "Direct messages are turned off in " + community.name + ".";
 const rateLimitNotice = "You’ve started the most new conversations allowed for today. Try again tomorrow.";
 const memberGoneNotice = "That member is no longer available.";
 
@@ -38,7 +38,7 @@ function toChatMessage(message: DirectMessage, community: Community, conversatio
   return {
     id: message.id, feed: "community", sequence: message.sequence, version: message.version, body: message.body,
     createdAt: message.createdAt, updatedAt: message.updatedAt, author, isOwn: message.isOwn, edited: message.edited,
-    removed: message.removed, quote: message.quote, meetup: null, thread: null, photo: message.photo, reactionRevision: message.reactionRevision,
+    removed: message.removed, quote: message.quote, meetup: null, thread: null, photo: message.photo, ...(message.photoHidden ? { photoHidden: true as const } : {}), reactionRevision: message.reactionRevision,
     pinned: false, pinRevision: 0, reactions: message.reactions, mentions: [], mentionsYou: false,
   };
 }
@@ -176,7 +176,7 @@ function ComposerNotice({ community, conversation, onChanged }: {
     </Notice>;
   }
   return <Notice className="chat-dm-notice" role="status">
-    <p>{conversation.sendBlockedReason === "disabled" ? directOffNotice(community) : cannotSendNotice}</p>
+    <p>{cannotSendNotice}</p>
   </Notice>;
 }
 
@@ -188,7 +188,7 @@ export function DirectConversationPage({ community, initial, contextMessageId, n
   navigate: Navigate;
 }) {
   const router = useRouter();
-  useLiveDirectInbox(community.id);
+  useLiveDirectInbox(community);
   const [conversation, setConversation] = useState(initial.conversation);
   const path = conversationPath(community.id, initial.conversation.id);
   const latest = useRef(conversation);
@@ -241,7 +241,7 @@ export function DirectConversationPage({ community, initial, contextMessageId, n
 
 /** The conversation list: the phone's Messages tab, and on desktop an empty panel beside the rail's list. */
 export function DirectMessagesPage({ community, navigate }: { community: Community; navigate: Navigate }) {
-  useLiveDirectInbox(community.id);
+  useLiveDirectInbox(community);
   const inbox = useDirectInbox(community.id);
   return <section className="chat-page" data-thread="direct-list">
     <PageHeader eyebrow={community.name} title="Chat" />
@@ -263,8 +263,7 @@ export function DirectMessagesPage({ community, navigate }: { community: Communi
           {inbox.status === "ready" && inbox.items.length > 0 && <ul className="chat-dm-items" aria-label="Conversations">
             {inbox.items.map((conversation) => <li key={conversation.id}><ConversationLink community={community} conversation={conversation} current={false} navigate={navigate} /></li>)}
           </ul>}
-          {inbox.status === "ready" && inbox.items.length === 0 && <p className="hint">{inbox.enabled ? "No conversations yet. Use New message to start one." : directOffNotice(community)}</p>}
-          {inbox.status === "ready" && !inbox.enabled && inbox.items.length > 0 && <p className="hint">{directOffNotice(community)}</p>}
+          {inbox.status === "ready" && inbox.items.length === 0 && <p className="hint">No conversations yet. Use New message to start one.</p>}
         </div>
         <div className="chat-dm-choose">
           <EmptyState title="Choose a conversation or start a new one." headingLevel={3} />
@@ -302,10 +301,6 @@ export function useOpenConversation(community: Community, navigate: Navigate) {
         operation.complete();
         setError(memberGoneNotice);
         void router.invalidate();
-      } else if (caught instanceof ApiError && caught.code === "DIRECT_MESSAGES_DISABLED") {
-        operation.complete();
-        setError(directOffNotice(community));
-        void loadDirectInbox(community.id);
       } else {
         setError("We couldn’t open that conversation. Try again.");
       }
@@ -319,15 +314,13 @@ export function useOpenConversation(community: Community, navigate: Navigate) {
 
 /** Pick a member to message: a filter, then one button per active member other than the viewer. */
 export function NewMessagePage({ community, directory, navigate }: { community: Community; directory: MemberDirectory; navigate: Navigate }) {
-  useLiveDirectInbox(community.id);
-  const inbox = useDirectInbox(community.id);
+  useLiveDirectInbox(community);
   const opener = useOpenConversation(community, navigate);
   const [filter, setFilter] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const others = directory.members.filter((member) => member.membershipId !== directory.viewerMembershipId);
   const term = filter.trim().toLocaleLowerCase();
   const shown = term ? others.filter((member) => member.displayName.toLocaleLowerCase().includes(term)) : others;
-  const off = inbox.status === "ready" && !inbox.enabled;
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   return <section className="chat-page" data-thread="direct-new">
     <PageHeader eyebrow={community.name} title="Chat" />
@@ -339,37 +332,36 @@ export function NewMessagePage({ community, directory, navigate }: { community: 
           <h2 ref={heading} tabIndex={-1}>New Message</h2>
         </header>
         <div className="chat-dm-picker" aria-busy={opener.pending !== undefined}>
-          {off ? <Notice className="chat-dm-notice" role="status"><p>{directOffNotice(community)}</p></Notice> : <>
-            <Field label="Find a member" controlProps={{ value: filter, onChange: (event) => setFilter(event.target.value), autoComplete: "off", maxLength: 100 }} />
-            <InlineError>{opener.error}</InlineError>
-            {others.length === 0
-              ? <p className="hint">You’re the only member so far.</p>
-              : shown.length === 0
-                ? <p className="hint" role="status">No members match “{filter.trim()}”.</p>
-                : <ul className="chat-dm-items" aria-label="Members">
-                  {shown.map((member) => <li key={member.membershipId}>
-                    <button type="button" className="chat-dm-pick" aria-disabled={opener.pending !== undefined} onClick={() => { if (opener.pending === undefined) void opener.open(member.membershipId); }}>
-                      <span className="avatar" aria-hidden="true">{Array.from(member.displayName.trim())[0] ?? "?"}</span>
-                      <span className="chat-dm-name">{member.displayName}</span>
-                      <span className="chat-dm-pending">{opener.pending === member.membershipId && <Spinner label="Opening conversation" />}</span>
-                    </button>
-                  </li>)}
-                </ul>}
-          </>}
+          <Field label="Find a member" controlProps={{ value: filter, onChange: (event) => setFilter(event.target.value), autoComplete: "off", maxLength: 100 }} />
+          <InlineError>{opener.error}</InlineError>
+          {others.length === 0
+            ? <p className="hint">You’re the only member so far.</p>
+            : shown.length === 0
+              ? <p className="hint" role="status">No members match “{filter.trim()}”.</p>
+              : <ul className="chat-dm-items" aria-label="Members">
+                {shown.map((member) => <li key={member.membershipId}>
+                  <button type="button" className="chat-dm-pick" aria-disabled={opener.pending !== undefined} onClick={() => { if (opener.pending === undefined) void opener.open(member.membershipId); }}>
+                    <span className="avatar" aria-hidden="true">{Array.from(member.displayName.trim())[0] ?? "?"}</span>
+                    <span className="chat-dm-name">{member.displayName}</span>
+                    <span className="chat-dm-pending">{opener.pending === member.membershipId && <Spinner label="Opening conversation" />}</span>
+                  </button>
+                </li>)}
+              </ul>}
         </div>
       </div>
     </div>
   </section>;
 }
 
-/** The Message action on another member's profile. It stays out of the way while direct messages are off or unknown. */
+/** The Message action on another member's profile. Direct Messages off never renders it, so its list is never read. It waits for the list while unknown. */
 export function MessageMemberAction({ community, membershipId, navigate }: { community: Community; membershipId: string; navigate: Navigate }) {
   const inbox = useDirectInbox(community.id);
   const opener = useOpenConversation(community, navigate);
+  const on = hasFeature(community, "direct-messages");
   useEffect(() => {
-    if (inbox.status === "idle") void loadDirectInbox(community.id);
-  }, [community.id, inbox.status]);
-  if (inbox.status !== "ready" || !inbox.enabled) return null;
+    if (on && inbox.status === "idle") void loadDirectInbox(community.id);
+  }, [community.id, on, inbox.status]);
+  if (!on || inbox.status !== "ready") return null;
   return <div className="chat-dm-profile-action">
     <Button type="button" variant="secondary" pending={opener.pending !== undefined} aria-disabled={opener.pending !== undefined}
       onClick={() => { if (opener.pending === undefined) void opener.open(membershipId); }}>Message</Button>
