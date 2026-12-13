@@ -8,12 +8,13 @@ export { ChatFeedWakeups, ChatFeedWakeupsModule, recordChatChange } from "./feed
 export { recordAttendance, recordMemberJoined } from "./chat-notices.js";
 export { ChatPhotoFiles, photoNotFound } from "./chat-photo-files.js";
 export { AttendanceNotices } from "./attendance-notices.js";
+export { CelebrationPosts } from "./celebrations.js";
 export { ScheduledPosts } from "./scheduled-posts.js";
 export {
   findReport, isExpired, missingReport, projectReport, purgeExpiredChatReports, reportPage, resolveReport, staffReports,
 } from "./chat-report-records.js";
 export type { JoinedReport, ReportDatabase, ReportRecord } from "./chat-report-records.js";
 export {
-  chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction,
+  chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction,
   chatMutation, chatPhoto, chatReaction, chatReadPosition,
 } from "./schema.js";

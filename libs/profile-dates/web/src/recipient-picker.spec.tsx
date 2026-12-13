@@ -29,7 +29,7 @@ const savedField: Extract<SelfProfileDates["fields"][number], { type: "date" }> 
 };
 const base: SelfProfileDates = {
   revision: 1, membershipId: viewerId, displayName: "Rae", photoVersion: null, fields: [emptyField],
-  layout: { sections: [{ id: id(9), name: "Dates", icon: null, fieldIds: [fieldId], subsections: [] }] }, inactiveEntries: [],
+  layout: { sections: [{ id: id(9), name: "Dates", icon: null, fieldIds: [fieldId], subsections: [] }] }, inactiveEntries: [], celebration: null,
 };
 const saved: SelfProfileDates = { ...base, fields: [savedField] };
 

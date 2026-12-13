@@ -37,9 +37,19 @@ export const chatQuoteSchema = z.object({
   unavailable: z.boolean(),
 });
 
-// Activity notices take a place in the Community Chat feed but are not messages: they have no body, reactions,
-// quote, or pin, and never count as unread. A removed notice stays in change feeds (removed: true) so live
-// clients drop it, and is never listed again. An attendance notice that does not share attendance has no author.
+// Activity notices take a place in the Community Chat feed but are not messages: they have no body, quote, or pin,
+// and never count as unread. A removed notice stays in change feeds (removed: true) so live clients drop it, and is
+// never listed again. An attendance notice that does not share attendance has no author. A celebration is the one
+// notice members can react to and reply to; it is still never edited, removed, pinned, or reported.
+export const celebrationUnits = ["week", "month", "year"] as const;
+export const celebrationMilestoneSchema = z.strictObject({ unit: z.enum(celebrationUnits), count: z.int().positive() });
+export type CelebrationMilestone = z.infer<typeof celebrationMilestoneSchema>;
+
+/** The milestone as a short phrase: "1 week", "3 weeks", "13 months", "2 years". */
+export function celebrationMilestoneLabel({ unit, count }: CelebrationMilestone) {
+  return count + " " + unit + (count === 1 ? "" : "s");
+}
+
 export const chatNoticeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("member-joined") }),
   z.object({
@@ -47,6 +57,8 @@ export const chatNoticeSchema = z.discriminatedUnion("kind", [
     meetup: z.object({ id: z.uuid(), title: z.string() }),
     attendanceShared: z.boolean(),
   }),
+  // The author is the member celebrated. The field name is the field's current name; the date itself is never sent.
+  z.object({ kind: z.literal("celebration"), milestone: celebrationMilestoneSchema, fieldName: z.string() }),
 ]);
 export type ChatNotice = z.infer<typeof chatNoticeSchema>;
 

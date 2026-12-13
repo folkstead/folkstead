@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { expect } from "vitest";
 import { createApp } from "../app.module.js";
-import { AttendanceNotices, ScheduledPosts } from "#chat/api";
+import { AttendanceNotices, CelebrationPosts, ScheduledPosts } from "#chat/api";
 import { user } from "#platform/api/schema";
 import { createMailService, openLocalInbox } from "../mail/mail.service.js";
 
@@ -80,6 +80,8 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; na
     attendanceNotices() { return runtime.app.get(AttendanceNotices, { strict: false }); },
     publishDueAttendance(now?: Date) { return runtime.app.get(AttendanceNotices, { strict: false }).publishDue(now); },
     scheduledPosts() { return runtime.app.get(ScheduledPosts, { strict: false }); },
+    // The celebration source, for reading its next due time at a chosen `now`.
+    celebrationPosts() { return runtime.app.get(CelebrationPosts, { strict: false }); },
     // Publishes every scheduled post kind that is due at `now`.
     publishDueScheduledPosts(now?: Date) { return runtime.app.get(ScheduledPosts, { strict: false }).publishDue(now); },
     setMailUnavailable(value: boolean) { mailUnavailable = value; },

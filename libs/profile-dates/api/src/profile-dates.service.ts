@@ -3,13 +3,20 @@ import { and, asc, eq, inArray, isNotNull, ne, notInArray, sql } from "drizzle-o
 import {
   allowsCommunityMembers, allowsSelectedMembers, deleteProfileDateEntrySchema, isProfileDateValue, profileLinkSchema, profileTextValueSchema,
   putProfileChoiceEntrySchema, putProfileDateEntrySchema, putProfileEmailEntrySchema, putProfileLinkEntrySchema, putProfilePhoneEntrySchema,
-  putProfileTextEntrySchema, dismissRequiredProfileSchema, updateProfileDateSettingsSchema,
+  putProfileTextEntrySchema, dismissRequiredProfileSchema, putCelebrationConsentSchema, updateCelebrationSettingsSchema,
+  updateProfileDateSettingsSchema,
 } from "#profile-dates/contracts";
 import type {
-  ProfileChoiceSelection, ProfileDateFormat, ProfileDateSettings, ProfileDateSharing, ProfileField, ProfileSectionIcon, RequiredProfile, RequiredProfileCounts, SelfProfileDates, SharedMemberProfile, UpdateProfileDateSettings,
+  CelebrationConsent, CelebrationSettings, ProfileChoiceSelection, ProfileDateFormat, ProfileDateSettings, ProfileDateSharing, ProfileField, ProfileSectionIcon, RequiredProfile, RequiredProfileCounts, SelfProfileDates, SharedMemberProfile, UpdateProfileDateSettings,
 } from "#profile-dates/contracts";
 import type { Database } from "#platform/api";
-import { profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldOption, profileRequiredDismissal } from "./schema.js";
+import {
+  profileCelebrationConsent, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldOption,
+  profileRequiredDismissal,
+} from "./schema.js";
+import {
+  deleteFieldConsents, eligibleCelebrationFields, hasCelebrationConsent, ProfileCelebrationChanges, readCelebrationValues, writeCelebrationValues,
+} from "./profile-celebrations.js";
 import { clearFieldGrants, replaceGrants, requireAvailableRecipients } from "./profile-date-grants.js";
 import type { Transaction } from "./profile-date-grants.js";
 import { readChoices, readOptions, replaceChoices, requireFieldOptions, saveOptions } from "./profile-field-choices.js";
@@ -206,6 +213,7 @@ export class ProfileDatesService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
+    @Inject(ProfileCelebrationChanges) private readonly celebrationChanges: ProfileCelebrationChanges,
   ) {}
 
   settings(accountId: string, communityId: string): ProfileDateSettings {
@@ -216,7 +224,7 @@ export class ProfileDatesService {
   }
 
   updateSettings(accountId: string, communityId: string, body: unknown): ProfileDateSettings {
-    return this.db.transaction((tx) => {
+    const saved = this.db.transaction((tx) => {
       this.memberships.require(accountId, communityId, "owner");
       const input = validation(updateProfileDateSettingsSchema, body);
       const current = this.readSettings(tx, communityId);
@@ -288,8 +296,74 @@ export class ProfileDatesService {
         )).run();
       clearFieldGrants(tx, communityId, input.fields
         .filter((field) => field.archived || !allowsSelectedMembers(field.sharing)).map((field) => field.id));
+      // An archived field cannot be celebrated: its consents go and celebrations turn off, as the owner would have to choose again.
+      const celebrated = readCelebrationValues(tx, communityId).fieldId;
+      if (celebrated !== null && definitions.get(celebrated)?.archived !== false) {
+        deleteFieldConsents(tx, communityId, celebrated);
+        writeCelebrationValues(tx, communityId, { celebrations: "off", fieldId: null });
+      }
       return this.readSettings(tx, communityId);
     }, { behavior: "immediate" });
+    this.celebrationChanges.notify();
+    return saved;
+  }
+
+  celebrationSettings(accountId: string, communityId: string): CelebrationSettings {
+    return this.db.transaction((tx) => {
+      this.memberships.require(accountId, communityId, "owner");
+      return this.readCelebrationSettings(tx, communityId);
+    });
+  }
+
+  updateCelebrationSettings(accountId: string, communityId: string, body: unknown): CelebrationSettings {
+    const { saved, changed } = this.db.transaction((tx) => {
+      this.memberships.require(accountId, communityId, "owner");
+      const input = validation(updateCelebrationSettingsSchema, body);
+      const current = readCelebrationValues(tx, communityId);
+      if (current.celebrations === input.celebrations && current.fieldId === input.fieldId) {
+        return { saved: this.readCelebrationSettings(tx, communityId), changed: false };
+      }
+      if (current.celebrations !== input.expected.celebrations || current.fieldId !== input.expected.fieldId) {
+        throw new ConflictException({ code: "COMMUNITY_SETTINGS_CONFLICT" });
+      }
+      if (input.fieldId !== null && !eligibleCelebrationFields(this.readSettings(tx, communityId)).some(({ id }) => id === input.fieldId)) {
+        throw new BadRequestException({ code: "INVALID_INPUT", fieldErrors: { fieldId: ["Choose an active date with a year."] } });
+      }
+      // Consents belong to one field: choosing another, or none, removes them, so choosing the old one again celebrates nobody.
+      if (current.fieldId !== null && current.fieldId !== input.fieldId) deleteFieldConsents(tx, communityId, current.fieldId);
+      writeCelebrationValues(tx, communityId, { celebrations: input.celebrations, fieldId: input.fieldId });
+      return { saved: this.readCelebrationSettings(tx, communityId), changed: true };
+    }, { behavior: "immediate" });
+    if (changed) this.celebrationChanges.notify();
+    return saved;
+  }
+
+  /** The session's own consent. Withdrawing is always accepted; consenting needs the field to be the celebrated one. */
+  saveCelebrationConsent(accountId: string, communityId: string, fieldId: string, body: unknown): CelebrationConsent {
+    const saved = this.db.transaction((tx) => {
+      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { consent } = validation(putCelebrationConsentSchema, body);
+      const where = and(
+        eq(profileCelebrationConsent.communityId, communityId), eq(profileCelebrationConsent.membershipId, actor.id),
+        eq(profileCelebrationConsent.fieldId, fieldId),
+      );
+      if (!consent) {
+        tx.delete(profileCelebrationConsent).where(where).run();
+        return { consent };
+      }
+      const known = tx.select({ id: profileDateField.id }).from(profileDateField).where(and(
+        eq(profileDateField.communityId, communityId), eq(profileDateField.id, fieldId),
+      )).get();
+      if (!known) throw missingCommunity();
+      if (readCelebrationValues(tx, communityId).fieldId !== fieldId) {
+        throw new ConflictException({ code: "PROFILE_CELEBRATION_UNAVAILABLE", message: "This date is not celebrated in this community." });
+      }
+      tx.insert(profileCelebrationConsent).values({ communityId, membershipId: actor.id, fieldId, consentedAt: new Date() })
+        .onConflictDoNothing().run();
+      return { consent };
+    }, { behavior: "immediate" });
+    this.celebrationChanges.notify();
+    return saved;
   }
 
   self(accountId: string, communityId: string): SelfProfileDates {
@@ -370,9 +444,14 @@ export class ProfileDatesService {
             unreachable(field);
         }
       }
+      const celebrated = readCelebrationValues(tx, communityId);
       return {
         revision, membershipId: actor.id, displayName: actor.displayName, photoVersion: photoVersionOf(tx, actor.id),
         fields: activeFields, layout: activeFields.length ? layout : emptyLayout, inactiveEntries,
+        celebration: celebrated.fieldId === null ? null : {
+          fieldId: celebrated.fieldId, celebrations: celebrated.celebrations,
+          consent: hasCelebrationConsent(tx, communityId, actor.id, celebrated.fieldId),
+        },
       };
     });
   }
@@ -486,6 +565,12 @@ export class ProfileDatesService {
   }
 
   changeEntry(accountId: string, communityId: string, fieldId: string, action: "save" | "clear", body: unknown) {
+    this.saveEntryChange(accountId, communityId, fieldId, action, body);
+    // A new or cleared date can make a celebration due, or take it away.
+    this.celebrationChanges.notify();
+  }
+
+  private saveEntryChange(accountId: string, communityId: string, fieldId: string, action: "save" | "clear", body: unknown) {
     this.db.transaction((tx) => {
       const { membership: actor } = this.memberships.require(accountId, communityId);
       const row = tx.select().from(profileDateField).where(and(
@@ -558,6 +643,10 @@ export class ProfileDatesService {
       replaceGrants(tx, scope, recipientIds);
       replaceChoices(tx, scope, optionIds);
     }, { behavior: "immediate" });
+  }
+
+  private readCelebrationSettings(tx: Transaction, communityId: string): CelebrationSettings {
+    return { ...readCelebrationValues(tx, communityId), fields: eligibleCelebrationFields(this.readSettings(tx, communityId)) };
   }
 
   private readSettings(tx: Transaction, communityId: string): ProfileDateSettings {

@@ -10,9 +10,10 @@ import { dashboardCommunityColumns, projectDashboardCommunity } from "#communiti
 import type { Database } from "#platform/api";
 import { messageExcerpt } from "#contracts/message-markdown";
 import { chatMeetupQuote, chatPhotoQuote, chatThreadQuote } from "#chat/contracts";
-import { chatQuoteExcerptLength } from "#contracts/chat";
-import { chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition } from "./schema.js";
+import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "#contracts/chat";
+import { chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition } from "./schema.js";
 import { meetup } from "#meetups/api";
+import { profileDateField } from "#profile-dates/api";
 import { ConversationsService } from "#discussions/api";
 import { MeetupsService } from "#meetups/api";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
@@ -48,7 +49,7 @@ function unreadMessages(
 ) {
   return and(
     eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, readSequence),
-    ne(chatMessage.authorId, memberId), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind),
+    ne(chatMessage.authorId, memberId), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind), isNull(chatMessage.cardKind),
   );
 }
 
@@ -128,7 +129,7 @@ export class ChatService {
     const floors = historyFloors(db, member.communityId, member.id);
     const row = db.select().from(chatMessage).where(and(
       eq(chatMessage.communityId, member.communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId), visible(floors),
-      isNull(chatMessage.noticeKind),
+      isNull(chatMessage.noticeKind), isNull(chatMessage.cardKind),
     )).get();
     return row ? this.project(db, member, floors, row) : null;
   }
@@ -250,7 +251,7 @@ export class ChatService {
       };
       // SQLite lower() folds ASCII; instr treats percent and underscore as literal text.
       const rows = tx.select().from(chatMessage).where(and(
-        eq(chatMessage.communityId, communityId), visible(floors), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind), isNotNull(chatMessage.body),
+        eq(chatMessage.communityId, communityId), visible(floors), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind), isNull(chatMessage.cardKind), isNotNull(chatMessage.body),
         sql`instr(lower(${chatMessage.body}), lower(${query.q})) > 0`,
         cursor ? or(lt(chatMessage.createdAt, new Date(cursor.at)), and(eq(chatMessage.createdAt, new Date(cursor.at)), lt(chatMessage.id, cursor.id))) : undefined,
       )).orderBy(desc(chatMessage.createdAt), desc(chatMessage.id)).limit(query.limit + 1).all();
@@ -273,7 +274,7 @@ export class ChatService {
         eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
       )).get()?.head ?? 0;
       const rows = tx.select().from(chatMessage).where(and(
-        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), visible(floors), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind), isNotNull(chatMessage.pinnedAt),
+        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), visible(floors), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind), isNull(chatMessage.cardKind), isNotNull(chatMessage.pinnedAt),
         cursor ? or(lt(chatMessage.pinnedAt, new Date(cursor.at)), and(eq(chatMessage.pinnedAt, new Date(cursor.at)), lt(chatMessage.id, cursor.id))) : undefined,
       )).orderBy(desc(chatMessage.pinnedAt), desc(chatMessage.id)).limit(query.limit + 1).all();
       const items = rows.slice(0, query.limit);
@@ -503,8 +504,9 @@ export class ChatService {
       const row = tx.select().from(chatMessage).where(and(
         eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId), visible(floors),
       )).get();
-      // Notices are not messages: nothing can be edited, removed, reacted to, or pinned on one.
-      if (!row || row.noticeKind) throw missingMessage();
+      // Notices are not messages: nothing can be edited, removed, reacted to, or pinned on one. A celebration is the exception
+      // members can react to, and, as for any notice, nobody can change or pin it, its celebrated member included.
+      if (!row || row.noticeKind || (row.cardKind && kind !== "reaction")) throw missingMessage();
       if ((kind === "reaction" || kind === "pin") && row.removedAt) throw missingMessage();
       if (row.removedAt || ("expectedVersion" in input && row.version !== input.expectedVersion)) {
         throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
@@ -526,6 +528,7 @@ export class ChatService {
 
   private project(db: ReadDatabase, member: Member, floors: FeedFloors, row: typeof chatMessage.$inferSelect): ChatMessage {
     if (row.noticeKind) return this.projectNotice(db, row);
+    if (row.cardKind) return this.projectCelebration(db, member, row);
     const author = messageAuthor(db, row);
     const quoteRow = !row.removedAt && row.quoteMessageId ? db.select().from(chatMessage).where(and(
       eq(chatMessage.communityId, row.communityId), eq(chatMessage.feed, row.feed), eq(chatMessage.id, row.quoteMessageId), visible(floors),
@@ -536,11 +539,7 @@ export class ChatService {
     const threadAttachment = !row.removedAt && row.feed === "community" ? db.select({ threadId: chatMessageThread.threadId })
       .from(chatMessageThread).where(and(eq(chatMessageThread.communityId, row.communityId), eq(chatMessageThread.feed, row.feed),
         eq(chatMessageThread.messageId, row.id))).get() : undefined;
-    const reactions = row.removedAt ? [] : db.select({
-      emoji: chatReaction.emoji, count: count(),
-      isOwn: sql`max(case when ${chatReaction.memberId} = ${member.id} then 1 else 0 end)`.mapWith(Boolean),
-    }).from(chatReaction).where(and(eq(chatReaction.communityId, row.communityId), eq(chatReaction.feed, row.feed),
-      eq(chatReaction.messageId, row.id))).groupBy(chatReaction.emoji).all();
+    const reactions = row.removedAt ? [] : this.reactionsOf(db, member, row);
     const isOwn = row.authorId === member.id;
     return {
       id: row.id,
@@ -570,6 +569,53 @@ export class ChatService {
       reactions,
       ...(row.removedAt ? noMentions : readChatMentions(db, row, member.id, isOwn)),
       notice: null,
+    };
+  }
+
+  private reactionsOf(db: ReadDatabase, member: Member, row: typeof chatMessage.$inferSelect) {
+    return db.select({
+      emoji: chatReaction.emoji, count: count(),
+      isOwn: sql`max(case when ${chatReaction.memberId} = ${member.id} then 1 else 0 end)`.mapWith(Boolean),
+    }).from(chatReaction).where(and(eq(chatReaction.communityId, row.communityId), eq(chatReaction.feed, row.feed),
+      eq(chatReaction.messageId, row.id))).groupBy(chatReaction.emoji).all();
+  }
+
+  // What a celebration shows: the celebrated member's current name, the milestone, and the field's current name. The date is
+  // never read here. Like a notice it has no body, quote, mentions, or pin; unlike one, it carries reactions.
+  private celebrationOf(db: ReadDatabase, row: typeof chatMessage.$inferSelect) {
+    const celebrated = db.select({ unit: chatCelebration.unit, count: chatCelebration.count, fieldName: profileDateField.name })
+      .from(chatCelebration)
+      .innerJoin(profileDateField, and(eq(profileDateField.communityId, chatCelebration.communityId), eq(profileDateField.id, chatCelebration.fieldId)))
+      .where(and(eq(chatCelebration.communityId, row.communityId), eq(chatCelebration.feed, "community"), eq(chatCelebration.messageId, row.id))).get();
+    if (!celebrated) throw new Error("A celebration card has no celebration record.");
+    const author = messageAuthor(db, row);
+    return { author, notice: { kind: "celebration" as const, milestone: { unit: celebrated.unit, count: celebrated.count }, fieldName: celebrated.fieldName } };
+  }
+
+  private projectCelebration(db: ReadDatabase, member: Member, row: typeof chatMessage.$inferSelect): ChatMessage {
+    const { author, notice } = this.celebrationOf(db, row);
+    return {
+      id: row.id,
+      feed: row.feed,
+      sequence: row.sequence,
+      version: row.version,
+      body: null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+      author,
+      isOwn: false,
+      edited: false,
+      removed: false,
+      quote: null,
+      meetup: null,
+      thread: null,
+      photo: null,
+      reactionRevision: row.reactionRevision,
+      pinned: false,
+      pinRevision: 0,
+      reactions: this.reactionsOf(db, member, row),
+      ...noMentions,
+      notice,
     };
   }
 
@@ -616,6 +662,10 @@ export class ChatService {
   }
 
   private attachmentQuote(db: ReadDatabase, row: typeof chatMessage.$inferSelect) {
+    if (row.cardKind) {
+      const { author, notice } = this.celebrationOf(db, row);
+      return "Celebrating " + (author?.displayName ?? "Former member") + ": " + celebrationMilestoneLabel(notice.milestone);
+    }
     if (this.photoOf(db, row)) return chatPhotoQuote;
     if (row.feed !== "community") return chatMeetupQuote;
     const shared = db.select({ threadId: chatMessageThread.threadId }).from(chatMessageThread).where(and(

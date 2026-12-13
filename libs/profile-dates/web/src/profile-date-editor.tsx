@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { Fragment, useContext, useState } from "react";
 import type { ReactNode } from "react";
 import type { CountryCode } from "libphonenumber-js/min";
 import type { Community } from "@folkstead/contracts/community";
@@ -13,6 +13,7 @@ import { ProfilePhotoEditor } from "./profile-photo-editor";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { ProfileChoiceField, sameChoices, savedChoice } from "./profile-choice-field";
 import type { ChoiceDraft, ChoiceEntry } from "./profile-choice-field";
+import { CelebrationConsent } from "./profile-celebration-consent";
 import { PhoneInput, phoneInputFor } from "./profile-phone-input";
 import { missingRequired, RequiredPrompt, requiredHint } from "./required-profile";
 import { ProfileValueField, savedValue } from "./profile-text-field";
@@ -433,7 +434,11 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
             case "choice": return showChoice({ ...field, helpText: requiredHint(field) });
             case "text":
             case "link": return showValue({ ...field, helpText: requiredHint(field) });
-            case "date":
+            case "date": return <Fragment key={field.id}>
+              {showField({ ...field, helpText: requiredHint(field) })}
+              {profile.celebration?.fieldId === field.id && <CelebrationConsent key={profile.celebration.consent ? "on" : "off"}
+                communityId={community.id} celebration={profile.celebration} onAccessDenied={handleAccessDenied} />}
+            </Fragment>;
             case "phone":
             case "email": return showField({ ...field, helpText: requiredHint(field) });
           }

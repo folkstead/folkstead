@@ -17,7 +17,7 @@ const choiceId = "20000000-0000-4000-8000-000000000003";
 const optionId = "40000000-0000-4000-8000-000000000001";
 const section = (fieldIds: string[]) => ({ id: "30000000-0000-4000-8000-000000000001", name: "About", icon: null, fieldIds, subsections: [] });
 const self = (fields: SelfProfileDates["fields"], fieldIds: string[]): SelfProfileDates => ({
-  revision: 1, membershipId: "50000000-0000-4000-8000-000000000001", displayName: "North", photoVersion: null, fields, layout: { sections: [section(fieldIds)] }, inactiveEntries: [],
+  revision: 1, membershipId: "50000000-0000-4000-8000-000000000001", displayName: "North", photoVersion: null, fields, layout: { sections: [section(fieldIds)] }, inactiveEntries: [], celebration: null,
 });
 const phone = (value: string | null, required = true): SelfProfileDates["fields"][number] => ({
   id: phoneId, name: "Phone", helpText: "", type: "phone", required, sharing: "member-chooses", value, shared: false, recipients: [], version: 0,

@@ -4,8 +4,10 @@ import { and, eq, isNull } from "drizzle-orm";
 import { MEETUP_CHAT } from "#meetups/api";
 import type { AttendanceChange, MeetupChat } from "#meetups/api";
 import type { Database } from "#platform/api";
+import { ProfileCelebrationChangesModule } from "#profile-dates/api";
 import { chatMessage, chatMessageMeetup } from "./schema.js";
 import { ATTENDANCE_NOTICE_DELAY_MS, AttendanceNotices, defaultAttendanceNoticeDelayMs } from "./attendance-notices.js";
+import { CelebrationPosts } from "./celebrations.js";
 import { ChatFeedWakeups, ChatFeedWakeupsModule, recordChatChange } from "./feed-changes.js";
 import { ScheduledPostsModule } from "./scheduled-posts.js";
 
@@ -56,10 +58,13 @@ export class ChatMeetupLink implements MeetupChat {
   }
 }
 
-/** Provides `MEETUP_CHAT` and the one `AttendanceNotices` (with the scheduled posts behind it). Register it once; Meetups imports it. */
+/**
+ * Provides `MEETUP_CHAT`, the one `AttendanceNotices`, and the `CelebrationPosts` source (with the scheduled posts behind them).
+ * Register it once; Meetups imports it. Celebrations listen to the one change signal Profile Dates also imports.
+ */
 @Module({
-  imports: [ChatFeedWakeupsModule],
-  providers: [AttendanceNotices, ChatMeetupLink, { provide: MEETUP_CHAT, useExisting: ChatMeetupLink }],
+  imports: [ChatFeedWakeupsModule, ProfileCelebrationChangesModule],
+  providers: [AttendanceNotices, CelebrationPosts, ChatMeetupLink, { provide: MEETUP_CHAT, useExisting: ChatMeetupLink }],
   exports: [MEETUP_CHAT, AttendanceNotices],
 })
 export class MeetupChatModule {

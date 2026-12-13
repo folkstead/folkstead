@@ -2,7 +2,7 @@ import { Link, createRoute, notFound, redirect } from "@tanstack/react-router";
 import { Suspense, useContext } from "react";
 import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSchema, directMessagePhotosSettingSchema, directMessagesSettingSchema, discussionPhotosSettingSchema } from "@folkstead/contracts/community";
 import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "#chat/contracts";
-import { profileDateSettingsSchema } from "#profile-dates/contracts";
+import { celebrationSettingsSchema, profileDateSettingsSchema } from "#profile-dates/contracts";
 import { Button, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { api, communityPath, NoticeContext, idSearch, requireCommunityOwner, routeResourceError } from "#platform/web";
 import type { CommunityAdminParent, CommunityParent, OwnRouter } from "#platform/web";
@@ -102,12 +102,17 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
   const automaticPosts = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/automatic-posts",
-    loader: ({ context, abortController }) => api(
-      communityPath(context.community.id) + "/settings/chat-notices", chatNoticesSettingSchema, { signal: abortController.signal, cache: "no-store" },
-    ).catch(routeResourceError),
+    loader: async ({ context, abortController }) => {
+      const [notices, celebrations] = await Promise.all([
+        api(communityPath(context.community.id) + "/settings/chat-notices", chatNoticesSettingSchema, { signal: abortController.signal, cache: "no-store" }),
+        api(communityPath(context.community.id) + "/profile-dates/celebrations", celebrationSettingsSchema, { signal: abortController.signal, cache: "no-store" }),
+      ]).catch(routeResourceError);
+      return { notices, celebrations };
+    },
     component: function AutomaticPostsRoute() {
       const current = automaticPosts.useRouteContext<OwnRouter<typeof automaticPosts>>().community;
-      return <AdminSection slug={current.slug}><AutomaticPostsPage community={current} notices={automaticPosts.useLoaderData<OwnRouter<typeof automaticPosts>>()} /></AdminSection>;
+      const { notices, celebrations } = automaticPosts.useLoaderData<OwnRouter<typeof automaticPosts>>();
+      return <AdminSection slug={current.slug}><AutomaticPostsPage community={current} notices={notices} celebrations={celebrations} /></AdminSection>;
     },
   });
 

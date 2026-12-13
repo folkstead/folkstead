@@ -5,13 +5,15 @@ import { z } from "zod";
 import type { ZodType } from "zod";
 import { chatHistoryAccessSchema, chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosModeSchema, chatPhotosSettingSchema, communityDetailsSchema, communitySchema, directMessagePhotosSettingSchema, directMessagesModeSchema, directMessagesSettingSchema, discussionPhotosSettingSchema, noCommunityLogoVersion, noticeModeSchema } from "@folkstead/contracts/community";
 import type { ChatHistoryAccess, ChatNoticesSetting, ChatPhotosMode, Community, CommunityDetails, DirectMessagesMode, NoticeMode } from "@folkstead/contracts/community";
+import { celebrationModeSchema, celebrationSettingsSchema } from "#profile-dates/contracts";
+import type { CelebrationMode, CelebrationSettings } from "#profile-dates/contracts";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { api, ApiError, communityLogo, CommunityMark, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { AppearancePreview } from "./appearance-preview";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "#communities/web";
 
-function useSettingsSave(path: string, savedMessage: string, discard: () => void, response: ZodType = communitySchema) {
+function useSettingsSave(path: string, savedMessage: string, discard: () => void, response: ZodType = communitySchema, method: "PATCH" | "PUT" = "PATCH") {
   const router = useRouter();
   const notice = useContext(NoticeContext);
   const action = useAction();
@@ -21,7 +23,7 @@ function useSettingsSave(path: string, savedMessage: string, discard: () => void
     if (conflict) return;
     void action.run(async (isCurrent) => {
       try {
-        await api(path, response, { ...jsonPost(body), method: "PATCH" });
+        await api(path, response, { ...jsonPost(body), method });
       } catch (error) {
         if (!(error instanceof ApiError) || error.code !== "COMMUNITY_SETTINGS_CONFLICT") throw error;
         if (isCurrent()) setConflict(true);
@@ -209,6 +211,56 @@ export function AutomaticPostsForm({ community, notices }: { community: Communit
       <p className="hint">{hint}</p>
     </fieldset>)}
     <p className="hint">Turning a notice off stops new ones. Notices already posted stay.</p>
+    <SettingsSave {...action} changed={changed} />
+  </form>;
+}
+
+const celebrationHint = "Posts a celebration in Community Chat on a member’s milestones in this date: weeks one to four, each month, and each year. Only members who turn it on for themselves are celebrated.";
+type CelebrationChoice = { celebrations: CelebrationMode; fieldId: string | null };
+const celebrationChoice = ({ celebrations, fieldId }: CelebrationSettings): CelebrationChoice => ({ celebrations, fieldId });
+
+/** The owner's choice of which Profile Date Community Chat celebrates, kept apart from the notice switches above it. */
+export function MilestoneCelebrationsForm({ community, settings }: { community: Community; settings: CelebrationSettings }) {
+  const saved = celebrationChoice(settings);
+  const [draft, setDraft] = useState<{ expected: CelebrationChoice; values: CelebrationChoice }>();
+  const values = draft?.values ?? saved;
+  const action = useSettingsSave(communityPath(community.id) + "/profile-dates/celebrations", "Milestone celebrations saved.", () => setDraft(undefined), celebrationSettingsSchema, "PUT");
+  const changed = !!draft && (draft.values.celebrations !== draft.expected.celebrations || draft.values.fieldId !== draft.expected.fieldId);
+  const noFields = settings.fields.length === 0;
+  const fieldError = action.status.fields.fieldId?.[0];
+  const edit = (next: Partial<CelebrationChoice>) => {
+    setDraft({ expected: draft?.expected ?? saved, values: { ...values, ...next } });
+    action.setStatus({ message: "", fields: {} });
+  };
+  return <form className="panel form-stack" aria-label="Milestone Celebrations" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+    event.preventDefault();
+    if (!draft || !changed) return;
+    if (draft.values.celebrations === "on" && !draft.values.fieldId) {
+      action.setStatus({ message: "", fields: { fieldId: ["Choose a date to celebrate."] } });
+      return;
+    }
+    action.save({ ...draft.values, expected: draft.expected });
+  }}>
+    <fieldset className="theme-field" disabled={action.pending}>
+      <legend>Milestone celebrations</legend>
+      <div className="stack-tight">
+        {celebrationModeSchema.options.map((option) => <label key={option} className="check check-row">
+          <input type="radio" name="celebrations" value={option} checked={values.celebrations === option}
+            disabled={option === "on" && noFields} onChange={() => edit({ celebrations: option })} />
+          <span>{noticeOptions[option]}</span>
+        </label>)}
+      </div>
+    </fieldset>
+    <Field as="select" label="Celebrated date" hint={celebrationHint} error={fieldError} controlProps={{
+      name: "fieldId", value: values.fieldId ?? "", disabled: action.pending || noFields,
+      onChange: (event) => edit({ fieldId: event.target.value || null }),
+      children: <>
+        {values.fieldId === null && <option value="">Choose a date</option>}
+        {settings.fields.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+      </>,
+    }} />
+    {noFields && <p className="hint">Add a full date under Profile Fields to celebrate it.</p>}
+    <p className="hint">Changing the date clears members’ choices for the old one.</p>
     <SettingsSave {...action} changed={changed} />
   </form>;
 }

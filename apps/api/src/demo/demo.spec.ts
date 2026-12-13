@@ -358,6 +358,9 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
     if (!dylan) throw new Error("Expected Dylan fixture identity");
     existing.db.insert(platformSchema.membership).values({ id: randomUUID(), communityId: lookalike.id, accountId: dylan.value,
       displayName: "Dylan H", role: "member", createdAt: new Date() }).run();
+    // The fixture's celebration choice and consent point at the fields this removes, as the member's own date does.
+    existing.db.delete(schema.profileCelebrationConsent).where(eq(schema.profileCelebrationConsent.communityId, fixture.id)).run();
+    existing.db.delete(schema.profileCelebrationSettings).where(eq(schema.profileCelebrationSettings.communityId, fixture.id)).run();
     existing.db.delete(schema.profileDateSettings).where(eq(schema.profileDateSettings.communityId, fixture.id)).run();
     expect((await existing.request("/api/dev/demo/seed", { method: "POST" })).status).toBe(200);
     expect(existing.db.select().from(user).all()).toHaveLength(26);

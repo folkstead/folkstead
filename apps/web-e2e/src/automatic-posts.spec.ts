@@ -52,7 +52,7 @@ test("an owner sets the community time zone and turns join notices off, and a ne
     await expect(page.getByRole("heading", { name: "Automatic Posts", exact: true })).toBeVisible();
     const joinNotices = page.getByRole("group", { name: "Join notices", exact: true });
     const attendanceNotices = page.getByRole("group", { name: "Attendance notices", exact: true });
-    const save = page.getByRole("button", { name: "Save changes", exact: true });
+    const save = page.getByRole("form", { name: "Automatic Posts", exact: true }).getByRole("button", { name: "Save changes", exact: true });
     await expect(joinNotices.getByRole("radio", { name: "On", exact: true })).toBeChecked();
     await expect(attendanceNotices.getByRole("radio", { name: "On", exact: true })).toBeChecked();
     await expect(page.getByText("Posts a notice in Community Chat when someone joins.", { exact: true })).toBeVisible();

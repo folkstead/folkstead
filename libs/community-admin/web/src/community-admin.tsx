@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import type { ReactNode } from "react";
+import type { CelebrationSettings } from "#profile-dates/contracts";
 import type { ChatHistoryAccess, ChatNoticesSetting, ChatPhotosMode, Community, DirectMessagesMode } from "@folkstead/contracts/community";
 import { BackLink, ChevronIcon, PageHeader, UnreadCount } from "@folkstead/ui/controls";
 import { IconTile, PanelHeading } from "@folkstead/ui/icons";
 import type { PhotoSwitch } from "./community-settings";
-import { AutomaticPostsForm, ChatHistoryForm, DirectMessagesForm, PhotosForm } from "./community-settings";
+import { AutomaticPostsForm, ChatHistoryForm, DirectMessagesForm, MilestoneCelebrationsForm, PhotosForm } from "./community-settings";
 
 const adminSections = [
   { title: "Community Details", icon: "info", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
@@ -44,10 +45,13 @@ export function AdminSection({ slug, children }: { slug: string; children: React
   </>;
 }
 
-export function AutomaticPostsPage({ community, notices }: { community: Community; notices: ChatNoticesSetting }) {
+export function AutomaticPostsPage({ community, notices, celebrations }: { community: Community; notices: ChatNoticesSetting; celebrations: CelebrationSettings }) {
   return <>
     <PageHeader eyebrow={community.name} title="Automatic Posts">Choose what Community Chat posts on its own.</PageHeader>
-    <AutomaticPostsForm community={community} notices={notices} />
+    <div className="stack">
+      <AutomaticPostsForm community={community} notices={notices} />
+      <MilestoneCelebrationsForm community={community} settings={celebrations} />
+    </div>
   </>;
 }
 

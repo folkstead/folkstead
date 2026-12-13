@@ -10,7 +10,9 @@ import { memberAccessListSchema, memberDirectorySchema } from "#members/contract
 import { meetupBallotListSchema } from "#meetups/contracts";
 import { meetupPageSchema, meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup.js";
 import { sharedMemberProfileSchema } from "#profile-dates/contracts";
+import { and, eq } from "drizzle-orm";
 import * as schema from "../db/schema.js";
+import { demoTimeZone } from "./demo-content.js";
 import { openTestApp } from "../testing/test-app.js";
 import * as platformSchema from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
@@ -192,4 +194,33 @@ it("resets twice in a row and leaves only the fresh examples", { timeout: 30_000
   expect(snapshot()).toEqual(first);
   expect((await app.request("/api/session", { cookie: before })).status).toBe(401);
   expect((await communityIds(await enter("mary-b"))).size).toBe(9);
+});
+
+it("turns on celebrations for Rummikub's Joined date and posts one card for a member whose first week ends today", { timeout: 30_000 }, async () => {
+  const mary = await enter("mary-b");
+  const rummikub = required((await communityIds(mary)).get("Rummikub"), "Rummikub");
+  const settings = required(app.db.select().from(schema.profileCelebrationSettings).where(eq(schema.profileCelebrationSettings.communityId, rummikub)).get(), "settings");
+  expect(settings.celebrations).toBe("on");
+  expect(app.db.select().from(schema.profileCelebrationSettings).all()).toHaveLength(1);
+  const consents = app.db.select().from(schema.profileCelebrationConsent).all();
+  expect(consents).toHaveLength(1);
+  expect(consents[0]).toMatchObject({ communityId: rummikub, fieldId: settings.fieldId });
+  const dylan = required(app.db.select().from(platformSchema.membership).where(and(
+    eq(platformSchema.membership.communityId, rummikub), eq(platformSchema.membership.displayName, "Dylan H"))).get(), "Dylan H");
+  expect(consents[0]?.membershipId).toBe(dylan.id);
+  const fieldId = required(settings.fieldId ?? undefined, "field");
+  const entry = required(app.db.select().from(schema.profileDateEntry).where(and(
+    eq(schema.profileDateEntry.membershipId, dylan.id), eq(schema.profileDateEntry.fieldId, fieldId))).get(), "date");
+
+  // The seed writes no card. Chat's publisher posts it when it is due, once, from 9:00 on the day in the community's zone.
+  const chatPath = `/api/communities/${rummikub}/chat/community/messages?afterSequence=0&limit=50`;
+  const celebrations = async () => (await read(chatPath, mary, chatPageSchema)).items.flatMap(({ notice, author }) =>
+    notice?.kind === "celebration" ? [[author?.displayName, notice.fieldName, notice.milestone]] : []);
+  expect(await celebrations()).toEqual([]);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: demoTimeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  expect(Date.parse(today + "T00:00:00Z") - Date.parse(entry.value + "T00:00:00Z")).toBe(7 * 24 * 3_600_000);
+  const noon = new Date(today + "T17:00:00Z");
+  app.publishDueScheduledPosts(noon);
+  app.publishDueScheduledPosts(noon);
+  expect(await celebrations()).toEqual([["Dylan H", "Joined", { unit: "week", count: 1 }]]);
 });

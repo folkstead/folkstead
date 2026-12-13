@@ -21,6 +21,8 @@
     { "path": "../../direct-messages/api" },
     { "path": "../../discussions/api" },
     { "path": "../../meetups/api" },
+    { "path": "../../profile-dates/api" },
+    { "path": "../../profile-dates/contracts" },
     { "path": "../../messaging/api" }
   ]
 }

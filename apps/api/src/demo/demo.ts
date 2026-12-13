@@ -20,17 +20,17 @@ import { seedContent } from "./demo-content.js";
 import { seedAccounts } from "./seed-accounts.js";
 import { seedCommunity } from "./seed-community.js";
 import * as platformSchema from "#platform/api/schema";
-import { seedProfileFields } from "./seed-profile-fields.js";
+import { seedCelebration, seedProfileFields } from "./seed-profile-fields.js";
 
 /** Every table, children before the rows they reference, so a reset never trips a foreign key. */
 export const demoResetTables = [
   schema.directMessageReport, schema.directMutation, schema.directBlock, schema.directMute, schema.directReadPosition,
   schema.directMessageChange, schema.directMessageReaction, schema.directMessage, schema.directConversation,
   schema.staffAccessLog, schema.chatMessageReport, schema.chatPhoto, schema.chatModerationAction, schema.chatMutation, schema.chatChange, schema.chatReadPosition,
-  schema.chatReaction, schema.chatMessageMention, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatMessage, schema.chatFeedHead,
+  schema.chatReaction, schema.chatMessageMention, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatCelebration, schema.chatMessage, schema.chatFeedHead,
   schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,
   schema.meetupChangeNotice, schema.meetupFeedback, schema.meetupMutation, schema.meetupRsvp, schema.meetup, schema.threadOutcome, schema.replyMention, schema.threadMention, schema.reply, schema.thread,
-  schema.availableToCall, schema.accountUsualTimes, schema.profileRequiredDismissal, schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
+  schema.availableToCall, schema.accountUsualTimes, schema.profileCelebrationConsent, schema.profileCelebrationSettings, schema.profileRequiredDismissal, schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
   platformSchema.communityLogo, schema.invitation, platformSchema.memberPhoto, platformSchema.membership, platformSchema.community,
   schema.session, schema.account, schema.verification, platformSchema.user,
 ];
@@ -107,7 +107,9 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
       const joinedAt = new Date(now.getTime() - 60 * 24 * 3_600_000);
       for (const example of communities) {
         const { id, members } = seedCommunity(tx, example, accounts, joinedAt);
-        seedContent(tx, now, id, members, seedProfileFields(tx, id, example, members), example.content);
+        const fields = seedProfileFields(tx, id, example, members);
+        seedContent(tx, now, id, members, fields, example.content);
+        seedCelebration(tx, now, id, example, members, fields);
       }
     }, { behavior: "immediate" });
     if (reset) inbox?.messages.splice(0);

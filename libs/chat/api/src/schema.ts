@@ -36,6 +36,9 @@ export const chatMessage = sqliteTable("chat_message", {
   noticeMeetupId: text("notice_meetup_id").references(() => meetup.id),
   // Whether the member shared attendance; an unshared attendance notice is served without its author.
   noticeShared: integer("notice_shared", { mode: "boolean" }),
+  // A celebration card is a message-like entry that members can react to and reply to. The notice columns stay null, because
+  // SQLite cannot change the notice shape check without rebuilding the table; this column carries its own check instead.
+  cardKind: text("card_kind", { enum: ["celebration"] }),
 }, (table) => [
   unique("chat_message_community_feed_id").on(table.communityId, table.feed, table.id),
   unique("chat_message_sequence").on(table.communityId, table.feed, table.sequence),
@@ -48,12 +51,37 @@ export const chatMessage = sqliteTable("chat_message", {
   check("chat_message_notice_shape", sql`(${table.noticeKind} is null and ${table.noticeMeetupId} is null and ${table.noticeShared} is null)
     or (${table.noticeKind} = 'member-joined' and ${table.feed} = 'community' and ${table.body} is null and ${table.noticeMeetupId} is null and ${table.noticeShared} is null)
     or (${table.noticeKind} = 'meetup-attendance' and ${table.feed} = 'community' and ${table.body} is null and ${table.noticeMeetupId} is not null and ${table.noticeShared} is not null)`),
+  check("chat_message_card_shape", sql`${table.cardKind} is null
+    or (${table.cardKind} = 'celebration' and ${table.noticeKind} is null and ${table.feed} = 'community' and ${table.body} is null)`),
   // A membership has one join notice ever, and a member one live attendance notice per Meetup.
   uniqueIndex("chat_message_join_notice").on(table.communityId, table.authorId).where(sql`${table.noticeKind} = 'member-joined'`),
   // Finds a Meetup's notices when its title changes, or when it is rescheduled or cancelled.
   index("chat_message_notice_meetup").on(table.communityId, table.noticeMeetupId).where(sql`${table.noticeKind} = 'meetup-attendance'`),
   uniqueIndex("chat_message_attendance_notice").on(table.communityId, table.authorId, table.noticeMeetupId)
     .where(sql`${table.noticeKind} = 'meetup-attendance' and ${table.removedAt} is null`),
+]);
+
+// What a celebration card celebrates: the member, the field, the date it counted from, and the milestone. Two unique indexes
+// keep it to one card per member, field, starting date, and milestone (so a reset date is celebrated again), and one card per
+// member, field, and celebration day (so repeated date edits never post a second card in a day).
+export const chatCelebration = sqliteTable("chat_celebration", {
+  communityId: text("community_id").notNull(),
+  feed: text("feed", { enum: ["community"] }).notNull(),
+  messageId: text("message_id").notNull(),
+  memberId: text("member_id").notNull(),
+  fieldId: text("field_id").notNull(),
+  startDate: text("start_date").notNull(),
+  day: text("day").notNull(),
+  unit: text("unit", { enum: ["week", "month", "year"] }).notNull(),
+  count: integer("count").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.feed, table.messageId] }),
+  check("chat_celebration_feed", sql`${table.feed} = 'community'`),
+  check("chat_celebration_count", sql`${table.count} > 0`),
+  foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+  uniqueIndex("chat_celebration_milestone").on(table.communityId, table.memberId, table.fieldId, table.startDate, table.unit, table.count),
+  uniqueIndex("chat_celebration_day").on(table.communityId, table.memberId, table.fieldId, table.day),
 ]);
 
 // A photo uploaded for a message in Community Chat, Announcements, a direct message, or Discussions. It is staged
