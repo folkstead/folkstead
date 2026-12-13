@@ -22,7 +22,7 @@ const accepted: readonly string[] = [
   "/communities", "/communities/new", "/communities/dashboard", "/invitations/abc-DEF_123",
   c + "/home", c + "/welcome", c + "/invitations",
   // Staff and admin reports
-  "/staff/reports", "/staff/reports/" + id, c + "/admin/reports", c + "/admin/reports/" + id, c + "/chat/reports/mine",
+  "/staff/reports", "/staff/reports/" + id, "/staff/communities", "/staff/communities/" + id, c + "/admin/reports", c + "/admin/reports/" + id, c + "/chat/reports/mine",
   // Admin
   c + "/admin", c + "/admin/community-details", c + "/admin/appearance", c + "/admin/features", c + "/admin/features/members-directory",
   c + "/admin/automatic-posts", c + "/admin/privacy-and-access", c + "/admin/members-and-invitations", c + "/admin/profile-fields",
@@ -50,7 +50,7 @@ const rejected: readonly string[] = [
   c, c + "/", c + "/unknown", c + "/home/", c + "/home?x=1", c + "/home#top", c + "/welcome/", c + "/invitations/x",
   "/c/bad.slug/home", "/c/bad slug/home", "/c//home", "/c/home",
   // Reports
-  "/staff", "/staff/reports/", "/staff/reports/not-an-id", "/staff/reports/" + id + "/x", "/staff/other",
+  "/staff", "/staff/communities/", "/staff/communities/not-an-id", "/staff/communities/" + id + "/x", "/staff/communities/" + id + "/", "/staff/communities?x=1", "/staff/reports/", "/staff/reports/not-an-id", "/staff/reports/" + id + "/x", "/staff/other",
   c + "/admin/reports/", c + "/admin/reports/not-an-id", c + "/admin/reports/" + id + "/x",
   c + "/chat/reports", c + "/chat/reports/", c + "/chat/reports/mine/x", c + "/chat/reports/other",
   // Admin near-misses

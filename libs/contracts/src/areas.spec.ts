@@ -3,6 +3,7 @@ import {
   areaForPath, areaIds, areaOn, areaRecords, communityAreas, communityTabs, enabledAreas, homeCards, phoneBarTabs, resolveAreas,
 } from "./areas.js";
 import type { AreaRecordOf } from "./areas.js";
+import { effectiveFeatures, featureRecords } from "./features.js";
 import type { FeatureRecordOf } from "./features.js";
 
 const owner = { features: ["members-directory"], membership: { role: "owner" as const } };
@@ -43,6 +44,17 @@ describe("communityTabs", () => {
   it("has no Members tab when the directory is off", () => {
     expect(communityTabs(memberNoDirectory).map(({ area }) => area)).not.toContain("members");
     expect(communityTabs({ ...owner, features: [] }).map(({ area }) => area)).toEqual(["home", "meetups", "chat", "discussions", "profile", "admin"]);
+  });
+});
+
+describe("staff access", () => {
+  it("gives no Members tab or area when staff lock the directory, even with its switch on", () => {
+    const features = effectiveFeatures({ "members-directory": "on" }, featureRecords, { plan: "standard", availability: { "members-directory": "unavailable" } });
+    expect(features).toEqual([]);
+    expect(areaOn(features, "members")).toBe(false);
+    expect(communityTabs({ ...owner, features }).map(({ area }) => area)).not.toContain("members");
+    const open = effectiveFeatures({ "members-directory": "on" }, featureRecords, { plan: "standard", availability: { "members-directory": "available" } });
+    expect(areaOn(open, "members")).toBe(true);
   });
 });
 

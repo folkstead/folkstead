@@ -45,3 +45,30 @@ it("registers a source for every area that contributes unread counts or a main o
     await app.close();
   }
 });
+
+it("drops the Members Directory from a community's features when staff lock it, and restores it when they release it", async () => {
+  const app = await openTestApp({ staffEmails: ["areas-staff@example.test"] });
+  try {
+    for (const email of ["areas-staff@example.test", "areas-locked-owner@example.test"]) await app.register(email);
+    const staff = await app.signIn("areas-staff@example.test");
+    const owner = await app.signIn("areas-locked-owner@example.test");
+    const created = await app.request("/api/communities", {
+      cookie: owner, headers: { "idempotency-key": randomUUID() },
+      json: { name: "Locked areas group", purpose: "Make plans", guidelines: "Be kind", displayName: "Owner", theme: "grove" },
+    });
+    expect(created.status).toBe(201);
+    const { id, slug, features } = communitySchema.parse(await created.json());
+    expect(features).toEqual(["members-directory"]);
+    const read = async () => communitySchema.parse(await (await app.request("/api/communities/" + slug, { cookie: owner })).json()).features;
+    const access = (next: object, expected: object) => app.request(`/api/staff/communities/${id}/access`, { method: "PATCH", cookie: staff, json: { ...next, expected } });
+    const follow = { plan: "standard", availability: {} };
+    const locked = { plan: "standard", availability: { "members-directory": "unavailable" } };
+    expect((await access(locked, follow)).status).toBe(200);
+    expect(await read()).toEqual([]);
+    expect((await app.request(`/api/communities/${id}/home`, { cookie: owner })).status).toBe(200);
+    expect((await access(follow, locked)).status).toBe(200);
+    expect(await read()).toEqual(["members-directory"]);
+  } finally {
+    await app.close();
+  }
+});

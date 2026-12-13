@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { communityHomeSchema, communityUnreadTotalsSchema } from "#communities/contracts";
 import { communitiesWithArea } from "#platform/api";
-import { membership } from "#platform/api/schema";
+import { community as communityTable, membership } from "#platform/api/schema";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { AREA_SOURCES } from "./area-sources.js";
@@ -155,5 +155,39 @@ it("finds the communities where an area is on, among active memberships only", (
     expect(communitiesWithArea(app.db, aliceId, "chat")).toEqual([directoryOff.id]);
   } finally {
     app.db.update(membership).set({ status: "active" }).where(eq(membership.id, directoryOn.membership)).run();
+  }
+});
+
+it("treats an area that staff locked like one its owner turned off, and restores it when made available again", async () => {
+  const locked = community("Delta locked", app.register("areas-locker@example.test"), aliceId, "Alice");
+  const setAvailability = (value: string) => app.db.update(communityTable).set({ featureAvailability: value }).where(eq(communityTable.id, locked.id)).run();
+  memberUnread.set(locked.membership, 6);
+  alwaysUnread.set(locked.membership, 1);
+  memberUnread.set(directoryOn.membership, 2);
+  const present = async () => ({
+    totals: await totals(),
+    members: (await home(locked.id)).areas.some(({ id }) => id === "members"),
+    found: communitiesWithArea(app.db, aliceId, "members").includes(locked.id),
+  });
+  try {
+    expect(await present()).toEqual({
+      totals: [{ communitySlug: directoryOn.slug, unread: 2 }, { communitySlug: locked.slug, unread: 7 }],
+      members: true, found: true,
+    });
+    calls.length = 0;
+    setAvailability('{"members-directory":"unavailable"}');
+    const state = await present();
+    expect(state.totals).toEqual([{ communitySlug: directoryOn.slug, unread: 2 }, { communitySlug: locked.slug, unread: 1 }]);
+    expect(state.members).toBe(false);
+    expect(state.found).toBe(false);
+    expect(calls.filter(({ kind }) => kind === "home")).toEqual([]);
+    expect(calls.filter(({ kind }) => kind === "unread").every(({ memberIds }) => !memberIds.includes(locked.membership))).toBe(true);
+    expect(communitiesWithArea(app.db, aliceId, "members")).toEqual([directoryOn.id]);
+    setAvailability('{"members-directory":"available"}');
+    expect((await present()).members).toBe(true);
+    expect((await present()).found).toBe(true);
+    expect((await totals()).find(({ communitySlug }) => communitySlug === locked.slug)?.unread).toBe(7);
+  } finally {
+    setAvailability("{}");
   }
 });

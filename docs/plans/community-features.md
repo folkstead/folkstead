@@ -447,6 +447,8 @@ Meetups and Chat each implement it, the app passes the list to
   switch" is kept for these read-only contributions: the area names its
   feature, so one check in core covers every source and none can forget it.
   Extension points that write still check their own.
+- The check reads the effective list, so an area that staff have locked (Slice 6)
+  contributes nothing, exactly as when its owner turns it off.
 - `GET /api/me/communities/unread`, which the switcher reads, moves from Chat
   to core and sums each source's counts for the communities where its area is
   on. Sources are called inside core's one read transaction and only read.
