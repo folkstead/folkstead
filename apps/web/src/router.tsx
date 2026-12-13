@@ -10,7 +10,7 @@ import { Icon } from "@folkstead/ui/icons";
 import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
 import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
 import { api, ApiError, communityPath, forgetAccount, launchSlug, rememberedCommunityId, rememberLastCommunity, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, chatSearch, chatSearchQuery, idSearch, routeResourceError } from "#platform/web";
-import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "./features/community-admin/routes";
+import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "#community-admin/web";
 import { meetupRoutes, useCalendarSyncOnOpen } from "#meetups/web";
 import { MessageMemberAction, chatRoutes, listenForChatSoundUnlock } from "#chat/web";
 import { clearChatDrafts } from "#messaging/web";
