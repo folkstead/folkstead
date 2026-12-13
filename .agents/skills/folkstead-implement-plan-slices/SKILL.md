@@ -12,7 +12,11 @@ code itself. Use `waypoint:using-waypoint` throughout.
 ## 1. Establish scope and authority
 
 Read `AGENTS.md`, `docs/plans.md`, the named plan section, and only its explicit
-dependencies. Then write down the following in the thread:
+dependencies. For plans whose open slices are GitHub issues (the Meetups pilot
+in `AGENTS.md`), list them with `gh issue list --label slice --label
+area:meetups --json number,title,labels`; a slice is ready only when it has
+`status:authorized` and no `needs:*` label. Then write down the following in
+the thread:
 
 - **Slices:** for each, the user-visible outcome, its confirmed decisions, and its
   prerequisites. Use the user's slicing if they gave one; otherwise use the plan's
@@ -68,6 +72,9 @@ must stand alone, because the thread starts without this conversation. Include:
    with Virtue Crew reference findings per `AGENTS.md`, and to update the plan's
    own Status line and slice table and any affected Virtue Crew parity row.
    `docs/plans.md` carries no status; a slice edits it only to add a plan.
+   For an issue-tracked slice, instead label its issue `status:in-progress`
+   when the thread starts and put `Closes #N` in the PR; leave the plan's slice
+   table alone.
 5. Engineering constraints: community scoping, strict TypeScript with no `any`,
    casts, non-null assertions, or suppressions, and reuse of existing patterns.
 6. The tests the slice needs: contracts and validation, API authorization and

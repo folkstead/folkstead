@@ -11,6 +11,8 @@ slice per implementation thread and leave the next slice for its own handoff.
 This index lists documents and when to read them. It carries no status: each
 document's own Status line and slice table say what is proposed, authorized,
 implemented, or merged. Record a change of status there, not here.
+The Meetups plans are piloting GitHub issues instead: their open slices are
+issues labeled `area:meetups`, which carry the status (see `AGENTS.md`).
 
 | Document | Read when |
 | --- | --- |
