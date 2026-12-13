@@ -142,7 +142,7 @@ keep the text, and hide Add a photo. The `photos-everywhere` and
 ### Slice 2: Communities Dashboard in one response
 
 - **Status:** merged in #254
-- **Merge:** after testing
+- **Merge:** on green
 
 The Communities Dashboard loads in one request. Communities owns
 `GET /api/me/communities/dashboard` and composes it as Home is composed
