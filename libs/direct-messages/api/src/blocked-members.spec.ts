@@ -2,7 +2,6 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { blockedMemberIds } from "./blocked-members.js";
-import { DirectMessagesModule } from "./direct-messages.module.js";
 import { directBlock, directConversation } from "./schema.js";
 
 let app: FeatureTestApp;
@@ -27,7 +26,7 @@ function converse(community: string, first: string, second: string, blockers: st
 }
 
 beforeAll(async () => {
-  app = await openFeatureTestApp((db, auth) => [DirectMessagesModule.register(db, auth)]);
+  app = await openFeatureTestApp(() => []);
   const ownerAccount = app.register("bm-owner@example.test");
   communityId = app.createCommunity(ownerAccount, "Blocks");
   otherCommunityId = app.createCommunity(ownerAccount, "Elsewhere");

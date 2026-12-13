@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { memberDirectorySchema } from "#members/contracts";
@@ -23,7 +25,7 @@ async function directory(name: string, community = communityId) {
 }
 
 beforeAll(async () => {
-  app = await openFeatureTestApp((db, auth) => [MembersModule.register(db, auth), ProfileDatesModule.register(db, auth)]);
+  app = await openFeatureTestApp((db, auth) => [MembersModule.register(db, auth, { databasePath: join(tmpdir(), "folkstead-members-available-test.sqlite") }), ProfileDatesModule.register(db, auth)]);
   const accounts = new Map<string, string>();
   for (const name of ["owner", "ann", "ben", "cat", "off"]) {
     accounts.set(name, app.register("mac-" + name + "@example.test"));
