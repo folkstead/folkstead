@@ -133,7 +133,7 @@ The tool's format check lands in the Hygiene job. Every plan's slice sections
 get a valid status line, slice tables are removed, the stale lines above are
 corrected, and the planning index is cut to routing and grouped by area.
 `AGENTS.md`, the
-[slice coordination skill](../../.agents/skills/folkstead-implement-plan-slices/SKILL.md),
+[slice coordination skill](../../.agents/skills/folkstead-build/SKILL.md),
 and a slice template describe the rules. One PR, run when no other plan PR is
 open, because it touches every plan.
 
