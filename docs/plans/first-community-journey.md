@@ -4,7 +4,11 @@
 > Edit-only workers implement and test; the coordinator owns review, integration,
 > commits, PRs, and CI.
 
-**Status:** Implemented, user-tested and approved, and merged in [PR #2](https://github.com/folkstead/folkstead/pull/2) at `d6d17850608c38f3cc2d60c44d7ed1db9630ed1c`; required CI passed. Visual direction R1 approved. This approval does not cover subsequent feature work or deployment.
+Status: complete. User-tested and approved, and merged in
+[PR #2](https://github.com/folkstead/folkstead/pull/2) at
+`d6d17850608c38f3cc2d60c44d7ed1db9630ed1c`; required CI passed. Visual direction
+R1 approved. This approval does not cover subsequent feature work or deployment.
+
 **Goal:** A person creates a community, invites another person, and they join with
 a community-specific profile and participate in a persisted conversation.
 **Architecture:** One Nx workspace, a React browser client, and a NestJS API with
@@ -147,7 +151,7 @@ focused target and observe a failure caused by missing behavior (not broken setu
 implement the minimum behavior; rerun to green; run the regression target; self-review
 and report paths and red/green evidence. No worker stages, commits, or pushes.
 
-### 1. Working workspace and platform sign-in
+### Task 1: Working workspace and platform sign-in
 
 Own `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `nx.json`,
 `tsconfig.base.json`, `eslint.config.mjs`, `.gitignore`,
@@ -176,7 +180,7 @@ Focused: `pnpm nx test api`; regression:
 Expected: all pass; required CI runs these meaningful application checks in this
 same application PR. Verify native SQLite support on Windows and CI Linux.
 
-### 2. Community creation and membership authorization
+### Task 2: Community creation and membership authorization
 
 Depends on Task 1. Own `libs/contracts/src/community.ts`,
 `apps/api/src/communities/communities.controller.ts`,
@@ -193,7 +197,7 @@ must reject cross-community references.
 Focused: `pnpm nx test api`;
 regression: `pnpm nx test api && pnpm typecheck`.
 
-### 3. Invitations and joining
+### Task 3: Invitations and joining
 
 Depends on Task 2. Own `libs/contracts/src/invitation.ts`,
 `apps/api/src/invitations/invitations.controller.ts`,
@@ -210,7 +214,7 @@ overwrites another community's profile, and commits exactly once.
 Focused: `pnpm nx test api`;
 regression: `pnpm nx test api && pnpm typecheck`.
 
-### 4. Topics, replies, and protected logos
+### Task 4: Topics, replies, and protected logos
 
 Depends on Task 3. Own `libs/contracts/src/conversation.ts`,
 `apps/api/src/conversations/conversations.controller.ts`,
@@ -227,7 +231,7 @@ Use a maintained image decoder; do not hand-write image parsing.
 Focused: `pnpm nx test api` (conversation and logo suites);
 regression: `pnpm nx test api && pnpm typecheck`.
 
-### 5. Approved journey in the browser
+### Task 5: Approved journey in the browser
 
 Depends on Tasks 1–4. Own `libs/ui/src/` (only components actually used),
 `apps/web/src/styles.css`, `apps/web/src/api.ts`,
@@ -247,7 +251,7 @@ theme selection, and separation of draft/profile state across communities.
 Focused: `pnpm nx test web`;
 regression: `pnpm nx test web && pnpm lint && pnpm typecheck && pnpm build`.
 
-### 6. End-to-end isolation and delivery
+### Task 6: End-to-end isolation and delivery
 
 Depends on Task 5. Own `apps/web-e2e/playwright.config.ts`,
 `apps/web-e2e/src/first-community.spec.ts`,
@@ -262,8 +266,10 @@ unrelated account for negative access checks. Exercise mobile width, keyboard/fo
 empty/error/retry states, and logout. Never weaken production password requirements
 for a fixture; if a dev-only seeded account is supplied, its password is `test`
 and the fixture path must be unavailable in production.
-Run `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e`;
-expected all pass with no missing required tests. Required `CI` includes all gates.
+Before pushing, run `pnpm lint && pnpm typecheck && pnpm test && pnpm build`
+and the browser journeys for the features the change touches; expected all pass
+with no missing required tests. CI runs the full journey suite as the source of
+truth, and required `CI` includes all gates.
 Inspect the running frontend/backend and browser console/network, then obtain
 independent security/isolation review. Fix concrete findings before pushing.
 

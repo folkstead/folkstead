@@ -4,11 +4,12 @@
 > implementation worker owns each test and implementation cycle. The coordinator
 > owns integration, Git, the pull request, and CI.
 
-**Status:** First slice merged in PR #7. Per-field sharing followed in PR #26, and Selected Members in PR #52.
-The Choice type, limited to multiple selection, was added for
+Status: complete. The first slice and the additional widgets have shipped.
+Per-field sharing and Selected Members shipped through
+[Community Admin](community-admin.md) Slices 7 and 8, and the Choice type,
+limited to multiple selection, was added for
 [Community Admin Slice 9](community-admin.md#slice-9--community-visible-fields).
-Phone and Email followed in [Slice B](#slice-b--phone-and-email), and
-Required fields in [Slice C](#slice-c--required).
+Number and yes/no remain candidates with no plan.
 
 **Goal:** A community owner can offer and arrange several Profile Dates, and
 members can record and share each date independently within that community.
@@ -73,9 +74,9 @@ anniversary posts, and celebration consent for a separate design.
 
 ## Additional widgets
 
-**Status:** Decisions confirmed (2026-12-11). Slice A (PR 1: Text, Link, and
-single-select Choice) and [Slice B](#slice-b--phone-and-email) (Phone and Email)
-implemented. [Slice C](#slice-c--required) (Required) implemented.
+Decisions confirmed on 2026-12-11. The slices are
+[Slice A](#slice-a--text-link-and-single-select-choice),
+[Slice B](#slice-b--phone-and-email), and [Slice C](#slice-c--required).
 
 Owners will be able to add **Text**, **Link**, **Phone**, and **Email** widgets,
 and **Choice** gains single selection. Number and yes/no remain candidates.
@@ -115,9 +116,9 @@ and **Choice** gains single selection. Number and yes/no remain candidates.
 2. **Slice B:** Phone and Email.
 3. **Slice C:** Required, for every field type.
 
-### PR 1 implementation plan
+### Slice A · Text, Link, and single-select Choice
 
-**Status:** Implemented. Authorized for PR 1 only on 2026-12-12.
+Status: merged in #127. Parity: D2. Authorized for PR 1 only on 2026-12-12.
 
 **Reference.** Virtue Crew's *About Me* is a fixed multiline field
 ([`client/src/profile.tsx#L216`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L216))
@@ -186,7 +187,7 @@ phone width.
 
 ### Slice B · Phone and Email
 
-**Status:** Implemented. Required is out of scope (Slice C); Text, Link, and
+Status: merged in #125. Parity: D3. Required is out of scope (Slice C); Text, Link, and
 single-select Choice are Slice A (PR 1).
 
 **Outcome:** Owners add **Phone** and **Email** widgets in Admin → Profile
@@ -261,7 +262,7 @@ produces no migration; values live in `profile_date_entry.value` and grants in
 
 ### Slice C · Required
 
-**Status:** Implemented. Authorized 2026-12-12 with merge on green CI.
+Status: merged in #135. Authorized 2026-12-12 with merge on green CI.
 
 **Outcome:** In Admin → Profile Fields, owners can mark any field Required in
 the Property Inspector: Date, Choice (single or multiple), Text, Link, Phone,
@@ -364,6 +365,8 @@ setup remains parity row J3's next step.
   member sees only what each field's sharing policy allows.
 
 ## First slice behavior
+
+Status: merged in #7.
 
 ### Community settings
 
@@ -470,7 +473,7 @@ for the missing behavior, then rerun it for a pass and run the broader regressio
 command listed below. Review each task's diff and record the test results before
 continuing. Tasks run in order because later layers consume earlier contracts.
 
-### 1. Owner configuration and persistence
+### Task 1: Owner configuration and persistence
 
 - Create `libs/contracts/src/profile-dates.ts` with `profileDateFormatSchema`,
   `profileDateSettingsSchema`, and `updateProfileDateSettingsSchema`. Define the
@@ -491,7 +494,7 @@ continuing. Tasks run in order because later layers consume earlier contracts.
   Expect a missing settings endpoint before implementation and a pass afterward.
   Run `npx --yes pnpm@12.26.0 exec nx test api` for API regressions.
 
-### 2. Self-edit and shared profile API
+### Task 2: Self-edit and shared profile API
 
 - Extend the contracts with `selfProfileDatesSchema`, `putProfileDateEntrySchema`,
   and `sharedMemberProfileSchema`. The self response includes the member's own
@@ -511,7 +514,7 @@ continuing. Tasks run in order because later layers consume earlier contracts.
   `-t 'owner settings'`. Expect absent self/shared routes initially, then passing
   value and privacy tests. Rerun `npx --yes pnpm@12.26.0 exec nx test api`.
 
-### 3. Settings and member experience
+### Task 3: Settings and member experience
 
 - Add `apps/web/src/features/profile-dates/profile-date-settings.tsx`,
   `profile-date-editor.tsx`, and `shared-profile.tsx` in that feature directory.
@@ -533,7 +536,7 @@ continuing. Tasks run in order because later layers consume earlier contracts.
   and disable/re-enable with private entries. Run
   `npx --yes pnpm@12.26.0 e2e profile-dates.spec.ts`. Expect missing navigation
   before the UI is wired and a passing owner and member journey afterward. Run
-  `npx --yes pnpm@12.26.0 exec nx test web` and the full browser suite for regressions.
+  `npx --yes pnpm@12.26.0 exec nx test web` and the browser journeys for the features the change touches for regressions.
 
 ## Acceptance and delivery
 
@@ -546,8 +549,10 @@ continuing. Tasks run in order because later layers consume earlier contracts.
   to retrieve dates. Archiving a field or disabling Profile Dates immediately
   hides affected dates, permits owner-of-entry deletion, and requires fresh consent
   for sharing after restoration.
-- Run the [README checks](../../README.md) for lint, types, tests, builds, and full
-  browser journeys. Required `CI` on the current PR head must pass. Before PR/CI,
+- Before pushing, run the [README checks](../../README.md) for lint, types, tests,
+  builds, and the browser journeys for the features the change touches. CI runs
+  the full journey suite as the source of truth, and required `CI` on the current
+  PR head must pass. Before PR/CI,
   start and verify a worktree-local stack using fake fixtures. Keep it available
   through CI and hands-on testing. Hand off the URL and a short two-community
   checklist. Merge requires explicit approval of the tested revision.

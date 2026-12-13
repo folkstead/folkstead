@@ -1,6 +1,8 @@
 # Accounts and owner access
 
-Status: Shared login, community identities, lifecycle defaults, retention defaults, and support access for reports confirmed; operational details open.
+Status: proposed. Shared login, community identities, lifecycle defaults,
+retention defaults, and support access for reports are confirmed; operational
+details are open. No slice is authorized for implementation.
 
 [Planning index](../plans.md)
 
@@ -31,7 +33,7 @@ Status: Shared login, community identities, lifecycle defaults, retention defaul
 
 ## Profile setup when joining another community
 
-Status: Agreed direction for a future onboarding improvement.
+Agreed direction for a future onboarding improvement.
 
 - Keep a display name as the only required profile field when joining. Members
   can start fresh and add optional details later.
@@ -101,7 +103,8 @@ other participant keeps the conversation with “Deleted member” attribution. 
 
 ## Terms, privacy, and account deletion
 
-Status: proposed on Dec 12, 2026. None is authorized for implementation.
+Proposed on Dec 12, 2026. None of these slices is authorized for
+implementation.
 
 The user confirmed these in the
 [parity decisions](virtue-crew-parity.md#confirmed-decisions) 26, 28, and 44.
@@ -111,7 +114,9 @@ Reference: Virtue Crew's [`client/src/terms-of-service.tsx`](https://github.com/
 `DELETE me` in [`server/src/members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts) at
 `129cfe1`, inspected and not run. Each slice is its own PR.
 
-### Accounts Slice 1 · Terms, privacy, and deletion pages
+### Slice 1 · Terms, privacy, and deletion pages
+
+Status: proposed. Gates: user review of the wording. Parity: L2.
 
 **Outcome** Anyone, signed in or not, can read Folkstead's Terms, its Privacy
 Policy, and how to delete an account.
@@ -128,10 +133,11 @@ Policy, and how to delete an account.
 
 **Verify** The pages load signed out, at phone width, and from the native app.
 
-The wording is its own review before this slice is built. Closes parity row
-L2.
+The wording is its own review before this slice is built.
 
-### Accounts Slice 2 · Accepting the terms
+### Slice 2 · Accepting the terms
+
+Status: proposed. Depends on: Slice 1. Parity: A6.
 
 **Outcome** Everyone accepts the Terms and Privacy Policy once, and again when
 they change.
@@ -149,9 +155,9 @@ they change.
 **Verify** Sign-up, a version change with an open session, declining, an API
 call that skips the page, and the native app.
 
-Depends on Slice 1. Closes parity row A6.
+### Slice 3 · Delete my account
 
-### Accounts Slice 3 · Delete my account
+Status: proposed. Depends on: Slice 1 for the public instructions. Parity: A7.
 
 **Outcome** A person deletes their own Folkstead account from the account
 menu, following the [lifecycle defaults](#confirmed-lifecycle-defaults).
@@ -170,8 +176,6 @@ menu, following the [lifecycle defaults](#confirmed-lifecycle-defaults).
 **Verify** Each kind of proof; the last-owner block; every community's data
 for that person; sessions ended on other devices; and a restore that does not
 bring the account back.
-
-Depends on Slice 1 for the public instructions. Closes parity row A7.
 
 ## Details still to design
 

@@ -1,53 +1,75 @@
 # Planning index
 
-Read this index first, then only the documents relevant to the current task and
-their explicit dependencies. Proposals are not accepted decisions or permission
-to implement. Contributor and delivery rules live in [AGENTS.md](../AGENTS.md).
+Read this index first, then only the plans relevant to the task and their
+explicit dependencies. Rules for writing plans and recording status live in
+[AGENTS.md](../AGENTS.md).
 
-Divide implementation plans into independently reviewable slices. Give each
-slice a user-visible outcome, prerequisites, and verification criteria. Run one
-slice per implementation thread and leave the next slice for its own handoff.
-
-This index lists documents and when to read them. It carries no status: each
-document's own Status line and slice table say what is proposed, authorized,
-implemented, or merged. Record a change of status there, not here.
+## Foundations
 
 | Document | Read when |
 | --- | --- |
 | [Engineering principles](engineering-principles.md) | Planning, implementing, or reviewing feature boundaries, reuse, state, and tests |
-| [Community Admin](plans/community-admin.md) | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
-| [Copyable community invitations](plans/copyable-community-invitations.md) | Reviewing owner-generated invitation links for verified recipients |
+| [Product scope](plans/product-scope.md) | Checking goals, features, privacy, naming, or exclusions |
+| [Architecture options](plans/architecture.md) | Choosing stack, routing, storage, or tenancy; also read account boundaries |
+| [Implementation stages](plans/implementation-stages.md) | Planning sequencing, acceptance checks, or delivery |
+| [Reference findings](plans/reference-findings.md) | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
+| [Virtue Crew parity](plans/virtue-crew-parity.md) | Checking what Virtue Crew can do that Folkstead cannot yet, choosing the next slice, or updating a row after a slice merges |
+| [Virtue Crew migration](plans/virtue-crew-migration.md) | Planning how Virtue Crew's accounts and history arrive in Folkstead, or adding a parity feature that must receive its data |
+| [Monetization](plans/monetization.md) | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
+| [Plan status format](plans/plan-status-format.md) | Writing a slice's Status line, or planning how slice status is recorded and checked |
+
+## Platform and delivery
+
+| Document | Read when |
+| --- | --- |
+| [CI conflicts and monorepo structure](plans/ci-and-monorepo-structure.md) | Reducing merge conflicts between slices, changing CI, splitting shared files or Nx projects, or adding a remote cache |
+| [Deployment](plans/deployment.md) | Changing release packaging, the deploy job, the VM runbook, or backups, or leaving demo mode |
+| [React reuse cleanup](plans/react-reuse-cleanup.md) | Planning or reviewing import aliases, shared client loading, inline errors, date formats, or the Chat thread and Profile Fields settings splits |
+| [Loading states](plans/loading-states.md) | Showing loading or pending state, or reviewing spinners, skeletons, and layout stability |
+| [Visual foundation](plans/visual-foundation.md) | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
+| [Native app and phone calendar](plans/native-app-and-calendar.md) | Working on the Capacitor app, native origins, or putting Meetups in a phone calendar |
+| [Notifications](plans/notifications.md) | Planning push notifications, notification privacy, quiet hours, or Android push |
+
+## Accounts, sign-in, and invitations
+
+| Document | Read when |
+| --- | --- |
+| [Accounts and owner access](plans/accounts-and-owner-access.md) | Designing identity, permissions, onboarding, account lifecycle, terms acceptance, or account deletion |
 | [Community email requirements](plans/community-email-policy.md) | Designing owner email policies, sign-in with a username, passkey, or Google, recovery, or unbound invitation links |
+| [Copyable community invitations](plans/copyable-community-invitations.md) | Reviewing owner-generated invitation links for verified recipients |
+| [First community journey](plans/first-community-journey.md) | Understanding the create/invite/join/conversation baseline |
+| [First journey review fixes](plans/first-journey-review-fixes.md) | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
+
+## Communities and navigation
+
+| Document | Read when |
+| --- | --- |
+| [Communities Dashboard](plans/communities-dashboard.md) | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships, or the dashboard layout |
+| [Community Dashboard](plans/community-dashboard.md) | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
+| [Community switcher](plans/community-switcher.md) | Changing how members move between communities, the header switcher, or cross-community unread counts |
+| [Open your last community on launch](plans/last-community-on-launch.md) | Changing what opens on launch or after sign-in, the header brand link, or the remembered community |
+| [Help and community pages](plans/help-and-community-pages.md) | Planning the Help page, an owner's own questions, or owner-written community pages |
+| [Community Admin](plans/community-admin.md) | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
+
+## Members and profiles
+
+| Document | Read when |
+| --- | --- |
+| [Profile fields and Profile Dates](plans/profile-fields.md) | Planning field types, community-defined dates, profile layout, and member sharing |
+| [Members directory](plans/members-directory.md) | Browsing a community’s members and opening their shared profiles |
+
+## Meetups
+
+| Document | Read when |
+| --- | --- |
 | [Meetups and Chat](plans/meetups-and-chat.md) | Reviewing the Meetup baseline |
 | [Meetup follow-up slices](plans/meetup-follow-ups.md) | Reviewing Meetup change notices or starting the next Meetup follow-up |
 | [Meeting slot discovery](plans/meeting-slot-discovery.md) | Working on usual times, suggested Meetup times, or decline reasons |
+
+## Chat and Discussions
+
+| Document | Read when |
+| --- | --- |
 | [Community Chat](plans/community-chat.md) | Reviewing message search, pins, the compact layout, or the message bubbles and action sheet, or planning history access, member reporting, or direct messages |
 | [Chat follow-up slices](plans/chat-follow-ups.md) | Planning the community time zone or Chat notice switches, photos, profile photos, formatting, mentions, polls, Chat sounds, reactions, the daily roundup and tip, Profile Date celebrations, or sender profile cards |
-| [Communities Dashboard](plans/communities-dashboard.md) | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships, or the dashboard layout |
-| [Community switcher](plans/community-switcher.md) | Changing how members move between communities, the header switcher, or cross-community unread counts |
-| [Open your last community on launch](plans/last-community-on-launch.md) | Changing what opens on launch or after sign-in, the header brand link, or the remembered community |
-| [Community Dashboard](plans/community-dashboard.md) | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
-| [First journey review fixes](plans/first-journey-review-fixes.md) | Understanding refresh state, retry safety, invitation eligibility, and shared form behavior |
-| [Product scope](plans/product-scope.md) | Checking goals, features, privacy, naming, or exclusions |
-| [Monetization](plans/monetization.md) | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
-| [Profile fields and Profile Dates](plans/profile-fields.md) | Planning field types, community-defined dates, profile layout, and member sharing |
-| [Members directory](plans/members-directory.md) | Browsing a community’s members and opening their shared profiles |
-| [Accounts and owner access](plans/accounts-and-owner-access.md) | Designing identity, permissions, onboarding, account lifecycle, terms acceptance, or account deletion |
-| [Architecture options](plans/architecture.md) | Choosing stack, routing, storage, or tenancy; also read account boundaries |
-| [Deployment](plans/deployment.md) | Changing release packaging, the deploy job, the VM runbook, or backups, or leaving demo mode |
-| [Virtue Crew migration](plans/virtue-crew-migration.md) | Planning how Virtue Crew's accounts and history arrive in Folkstead, or adding a parity feature that must receive its data |
-| [Implementation stages](plans/implementation-stages.md) | Planning sequencing, acceptance checks, or delivery |
-| [First community journey](plans/first-community-journey.md) | Understanding the create/invite/join/conversation baseline |
 | [Discussions](plans/discussions.md) | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
-| [Loading states](plans/loading-states.md) | Showing loading or pending state, or reviewing spinners, skeletons, and layout stability |
-| [Visual foundation](plans/visual-foundation.md) | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
-| [React reuse cleanup](plans/react-reuse-cleanup.md) | Planning or reviewing import aliases, shared client loading, inline errors, date formats, or the Chat thread and Profile Fields settings splits |
-| [Plan status format](plans/plan-status-format.md) | Writing a slice's Status line, or planning how slice status is recorded and checked |
-| [CI conflicts and monorepo structure](plans/ci-and-monorepo-structure.md) | Reducing merge conflicts between slices, changing CI, splitting shared files or Nx projects, or adding a remote cache |
-| [Virtue Crew parity](plans/virtue-crew-parity.md) | Checking what Virtue Crew can do that Folkstead cannot yet, choosing the next slice, or updating a row after a slice merges |
-| [Notifications](plans/notifications.md) | Planning push notifications, notification privacy, quiet hours, or Android push |
-| [Help and community pages](plans/help-and-community-pages.md) | Planning the Help page, an owner's own questions, or owner-written community pages |
-| [Reference findings](plans/reference-findings.md) | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
-| [Native app and phone calendar](plans/native-app-and-calendar.md) | Working on the Capacitor app, native origins, or putting Meetups in a phone calendar |
-
-Keep this index short; detailed decisions belong in their individual documents.

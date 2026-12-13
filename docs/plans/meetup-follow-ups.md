@@ -1,10 +1,7 @@
 # Meetup Follow-ups Implementation Plan
 
-Status: Slice 8, the arrival note, is implemented (PR #128). Slice 10, private
-feedback, is implemented (PR #133). Slices 9 and 11 to 15,
-carried from Virtue Crew, were proposed on Dec 12, 2026 and are not authorized. Upcoming Meetup priorities and calendar download merged in PRs #15 and
-#19. Meetup change notices merged in PR #23. Meet again and the time ballot are implemented. Instant Upcoming and Past
-switching merged in PR #76. The optional cross-fade was tried and not kept.
+Status: active. Slices 1 to 6, 8, and 10 have shipped; Slice 7 was not kept.
+Slices 9 and 11 to 15, carried from Virtue Crew on Dec 12, 2026, are proposed.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
@@ -24,31 +21,18 @@ criteria. [Meetups and Chat](meetups-and-chat.md) records the shipped baseline.
 starts with the named slice, verifies it in a local preview, and targets a green
 PR. Hands-on testing and explicit merge approval apply separately to each PR.
 
-## Thread order
+## Order
 
-| Thread | Scope | Dependencies |
-| --- | --- | --- |
-| 1 | [Upcoming Meetup priorities](#1-upcoming-meetup-priorities) | Shipped Meetups |
-| 2 | [Calendar download](#2-calendar-download) | Shipped Meetups. Can run alongside 1 |
-| 3 | [Meetup change notices](#3-meetup-change-notices) | 1 for placement in Upcoming |
-| 4 | [Meet again](#4-meet-again) | Shipped Meetups. Coordinate details-page edits with 2 |
-| 5 | [Time ballot](#5-time-ballot) | 1 for the Upcoming page. Coordinate proposal-form changes with 4 |
-| 6 | [Instant Upcoming and Past switching](#6-instant-upcoming-and-past-switching) | 1 and 5 for the Upcoming page. Merged in PR #76 |
-| 7 | [Upcoming and Past cross-fade](#7-upcoming-and-past-cross-fade) | 6. Optional. Tried in PR #80, then removed |
-| 8 | [Arrival note](#8-arrival-note) | Shipped Meetups. Implemented in PR #128 |
-| 9 | [Welcome buddies](#9-welcome-buddies) | 8. Proposed |
-| 10 | [Private feedback](#10-private-feedback) | Shipped Meetups. Proposed |
-| 11 | [Quick invites](#11-quick-invites) | Shipped Meetups. Proposed |
-| 12 | [Activity ideas](#12-activity-ideas) | Shipped Meetups. Proposed |
-| 13 | [Shared Meetup photos](#13-shared-meetup-photos) | Protected uploads from [Chat follow-ups](chat-follow-ups.md) Slice 1. Proposed |
-| 14 | [Video rooms](#14-video-rooms) | A cost decision in [monetization](monetization.md). Proposed |
-| 15 | [Recurring Meetups](#15-recurring-meetups) | Design not started |
-
-The order is a priority recommendation. Avoid concurrent editing of the same
+Each slice's `Depends on:` field lists what it needs. The order is a priority
+recommendation. Slice 2 can run alongside Slice 1. Coordinate details-page edits
+in Slice 4 with Slice 2, and proposal-form changes in Slice 5 with Slice 4.
+Avoid concurrent editing of the same
 Meetup files. Each section below defines a complete user outcome and the tests
 for it. The implementation thread can refine file-level tasks against its base.
 
 ## 1. Upcoming Meetup priorities
+
+Status: merged in #15. Depends on: shipped Meetups.
 
 In Upcoming, show the next future confirmed Meetup and a **Needs Your Reply**
 section with up to three future proposals the viewer can answer. Show the viewer’s
@@ -69,7 +53,7 @@ participation mode and attendance-sharing choices.
 
 ## 2. Calendar download
 
-Status: Merged in PR #19 at `a4ef268`.
+Status: merged in #19. Depends on: shipped Meetups.
 
 Add an `.ics` download to the detail page for an upcoming confirmed Meetup. Use
 the event title, start and end instants, a stable event identifier, and the
@@ -88,7 +72,7 @@ and members need to update or remove it if the plan changes.
 
 ## 3. Meetup change notices
 
-Status: Merged in PR #23.
+Status: merged in #23. Depends on: Slice 1 for placement in Upcoming.
 
 Home also shows these notices as
 [Updates to Your Meetups](community-dashboard.md#slice-3--updates-to-your-meetups).
@@ -118,7 +102,7 @@ unseen updates to the same Meetup collapse to the latest applicable notice.
 
 ## 4. Meet again
 
-Status: Implemented.
+Status: merged in #64. Depends on: shipped Meetups.
 
 A Meetup is completed when it is confirmed and its end time has passed. The
 details page then offers **Meet again**, which opens the new-Meetup route with
@@ -155,7 +139,7 @@ submits the new proposal.
 
 ## 5. Time ballot
 
-Status: Implemented.
+Status: merged in #67. Depends on: Slice 1 for the Upcoming page.
 
 **Find a time** on the Meetups page opens `/c/:slug/meetups/find-a-time`. A
 ballot lives at `/c/:slug/meetups/ballots/:ballotId`, and open ballots appear
@@ -235,7 +219,7 @@ through the existing community router.
 
 ## 6. Instant Upcoming and Past switching
 
-Status: Implemented. Merged in PR #76.
+Status: merged in #76. Depends on: Slice 1, Slice 5 for the Upcoming page.
 
 Switching between **Upcoming** and **Past** on the Meetups page feels like a
 full page load. The router already navigates on the client, but the route
@@ -306,9 +290,10 @@ with no progress bar. Press Refresh and confirm the list updates.
 
 ## 7. Upcoming and Past cross-fade
 
-Status: Not kept. Tried in PR #80 and removed after hands-on testing on Dec 11,
-2026: Slice 6's immediate swap felt better than the fade. Don't restart this
-slice without a new decision. The notes below record what was tried.
+Status: not kept. Depends on: Slice 6. Tried in #80 and removed after hands-on
+testing on Dec 11, 2026 (reverted in #96): Slice 6's immediate swap felt better
+than the fade. Don't restart this slice without a new decision. The notes below
+record what was tried.
 
 **Findings.** A 150 ms fade of the list region alone looked as planned on
 desktop. On phones, the fixed bottom navigation was part of the page snapshot,
@@ -340,8 +325,8 @@ better than Slice 6 alone.
 
 ## Slices 8 to 15: carried from Virtue Crew
 
-Status: proposed on Dec 12, 2026. Slices 8 and 10 were authorized on Dec 12,
-2026 and are implemented. The others are not authorized for implementation.
+Proposed on Dec 12, 2026. Slices 8 and 10 were authorized on Dec 12, 2026 and
+are implemented. The others are not authorized for implementation.
 
 The user confirmed that these Virtue Crew features are carried into Folkstead
 ([parity decisions](virtue-crew-parity.md#confirmed-decisions) 2, 17, 18, 25,
@@ -357,6 +342,10 @@ Meetup.
 
 ## 8. Arrival note
 
+Status: merged in #128. Depends on: shipped Meetups. Parity: M12. Authorized on
+Dec 12, 2026. Closes the first step of parity row M12. The row stays Partial
+until [welcome buddies](#9-welcome-buddies).
+
 Reference: `welcome_note` in [`meetups.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts) and
 [`meetup-limits.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-limits.ts).
 
@@ -371,11 +360,6 @@ Members who can see the Meetup read it on the details page.
 
 **Verify** The note saves, shows to members who can see the Meetup, is absent
 for online Meetups, and appears in the change summary when edited.
-
-Closes the first step of parity row M12. The row stays Partial until
-[welcome buddies](#9-welcome-buddies).
-
-Status: Implemented in PR #128. Authorized on Dec 12, 2026.
 
 **Virtue Crew at `129cfe1`** The organizer's `welcome_note` is labelled "What to
 expect / how to find us", holds up to 1,000 characters, and shows on the
@@ -440,6 +424,9 @@ Yes kept. An outsider gets the unavailable page. Covered by
 
 ## 9. Welcome buddies
 
+Status: proposed. Depends on: Slice 8. Gates: mockup review of the details page
+section. Parity: M12.
+
 Reference: [`meetup-welcome.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-welcome.ts).
 
 **Outcome** A member going to a confirmed in-person Meetup can offer to greet
@@ -458,10 +445,10 @@ volunteers to look out for them.
 ends when the Meetup changes or a reply changes; that nobody else can read a
 request; and competing requests to one volunteer.
 
-Depends on Slice 8. Needs a mockup review of the details page section. Closes
-parity row M12.
-
 ## 10. Private feedback
+
+Status: merged in #133. Depends on: shipped Meetups. Parity: M13. Authorized on
+Dec 12, 2026.
 
 Reference: the `feedback` routes in [`meetups.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts).
 
@@ -478,10 +465,6 @@ private note about how it went. Only the organizer reads it.
 
 **Verify** Only the organizer and the author can read a note; edit and delete;
 the block rule; and that owners and admins cannot read it.
-
-Closes parity row M13.
-
-Status: Implemented in PR #133. Authorized on Dec 12, 2026.
 
 **Virtue Crew at `129cfe1`** A member with a current Yes or Maybe reply sends
 the organizer feedback once the confirmed Meetup ends, as two optional
@@ -565,6 +548,9 @@ empty. Covered by `apps/api/src/meetups/meetup-feedback.spec.ts`,
 
 ## 11. Quick invites
 
+Status: proposed. Depends on: shipped Meetups. Gates: mockup review of the page
+and the card. Parity: P3, H6, C13. Closes only the quick invite part of C13.
+
 Reference: [`spontaneous.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/spontaneous.ts) and the Anyone Free topics in
 [`help-content.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx).
 
@@ -587,10 +573,10 @@ and the organizer sees who.
 **Verify** The 24-hour window at both edges, edit and cancel racing interest,
 expiry, history, isolation, and the Chat card after cancellation.
 
-Needs a mockup review of the page and the card. Closes parity rows P3 and H6,
-and the quick invite part of C13.
-
 ## 12. Activity ideas
+
+Status: proposed. Depends on: shipped Meetups. Gates: mockup review of the page.
+Parity: P4, H5.
 
 Reference: [`activity-ideas.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/activity-ideas.ts).
 
@@ -610,9 +596,12 @@ interest, someone offers to organize, and the idea becomes a Meetup.
 **Verify** Interest and volunteering by competing members, conversion that
 links once, expiry at 30 days, and isolation.
 
-Needs a mockup review of the page. Closes parity rows P4 and H5.
-
 ## 13. Shared Meetup photos
+
+Status: proposed. Depends on: [Chat
+follow-ups](chat-follow-ups.md#slice-1--photos-in-community-chat) Slice 1
+protected uploads. Gates: mockup review of the photo section. Parity: M11, S2,
+C13. Closes only the photo part of C13.
 
 Reference: [`meetup-photos.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-photos.ts).
 
@@ -634,10 +623,11 @@ add photos to it and see each other's.
 **Verify** No uploads before the start; the permission step; removal by each
 role; the report path; isolation; and a retry that uploads once.
 
-Depends on Chat follow-ups Slice 1. Needs a mockup review of the photo section.
-Closes parity rows M11 and S2, and the photo part of C13.
-
 ## 14. Video rooms
+
+Status: proposed. Depends on: a cost decision in
+[monetization](monetization.md). Gates: separate authorization for the provider
+account, the secret, and the network rule. Parity: M4.
 
 Reference: [`daily.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/daily.ts) and `virtualMeetupWindow` in
 [`meetup-limits.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-limits.ts).
@@ -664,15 +654,12 @@ have its own private room, so the organizer does not need to paste a link.
 room removal on cancel, a Daily outage that leaves the Meetup usable, and that
 no key or room address reaches a member who may not join.
 
-Needs separate authorization for the provider account, the secret, and the
-network rule. Closes parity row M4.
-
 ## 15. Recurring Meetups
 
-Reference: [`meetup-series.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-series.ts).
+Status: proposed. Parity: M9. Carried by decision 17, design not started. The
+user wants a simpler approach than Virtue Crew's and asked to explore it later.
 
-Status: carried by decision 17, design not started. The user wants a simpler
-approach than Virtue Crew's and asked to explore it later.
+Reference: [`meetup-series.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-series.ts).
 
 Virtue Crew has daily and weekly series that create dated Meetups eight weeks
 ahead, with edits to one date or to every later date. The design to explore
@@ -681,7 +668,7 @@ organizer the next one a week later with one tap, and only add standing series
 if that falls short.
 
 Whatever is built must be able to receive Virtue Crew's existing series; see
-the [migration plan](virtue-crew-migration.md). Closes parity row M9.
+the [migration plan](virtue-crew-migration.md).
 
 ## Later candidates and boundaries
 
@@ -709,7 +696,8 @@ uses event-specific choices in place of a standing availability profile.
 
 Start with focused failing checks for the acceptance cases above, implement the
 slice, rerun the focused checks and relevant existing Meetup regressions, then
-run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and `pnpm e2e`.
-All should pass. Check affected API and browser paths using an isolated preview
+run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and the browser
+journeys for the features the change touches before pushing. All should pass;
+CI runs the full journey suite as the source of truth. Check affected API and browser paths using an isolated preview
 and fixture data before opening the feature PR. Keep the preview running through
 current-head CI and provide the user a short walkthrough with expected results.

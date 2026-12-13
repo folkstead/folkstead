@@ -1,6 +1,7 @@
 # Reference findings
 
-Status: Confirmed product-reference direction and read-only observations; reference architecture is not a Folkstead decision.
+Status: active. Confirmed product-reference direction and read-only
+observations; reference architecture is not a Folkstead decision.
 
 [Planning index](../plans.md)
 

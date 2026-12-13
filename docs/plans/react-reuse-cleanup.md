@@ -1,23 +1,11 @@
 # React reuse cleanup
 
-Status: Implemented; all eight slices merged by Dec 13, 2026. Proposed on
-Dec 12, 2026, from an audit of `apps/web`, `libs/ui`, and
+Status: complete. Proposed on Dec 12, 2026, from an audit of `apps/web`, `libs/ui`, and
 `libs/contracts` at `163e4fc`. The four open questions were decided the same
 day (see [Decisions](#decisions)). On Dec 12, 2026, the user authorized all
 eight slices, one PR per slice, run in order. After Slice 1 merged, the user
 approved merging Slices 2–8 once local checks, a smoke check, and CI pass,
 without a separate testing pause.
-
-| Slice | Status |
-| --- | --- |
-| 1. Import aliases | Implemented |
-| 2. Access checks and `useLoad` | Implemented |
-| 3. `InlineError` | Merged in [#146](https://github.com/folkstead/folkstead/pull/146) |
-| 4. Date formats | Merged in [#155](https://github.com/folkstead/folkstead/pull/155) |
-| 5. Chat thread parts | Merged in [#163](https://github.com/folkstead/folkstead/pull/163) |
-| 6. Chat thread hooks | Merged in [#167](https://github.com/folkstead/folkstead/pull/167) |
-| 7. Profile Fields settings | Merged in [#158](https://github.com/folkstead/folkstead/pull/158) |
-| 8. Discussions folder | Merged in [#166](https://github.com/folkstead/folkstead/pull/166) |
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
 
@@ -42,18 +30,8 @@ Counts are at `163e4fc` in `apps/web/src`, excluding specs unless noted.
 ## Slices
 
 One PR per slice, each from fresh `master`. Slices do not depend on each other
-unless noted; the order limits rework.
-
-| Slice | Outcome for contributors | Order and conflict risk |
-| --- | --- | --- |
-| 1. Import aliases | Web code imports `@folkstead/ui/*` and `@folkstead/contracts/*` | First: every later slice adds imports. Touches 81 files, so run it when no web PR is open |
-| 2. Access checks and `useLoad` | One access-denied check; one hook for simple client loads | Touches Chat and the switcher |
-| 3. `InlineError` | One inline error component | Touches 34 files; scripted like Slice 1 |
-| 4. Date formats | One posted-at format and one Meetup start format | Small |
-| 5. Chat thread parts | `chat.tsx` holds the thread only; pins, rows, and the composer have their own files | Conflicts with any open Chat PR |
-| 6. Chat thread hooks | Message sync and read position are hooks | After 5; same risk |
-| 7. Profile Fields settings | `SettingsForm` composes an inspector, a structure list, and a save hook | Run before or after the additional widgets in [profile fields](profile-fields.md), not alongside |
-| 8. Discussions folder | Discussions live in `features/discussions` | Wait until open Discussions PRs merge |
+unless noted; the order limits rework. Each slice's status line carries its
+dependencies and conflict risk.
 
 The audit proposed the loader hook first. Aliases go first here because they
 are mechanical, and every other slice would otherwise add deep relative
@@ -73,15 +51,19 @@ imports that Slice 1 would then rewrite.
   `exactOptionalPropertyTypes`. Optional props that callers may pass as
   `undefined` are declared `?: T | undefined`, as in `libs/ui`. No `any`,
   double assertions, or non-null assertions.
-- Verify with `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and
-  `pnpm e2e`. CI runs the same targets as
-  `nx run-many -t lint typecheck test build`, then `nx run-many -t e2e`.
+- Before pushing, verify with `pnpm lint`, `pnpm typecheck`, `pnpm test`,
+  `pnpm build`, and the browser journeys for the features the change touches.
+  CI runs the same targets as `nx run-many -t lint typecheck test build`, then
+  `nx run-many -t e2e`, and is the source of truth for the full journey suite.
 - No design review is needed. Start the local preview only to walk the slice's
   smoke checklist at 390px and 1280px.
 - Rebase Slices 1 and 3 by rerunning their codemod on fresh `master`, not by
   resolving conflicts by hand.
 
 ## Slice 1: Import aliases
+
+Status: merged in #121. Run first: every later slice adds imports. Touches 81
+files, so run it when no web PR is open.
 
 **Scope** Every import of `libs/ui/src/*` and `libs/contracts/src/*` under
 `apps/web/src`, specs included. The two CSS imports in `styles.css` stay.
@@ -132,6 +114,8 @@ of `libs` remains under `apps/web/src`.
 server and in the built app.
 
 ## Slice 2: Access checks and `useLoad`
+
+Status: merged in #129. Touches Chat and the switcher.
 
 **Access checks** Use `accessDenied` at `chat-search.tsx:72`, `chat.tsx:277`,
 `direct-messages.tsx:205`, `unread-feeds.tsx:42`,
@@ -228,7 +212,7 @@ shared.
 
 ## Slice 3: `InlineError`
 
-Status: implemented in [#146](https://github.com/folkstead/folkstead/pull/146).
+Status: merged in #146. Touches 34 files; scripted like Slice 1.
 
 **Add** to `libs/ui/src/controls.tsx`:
 
@@ -289,7 +273,7 @@ background refresh error, which stays polite in a live region.
 
 ## Slice 4: Date formats
 
-Status: implemented in #155.
+Status: merged in #155. Small.
 
 **As implemented** `chat-photo.tsx` held a fourth copy of the posted-at
 format and now uses `formatPostedAt` too. The Communities Dashboard no longer
@@ -330,7 +314,7 @@ named zone keep their own rule.
 
 ## Slice 5: Chat thread parts
 
-Status: implemented in #163.
+Status: merged in #163. Conflicts with any open Chat PR.
 
 **As implemented** `chat.tsx` had grown to 1005 lines, and the move took it
 to 579. `newerMessage` and `attachmentQuote` moved to `thread-messages.ts`
@@ -372,7 +356,7 @@ leave and return to find the draft.
 
 ## Slice 6: Chat thread hooks
 
-Status: implemented in #167.
+Status: merged in #167. Depends on: Slice 5. Same conflict risk as Slice 5.
 
 Depends on Slice 5.
 
@@ -415,7 +399,8 @@ each into its own hook or part, rather than meeting a line limit.
 
 ## Slice 7: Profile Fields settings
 
-Status: implemented in #158.
+Status: merged in #158. Run before or after the additional widgets in
+[profile fields](profile-fields.md), not alongside.
 
 **As implemented** `useSettingsDraft` takes `save(event, { blocked, onInvalid,
 focus })` and `reload(onLoaded)`: the form passes whether a new field is
@@ -453,7 +438,7 @@ message.
 
 ## Slice 8: Discussions folder
 
-Status: implemented in #166.
+Status: merged in #166. Wait until open Discussions PRs merge.
 
 Move `routes/conversations.tsx` to `features/discussions/discussions.tsx`
 and `threadsPath` and `threadPath` to `features/discussions/resource.ts`,

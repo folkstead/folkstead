@@ -1,6 +1,7 @@
 # Copyable community invitations
 
-Status: Approved for implementation, limited to invitations bound to a verified email address.
+Status: complete. Approved for implementation, limited to invitations bound to a
+verified email address; shipped in #5.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
 

@@ -1,10 +1,8 @@
 # Community Chat implementation plan
 
-Status: Slice 1 merged in PR #18. Slice 2 merged in PR #25. Slice 3 merged in
-PR #28. The history access setting, Slice 4 (member reporting), and Slice 5 (direct
-messages) are implemented. The [compact Chat layout](#compact-chat-layout) is
-implemented. [Message bubbles and actions](#message-bubbles-and-actions) are
-authorized and in progress.
+Status: complete. All slices and the follow-on sections (the history access
+setting, the [compact Chat layout](#compact-chat-layout), and
+[message bubbles and actions](#message-bubbles-and-actions)) have shipped.
 
 [Planning index](../plans.md) · [Meetups and Chat roadmap](meetups-and-chat.md) ·
 [Account boundaries](accounts-and-owner-access.md) ·
@@ -35,6 +33,8 @@ each task's red/green cycle. The coordinator owns integration, Git, preview,
 PR, and CI.
 
 ## Slice 1 — Community Chat and Announcements
+
+Status: merged in #18.
 
 ### Member experience and permissions
 
@@ -157,15 +157,16 @@ implements the smallest change, reruns its focused check, and reviews the diff.
 Use `pnpm exec vitest run --config apps/api/vitest.config.ts apps/api/src/chat/chat.spec.ts`
 and `pnpm exec vitest run --config apps/web/vite.config.ts apps/web/src/features/chat/chat.spec.tsx`
 for the focused API and UI checks. Run `pnpm lint`, `pnpm typecheck`, `pnpm test`,
-`pnpm build`, and `pnpm e2e` before delivery. All commands must exit successfully
-and required `CI` must pass on the current PR head. Start the isolated demo
+`pnpm build`, and the browser journeys for the features the change touches
+before pushing. All commands must exit successfully. CI runs the full journey
+suite as the source of truth, and required `CI` must pass on the current PR head. Start the isolated demo
 preview using the [repository instructions](../development.md#local-demo) before
 PR/CI. Verify desktop, mobile, keyboard, and API behavior and keep the preview
 running for the user's hands-on check.
 
 ## Community history access setting
 
-Status: Implemented.
+Status: merged in #68.
 
 An owner chooses under **Admin → Privacy & Access** whether new members can
 read **All messages** or **Only messages sent after they join**. Each feed's
@@ -195,6 +196,8 @@ boundary on every read path.
 
 ## Slice 2 — Meetup links and reactions
 
+Status: merged in #25.
+
 Virtue Crew renders current Meetup data from a shared Meetup ID and tracks
 reaction revisions independently from text edits. Folkstead carries these
 behaviors forward with community-scoped references, aggregate counts and the
@@ -222,6 +225,8 @@ open feed, including at phone width.
   its Meetup attachment nor its reactions.
 
 ## Slice 3 — Finding messages and keeping key information visible
+
+Status: merged in #28.
 
 Virtue Crew at `59f08a4f1139973cdc8a1db63acb170598594282` has a labeled
 member search with keyboard focus and an empty state, keyboard-accessible
@@ -257,7 +262,7 @@ per-feed pin list so the timeline and composer stay available on phones.
 
 ## Compact Chat layout
 
-Status: implemented. This supersedes the Slice 1 composer labeling and the
+Status: merged in #59. This supersedes the Slice 1 composer labeling and the
 Slice 3 always-visible pin row where they differ.
 
 The chat page spent about a third of a phone screen above the first message.
@@ -294,7 +299,7 @@ community without wrapping.
 
 ## Slice 4 — Member reporting
 
-Status: Implemented. Slice 5 depends on this slice.
+Status: merged in #75.
 
 **Report message** is a message action in both shared feeds. Owners review
 under **Admin → Reports**, and a member sees the status of their own reports
@@ -397,7 +402,7 @@ anything else in the community.
 
 ## Slice 5 — Community-local direct messages
 
-Status: Implemented. Decisions confirmed on Dec 11, 2026. Depends on Slice 4.
+Status: merged in #87. Depends on: Slice 4. Decisions confirmed on Dec 11, 2026.
 
 Conversations live at `/c/$slug/chat/messages`, with `/messages/new` for the
 member picker and `/messages/$conversationId` for one conversation. A member's
@@ -532,7 +537,7 @@ abuse limits, backup and restore behavior, and support access with the
 
 ## Message bubbles and actions
 
-Status: authorized and in progress. This supersedes the Slice 1 inline
+Status: merged in #91. This supersedes the Slice 1 inline
 **Actions** disclosure and the flat, divided message rows.
 
 Virtue Crew was re-inspected at `129cfe19776d396367aba4bea42b42416d7152ee`:

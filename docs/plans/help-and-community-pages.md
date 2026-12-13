@@ -1,7 +1,7 @@
 # Help and community pages
 
-Status: proposed on Dec 12, 2026. None of these slices is authorized for
-implementation.
+Status: proposed. Proposed on Dec 12, 2026. None of these slices is authorized
+for implementation.
 
 [Planning index](../plans.md) · [Virtue Crew parity](virtue-crew-parity.md#content-help-and-legal) ·
 [Community Admin](community-admin.md)
@@ -47,6 +47,9 @@ Each slice is one PR with a user-visible outcome.
 
 ### Slice 1 · Help
 
+Status: proposed. Gates: the user's review of the drafted wording. Parity: L1.
+Closes most of L1.
+
 - A Help page with topics and questions, the same for every community, with a
   link to each answer.
 - Reached from the community menu and the account menu, signed in.
@@ -54,9 +57,11 @@ Each slice is one PR with a user-visible outcome.
   a feature adds or changes its Help answer in the same PR.
 
 The wording is drafted first, as its own review, and nothing ships before the
-user approves it. Closes most of parity row L1.
+user approves it.
 
 ### Slice 2 · Questions from the owner
+
+Status: proposed. Depends on: Slice 1. Parity: L1.
 
 - Under Admin, the owner writes questions and answers for their community.
   Admins can too, unless the owner has turned off editing community settings
@@ -67,9 +72,9 @@ user approves it. Closes most of parity row L1.
   ([Chat follow-ups](chat-follow-ups.md) Slice 4).
 - Up to 30 questions. Answers up to 2,000 characters.
 
-Depends on Slice 1. Closes parity row L1.
-
 ### Slice 3 · Community pages
+
+Status: proposed. Gates: mockup review of the About section. Parity: J4, L3.
 
 - Under Admin, the owner adds titled text pages, such as a code of conduct or
   how the community's money is spent, and sets their order.
@@ -78,9 +83,6 @@ Depends on Slice 1. Closes parity row L1.
   not shown on the invitation page.
 - Up to 10 pages. A title up to 80 characters and a body up to 10,000.
 - Editing shows when the page was last changed. There is no version history.
-
-Depends on nothing. Needs a mockup review of the About section. Closes parity
-rows J4 and L3.
 
 ## Verification
 

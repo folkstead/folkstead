@@ -1,6 +1,7 @@
 # Meetups and Chat
 
-Status: R1 Slice 1 merged in PR #3 at `ecb4a2b`. See the [Meetup follow-up plan](meetup-follow-ups.md) for subsequent slices.
+Status: complete. See the [Meetup follow-up plan](meetup-follow-ups.md) for
+subsequent slices.
 
 [Index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [Reference findings](reference-findings.md) · [Product scope](product-scope.md) ·
@@ -30,6 +31,8 @@ Three viable sequences were considered:
    interaction systems, making isolation and failure testing harder to review.
 
 ## Slice 1: propose, reply, confirm
+
+Status: merged in #3.
 
 Retain Virtue Crew's member-organized meetup flow, versioned replies, upcoming and
 past views, local-time presentation, and clear organizer/member actions. Choose a
@@ -157,7 +160,8 @@ past states. Revoke/suspend a member after RSVP and verify counts/names disappea
 remove organizer access and verify retained records and owner cancellation.
 Existing records must remain readable after migration. Run focused
 red/green tests, then `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and
-`pnpm e2e`; required CI already runs these application gates.
+the browser journeys for the features the change touches before pushing; CI runs
+the full journey suite as the source of truth.
 
 Before PR/CI, run and inspect an isolated local UI/API preview with fake data,
 desktop/mobile and keyboard checks. Keep it running through CI and hands-on testing,

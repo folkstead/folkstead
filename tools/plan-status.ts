@@ -1,0 +1,216 @@
+// Format check for docs/plans: each plan's status line, each slice's status line, no slice tables,
+// and a planning index with exactly one row per plan file. See docs/plans/plan-status-format.md.
+
+const MONTHS = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec";
+const EXPECTED =
+  "Expected: Status: <proposed | authorized on Mon D, YYYY | in progress | merged in #N | not kept | superseded by …>.[ Depends on: ….][ Gates: ….][ Parity: ….]";
+const PLAN_STATUS = /^Status: (?:proposed|active|complete|superseded)(?:[.;]|$)/;
+const STATE = new RegExp(
+  `^(?:proposed|authorized on (?:${MONTHS}) \\d{1,2}, \\d{4}|in progress|merged in #\\d+(?:(?:, and |, | and )#\\d+)*|not kept)(?=\\.(?:\\s|$))`,
+);
+const SENTENCE_END = /\.(?=\s|$)/;
+const LINK = /\[[^\]]*\]\(([^)]*)\)/g;
+const MASK = "";
+
+export interface PlanDoc {
+  name: string;
+  text: string;
+}
+
+export interface PlanCheck {
+  problems: string[];
+  plans: number;
+  slices: number;
+}
+
+interface Slice {
+  id: string;
+  line: number;
+  dependsOn: string[];
+}
+
+/** The lines with fenced code blocks emptied, so line numbers still match the file. */
+function withoutFences(lines: string[]): string[] {
+  let fence: string | undefined;
+  return lines.map((line) => {
+    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence === undefined) {
+      if (marker === undefined) return line;
+      fence = marker;
+      return "";
+    }
+    if (marker?.startsWith(fence) === true) fence = undefined;
+    return "";
+  });
+}
+
+function sliceId(heading: string): string {
+  const token = /^Slice (\S+)/.exec(heading)?.[1];
+  if (token !== undefined) return token.replace(/[:.,;—–-]+$/, "");
+  return /^(\d+[a-z]?)\.\s/.exec(heading)?.[1] ?? heading;
+}
+
+function splitList(value: string): string[] {
+  const links: string[] = [];
+  const masked = value.replace(LINK, (link) => {
+    links.push(link);
+    return `${MASK}${links.length - 1}${MASK}`;
+  });
+  return masked
+    .split(/\s*,\s*(?:and\s+)?|\s+and\s+/)
+    .map((item) => item.replace(new RegExp(`${MASK}(\\d+)${MASK}`, "g"), (_, n: string) => links[Number(n)] ?? "").trim())
+    .filter((item) => item !== "");
+}
+
+type Parsed = { ok: true; dependsOn: string[] } | { ok: false; reason: string };
+
+function parseSliceStatus(paragraph: string): Parsed {
+  let rest = paragraph.slice("Status:".length).trim();
+  const state = STATE.exec(rest)?.[0];
+  if (state !== undefined) {
+    rest = rest.slice(state.length + 1).trim();
+  } else if (rest.startsWith("superseded by ")) {
+    const end = rest.search(SENTENCE_END);
+    if (end < 0 || rest.slice("superseded by ".length, end).trim() === "") return { ok: false, reason: "superseded by names nothing or has no closing period" };
+    rest = rest.slice(end + 1).trim();
+  } else if (rest.startsWith("merged")) {
+    return { ok: false, reason: "a merged slice must name its PR, as merged in #N, followed by a period" };
+  } else {
+    return { ok: false, reason: "the state is not one of the allowed states, or lacks its closing period" };
+  }
+  const seen = new Set<string>();
+  let dependsOn: string[] = [];
+  for (;;) {
+    const field = /^(Depends on|Gates|Parity): /.exec(rest);
+    const name = field?.[1];
+    if (field === null || name === undefined) break;
+    if (seen.has(name)) return { ok: false, reason: `${name} is given more than once` };
+    seen.add(name);
+    const after = rest.slice(field[0].length);
+    const end = after.search(SENTENCE_END);
+    if (end < 0) return { ok: false, reason: `${name} must end with a period` };
+    const value = after.slice(0, end).trim();
+    if (value === "") return { ok: false, reason: `${name} is empty` };
+    if (name === "Depends on") dependsOn = splitList(value);
+    if (name === "Parity") {
+      const bad = splitList(value).filter((item) => !/^[A-Z]{1,2}\d+$/.test(item));
+      if (bad.length > 0) return { ok: false, reason: `Parity items must be row ids such as M12, not ${bad.join(", ")}` };
+    }
+    rest = after.slice(end + 1).trim();
+  }
+  return { ok: true, dependsOn };
+}
+
+function dependencyProblems(path: string, slice: Slice, ids: ReadonlySet<string>, planNames: ReadonlySet<string>): string[] {
+  const found: string[] = [];
+  const where = `${path}:${slice.line}: Slice "${slice.id}"`;
+  for (const item of slice.dependsOn) {
+    const named = /^Slice (\S+)$/.exec(item)?.[1];
+    if (named !== undefined) {
+      const id = named.replace(/[:.,;—–-]+$/, "");
+      if (!ids.has(id)) found.push(`${where} depends on Slice ${id}, which is not a slice of this plan.`);
+      continue;
+    }
+    for (const link of item.matchAll(LINK)) {
+      const file = (link[1] ?? "").split("#")[0]?.replace(/^\.\//, "") ?? "";
+      if (file === "" || file.includes("://")) continue;
+      if (!planNames.has(file)) found.push(`${where} depends on ${file}, which is not a file in docs/plans/.`);
+    }
+  }
+  return found;
+}
+
+function tableProblems(path: string, lines: string[]): string[] {
+  const found: string[] = [];
+  lines.forEach((line, index) => {
+    const next = lines[index + 1] ?? "";
+    if (!line.trimStart().startsWith("|") || !/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(next)) return;
+    const cells = line.split("|").map((cell) => cell.trim().toLowerCase());
+    if (cells.includes("status")) {
+      found.push(`${path}:${index + 1}: Plans no longer carry slice tables. Remove this Status table; status lives in each slice's Status line.`);
+    }
+  });
+  return found;
+}
+
+/** Problems in one plan file. `planNames` are the file names in docs/plans/. */
+export function planProblems(path: string, text: string, planNames: ReadonlySet<string>): string[] {
+  return inspectPlan(path, text, planNames).problems;
+}
+
+function inspectPlan(path: string, text: string, planNames: ReadonlySet<string>): { problems: string[]; slices: number } {
+  const lines = withoutFences(text.split(/\r?\n/));
+  const problems: string[] = [];
+
+  const h1 = lines.findIndex((line) => line.startsWith("# "));
+  const header = lines.slice(h1 + 1, h1 + 11);
+  const statusLine = h1 < 0 ? undefined : header.find((line) => line.startsWith("Status:"));
+  if (statusLine === undefined || !PLAN_STATUS.test(statusLine)) {
+    const at = statusLine === undefined ? Math.max(h1, 0) : h1 + 1 + header.indexOf(statusLine);
+    problems.push(`${path}:${at + 1}: The plan needs a status line within 10 lines of its heading. Expected: Status: <proposed | active | complete | superseded>. followed by optional text.`);
+  }
+
+  const slices: Slice[] = [];
+  lines.forEach((line, index) => {
+    const heading = /^#{2,3}\s+(.+?)\s*$/.exec(line)?.[1];
+    if (heading === undefined) return;
+    const start = lines.findIndex((candidate, at) => at > index && candidate.trim() !== "");
+    const first = lines[start];
+    const hasStatus = first?.startsWith("Status:") === true;
+    const named = /^Slice \S+/.test(heading) || /^\d+[a-z]?\.\s/.test(heading);
+    if (!hasStatus) {
+      if (named) problems.push(`${path}:${index + 1}: Slice "${sliceId(heading)}" has no status line directly under its heading. ${EXPECTED}`);
+      return;
+    }
+    const paragraph: string[] = [];
+    for (let at = start; at < lines.length; at += 1) {
+      const current = lines[at] ?? "";
+      if (current.trim() === "" || /^#{1,6}\s/.test(current)) break;
+      paragraph.push(current.trim());
+    }
+    const id = sliceId(heading);
+    const parsed = parseSliceStatus(paragraph.join(" "));
+    if (parsed.ok) slices.push({ id, line: start + 1, dependsOn: parsed.dependsOn });
+    else {
+      slices.push({ id, line: start + 1, dependsOn: [] });
+      problems.push(`${path}:${start + 1}: Slice "${id}" has a malformed status line: ${parsed.reason}. ${EXPECTED}`);
+    }
+  });
+
+  const ids = new Set(slices.map((slice) => slice.id));
+  for (const slice of slices) problems.push(...dependencyProblems(path, slice, ids, planNames));
+  problems.push(...tableProblems(path, lines));
+  return { problems, slices: slices.length };
+}
+
+/** Problems in the planning index: one table row per plan file, and no row without a file. */
+export function indexProblems(path: string, text: string, planNames: ReadonlySet<string>): string[] {
+  const rows = new Map<string, number[]>();
+  withoutFences(text.split(/\r?\n/)).forEach((line, index) => {
+    if (!line.trimStart().startsWith("|")) return;
+    const linked = new Set(Array.from(line.matchAll(/\]\(plans\/([^)#\s]+\.md)(?:#[^)]*)?\)/g), (match) => match[1] ?? ""));
+    for (const name of linked) rows.set(name, [...(rows.get(name) ?? []), index + 1]);
+  });
+  const found: string[] = [];
+  for (const [name, at] of rows) {
+    if (!planNames.has(name)) found.push(`${path}:${at[0]}: The row links plans/${name}, which does not exist.`);
+    for (const line of at.slice(1)) found.push(`${path}:${line}: plans/${name} appears in more than one row; keep exactly one.`);
+  }
+  for (const name of [...planNames].sort()) {
+    if (!rows.has(name)) found.push(`${path}:1: plans/${name} has no row in the planning index. Add one so agents can find it.`);
+  }
+  return found;
+}
+
+/** Checks the index and every plan file. */
+export function checkPlanDocs(indexText: string, plans: PlanDoc[]): PlanCheck {
+  const names = new Set(plans.map((plan) => plan.name));
+  const problems = indexProblems("docs/plans.md", indexText, names);
+  let slices = 0;
+  for (const plan of plans) {
+    const result = inspectPlan(`docs/plans/${plan.name}`, plan.text, names);
+    problems.push(...result.problems);
+    slices += result.slices;
+  }
+  return { problems, plans: plans.length, slices };
+}

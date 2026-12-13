@@ -1,6 +1,7 @@
 # Deployment
 
-Status: Approved. Shared VM with Virtue Crew for now; the live site runs the public demo.
+Status: active. Approved. Shared VM with Virtue Crew for now; the live site runs
+the public demo.
 
 [Index](../plans.md) · [VM runbook](../../deploy/gce/README.md) ·
 [Architecture](architecture.md) · [Development guide](../development.md)

@@ -1,11 +1,11 @@
 # Virtue Crew parity
 
-Status: Tracking plan with fifty-two parity decisions confirmed on Dec 11 and 12, 2026.
-Every gap now has a slice in the plan for its product area; see [Build order](#build-order).
-First audit on Dec 11, 2026 compared Virtue Crew at `129cfe1` with Folkstead
-`master` at `8bb5ac6`. This document records gaps and decisions. It does not
-authorize implementation, data migration, or a cutover; each gap needs its own
-plan, slice, and authorization.
+Status: active. Tracking plan with fifty-two parity decisions confirmed on Dec
+11 and 12, 2026. Every gap now has a slice in the plan for its product area; see
+[Build order](#build-order). First audit on Dec 11, 2026 compared Virtue Crew at
+`129cfe1` with Folkstead `master` at `8bb5ac6`. This document records gaps and
+decisions. It does not authorize implementation, data migration, or a cutover;
+each gap needs its own plan, slice, and authorization.
 
 [Planning index](../plans.md)
 
@@ -21,7 +21,7 @@ confirmed a different approach, the row is different by design, not a defect.
 
 ## How to read and maintain this plan
 
-| Status | Meaning |
+| State | Meaning |
 | --- | --- |
 | Done | Folkstead covers the capability |
 | Partial | Some of it exists; the gap column says what is left |
@@ -136,7 +136,7 @@ Open details these decisions leave for their own plans:
 
 Source: `server/src/auth.ts`, `server/src/google-auth.ts`, `client/src/auth.tsx`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | A1 | Sign in with a username and password; email is optional | Email and password with a verified email | Partial | [Sign-in options](community-email-policy.md#sign-in-options) Slice 1: a username and password with no email (decisions 6 and 48) |
 | A2 | Sign in with Google; register from an invitation; connect Google to an existing account | None | Missing | [Sign-in options](community-email-policy.md#sign-in-options) Slice 3 |
@@ -145,13 +145,13 @@ Source: `server/src/auth.ts`, `server/src/google-auth.ts`, `client/src/auth.tsx`
 | A5 | Explicit activity reporting gives admins a last-active time | None | Missing | [Community Admin](community-admin.md) Slice 15 |
 | A6 | Versioned terms that every member must accept | Guidelines accepted on joining | Partial | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2 |
 | A7 | Delete my own account with my password or a fresh Google proof | Lifecycle defaults confirmed; no flow | Missing | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 3 |
-| A8 | A stale tab cannot act as a newly signed-in account | Every request names its account; a stale tab is refused and reloads | Done | [Sign-in options](community-email-policy.md#sign-in-slice-4--a-stale-tab-cannot-act-as-someone-else) Slice 4 |
+| A8 | A stale tab cannot act as a newly signed-in account | Every request names its account; a stale tab is refused and reloads | Done | [Sign-in options](community-email-policy.md#slice-4--a-stale-tab-cannot-act-as-someone-else) Slice 4 |
 
 ## Joining and onboarding
 
 Source: `server/src/members.ts`, `client/src/setup.tsx`, `client/src/crew-information.tsx`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | J1 | Single-use invitation links that expire after seven days, with the recipient's name kept for admins | Email invitations and copyable links with expiry | Done | *Check* that the recipient name stays in the list |
 | J2 | An admin creates a member without an invitation | None | Missing | [Community Admin](community-admin.md) Slice 12 (decision 22) |
@@ -165,7 +165,7 @@ Source: `server/src/members.ts`, `client/src/setup.tsx`, `client/src/crew-inform
 
 Source: `server/src/home.ts`, `client/src/home.tsx`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | H1 | Next Meetup or an invitation awaiting a reply | Meetup priorities | Done | [Community Dashboard](community-dashboard.md) Slice 1 |
 | H2 | Updates to your Meetups, showing what changed | Updates on Home with change notices | Done | Slice 3 |
@@ -179,7 +179,7 @@ Source: `server/src/home.ts`, `client/src/home.tsx`.
 
 Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meetups.tsx`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | M1 | Propose, reply Yes, Maybe, or No, and confirm; replies bound to the proposal revision | Same | Done | [Meetups and Chat](meetups-and-chat.md) |
 | M2 | Organizer or admin edits and removes a Meetup | Edit and cancel | Done | *Check* that an owner can manage another member's Meetup |
@@ -203,7 +203,7 @@ Folkstead also has a time ballot and Meet again, which Virtue Crew lacks.
 Source: `server/src/availability.ts`, `server/src/spontaneous.ts`,
 `server/src/activity-ideas.ts`, `server/src/connection-reminders.ts`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | P1 | My Free Time: weekly hours, specific dates, and one-time exceptions | Usual times by day part, one grid per account | Different by design | Usual times only (decision 3). Specific dates and exceptions are not carried |
 | P2 | A saved time zone, and a prompt when the device zone differs | A planning zone per Meetup | Partial | *Check* whether a member zone is stored |
@@ -217,7 +217,7 @@ Source: `server/src/availability.ts`, `server/src/spontaneous.ts`,
 Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 `server/src/chat-roundup.ts`, `server/src/daily.ts`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | C1 | Crew Chat with paged history, safe retries, and live updates | Community Chat | Done | [Community Chat](community-chat.md) |
 | C2 | Announcements written by the operator | Announcements written by the owner | Done | |
@@ -243,7 +243,7 @@ Folkstead also has message search, pins, and Discussions.
 Source: `server/src/notifications.ts`, `server/src/fcm.ts`,
 `client/src/notifications.tsx`, `client/worker/notification-worker.ts`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | N1 | Web Push, opted in per device | None | Missing | [Notifications](notifications.md) Slice 1, proposed |
 | N2 | Android push, and a tap opens the right page | Android app without push | Missing | [Notifications](notifications.md) Slice 6 |
@@ -257,7 +257,7 @@ Source: `server/src/notifications.ts`, `server/src/fcm.ts`,
 
 Source: `server/src/members.ts`, `client/src/profile.tsx`, `client/src/crew-profile.tsx`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | D1 | A directory and a profile page for each member | Same | Done | |
 | D2 | Profile photo and bio | Owner-defined Text fields, such as a multiline About Me, plus Link and Choice fields | Partial | Text fields shipped in [profile fields](profile-fields.md#additional-widgets) PR 1. A photo is [Chat follow-ups](chat-follow-ups.md) Slice 3 |
@@ -271,7 +271,7 @@ Source: `server/src/members.ts`, `client/src/profile.tsx`, `client/src/crew-prof
 
 Source: `server/src/message-reports.ts`, `server/src/admin-activity.ts`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | S1 | Report a message; admins review a snapshot | Same, plus platform staff review | Done | Chat Slice 4 |
 | S2 | Report a Meetup photo | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 13 |
@@ -282,7 +282,7 @@ Source: `server/src/message-reports.ts`, `server/src/admin-activity.ts`.
 
 Source: `client/src/admin.tsx`, `server/src/members.ts`, `server/src/root-admin.ts`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | AD1 | Several admins, plus one operator | One owner | Missing | [Community Admin](community-admin.md) Slice 10 (decisions 5 and 21) |
 | AD2 | Users list with last sign-in, schedule status, terms acceptance, and notification settings | Member access list | Partial | [Community Admin](community-admin.md) Slice 15, [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2, and notifications |
@@ -298,7 +298,7 @@ Source: `client/src/admin.tsx`, `server/src/members.ts`, `server/src/root-admin.
 Source: `client/src/help-content.tsx`, `client/src/privacy-policy.tsx`,
 `client/src/terms-of-service.tsx`, `client/src/expenses.tsx`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | L1 | Help and FAQ by topic | None | Missing | [Help and community pages](help-and-community-pages.md) Slices 1 and 2 (decision 9) |
 | L2 | Privacy policy, terms, and account deletion pages, readable signed out | None | Missing | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 1. A launch prerequisite in any case |
@@ -309,7 +309,7 @@ Source: `client/src/help-content.tsx`, `client/src/privacy-policy.tsx`,
 
 Source: `client/src/main.tsx`, `client/src/native.ts`, `client/android/`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | X1 | Responsive shell, phone bottom bar, skip link, and save confirmation | Same | Done | [Reference findings](reference-findings.md) |
 | X2 | Installable web app | Manifest | Partial | The install prompt, and a service worker for push |
@@ -321,7 +321,7 @@ Source: `client/src/main.tsx`, `client/src/native.ts`, `client/android/`.
 
 Source: `deploy/gce/`, `docs/operations.md`.
 
-| ID | Virtue Crew capability | Folkstead today | Status | Gap or next step |
+| ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | O1 | Hosting, hourly backups, and a restore check | Same pattern on the shared VM | Done | [Deployment](deployment.md) |
 | O2 | Existing members, messages, Meetups, and photos | No migration path | Missing | Migrate everything (decision 1). [Migration](virtue-crew-migration.md), proposed |
@@ -332,17 +332,18 @@ Source: `deploy/gce/`, `docs/operations.md`.
 
 A proposal made on Dec 12, 2026, once every area had slices. It is not a
 commitment and authorizes nothing: each slice still needs the user's go-ahead,
-and only [Chat follow-ups](chat-follow-ups.md) Slice 1 has one. Each line is one PR unless its plan says
+which its Status line records. The Waits on column orders steps across plans;
+each slice's own `Depends on:` and `Gates:` fields stay authoritative. Each line is one PR unless its plan says
 otherwise. Within a phase, lines that wait on nothing can run side by side.
 
 ### Phase 1 · What other slices wait on
 
 | Step | Slice | Waits on | Rows |
 | --- | --- | --- | --- |
-| 1 | [Chat follow-ups](chat-follow-ups.md) 1, photos in Community Chat | Implemented | C8 |
+| 1 | [Chat follow-ups](chat-follow-ups.md) 1, photos in Community Chat | Nothing | C8 |
 | 2 | [Community Admin](community-admin.md) 10, admin role | Mockup review | AD1 |
 | 3 | [Notifications](notifications.md) 1, alerts for direct messages on this device | Mockup review; an outbound network rule | N1, N5 |
-| 4 | [Chat follow-ups](chat-follow-ups.md) 9, community time zone and notice switches. Done in PR #131 | Nothing | J5 |
+| 4 | [Chat follow-ups](chat-follow-ups.md) 9, community time zone and notice switches | Nothing | J5 |
 | 5 | [Sign-in and email](community-email-policy.md#implementation-sequence) steps 1 and 2, then [Sign-in options](community-email-policy.md#sign-in-options) 1, usernames | A repeat of the spike | A1 |
 | 6 | Wording for the Terms, the Privacy Policy, and Help, for the user's review | Nothing. No code | L1, L2 |
 
@@ -353,22 +354,22 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | 7 | [Chat follow-ups](chat-follow-ups.md) 2, photos in direct messages, Announcements, and Discussions | Step 1 | C8 |
 | 8 | [Chat follow-ups](chat-follow-ups.md) 3, profile photos | Step 1 | D2 |
 | 9 | [Profile fields](profile-fields.md#additional-widgets): Text, Link, Phone, and Email | Its own plan | D2, D3 |
-| 10 | [Chat follow-ups](chat-follow-ups.md) 4, formatting. Done, [PR #132](https://github.com/folkstead/folkstead/pull/132) | Nothing | C11 |
-| 11 | [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) 5, mentions. Done; **@everyone** for admins follows step 2 | Step 10 | C9 |
+| 10 | [Chat follow-ups](chat-follow-ups.md) 4, formatting | Nothing | C11 |
+| 11 | [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) 5, mentions; **@everyone** for admins follows step 2 | Step 10 | C9 |
 | 12 | [Chat follow-ups](chat-follow-ups.md) 6, polls | Mockup review | C10 |
-| 13 | [Chat follow-ups](chat-follow-ups.md) 8, three more reactions. Done in PR #136; the photo double tap follows step 1 | Nothing | C6 |
+| 13 | [Chat follow-ups](chat-follow-ups.md) 8, three more reactions; the photo double tap follows step 1 | Nothing | C6 |
 | 14 | [Notifications](notifications.md) 2, Chat, Announcements, and reactions | Step 3 | C14, N3 |
-| 15 | [Chat follow-ups](chat-follow-ups.md) 7, Chat sounds. Done in PR #134, except the push part | The push part after step 14 | C16 |
-| 16 | [Chat follow-ups](chat-follow-ups.md#slice-13--sender-profile-card) 13, sender profile card. Done, without a photo until step 8 | The photo after step 8 | None |
+| 15 | [Chat follow-ups](chat-follow-ups.md) 7, Chat sounds | The push part after step 14 | C16 |
+| 16 | [Chat follow-ups](chat-follow-ups.md#slice-13--sender-profile-card) 13, sender profile card | The photo after step 8 | None |
 
 ### Phase 3 · Meetups and making plans
 
 | Step | Slice | Waits on | Rows |
 | --- | --- | --- | --- |
-| 17 | [Meeting slot discovery](meeting-slot-discovery.md) 3, decline reasons | Authorized; mockup review | M7 |
-| 18 | [Meetup follow-ups](meetup-follow-ups.md) 8, arrival note. Done in PR #128 | Nothing | M12 |
+| 17 | [Meeting slot discovery](meeting-slot-discovery.md) 3, decline reasons | Mockup review | M7 |
+| 18 | [Meetup follow-ups](meetup-follow-ups.md) 8, arrival note | Nothing | M12 |
 | 19 | [Meetup follow-ups](meetup-follow-ups.md) 9, welcome buddies | Step 18 | M12 |
-| 20 | [Meetup follow-ups](meetup-follow-ups.md) 10, private feedback. Done in PR #133 | Nothing | M13 |
+| 20 | [Meetup follow-ups](meetup-follow-ups.md) 10, private feedback | Nothing | M13 |
 | 21 | [Meetup follow-ups](meetup-follow-ups.md) 11, quick invites | Mockup review | P3, H6, C13 |
 | 22 | [Meetup follow-ups](meetup-follow-ups.md) 12, activity ideas | Mockup review | P4, H5 |
 | 23 | [Meetup follow-ups](meetup-follow-ups.md) 13, shared Meetup photos | Step 1 | M11, S2, C13 |
@@ -388,7 +389,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | 32 | [Community Admin](community-admin.md) 12, add a member directly | Steps 2 and 5 | J2 |
 | 33 | [Sign-in options](community-email-policy.md#sign-in-options) 2, reset link from an owner or admin | Steps 2 and 5 | A3 |
 | 34 | [Sign-in options](community-email-policy.md#sign-in-options) 3, sign in with Google | A Google project and network rule | A2, X3 |
-| 35 | [Sign-in options](community-email-policy.md#sign-in-options) 4, stale tab check. Done | Nothing | A8 |
+| 35 | [Sign-in options](community-email-policy.md#sign-in-options) 4, stale tab check | Nothing | A8 |
 | 36 | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 1, Terms, privacy, and deletion pages | Step 6 | L2 |
 | 37 | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 2, accepting the terms | Step 36 | A6 |
 | 38 | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 3, delete my account | Step 36 | A7 |
