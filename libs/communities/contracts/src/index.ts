@@ -17,13 +17,16 @@ const dashboardCommunityShape = {
 
 const dashboardMeetupSchema = meetupSummarySchema.pick({ id: true, title: true, startAt: true }).extend(dashboardCommunityShape).strict();
 
+const dashboardCommunitySchema = z.strictObject(dashboardCommunityShape);
+
+/** The whole Communities Dashboard in one response: Meetups, then the communities with unread Announcements and unread Community Chat. */
 export const communitiesDashboardSchema = z.strictObject({
   hasCommunities: z.boolean(),
   upcoming: z.array(dashboardMeetupSchema).max(dashboardMeetupLimit),
   needsReply: z.array(dashboardMeetupSchema).max(dashboardMeetupLimit),
+  unreadAnnouncements: z.array(dashboardCommunitySchema),
+  unreadCommunityChat: z.array(dashboardCommunitySchema),
 });
-
-export const dashboardUnreadCommunitiesSchema = z.array(z.strictObject(dashboardCommunityShape));
 
 export const communityUnreadTotalsSchema = z.array(z.strictObject({
   communitySlug: z.string(),
@@ -37,4 +40,6 @@ export type CommunityHome = z.infer<typeof communityHomeSchema>;
 export type CommunityUnreadTotals = z.infer<typeof communityUnreadTotalsSchema>;
 export type CommunitiesDashboard = z.infer<typeof communitiesDashboardSchema>;
 export type DashboardMeetup = z.infer<typeof dashboardMeetupSchema>;
-export type DashboardUnreadCommunities = z.infer<typeof dashboardUnreadCommunitiesSchema>;
+export type DashboardUnreadCommunities = CommunitiesDashboard["unreadAnnouncements"];
+/** What one area contributes to the dashboard; core merges the contributions over empty sections. */
+export type DashboardContribution = Partial<Omit<CommunitiesDashboard, "hasCommunities">>;

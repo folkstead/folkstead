@@ -305,7 +305,7 @@ it("never shows direct messages in any shared feed, search, pin, or unread respo
     community + "/chat/community/changes", community + "/chat/announcements/changes",
     community + `/chat/search?q=${encodeURIComponent(marker)}`, community + "/chat/search?q=Isolation",
     community + "/chat/community/pins", community + "/chat/announcements/pins", community + "/chat/unread",
-    "/api/me/communities/dashboard", "/api/me/communities/dashboard/chat", "/api/me/communities/dashboard/announcements",
+    "/api/me/communities/dashboard",
   ];
   const names = ["owner", "alice", "bob", "carol"] as const;
   const snapshot = async () => Promise.all(names.flatMap((name) => shared.map(async (url) => {

@@ -1,6 +1,7 @@
 import type { Database, FeatureRow } from "#platform/api";
 import type { membership } from "#platform/api/schema";
 import type { AreaId } from "#contracts/areas";
+import type { DashboardContribution } from "#communities/contracts";
 import type { DynamicModule } from "@nestjs/common";
 import { Module } from "@nestjs/common";
 
@@ -19,6 +20,12 @@ export interface AreaSource {
   home?(tx: AreaTransaction, viewer: AreaMember): unknown;
   /** Unread counts for memberships of communities where the area is on, keyed by membership id. Omit or use 0 for none. */
   unread?(tx: AreaTransaction, members: readonly AreaMember[]): ReadonlyMap<string, number>;
+  /**
+   * The area's sections of the Communities Dashboard. Core calls it once, inside its one read transaction, with the account's
+   * active memberships in communities where the area is on, in the order core lists communities (name, then slug), and never
+   * with an empty list. A section the area leaves out stays empty.
+   */
+  dashboard?(tx: AreaTransaction, members: readonly AreaMember[]): DashboardContribution;
 }
 
 @Module({})
@@ -27,7 +34,7 @@ class QuietAreaSources {}
 @Module({})
 class AreaSourcesModule {}
 
-/** The do-nothing default: no area contributes to Home or to unread totals. For specs, and for apps with no area to register. */
+/** The do-nothing default: no area contributes to Home, to unread totals, or to the Communities Dashboard. For specs, and for apps with no area to register. */
 export function quietAreaSources(): DynamicModule {
   return { module: QuietAreaSources, providers: [{ provide: AREA_SOURCES, useValue: [] }], exports: [AREA_SOURCES] };
 }

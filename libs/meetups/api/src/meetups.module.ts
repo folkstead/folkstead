@@ -6,7 +6,6 @@ import { AttendanceSharingService } from "./attendance-sharing.service.js";
 import { MeetupBallotsController } from "./meetup-ballots.controller.js";
 import { MeetupBallotsService } from "./meetup-ballots.service.js";
 import { MeetupsController } from "./meetups.controller.js";
-import { MeetupDashboardController } from "./meetup-dashboard.controller.js";
 import { AUTH, SessionGuard, MembershipGuard, DATABASE, ScheduledPostsModule } from "#platform/api";
 import { ATTENDANCE_NOTICE_DELAY_MS, AttendanceNotices, defaultAttendanceNoticeDelayMs } from "./attendance-notices.js";
 import { MeetupsAreaSource } from "./meetups-area-source.js";
@@ -14,7 +13,7 @@ import { MeetupsService } from "./meetups.service.js";
 import { MeetupsShareable } from "./meetups-shareable.js";
 
 @Module({
-  controllers: [AttendanceSharingController, MeetupsController, MeetupBallotsController, MeetupDashboardController],
+  controllers: [AttendanceSharingController, MeetupsController, MeetupBallotsController],
   providers: [SessionGuard, MembershipGuard, MeetupsService, MeetupBallotsService, AttendanceSharingService, AttendanceNotices, MeetupsAreaSource, MeetupsShareable],
   // Core reads Meetups' Home data through MeetupsAreaSource; Chat shares a Meetup through MeetupsShareable.
   exports: [MeetupsService, MeetupsAreaSource, MeetupsShareable, AttendanceNotices],

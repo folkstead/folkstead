@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { chatMessageSchema, chatPageSchema, chatPhotoUploadSchema } from "../../../../libs/contracts/src/chat.js";
 import { meetupDetailSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { chatPinsPageSchema, chatReportDetailSchema, chatReportReceiptSchema, chatSearchPageSchema, chatUnreadSummarySchema, staffChatReportListSchema } from "#chat/contracts";
-import { communityUnreadTotalsSchema, dashboardUnreadCommunitiesSchema } from "#communities/contracts";
+import { communitiesDashboardSchema, communityUnreadTotalsSchema } from "#communities/contracts";
 import { community } from "#platform/api/schema";
 import { chatMessage, meetupRsvp } from "../db/schema.js";
 import { mondayAfternoon, optInToCall, profileBadges } from "../testing/community-world.js";
@@ -73,7 +73,7 @@ it("hides Announcements and its posts everywhere while off, in that community on
     expect(response.status).toBe(200);
     return communityUnreadTotalsSchema.parse(await response.json());
   };
-  const dashboard = async () => dashboardUnreadCommunitiesSchema.parse(await (await call("alice", "/api/me/communities/dashboard/announcements")).json())
+  const dashboard = async () => communitiesDashboardSchema.parse(await (await call("alice", "/api/me/communities/dashboard")).json()).unreadAnnouncements
     .map(({ communityId }) => communityId);
   const search = async () => chatSearchPageSchema.parse(await (await call("alice", `/api/communities/${a}/chat/search?q=news`)).json()).items.map(({ id }) => id);
   const before = await unread(a);

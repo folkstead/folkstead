@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
+import { communitiesDashboardSchema } from "#communities/contracts";
 import { chatPinsPageSchema, chatSearchPageSchema, chatUnreadSummarySchema } from "#chat/contracts";
 import { chatChangesSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
@@ -140,8 +141,8 @@ it("announces a join in Community Chat only, never for the creator, and never as
 
     expect(await unread(communityId, "owner")).toEqual({ announcements: 0, community: 0 });
     for (const person of ["owner", "newcomer"] as const) {
-      const dashboard = await app.request("/api/me/communities/dashboard/chat", { cookie: cookie(person) });
-      expect(await dashboard.json()).toEqual([]);
+      const dashboard = await app.request("/api/me/communities/dashboard", { cookie: cookie(person) });
+      expect(communitiesDashboardSchema.parse(await dashboard.json()).unreadCommunityChat).toEqual([]);
     }
     // Announcements has no notices.
     expect(await page(communityId, "owner", "announcements")).toMatchObject({ items: [], feedHead: 0, changeCursor: 0 });
@@ -337,7 +338,7 @@ it("keeps notices out of unread counts, search, and pins", heavy, async () => {
 
     expect(await unread(communityId, "alice")).toEqual({ announcements: 0, community: 0 });
     expect(await page(communityId, "alice")).toMatchObject({ unreadCount: 0, firstUnreadSequence: null, readSequence: 0 });
-    expect(await (await app.request("/api/me/communities/dashboard/chat", { cookie: cookie("alice") })).json()).toEqual([]);
+    expect(communitiesDashboardSchema.parse(await (await app.request("/api/me/communities/dashboard", { cookie: cookie("alice") })).json()).unreadCommunityChat).toEqual([]);
 
     const sent = await app.request(base(communityId) + "/messages", { cookie: cookie("owner"), headers: { "idempotency-key": randomUUID() }, json: { body: "Hello garden" } });
     expect(sent.status).toBe(201);

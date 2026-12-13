@@ -15,7 +15,7 @@ import { z } from "zod";
  * An entry with no journeys is still scoped, but skips nothing: every journey reaches that feature.
  */
 export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>> = {
-  // Every community page's frame reads Chat's unread summary, and the community switcher in the shell reads Chat's unread totals.
+  // Every community page's frame reads Chat's unread summary, and the community switcher in the shell reads Chat's unread totals. The Communities Dashboard also asks Chat for its unread lists.
   // Direct Messages is a part of Chat and carries its tag; the frame's unread total includes its unread summary.
   chat: [],
   // Creating a community lands on Admin's Members & Invitations, so every journey reaches Community Admin.
@@ -41,7 +41,7 @@ export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>>
   invitations: [],
   // Creating a community lands on Admin's Members & Invitations, which lists each member's access.
   members: [],
-  // Every journey signs up into Your Communities, whose dashboard reads the Meetups dashboard API, and joining lands on Home, which reads Meetups.
+  // Every journey signs up into Your Communities, whose Communities Dashboard is answered by Communities asking Meetups for its part, and joining lands on Home, which reads Meetups.
   meetups: [],
   // Joining a community lands on Home, whose required-profile card calls the Profile Dates API.
   "profile-dates": [],

@@ -10,9 +10,10 @@ import type {
   MeetupRsvp, MeetupSummary, MeetupTransition, SaveMeetupFeedback, UpdateMeetup,
 } from "#contracts/meetup";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
+import type { AreaMember } from "#communities/api";
 import type { Database } from "#platform/api";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
-import { activeCommunityAccount, activeCommunityMember, communitiesWithArea, featureEnabled, MemberVisibility, MembershipGuard, requireFeature, DATABASE } from "#platform/api";
+import { activeCommunityMember, featureEnabled, MemberVisibility, MembershipGuard, requireFeature, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
 import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "./schema.js";
 import { attendanceShown } from "./attendance-sharing.js";
@@ -236,28 +237,24 @@ export class MeetupsService {
     });
   }
 
-  dashboard(accountId: string): CommunitiesDashboard {
-    return this.db.transaction((tx) => {
-      const now = new Date();
-      const scope = activeCommunityAccount(accountId);
-      const enabled = communitiesWithArea(tx, accountId, "meetups");
-      const select = (eligibility: SQL | undefined) => enabled.length === 0 ? [] : tx.select({
-        id: meetup.id, title: meetup.title, startAt: meetup.startAt, ...dashboardCommunityColumns,
-      }).from(membership)
-        .innerJoin(user, eq(user.id, membership.accountId))
-        .innerJoin(community, eq(community.id, membership.communityId))
-        .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
-        .innerJoin(meetup, eq(meetup.communityId, membership.communityId))
-        .leftJoin(meetupRsvp, currentReply(membership.id))
-        .where(and(scope, inArray(membership.communityId, enabled), eligibility))
-        .orderBy(asc(meetup.startAt), asc(meetup.id)).limit(dashboardMeetupLimit).all()
-        .map(({ startAt, ...row }) => ({ ...projectDashboardCommunity(row), startAt: startAt.toISOString() }));
-      const upcoming = select(upcomingConfirmed(now));
-      const needsReply = select(upcomingNeedsReply(now, membership.id));
-      const hasCommunities = upcoming.length > 0 || needsReply.length > 0 || Boolean(tx.select({ id: membership.id })
-        .from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(scope).limit(1).get());
-      return { hasCommunities, upcoming, needsReply };
-    });
+  /**
+   * The Meetups sections of the Communities Dashboard, for the memberships core passes: members of communities where Meetups is
+   * on. Reads in core's transaction. Each section is the next five by start time across those communities.
+   */
+  dashboard(tx: Transaction, members: readonly AreaMember[]): Pick<CommunitiesDashboard, "upcoming" | "needsReply"> {
+    const now = new Date();
+    const ids = members.map(({ id }) => id);
+    const select = (eligibility: SQL | undefined) => tx.select({
+      id: meetup.id, title: meetup.title, startAt: meetup.startAt, ...dashboardCommunityColumns,
+    }).from(membership)
+      .innerJoin(community, eq(community.id, membership.communityId))
+      .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
+      .innerJoin(meetup, eq(meetup.communityId, membership.communityId))
+      .leftJoin(meetupRsvp, currentReply(membership.id))
+      .where(and(inArray(membership.id, ids), eligibility))
+      .orderBy(asc(meetup.startAt), asc(meetup.id)).limit(dashboardMeetupLimit).all()
+      .map(({ startAt, ...row }) => ({ ...projectDashboardCommunity(row), startAt: startAt.toISOString() }));
+    return { upcoming: select(upcomingConfirmed(now)), needsReply: select(upcomingNeedsReply(now, membership.id)) };
   }
 
   /** The member's Meetups Home data. Core calls it for a member of a community where Meetups is on. */
