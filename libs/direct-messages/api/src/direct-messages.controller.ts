@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Head, HttpCode, Inject, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Head, Header, HttpCode, Inject, Param, Patch, Post, Put, Query, Req, Res, StreamableFile, UseGuards } from "@nestjs/common";
 import type { OnModuleDestroy } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { chatChangesQuerySchema, chatMessagesQuerySchema, chatReadPositionSchema, editChatMessageSchema, setChatReactionSchema } from "#contracts/chat";
@@ -136,6 +136,19 @@ export class DirectMessagesController implements OnModuleDestroy {
   @Delete(":conversationId/block")
   unblock(@Req() request: Request, @Param("id") id: string, @Param("conversationId") conversationId: string) {
     return this.directMessages.setBlocked(platformAccount(request).id, id, conversationId, false);
+  }
+
+  // Photos in direct messages. The files are in Chat's photo store, reached through `MESSAGE_PHOTOS`. Images are private:
+  // only the reader's own browser may keep one. Access is checked on every request.
+  @Post(":conversationId/photos")
+  uploadPhoto(@Req() request: Request, @Param("id") id: string, @Param("conversationId") conversationId: string, @Body() data: unknown) {
+    return this.directMessages.uploadPhoto(platformAccount(request).id, id, conversationId, operationKey(request), data);
+  }
+
+  @Get(":conversationId/messages/:messageId/photo")
+  @Header("Cache-Control", "private, max-age=300")
+  async photo(@Req() request: Request, @Param("id") id: string, @Param("conversationId") conversationId: string, @Param("messageId") messageId: string) {
+    return new StreamableFile(await this.directMessages.readPhoto(platformAccount(request).id, id, conversationId, messageId), { type: "image/webp" });
   }
 
   onModuleDestroy() {

@@ -2,6 +2,8 @@ import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import nx from "@nx/eslint-plugin";
 import tseslint from "typescript-eslint";
+// Node reads this TypeScript file as it is; it imports nothing but zod.
+import { featureRecords } from "./libs/contracts/src/features.ts";
 
 /** Text that starts with a working-on-it word and ends with an ellipsis. */
 const loadingText = String.raw`=/^\s*(Loading|Checking|Searching|Opening|Sending)\b[^]*(…|\.\.\.)\s*$/`;
@@ -25,30 +27,67 @@ const layers = {
 };
 
 /**
- * Feature libraries (`libs/<feature>/{web,api,contracts}`, tagged `feature:<name>`) reach their own feature's
- * libraries and the shared ones (`scope:shared`). A feature that needs another feature lists it here, and reaches
- * it through that feature's entry point: each library is imported only through the aliases in tsconfig.base.json,
- * which name its entry files, since relative imports between projects are rejected. Shared libraries reach only
- * shared libraries. Apps compose features, so they reach any library. See Slice 10 in
- * docs/plans/ci-and-monorepo-structure.md.
+ * Feature libraries (`libs/<feature>/{web,api,contracts}`, tagged `feature:<name>`) reach their own feature's libraries and the
+ * shared ones (`scope:shared`: contracts, ui, platform, and messaging). Each library is imported only through the aliases
+ * in tsconfig.base.json, which name its entry files, since relative imports between projects are rejected. Shared
+ * libraries reach only shared libraries. Apps compose features, so they reach any library. See Slice 10 in
+ * docs/plans/ci-and-monorepo-structure.md and Slice 11 in docs/plans/community-features.md.
  *
- * An extra (decision 17 in docs/plans/community-features.md) is a feature whose libraries are all tagged
- * `kind:extra`. It has no entry here: an extra may import only shared libraries and its own, so it reaches core only
- * through the extension points core offers, and the app composes it in. A feature that already imports an extra
- * (Meetups and Usual Times) keeps its entry above until that import is removed.
+ * `core` holds what is always on (decision 2 in docs/plans/community-features.md): membership and Home, a member's profile
+ * and its fields, invitations, Admin, and usual times. Each lists the core libraries it builds on, and none reaches an
+ * optional feature, so core works with every switch off. A switch that lives in a core library (Members Directory,
+ * Celebrations, Available to Call) is checked by that library.
+ */
+const core = {
+  communities: [],
+  "usual-times": [],
+  "profile-dates": [],
+  members: ["profile-dates"],
+  invitations: ["communities"],
+  "community-admin": ["communities", "invitations", "members", "profile-dates"]
+};
+
+/**
+ * `features` holds the optional main areas. Each builds on core, and reaches another optional feature only where a feature
+ * record in libs/contracts/src/features.ts declares a `requires` (decision 17); `declaredRequires` below rejects any other
+ * entry. Chat reaches Meetups because Attendance Notices, a part of Chat, requires Meetups. Anything else between features
+ * goes through an extension point, which the app wires.
+ *
+ * A sub-feature's libraries carry their main area's tag: Direct Messages (`libs/direct-messages`) is tagged `feature:chat`,
+ * since it nests under Chat and its pages are Chat's (decision 5).
+ *
+ * An extra (decision 17) is a feature whose libraries are all tagged `kind:extra`: it may import only shared libraries and
+ * its own, so it reaches core only through the extension points core offers, and the app composes it in. Usual Times is
+ * core and also holds the extra Available to Call, so it is listed in `core` and keeps the extras rule.
  */
 const features = {
-  "members": ["profile-dates"],
-  "profile-dates": ["members"],
-  communities: [],
-  discussions: ["messaging"],
-  messaging: [],
-  "direct-messages": ["messaging"],
-  meetups: ["communities", "usual-times", "messaging"],
-  invitations: ["communities"],
-  "community-admin": ["chat", "communities", "invitations", "members", "profile-dates"],
-  chat: ["communities", "direct-messages", "discussions", "meetups", "members", "messaging", "profile-dates"]
+  discussions: [],
+  meetups: [],
+  chat: ["meetups"]
 };
+
+/** The library that holds a main feature, where it is not named for the feature. */
+const featureLibraries = { "members-directory": "members", "available-to-call": "usual-times" };
+
+/** Rejects an entry in `features` that no feature record declares as a `requires`, read between the libraries that hold the two features. */
+function declaredRequires() {
+  const records = new Map(featureRecords.map((record) => [record.id, record]));
+  const library = (id) => {
+    let record = records.get(id);
+    while (record?.parent) record = records.get(record.parent);
+    if (!record) throw new Error(`Feature "${id}" has no record in libs/contracts/src/features.ts.`);
+    return featureLibraries[record.id] ?? record.id;
+  };
+  const declared = new Set(featureRecords.flatMap((record) => record.requires.map((required) => `${library(record.id)} -> ${library(required)}`)));
+  for (const [feature, reaches] of Object.entries(features)) {
+    for (const target of reaches) {
+      if (!declared.has(`${feature} -> ${target}`)) {
+        throw new Error(`eslint.config.mjs lets "${feature}" import "${target}", but no feature record declares that as a requires. Declare it in libs/contracts/src/features.ts, or use an extension point.`);
+      }
+    }
+  }
+}
+declaredRequires();
 
 /** The features whose libraries are all tagged `kind:extra`, read from the project files. */
 function extraFeatures() {
@@ -68,6 +107,7 @@ function extraFeatures() {
     if (!states.includes(true)) continue;
     if (states.includes(false)) throw new Error(`Feature "${name}" tags only some of its libraries kind:extra; tag all of them or none.`);
     if (name in features) throw new Error(`Feature "${name}" is an extra (kind:extra) and must not have an entry in the features map in eslint.config.mjs.`);
+    if ((core[name] ?? []).length > 0) throw new Error(`Feature "${name}" is an extra (kind:extra) and must not build on another library in the core map in eslint.config.mjs.`);
     extras.push(name);
   }
   return extras;
@@ -84,9 +124,13 @@ const boundaries = (...allow) => ({
         onlyDependOnLibsWithTags: reaches.map((target) => `layer:${target}`)
       })),
       { sourceTag: "scope:shared", onlyDependOnLibsWithTags: ["scope:shared"] },
+      ...Object.entries(core).map(([library, reaches]) => ({
+        sourceTag: `feature:${library}`,
+        onlyDependOnLibsWithTags: ["scope:shared", ...[library, ...reaches].map((target) => `feature:${target}`)]
+      })),
       ...Object.entries(features).map(([feature, reaches]) => ({
         sourceTag: `feature:${feature}`,
-        onlyDependOnLibsWithTags: ["scope:shared", ...[feature, ...reaches].map((target) => `feature:${target}`)]
+        onlyDependOnLibsWithTags: ["scope:shared", ...[...Object.keys(core), feature, ...reaches].map((target) => `feature:${target}`)]
       })),
       ...extras.map((extra) => ({ sourceTag: `feature:${extra}`, onlyDependOnLibsWithTags: ["scope:shared", `feature:${extra}`] }))
     ]

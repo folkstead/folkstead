@@ -2,12 +2,12 @@ import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
 import type { ZodType } from "zod";
 import type { ChatFeed, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
-import { chatReportPreviewSchema, chatReportReasonMaxLength, chatReportReceiptSchema } from "#chat/contracts";
-import type { ChatReportFeed, ChatReportMine, ChatReportPreview } from "#chat/contracts";
+import { chatReportFeedLabels, chatReportPreviewSchema, chatReportReasonMaxLength, chatReportReceiptSchema } from "#chat/contracts";
+import type { ChatReportMine, ChatReportPreview } from "#chat/contracts";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { BackLink, Button, Chip, EmptyState, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
-import { api, ApiError, NoticeContext, useCreateOperation } from "#platform/web";
+import { api, ApiError, formatDay, NoticeContext, useCreateOperation } from "#platform/web";
 import { attachmentQuote } from "./thread-messages";
 
 type Load =
@@ -15,18 +15,8 @@ type Load =
   | { status: "ready"; preview: ChatReportPreview }
   | { status: "removed" | "missing" | "error" };
 
-export function reportDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value));
-}
-
 export function chatContextUrl(slug: string, feed: ChatFeed, messageId: string) {
   return `/c/${encodeURIComponent(slug)}/chat${feed === "announcements" ? "/announcements" : ""}?message=${encodeURIComponent(messageId)}`;
-}
-
-const feedLabels: Record<ChatReportFeed, string> = { community: "Community Chat", announcements: "Announcements", direct: "Direct message" };
-
-export function reportFeedLabel(feed: ChatReportFeed) {
-  return feedLabels[feed];
 }
 
 export function myReportsUrl(slug: string) {
@@ -221,8 +211,8 @@ export function MyReportsPage({ community, initial, navigate }: {
         {initial.items.map((report) => <li key={report.id}>
           <div className="report-row">
             <div className="stack-tight">
-              <strong>{reportFeedLabel(report.feed)}</strong>
-              <span className="hint">Sent {reportDate(report.submittedAt)} · Expires {reportDate(report.expiresAt)}</span>
+              <strong>{chatReportFeedLabels[report.feed]}</strong>
+              <span className="hint">Sent {formatDay(report.submittedAt)} · Expires {formatDay(report.expiresAt)}</span>
               {report.feed !== "direct" && (report.feed !== "announcements" || hasFeature(community, "announcements")) && <a href={chatContextUrl(community.slug, report.feed, report.messageId)} onClick={link}>View message in Chat</a>}
             </div>
             <Chip tone={report.status === "resolved" ? "success" : undefined}>{report.status === "resolved" ? "Resolved" : "Open"}</Chip>

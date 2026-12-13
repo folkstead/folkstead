@@ -1,21 +1,8 @@
 import { z } from "zod";
-import { memberBadgeSchema } from "#contracts/member-badges";
-import { photoVersionSchema } from "#contracts/profile-photo";
 
-export const memberDirectoryEntrySchema = z.strictObject({
-  membershipId: z.uuid(),
-  displayName: z.string().min(1),
-  owner: z.boolean(),
-  photoVersion: photoVersionSchema.nullable(),
-  badges: z.array(memberBadgeSchema),
-});
-
-export const memberDirectorySchema = z.strictObject({
-  viewerMembershipId: z.uuid(),
-  members: z.array(memberDirectoryEntrySchema),
-});
-
-export type MemberDirectory = z.infer<typeof memberDirectorySchema>;
+// The list of a community's members is a shared contract: Chat and Profile Dates choose people from it too.
+export { memberDirectoryEntrySchema, memberDirectorySchema } from "#contracts/member-directory";
+export type { MemberDirectory } from "#contracts/member-directory";
 
 export const memberAccessStatusSchema = z.enum(["active", "suspended"]);
 export const memberAccessEntrySchema = z.strictObject({

@@ -4,7 +4,7 @@ import { chatHistorySettingSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { areaOn } from "@folkstead/contracts/areas";
 import { featureRecords, featureSettingsSchema } from "@folkstead/contracts/features";
-import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "#chat/contracts";
+import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "@folkstead/contracts/chat-reports";
 import { celebrationSettingsSchema, profileDateSettingsSchema } from "#profile-dates/contracts";
 import type { ProfileDateSettings } from "#profile-dates/contracts";
 import { BackLink, Button, PageHeader, Spinner } from "@folkstead/ui/controls";

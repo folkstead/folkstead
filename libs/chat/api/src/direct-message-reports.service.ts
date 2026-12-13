@@ -10,14 +10,15 @@ import type { ReportDatabase } from "./chat-report-records.js";
 import { livePhoto, retainPhoto } from "./chat-photo-records.js";
 import { fingerprint } from "#messaging/api";
 import type { Database } from "#platform/api";
-import { directMessageReport, DirectMessagesService, missingDirectMessage } from "#direct-messages/api";
+import { directMessageFor, directMessageReport, directParticipant, directPhotosShown, missingDirectMessage } from "#direct-messages/api";
 import { APP_CONFIG, DATABASE } from "#platform/api";
 import type { Participant } from "#direct-messages/api";
 
 const day = 86_400_000;
 
 // Reporting a direct message follows the shared-feed reporting rules. The evidence is that one message's text and
-// photo, and the report keeps no link to the rest of the conversation for reviewers.
+// photo, and the report keeps no link to the rest of the conversation for reviewers. The reported message is read with
+// Direct Messages' own access rule, which needs only the database, so Chat runs without the Direct Messages module.
 interface ReportConfig {
   staffEmails: readonly string[];
 }
@@ -26,13 +27,12 @@ interface ReportConfig {
 export class DirectMessageReportsService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
-    @Inject(DirectMessagesService) private readonly directMessages: DirectMessagesService,
     @Inject(APP_CONFIG) private readonly config: ReportConfig,
   ) {}
 
   preview(accountId: string, communityId: string, conversationId: string, messageId: string): ChatReportPreview {
     return this.db.transaction((tx) => {
-      const participant = this.directMessages.participant(tx, accountId, communityId, conversationId);
+      const participant = directParticipant(tx, accountId, communityId, conversationId);
       const target = this.target(tx, participant, messageId);
       if (target.removedAt) throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
       return {
@@ -50,7 +50,7 @@ export class DirectMessageReportsService {
     const reason = input.reason || null;
     const requestFingerprint = fingerprint({ feed: "direct", conversationId, messageId, expectedMessageVersion: input.expectedMessageVersion, reason });
     return this.db.transaction((tx) => {
-      const participant = this.directMessages.participant(tx, accountId, communityId, conversationId);
+      const participant = directParticipant(tx, accountId, communityId, conversationId);
       const { member } = participant;
       // A retry after a lost response returns the original report, even once it has been resolved.
       const original = tx.select().from(directMessageReport).where(and(
@@ -71,7 +71,7 @@ export class DirectMessageReportsService {
       const now = new Date();
       requireReportCapacity(tx, communityId, member.id, now);
       // The report keeps the photo the reporter can see for its evidence window, even if the message is removed meanwhile.
-      const photo = this.directMessages.photosShown(participant) ? livePhoto(tx, communityId, messageId) : undefined;
+      const photo = directPhotosShown(participant) ? livePhoto(tx, communityId, messageId) : undefined;
       const expiresAt = new Date(now.getTime() + chatReportEvidenceDays * day);
       if (photo) retainPhoto(tx, photo.id, expiresAt);
       const created = tx.insert(directMessageReport).values({
@@ -85,7 +85,7 @@ export class DirectMessageReportsService {
 
   // Only a message the other participant sent can be reported.
   private target(tx: ReportDatabase, participant: Participant, messageId: string) {
-    const message = this.directMessages.message(tx, participant, messageId);
+    const message = directMessageFor(tx, participant, messageId);
     if (!message) throw missingDirectMessage();
     if (message.authorId === participant.member.id) throw new BadRequestException({ code: "CHAT_REPORT_OWN_MESSAGE" });
     return message;

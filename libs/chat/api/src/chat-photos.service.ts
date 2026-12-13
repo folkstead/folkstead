@@ -22,6 +22,16 @@ function encode(data: Buffer) {
   return encodePhoto(data, { kind: "fit", maxSide: chatPhotoMaxSide }, invalidPhoto);
 }
 
+// A refusal while checking who may add a photo looks like a missing photo, as it does when reading one.
+function hidden<T>(check: () => T): T {
+  try {
+    return check();
+  } catch (error) {
+    if (error instanceof NotFoundException) throw photoNotFound();
+    throw error;
+  }
+}
+
 function isUniqueViolation(error: unknown) {
   return error instanceof Error && "code" in error && error.code === "SQLITE_CONSTRAINT_UNIQUE";
 }
@@ -34,10 +44,12 @@ export class ChatPhotosService {
   ) {}
 
   // Stores one photo for the member to attach to a message in the place. `authorize` is the place's own access rule, its
-  // photo switch included: it returns the uploading member, or throws. The operation key makes a retry return the same photo.
+  // photo switch included: it returns the uploading member, or throws, and a 404 from it reads as a missing photo. The operation
+  // key makes a retry return the same photo.
   async upload(
-    communityId: string, place: PhotoPlace, operationKey: string, data: unknown, authorize: (db: ReadDatabase) => { id: string },
+    communityId: string, place: PhotoPlace, operationKey: string, data: unknown, access: (db: ReadDatabase) => { id: string },
   ): Promise<ChatPhotoUpload> {
+    const authorize = (db: ReadDatabase) => hidden(() => access(db));
     const member = authorize(this.db);
     if (!Buffer.isBuffer(data) || data.length === 0) throw invalidPhoto();
     if (data.length > chatPhotoMaxBytes) throw new PayloadTooLargeException({ code: "CHAT_PHOTO_TOO_LARGE" });

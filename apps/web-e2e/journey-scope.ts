@@ -16,14 +16,13 @@ import { z } from "zod";
  */
 export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>> = {
   // Every community page's frame reads Chat's unread summary, and the community switcher in the shell reads Chat's unread totals.
+  // Direct Messages is a part of Chat and carries its tag; the frame's unread total includes its unread summary.
   chat: [],
   // Creating a community lands on Admin's Members & Invitations, so every journey reaches Community Admin.
   "community-admin": [],
   // Every journey signs up into Your Communities and creates its community through the Communities API.
   communities: [],
-  // Every community page's frame shows Chat's unread total, which includes the Direct Messages unread summary.
-  "direct-messages": [],
-  // Reached from its own pages and from Chat, whose messages show a shared topic through ConversationsService. These
+  // Reached from its own pages and from Chat, whose messages show a shared topic through DiscussionsShareable. These
   // journeys open neither: only Home, Admin, Members, and profiles, which never call Discussions.
   discussions: [
     "available-to-call.spec.ts",

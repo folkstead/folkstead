@@ -3,7 +3,7 @@ import type { Community } from "@folkstead/contracts/community";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import { Avatar } from "@folkstead/ui/controls";
 import { memberPhoto, urls } from "#platform/web";
-import { MeetupStatus, MeetupTime } from "#meetups/web";
+import { MeetupStatus, MeetupTime } from "#meetups/web/shell";
 import { celebrationMilestoneLabel } from "@folkstead/contracts/chat";
 import { Icon } from "@folkstead/ui/icons";
 import { MessageBubble } from "./chat-message";

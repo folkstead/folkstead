@@ -1,10 +1,15 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
 import { chatEmojis } from "#contracts/chat";
-// The table file itself: drizzle-kit cannot load the library entry, whose Nest decorators it does not compile.
-import { thread } from "#discussions/api/schema";
 import { community, membership, user } from "#platform/api/schema";
+// The table file itself: drizzle-kit cannot load the library entry, whose Nest decorators it does not compile. Chat may
+// import Meetups because Attendance Notices, a part of Chat, requires it (libs/contracts/src/features.ts).
 import { meetup } from "#meetups/api/schema";
+
+// The Discussions table a shared topic is a row of, named here only so the database keeps the foreign key below. Chat does
+// not import Discussions and never queries this: it reads a topic through `CHAT_SHAREABLES`. It is not exported, so
+// drizzle-kit and the app's schema take the table from Discussions alone.
+const sharedTopic = sqliteTable("thread", { communityId: text("community_id").notNull(), id: text("id").notNull() });
 
 export const chatFeedHead = sqliteTable("chat_feed_head", {
   communityId: text("community_id").notNull().references(() => community.id, { onDelete: "cascade" }),
@@ -134,7 +139,7 @@ export const chatMessageThread = sqliteTable("chat_message_thread", {
   primaryKey({ columns: [table.communityId, table.feed, table.messageId] }),
   check("chat_message_thread_feed", sql`${table.feed} = 'community'`),
   foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
-  foreignKey({ columns: [table.communityId, table.threadId], foreignColumns: [thread.communityId, thread.id] }),
+  foreignKey({ columns: [table.communityId, table.threadId], foreignColumns: [sharedTopic.communityId, sharedTopic.id] }),
   index("chat_message_thread_reference").on(table.communityId, table.threadId),
 ]);
 

@@ -1,9 +1,7 @@
 import { Controller, Get, Head, HttpCode, Inject, Param, Req, Res, UseGuards } from "@nestjs/common";
 import type { OnModuleDestroy } from "@nestjs/common";
-import { and, eq } from "drizzle-orm";
 import type { Request, Response } from "express";
 import type { Database, SessionAuth } from "#platform/api";
-import { directMute } from "#direct-messages/api";
 import { ChatService } from "./chat.service.js";
 import { ChatArrivals, streamWakeups } from "#messaging/api";
 import type { ChatArrival } from "#messaging/api";
@@ -46,14 +44,9 @@ export class ChatArrivalsController implements OnModuleDestroy {
     });
   }
 
-  // Not the author's own message, and for a direct message only its participants who have not muted it.
-  private audible({ communityId, authorMemberId, conversation }: ChatArrival, memberId: string) {
-    if (authorMemberId === memberId) return false;
-    if (!conversation) return true;
-    if (!conversation.memberIds.includes(memberId)) return false;
-    return !this.db.select({ one: directMute.memberId }).from(directMute).where(and(
-      eq(directMute.communityId, communityId), eq(directMute.conversationId, conversation.id), eq(directMute.memberId, memberId),
-    )).get();
+  // Not the author's own message, and a message with a named audience only for those members.
+  private audible({ authorMemberId, audience }: ChatArrival, memberId: string) {
+    return authorMemberId !== memberId && (audience === null || audience.includes(memberId));
   }
 
   onModuleDestroy() {

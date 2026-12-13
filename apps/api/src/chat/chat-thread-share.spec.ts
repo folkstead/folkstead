@@ -10,8 +10,8 @@ import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { quietChatShareables } from "#messaging/api";
 import { community, membership } from "#platform/api/schema";
-import { chatTestModules } from "./chat-test-modules.js";
-import { chatChange, chatMessage, chatMessageThread } from "./schema.js";
+import { chatWithSharers } from "../testing/chat-with-sharers.js";
+import { chatChange, chatMessage, chatMessageThread } from "#chat/api";
 
 let app: FeatureTestApp;
 let owner: string;
@@ -22,7 +22,7 @@ let south: string;
 let memberNorth: string;
 
 beforeAll(async () => {
-  app = await openFeatureTestApp(chatTestModules);
+  app = await openFeatureTestApp(chatWithSharers);
   const [ownerAccount, memberAccount] = ["share-owner@example.test", "share-member@example.test", "share-outsider@example.test"].map((email) => app.register(email));
   if (ownerAccount === undefined || memberAccount === undefined) throw new Error("Missing accounts");
   owner = app.signIn("share-owner@example.test");
@@ -199,7 +199,7 @@ it("rejects at the database a share that crosses communities or leaves Community
 });
 
 it("projects an unavailable discussion without its identifier or title", async () => {
-  const isolated = await openFeatureTestApp(chatTestModules);
+  const isolated = await openFeatureTestApp(chatWithSharers);
   try {
     const ownerAccount = isolated.register("gone-owner@example.test");
     const cookie = isolated.signIn("gone-owner@example.test");
@@ -255,7 +255,7 @@ it("scopes the switch to its own community", async () => {
 });
 
 it("refuses a share with 404 CHAT_SHARE_UNAVAILABLE when nothing implements the kind, and shows no thread", async () => {
-  const quiet = await openFeatureTestApp((db, auth) => chatTestModules(db, auth, quietChatShareables()));
+  const quiet = await openFeatureTestApp((db, auth) => chatWithSharers(db, auth, quietChatShareables()));
   try {
     const ownerAccount = quiet.register("quiet-owner@example.test");
     const cookie = quiet.signIn("quiet-owner@example.test");

@@ -4,7 +4,6 @@ import type { MemberAccessEntry, MemberAccessList, MemberDirectory, UpdateMember
 import { activeCommunityMember, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, requireFeature } from "#platform/api";
 import type { Database, FeatureRow } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
-import { revokeReceivedGrants } from "#profile-dates/api";
 
 @Injectable()
 export class MembersService {
@@ -119,7 +118,7 @@ export class MembersService {
         eq(membership.accessVersion, target.accessVersion),
       )).run();
       if (input.status === "suspended") {
-        revokeReceivedGrants(tx, communityId, membershipId);
+        // What each part of the app withdraws from a suspended member, such as the dates shared with them, in this transaction.
         this.lifecycle.suspended(tx, { communityId, membershipId });
       }
       return {

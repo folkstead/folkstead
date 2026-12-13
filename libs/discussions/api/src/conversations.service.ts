@@ -90,16 +90,23 @@ export class ConversationsService {
     return this.photos.claimedPhotoId(db, communityId, messageId) !== (photoId ?? null);
   }
 
-  // For Chat's photo routes: the active member behind the account.
-  member(accountId: string, communityId: string) {
-    const access = this.memberships.require(accountId, communityId);
-    requireFeature(access.community, "discussion-photos");
-    return access.membership;
+  // Any active member may add a photo to a topic or a reply they are posting, while Photos in Discussions is on.
+  uploadPhoto(accountId: string, communityId: string, operationKey: string, data: unknown) {
+    return this.photos.upload(communityId, "discussion", operationKey, data, () => {
+      const access = this.memberships.require(accountId, communityId);
+      requireFeature(access.community, "discussion-photos");
+      return access.membership;
+    });
   }
 
-  // For Chat's photo routes: the id a topic's or reply's photo is attached to, once the account is an active member and the
-  // topic (and reply) exists in this community. A reply must belong to the topic. Throws the usual not-found otherwise.
-  photoTarget(db: Reading, accountId: string, communityId: string, threadId: string, replyId?: string) {
+  // The photo of a topic, or of one of its replies.
+  readPhoto(accountId: string, communityId: string, threadId: string, replyId?: string) {
+    return this.photos.read(communityId, (db) => this.photoTarget(db, accountId, communityId, threadId, replyId));
+  }
+
+  // The id a topic's or reply's photo is attached to, once the account is an active member and the topic (and reply) exists
+  // in this community. A reply must belong to the topic. Throws the usual not-found otherwise.
+  private photoTarget(db: Reading, accountId: string, communityId: string, threadId: string, replyId?: string) {
     requireFeature(this.memberships.require(accountId, communityId).community, "discussion-photos");
     this.findThread(communityId, threadId, db);
     if (replyId === undefined) return threadId;

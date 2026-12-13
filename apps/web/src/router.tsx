@@ -5,7 +5,7 @@ import { communitiesSchema, communitySchema } from "@folkstead/contracts/communi
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { invitationPreviewSchema } from "#invitations/contracts";
-import { staffSessionSchema } from "#chat/contracts";
+import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
 import { Button, PageHeader, Toast } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";

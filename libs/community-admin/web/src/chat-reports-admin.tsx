@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { chatReportDetailSchema, chatReportListSchema } from "#chat/contracts";
-import type { ChatReportDetail, ChatReportList } from "#chat/contracts";
+import { chatReportDetailSchema, chatReportListSchema } from "@folkstead/contracts/chat-reports";
+import type { ChatReportDetail, ChatReportList } from "@folkstead/contracts/chat-reports";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { BackLink, PageHeader } from "@folkstead/ui/controls";
 import { api, communityPath } from "#platform/web";
-import { ReportDetailView, ReportList, directOwnerOutcomes, ownerOutcomes } from "#chat/web";
+import { ReportDetailView, ReportList, directOwnerOutcomes, ownerOutcomes } from "./report-review";
 
 const reportsPath = (community: Community) => communityPath(community.id) + "/chat/reports";
 

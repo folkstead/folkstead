@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { staffChatReportItemSchema, staffChatReportListSchema } from "#chat/contracts";
-import type { StaffChatReportItem, StaffChatReportList } from "#chat/contracts";
+import { staffChatReportItemSchema, staffChatReportListSchema } from "@folkstead/contracts/chat-reports";
+import type { StaffChatReportItem, StaffChatReportList } from "@folkstead/contracts/chat-reports";
 import { BackLink, PageHeader } from "@folkstead/ui/controls";
 import { api, routeResourceError } from "#platform/web";
-import { ReportDetailView, ReportList, staffOutcomes } from "#chat/web";
+import { ReportDetailView, ReportList, staffOutcomes } from "#community-admin/web";
 
 /*
  * The staff reports pages and what their routes load. The router downloads this module when staff first open one of

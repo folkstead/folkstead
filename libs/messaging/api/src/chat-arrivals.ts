@@ -6,8 +6,9 @@ export interface ChatArrival {
   communityId: string;
   messageId: string;
   authorMemberId: string;
-  // Set for a direct message: the conversation and its two participants.
-  conversation: null | { id: string; memberIds: readonly [string, string] };
+  // The members who may hear it. Null for a shared feed, which every member but the author hears; a direct message names
+  // the other participant, or nobody when they muted the conversation.
+  audience: null | readonly string[];
 }
 
 @Injectable()

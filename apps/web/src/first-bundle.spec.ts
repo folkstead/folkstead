@@ -78,12 +78,12 @@ function importsOf(file: string) {
   return { statics, dynamics };
 }
 
-/** Every module the first download reaches, the packages it names, and the modules it imports on demand. */
-function firstBundle() {
+/** Every module a download that starts at `entry` reaches through static imports, the packages it names, and the modules it imports on demand. */
+function download(entry: string) {
   const reached = new Set<string>();
   const packages = new Set<string>();
   const onDemand = new Set<string>();
-  const queue = [join(repository, "apps/web/src/main.tsx")];
+  const queue = [join(repository, entry)];
   for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
     if (reached.has(file)) continue;
     reached.add(file);
@@ -102,7 +102,7 @@ function firstBundle() {
 }
 
 describe("the first download", () => {
-  const bundle = firstBundle();
+  const bundle = download("apps/web/src/main.tsx");
 
   it("reaches no area's full entry", () => {
     expect(bundle.files.filter((file) => areaEntries.includes(file))).toEqual([]);
@@ -132,5 +132,13 @@ describe("the first download", () => {
   it("names none of the large packages that only on-demand code uses", () => {
     const large = /^(react-markdown|remark-|unified|micromark|mdast|@dnd-kit\/|@ebarooni\/capacitor-calendar|libphonenumber-js)/;
     expect(bundle.packages.filter((name) => large.test(name))).toEqual([]);
+  });
+});
+
+describe("opening Chat", () => {
+  it("downloads nothing of Meetups beyond what the first download has, so a card's time and status cost no Meetups page", () => {
+    const first = new Set(download("apps/web/src/main.tsx").files);
+    const chat = download("libs/chat/web/src/chat-pages.tsx").files;
+    expect(chat.filter((file) => file.startsWith("libs/meetups/") && !first.has(file))).toEqual([]);
   });
 });
