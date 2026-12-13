@@ -52,6 +52,61 @@ Confirmed by the user on Dec 11, 2026 and recorded in the
 Polls were not asked about separately. They are a Missing parity row (C10) and
 are planned here to match Virtue Crew.
 
+### Rules from built slices
+
+Lasting rules from Slices 2, 3, and 12. Their full plans are in #223, #224,
+and #221.
+
+- **One photo store.** `encodePhoto`, `CommunityPhotoFiles`, and
+  `photoVersion` in `#platform/api` check, re-encode, and store every photo,
+  in one directory per community under a random key. Chat photos use
+  `chat-photos/` and profile photos `profile-photos/`. New photo kinds reuse
+  them.
+- **Photo places.** Each `chat_photo` row has a `place`: `community`,
+  `announcements`, `direct`, or `discussion`. A message claims only its
+  author's staged photo for the same place. The hourly limit counts uploads
+  across all places in a community. Each place reads a photo through its own
+  route, which loads the message as that reader would and answers
+  `CHAT_PHOTO_NOT_FOUND` for every refusal.
+- **Module boundary.** Chat owns the photo store. Direct Messages and
+  Discussions reach it through Messaging's `MESSAGE_PHOTOS` interface, as with
+  `MEETUP_CHAT`. The web photo button, viewer, and checks live in Messaging.
+- **Owner switches.** **Photos in Community Chat**, **Photos in Direct
+  Messages**, and **Photos in Discussions** under Privacy & Access. Each stops
+  new photos only. Every page that can post returns `photosEnabled`, and a
+  send re-checks the switch in its own transaction.
+- **Reports keep the stored photo** for the 30-day evidence window, for
+  Community Chat and direct messages. Discussions have no removal or reports
+  yet, so their photos stay until those exist.
+- **Profile photos** belong to one membership (`member_photo`). The caller
+  changes only their own, at 320 px square with a server-side crop, and only
+  active members of the community can read them. `photoVersion` is on
+  directory entries, both profiles, and Chat authors. The shared `Avatar`
+  takes an optional photo and falls back to the initial when there is none or
+  it fails to load.
+- **Demo faces.** 20 seeded people have faces and five keep initials (Val M,
+  Leeanne K, Kamila P, Cheryl A, and Sue G), so both cases stay testable. Tests
+  check at least one person on each side. The faces were generated locally
+  with Stable Diffusion XL base 1.0 under CreativeML Open RAIL++-M, with no
+  stock or scraped images. `apps/api/src/demo/faces/README.md` records the
+  method.
+- **Automated cards.** A Chat entry the app writes for a member, such as a
+  celebration, is marked by a nullable `card_kind` on `chat_message`, because
+  SQLite cannot change the notice check without rebuilding the table. Every
+  query that treats notices as not messages also excludes `card_kind`, except
+  reactions and quotes. Cards never count as unread, ring, or appear on Home.
+- **Celebrations.**
+  - The owner picks one active full-date Profile Date field, and celebrations
+    start off.
+  - Consent is per membership and field, and is always revocable. Changing or
+    archiving the celebrated field removes its consents.
+  - A card posts at 9:00 in the community's zone, and a celebration day runs
+    to 9:00 the next morning.
+  - Unique indexes allow one post per member, field, starting date, and
+    milestone, and one post per member, field, and day.
+  - Profile Dates owns eligibility and exposes a change signal that Chat's
+    `celebrations` `ScheduledPosts` source listens to.
+
 ## Design
 
 ### Protected uploads
@@ -204,106 +259,9 @@ As built:
 - **Depends on:** Slice 1
 - **Parity:** C8
 
-The slice covers:
-
-- The same composer and viewer in the three other places, with the owner's
-  switches for direct messages and Discussions.
-- Direct-message reports include the photo, shared only with reviewers.
-
-Authorized on Dec 12, 2026.
-
-#### Implementation plan
-
-**One photo store, four places.** Slice 1's `chat_photo` rows, files,
-re-encoding, hourly limit, client-key retry, and 24-hour cleanup serve every
-place. Each row gains a `place` (`community`, `announcements`, `direct`, or
-`discussion`), set when the photo is uploaded. A message claims only its
-author's own staged photo for the same place, so a photo staged where the
-switch is on cannot be attached where it is off. The hourly limit counts a
-member's uploads across all places in the community.
-
-**Who may post.**
-
-| Place | Upload route | Posting rule |
-| --- | --- | --- |
-| Community Chat | `POST …/chat/community/photos` (Slice 1) | Active member; **Photos in Community Chat** on |
-| Announcements | `POST …/chat/announcements/photos` | The owner (and admins, once the role exists); no switch |
-| Direct messages | `POST …/direct-messages/:conversationId/photos` | A participant who can send; **Photos in Direct Messages** on |
-| Discussions | `POST …/threads/photos` | Active member; **Photos in Discussions** on; for a topic or a reply |
-
-The send itself re-checks the rule in its own transaction, so a switch turned
-off between upload and send refuses the message and keeps the draft.
-
-**Who may see.** Each place reads a photo through its own route, which first
-loads the message exactly as that reader would, and answers
-`CHAT_PHOTO_NOT_FOUND` for every refusal:
-
-- `GET …/chat/:feed/messages/:messageId/photo`: active members within the
-  history setting (Slice 1, now for Announcements too).
-- `GET …/direct-messages/:conversationId/messages/:messageId/photo`: the two
-  participants while active members.
-- `GET …/threads/:threadId/photo` and
-  `GET …/threads/:threadId/replies/:replyId/photo`: active members.
-
-**Code layout.** Chat owns the photo store; Direct Messages and Discussions do
-not depend on Chat. As with `MEETUP_CHAT`, Messaging declares a
-`MESSAGE_PHOTOS` interface (claim a staged photo, read a message's photo size,
-release a removed message's photo, sweep files, read a switch), Chat implements
-it, and the app passes it to both modules. Chat hosts the upload and read
-routes for direct messages and Discussions, beside its direct-message report
-routes, and checks access through `DirectMessagesService` and
-`ConversationsService`. On the web, the photo button, viewer, and photo checks
-move from Chat into Messaging, so Discussions reuse them.
-
-**Direct messages.** A message may be a photo alone or a photo with a caption.
-Removing a message discards its photo and deletes the file unless a report
-keeps it. A quote of a photo-only message reads **Photo**.
-
-**Announcements.** The same composer, bubble, and viewer as Community Chat for
-whoever can post there. Removal, quotes, pins, search, and reports already
-follow the message.
-
-**Discussions.** A new topic and a reply each take one photo, with the text
-optional when a photo is attached. The form shows **Add a photo**, the photo
-with **Remove photo**, and errors inline. A failed post keeps the text, the
-photo, and both keys, so **Post discussion** or **Reply** retries the same
-upload and post once. The photo appears below the text and opens the same
-full-size viewer with **Save**. Discussions have no removal or reports yet,
-so their photos stay until those exist.
-
-**Reports.** A direct-message report records the reported photo and keeps its
-file for the 30-day evidence window, as Slice 1 does for Community Chat.
-Reviewers read it from the existing report photo routes; when evidence expires
-the photo goes with it.
-
-**Owner switches.** **Photos in Direct Messages** and **Photos in
-Discussions** sit under Privacy & Access after **Photos in Community Chat**,
-in the same On and Off form, each with its own setting route. Off stops new
-photos only. Every page that can post tells the client whether the viewer
-may add a photo there now (`photosEnabled`), so **Add a photo** is hidden
-where it would be refused.
-
-**Storage.** One migration: `chat_photo.place`, two `community` switches
-defaulting on, and `direct_message_report.evidence_photo_id` (no foreign key,
-since Direct Messages cannot reach Chat's table; Chat sets and reads it).
-
-**Reference record.** Virtue Crew at
-[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee).
-Source inspected, not run. Findings are in this plan's
-[Reference record](#reference-record).
-
-**Verification.** Contract tests for each place's create schema (photo alone,
-caption, two attachments refused). API tests: upload and read in each place;
-a non-participant, a suspended member, a former member, and another
-community's member get not found; an Announcements reader past the history
-cutoff gets not found; only the owner uploads to Announcements; each switch
-off refuses upload and send while existing photos stay readable; a direct
-message removed deletes its file; a direct-message report keeps the photo for
-reviewers only and drops it on expiry. Web component tests for the composer
-and viewer in direct messages, Announcements, and Discussions, and for both
-switches. A browser journey at phone and desktop widths posts a photo in a
-direct message, an Announcement, and a Discussion reply, opens each full
-size, and checks that turning a switch off hides **Add a photo**.
+Photos in direct messages, Announcements, and Discussions, with owner
+switches for direct messages and Discussions, and direct-message reports that
+keep the photo for reviewers. See [Rules from built slices](#rules-from-built-slices).
 
 ### Slice 3 · Profile photos
 
@@ -311,146 +269,10 @@ size, and checks that turning a switch off hides **Add a photo**.
 - **Depends on:** Slice 1
 - **Parity:** D2
 
-The slice covers:
-
-- A member adds, replaces, or removes a photo on their community profile, with
-  a crop to a square.
-- The photo appears in the directory, on profiles, and beside Chat messages,
-  with initials when there is none.
-- **Demo seed photos** (decided Dec 12, 2026): 20 of the 25 seeded people (80%)
-  get a photorealistic AI-generated face of someone who does not exist. Each
-  face matches the gender usually associated with the first name, so Jan and
-  Yuki are women. Val M, Leeanne K, Kamila P, Cheryl A, and Sue G keep their
-  initials, which keeps the no-photo case visible, and every other person who
-  can sign in from the demo page has a photo. The same face is used in every
-  community the person belongs to. The images are bundled with the demo seed
-  and stored through the same protected upload path as member photos, so they
-  pass the same access checks. Only the demo seed adds them.
-
-#### Implementation plan
-
-Authorized on Dec 12, 2026, in the folkstead-build run that also started
-Slice 2.
-
-*Storage and access.*
-
-- The image checks and file handling that Chat photos use move into one shared
-  helper in `#platform/api`, and Chat photos and profile photos both call it.
-  It checks for JPEG, PNG or WebP, turns the image upright, drops metadata,
-  re-encodes as WebP, and stores files in one directory for each community
-  under a random key. Profile photos are stored under `profile-photos/`, beside
-  `chat-photos/`.
-- A `member_photo` table holds one row for each membership: the community, the
-  membership, the storage key, and the last upload's client key and
-  fingerprint. A photo's version is a short hash of its storage key, as for
-  the community logo.
-- `PUT /api/communities/:id/members/me/photo` takes the raw image, at most
-  8 MB, with the crop in the query string. The crop is `x`, `y` and `size`,
-  each a fraction from 0 to 1 of the upright image: `x` of its width, `y` of
-  its height, and `size` of its shorter side. The square must fit inside the
-  image. The server crops, resizes to 320 px square, and stores the result.
-  An upload repeated with the same client key and image returns the stored
-  photo without changing it. The same key with a different image is a
-  conflict.
-- `DELETE /api/communities/:id/members/me/photo` removes the photo, and
-  removing a photo that's already gone also succeeds. Replacing or removing a
-  photo deletes the old file after the row changes.
-- `GET /api/communities/:id/members/:membershipId/photo` returns the image only
-  when both the viewer and the photo's owner are active members of that
-  community. Every refusal, including a suspended, former or other-community
-  member, returns the same not-found answer as a missing photo. Responses use
-  `Cache-Control: private, max-age=300`, as Chat photos do. The address carries
-  `?v=` with the version, so a new photo is fetched straight away.
-- Only the owner of a membership can change its photo. The routes act on the
-  caller's own membership and take no membership ID.
-- A demo reset removes the profile photo files along with the Chat photo files.
-
-*Where the photo shows.* `photoVersion` (null when there is none) is added to
-the directory entries, the shared profile, the member's own profile, and a
-Chat message's author. A message author's field is optional, so existing
-clients still compile. The shared `Avatar` gains an optional photo address. It
-shows the photo with an empty `alt`, because the name always appears beside
-it, and it falls back to the initial when there is no photo or the image fails
-to load, for example after the photo was removed. The photo appears in the
-directory, on the full profile, in Chat message author lines (your own
-included), and in the sender card.
-
-*Adding a photo.* A **Profile photo** group at the top of the member's own
-**Profile** page shows the current photo or initial, with **Add photo**, or
-**Change photo** and **Remove photo**. Choosing a file opens a crop dialog:
-the image in a square frame, a **Zoom** slider, and **Horizontal position**
-and **Vertical position** sliders. All of them are native range inputs, so
-the crop works from the keyboard. The frame can also be dragged with a pointer
-or finger. The dialog fits a phone screen and has **Save photo** and
-**Cancel**. Saving shows the shared transient confirmation. Errors stay inline
-in the dialog, and the upload retries with the same client key. Before
-uploading, the client checks the file type and the 8 MB limit, with the same
-messages the server gives.
-
-*Demo seed.* The seed has a fixed list from each person's name to a face file
-in `apps/api/src/demo/faces/`. It stores each face through the same upload
-path, centre-cropped, for every membership that person has. A missing file is
-skipped, so the seed still works with initials. The list gives faces to 20
-people (17 women and Kyle G, John C and Dylan H) and leaves Val M, Leeanne K,
-Kamila P, Cheryl A and Sue G on initials.
-
-Decided by the user on Dec 12, 2026:
-
-- **The 80/20 split stays**: 20 faces, and 5 people on initials. It mirrors
-  a real community, where some members never add a photo, and it keeps both
-  the photo and no-photo cases testable now and later. The demo seed test and
-  the browser journey each check at least one person on each side, so a later
-  change can't quietly drop either case.
-- **Val M keeps initials**, following the explicit list. The slice text said
-  every person who can sign in has a photo, which conflicted with that list.
-  It now says every other sign-in persona does, so Val M is the persona for
-  trying a first photo.
-- **The faces are generated for Folkstead** with an openly licensed model,
-  because no ready-made set had a clear license to redistribute (see Open
-  questions). Neither stock nor scraped faces are used. Each output is
-  re-encoded through the server's own upload pipeline, so it ships as a
-  320 px square WebP.
-- **Sources checked first.** Wikimedia Commons faces marked `PD-algorithm`
-  gave only two usable adults. SFHQ's MIT license covers its code, not
-  clearly its images. p1atdev/nobodies (CC0) has only women. Small MIT sets
-  were 224 px or trained on research-only data. Generated Photos, Pexels and
-  Unsplash forbid redistribution or are not free.
-- **How the faces were made.** Stable Diffusion XL base 1.0, revision
-  `462165984030d82259a11f4367a4eed129e94a7b`, under the CreativeML Open
-  RAIL++-M license, which allows commercial use and redistribution of
-  outputs. It ran locally with fp16 weights at 1024 px, 32 steps, and
-  guidance 6. Two seeds were made for each person and one was picked. The
-  prompt and settings are in `apps/api/src/demo/faces/generate.py`, and the
-  folder's `README.md` records the method.
-
-**Reference record.** Virtue Crew at
-[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee),
-source inspected, not run.
-
-| Behavior | Source | Carried forward | Intentional difference and why |
-| --- | --- | --- | --- |
-| The server validates and re-encodes the photo, dropping metadata | [`server/src/profile-photo.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/profile-photo.ts) (`profilePhoto`) | Yes | WebP at 320 px, stored as a file rather than in the database, using the protected upload path Chat photos already use |
-| The photo address carries a version, so a change shows at once | [`server/src/profile-photo.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/profile-photo.ts) (`photoUrl`, `storePhoto`) | Yes | The version is a query parameter on one route for each membership |
-| Only signed-in crew members can load a photo | [`server/src/members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L713-L722) (`crewPhoto`) | Yes | Scoped to one community's active members; other answers are not found |
-| Choose, change or remove a photo on the profile page | [`client/src/profile.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/profile.tsx#L340-L370) (`ProfilePhotoPicker`) | Yes | Each change saves on its own, without the profile form's Save button |
-| The client crops to a square | [`client/src/profile-photo.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/profile-photo.ts) (`preparePhoto`) | Partly | Virtue Crew always crops the centre. Folkstead lets the member move and zoom the square, and the server does the crop |
-| An avatar shows the photo or the member's initial | [`client/src/profile.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/profile.tsx#L349) (`Avatar` with `photoUrl`) | Yes | Also falls back to the initial when the image fails to load |
-| Seeded demo photos | [`server/src/profile-photo.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/profile-photo.ts) (`is_seeded`) | Partly | Seeded photos go through the same upload path as members' photos, and no flag marks them |
-
-**Verification.** Contract tests: the crop fields and the square-fits check.
-API tests: type and size refused; the stored file is 320 px WebP without
-metadata; the crop is applied; a retry with the same key is idempotent, and
-the same key with a different image conflicts; the old file is removed on
-replace and on remove; only the caller's own membership is changed; a
-suspended member, a former member, and a member of another community get not
-found; `photoVersion` appears in the directory, the shared profile, and Chat
-authors. Web tests: the avatar shows the initial without a photo and after an
-image error; add, replace and remove; the crop sliders change the crop sent.
-Demo seed test: with faces present, the 20 listed people have photos in every
-community and the five named keep their initials; with none present, the seed
-still succeeds. Browser journey, at phone and desktop widths: add a photo with
-a crop; see it in the directory, on the profile, beside your Chat messages,
-and in another member's sender card; then remove it and see the initial.
+A member adds, crops, replaces, or removes a photo on each community profile.
+It shows in the directory, on profiles, beside Chat messages, and in the sender
+card, and the demo seed bundles 20 generated faces. See
+[Rules from built slices](#rules-from-built-slices).
 
 ### Slice 4 · Formatting
 
@@ -966,132 +788,10 @@ The slice covers:
 - **Depends on:** Slice 9
 - **Parity:** C15, D5
 
-Authorized on Dec 12, 2026.
-
-The slice covers:
-
-- On a member's milestone, Community Chat posts a celebration that members can
-  react to and reply to.
-- It uses [Profile Dates](profile-fields.md). The owner chooses which date
-  field is celebrated. A member is celebrated only after giving a separate
-  consent for that field, which they can withdraw at any time. Sharing a date
-  is not consent to celebrate it.
-- Milestones follow Virtue Crew: weeks one to four, each month, and each year,
-  with a month-end date clamped to the shorter month.
-- Withdrawing consent, leaving, or suspension stops future celebrations.
-  Posts already made stay, as other messages do.
-
-**Details settled for this slice**
-
-- *Which fields.* Only active Date fields with a full date can be celebrated.
-  A month-and-day date (a birthday) has no year to count weeks or months from.
-- *Owner settings.* Automatic Posts gains a **Milestone Celebrations** form
-  below the notice switches: On and Off radios and a **Celebrated date**
-  select listing the eligible fields. On needs a field. It saves with the
-  same expected-value conflict check and saved confirmation as the notices,
-  and never bumps the Profile Dates layout revision. Celebrations start off in
-  every community. The settings are profile data, in a new
-  `profile_celebration_settings` table (one row per community, `celebrations`
-  `on` or `off`, and the field, with a composite foreign key to it; no row
-  means off), read and written by the Profile Dates service at `GET` and
-  `PUT /communities/:id/profile-dates/celebrations`, owner only.
-- *Consent.* A row in `profile_celebration_consent`, one for each community,
-  membership, and field, removed with either. It is given and withdrawn on
-  Edit Profile with a **Celebrate my milestones in Community Chat** switch
-  directly under the celebrated date, saved on its own at
-  `PUT /communities/:id/profile-dates/me/:fieldId/celebration`, with its
-  pending state inside the switch and errors inline. Its hint says what a
-  post shares: "Posts a celebration in Community Chat on your milestones, so
-  members can work out your date even if it is private. Posts already made
-  stay." The switch appears whenever a celebrated field is chosen, under that
-  field, and says when celebrations are paused, so a member can always
-  withdraw. Withdrawing is always accepted; consent is refused for a field
-  that is not the celebrated one. Only the member sees their consent. Sharing
-  the date and consenting stay separate, and editing or clearing the date keeps
-  the consent.
-- *Changing the celebrated field* removes every consent for the old field in
-  the same transaction, as turning off a field's sharing does, so choosing it
-  again later celebrates nobody until each member consents again. Archiving
-  the celebrated field does the same and turns celebrations off. Turning the
-  switch off keeps consents: it pauses posting.
-- *The card.* A celebration is a Community Chat entry whose author is the
-  member celebrated, served as a notice of kind `celebration`. Unlike other
-  notices, members can react to it and reply to it; it cannot be edited,
-  removed, pinned, or reported, even by its author, and it never counts as
-  unread, rings, or appears on Home. It reads "Congratulations, Dana!" and
-  "1 year since their Sober Date", with a party icon and the **Celebration**
-  kind label, in the Chat card style. It shows the member's current name, the
-  milestone, and the field's current name, never the date. A reply quotes it as
-  "Celebrating Dana: 1 year".
-- *Storage.* SQLite cannot change `chat_message`'s notice shape check without
-  rebuilding the table (see migration 0025), so the notice columns stay null and
-  a new nullable `card_kind` column, with its own check, marks the row. Every
-  query that treats notices as not messages also excludes `card_kind`, except
-  reactions and quotes. `chat_celebration` records the community, the message,
-  the member, the field, the date it counted from, the celebration day, and the
-  milestone (`week`, `month`, or `year` and a count).
-- *One post each.* Two unique indexes: one per member, field, starting date,
-  and milestone, so a member who resets their date is celebrated again from
-  the new date; and one per member, field, and celebration day, so repeated
-  date edits never post more than one card a day. When week four and month one
-  fall on the same day, the month wins, as in Virtue Crew.
-- *When it posts.* At 9:00 in the community time zone on the milestone day. A
-  celebration day runs from 9:00 to 9:00 the next morning, so something that
-  becomes due later, by a consent, a date edit, the switch, or a restart, still
-  posts until the next morning, and an outage overnight loses nothing.
-- *Publisher.* A `celebrations` source registered with `ScheduledPosts`.
-  Profile Dates owns the eligibility rule: one read returns the consenting,
-  active members with a value in an active celebrated field in a community with
-  celebrations on, with that community's zone. Chat calls it with the
-  milestone function both to find the next due time and inside the posting
-  transaction, so the switch, the field, the consent, and membership are
-  re-checked at the moment of posting. When nothing is due now, the next due
-  time is the next 9:00 in any community with celebrations on, and at most an
-  hour away, so a zone change or a reinstatement is noticed without a signal.
-  A community whose zone cannot be read is skipped, not allowed to stop other
-  posts. Profile Dates cannot import Chat, so it exposes a small change signal
-  module that the source listens to and re-arms on after a settings, consent,
-  or date save commits.
-- *Leaving and suspension.* Only active members with a verified, active
-  account are celebrated. A suspended member is celebrated again after
-  reinstatement if their consent still stands; a removed member never returns.
-
-**Reference record.** Virtue Crew at
-[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee),
-source inspected, not run.
-
-| Behavior | Source | Carried forward | Intentional difference and why | Verification |
-| --- | --- | --- | --- | --- |
-| Milestones at weeks one to four, each month, and each year, with the day clamped to a shorter month and later anniversaries returning to the original day | [`server/src/sobriety.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/sobriety.ts) (`milestone`) | Yes | None | Unit tests of the milestone function, including January 31, leap days, and 28-day Februaries |
-| A separate switch to celebrate, apart from showing the date | [`client/src/profile.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/profile.tsx) (`celebrateSobrietyMilestones`) | Yes | Consent belongs to one membership and one owner-chosen field | API and web tests for consent given, withdrawn, and never given |
-| The switch's hint says a celebration shares the milestone even when the date is hidden, and that past posts stay | `client/src/profile.tsx` | Yes | Worded for Folkstead | Web test of the hint |
-| Eligibility re-checked in the posting write; one post per member and day | `server/src/sobriety.ts` (`recordSobrietyCelebrations`) | Yes | Also one post per member, field, starting date, and milestone, each enforced by a unique index | API tests for publishing twice, a date reset, and consent withdrawn after becoming due |
-| A minute timer checks every member, in each member's zone, from midnight | `server/src/chat.ts` (`celebrateSobriety`) | No | The shared `ScheduledPosts` timer, waking at 9:00 in the community's zone (decision 43), with a day that runs to 9:00 the next morning so a restart loses nothing | API tests of the 9:00 boundary and the day in the community's zone |
-| The post is a message with Markdown, sent as "Crew celebration", that mentions the member and notifies them | `server/src/sobriety.ts`, `server/src/chat.ts` (`displayName`) | Partly | A notice card naming the member without a mention, so it sends no notification and counts as unread for nobody | API unread tests; web card test |
-| Members react to and reply to a celebration; it cannot be edited, and reacting to it sends no notification | `server/src/chat.ts` (`changeMessage`, reactions), [`client/src/chat.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx) (`celebration`) | Yes | It also cannot be removed or pinned, as other notices | API tests for reacting and quoting; browser journey |
-| Only a full sobriety date | `server/src/sobriety.ts` (`parseSobrietyDate`) | Yes | Any full-date field; Folkstead allows future dates, which simply have no milestone yet | Settings validation test |
-
-**Verification.** Unit tests of the milestone function: weeks one to four,
-months, years, January 31 clamping and returning, February 1 and February 29
-starts, and week four meeting month one. API tests: consent given, withdrawn
-(including after becoming due and before posting), never given, and a shared
-date without consent; consent saved over HTTP after 9:00 posts without a
-manual publish; the switch off, including turned off just before posting; the
-celebrated field changed and archived; suspension and removal; publishing
-twice posts once, a post overdue at startup posts once, and the next due time
-is in the future after publishing; a date reset is celebrated again, and
-repeated edits post once a day; the 9:00 boundary and the day in the
-community's zone, and a community with an unreadable zone does not stop
-others; celebrations excluded from unread counts, Home, and arrivals; reactions
-and replies on a celebration, its quote text, and no edit, removal, or pin,
-even by its author; authorization and isolation for the settings and consent,
-including another community's field and consent never shown to others. Web
-tests for the card, the consent switch, and the Admin form. A browser journey
-at phone and desktop widths: the owner turns celebrations on and picks a field;
-a member saves a shared date whose milestone is today and nothing posts; the
-member consents and a card posts that members react to and reply to; the
-member withdraws and nothing more posts. The journey picks a community zone
-where it is between 10:00 and 22:00 so the milestone is due.
+Community Chat posts a milestone card, for weeks one to four, each month, and
+each year, for members who consent, on the Profile Date field the owner
+chooses under Automatic Posts. Members can react to it and reply to it. See
+[Rules from built slices](#rules-from-built-slices).
 
 ### Slice 13 · Sender profile card
 
