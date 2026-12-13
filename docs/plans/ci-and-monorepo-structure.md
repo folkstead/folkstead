@@ -703,6 +703,32 @@ Feature moves:
     `native.ts` lost its `env.d.ts` declaration. The declaration now lives in
     `native.ts`. Later moves can hit the same problem; `projectService` would
     avoid it.
+- **Members: implemented in #PR.** `libs/members/{contracts,web,api}`
+  (`feature:members`; Members and Profile Dates may reach each other, since
+  Members revokes shared dates on suspension and the recipient picker reads the
+  directory). The API is `MembersModule.register(db, auth)`; the directory route
+  is `membersRoutes(community)`. Chat, Community Admin, the router, the browser
+  journeys, and app specs import `#members/contracts`. Notable:
+  - **The member profile route stays in `router.tsx`.** It shows Chat's
+    Message action, and Chat is still in the app.
+  - **Type-aware lint read shared files through a feature.** typescript-eslint
+    reads a file through the first listed project that contains it, and a
+    project contains the library source it imports. `libs/members/*` sorts
+    before `libs/platform/*`, so `platform/web/src/native.ts` was read without
+    `platform/web/src/env.d.ts` and failed `no-unsafe-argument`. Each
+    library's files are now read through its own `tsconfig.json`
+    (`libraryProjects` in `eslint.config.mjs`). This affects any feature that
+    sorts before `platform` (for example Communities, Chat, Discussions,
+    Invitations).
+  - Specs: the 3 Members and 3 profile date access specs run on
+    `openFeatureTestApp` in `members-api`. Two whole-app checks, that
+    suspension blocks Discussions and a new invitation, moved to
+    `apps/api/src/members/member-suspension.spec.ts`; `usual-times-privacy.spec.ts`
+    stays. The journey spec stays in `apps/web`. No test was dropped. Members
+    has no schema of its own, so `drizzle.config.ts` is unchanged; the built
+    CSS is byte-identical to `master`.
+  - The Members page imports `Community` from the shared
+    `@folkstead/contracts/community`, which stays shared after #176.
 
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.
