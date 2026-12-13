@@ -34,7 +34,7 @@ it("keeps photos in Discussions off where the owner had turned them off, and dro
       sqlite.exec("CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)");
       const record = sqlite.prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)");
       const { entries } = journalSchema.parse(JSON.parse(readFileSync("apps/api/migrations/meta/_journal.json", "utf8")));
-      const switchIndex = entries.findIndex(({ tag }) => tag === "0042_discussion_photos_switch");
+      const switchIndex = entries.findIndex(({ tag }) => tag === "0043_discussion_photos_switch");
       expect(switchIndex).toBeGreaterThan(0);
       for (const migration of readMigrationFiles({ migrationsFolder: "apps/api/migrations" }).slice(0, switchIndex)) {
         for (const statement of migration.sql) sqlite.exec(statement);

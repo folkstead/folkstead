@@ -850,6 +850,12 @@ page.
 - Discussions checks this switch itself. Chat's photo store no longer reads a
   setting for the `discussion` place.
 
+**The shared suite** gained what these entries needed: `records`, which sets up
+the topic, reply, and photos an endpoint's path names; `offCode`, for the photo
+routes, which answer Chat's `CHAT_PHOTO_NOT_FOUND` as they do for a non-member;
+and a raw `upload` body. A feature nested under the one a case turns off is no
+longer expected to answer.
+
 **Left for Slice 11.** Chat still imports Discussions in two places: the
 foreign key from `chat_message_thread` to `thread`, and the photo routes for
 topics and replies, which Chat hosts because it owns the photo store. Chat's
@@ -869,9 +875,10 @@ checked instead.
 | A message carries one shared item: a Meetup, a quick invite, or a Meetup photo | [`client/src/share-to-chat.tsx#L8-L10`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/share-to-chat.tsx#L8-L10), [`server/src/chat.ts#L80-L82`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L80-L82) | One shared item per message, each kind with its own reference | Chat reads the item through an interface its feature implements, so Chat does not join another feature's tables and the feature can be off |
 | A shared Meetup photo whose photo is gone still shows its message, without the photo | [`server/src/chat.ts#L212-L225`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L212-L225) | The message stays and says the item is gone | One plain line for every reason, including the feature being off, which Virtue Crew does not have |
 
-Verify with the API specs for Discussions off by its owner and locked by
-staff, sharing while off, an old message while off and on again, two
-communities, and the photos migration; the component test for the plain line;
+Verify with the shared suite, where `discussions` and `discussion-photos` each
+have an entry; the API specs for sharing while off or locked, an old message
+while off and on again, a topic from another community, and the photos
+migration; the component test for the plain line;
 and the browser journey at 320px and desktop width.
 
 ### Slice 8: Meetups

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { featureIds, featureSettingsSchema } from "#contracts/features";
+import { createHash } from "node:crypto";
+import { featureIds, featureRecords, featureSettingsSchema } from "#contracts/features";
 import type { FeatureId, FeatureSwitches } from "#contracts/features";
 import { membership } from "#platform/api/schema";
 import { addMember, blockBetween, createCommunity, createPerson, setStatus } from "../testing/community-world.js";
@@ -15,7 +16,7 @@ import type { FeatureSuiteEntry, SuiteMember, SuiteWorld } from "./feature-suite
 const roles = ["owner", "member", "viewer", "subject", "spare"] as const;
 type Role = typeof roles[number];
 type Members = Record<Role, SuiteMember>;
-interface World extends SuiteWorld { members: Members }
+interface World extends SuiteWorld { members: Members; records: Map<FeatureId, Record<string, string>> }
 
 const staffEmail = "suite-staff@example.test";
 let app: TestApp;
@@ -52,8 +53,9 @@ async function openCommunity(switches: FeatureSwitches, setUp: readonly FeatureS
     subject: found("subject", addMember(app, communityId, person("subject"), "Subject")),
     spare: found("spare", addMember(app, communityId, person("spare"), "Spare")),
   };
-  const world = { app, communityId, members };
+  const world: World = { app, communityId, members, records: new Map() };
   for (const entry of setUp) for (const role of roles) await entry.contribution?.setUp(world, members[role]);
+  for (const entry of setUp) if (entry.records) world.records.set(entry.id, await entry.records(world, members.member));
   return world;
 }
 
@@ -73,6 +75,34 @@ async function ownerSetting(world: World, id: FeatureId) {
   return featureSettingsSchema.parse(await response.json()).features.find((setting) => setting.id === id);
 }
 
+/** True when `ancestor` is above `id`: turning the ancestor off hides `id` too, so a case that turns it off does not expect `id` to answer. */
+function isBeneath(id: FeatureId, ancestor: FeatureId): boolean {
+  for (let next = featureRecords.find((record) => record.id === id)?.parent; next; next = featureRecords.find((record) => record.id === next)?.parent ?? null) {
+    if (next === ancestor) return true;
+  }
+  return false;
+}
+const others = (entry: FeatureSuiteEntry) => featureSuite.filter(({ id }) => id !== entry.id && !isBeneath(id, entry.id));
+
+/** A stable, valid operation key for each request, so repeating a create replays it. */
+function operationKey(method: string, path: string) {
+  const hex = createHash("sha256").update(method + path).digest("hex");
+  return [hex.slice(0, 8), hex.slice(8, 12), "4" + hex.slice(13, 16), "8" + hex.slice(17, 20), hex.slice(20, 32)].join("-");
+}
+
+/** Calls one of the entry's endpoints as the member. */
+async function callEndpoint(world: World, entry: FeatureSuiteEntry, endpoint: FeatureSuiteEntry["endpoints"][number]) {
+  const member = world.members.member;
+  const where = { communityId: world.communityId, memberId: member.membershipId, records: world.records.get(entry.id) ?? {} };
+  const path = endpoint.path(where);
+  const headers: Record<string, string> = { "idempotency-key": operationKey(endpoint.method, path) };
+  const json = endpoint.jsonFrom ? endpoint.jsonFrom(where) : endpoint.json;
+  const response = endpoint.upload
+    ? await app.request(path, { method: endpoint.method, cookie: member.cookie, headers: { ...headers, "content-type": endpoint.upload.contentType }, body: await endpoint.upload.bytes() })
+    : await app.request(path, { method: endpoint.method, cookie: member.cookie, headers, ...(json ? { json } : {}) });
+  return { response, path };
+}
+
 /** The contribution is read at its own moment. */
 function atContributionTime(entry: FeatureSuiteEntry) {
   vi.useRealTimers();
@@ -81,30 +111,30 @@ function atContributionTime(entry: FeatureSuiteEntry) {
 
 async function expectOff(world: World, entry: FeatureSuiteEntry) {
   atContributionTime(entry);
-  const { viewer, subject, member } = world.members;
+  const { viewer, subject } = world.members;
   if (entry.contribution) {
     const shown = await entry.contribution.seenOn(world, viewer, subject);
     expect(shown.length).toBeGreaterThan(0);
     for (const answer of shown) expect(answer, entry.id + " is not shown").toBe(false);
   }
-  for (const { method, path, json } of entry.endpoints) {
-    const response = await app.request(path({ communityId: world.communityId, memberId: member.membershipId }), { method, cookie: member.cookie, ...(json ? { json } : {}) });
-    expect(response.status, entry.id + " " + method).toBe(404);
-    expect(await response.json()).toMatchObject({ code: "COMMUNITY_NOT_FOUND" });
+  for (const endpoint of entry.endpoints) {
+    const { response, path } = await callEndpoint(world, entry, endpoint);
+    expect(response.status, entry.id + " " + endpoint.method + " " + path).toBe(404);
+    expect(await response.json()).toMatchObject({ code: endpoint.offCode ?? "COMMUNITY_NOT_FOUND" });
   }
 }
 
 async function expectOn(world: World, entry: FeatureSuiteEntry) {
   atContributionTime(entry);
-  const { viewer, subject, member } = world.members;
+  const { viewer, subject } = world.members;
   if (entry.contribution) {
     const shown = await entry.contribution.seenOn(world, viewer, subject);
     expect(shown.length).toBeGreaterThan(0);
     for (const answer of shown) expect(answer, entry.id + " is shown").toBe(true);
   }
-  for (const { method, path, json, status } of entry.endpoints) {
-    const response = await app.request(path({ communityId: world.communityId, memberId: member.membershipId }), { method, cookie: member.cookie, ...(json ? { json } : {}) });
-    expect(response.status, entry.id + " " + method).toBe(status ?? 200);
+  for (const endpoint of entry.endpoints) {
+    const { response, path } = await callEndpoint(world, entry, endpoint);
+    expect(response.status, entry.id + " " + endpoint.method + " " + path).toBe(endpoint.status ?? 200);
   }
 }
 
@@ -129,7 +159,7 @@ describe.each(featureSuite)("$id", (entry) => {
     await setLocked(world, entry.id, true);
     await expectOff(world, entry);
     expect(await ownerSetting(world, entry.id)).toMatchObject({ mode: "on" });
-    for (const other of featureSuite.filter(({ id }) => id !== entry.id)) await expectOn(world, other);
+    for (const other of others(entry)) await expectOn(world, other);
     await setLocked(world, entry.id, false);
     expect(await ownerSetting(world, entry.id)).toMatchObject({ mode: "on" });
     await expectOn(world, entry);
@@ -155,7 +185,7 @@ describe.each(featureSuite)("$id", (entry) => {
 
   it("leaves every other feature on when it is the only one off", async () => {
     const world = await openCommunity(allOnExcept(entry.id));
-    for (const other of featureSuite.filter(({ id }) => id !== entry.id)) await expectOn(world, other);
+    for (const other of others(entry)) await expectOn(world, other);
   });
 
   it("does not cross communities: one member in two, with different switches", async () => {

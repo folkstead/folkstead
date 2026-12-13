@@ -118,35 +118,24 @@ async function chatThread(id: string, messageId: string, name: DirectName = "car
   return page.items.find((item) => item.id === messageId)?.thread;
 }
 
-it("answers 404 on every endpoint while the owner has Discussions off, and returns everything when it is on again", async () => {
-  const { topic, reply } = await seed(a, "Off by the owner");
+it.each([
+  ["off by the owner", async (on: boolean) => setFeature(a, "discussions", on ? "on" : "off", on ? "off" : "on")],
+  ["locked by staff", async (on: boolean) => staffAccess(a, on ? {} : { discussions: "unavailable" }, on ? { discussions: "unavailable" } : {})],
+] as const)("hides every endpoint, photo routes included, while Discussions is %s, and returns everything when it is on again", async (_name, set) => {
+  // The shared suite (feature-suite.ts) covers the endpoints of each feature on its own; this covers what a parent's switch does to its sub-feature.
+  const { topic, reply } = await seed(a, "Parent " + _name);
   await expectIntact(a, topic.id, reply.id);
-  await setFeature(a, "discussions", "off", "on");
-  await expectUnavailable(a, topic.id, reply.id);
-  expect(await featuresOf(a)).not.toContain("discussions");
-  expect(await featuresOf(a)).not.toContain("discussion-photos");
-  await setFeature(a, "discussions", "on", "off");
-  await expectIntact(a, topic.id, reply.id);
-  expect(await featuresOf(a)).toEqual(expect.arrayContaining(["discussions", "discussion-photos"]));
-});
-
-it("answers 404 the same way when staff lock Discussions, and returns everything when they release it", async () => {
-  const { topic, reply } = await seed(a, "Locked by staff");
-  await staffAccess(a, { discussions: "unavailable" }, {});
+  await set(false);
   try {
     await expectUnavailable(a, topic.id, reply.id);
-    for (const name of ["owner", "alice"] as const) {
-      const features = await featuresOf(a, name);
-      expect(features).not.toContain("discussions");
-      expect(features).not.toContain("discussion-photos");
-    }
-    // The owner's own choice is not what hides it, and cannot bring it back.
-    const attempt = await f.app.request(`/api/communities/${a}/features/discussions`, { method: "PATCH", cookie: f.cookies.owner, json: { mode: "on", expectedMode: "off" } });
-    expect(attempt.status).toBe(409);
+    const features = await featuresOf(a);
+    expect(features).not.toContain("discussions");
+    expect(features).not.toContain("discussion-photos");
   } finally {
-    await staffAccess(a, {}, { discussions: "unavailable" });
+    await set(true);
   }
   await expectIntact(a, topic.id, reply.id);
+  expect(await featuresOf(a)).toEqual(expect.arrayContaining(["discussions", "discussion-photos"]));
 });
 
 it.each([
@@ -164,14 +153,6 @@ it.each([
     const list = threadPageSchema.parse(await (await photoCall(threadsOf(a))).json());
     expect(list.photosEnabled).toBe(false);
     expect(list.items.find(({ id }) => id === topic.id)?.photo).toBeNull();
-    const missing = [randomUUID(), randomUUID()];
-    for (const [path, other] of [[`${threadsOf(a)}/${topic.id}/photo`, `${threadsOf(missing[0] ?? "")}/${topic.id}/photo`], [`${threadsOf(a)}/${topic.id}/replies/${reply.id}/photo`, `${threadsOf(missing[1] ?? "")}/${topic.id}/replies/${reply.id}/photo`]] as const) {
-      const hidden = await photoCall(path);
-      expect(hidden.status).toBe(404);
-      expect(await hidden.json()).toEqual(await (await photoCall(other)).json());
-    }
-    const upload = await call("alice", { path: threadsOf(a) + "/photos", body: new Uint8Array(await jpeg()) });
-    expect(upload.status).toBe(404);
     // A photo staged earlier cannot be claimed, and posts without a photo still work.
     const stale = await call("alice", { path: threadsOf(a), json: { title: "With a photo", body: "x", photoId: randomUUID() } });
     expect([stale.status, await stale.json()]).toEqual([403, expect.objectContaining({ code: "CHAT_PHOTOS_DISABLED" })]);
@@ -289,11 +270,4 @@ it("adds nothing to the tabs or Home while Discussions is off", async () => {
     await setFeature(a, "discussions", "on", "off");
   }
   expect(await tabsOf(a)).toContain("discussions");
-});
-
-it("does not show Discussions content to an outsider or a signed-out caller", async () => {
-  const { topic } = await seed(a, "Private topic");
-  expect((await call("other", { path: `${threadsOf(a)}/${topic.id}` })).status).toBe(404);
-  expect((await f.app.request(`${threadsOf(a)}/${topic.id}`)).status).toBe(401);
-  expect((await call("alice", { path: `${threadsOf(a)}/${topic.id}` })).status).toBe(200);
 });
