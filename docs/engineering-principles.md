@@ -45,6 +45,47 @@ live updates, goes through the existing event modules, like `ChatArrivals`.
 Consider domain events with an outbox only when several features react to the
 same change.
 
+### Optional features and extension points
+
+An owner can switch optional features on and off; see
+[Community features](plans/community-features.md). Each has one record in
+`libs/contracts/src/features.ts`. These rules apply to every feature, optional
+or not.
+
+- **Core owns a fixed set of extension points:** tabs, Home cards, unread
+  totals, member badges (on a directory row and on a profile), member settings,
+  admin pages, things shareable into Chat, automatic posts in Chat, and member
+  lifecycle (joined, left, suspended, blocked).
+- **A new extension point needs two features that use it** and is designed from
+  those two. Until a second arrives, the first keeps a declared `requires` or
+  an interface it owns itself, as Meetups owns `MEETUP_CHAT`. Member badges are
+  the one accepted exception with a single user.
+- **Extras depend only on core.** A link between two features is either a
+  `requires` declared in the feature record or goes through an extension point.
+  Lint rejects anything else.
+- **Extension points are typed interfaces called directly**, inside the
+  caller's transaction, with one or many implementers and a do-nothing default.
+  The owner is the side that makes sense alone. Each implementer checks its own
+  switch.
+- **Work inside a caller's transaction is all or nothing and stays small.** An
+  implementer receives the caller's transaction and does only quick database
+  writes through it: no network, no files, no waiting. If it fails, the whole
+  save fails; there is no partial success to design around, because an error
+  inside a PostgreSQL transaction ends that transaction. Anything slow,
+  external, or allowed to fail goes on the queue.
+- **No event bus.** The durable queue stays for email, push, and delayed work.
+  Queued work checks the feature's switch when it runs, not when it was
+  scheduled.
+- **Rely on no SQLite-only behaviour**, such as one writer at a time or its JSON
+  functions, in schemas, migrations, queries, or these interfaces. Folkstead is
+  expected to move to PostgreSQL.
+- **A hidden feature keeps its obligations.** While a feature is off or
+  unavailable, its data is still removed when a member leaves or deletes their
+  account, still withdrawn on a block or suspension, and still included in any
+  export.
+- **A disabled feature's endpoints answer 404**, as for a missing community,
+  through `requireFeature` in `#platform/api`.
+
 Feature specs run on the feature's own modules with `openFeatureTestApp`. Specs
 that need the composed app, such as several features at once or the `/api`
 middleware, stay in `apps/api` or `apps/web`. Browser journeys stay in

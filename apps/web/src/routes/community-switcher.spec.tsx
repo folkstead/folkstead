@@ -33,7 +33,7 @@ const sunday: Community = {
   purpose: "Share food.",
   guidelines: "Make room for everyone.",
   theme: "clay",
-  timeZone: "UTC", hasLogo: false,
+  timeZone: "UTC", hasLogo: false, features: ["members-directory"],
   membership: { displayName: "North at the table", role: "owner" },
 };
 const grove: Community = {
@@ -111,8 +111,9 @@ function standard(totals: unknown = [], extra?: (path: string) => Response | und
 }
 
 describe("switchDestination", () => {
-  const owner = { slug: "quiet-hollow", membership: { displayName: "N", role: "owner" } } as const;
-  const member = { slug: "morning-grove", membership: { displayName: "N", role: "member" } } as const;
+  const features = ["members-directory"];
+  const owner = { slug: "quiet-hollow", features, membership: { displayName: "N", role: "owner" } } as const;
+  const member = { slug: "morning-grove", features, membership: { displayName: "N", role: "member" } } as const;
   const cases: Array<[string, string]> = [
     ["/c/sunday-table/meetups", "/c/$slug/meetups"],
     ["/c/sunday-table/meetups/5f2d1c9e-0000-4000-8000-000000000001", "/c/$slug/meetups"],
@@ -135,6 +136,13 @@ describe("switchDestination", () => {
   ];
   it.each(cases)("sends %s to %s", (pathname, to) => {
     expect(switchDestination(pathname, member)).toEqual({ to, params: { slug: "morning-grove" } });
+  });
+
+  it("opens Home from Members when the other community has switched the directory off", () => {
+    const off = { ...member, features: [] };
+    expect(switchDestination("/c/sunday-table/members", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
+    expect(switchDestination("/c/sunday-table/members/5f2d1c9e-0000-4000-8000-000000000001", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
+    expect(switchDestination("/c/sunday-table/meetups", off)).toEqual({ to: "/c/$slug/meetups", params: { slug: "morning-grove" } });
   });
 
   it("opens Admin only in a community the member owns, and Home otherwise", () => {
@@ -179,7 +187,7 @@ describe("community switcher", () => {
     const images: string[] = [];
     vi.stubGlobal("Image", class { set src(value: string) { images.push(value); } });
     const fetcher = mockApi((path) => path === listPath
-      ? Response.json([sunday, { ...grove, hasLogo: true, logoVersion: "0123456789abcdef" }, hollow])
+      ? Response.json([sunday, { ...grove, hasLogo: true, features: ["members-directory"], logoVersion: "0123456789abcdef" }, hollow])
       : standard([{ communitySlug: "morning-grove", unread: 3 }])(path));
     await visit("/c/sunday-table/members");
     expect(menu()).toBeNull();

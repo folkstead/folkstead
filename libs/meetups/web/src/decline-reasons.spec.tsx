@@ -15,7 +15,7 @@ vi.mock("#platform/web", async (importOriginal) => {
 import { MeetupDetails } from "./meetup-details";
 
 const community: Community = {
-  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false,
+  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory"],
   membership: { displayName: "North", role: "member" },
 };
 const meetup: MeetupDetail = {

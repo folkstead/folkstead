@@ -7,14 +7,16 @@ import type {
   UpdateDirectMessagePhotos, UpdateDirectMessages, UpdateDiscussionPhotos,
 } from "#contracts/community";
 import type { Database } from "#platform/api";
+import { featureChoice, featureIds, featureIdSchema } from "#contracts/features";
+import type { FeatureSetting, FeatureSettings, UpdateFeature } from "#contracts/features";
 import { communityLogoVersion } from "./logo.service.js";
-import { DATABASE, MembershipGuard } from "#platform/api";
+import { communityFeatures, DATABASE, MembershipGuard, missingCommunity, storedFeatureSwitches } from "#platform/api";
 import { community, membership } from "#platform/api/schema";
 
 function project(row: { community: typeof community.$inferSelect; membership: typeof membership.$inferSelect; logo?: { storageKey: string } | null }): Community {
   const { id, slug, name, purpose, guidelines, theme, timeZone } = row.community;
   const logoVersion = row.logo ? communityLogoVersion(row.logo.storageKey) : undefined;
-  return { id, slug, name, purpose, guidelines, theme, timeZone, hasLogo: Boolean(row.logo), logoVersion, membership: { displayName: row.membership.displayName, role: row.membership.role } };
+  return { id, slug, name, purpose, guidelines, theme, timeZone, hasLogo: Boolean(row.logo), logoVersion, features: communityFeatures(row.community), membership: { displayName: row.membership.displayName, role: row.membership.role } };
 }
 
 function sameDetails(left: CommunityDetails, right: CommunityDetails) {
@@ -175,6 +177,31 @@ export class CommunitiesService {
       if (current === mode) return mode;
       if (current !== expected) throw settingsConflict();
       return tx.update(community).set({ [column]: mode }).where(eq(community.id, id)).returning().get()[column];
+    }, { behavior: "immediate" });
+  }
+
+  features(accountId: string, id: string): FeatureSettings {
+    const switches = storedFeatureSwitches(this.memberships.require(accountId, id, "owner").community);
+    return { features: featureIds.map((feature) => ({ id: feature, mode: featureChoice(switches, feature) })) };
+  }
+
+  // The owner's own choice, whatever a parent feature does to what members see; a sub-feature can be switched while its parent is off.
+  updateFeature(accountId: string, id: string, featureId: string, { mode, expectedMode }: UpdateFeature): FeatureSetting {
+    return this.db.transaction((tx) => {
+      const { community: current } = this.memberships.require(accountId, id, "owner");
+      const feature = featureIdSchema.safeParse(featureId);
+      if (!feature.success) throw missingCommunity();
+      const switches = storedFeatureSwitches(current);
+      const choice = featureChoice(switches, feature.data);
+      if (choice === mode) return { id: feature.data, mode };
+      if (choice !== expectedMode) throw settingsConflict();
+      const next = { ...switches, [feature.data]: mode };
+      const text = JSON.stringify(Object.fromEntries(featureIds.flatMap((known) => { const value = next[known]; return value ? [[known, value]] : []; })));
+      // Conditional on the text just read, so a competing write is caught without relying on one writer at a time.
+      const updated = tx.update(community).set({ featureSwitches: text })
+        .where(and(eq(community.id, id), eq(community.featureSwitches, current.featureSwitches))).returning({ id: community.id }).get();
+      if (!updated) throw settingsConflict();
+      return { id: feature.data, mode };
     }, { behavior: "immediate" });
   }
 

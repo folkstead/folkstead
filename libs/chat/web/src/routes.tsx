@@ -63,7 +63,7 @@ export function chatRoutes(community: CommunityParent) {
     getParentRoute: () => community,
     path: "/chat/messages/new",
     loader: ({ context, abortController }) => api(
-      communityPath(context.community.id) + "/members", memberDirectorySchema, { signal: abortController.signal, cache: "no-store" },
+      communityPath(context.community.id) + "/members/choices", memberDirectorySchema, { signal: abortController.signal, cache: "no-store" },
     ).catch(routeResourceError),
     component: function NewDirectMessage() {
       const appRouter = useRouter<OwnRouter<typeof newDirectMessage>>();

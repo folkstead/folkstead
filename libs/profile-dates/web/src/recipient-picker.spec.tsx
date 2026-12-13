@@ -7,7 +7,7 @@ import { ProfileDateEditor } from "./profile-date-editor";
 
 const community: Community = {
   id: "10000000-0000-4000-8000-000000000001", slug: "grove", name: "The Grove",
-  purpose: "A place to gather", guidelines: "Be kind", theme: "grove", timeZone: "UTC", hasLogo: false,
+  purpose: "A place to gather", guidelines: "Be kind", theme: "grove", timeZone: "UTC", hasLogo: false, features: ["members-directory"],
   membership: { displayName: "Rae", role: "member" },
 };
 const viewerId = "10000000-0000-4000-8000-000000000002";
@@ -56,11 +56,11 @@ function stub(handlers: { me?: () => Response; members?: () => Response; put?: (
       puts.push(body);
       return Promise.resolve(handlers.put?.(body) ?? new Response(null, { status: 204 }));
     }
-    if (path.endsWith("/members")) return Promise.resolve(handlers.members?.() ?? Response.json(directory));
+    if (path.endsWith("/members/choices")) return Promise.resolve(handlers.members?.() ?? Response.json(directory));
     return Promise.resolve(handlers.me?.() ?? Response.json(saved));
   });
   vi.stubGlobal("fetch", fetcher);
-  return { puts, fetcher, membersCalls: () => fetcher.mock.calls.filter(([input]) => (typeof input === "string" ? input : input instanceof URL ? input.href : input.url).endsWith("/members")).length };
+  return { puts, fetcher, membersCalls: () => fetcher.mock.calls.filter(([input]) => (typeof input === "string" ? input : input instanceof URL ? input.href : input.url).endsWith("/members/choices")).length };
 }
 
 function button(label: string) {

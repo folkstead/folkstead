@@ -1,6 +1,7 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import { UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { shownCount, useChatNavUnread, useChatSounds } from "#chat/web";
@@ -15,6 +16,7 @@ export function CommunityFrame({ community }: { community: Community }) {
   const moreRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const section = pathname.split("/")[3] ?? "";
+  const directory = hasFeature(community, "members-directory");
   const unread = useChatNavUnread(community.id, pathname);
   const unreadId = useId();
   const chatBadge = unread > 0 ? <UnreadCount>{shownCount(unread)}</UnreadCount> : null;
@@ -44,7 +46,7 @@ export function CommunityFrame({ community }: { community: Community }) {
         <Link to="/c/$slug/meetups" params={params}>Meetups</Link>
         <Link to="/c/$slug/chat" params={params} aria-describedby={chatDescription}>Chat{chatBadge}</Link>
         <Link to="/c/$slug/conversations" params={params}>Discussions</Link>
-        <Link to="/c/$slug/members" params={params}>Members</Link>
+        {directory && <Link to="/c/$slug/members" params={params}>Members</Link>}
         <Link to="/c/$slug/profile" params={params}>Profile</Link>
         {community.membership.role === "owner" && <Link to="/c/$slug/admin" params={params}>Admin</Link>}
       </nav>
@@ -73,7 +75,7 @@ export function CommunityFrame({ community }: { community: Community }) {
           </button>
           {moreOpen && <div className="community-more-menu" id="community-more-menu">
             <Link to="/c/$slug/conversations" params={params} onClick={closeMore}>Discussions</Link>
-            <Link to="/c/$slug/members" params={params} onClick={closeMore}>Members</Link>
+            {directory && <Link to="/c/$slug/members" params={params} onClick={closeMore}>Members</Link>}
             <Link to="/c/$slug/profile" params={params} onClick={closeMore}>Profile</Link>
             {community.membership.role === "owner" && <Link to="/c/$slug/admin" params={params} onClick={closeMore}>Admin</Link>}
           </div>}

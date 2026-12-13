@@ -29,7 +29,7 @@ export function useMemberDirectory(communityId: string) {
     const request = ++latest.current;
     setDirectory((current) => ({ status: "loading", members: current.members }));
     try {
-      const data = await api(communityPath(communityId) + "/members", memberDirectorySchema);
+      const data = await api(communityPath(communityId) + "/members/choices", memberDirectorySchema);
       const members = data.members.filter(({ membershipId }) => membershipId !== data.viewerMembershipId);
       if (request === latest.current) {
         rememberCount("member-picker", communityId, members.length);

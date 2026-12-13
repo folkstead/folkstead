@@ -1,17 +1,25 @@
 import { Link, createRoute, notFound, redirect } from "@tanstack/react-router";
 import { Suspense, useContext } from "react";
 import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSchema, directMessagePhotosSettingSchema, directMessagesSettingSchema, discussionPhotosSettingSchema } from "@folkstead/contracts/community";
+import { featureRecords, featureSettingsSchema, hasFeature } from "@folkstead/contracts/features";
 import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "#chat/contracts";
 import { celebrationSettingsSchema, profileDateSettingsSchema } from "#profile-dates/contracts";
-import { Button, PageHeader, Spinner } from "@folkstead/ui/controls";
+import { BackLink, Button, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { api, communityPath, NoticeContext, idSearch, requireCommunityOwner, routeResourceError } from "#platform/web";
 import type { CommunityAdminParent, CommunityParent, OwnRouter } from "#platform/web";
 import { ProfileDateSettingsPage } from "#profile-dates/web";
 import { InvitationsPage, requestInvitations } from "#invitations/web";
 import { CommunityReportPage, CommunityReportsPage } from "./chat-reports-admin";
 import { AdminSection, AutomaticPostsPage, CommunityAdminPage, PrivacyAndAccessPage } from "./community-admin";
+import { FeaturePage, FeaturesPage, hiddenBy } from "./features";
 import { AppearancePage, CommunityDetailsPage } from "./community-settings";
 import { MemberAccess, requestMemberAccess } from "./member-access";
+
+/** A page that does not exist answers as one. `notFound` throws, but its type does not say so. */
+function unavailable(): never {
+  notFound({ throw: true });
+  throw new Error("Unreachable: notFound throws.");
+}
 
 /** Community Admin, open only to the community's owner. Its pages register through `communityAdminRoutes`. */
 export function communityAdminRoute(community: CommunityParent) {
@@ -76,6 +84,40 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     },
   });
 
+  const loadFeatures = ({ context, abortController }: { context: { community: { id: string } }; abortController: AbortController }) => api(
+    communityPath(context.community.id) + "/features", featureSettingsSchema, { signal: abortController.signal, cache: "no-store" },
+  ).catch(routeResourceError);
+
+  const features = createRoute({
+    getParentRoute: () => communityAdmin,
+    path: "/features",
+    loader: loadFeatures,
+    component: function Features() {
+      const current = features.useRouteContext<OwnRouter<typeof features>>().community;
+      return <AdminSection slug={current.slug}><FeaturesPage community={current} settings={features.useLoaderData<OwnRouter<typeof features>>()} /></AdminSection>;
+    },
+  });
+
+  const feature = createRoute({
+    getParentRoute: () => communityAdmin,
+    path: "/features/$featureId",
+    loader: async ({ context, params, abortController }) => {
+      const settings = await loadFeatures({ context, abortController });
+      const record = featureRecords.find(({ id }) => id === params.featureId);
+      const own = settings.features.find(({ id }) => id === params.featureId);
+      if (!record || !own) return unavailable();
+      return { record, mode: own.mode, ancestorOff: hiddenBy(settings, record)?.title };
+    },
+    component: function Feature() {
+      const current = feature.useRouteContext<OwnRouter<typeof feature>>().community;
+      const { record, mode, ancestorOff } = feature.useLoaderData<OwnRouter<typeof feature>>();
+      return <>
+        <BackLink><Link to="/c/$slug/admin/features" params={{ slug: current.slug }}>Back to Features</Link></BackLink>
+        <FeaturePage key={record.id} community={current} record={record} mode={mode} {...(ancestorOff ? { ancestorOff } : {})} />
+      </>;
+    },
+  });
+
   const privacyAndAccess = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/privacy-and-access",
@@ -132,11 +174,11 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
       const initial = membersAndInvitations.useLoaderData<OwnRouter<typeof membersAndInvitations>>();
       const setNotice = useContext(NoticeContext);
       return <AdminSection slug={current.slug}>
-        <PageHeader eyebrow={current.name} title="Members & Invitations" actions={
+        <PageHeader eyebrow={current.name} title="Members & Invitations" actions={hasFeature(current, "members-directory") ? (
           <Button asChild variant="secondary">
             <Link to="/c/$slug/members" params={{ slug: current.slug }}>View member directory</Link>
           </Button>
-        }>Invite people and manage member access.</PageHeader>
+        ) : undefined}>Invite people and manage member access.</PageHeader>
         <div className="stack">
           <MemberAccess key={current.id + "-access"} community={current} initial={initial.access} setNotice={setNotice} />
           <InvitationsPage key={current.id + "-invitations"} community={current} initial={initial.invitations} setNotice={setNotice} />
@@ -188,5 +230,5 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     },
   });
 
-  return [communityAdminHome, communityDetails, communityAppearance, automaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport] as const;
+  return [communityAdminHome, communityDetails, communityAppearance, features, feature, automaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport] as const;
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `community` ADD `feature_switches` text DEFAULT '{}' NOT NULL;

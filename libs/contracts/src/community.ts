@@ -70,6 +70,8 @@ export const communitySchema = z.object({
   timeZone: z.string(),
   hasLogo: z.boolean(),
   logoVersion: communityLogoVersionSchema.optional(),
+  // The effective features. A string, not the enum, so an older bundle still reads a payload that names a newer feature.
+  features: z.array(z.string()),
   membership: z.object({ displayName: displayNameSchema, role: communityRoleSchema }),
 });
 

@@ -1,0 +1,136 @@
+import { Link } from "@tanstack/react-router";
+import { useEffect, useId, useRef, useState } from "react";
+import type { Community } from "@folkstead/contracts/community";
+import { featureModeSchema, featureRecords, featureSettingSchema, subFeatures } from "@folkstead/contracts/features";
+import type { FeatureMode, FeatureRecordOf, FeatureSettings } from "@folkstead/contracts/features";
+import { Button, Chip, ChevronIcon, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
+import { communityPath } from "#platform/web";
+import { SettingsSave, useSettingsSave } from "./community-settings";
+
+type Records = readonly FeatureRecordOf<string>[];
+
+function ownChoice(settings: FeatureSettings, record: FeatureRecordOf<string>): FeatureMode {
+  return settings.features.find(({ id }) => id === record.id)?.mode ?? record.default;
+}
+
+/** The nearest ancestor whose own choice is off, which hides this feature from members. */
+export function hiddenBy(settings: FeatureSettings, record: FeatureRecordOf<string>, records: Records = featureRecords): FeatureRecordOf<string> | undefined {
+  const parent = records.find(({ id }) => id === record.parent);
+  if (!parent) return undefined;
+  return ownChoice(settings, parent) === "off" ? parent : hiddenBy(settings, parent, records);
+}
+
+function FeatureRows({ community, settings, records, list }: { community: Community; settings: FeatureSettings; records: Records; list: Records }) {
+  const id = useId();
+  return <ul className="item-rows">
+    {list.map((record) => {
+      const children = subFeatures(record.id, records);
+      const hidden = hiddenBy(settings, record, records);
+      return <li key={record.id}>
+        <Link to="/c/$slug/admin/features/$featureId" params={{ slug: community.slug, featureId: record.id }}
+          aria-labelledby={id + "-title-" + record.id} aria-describedby={id + "-summary-" + record.id}>
+          <span className="item-title" id={id + "-title-" + record.id}>{record.title}{" "}
+            <Chip tone={ownChoice(settings, record) === "on" ? "success" : undefined}>{ownChoice(settings, record) === "on" ? "On" : "Off"}</Chip>
+          </span>
+          <span className="hint" id={id + "-summary-" + record.id}>{record.summary}{hidden && ` Hidden while ${hidden.title} is off.`}</span>
+          <ChevronIcon />
+        </Link>
+        {children.length > 0 && <SubFeatures community={community} settings={settings} records={records} list={children} />}
+      </li>;
+    })}
+  </ul>;
+}
+
+function SubFeatures({ community, settings, records, list }: { community: Community; settings: FeatureSettings; records: Records; list: Records }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const on = list.filter((child) => ownChoice(settings, child) === "on").length;
+  return <div className="feature-subs">
+    <Button type="button" variant="quiet" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>Sub-features, {on} of {list.length} on</Button>
+    <div id={id} className="feature-sub-list" hidden={!open}>
+      {open && <FeatureRows community={community} settings={settings} records={records} list={list} />}
+    </div>
+  </div>;
+}
+
+export function FeaturesPage({ community, settings, records = featureRecords }: { community: Community; settings: FeatureSettings; records?: Records }) {
+  const id = useId();
+  const sections = [
+    { title: "Main Areas", list: records.filter(({ parent, group }) => parent === null && group === "main") },
+    { title: "Extras", list: records.filter(({ parent, group }) => parent === null && group === "extra") },
+  ].filter(({ list }) => list.length > 0);
+  return <>
+    <PageHeader eyebrow={community.name} title="Features">Choose which features your community uses. Turning a feature off hides it and keeps its content.</PageHeader>
+    <div className="stack">
+      {sections.map(({ title, list }) => <section key={title} aria-labelledby={id + title}>
+        <h2 id={id + title}>{title}</h2>
+        <nav className="panel settings-list feature-list" aria-labelledby={id + title}>
+          <FeatureRows community={community} settings={settings} records={records} list={list} />
+        </nav>
+      </section>)}
+    </div>
+  </>;
+}
+
+const modeOptions: Record<FeatureMode, string> = { on: "On", off: "Off" };
+
+export function FeaturePage({ community, record, mode, ancestorOff }: {
+  community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff?: string;
+}) {
+  const [draft, setDraft] = useState<{ expected: FeatureMode; value: FeatureMode }>();
+  const [confirming, setConfirming] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const returnFocus = useRef(false);
+  const value = draft?.value ?? mode;
+  const action = useSettingsSave(
+    communityPath(community.id) + "/features/" + record.id, record.title + " saved.", () => { setDraft(undefined); setConfirming(false); }, featureSettingSchema,
+  );
+  const changed = !!draft && draft.value !== draft.expected;
+  // Turning a main area off is the one change that takes a whole tab from members, so it asks first.
+  const asksFirst = record.parent === null && record.group === "main";
+  const save = (next: { expected: FeatureMode; value: FeatureMode }) => action.save(
+    { mode: next.value, expectedMode: next.expected }, record.title + " turned " + next.value + ".",
+  );
+  useEffect(() => {
+    if (action.conflict) setConfirming(false);
+  }, [action.conflict]);
+  useEffect(() => {
+    if (confirming) form.current?.querySelector<HTMLElement>(".feature-confirm button")?.focus();
+    else if (returnFocus.current) {
+      returnFocus.current = false;
+      form.current?.querySelector<HTMLElement>("button[type=submit]")?.focus();
+    }
+  }, [confirming]);
+  return <>
+    <PageHeader eyebrow={community.name} title={record.title}>{record.summary}</PageHeader>
+    <form ref={form} className="panel form-stack" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+      event.preventDefault();
+      if (!draft || !changed) return;
+      if (draft.value === "off" && asksFirst) setConfirming(true);
+      else save(draft);
+    }}>
+      <fieldset className="theme-field" disabled={action.pending || confirming}>
+        <legend>{record.title}</legend>
+        <div className="stack-tight">
+          {featureModeSchema.options.map((option) => <label key={option} className="check check-row">
+            <input type="radio" name="mode" value={option} checked={value === option}
+              onChange={() => setDraft({ expected: draft?.expected ?? mode, value: option })} />
+            <span>{modeOptions[option]}</span>
+          </label>)}
+        </div>
+      </fieldset>
+      <p className="hint">{record.whenOff} Nothing is deleted, and turning it on again brings everything back.</p>
+      {ancestorOff && <p className="hint">Hidden while {ancestorOff} is off. Your choice here is kept.</p>}
+      {confirming && draft ? <Notice tone="danger" className="feature-confirm">
+        <p><strong>Turn off {record.title}?</strong></p>
+        <p>{record.whenOff}</p>
+        <p>Nothing is deleted, and turning it on again brings everything back. Members are not notified.</p>
+        <InlineError>{action.status.message}</InlineError>
+        <div className="row">
+          <Button type="button" variant="danger" pending={action.pending} onClick={() => save(draft)}>Turn off {record.title}</Button>
+          <Button type="button" variant="quiet" disabled={action.pending} onClick={() => { returnFocus.current = true; setConfirming(false); }}>Cancel</Button>
+        </div>
+      </Notice> : <SettingsSave {...action} changed={changed} />}
+    </form>
+  </>;
+}

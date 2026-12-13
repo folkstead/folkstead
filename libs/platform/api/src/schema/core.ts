@@ -27,6 +27,8 @@ export const community = sqliteTable("community", {
   timeZone: text("time_zone").notNull().default("UTC"),
   joinNotices: text("join_notices", { enum: ["on", "off"] }).notNull().default("on"),
   attendanceNotices: text("attendance_notices", { enum: ["on", "off"] }).notNull().default("on"),
+  // JSON text of the owner's feature choices, kept plain so it moves to PostgreSQL unchanged.
+  featureSwitches: text("feature_switches").notNull().default("{}"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 

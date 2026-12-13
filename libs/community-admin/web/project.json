@@ -8,6 +8,7 @@
     "typecheck": {
       "command": "tsc -p libs/community-admin/web && node tools/check-library-declarations.ts libs/community-admin/web",
       "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
-    }
+    },
+    "test": { "command": "vitest run --config libs/community-admin/web/vite.config.ts" }
   }
 }

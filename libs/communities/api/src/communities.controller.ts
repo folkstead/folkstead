@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Req, 
 import type { Request } from "express";
 import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateChatHistorySchema, updateChatNoticesSchema, updateChatPhotosSchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateCommunityTimeZoneSchema, updateDirectMessagePhotosSchema, updateDirectMessagesSchema, updateDiscussionPhotosSchema } from "#contracts/community";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
+import { updateFeatureSchema } from "#contracts/features";
 import { LogoService } from "./logo.service.js";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { CommunitiesService } from "./communities.service.js";
@@ -111,6 +112,16 @@ export class CommunitiesController {
   @Patch("communities/:id/settings/direct-messages")
   updateDirectMessages(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
     return this.communities.updateDirectMessages(platformAccount(request).id, id, validation(updateDirectMessagesSchema, body));
+  }
+
+  @Get("communities/:id/features")
+  features(@Req() request: Request, @Param("id") id: string) {
+    return this.communities.features(platformAccount(request).id, id);
+  }
+
+  @Patch("communities/:id/features/:featureId")
+  updateFeature(@Req() request: Request, @Param("id") id: string, @Param("featureId") featureId: string, @Body() body: unknown) {
+    return this.communities.updateFeature(platformAccount(request).id, id, featureId, validation(updateFeatureSchema, body));
   }
 
   @Get("communities/:slug")

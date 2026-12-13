@@ -144,7 +144,7 @@ it("lists the Admin sections as linked rows with the community as the eyebrow", 
   mockAdmin();
   await visit("/c/sunday-table/admin");
   const links = Array.from(container.querySelectorAll('nav[aria-label="Admin sections"] a'));
-  expect(links.map((link) => link.getAttribute("href")?.split("/").pop())).toEqual(["community-details", "appearance", "privacy-and-access", "automatic-posts", "members-and-invitations", "profile-fields", "reports"]);
+  expect(links.map((link) => link.getAttribute("href")?.split("/").pop())).toEqual(["community-details", "appearance", "features", "privacy-and-access", "automatic-posts", "members-and-invitations", "profile-fields", "reports"]);
   for (const link of links) {
     const title = document.getElementById(link.getAttribute("aria-labelledby") ?? "");
     const description = document.getElementById(link.getAttribute("aria-describedby") ?? "");
@@ -152,7 +152,7 @@ it("lists the Admin sections as linked rows with the community as the eyebrow", 
     expect(description?.textContent).toBeTruthy();
     expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   }
-  expect(links.map((link) => link.querySelector(".icon-tile")?.getAttribute("data-icon"))).toEqual(["info", "palette", "shield", "chat", "users", "list", "flag"]);
+  expect(links.map((link) => link.querySelector(".icon-tile")?.getAttribute("data-icon"))).toEqual(["info", "palette", "dashboard", "shield", "chat", "users", "list", "flag"]);
   expect(links.every((link) => link.firstElementChild?.classList.contains("icon-tile") && link.lastElementChild?.classList.contains("chevron"))).toBe(true);
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   expect(container.querySelector("h1")?.textContent).toBe("Admin");
@@ -269,4 +269,36 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
   expect(document.activeElement).toBe(document.getElementById("member-access-heading"));
   await interact(() => { void app.navigate({ to: "/communities" }); });
   expect(container.querySelector(".toast")?.textContent).toBe("");
+});
+
+function mockFeatures(mode: "on" | "off") {
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === "/api/communities/" + first.id + "/features") return Response.json({ features: [{ id: "members-directory", mode }] });
+    throw new Error("Unexpected API path " + url);
+  });
+}
+
+it("opens the Features page from the owner’s routes with its own back link", async () => {
+  mockFeatures("off");
+  await visit("/c/sunday-table/admin/features");
+  expect(container.querySelector("h1")?.textContent).toBe("Features");
+  expect(container.querySelector(".back-link")?.textContent).toBe("Back to Admin");
+  const row = container.querySelector("a[href='/c/sunday-table/admin/features/members-directory']");
+  expect(row?.textContent).toContain("Members Directory");
+  expect(row?.textContent).toContain("Off");
+});
+
+it("opens a feature page with one back link to Features", async () => {
+  mockFeatures("off");
+  await visit("/c/sunday-table/admin/features/members-directory");
+  expect(container.querySelector("h1")?.textContent).toBe("Members Directory");
+  expect(Array.from(container.querySelectorAll(".back-link"), (link) => link.textContent)).toEqual(["Back to Features"]);
+  expect(container.querySelector<HTMLInputElement>("input[value=off]")?.checked).toBe(true);
+});
+
+it("shows the unavailable page for a feature that does not exist", async () => {
+  mockFeatures("on");
+  await visit("/c/sunday-table/admin/features/retired");
+  expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");
 });
