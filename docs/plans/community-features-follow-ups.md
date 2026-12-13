@@ -141,7 +141,7 @@ keep the text, and hide Add a photo. The `photos-everywhere` and
 
 ### Slice 2: Communities Dashboard in one response
 
-- **Status:** in progress
+- **Status:** merged in #254
 - **Merge:** after testing
 
 Authorized by the user on Dec 13, 2026, at build start.
