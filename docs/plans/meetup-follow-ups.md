@@ -727,10 +727,12 @@ do not use `.theme-option`, so nothing draws a button.
 
 ## 16. Prominent RSVP answers
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** shipped Meetups
 - **Gates:** none; the user reviewed the mockup on Dec 12, 2026
 - **Parity:** M1
+
+Authorized by the user on Dec 12, 2026, in a `/folkstead-build` run, with merge on green.
 
 **Outcome** On a Meetup's page, **Can you make it?** shows Yes, Maybe, and No
 as three large, equal buttons that read as the main action of the section, and
@@ -759,10 +761,12 @@ modes, and keyboard focus is visible.
 
 ## 17. Attendance sharing from privacy settings
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 16, which edits the same RSVP form
 - **Gates:** none
 - **Parity:** M6, C15
+
+Authorized by the user on Dec 12, 2026, in a `/folkstead-build` run, with merge on green.
 
 **Outcome** Whether a member's name shows on Meetups they attend comes from one
 per-community privacy setting, on by default, instead of a checkbox on every
