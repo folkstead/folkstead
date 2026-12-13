@@ -1,11 +1,13 @@
 # React reuse cleanup
 
-Status: complete. Proposed on Dec 12, 2026, from an audit of `apps/web`, `libs/ui`, and
-`libs/contracts` at `163e4fc`. The four open questions were decided the same
-day (see [Decisions](#decisions)). On Dec 12, 2026, the user authorized all
-eight slices, one PR per slice, run in order. After Slice 1 merged, the user
-approved merging Slices 2–8 once local checks, a smoke check, and CI pass,
-without a separate testing pause.
+**Status:** complete
+
+Proposed on Dec 12, 2026, from an audit of `apps/web`, `libs/ui`, and
+`libs/contracts` at `163e4fc`. The four open questions were decided the same day
+(see [Decisions](#decisions)). On Dec 12, 2026, the user authorized all eight
+slices, one PR per slice, run in order. After Slice 1 merged, the user approved
+merging Slices 2–8 once local checks, a smoke check, and CI pass, without a
+separate testing pause.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
 
@@ -62,8 +64,10 @@ imports that Slice 1 would then rewrite.
 
 ## Slice 1: Import aliases
 
-Status: merged in #121. Run first: every later slice adds imports. Touches 81
-files, so run it when no web PR is open.
+- **Status:** merged in #121
+
+Run first: every later slice adds imports. Touches 81 files, so run it when no
+web PR is open.
 
 **Scope** Every import of `libs/ui/src/*` and `libs/contracts/src/*` under
 `apps/web/src`, specs included. The two CSS imports in `styles.css` stay.
@@ -115,7 +119,9 @@ server and in the built app.
 
 ## Slice 2: Access checks and `useLoad`
 
-Status: merged in #129. Touches Chat and the switcher.
+- **Status:** merged in #129
+
+Touches Chat and the switcher.
 
 **Access checks** Use `accessDenied` at `chat-search.tsx:72`, `chat.tsx:277`,
 `direct-messages.tsx:205`, `unread-feeds.tsx:42`,
@@ -212,7 +218,9 @@ shared.
 
 ## Slice 3: `InlineError`
 
-Status: merged in #146. Touches 34 files; scripted like Slice 1.
+- **Status:** merged in #146
+
+Touches 34 files; scripted like Slice 1.
 
 **Add** to `libs/ui/src/controls.tsx`:
 
@@ -273,7 +281,9 @@ background refresh error, which stays polite in a live region.
 
 ## Slice 4: Date formats
 
-Status: merged in #155. Small.
+- **Status:** merged in #155
+
+Small.
 
 **As implemented** `chat-photo.tsx` held a fourth copy of the posted-at
 format and now uses `formatPostedAt` too. The Communities Dashboard no longer
@@ -314,7 +324,9 @@ named zone keep their own rule.
 
 ## Slice 5: Chat thread parts
 
-Status: merged in #163. Conflicts with any open Chat PR.
+- **Status:** merged in #163
+
+Conflicts with any open Chat PR.
 
 **As implemented** `chat.tsx` had grown to 1005 lines, and the move took it
 to 579. `newerMessage` and `attachmentQuote` moved to `thread-messages.ts`
@@ -356,7 +368,10 @@ leave and return to find the draft.
 
 ## Slice 6: Chat thread hooks
 
-Status: merged in #167. Depends on: Slice 5. Same conflict risk as Slice 5.
+- **Status:** merged in #167
+- **Depends on:** Slice 5
+
+Same conflict risk as Slice 5.
 
 Depends on Slice 5.
 
@@ -399,8 +414,10 @@ each into its own hook or part, rather than meeting a line limit.
 
 ## Slice 7: Profile Fields settings
 
-Status: merged in #158. Run before or after the additional widgets in
-[profile fields](profile-fields.md), not alongside.
+- **Status:** merged in #158
+
+Run before or after the additional widgets in [profile
+fields](profile-fields.md), not alongside.
 
 **As implemented** `useSettingsDraft` takes `save(event, { blocked, onInvalid,
 focus })` and `reload(onLoaded)`: the form passes whether a new field is
@@ -438,7 +455,9 @@ message.
 
 ## Slice 8: Discussions folder
 
-Status: merged in #166. Wait until open Discussions PRs merge.
+- **Status:** merged in #166
+
+Wait until open Discussions PRs merge.
 
 Move `routes/conversations.tsx` to `features/discussions/discussions.tsx`
 and `threadsPath` and `threadPath` to `features/discussions/resource.ts`,

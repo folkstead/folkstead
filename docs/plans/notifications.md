@@ -1,7 +1,9 @@
 # Notifications
 
-Status: proposed. Seven product decisions confirmed on Dec 11, 2026; slices and
-technical design await review. Not authorized for implementation.
+**Status:** proposed
+
+Seven product decisions confirmed on Dec 11, 2026; slices and technical design
+await review. Not authorized for implementation.
 
 [Planning index](../plans.md) · [Virtue Crew parity](virtue-crew-parity.md#notifications)
 
@@ -152,7 +154,9 @@ Each slice is one PR with a user-visible outcome.
 
 ### Slice 1 · Notifications on this device, for direct messages
 
-Status: proposed. Gates: mockup review of the Notifications page. Parity: N1, N5.
+- **Status:** proposed
+- **Gates:** mockup review of the Notifications page
+- **Parity:** N1, N5
 
 A member opens **Notifications** from the account menu, turns on direct
 messages for this device, and gets an alert when someone messages them.
@@ -167,7 +171,11 @@ messages for this device, and gets an alert when someone messages them.
 
 ### Slice 2 · Chat, Announcements, and reactions
 
-Status: proposed. Depends on: Slice 1. Parity: C14, N3.
+- **Status:** proposed
+- **Depends on:** Slice 1
+- **Parity:** C14, N3
+
+The slice covers:
 
 - The three categories, with grouping for Community Chat.
 - Mute for Community Chat and for Announcements (parity row C14).
@@ -175,7 +183,11 @@ Status: proposed. Depends on: Slice 1. Parity: C14, N3.
 
 ### Slice 3 · Meetups
 
-Status: proposed. Depends on: Slice 1. Parity: N3.
+- **Status:** proposed
+- **Depends on:** Slice 1
+- **Parity:** N3
+
+The slice covers:
 
 - Invitations, changes, replies to the organizer, and a reminder before a
   confirmed Meetup starts.
@@ -186,7 +198,11 @@ Status: proposed. Depends on: Slice 1. Parity: N3.
 
 ### Slice 4 · Quiet hours and pause
 
-Status: proposed. Depends on: Slice 1. Parity: N4.
+- **Status:** proposed
+- **Depends on:** Slice 1
+- **Parity:** N4
+
+The slice covers:
 
 - Quiet hours with a start and end, per device, in the device's time zone.
 - Pause for one hour or 24 hours.
@@ -194,8 +210,11 @@ Status: proposed. Depends on: Slice 1. Parity: N4.
 
 ### Slice 5 · Prompts and owner tools
 
-Status: proposed. Depends on: Slice 1. Parity: N6, N7, X2. The admin role, once it
-exists, gets the same tools.
+- **Status:** proposed
+- **Depends on:** Slice 1
+- **Parity:** N6, N7, X2
+
+The admin role, once it exists, gets the same tools.
 
 - A prompt to turn notifications on, at most once a week for each member, shown
   on one device only and never during onboarding.
@@ -205,8 +224,13 @@ exists, gets the same tools.
 
 ### Slice 6 · Android push
 
-Status: proposed. Depends on: Slice 1. Gates: separate authorization for a
-Firebase project, its credentials, and the egress it needs. Parity: N2, X3.
+- **Status:** proposed
+- **Depends on:** Slice 1
+- **Gates:** separate authorization for a Firebase project, its credentials, and
+  the egress it needs
+- **Parity:** N2, X3
+
+The slice covers:
 
 - Firebase Cloud Messaging as a second transport on the same queue.
 - A tap opens the right page in the app.
@@ -218,7 +242,11 @@ Read with the [native app plan](native-app-and-calendar.md).
 
 ### Slice 7 · Daily check-ins
 
-Status: proposed. Depends on: Slice 1, Slice 4. Parity: N3.
+- **Status:** proposed
+- **Depends on:** Slice 1, Slice 4
+- **Parity:** N3
+
+The slice covers:
 
 - The owner turns check-ins on and writes the title and message.
 - A member opts in on a device and picks two times.

@@ -3,96 +3,142 @@ import { checkPlanDocs, indexProblems, planProblems } from "./plan-status.ts";
 
 const path = "docs/plans/x.md";
 const names = new Set(["x.md", "other.md"]);
-const plan = (body: string, status = "Status: active.") => `# Plan\n\n${status}\n\n${body}\n`;
+const plan = (body: string, status = "**Status:** active") => `# Plan\n\n${status}\n\n${body}\n`;
 const problems = (body: string) => planProblems(path, plan(body), names);
+/** A slice section whose field list holds the given items, each without its leading "- **" marker syntax. */
+const section = (title: string, ...items: string[]) => `## ${title}\n\n${items.map((item) => `- **${item.replace(": ", ":** ")}`).join("\n")}\n`;
+const FORMAT = "Expected a field list directly under the heading: - **Status:**";
 
 describe("plan status line", () => {
-  it.each(["proposed", "active", "complete", "superseded"])("accepts %s followed by a period, semicolon, or the line end", (state) => {
-    expect(planProblems(path, plan("", `Status: ${state}.`), names)).toEqual([]);
-    expect(planProblems(path, plan("", `Status: ${state}; see below`), names)).toEqual([]);
-    expect(planProblems(path, plan("", `Status: ${state}`), names)).toEqual([]);
+  it.each(["proposed", "active", "complete", "superseded"])("accepts %s alone on the line", (state) => {
+    expect(planProblems(path, plan("", `**Status:** ${state}`), names)).toEqual([]);
   });
 
-  it("rejects other words, capitals, and a state followed by more words", () => {
-    for (const status of ["Status: Proposed.", "Status: proposed on Dec 12, 2026.", "Status: done."]) {
+  it("accepts an explanation in its own paragraph", () => {
+    expect(planProblems(path, plan("", "**Status:** active\n\nProposed on Dec 12, 2026."), names)).toEqual([]);
+  });
+
+  it("rejects other words, capitals, trailing text, and a period", () => {
+    for (const status of ["**Status:** Proposed", "**Status:** proposed on Dec 12, 2026", "**Status:** done", "**Status:** active.", "**Status:** active; see below"]) {
       const found = planProblems(path, plan("", status), names);
       expect(found).toHaveLength(1);
       expect(found[0]).toMatch(/^docs\/plans\/x\.md:3: .*proposed \| active \| complete \| superseded/);
     }
   });
 
+  it("rejects the old Status line and shows the new form", () => {
+    const found = planProblems(path, plan("", "Status: active. Some explanation."), names);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^docs\/plans\/x\.md:3: .*old Status line.*\*\*Status:\*\* <proposed/);
+  });
+
   it("requires the line within ten lines after the heading", () => {
     expect(planProblems(path, "# Plan\n\nNo status here.\n", names)).toEqual([expect.stringMatching(/^docs\/plans\/x\.md:1: .*Status:/)]);
-    const late = `# Plan\n${"\n".repeat(10)}Status: active.\n`;
+    const late = `# Plan\n${"\n".repeat(10)}**Status:** active\n`;
     expect(planProblems(path, late, names)).toHaveLength(1);
   });
 });
 
-describe("slice status lines", () => {
+describe("slice field lists", () => {
   it.each([
-    "proposed.",
-    "authorized on Dec 11, 2026.",
-    "in progress.",
-    "merged in #141.",
-    "merged in #159 and #164.",
-    "merged in #1, #2, and #3.",
-    "not kept.",
-    "superseded by [Other](other.md#a).",
-    "superseded by Slice 4 of the other plan.",
+    "proposed",
+    "authorized on Dec 11, 2026",
+    "in progress",
+    "merged in #141",
+    "merged in #159 and #164",
+    "merged in #1, #2, and #3",
+    "not kept",
+    "superseded by [Other](other.md#a)",
+    "superseded by Slice 4 of the other plan",
   ])("accepts %s", (status) => {
-    expect(problems(`## Slice 1: One\n\nStatus: ${status}\n`)).toEqual([]);
+    expect(problems(section("Slice 1: One", `Status: ${status}`))).toEqual([]);
   });
 
-  it("accepts free text after the state and fields", () => {
-    expect(problems("## Slice 1: One\n\nStatus: merged in #2. Followed up in Slice 2. Gates: not a field here.\n")).toEqual([]);
+  it("accepts prose in its own paragraph after the list", () => {
+    expect(problems(`${section("Slice 1: One", "Status: merged in #2")}\nFollowed up in Slice 2. Gates: not a field here.\n`)).toEqual([]);
   });
 
   it("rejects an unknown or misspelled state and names the slice and expected format", () => {
-    for (const status of ["Merged in #2.", "implemented in #2.", "proposed", "authorized on December 11, 2026.", "authorized on Dec 11 2026."]) {
-      const found = problems(`## Slice 7: Seven\n\nStatus: ${status}\n`);
+    for (const status of ["Merged in #2", "implemented in #2", "proposed.", "authorized on December 11, 2026", "authorized on Dec 11 2026", "authorized on Dec 11, 2026."]) {
+      const found = problems(section("Slice 7: Seven", `Status: ${status}`));
       expect(found).toHaveLength(1);
       expect(found[0]).toMatch(/^docs\/plans\/x\.md:7: /);
       expect(found[0]).toContain('"7"');
-      expect(found[0]).toContain(
-        "Expected: Status: <proposed | authorized on Mon D, YYYY | in progress | merged in #N | not kept | superseded by …>.[ Depends on: ….][ Gates: ….][ Parity: ….]",
-      );
+      expect(found[0]).toContain(FORMAT);
     }
   });
 
   it("rejects a merged slice with no PR", () => {
-    const found = problems("## Slice 1: One\n\nStatus: merged.\n");
+    const found = problems(section("Slice 1: One", "Status: merged"));
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(/merged.*PR/);
   });
 
   it("rejects superseded with nothing named", () => {
-    expect(problems("## Slice 1: One\n\nStatus: superseded by .\n")).toHaveLength(1);
+    expect(problems("## Slice 1: One\n\n- **Status:** superseded by \n")).toHaveLength(1);
   });
 
-  it("joins a wrapped status paragraph", () => {
-    expect(problems("## Slice 1: One\n\nStatus: authorized on Dec 11,\n2026. Gates: mockup\nreview.\n")).toEqual([]);
+  it("rejects the old Status line and shows the new form", () => {
+    for (const status of ["Status: proposed.", "Status: proposed. Gates: a decision."]) {
+      const found = problems(`## Slice 3: Three\n\n${status}\n`);
+      expect(found).toHaveLength(1);
+      expect(found[0]).toMatch(/^docs\/plans\/x\.md:7: .*"3".*old Status line/);
+      expect(found[0]).toContain(FORMAT);
+    }
   });
 
-  it("reads fields in any order and values with commas and links", () => {
+  it("reads fields in any order, with commas, links, and periods in values", () => {
     expect(
       problems(
-        "## Slice 1: One\n\nStatus: proposed.\n\n## Slice 2: Two\n\nStatus: proposed. Parity: M12, H5 and AD1. Gates: a decision, then a [mockup](other.md#m). Depends on: Slice 1.\n",
+        `${section("Slice 1: One", "Status: proposed")}\n${section("Slice 2: Two", "Status: proposed", "Parity: M12, H5 and AD1", "Gates: a decision, then a [mockup](other.md#m). v1.2 ships first", "Depends on: Slice 1")}`,
       ),
     ).toEqual([]);
   });
 
+  it("joins indented continuation lines onto their item", () => {
+    const wrapped = "## Slice 1: One\n\n- **Status:** proposed\n- **Depends on:** [Other plan](other.md#a),\n  [Another](other.md#b)\n- **Gates:** mockup\n  review\n";
+    expect(problems(wrapped)).toEqual([]);
+    expect(problems(wrapped.replace("other.md#b", "gone.md#b"))).toEqual([expect.stringContaining("gone.md")]);
+  });
+
   it("rejects a field given twice", () => {
-    const found = problems("## Slice 1: One\n\nStatus: proposed. Gates: a. Gates: b.\n");
+    const found = problems(section("Slice 1: One", "Status: proposed", "Gates: a", "Gates: b"));
     expect(found).toHaveLength(1);
     expect(found[0]).toContain("Gates");
   });
 
-  it("rejects a field without a closing period", () => {
-    expect(problems("## Slice 1: One\n\nStatus: proposed. Gates: a decision\n")).toHaveLength(1);
+  it("rejects an unknown field and an item that is not a field", () => {
+    const unknown = problems(section("Slice 1: One", "Status: proposed", "Owner: me"));
+    expect(unknown).toHaveLength(1);
+    expect(unknown[0]).toContain("Owner");
+    const other = problems("## Slice 1: One\n\n- **Status:** proposed\n- something else\n");
+    expect(other).toHaveLength(1);
+    expect(other[0]).toContain("something else");
+  });
+
+  it("rejects an empty field and a Status that is not first", () => {
+    expect(problems("## Slice 1: One\n\n- **Status:** proposed\n- **Gates:**\n")).toHaveLength(1);
+    expect(problems("## Slice 1: One\n\n- **Status:** proposed\n- **Status:** proposed\n")).toHaveLength(1);
+  });
+
+  it("rejects prose directly after the list, with no blank line", () => {
+    const found = problems("## Slice 1: One\n\n- **Status:** proposed\nSome prose.\n");
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("blank line");
+  });
+
+  it.each(["- scope item", "* scope item", "+ scope item", "1. scope item"])("rejects a list right after the field list: %s", (item) => {
+    const found = problems(`## Slice 1: One\n\n- **Status:** proposed\n\n${item}\n`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("lead-in");
+  });
+
+  it("accepts a lead-in sentence before a list", () => {
+    expect(problems("## Slice 1: One\n\n- **Status:** proposed\n\nThe slice covers:\n\n- scope item\n")).toEqual([]);
   });
 
   it("rejects Parity items that are not row ids", () => {
-    const found = problems("## Slice 1: One\n\nStatus: proposed. Parity: M12, twelve.\n");
+    const found = problems(section("Slice 1: One", "Status: proposed", "Parity: M12, twelve"));
     expect(found).toHaveLength(1);
     expect(found[0]).toContain("twelve");
   });
@@ -103,38 +149,38 @@ describe("slice headings", () => {
     const found = problems(`${heading}\n\nSome text.\n`);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(/^docs\/plans\/x\.md:5: /);
-    expect(found[0]).toContain("Expected: Status:");
+    expect(found[0]).toContain(FORMAT);
   });
 
-  it("treats any H2 or H3 with a status line as a slice, and ignores other headings", () => {
+  it("treats any H2 or H3 with a status item as a slice, and ignores other headings", () => {
     expect(problems("## Background\n\nText.\n\n#### Slice 9: not a slice section\n\nText.\n")).toEqual([]);
-    const found = problems("## Pilot\n\nStatus: nonsense.\n");
+    const found = problems("## Pilot\n\n- **Status:** nonsense\n");
     expect(found).toHaveLength(1);
     expect(found[0]).toContain('"Pilot"');
   });
 });
 
 describe("dependencies", () => {
-  const slices = "## Slice 1: One\n\nStatus: proposed.\n\n## 2. Two\n\nStatus: proposed.\n\n";
+  const slices = `${section("Slice 1: One", "Status: proposed")}\n${section("2. Two", "Status: proposed")}\n`;
 
   it("accepts slices of the same plan, plan links, and free text", () => {
     expect(
-      problems(`${slices}### Slice P2a — Three\n\nStatus: proposed. Depends on: Slice 1, Slice 2, and Slice P2a, [Other plan](other.md#anchor), the CI run finishing.\n`),
+      problems(`${slices}${section("Slice P2a — Three", "Status: proposed", "Depends on: Slice 1, Slice 2, and Slice P2a, [Other plan](other.md#anchor), the CI run finishing").replace("## ", "### ")}`),
     ).toEqual([]);
   });
 
   it("does not split inside a link", () => {
-    expect(problems(`${slices}## Slice 3: Three\n\nStatus: proposed. Depends on: [Chat, and more](other.md).\n`)).toEqual([]);
+    expect(problems(`${slices}${section("Slice 3: Three", "Status: proposed", "Depends on: [Chat, and more](other.md)")}`)).toEqual([]);
   });
 
   it("rejects an unknown slice", () => {
-    const found = problems(`${slices}## Slice 3: Three\n\nStatus: proposed. Depends on: Slice 8.\n`);
+    const found = problems(`${slices}${section("Slice 3: Three", "Status: proposed", "Depends on: Slice 8")}`);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(/^docs\/plans\/x\.md:\d+: .*"3".*Slice 8/);
   });
 
   it("rejects a link to a missing plan file", () => {
-    const found = problems(`${slices}## Slice 3: Three\n\nStatus: proposed. Depends on: [Gone](gone.md#a).\n`);
+    const found = problems(`${slices}${section("Slice 3: Three", "Status: proposed", "Depends on: [Gone](gone.md#a)")}`);
     expect(found).toHaveLength(1);
     expect(found[0]).toContain("gone.md");
   });
@@ -144,7 +190,7 @@ describe("status tables", () => {
   it("rejects a table with a Status column", () => {
     const found = problems("| Slice | Status |\n| --- | --- |\n| 1 | Proposed |\n");
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatch(/^docs\/plans\/x\.md:5: .*no longer carry slice tables.*Status line/);
+    expect(found[0]).toMatch(/^docs\/plans\/x\.md:5: .*no longer carry slice tables.*Status item/);
   });
 
   it("accepts tables without a Status column", () => {
@@ -154,7 +200,7 @@ describe("status tables", () => {
 
 describe("fenced code", () => {
   it("ignores headings, status lines, and tables inside fences", () => {
-    const body = "```\n## Slice 1: Example\n\nStatus: bogus.\n\n| A | Status |\n| - | - |\n```\n\n~~~md\n## 9. Example\n~~~\n";
+    const body = "```\n## Slice 1: Example\n\n- **Status:** bogus\n\n| A | Status |\n| - | - |\n```\n\n~~~md\n## 9. Example\n~~~\n";
     expect(problems(body)).toEqual([]);
   });
 });
@@ -186,7 +232,7 @@ describe("checkPlanDocs", () => {
   it("combines index and plan problems and counts what it read", () => {
     const result = checkPlanDocs(
       "# Index\n\n| Document | Read when |\n| --- | --- |\n| [x](plans/x.md) | r |\n",
-      [{ name: "x.md", text: plan("## Slice 1: One\n\nStatus: proposed.\n") }],
+      [{ name: "x.md", text: plan("## Slice 1: One\n\n- **Status:** proposed\n") }],
     );
     expect(result).toEqual({ problems: [], plans: 1, slices: 1 });
     expect(checkPlanDocs("# Index\n", [{ name: "x.md", text: "# P\n" }]).problems).toHaveLength(2);

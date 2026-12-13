@@ -1,9 +1,11 @@
 # Community Admin
 
-Status: active. Slices 1 to 3 and 5 to 9 have shipped or been superseded. The
-design for Slice 4 was confirmed on Dec 11, 2026, and Slice 4 is paused. Slices
-10 to 15, the admin role and admin tools carried from Virtue Crew, were
-proposed on Dec 12, 2026 and are not authorized.
+**Status:** active
+
+Slices 1 to 3 and 5 to 9 have shipped or been superseded. The design for Slice 4
+was confirmed on Dec 11, 2026, and Slice 4 is paused. Slices 10 to 15, the admin
+role and admin tools carried from Virtue Crew, were proposed on Dec 12, 2026 and
+are not authorized.
 
 The owner-only Admin landing page groups settings for the selected community.
 Follow the [UI style guide](../ui-style-guide.md) for section names.
@@ -23,7 +25,9 @@ first among the admin tools.
 
 ## Slice 1 · Admin Settings
 
-Status: merged in #12. Tested before merge.
+- **Status:** merged in #12
+
+Tested before merge.
 
 | Section | First iteration |
 | --- | --- |
@@ -62,8 +66,9 @@ summary points owners to the [individual field policies](#slice-7--per-field-sha
 
 ## Slice 2 · Suspend and Restore Member Access
 
-Status: merged in #21. Depends on: Slice 1, [member
-directory](members-directory.md), the sharing decision below.
+- **Status:** merged in #21
+- **Depends on:** Slice 1, [member directory](members-directory.md), the sharing
+  decision below
 
 Add an owner-only membership list in **Members & Invitations** with **Active**
 and **Suspended** views. Show the community display name, role, and access status.
@@ -93,7 +98,7 @@ reuses the same profile with the member's saved sharing choices intact.
 
 ## Slice 3 · Private Only Profile Dates
 
-Status: superseded by [Slice 7](#slice-7--per-field-sharing-controls).
+- **Status:** superseded by [Slice 7](#slice-7--per-field-sharing-controls)
 
 The original proposal applied one privacy mode to every date field in a
 community. The approved replacement uses each field’s own sharing policy and
@@ -101,10 +106,13 @@ retires the original Profile Dates enable switch.
 
 ## Slice 4 · Ownership Transfer
 
-Status: proposed. Depends on: the [account lifecycle
-rules](accounts-and-owner-access.md), the confirmed acceptance flow below.
-Gates: the user resuming implementation. Design confirmed on Dec 11, 2026;
-implementation is paused until the user resumes it.
+- **Status:** proposed
+- **Depends on:** the [account lifecycle rules](accounts-and-owner-access.md),
+  the confirmed acceptance flow below
+- **Gates:** the user resuming implementation
+
+Design confirmed on Dec 11, 2026; implementation is paused until the user
+resumes it.
 
 Design a community-scoped transfer in which the recipient explicitly accepts
 before the current owner steps down. Keep at least one active owner throughout.
@@ -152,8 +160,11 @@ at phone and desktop widths.
 
 ## Slice 5 · Personal Dark Mode
 
-Status: merged in #35. Depends on: the shared application theme tokens, an
-approved dark baseline for shared controls. Merged with the shared dark palette.
+- **Status:** merged in #35
+- **Depends on:** the shared application theme tokens, an approved dark baseline
+  for shared controls
+
+Merged with the shared dark palette.
 
 Give viewers a **Light** or **Dark** setting. Use **Light** by default on every
 device; the device color scheme does not choose the mode. Persist the choice
@@ -188,8 +199,11 @@ shared dark accents with a dark version of each community palette.
 
 ## Slice 6 · Community Dark Themes and Preview
 
-Status: merged in #51. Depends on: Slice 5. The dark Grove, Clay, and Ink
-variants were design-approved with computed contrast and in-app prototypes.
+- **Status:** merged in #51
+- **Depends on:** Slice 5
+
+The dark Grove, Clay, and Ink variants were design-approved with computed
+contrast and in-app prototypes.
 
 Each community palette has a light and a dark version. The viewer's display
 mode chooses the version; the owner chooses the palette. In **Admin →
@@ -269,8 +283,10 @@ toast.
 
 ## Slice 7 · Per-Field Sharing Controls
 
-Status: merged in #26. Depends on: the [Profile Fields](profile-fields.md)
-baseline. Supersedes Slice 3.
+- **Status:** merged in #26
+- **Depends on:** the [Profile Fields](profile-fields.md) baseline
+
+Supersedes Slice 3.
 
 Add a sharing policy to each field in **Admin → Profile Fields**. Owners
 choose which audiences a field offers. Members choose the audience for their
@@ -308,7 +324,8 @@ disabled dates stay archived and private until individually restored and shared.
 
 ## Slice 8 · Share With Selected Members
 
-Status: merged in #52. Depends on: Slice 7, [member directory](members-directory.md).
+- **Status:** merged in #52
+- **Depends on:** Slice 7, [member directory](members-directory.md)
 
 An owner can offer **Selected Members** for a field. The member entering the
 value picks recipients from the active members of that community.
@@ -403,10 +420,11 @@ Group-wide and role-based audiences need a separate design.
 
 ## Slice 9 · Community-Visible Fields
 
-Status: merged in #81. Depends on: Slice 7, an approved low-sensitivity field
-type and use case. Volunteer interests was confirmed as the eligible field and
-the slice was authorized on Dec 11, 2026. Profile Dates remain
-member-controlled or private.
+- **Status:** merged in #81
+- **Depends on:** Slice 7, an approved low-sensitivity field type and use case
+
+Volunteer interests was confirmed as the eligible field and the slice was
+authorized on Dec 11, 2026. Profile Dates remain member-controlled or private.
 
 Owners can add a **Choice** field, such as **Volunteer interests**, in
 **Admin → Profile Fields**. Members tick any of the options the owner defines,
@@ -487,8 +505,11 @@ standing in another, and nothing shows a member's other memberships.
 
 ## Slice 10 · Admin Role
 
-Status: proposed. Depends on: Slice 2. Gates: mockup review of the member access
-list and the Admin page as an admin sees it. Parity: AD1.
+- **Status:** proposed
+- **Depends on:** Slice 2
+- **Gates:** mockup review of the member access list and the Admin page as an
+  admin sees it
+- **Parity:** AD1
 
 **Outcome** The owner appoints members as admins, so one person no longer has
 to run the community alone.
@@ -533,7 +554,9 @@ and that an admin of one community has no power in another.
 
 ## Slice 11 · Activity Log
 
-Status: proposed. Depends on: Slice 10. Parity: S4.
+- **Status:** proposed
+- **Depends on:** Slice 10
+- **Parity:** S4
 
 Reference: [`admin-activity.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/admin-activity.ts).
 
@@ -554,8 +577,10 @@ earlier name, deletion at 90 days, and isolation.
 
 ## Slice 12 · Add a Member Directly
 
-Status: proposed. Depends on: Slice 10, email-free sign-in in [sign-in and
-email](community-email-policy.md). Parity: J2.
+- **Status:** proposed
+- **Depends on:** Slice 10, email-free sign-in in [sign-in and
+  email](community-email-policy.md)
+- **Parity:** J2
 
 Reference: `POST members` in [`members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts).
 
@@ -578,7 +603,9 @@ community can use it without revealing that membership.
 
 ## Slice 13 · Remove a Member for Good
 
-Status: proposed. Depends on: Slice 10, Slice 11. Parity: AD3.
+- **Status:** proposed
+- **Depends on:** Slice 10, Slice 11
+- **Parity:** AD3
 
 Reference: `DELETE members/:id` in [`members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts).
 
@@ -602,8 +629,11 @@ admin.
 
 ## Slice 14 · Reminders to Members
 
-Status: proposed. Depends on: Slice 10. Parity: AD6, H7, N7. Closes only the
-reminder part of N7.
+- **Status:** proposed
+- **Depends on:** Slice 10
+- **Parity:** AD6, H7, N7
+
+Closes only the reminder part of N7.
 
 Reference: `POST members/:id/reminders` and `me/reminders` in
 [`members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts).
@@ -623,7 +653,11 @@ reminder of a type at a time, and isolation.
 
 ## Slice 15 · Last Active
 
-Status: proposed. Depends on: Slice 10. Parity: A5, AD2. Closes only part of AD2.
+- **Status:** proposed
+- **Depends on:** Slice 10
+- **Parity:** A5, AD2
+
+Closes only part of AD2.
 
 Reference: `POST auth/activity` in [`auth.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/auth.ts).
 

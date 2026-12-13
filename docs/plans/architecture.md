@@ -1,7 +1,9 @@
 # Architecture options
 
-Status: active. Initial stack and shared SQLite tenancy are selected and in use;
-operational decisions remain.
+**Status:** active
+
+Initial stack and shared SQLite tenancy are selected and in use; operational
+decisions remain.
 
 [Planning index](../plans.md)
 

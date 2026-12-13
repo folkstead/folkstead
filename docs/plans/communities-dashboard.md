@@ -1,6 +1,8 @@
 # Communities Dashboard
 
-Status: complete. All four slices have shipped.
+**Status:** complete
+
+All four slices have shipped.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [First community journey](first-community-journey.md) ·
@@ -27,8 +29,8 @@ Announcements. Slice 3 was approved for implementation after Slice 2 merged.
 
 ## Slice 1 — Meetup overview
 
-Status: merged in #24. Depends on: existing community memberships and Meetup
-priorities.
+- **Status:** merged in #24
+- **Depends on:** existing community memberships and Meetup priorities
 
 **Upcoming Meetups** shows the next five confirmed Meetups across eligible
 communities, ordered by soonest start, regardless of the member's RSVP.
@@ -91,8 +93,9 @@ route, states, and source links.
 
 ## Slice 2 — Unread Announcements
 
-Status: merged in #27. Depends on: Slice 1, [Community Chat Slice
-1](community-chat.md#slice-1--community-chat-and-announcements).
+- **Status:** merged in #27
+- **Depends on:** Slice 1, [Community Chat Slice
+  1](community-chat.md#slice-1--community-chat-and-announcements)
 
 Add **Unread Announcements** to the dashboard after
 [Community Chat Slice 1](community-chat.md#slice-1--community-chat-and-announcements)
@@ -118,8 +121,9 @@ scannable and message content remains in the authorized feed.
 
 ## Slice 3 — Unread Community Chat
 
-Status: merged in #31. Depends on: Slice 2, [Community Chat Slice
-1](community-chat.md#slice-1--community-chat-and-announcements).
+- **Status:** merged in #31
+- **Depends on:** Slice 2, [Community Chat Slice
+  1](community-chat.md#slice-1--community-chat-and-announcements)
 
 Add **Unread Community Chat** as a separate section after reviewing the
 Announcements slice. List communities with unread Community Chat and link
@@ -145,8 +149,10 @@ has cleared.
 
 ## Slice 4 — Agenda layout and community marks
 
-Status: merged in #141. Depends on: Slice 3. Approved as the "C · Agenda"
-design of a three-variant mockup review.
+- **Status:** merged in #141
+- **Depends on:** Slice 3
+
+Approved as the "C · Agenda" design of a three-variant mockup review.
 
 Redesign the page so the week reads like an agenda and each row says which
 community it belongs to at a glance. Behavior, requests, loading, refresh, error,

@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { headingAnchor, parsePlans } from "./plan-status.ts";
 import { readySlices, runQuery, statusSlices } from "./plan-queries.ts";
 
-const plan = (body: string) => `# Plan\n\nStatus: active.\n\n${body}\n`;
-const slice = (title: string, status: string) => `## ${title}\n\nStatus: ${status}\n`;
+const plan = (body: string) => `# Plan\n\n**Status:** active\n\n${body}\n`;
+const slice = (title: string, status: string, ...fields: string[]) =>
+  `## ${title}\n\n${[`Status: ${status}`, ...fields].map((field) => `- **${field.replace(": ", ":** ")}`).join("\n")}\n`;
 const doc = (name: string, ...slices: string[]) => ({ name, text: plan(slices.join("\n")) });
 const infos = (...docs: { name: string; text: string }[]) => parsePlans(docs);
 const readyIds = (...docs: { name: string; text: string }[]) => readySlices(infos(...docs), false).map((row) => `${row.plan}:${row.slice.id}`);
@@ -16,7 +17,7 @@ describe("heading anchors", () => {
   });
 
   it("numbers repeated headings the way GitHub does", () => {
-    const [info] = infos(doc("a.md", slice("Slice 1: Same", "proposed."), slice("Slice 1: Same", "proposed.")));
+    const [info] = infos(doc("a.md", slice("Slice 1: Same", "proposed"), slice("Slice 1: Same", "proposed")));
     expect(info?.slices.map((s) => s.anchor)).toEqual(["slice-1-same", "slice-1-same-1"]);
   });
 });
@@ -26,12 +27,12 @@ describe("parsePlans", () => {
     const [info] = infos(
       doc(
         "a.md",
-        slice("Slice 1: One", "proposed."),
-        slice("Slice 2: Two", "authorized on Dec 11, 2026. Depends on: Slice 1, [Other](b.md#slice-1-x). Gates: mockup review. Parity: M12, K3."),
-        slice("Slice 3: Three", "in progress."),
-        slice("Slice 4: Four", "merged in #159 and #164."),
-        slice("Slice 5: Five", "not kept."),
-        slice("Slice 6: Six", "superseded by [Other](b.md#slice-1-x)."),
+        slice("Slice 1: One", "proposed"),
+        slice("Slice 2: Two", "authorized on Dec 11, 2026", "Depends on: Slice 1, [Other](b.md#slice-1-x)", "Gates: mockup review", "Parity: M12, K3"),
+        slice("Slice 3: Three", "in progress"),
+        slice("Slice 4: Four", "merged in #159 and #164"),
+        slice("Slice 5: Five", "not kept"),
+        slice("Slice 6: Six", "superseded by [Other](b.md#slice-1-x)"),
       ),
     );
     expect(info?.name).toBe("a.md");
@@ -54,7 +55,7 @@ describe("parsePlans", () => {
 });
 
 describe("statusSlices", () => {
-  const docs = [doc("a.md", slice("Slice 1: One", "merged in #1."), slice("Slice 2: Two", "proposed.")), doc("b.md", slice("Slice 1: B", "proposed."))];
+  const docs = [doc("a.md", slice("Slice 1: One", "merged in #1"), slice("Slice 2: Two", "proposed")), doc("b.md", slice("Slice 1: B", "proposed"))];
 
   it("lists every slice of every plan in file order", () => {
     expect(statusSlices(infos(...docs), undefined)?.map((row) => `${row.plan}:${row.slice.id}`)).toEqual(["a.md:1", "a.md:2", "b.md:1"]);
@@ -68,39 +69,39 @@ describe("statusSlices", () => {
 });
 
 describe("ready", () => {
-  const auth = "authorized on Dec 11, 2026.";
+  const auth = "authorized on Dec 11, 2026";
 
   it("includes an authorized slice with no dependencies", () => {
     expect(readyIds(doc("a.md", slice("Slice 1: One", auth)))).toEqual(["a.md:1"]);
   });
 
   it("requires a same-plan dependency to be merged", () => {
-    const merged = doc("a.md", slice("Slice 1: One", "merged in #1."), slice("Slice 2: Two", `${auth} Depends on: Slice 1.`));
-    const open = doc("a.md", slice("Slice 1: One", "in progress."), slice("Slice 2: Two", `${auth} Depends on: Slice 1.`));
+    const merged = doc("a.md", slice("Slice 1: One", "merged in #1"), slice("Slice 2: Two", auth, "Depends on: Slice 1"));
+    const open = doc("a.md", slice("Slice 1: One", "in progress"), slice("Slice 2: Two", auth, "Depends on: Slice 1"));
     expect(readyIds(merged)).toEqual(["a.md:2"]);
     expect(readyIds(open)).toEqual([]);
   });
 
   it("resolves a cross-plan link by anchor", () => {
-    const user = doc("a.md", slice("Slice 1: One", `${auth} Depends on: [B one](b.md#slice-1-b).`));
-    expect(readyIds(user, doc("b.md", slice("Slice 1: B", "merged in #4.")))).toEqual(["a.md:1"]);
-    expect(readyIds(user, doc("b.md", slice("Slice 1: B", "proposed.")))).toEqual([]);
+    const user = doc("a.md", slice("Slice 1: One", auth, "Depends on: [B one](b.md#slice-1-b)"));
+    expect(readyIds(user, doc("b.md", slice("Slice 1: B", "merged in #4")))).toEqual(["a.md:1"]);
+    expect(readyIds(user, doc("b.md", slice("Slice 1: B", "proposed")))).toEqual([]);
   });
 
   it("leaves a link without an anchor, an unknown anchor, and free text unresolved", () => {
-    const b = doc("b.md", slice("Slice 1: B", "merged in #4."));
+    const b = doc("b.md", slice("Slice 1: B", "merged in #4"));
     for (const item of ["[B](b.md)", "[B](b.md#nope)", "the vendor confirms"]) {
-      const user = doc("a.md", slice("Slice 1: One", `${auth} Depends on: ${item}.`));
+      const user = doc("a.md", slice("Slice 1: One", auth, `Depends on: ${item}`));
       expect(readyIds(user, b)).toEqual([]);
     }
   });
 
   it("excludes a slice with gates", () => {
-    expect(readyIds(doc("a.md", slice("Slice 1: One", `${auth} Gates: mockup review.`)))).toEqual([]);
+    expect(readyIds(doc("a.md", slice("Slice 1: One", auth, "Gates: mockup review")))).toEqual([]);
   });
 
   it("excludes states other than authorized", () => {
-    for (const state of ["proposed.", "in progress.", "merged in #1.", "not kept.", "superseded by Slice 3."]) {
+    for (const state of ["proposed", "in progress", "merged in #1", "not kept", "superseded by Slice 3"]) {
       expect(readyIds(doc("a.md", slice("Slice 1: One", state)))).toEqual([]);
     }
   });
@@ -108,7 +109,7 @@ describe("ready", () => {
   it("with all, lists authorized slices with their reasons and resolution", () => {
     const rows = readySlices(
       infos(
-        doc("a.md", slice("Slice 1: One", "proposed."), slice("Slice 2: Two", `${auth} Depends on: Slice 1, an external call. Gates: review.`), slice("Slice 3: Three", auth)),
+        doc("a.md", slice("Slice 1: One", "proposed"), slice("Slice 2: Two", auth, "Depends on: Slice 1, an external call", "Gates: review"), slice("Slice 3: Three", auth)),
       ),
       true,
     );
@@ -126,8 +127,8 @@ describe("ready", () => {
 describe("runQuery", () => {
   const index = "| Plan |\n| --- |\n| [A](plans/a.md) |\n| [B](plans/b.md) |\n";
   const docs = [
-    doc("a.md", slice("Slice 1: One", "merged in #1."), slice("Slice 2: Two", "authorized on Dec 11, 2026. Depends on: Slice 1, call the vendor. Gates: review.")),
-    doc("b.md", slice("Slice 1: B", "authorized on Dec 11, 2026.")),
+    doc("a.md", slice("Slice 1: One", "merged in #1"), slice("Slice 2: Two", "authorized on Dec 11, 2026", "Depends on: Slice 1, call the vendor", "Gates: review")),
+    doc("b.md", slice("Slice 1: B", "authorized on Dec 11, 2026")),
   ];
   const run = (args: string[], plans = docs, indexText = index) => runQuery(args, indexText, plans);
 
@@ -146,7 +147,7 @@ describe("runQuery", () => {
   });
 
   it("resolves a filtered plan's cross-plan dependencies against all plans", () => {
-    const plans = [doc("a.md", slice("Slice 1: One", "proposed. Depends on: [B](b.md#slice-1-b).")), doc("b.md", slice("Slice 1: B", "merged in #4."))];
+    const plans = [doc("a.md", slice("Slice 1: One", "proposed", "Depends on: [B](b.md#slice-1-b)")), doc("b.md", slice("Slice 1: B", "merged in #4"))];
     expect(run(["status", "a"], plans, "| [A](plans/a.md) |\n| [B](plans/b.md) |\n").stdout).toBe("a.md  Slice 1  proposed");
   });
 
@@ -181,13 +182,13 @@ describe("runQuery", () => {
 
   it("lists only ready slices, or says none are", () => {
     expect(run(["ready"]).stdout).toBe("b.md  Slice 1  authorized on Dec 11, 2026");
-    const none = run(["ready"], [doc("a.md", slice("Slice 1: One", "proposed."))], "| [A](plans/a.md) |\n");
+    const none = run(["ready"], [doc("a.md", slice("Slice 1: One", "proposed"))], "| [A](plans/a.md) |\n");
     expect(none).toMatchObject({ code: 0, stdout: "No slices are ready." });
-    expect(run(["ready", "--json"], [doc("a.md", slice("Slice 1: One", "proposed."))], "| [A](plans/a.md) |\n").stdout).toBe("[]");
+    expect(run(["ready", "--json"], [doc("a.md", slice("Slice 1: One", "proposed"))], "| [A](plans/a.md) |\n").stdout).toBe("[]");
   });
 
   it("uses the heading when the id is not short", () => {
-    const result = runQuery(["status"], "| [A](plans/a.md) |\n", [doc("a.md", slice("Message bubbles", "proposed."))]);
+    const result = runQuery(["status"], "| [A](plans/a.md) |\n", [doc("a.md", slice("Message bubbles", "proposed"))]);
     expect(result.stdout).toBe("a.md  Message bubbles  proposed");
   });
 
@@ -200,7 +201,7 @@ describe("runQuery", () => {
   });
 
   it("refuses to answer when the plans fail the check", () => {
-    const result = run(["status"], [doc("a.md", "## Slice 1: One\n\nStatus: Merged.\n")], "| [A](plans/a.md) |\n");
+    const result = run(["status"], [doc("a.md", "## Slice 1: One\n\n- **Status:** Merged.\n")], "| [A](plans/a.md) |\n");
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("Run pnpm plans:check first");
     expect(result.stdout).toBe("");

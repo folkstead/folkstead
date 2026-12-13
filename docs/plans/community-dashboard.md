@@ -1,6 +1,8 @@
 # Community Dashboard
 
-Status: active. Slices 1 to 3 have shipped. Slice 4 remains proposed.
+**Status:** active
+
+Slices 1 to 3 have shipped. Slice 4 remains proposed.
 
 [Planning index](../plans.md) · [Communities Dashboard](communities-dashboard.md) ·
 [First community journey](first-community-journey.md) ·
@@ -48,8 +50,9 @@ choosing whether to build Slice 4.
 
 ## Slice 1 — Home and Meetup Priorities
 
-Status: merged in #34. Depends on: existing Welcome, community shell, and
-Upcoming Meetup priorities.
+- **Status:** merged in #34
+- **Depends on:** existing Welcome, community shell, and Upcoming Meetup
+  priorities
 
 **Approved entry behavior.** Evolve Welcome into Home at `/c/:slug/home`.
 Use Home in the existing desktop and phone navigation slot and open it from
@@ -115,8 +118,8 @@ the bottom navigation.
 
 ## Slice 2 — Unread Announcements and Chat
 
-Status: merged in #48. Depends on: Slice 1, the existing Announcements and Chat
-read positions.
+- **Status:** merged in #48
+- **Depends on:** Slice 1, the existing Announcements and Chat read positions
 
 Home shows **Announcements & Chat** under Needs Your Reply: one row for
 Announcements and one for Community Chat. Each row links to its feed in the
@@ -185,8 +188,9 @@ and the refresh on focus. It differs on purpose:
 
 ## Slice 3 — Updates to Your Meetups
 
-Status: merged in #49. Depends on: Slice 1, [Meetup change
-notices](meetup-follow-ups.md#3-meetup-change-notices).
+- **Status:** merged in #49
+- **Depends on:** Slice 1, [Meetup change
+  notices](meetup-follow-ups.md#3-meetup-change-notices)
 
 Home shows **Updates to Your Meetups** under Next Meetup when the member has
 [Meetup change notices](meetup-follow-ups.md#3-meetup-change-notices). Each
@@ -280,8 +284,10 @@ patterns above. It differs on purpose:
 
 ## Slice 4 — Recent Community Activity
 
-Status: proposed. Depends on: Slice 1, Slice 2. Gates: a decision that the feed
-adds value beyond those summaries. Parity: H4.
+- **Status:** proposed
+- **Depends on:** Slice 1, Slice 2
+- **Gates:** a decision that the feed adds value beyond those summaries
+- **Parity:** H4
 
 Consider a bounded, newest-first list of recent Announcements and Meetup
 posts, with each entry linking to an authorized source. Decide the event

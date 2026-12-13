@@ -1,8 +1,10 @@
 # Virtue Crew parity
 
-Status: active. Tracking plan with fifty-two parity decisions confirmed on Dec
-11 and 12, 2026. Every gap now has a slice in the plan for its product area; see
-[Build order](#build-order). First audit on Dec 11, 2026 compared Virtue Crew at
+**Status:** active
+
+Tracking plan with fifty-two parity decisions confirmed on Dec 11 and 12, 2026.
+Every gap now has a slice in the plan for its product area; see [Build
+order](#build-order). First audit on Dec 11, 2026 compared Virtue Crew at
 `129cfe1` with Folkstead `master` at `8bb5ac6`. This document records gaps and
 decisions. It does not authorize implementation, data migration, or a cutover;
 each gap needs its own plan, slice, and authorization.

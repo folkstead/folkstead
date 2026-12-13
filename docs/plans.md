@@ -16,7 +16,7 @@ explicit dependencies. Rules for writing plans and recording status live in
 | [Virtue Crew parity](plans/virtue-crew-parity.md) | Checking what Virtue Crew can do that Folkstead cannot yet, choosing the next slice, or updating a row after a slice merges |
 | [Virtue Crew migration](plans/virtue-crew-migration.md) | Planning how Virtue Crew's accounts and history arrive in Folkstead, or adding a parity feature that must receive its data |
 | [Monetization](plans/monetization.md) | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
-| [Plan status format](plans/plan-status-format.md) | Writing a slice's Status line, or planning how slice status is recorded and checked |
+| [Plan status format](plans/plan-status-format.md) | Writing a slice's Status item, or planning how slice status is recorded and checked |
 
 ## Platform and delivery
 

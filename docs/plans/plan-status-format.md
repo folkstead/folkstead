@@ -1,9 +1,11 @@
 # Plan status format
 
-Status: active. Proposed on Dec 12, 2026. Slice 1 started after the
-[CI conflicts and monorepo structure](ci-and-monorepo-structure.md) and
-[React reuse cleanup](react-reuse-cleanup.md) runs finished, because it changes
-CI, adds a tool to the Nx workspace, and touches both plans.
+**Status:** active
+
+Proposed on Dec 12, 2026. Slice 1 started after the [CI conflicts and monorepo
+structure](ci-and-monorepo-structure.md) and [React reuse
+cleanup](react-reuse-cleanup.md) runs finished, because it changes CI, adds a
+tool to the Nx workspace, and touches both plans.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
 
@@ -30,42 +32,59 @@ Three problems remain:
 
 ### Each slice section holds its status
 
-Each slice section starts with one status line from a fixed set of words:
+Each slice section starts with a field list, one field per line, with the
+status first:
 
 ```
-Status: merged in #141.
-Status: authorized on Dec 11, 2026. Gates: mockup review.
-Status: proposed. Depends on: Slice 8. Parity: M12.
+### Slice 3: Decline reason
+
+- **Status:** authorized on Dec 11, 2026
+- **Depends on:** Slice 1, Slice 2
+- **Gates:** mockup review
+- **Parity:** M12, M13
+
+Free prose goes here, as its own paragraph.
 ```
 
 - **States:** `proposed`, `authorized on <date>`, `in progress`,
-  `merged in #N`, `not kept`, and `superseded by <link>`. Free text may follow
-  after the fields.
-- **Optional fields:** `Depends on:` (slices in this plan, or linked slices in
-  another), `Gates:` (steps that must pass before implementation, such as a
-  mockup review or a decision), and `Parity:` (row ids in the
-  [Virtue Crew parity plan](virtue-crew-parity.md)).
-- **The delivering PR writes its own merge.** A slice PR sets its line to
-  `merged in #N` with its own PR number, which becomes true when it merges.
-  Nothing is edited after merge, so status can go stale only when a PR is
-  abandoned.
+  `merged in #N`, `not kept`, and `superseded by <link>`. Explanation goes in
+  its own paragraph after the list.
+- **Optional fields:** `Depends on` (slices in this plan, or linked slices in
+  another), `Gates` (steps that must pass before implementation, such as a
+  mockup review or a decision), and `Parity` (row ids in the
+  [Virtue Crew parity plan](virtue-crew-parity.md)). Each appears at most once.
+  A value runs to the end of the line and may wrap onto indented continuation
+  lines, so long links stay readable.
+- **Blank line, then prose.** The list ends at the first blank line. A list
+  must not follow it directly, because Markdown would render the two lists as
+  one; add a lead-in sentence such as "The slice covers:" first.
+- **Why a list.** Each field sits on its own line, so the status scans quickly
+  on GitHub, a slice PR changes only its own `Status` item, and no field needs
+  a closing period for the parser to find.
+- **The delivering PR writes its own merge.** A slice PR sets its `Status`
+  item to `merged in #N` with its own PR number, which becomes true when it
+  merges. Nothing is edited after merge, so status can go stale only when a PR
+  is abandoned.
 - **Authorization** is the `authorized` state, set through a reviewed PR like
   any decision. The prose list of approved plans in `AGENTS.md` is replaced by
-  a pointer to these lines.
+  a pointer to these items.
+
+A plan's own state is a single line under its title, `**Status:** active`,
+with any explanation in the paragraph after it.
 
 ### No slice tables in plans
 
 Plans drop their slice tables. Each slice PR edits only its own section, so
 there are no shared rows, and the coordinator's batched status PR is no longer
-needed. A plan's top Status line describes only the plan as a whole
+needed. A plan's top status line describes only the plan as a whole
 (proposed, active, complete, or superseded) and changes rarely. Order and
 conflict notes that tables carry today move into each slice's
-`Depends on:` field or its section.
+`Depends on` field or its section.
 
 ### A format check in CI
 
 A small strict TypeScript tool in `tools/`, with tests, fails CI when a slice
-status line is missing or malformed, a `merged` slice names no PR, or a
+field list is missing or malformed, a `merged` slice names no PR, or a
 dependency names a slice that does not exist. It runs in the Hygiene job,
 because docs-only pull requests skip the application jobs. Nothing is
 generated or committed.
@@ -127,7 +146,7 @@ touches them.
 
 ### Slice 1: Status rules and check
 
-Status: merged in #204.
+- **Status:** merged in #204
 
 The tool's format check lands in the Hygiene job. Every plan's slice sections
 get a valid status line, slice tables are removed, the stale lines above are
@@ -139,9 +158,11 @@ open, because it touches every plan.
 
 ### Slice 2: Status and ready commands
 
-Status: merged in #208. Depends on: Slice 1. Authorized by the user on Dec 12,
-2026, ahead of a demonstrated need, because the parser already exists and the
-next parallel run can use `ready` directly.
+- **Status:** merged in #208
+- **Depends on:** Slice 1
+
+Authorized by the user on Dec 12, 2026, ahead of a demonstrated need, because
+the parser already exists and the next parallel run can use `ready` directly.
 
 `pnpm plans:status [plan]` and `pnpm plans:ready [--all]`, with `--json`, as
 described above. `ready` lists authorized slices with no gates whose
@@ -151,10 +172,23 @@ confirm it.
 
 ### Slice 3: Show command
 
-Status: proposed. Depends on: Slice 2. Gates: plans with numbered decisions, or
-agents seen loading whole large plans for one slice.
+- **Status:** proposed
+- **Depends on:** Slice 2
+- **Gates:** plans with numbered decisions, or agents seen loading whole large
+  plans for one slice
 
 `show <plan> <slice>`, with `--json`, as described above.
+
+### Slice 4: Field lists
+
+- **Status:** merged in #209
+- **Depends on:** Slice 2
+
+The one-line, sentence-style status becomes the field list described above, and
+the plan's line becomes `**Status:** <state>`. The check rejects the old form
+with a message that shows the new one, every plan is converted in the same PR,
+and the template, `AGENTS.md`, and the skills describe the new shape. Agents
+stay the primary readers; the query output is unchanged.
 
 ## Considered and set aside
 
@@ -165,10 +199,18 @@ agents seen loading whole large plans for one slice.
   rows again.
 - **A generated ready-to-start file.** Every status change would rewrite one
   shared file.
-- **One file per slice.** Parallel slices would never share a file, but it
-  reverses the rule of adding slices to the area's existing plan, and the
-  status rules already remove the shared rows. Revisit if plan conflicts
-  return.
+- **One file per slice.** Parallel slices would never share a file, status
+  could live in each file's frontmatter, and an agent could read one slice
+  without the rest of its plan. But it reverses the rule of adding slices to
+  the area's existing plan, separates slices from the decisions they rely on,
+  turns short slices into many tiny files, and the status rules already
+  remove the shared rows. Revisit if plan conflicts return or agents keep
+  loading large plans for one slice; a script can turn each field list into
+  frontmatter.
+- **Frontmatter for the plan's own status.** It would give plans a second
+  format next to the slice field lists and separate the state from its
+  explanation, and plans need no frontmatter for discovery because the index
+  routes to them.
 - **Condensing shipped slices as a rule.** Optional tidying: `show` keeps what
   agents read small without it.
 

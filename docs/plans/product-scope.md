@@ -1,7 +1,8 @@
 # Product scope
 
-Status: active. Confirmed direction and initial scope; unresolved details are
-called out below.
+**Status:** active
+
+Confirmed direction and initial scope; unresolved details are called out below.
 
 [Planning index](../plans.md)
 

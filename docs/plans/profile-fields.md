@@ -4,10 +4,11 @@
 > implementation worker owns each test and implementation cycle. The coordinator
 > owns integration, Git, the pull request, and CI.
 
-Status: complete. The first slice and the additional widgets have shipped.
-Per-field sharing and Selected Members shipped through
-[Community Admin](community-admin.md) Slices 7 and 8, and the Choice type,
-limited to multiple selection, was added for
+**Status:** complete
+
+The first slice and the additional widgets have shipped. Per-field sharing and
+Selected Members shipped through [Community Admin](community-admin.md) Slices 7
+and 8, and the Choice type, limited to multiple selection, was added for
 [Community Admin Slice 9](community-admin.md#slice-9--community-visible-fields).
 Number and yes/no remain candidates with no plan.
 
@@ -118,7 +119,10 @@ and **Choice** gains single selection. Number and yes/no remain candidates.
 
 ### Slice A · Text, Link, and single-select Choice
 
-Status: merged in #127. Parity: D2. Authorized for PR 1 only on 2026-12-12.
+- **Status:** merged in #127
+- **Parity:** D2
+
+Authorized for PR 1 only on 2026-12-12.
 
 **Reference.** Virtue Crew's *About Me* is a fixed multiline field
 ([`client/src/profile.tsx#L216`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L216))
@@ -187,8 +191,11 @@ phone width.
 
 ### Slice B · Phone and Email
 
-Status: merged in #125. Parity: D3. Required is out of scope (Slice C); Text, Link, and
-single-select Choice are Slice A (PR 1).
+- **Status:** merged in #125
+- **Parity:** D3
+
+Required is out of scope (Slice C); Text, Link, and single-select Choice are
+Slice A (PR 1).
 
 **Outcome:** Owners add **Phone** and **Email** widgets in Admin → Profile
 Fields through the Widget toolbox, the **Add widget** menu, the Property
@@ -262,7 +269,9 @@ produces no migration; values live in `profile_date_entry.value` and grants in
 
 ### Slice C · Required
 
-Status: merged in #135. Authorized 2026-12-12 with merge on green CI.
+- **Status:** merged in #135
+
+Authorized 2026-12-12 with merge on green CI.
 
 **Outcome:** In Admin → Profile Fields, owners can mark any field Required in
 the Property Inspector: Date, Choice (single or multiple), Text, Link, Phone,
@@ -366,7 +375,7 @@ setup remains parity row J3's next step.
 
 ## First slice behavior
 
-Status: merged in #7.
+- **Status:** merged in #7
 
 ### Community settings
 

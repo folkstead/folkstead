@@ -1,14 +1,17 @@
-// Format check for docs/plans: each plan's status line, each slice's status line, no slice tables,
+// Format check for docs/plans: each plan's status line, each slice's field list, no slice tables,
 // and a planning index with exactly one row per plan file. See docs/plans/plan-status-format.md.
 
 const MONTHS = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec";
 const EXPECTED =
-  "Expected: Status: <proposed | authorized on Mon D, YYYY | in progress | merged in #N | not kept | superseded by …>.[ Depends on: ….][ Gates: ….][ Parity: ….]";
-const PLAN_STATUS = /^Status: (proposed|active|complete|superseded)(?:[.;]|$)/;
+  "Expected a field list directly under the heading: - **Status:** <proposed | authorized on Mon D, YYYY | in progress | merged in #N | not kept | superseded by …>, then optional - **Depends on:** …, - **Gates:** …, and - **Parity:** … items, one per line.";
+const PLAN_EXPECTED = "Expected a line **Status:** <proposed | active | complete | superseded>.";
+const PLAN_STATUS = /^\*\*Status:\*\* (proposed|active|complete|superseded)$/;
 const STATE = new RegExp(
-  `^(?:proposed|authorized on (?:${MONTHS}) \\d{1,2}, \\d{4}|in progress|merged in #\\d+(?:(?:, and |, | and )#\\d+)*|not kept)(?=\\.(?:\\s|$))`,
+  `^(?:proposed|authorized on (?:${MONTHS}) \\d{1,2}, \\d{4}|in progress|merged in #\\d+(?:(?:, and |, | and )#\\d+)*|not kept)$`,
 );
-const SENTENCE_END = /\.(?=\s|$)/;
+const FIELD = /^- \*\*([^*:]+):\*\* ?(.*)$/;
+const LIST_ITEM = /^(?:[-*+]|\d+\.)\s/;
+const FIELD_NAMES: ReadonlySet<string> = new Set(["Depends on", "Gates", "Parity"]);
 const LINK = /\[[^\]]*\]\(([^)]*)\)/g;
 const MASK = "";
 
@@ -112,37 +115,42 @@ function stateOf(text: string): Pick<SliceInfo, "state" | "authorizedOn" | "prs"
   return { state: "proposed", authorizedOn: null, prs: [] };
 }
 
-function parseSliceStatus(paragraph: string): Parsed {
-  let rest = paragraph.slice("Status:".length).trim();
-  const state = STATE.exec(rest)?.[0];
+function parseSliceStatus(block: string[]): Parsed {
+  const items: { name: string; value: string }[] = [];
+  for (const line of block) {
+    const field = FIELD.exec(line);
+    if (field !== null) {
+      items.push({ name: field[1] ?? "", value: (field[2] ?? "").trim() });
+    } else if (/^\s+\S/.test(line) && items.length > 0) {
+      const last = items[items.length - 1];
+      if (last !== undefined) last.value = `${last.value} ${line.trim()}`.trim();
+    } else if (line.startsWith("- ")) {
+      return { ok: false, reason: `"${line.trim()}" is not a field; fields are Status, Depends on, Gates, and Parity, written as - **Name:** value` };
+    } else {
+      return { ok: false, reason: `"${line.trim()}" directly follows the field list; leave a blank line after the list` };
+    }
+  }
+  const status = items[0];
+  if (status === undefined || status.name !== "Status") return { ok: false, reason: "Status must be the first item" };
   let info: Pick<SliceInfo, "state" | "authorizedOn" | "prs">;
-  if (state !== undefined) {
-    info = stateOf(state);
-    rest = rest.slice(state.length + 1).trim();
-  } else if (rest.startsWith("superseded by ")) {
-    const end = rest.search(SENTENCE_END);
-    if (end < 0 || rest.slice("superseded by ".length, end).trim() === "") return { ok: false, reason: "superseded by names nothing or has no closing period" };
+  if (STATE.test(status.value)) {
+    info = stateOf(status.value);
+  } else if (status.value.startsWith("superseded by ")) {
+    if (status.value.slice("superseded by ".length).trim() === "") return { ok: false, reason: "superseded by names nothing" };
     info = { state: "superseded", authorizedOn: null, prs: [] };
-    rest = rest.slice(end + 1).trim();
-  } else if (rest.startsWith("merged")) {
-    return { ok: false, reason: "a merged slice must name its PR, as merged in #N, followed by a period" };
+  } else if (status.value.startsWith("merged")) {
+    return { ok: false, reason: "a merged slice must name its PR, as merged in #N, with no trailing period" };
   } else {
-    return { ok: false, reason: "the state is not one of the allowed states, or lacks its closing period" };
+    return { ok: false, reason: "the state is not one of the allowed states, or has a trailing period" };
   }
   const seen = new Set<string>();
   let dependsOn: string[] = [];
   let gates: string | null = null;
   let parity: string[] = [];
-  for (;;) {
-    const field = /^(Depends on|Gates|Parity): /.exec(rest);
-    const name = field?.[1];
-    if (field === null || name === undefined) break;
+  for (const { name, value } of items.slice(1)) {
+    if (!FIELD_NAMES.has(name)) return { ok: false, reason: `${name} is not a field; fields are Status, Depends on, Gates, and Parity` };
     if (seen.has(name)) return { ok: false, reason: `${name} is given more than once` };
     seen.add(name);
-    const after = rest.slice(field[0].length);
-    const end = after.search(SENTENCE_END);
-    if (end < 0) return { ok: false, reason: `${name} must end with a period` };
-    const value = after.slice(0, end).trim();
     if (value === "") return { ok: false, reason: `${name} is empty` };
     if (name === "Depends on") dependsOn = splitList(value);
     if (name === "Gates") gates = value;
@@ -151,7 +159,6 @@ function parseSliceStatus(paragraph: string): Parsed {
       const bad = parity.filter((item) => !/^[A-Z]{1,2}\d+$/.test(item));
       if (bad.length > 0) return { ok: false, reason: `Parity items must be row ids such as M12, not ${bad.join(", ")}` };
     }
-    rest = after.slice(end + 1).trim();
   }
   return { ok: true, ...info, dependsOn, gates, parity };
 }
@@ -181,7 +188,7 @@ function tableProblems(path: string, lines: string[]): string[] {
     if (!line.trimStart().startsWith("|") || !/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(next)) return;
     const cells = line.split("|").map((cell) => cell.trim().toLowerCase());
     if (cells.includes("status")) {
-      found.push(`${path}:${index + 1}: Plans no longer carry slice tables. Remove this Status table; status lives in each slice's Status line.`);
+      found.push(`${path}:${index + 1}: Plans no longer carry slice tables. Remove this Status table; status lives in each slice's Status item.`);
     }
   });
   return found;
@@ -198,11 +205,14 @@ function inspectPlan(path: string, text: string, planNames: ReadonlySet<string>)
 
   const h1 = lines.findIndex((line) => line.startsWith("# "));
   const header = lines.slice(h1 + 1, h1 + 11);
-  const statusLine = h1 < 0 ? undefined : header.find((line) => line.startsWith("Status:"));
-  const planState = statusLine === undefined ? undefined : PLAN_STATUS.exec(statusLine)?.[1];
+  const statusLine = h1 < 0 ? undefined : header.find((line) => line.startsWith("**Status:**"));
+  const planState = statusLine === undefined ? undefined : PLAN_STATUS.exec(statusLine.trimEnd())?.[1];
   if (statusLine === undefined || planState === undefined) {
-    const at = statusLine === undefined ? Math.max(h1, 0) : h1 + 1 + header.indexOf(statusLine);
-    problems.push(`${path}:${at + 1}: The plan needs a status line within 10 lines of its heading. Expected: Status: <proposed | active | complete | superseded>. followed by optional text.`);
+    const old = h1 < 0 ? undefined : header.find((line) => line.startsWith("Status:"));
+    const shown = statusLine ?? old;
+    const at = shown === undefined ? Math.max(h1, 0) : h1 + 1 + header.indexOf(shown);
+    const lead = old !== undefined && statusLine === undefined ? "The plan uses the old Status line." : "The plan needs a status line within 10 lines of its heading.";
+    problems.push(`${path}:${at + 1}: ${lead} ${PLAN_EXPECTED} Put any explanation in its own paragraph after a blank line.`);
   }
 
   const slices: Slice[] = [];
@@ -213,20 +223,25 @@ function inspectPlan(path: string, text: string, planNames: ReadonlySet<string>)
     if (heading === undefined) return;
     const start = lines.findIndex((candidate, at) => at > index && candidate.trim() !== "");
     const first = lines[start];
-    const hasStatus = first?.startsWith("Status:") === true;
+    const id = sliceId(heading);
     const named = /^Slice \S+/.test(heading) || /^\d+[a-z]?\.\s/.test(heading);
-    if (!hasStatus) {
-      if (named) problems.push(`${path}:${index + 1}: Slice "${sliceId(heading)}" has no status line directly under its heading. ${EXPECTED}`);
+    if (first?.startsWith("Status:") === true) {
+      slices.push({ id, line: start + 1, dependsOn: [] });
+      problems.push(`${path}:${start + 1}: Slice "${id}" uses the old Status line. ${EXPECTED}`);
       return;
     }
-    const paragraph: string[] = [];
-    for (let at = start; at < lines.length; at += 1) {
-      const current = lines[at] ?? "";
-      if (current.trim() === "" || /^#{1,6}\s/.test(current)) break;
-      paragraph.push(current.trim());
+    if (first?.startsWith("- **Status:**") !== true) {
+      if (named) problems.push(`${path}:${index + 1}: Slice "${id}" has no field list with a Status item directly under its heading. ${EXPECTED}`);
+      return;
     }
-    const id = sliceId(heading);
-    const parsed = parseSliceStatus(paragraph.join(" "));
+    let end = start;
+    while (end < lines.length && (lines[end] ?? "").trim() !== "" && !/^#{1,6}\s/.test(lines[end] ?? "")) end += 1;
+    const block = lines.slice(start, end).map((row) => row.trimEnd());
+    const after = lines.slice(end).find((candidate) => candidate.trim() !== "");
+    const listProblem = after !== undefined && LIST_ITEM.test(after) && (lines[end] ?? "").trim() === "";
+    const parsed = listProblem
+      ? ({ ok: false, reason: "a list follows the field list, and Markdown would render them as one list; add a lead-in sentence or prose between them" } as const)
+      : parseSliceStatus(block);
     if (parsed.ok) {
       slices.push({ id, line: start + 1, dependsOn: parsed.dependsOn });
       const base = headingAnchor(heading);
@@ -246,7 +261,7 @@ function inspectPlan(path: string, text: string, planNames: ReadonlySet<string>)
       });
     } else {
       slices.push({ id, line: start + 1, dependsOn: [] });
-      problems.push(`${path}:${start + 1}: Slice "${id}" has a malformed status line: ${parsed.reason}. ${EXPECTED}`);
+      problems.push(`${path}:${start + 1}: Slice "${id}" has a malformed field list: ${parsed.reason}. ${EXPECTED}`);
     }
   });
 

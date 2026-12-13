@@ -1,8 +1,10 @@
 # Accounts and owner access
 
-Status: proposed. Shared login, community identities, lifecycle defaults,
-retention defaults, and support access for reports are confirmed; operational
-details are open. No slice is authorized for implementation.
+**Status:** proposed
+
+Shared login, community identities, lifecycle defaults, retention defaults, and
+support access for reports are confirmed; operational details are open. No slice
+is authorized for implementation.
 
 [Planning index](../plans.md)
 
@@ -116,7 +118,9 @@ Reference: Virtue Crew's [`client/src/terms-of-service.tsx`](https://github.com/
 
 ### Slice 1 · Terms, privacy, and deletion pages
 
-Status: proposed. Gates: user review of the wording. Parity: L2.
+- **Status:** proposed
+- **Gates:** user review of the wording
+- **Parity:** L2
 
 **Outcome** Anyone, signed in or not, can read Folkstead's Terms, its Privacy
 Policy, and how to delete an account.
@@ -137,7 +141,9 @@ The wording is its own review before this slice is built.
 
 ### Slice 2 · Accepting the terms
 
-Status: proposed. Depends on: Slice 1. Parity: A6.
+- **Status:** proposed
+- **Depends on:** Slice 1
+- **Parity:** A6
 
 **Outcome** Everyone accepts the Terms and Privacy Policy once, and again when
 they change.
@@ -157,7 +163,9 @@ call that skips the page, and the native app.
 
 ### Slice 3 · Delete my account
 
-Status: proposed. Depends on: Slice 1 for the public instructions. Parity: A7.
+- **Status:** proposed
+- **Depends on:** Slice 1 for the public instructions
+- **Parity:** A7
 
 **Outcome** A person deletes their own Folkstead account from the account
 menu, following the [lifecycle defaults](#confirmed-lifecycle-defaults).

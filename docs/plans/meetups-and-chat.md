@@ -1,7 +1,8 @@
 # Meetups and Chat
 
-Status: complete. See the [Meetup follow-up plan](meetup-follow-ups.md) for
-subsequent slices.
+**Status:** complete
+
+See the [Meetup follow-up plan](meetup-follow-ups.md) for subsequent slices.
 
 [Index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [Reference findings](reference-findings.md) · [Product scope](product-scope.md) ·
@@ -32,7 +33,7 @@ Three viable sequences were considered:
 
 ## Slice 1: propose, reply, confirm
 
-Status: merged in #3.
+- **Status:** merged in #3
 
 Retain Virtue Crew's member-organized meetup flow, versioned replies, upcoming and
 past views, local-time presentation, and clear organizer/member actions. Choose a
