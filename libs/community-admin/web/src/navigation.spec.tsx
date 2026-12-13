@@ -9,7 +9,7 @@ import { NavigationPage, NavigationPreview, reorder } from "./navigation";
 
 const community: Community = {
   id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC",
-  hasLogo: false, features: ["members-directory"], membership: { displayName: "North", role: "owner" },
+  hasLogo: false, features: ["members-directory", "discussions"], membership: { displayName: "North", role: "owner" },
 };
 const path = "/api/communities/" + community.id + "/settings/navigation";
 
@@ -88,8 +88,20 @@ describe("Navigation page", () => {
   });
 
   it("does not list Members when the directory is off", async () => {
-    await show(<NavigationPage community={{ ...owner, features: [] }} />);
+    await show(<NavigationPage community={{ ...owner, features: ["discussions"] }} />);
     expect(labels()).toEqual(["Home", "Meetups", "Chat", "Discussions", "Profile", "Admin"]);
+  });
+
+  it("lists neither Discussions nor a gap when it is off, and saves only the shown ids", async () => {
+    await show(<NavigationPage community={{ ...owner, features: ["members-directory"], tabOrder: ["discussions", "members"] }} />);
+    expect(labels()).toEqual(["Home", "Members", "Meetups", "Chat", "Profile", "Admin"]);
+    expect(container.querySelector('li[data-area="discussions"]')).toBeNull();
+    await click("Move Profile up");
+    await click("Save changes");
+    expect(patches()).toEqual([{
+      target: path,
+      body: { order: ["members", "meetups", "profile", "chat"], expectedOrder: ["members", "meetups", "chat", "profile"] },
+    }]);
   });
 
   it("moves a tab up and down, updating placements and the preview", async () => {
