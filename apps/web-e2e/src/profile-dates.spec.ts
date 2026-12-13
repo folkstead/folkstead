@@ -275,6 +275,28 @@ test("owners arrange profile dates and members share them independently within e
     });
     await page.keyboard.press("Escape");
     await expect(inspector).toHaveCount(0);
+    // When a field's sheet scrolls, its actions row reaches the sheet's bottom edge, so no field shows below it.
+    await editBirthday.click();
+    await expect(inspector.getByLabel("Field name", { exact: true })).toBeFocused();
+    await page.evaluate(() => {
+      const viewport = window.visualViewport;
+      if (!viewport) throw new Error("The browser must report the visual viewport.");
+      Object.defineProperty(viewport, "height", { configurable: true, value: 400 });
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    await expect.poll(() => inspector.evaluate((sheet) => {
+      const actions = sheet.querySelector(".dialog-actions");
+      if (!actions || sheet.scrollHeight <= sheet.clientHeight || sheet.scrollTop + sheet.clientHeight >= sheet.scrollHeight - 1) return "not scrolling";
+      return Math.round(sheet.getBoundingClientRect().bottom - actions.getBoundingClientRect().bottom);
+    })).toBe(0);
+    await page.evaluate(() => {
+      const viewport = window.visualViewport;
+      if (!viewport) return;
+      Reflect.deleteProperty(viewport, "height");
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    await page.keyboard.press("Escape");
+    await expect(inspector).toHaveCount(0);
     await page.setViewportSize({ width: 1280, height: 1200 });
     await page.goto(sharedLink.pathname);
     await expect(page.getByText("Sober Date", { exact: true })).toBeVisible();
