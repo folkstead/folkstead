@@ -52,6 +52,8 @@ it("registers every route under its id and path", () => {
     "/secure/communities/dashboard /communities/dashboard",
     "/secure/communities/new /communities/new",
     "/secure/staff /staff",
+    "/secure/staff/communities /staff/communities",
+    "/secure/staff/communities/$communityId /staff/communities/$communityId",
     "/secure/staff/reports /staff/reports",
     "/secure/staff/reports/$reportId /staff/reports/$reportId",
     "/sign-in /sign-in",
@@ -67,4 +69,14 @@ it("keeps a sign-in redirect to the Features pages, and drops one that is not a 
   expect(next("/c/sunday-table/admin/features/members-directory")).toEqual({ next: "/c/sunday-table/admin/features/members-directory" });
   expect(next("/c/sunday-table/admin/features/members-directory/extra")).toEqual({});
   expect(next("/c/sunday-table/admin/features/")).toEqual({});
+});
+
+it("keeps a sign-in redirect to the Staff Communities pages, and drops one that is not a community page", () => {
+  const { validateSearch } = router.routesById["/sign-in"].options;
+  const next = (value: string) => typeof validateSearch === "function" ? validateSearch({ next: value }) : undefined;
+  const id = "635e6d96-edfa-417a-976d-5e7df718e19f";
+  expect(next("/staff/communities")).toEqual({ next: "/staff/communities" });
+  expect(next("/staff/communities/" + id)).toEqual({ next: "/staff/communities/" + id });
+  expect(next("/staff/communities/not-an-id")).toEqual({});
+  expect(next("/staff/communities/" + id + "/extra")).toEqual({});
 });

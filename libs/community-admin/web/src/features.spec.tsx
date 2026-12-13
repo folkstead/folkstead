@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Community } from "@folkstead/contracts/community";
 import { featureRecords } from "@folkstead/contracts/features";
-import type { FeatureMode, FeatureRecordOf, FeatureSettings } from "@folkstead/contracts/features";
+import type { FeatureLock, FeatureMode, FeatureRecordOf, FeatureSettings } from "@folkstead/contracts/features";
 import { NoticeContext } from "#platform/web";
 import { FeaturePage, FeaturesPage } from "./features";
 
@@ -21,8 +21,11 @@ const record = (id: string, parent: string | null, group: "main" | "extra" = "ma
 const records = [
   record("a", null), record("b", "a"), record("c", "a"), record("d", "a"), record("c1", "c"), record("c2", "c1"), record("x", null, "extra"),
 ];
-const settings = (modes: Record<string, FeatureMode> = {}): FeatureSettings => ({
-  features: records.map(({ id, default: mode }) => ({ id, mode: modes[id] ?? mode })),
+const settings = (modes: Record<string, FeatureMode> = {}, locks: Record<string, FeatureLock> = {}): FeatureSettings => ({
+  features: records.map(({ id, default: mode }) => {
+    const locked = locks[id];
+    return { id, mode: modes[id] ?? mode, ...(locked ? { locked } : {}) };
+  }),
 });
 
 const notice = vi.fn<(message: string) => void>();
@@ -145,7 +148,70 @@ describe("Features page", () => {
   });
 });
 
+describe("Locked features", () => {
+  const lockedRow = (title: string) => {
+    const item = Array.from(container.querySelectorAll("li")).find((candidate) => candidate.querySelector(".item-title")?.textContent?.startsWith(title));
+    if (!item) throw new Error("Missing row " + title);
+    return item;
+  };
+
+  it.each([["release", "Coming soon"], ["plan", "Not included in your plan"]] as const)("shows a %s lock as text, not a link", async (lock, reason) => {
+    await show(<FeaturesPage community={community} settings={settings({}, { x: lock })} records={records} />);
+    const row = lockedRow("Feature X");
+    expect(row.querySelector("a")).toBeNull();
+    expect(row.querySelector("svg")).toBeNull();
+    expect(row.querySelector(".chip")?.textContent).toBe("Locked");
+    expect(row.textContent).toContain("Summary of x.");
+    expect(row.textContent).toContain(reason);
+    expect(container.querySelector("a[href$='/features/x']")).toBeNull();
+    expect(container.querySelector("a[href$='/features/a']")).not.toBeNull();
+  });
+
+  it("keeps a locked feature in its place in the list", async () => {
+    await show(<FeaturesPage community={community} settings={settings({}, { a: "plan" })} records={records} />);
+    const titles = Array.from(container.querySelectorAll(".feature-list .item-title"), (title) => title.textContent);
+    expect(titles[0]).toContain("Feature A");
+    expect(titles[1]).toContain("Feature X");
+  });
+
+  it("gives a child of a locked parent its own choice and link, hidden while the parent is unavailable", async () => {
+    await show(<FeaturesPage community={community} settings={settings({}, { a: "plan" })} records={records} />);
+    await click("Sub-features, 3 of 3 on");
+    expect(rowFor("Feature B").textContent).toContain("Hidden while Feature A is unavailable.");
+    expect(rowFor("Feature B").querySelector(".chip")?.textContent).toBe("On");
+    expect(rowFor("Feature B").querySelector("a")?.getAttribute("href")).toBe("/c/sunday-table/admin/features/b");
+  });
+
+  it("does not count a locked sub-feature as on", async () => {
+    await show(<FeaturesPage community={community} settings={settings({}, { b: "release" })} records={records} />);
+    expect(rowFor("Feature A").querySelector("button")?.textContent).toBe("Sub-features, 2 of 3 on");
+    await click("Sub-features, 2 of 3 on");
+    expect(lockedRow("Feature B").textContent).toContain("Coming soon");
+    expect(lockedRow("Feature B").querySelector("a")).toBeNull();
+  });
+});
+
 describe("Feature page", () => {
+  it.each([["release", "Coming soon"], ["plan", "Not included in your plan"]] as const)("shows a %s lock with the reason and no form", async (lock, reason) => {
+    await show(<FeaturePage community={community} record={records[0] ?? record("a", null)} mode="on" locked={lock} />);
+    expect(container.querySelector("h1")?.textContent).toBe("Feature A");
+    expect(text()).toContain("Feature A is locked.");
+    expect(text()).toContain(reason);
+    expect(text()).toContain("Your community’s choice is kept and returns when the feature is available.");
+    expect(container.querySelector("form")).toBeNull();
+    expect(container.querySelector("input")).toBeNull();
+    expect(container.querySelector("button")).toBeNull();
+  });
+
+  it("says a feature under a locked parent is hidden while it is unavailable, and keeps the form", async () => {
+    const child = records[1] ?? record("b", "a");
+    await show(<FeaturePage community={community} record={child} mode="on" ancestorLocked="Feature A" />);
+    expect(text()).toContain("Hidden while Feature A is unavailable. Your choice here is kept.");
+    expect(radio("on").checked).toBe(true);
+  });
+});
+
+describe("Feature page form", () => {
   const page = (id: string, mode: FeatureMode, ancestorOff?: string) => {
     const found = records.find((candidate) => candidate.id === id);
     if (!found) throw new Error("Missing record");

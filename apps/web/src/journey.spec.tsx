@@ -277,6 +277,7 @@ it("adds Usual Times to the account menu, and Staff Reports for staff only", asy
     ["Usual Times", "/account/usual-times"],
     ["Notifications", "/account/notifications"],
     ["Staff Reports", "/staff/reports"],
+    ["Staff Communities", "/staff/communities"],
     ["Local Test Inbox", "/dev/inbox"],
   ]);
   remountRoot();

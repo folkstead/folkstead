@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
-import { featureModeSchema, featureRecords, featureSettingSchema, subFeatures } from "@folkstead/contracts/features";
-import type { FeatureMode, FeatureRecordOf, FeatureSettings } from "@folkstead/contracts/features";
+import { featureLockReasons, featureModeSchema, featureRecords, featureSettingSchema, subFeatures } from "@folkstead/contracts/features";
+import type { FeatureLock, FeatureMode, FeatureRecordOf, FeatureSettings } from "@folkstead/contracts/features";
 import { Button, Chip, ChevronIcon, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { communityPath } from "#platform/web";
 import { SettingsSave, useSettingsSave } from "./community-settings";
@@ -20,21 +20,38 @@ export function hiddenBy(settings: FeatureSettings, record: FeatureRecordOf<stri
   return ownChoice(settings, parent) === "off" ? parent : hiddenBy(settings, parent, records);
 }
 
+function lockOf(settings: FeatureSettings, record: FeatureRecordOf<string>): FeatureLock | undefined {
+  return settings.features.find(({ id }) => id === record.id)?.locked;
+}
+
+/** The nearest ancestor that is off or locked, which hides this feature from members. `hiddenBy` answers for off alone. */
+export function hiddenReason(settings: FeatureSettings, record: FeatureRecordOf<string>, records: Records = featureRecords): { parent: FeatureRecordOf<string>; locked: boolean } | undefined {
+  const parent = records.find(({ id }) => id === record.parent);
+  if (!parent) return undefined;
+  const locked = lockOf(settings, parent) !== undefined;
+  return locked || ownChoice(settings, parent) === "off" ? { parent, locked } : hiddenReason(settings, parent, records);
+}
+
 function FeatureRows({ community, settings, records, list }: { community: Community; settings: FeatureSettings; records: Records; list: Records }) {
   const id = useId();
   return <ul className="item-rows">
     {list.map((record) => {
       const children = subFeatures(record.id, records);
-      const hidden = hiddenBy(settings, record, records);
+      const hidden = hiddenReason(settings, record, records);
+      const locked = lockOf(settings, record);
       return <li key={record.id}>
-        <Link to="/c/$slug/admin/features/$featureId" params={{ slug: community.slug, featureId: record.id }}
+        {locked ? <div className="feature-locked">
+          <span className="item-title">{record.title}{" "}<Chip>Locked</Chip></span>
+          <span className="hint">{record.summary}</span>
+          <span className="hint">{featureLockReasons[locked]}</span>
+        </div> : <Link to="/c/$slug/admin/features/$featureId" params={{ slug: community.slug, featureId: record.id }}
           aria-labelledby={id + "-title-" + record.id} aria-describedby={id + "-summary-" + record.id}>
           <span className="item-title" id={id + "-title-" + record.id}>{record.title}{" "}
             <Chip tone={ownChoice(settings, record) === "on" ? "success" : undefined}>{ownChoice(settings, record) === "on" ? "On" : "Off"}</Chip>
           </span>
-          <span className="hint" id={id + "-summary-" + record.id}>{record.summary}{hidden && ` Hidden while ${hidden.title} is off.`}</span>
+          <span className="hint" id={id + "-summary-" + record.id}>{record.summary}{hidden && ` Hidden while ${hidden.parent.title} is ${hidden.locked ? "unavailable" : "off"}.`}</span>
           <ChevronIcon />
-        </Link>
+        </Link>}
         {children.length > 0 && <SubFeatures community={community} settings={settings} records={records} list={children} />}
       </li>;
     })}
@@ -44,7 +61,7 @@ function FeatureRows({ community, settings, records, list }: { community: Commun
 function SubFeatures({ community, settings, records, list }: { community: Community; settings: FeatureSettings; records: Records; list: Records }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const on = list.filter((child) => ownChoice(settings, child) === "on").length;
+  const on = list.filter((child) => ownChoice(settings, child) === "on" && lockOf(settings, child) === undefined).length;
   return <div className="feature-subs">
     <Button type="button" variant="quiet" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>Sub-features, {on} of {list.length} on</Button>
     <div id={id} className="feature-sub-list" hidden={!open}>
@@ -74,8 +91,22 @@ export function FeaturesPage({ community, settings, records = featureRecords }: 
 
 const modeOptions: Record<FeatureMode, string> = { on: "On", off: "Off" };
 
-export function FeaturePage({ community, record, mode, ancestorOff }: {
-  community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff?: string;
+export function FeaturePage({ community, record, mode, ancestorOff, ancestorLocked, locked }: {
+  community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff?: string; ancestorLocked?: string; locked?: FeatureLock;
+}) {
+  if (locked) return <>
+    <PageHeader eyebrow={community.name} title={record.title}>{record.summary}</PageHeader>
+    <Notice>
+      <p><strong>{record.title} is locked.</strong></p>
+      <p>{featureLockReasons[locked]}</p>
+      <p>Your community’s choice is kept and returns when the feature is available.</p>
+    </Notice>
+  </>;
+  return <FeatureForm community={community} record={record} mode={mode} ancestorOff={ancestorOff} ancestorLocked={ancestorLocked} />;
+}
+
+function FeatureForm({ community, record, mode, ancestorOff, ancestorLocked }: {
+  community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff: string | undefined; ancestorLocked: string | undefined;
 }) {
   const [draft, setDraft] = useState<{ expected: FeatureMode; value: FeatureMode }>();
   const [confirming, setConfirming] = useState(false);
@@ -121,6 +152,7 @@ export function FeaturePage({ community, record, mode, ancestorOff }: {
       </fieldset>
       <p className="hint">{record.whenOff} Nothing is deleted, and turning it on again brings everything back.</p>
       {ancestorOff && <p className="hint">Hidden while {ancestorOff} is off. Your choice here is kept.</p>}
+      {ancestorLocked && <p className="hint">Hidden while {ancestorLocked} is unavailable. Your choice here is kept.</p>}
       {confirming && draft ? <Notice tone="danger" className="feature-confirm">
         <p><strong>Turn off {record.title}?</strong></p>
         <p>{record.whenOff}</p>

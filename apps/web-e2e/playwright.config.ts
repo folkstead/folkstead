@@ -16,8 +16,8 @@ const env = {
   FOLKSTEAD_API_PORT: String(apiPort),
   FOLKSTEAD_ORIGIN: origin,
   FOLKSTEAD_DATA_DIR: dataDirectory,
-  // The one account that may review reports about a community's only owner.
-  FOLKSTEAD_STAFF_EMAILS: "chat-reports-staff@example.test",
+  // The accounts that may review reports about a community's only owner, and set each community's plan and features.
+  FOLKSTEAD_STAFF_EMAILS: "chat-reports-staff@example.test,feature-availability-staff-narrow@example.test,feature-availability-staff-wide@example.test",
 };
 
 // Journey files a scoped pull request run skips; run.ts sets this from --changed-features (see journey-scope.ts).

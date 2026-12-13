@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { setDisplayMode } from "#platform/web";
-import { container, visit, interact, element, submit, button, first, second, mockApi } from "../../journey-harness";
+import { container, visit, interact, element, submit, button, first, second, mockApi, remountRoot } from "../../journey-harness";
 
 it("refreshes member access without showing an older roster after a suspension", async () => {
   const base = "/api/communities/" + first.id;
@@ -271,10 +271,10 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
   expect(container.querySelector(".toast")?.textContent).toBe("");
 });
 
-function mockFeatures(mode: "on" | "off") {
+function mockFeatures(mode: "on" | "off", locked?: "release" | "plan") {
   mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
-    if (url === "/api/communities/" + first.id + "/features") return Response.json({ features: [{ id: "members-directory", mode }] });
+    if (url === "/api/communities/" + first.id + "/features") return Response.json({ features: [{ id: "members-directory", mode, ...(locked ? { locked } : {}) }] });
     throw new Error("Unexpected API path " + url);
   });
 }
@@ -295,6 +295,22 @@ it("opens a feature page with one back link to Features", async () => {
   expect(container.querySelector("h1")?.textContent).toBe("Members Directory");
   expect(Array.from(container.querySelectorAll(".back-link"), (link) => link.textContent)).toEqual(["Back to Features"]);
   expect(container.querySelector<HTMLInputElement>("input[value=off]")?.checked).toBe(true);
+});
+
+it("shows a locked feature as locked on the list and on its own page, with no form", async () => {
+  mockFeatures("on", "plan");
+  await visit("/c/sunday-table/admin/features");
+  expect(container.querySelector("a[href='/c/sunday-table/admin/features/members-directory']")).toBeNull();
+  expect(container.textContent).toContain("Locked");
+  expect(container.textContent).toContain("Not included in your plan");
+  remountRoot();
+  mockFeatures("on", "release");
+  await visit("/c/sunday-table/admin/features/members-directory");
+  expect(container.querySelector("h1")?.textContent).toBe("Members Directory");
+  expect(container.textContent).toContain("Members Directory is locked.");
+  expect(container.textContent).toContain("Coming soon");
+  expect(container.querySelector("form")).toBeNull();
+  expect(container.querySelector(".back-link")?.textContent).toBe("Back to Features");
 });
 
 it("shows the unavailable page for a feature that does not exist", async () => {

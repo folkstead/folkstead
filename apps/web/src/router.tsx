@@ -3,6 +3,7 @@ import type { ErrorComponentProps, ParsedLocation } from "@tanstack/react-router
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { communitiesSchema, communitySchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
+import { staffCommunityDetailSchema, staffCommunityListSchema } from "@folkstead/contracts/staff-communities";
 import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "#chat/contracts";
 import { Button, PageHeader, Toast } from "@folkstead/ui/controls";
@@ -29,6 +30,7 @@ import { DevInboxPage } from "./routes/dev-inbox";
 import { InvitationUnavailable, JoinPage } from "#invitations/web";
 import { CommunityHomePage } from "./routes/community-home";
 import { membersRoutes } from "#members/web";
+import { StaffCommunitiesPage, StaffCommunityPage } from "./routes/staff-communities";
 import { StaffReportPage, StaffReportsPage } from "./routes/staff-reports";
 import { hostedBuild, hostedDemo } from "./hosted-demo";
 import { DebugLinks, useDebugLinks } from "./debug-links";
@@ -249,6 +251,9 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   if (ballotLink) return idSearch(ballotLink[1]) ? { next } : {};
   if (/^\/c\/[\w-]+\/chat\/search$/.test(next)) return { next };
   if (/^\/c\/[\w-]+\/chat\/reports\/mine$/.test(next) || /^\/(?:c\/[\w-]+\/admin|staff)\/reports$/.test(next)) return { next };
+  if (/^\/staff\/communities$/.test(next)) return { next };
+  const staffCommunityLink = /^\/staff\/communities\/([\w-]+)$/.exec(next);
+  if (staffCommunityLink) return idSearch(staffCommunityLink[1]) ? { next } : {};
   const reportLink = /^\/(?:c\/[\w-]+\/admin|staff)\/reports\/([\w-]+)$/.exec(next);
   if (reportLink) return idSearch(reportLink[1]) ? { next } : {};
   if (/^\/c\/[\w-]+\/chat\/search\?q=[^&#]+$/.test(next)
@@ -452,6 +457,27 @@ const staffReport = createRoute({
   },
 });
 
+const staffCommunities = createRoute({
+  getParentRoute: () => staffArea,
+  path: "/communities",
+  loader: ({ abortController }) => api("/api/staff/communities", staffCommunityListSchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError),
+  component: function StaffCommunities() {
+    return <StaffCommunitiesPage initial={staffCommunities.useLoaderData()} />;
+  },
+});
+
+const staffCommunity = createRoute({
+  getParentRoute: () => staffArea,
+  path: "/communities/$communityId",
+  loader: ({ params, abortController }) => {
+    if (!idSearch(params.communityId)) notFound({ throw: true });
+    return api("/api/staff/communities/" + encodeURIComponent(params.communityId), staffCommunityDetailSchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError);
+  },
+  component: function StaffCommunityDetail() {
+    return <StaffCommunityPage detail={staffCommunity.useLoaderData()} />;
+  },
+});
+
 const invitation = createRoute({
   getParentRoute: () => root,
   path: "/invitations/$token",
@@ -504,7 +530,7 @@ export const router = createRouter({
       home, legacyWelcome, ...membersRoutes(community, { MessageAction: MessageMemberAction }),
       ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community, { privacy: attendancePrivacy }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
-    ]), staffArea.addChildren([staffReports, staffReport])]),
+    ]), staffArea.addChildren([staffReports, staffReport, staffCommunities, staffCommunity])]),
     ...devRoutes(),
   ]),
   defaultErrorComponent: RouteFailure,
