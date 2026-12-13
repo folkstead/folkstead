@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { expect, it } from "vitest";
-import { communitiesDashboardSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
+import { communitiesDashboardSchema } from "#communities/contracts";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetupPageSchema } from "../../../../libs/contracts/src/meetup.js";
 import { meetup, meetupRsvp } from "../db/schema.js";

@@ -85,8 +85,8 @@ main { padding-top: 16px; }
 .display-mode { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--muted-foreground); cursor: pointer; touch-action: manipulation; }
 .display-mode:hover { background: var(--muted); color: var(--foreground); }
 
-@import "./routes/communities-dashboard.css";
-@import "./routes/communities.css";
+@import "../../../libs/communities/web/src/communities-dashboard.css";
+@import "../../../libs/communities/web/src/communities.css";
 @import "./routes/community-home.css";
 .theme-field { min-width: 0; }
 .theme-field legend { font-weight: 600; font-size: .9rem; margin-bottom: 8px; }

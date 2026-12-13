@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatSearchPageSchema, chatUnreadSummarySchema } from "../../../../libs/contracts/src/chat.js";
 import type { ChatMessage } from "../../../../libs/contracts/src/chat.js";
-import { dashboardUnreadCommunitiesSchema } from "../../../../libs/contracts/src/communities-dashboard.js";
+import { dashboardUnreadCommunitiesSchema } from "#communities/contracts";
 import { chatHistorySettingSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
 import { invitationPreviewSchema } from "../../../../libs/contracts/src/invitation.js";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";

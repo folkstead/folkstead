@@ -1,12 +1,9 @@
 import type { MeetupSummary } from "@folkstead/contracts/meetup";
 import { Chip } from "@folkstead/ui/controls";
+import { localZone } from "#platform/web";
 
 export const modeLabels = { "in-person": "In person", online: "Online", hybrid: "Hybrid" };
 export const answerLabels = { yes: "Yes", maybe: "Maybe", no: "No" };
-
-export function localZone() {
-  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
 
 export function wallTime(startAt: string, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en", {

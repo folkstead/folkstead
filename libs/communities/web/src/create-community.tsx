@@ -10,10 +10,8 @@ import {
 } from "@folkstead/contracts/community";
 import type { Community, CreateCommunity } from "@folkstead/contracts/community";
 import { BackLink, Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { api, ApiError, useAction, useCreateOperation } from "#platform/web";
-import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "../features/community-admin/community-appearance-controls";
-import { localZone } from "../features/meetups/meetup-time";
-import { CommunityPreview } from "./communities";
+import { api, ApiError, CommunityPreview, localZone, useAction, useCreateOperation } from "#platform/web";
+import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "./community-appearance-controls";
 
 const detailsSchema = createCommunitySchema.pick({ name: true, purpose: true, displayName: true });
 

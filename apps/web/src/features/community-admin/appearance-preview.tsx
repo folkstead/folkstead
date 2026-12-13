@@ -1,10 +1,10 @@
 import { useId, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { Segmented } from "@folkstead/ui/controls";
+import { communityLogo, CommunityMark } from "#platform/web";
 import { displayModes, useDisplayMode } from "../../display-mode";
 import type { DisplayMode } from "../../display-mode";
-import { CommunityMark, communityLogo } from "../../routes/communities";
-import { themeNames } from "./community-appearance-controls";
+import { themeNames } from "#communities/web";
 
 const previewModes = [{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }] as const;
 

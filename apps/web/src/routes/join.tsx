@@ -6,8 +6,7 @@ import { communitySchema } from "@folkstead/contracts/community";
 import { acceptInvitationSchema, invitationPreviewSchema } from "@folkstead/contracts/invitation";
 import type { InvitationPreview } from "@folkstead/contracts/invitation";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { api, ApiError, jsonPost, useAction } from "#platform/web";
-import { CommunityPreview } from "./communities";
+import { api, ApiError, CommunityPreview, jsonPost, useAction } from "#platform/web";
 import { SignOut } from "./auth";
 
 export function InvitationUnavailable({ token }: { token: string }) {

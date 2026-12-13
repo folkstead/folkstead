@@ -6,8 +6,8 @@ import type {
   ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, ChatPinsQuery, ChatSearchQuery, CreateChatMessage, EditChatMessage, RemoveChatMessage, SetChatPin, SetChatReaction, ChatUnreadSummary,
 } from "../../../../libs/contracts/src/chat.js";
 import type { MentionSuggestionsQuery } from "../../../../libs/contracts/src/mention.js";
-import type { CommunityUnreadTotals, DashboardUnreadCommunities } from "../../../../libs/contracts/src/communities-dashboard.js";
-import { dashboardCommunityColumns, projectDashboardCommunity } from "../communities/dashboard-community.js";
+import type { CommunityUnreadTotals, DashboardUnreadCommunities } from "#communities/contracts";
+import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
 import type { AppDatabase } from "../db/database.js";
 import { messageExcerpt } from "../../../../libs/contracts/src/message-markdown.js";
 import { chatMeetupQuote, chatPhotoQuote, chatQuoteExcerptLength, chatThreadQuote } from "../../../../libs/contracts/src/chat.js";

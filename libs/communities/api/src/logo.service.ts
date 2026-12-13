@@ -1,16 +1,17 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { z } from "zod";
-import { noCommunityLogoVersion } from "../../../../libs/contracts/src/community.js";
-import { APP_CONFIG } from "../config.js";
-import type { AppConfig } from "../config.js";
-import type { AppDatabase } from "../db/database.js";
+import { noCommunityLogoVersion } from "#contracts/community";
+import type { Database } from "#platform/api";
 import { DATABASE, MembershipGuard } from "#platform/api";
 import { communityLogo } from "#platform/api/schema";
+
+/** The folder that holds community logo files. The app keeps it beside the database. */
+export const LOGO_DIRECTORY = Symbol("LOGO_DIRECTORY");
 
 export const logoMaxBytes = 2 * 1024 * 1024;
 
@@ -46,15 +47,11 @@ async function encode(data: unknown, mime: string | undefined) {
 
 @Injectable()
 export class LogoService {
-  private readonly directory: string;
-
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
-    @Inject(APP_CONFIG) config: AppConfig,
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(LOGO_DIRECTORY) private readonly directory: string,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
-  ) {
-    this.directory = resolve(dirname(config.databasePath), "logos");
-  }
+  ) {}
 
   async upload(accountId: string, communityId: string, data: unknown, mime: string | undefined, expectedVersion?: string) {
     this.memberships.require(accountId, communityId, "owner");

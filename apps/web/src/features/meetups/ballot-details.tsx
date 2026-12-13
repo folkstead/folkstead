@@ -9,8 +9,8 @@ import {
 } from "@folkstead/contracts/meetup-ballot";
 import type { MeetupBallotDetail, MeetupBallotState } from "@folkstead/contracts/meetup-ballot";
 import { BackLink, Button, Chip, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
-import { NoticeContext } from "#platform/web";
-import { localZone, modeLabels, timeRange } from "./meetup-time";
+import { localZone, NoticeContext } from "#platform/web";
+import { modeLabels, timeRange } from "./meetup-time";
 import { ballotPath, useMeetupResource, useMeetupWrite } from "./resource";
 
 type Ballot = MeetupBallotDetail;

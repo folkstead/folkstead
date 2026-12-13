@@ -4,6 +4,15 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import { withAccountQuery } from "./account";
 import { isNativeOrigin, nativeBackAction, nativeUrls } from "./native-urls";
 
+declare global {
+  // Declared here rather than in a separate .d.ts so that every program that includes this file sees it, including the
+  // lint programs of libraries that import it.
+  interface ImportMetaEnv {
+    /** The backend origin of a `native-debug` build; unset in every other build. Defined by apps/web/vite.config.ts. */
+    readonly FOLKSTEAD_NATIVE_BACKEND?: string;
+  }
+}
+
 /** True inside the Capacitor shell, which serves the bundled web app from its own origin. */
 export const isNative = Capacitor.isNativePlatform() && isNativeOrigin(window.location.origin);
 

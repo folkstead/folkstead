@@ -2,12 +2,11 @@ import { Link, useLinkProps, useRouter, useRouterState } from "@tanstack/react-r
 import { useState } from "react";
 import { communitiesSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
-import { communityUnreadTotalsSchema } from "@folkstead/contracts/communities-dashboard";
+import { communityUnreadTotalsSchema } from "#communities/contracts";
 import { Button, ChevronIcon, InlineError, Skeleton, SkeletonList, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { api, ApiError, useLoad, rememberCount, skeletonCount } from "#platform/web";
+import { api, ApiError, communityLogo, CommunityMark, rememberCount, skeletonCount, useLoad } from "#platform/web";
 import { useDisclosure } from "../menu";
-import { CommunityMark, communityLogo } from "./communities";
 
 const menuId = "community-switcher-menu";
 const headingId = "community-switcher-heading";

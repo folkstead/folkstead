@@ -1,6 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import { and, eq, ne } from "drizzle-orm";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
 import { activeCommunityMember } from "#platform/api";
 
@@ -17,7 +17,7 @@ export function comparableDisplayName(name: string) {
  * (even a pre-existing duplicate) is never rejected.
  */
 export function assertDisplayNameAvailable(
-  db: Pick<AppDatabase, "select">,
+  db: Pick<Database, "select">,
   communityId: string,
   displayName: string,
   current?: { membershipId: string; displayName: string },
