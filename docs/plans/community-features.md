@@ -587,7 +587,7 @@ browser journey with the directory off at 320px and desktop width.
 
 ### Slice 4: Navigation order
 
-- **Status:** in progress
+- **Status:** merged in #238
 - **Depends on:** Slice 3
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
