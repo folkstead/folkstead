@@ -21,6 +21,7 @@ export function UsualTimesPage({ initial, onSignedOut }: { initial: SelfUsualTim
         <UsualTimesGrid value={draft} onChange={setDraft} disabled={writes.pending} />
         <p className="hint">{usualTimesCopy.scope}</p>
         <p className="hint">{usualTimesCopy.privacy}</p>
+        <p className="hint">{usualTimesCopy.availableToCall}</p>
         <InlineError>{writes.error}</InlineError>
         <div className="row"><Button type="submit" disabled={writes.pending}>Save times</Button></div>
       </form>

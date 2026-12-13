@@ -7,7 +7,7 @@ export {
   chatPhoto, chatReaction, chatReadPosition,
 } from "#chat/api";
 export { invitation } from "#invitations/api";
-export { accountUsualTimes } from "#usual-times/api";
+export { accountUsualTimes, availableToCall } from "#usual-times/api";
 export { reply, replyMention, thread, threadMention, threadOutcome } from "#discussions/api";
 export {
   directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMessageReport, directMutation, directMute,

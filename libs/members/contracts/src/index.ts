@@ -6,6 +6,7 @@ export const memberDirectoryEntrySchema = z.strictObject({
   displayName: z.string().min(1),
   owner: z.boolean(),
   photoVersion: photoVersionSchema.nullable(),
+  availableToCall: z.boolean(),
 });
 
 export const memberDirectorySchema = z.strictObject({

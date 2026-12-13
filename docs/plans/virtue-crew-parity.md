@@ -208,10 +208,10 @@ Source: `server/src/availability.ts`, `server/src/spontaneous.ts`,
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | P1 | My Free Time: weekly hours, specific dates, and one-time exceptions | Usual times by day part, one grid per account | Different by design | Usual times only (decision 3). Specific dates and exceptions are not carried |
-| P2 | A saved time zone, and a prompt when the device zone differs | A planning zone per Meetup | Partial | *Check* whether a member zone is stored |
+| P2 | A saved time zone, and a prompt when the device zone differs | A planning zone per Meetup; the device zone is recorded with usual times for the Available to call badge (PR #215), with no setting or prompt | Partial | *Check* whether a member zone setting is needed |
 | P3 | Anyone Free: a quick invite for the next 24 hours with interest, edits, cancellation, and history | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 11 (decision 18) |
 | P4 | Activity ideas: suggest, show interest, volunteer to organize, and turn into a Meetup | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 12 (decision 18) |
-| P5 | An Available to call badge during saved free time, by opt-in | None | Missing | [Meeting slot discovery](meeting-slot-discovery.md#slice-4-available-to-call) Slice 4 (decision 4). Needs a phone field (D3) |
+| P5 | An Available to call badge during saved free time, by opt-in | An Available to call badge in Members and on profiles during usual times, turned on per community | Done | [Meeting slot discovery](meeting-slot-discovery.md#slice-4-available-to-call) Slice 4 (decision 4), PR #215. Follows usual times by day part, not exact hours |
 | P6 | Private reminders to check in with a member | None | Different by design | Not carried (decision 19) |
 
 ## Chat
@@ -267,7 +267,7 @@ Source: `server/src/members.ts`, `client/src/profile.tsx`, `client/src/crew-prof
 | D4 | Preferred Meetup areas | Choice fields | Partial | Likely configuration, once confirmed |
 | D5 | A sobriety date with separate choices for showing it and celebrating it | Profile Dates with per-field sharing | Partial | [Chat follow-ups](chat-follow-ups.md) Slice 12 (decision 7) |
 | D6 | Send a private message from a profile | Direct messages | Done | *Check* the entry point on the profile |
-| D7 | Block a member: no new messages, and contact details, call availability, grants, and reminders withdrawn | Block inside a direct conversation | Partial | Extend as D3, P5, and P6 arrive |
+| D7 | Block a member: no new messages, and contact details, call availability, grants, and reminders withdrawn | Block inside a direct conversation; it also hides the Available to call badge both ways (PR #215) | Partial | Extend as D3 and P6 arrive |
 
 ## Safety and moderation
 

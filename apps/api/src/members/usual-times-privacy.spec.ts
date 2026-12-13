@@ -1,15 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { openTestApp } from "../testing/test-app.js";
 import { membership, user } from "#platform/api/schema";
+import { availableToCall } from "#usual-times/api";
 import type { TestApp } from "../testing/test-app.js";
 
 // Usual Times is tested in libs/usual-times/api; this checks, with the whole app, that Members never shows them.
 let app: TestApp;
 
 beforeAll(async () => { app = await openTestApp(); });
+afterEach(() => vi.useRealTimers());
 afterAll(async () => app?.close());
 
 it("does not expose usual times through profile or directory responses", async () => {
@@ -27,13 +29,19 @@ it("does not expose usual times through profile or directory responses", async (
   const aliceMembershipId = randomUUID();
   app.db.insert(membership).values({ id: aliceMembershipId, communityId, accountId: aliceAccount.id, displayName: "Alice", role: "member", createdAt: new Date() }).run();
 
-  const slots = [{ day: "mon", part: "morning" }, { day: "sun", part: "evening" }];
-  expect((await app.request("/api/account/usual-times", { method: "PUT", json: { slots }, cookie: alice })).status).toBe(200);
+  // Alice shows the Available to Call badge, and it is showing: Monday afternoon in her zone.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-14T13:00:00Z") });
+  const slots = [{ day: "mon", part: "morning" }, { day: "mon", part: "afternoon" }, { day: "sun", part: "evening" }];
+  expect((await app.request("/api/account/usual-times", { method: "PUT", json: { slots, timeZone: "Europe/London" }, cookie: alice })).status).toBe(200);
+  app.db.insert(availableToCall).values({ communityId, membershipId: aliceMembershipId, createdAt: new Date() }).run();
   const profile = await app.request("/api/communities/" + communityId + "/members/" + aliceMembershipId + "/profile", { cookie: owner });
   expect(profile.status).toBe(200);
   const directory = await app.request("/api/communities/" + communityId + "/members", { cookie: owner });
   expect(directory.status).toBe(200);
   for (const response of [profile, directory]) {
-    expect(JSON.stringify(await response.json())).not.toMatch(/usual|slots|morning|evening|reminder/i);
+    const body = JSON.stringify(await response.json());
+    // The badge is a boolean, `availableToCall`, which names none of these.
+    expect(body).toMatch(/"availableToCall":true/);
+    expect(body).not.toMatch(/usual|slots|morning|afternoon|evening|zone|london|reminder/i);
   }
 });

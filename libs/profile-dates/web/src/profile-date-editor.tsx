@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import type { ReactNode } from "react";
 import type { CountryCode } from "libphonenumber-js/min";
 import type { Community } from "@folkstead/contracts/community";
 import {
@@ -25,6 +26,8 @@ type ProfileDateEditorProps = {
   onAccessDenied?: () => void | Promise<void>;
   /** Runs after the photo changes, so the pages that show it can reload. */
   onPhotoChanged?: () => void | Promise<void>;
+  /** Another feature's settings panel, shown after the profile fields. */
+  settings?: ReactNode;
 };
 
 type ActiveField = Extract<SelfProfileDates["fields"][number], { type: "date" | "phone" | "email" }>;
@@ -58,7 +61,7 @@ export function ProfileDateEditor(props: ProfileDateEditorProps) {
   return <MemberDateEditor key={props.community.id + "/" + props.initial.membershipId} {...props} />;
 }
 
-function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged }: ProfileDateEditorProps) {
+function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, settings }: ProfileDateEditorProps) {
   const path = communityPath(community.id) + "/profile-dates/me";
   const [snapshot, setSnapshot] = useState<{ base: SelfProfileDates; data: SelfProfileDates }>();
   const profile = snapshot?.base === initial ? snapshot.data : initial;
@@ -436,6 +439,7 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged }
           }
         })} />
       </> : <p className="hint">There are no profile fields to edit yet.</p>}
+      {settings}
       {profile.inactiveEntries.length > 0 && <section className="panel stack">
         <h2>Manage Saved Details</h2>
         <p className="hint">Only you can see these. Their fields are no longer active.</p>

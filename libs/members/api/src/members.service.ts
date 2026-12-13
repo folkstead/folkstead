@@ -5,6 +5,7 @@ import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE, pho
 import type { Database } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
 import { revokeReceivedGrants } from "#profile-dates/api";
+import { availableToCallIds } from "#usual-times/api";
 
 @Injectable()
 export class MembersService {
@@ -21,9 +22,15 @@ export class MembersService {
       .leftJoin(memberPhoto, eq(memberPhoto.membershipId, membership.id))
       .where(and(eq(membership.communityId, communityId), activeCommunityMember())).all();
     const collator = new Intl.Collator(undefined, { sensitivity: "base" });
+    const available = availableToCallIds(this.db, {
+      communityId, viewerId: viewer.membership.id, subjectIds: rows.map(({ membershipId }) => membershipId), now: new Date(),
+    });
     return {
       viewerMembershipId: viewer.membership.id,
-      members: rows.map(({ role, storageKey, ...entry }) => ({ ...entry, owner: role === "owner", photoVersion: storageKey === null ? null : photoVersion(storageKey) }))
+      members: rows.map(({ role, storageKey, ...entry }) => ({
+        ...entry, owner: role === "owner", photoVersion: storageKey === null ? null : photoVersion(storageKey),
+        availableToCall: available.has(entry.membershipId),
+      }))
         .sort((left, right) => collator.compare(left.displayName, right.displayName) || left.membershipId.localeCompare(right.membershipId)),
     };
   }

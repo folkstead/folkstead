@@ -17,6 +17,7 @@
     { "path": "../../contracts" },
     { "path": "../contracts" },
     { "path": "../../profile-dates/api" },
-    { "path": "../../profile-dates/contracts" }
+    { "path": "../../profile-dates/contracts" },
+    { "path": "../../usual-times/api" }
   ]
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { communityTimeZoneSchema } from "#contracts/community";
 
 export const usualDays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export const usualParts = ["morning", "afternoon", "evening"] as const;
@@ -13,7 +14,8 @@ export type UsualTimeSlot = z.infer<typeof usualTimeSlotSchema>;
 export const usualTimeSlotsSchema = z.array(usualTimeSlotSchema).max(usualDays.length * usualParts.length)
   .refine((slots) => new Set(slots.map(({ day, part }) => day + ":" + part)).size === slots.length, "Choose each time once.");
 
-export const saveUsualTimesSchema = z.strictObject({ slots: usualTimeSlotsSchema });
+/** The device's zone rides along so the Available to call badge can follow the member's own day parts. It is never returned. */
+export const saveUsualTimesSchema = z.strictObject({ slots: usualTimeSlotsSchema, timeZone: communityTimeZoneSchema.optional() });
 export type SaveUsualTimes = z.infer<typeof saveUsualTimesSchema>;
 
 export const usualTimesReminderSchema = z.enum(["setup", "confirm"]);
@@ -31,3 +33,8 @@ export type SuggestedTimes = z.infer<typeof suggestedTimesSchema>;
 
 /** Local start filled in when a suggested time is used, shared by the web app and its tests. */
 export const usualPartDefaultStart = { morning: "10:00", afternoon: "14:00", evening: "18:30" } as const;
+
+export const availableToCallSettingSchema = z.strictObject({ on: z.boolean(), hasUsualTimes: z.boolean() });
+export type AvailableToCallSetting = z.infer<typeof availableToCallSettingSchema>;
+export const saveAvailableToCallSchema = z.strictObject({ on: z.boolean(), timeZone: communityTimeZoneSchema.optional() });
+export type SaveAvailableToCall = z.infer<typeof saveAvailableToCallSchema>;

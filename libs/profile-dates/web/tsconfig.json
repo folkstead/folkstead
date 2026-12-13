@@ -18,6 +18,8 @@
     { "path": "../../ui" },
     { "path": "../../contracts" },
     { "path": "../contracts" },
-    { "path": "../../members/contracts" }
+    { "path": "../../members/contracts" },
+    { "path": "../../usual-times/web" },
+    { "path": "../../usual-times/contracts" }
   ]
 }

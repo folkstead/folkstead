@@ -8,5 +8,8 @@
     "emitDeclarationOnly": true,
     "outDir": "../../../dist/out-tsc/libs/usual-times/contracts"
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../../contracts" }
+  ]
 }

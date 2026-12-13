@@ -14,6 +14,8 @@
   "references": [
     { "path": "../../platform/api" },
     { "path": "../../platform/api-testing" },
-    { "path": "../contracts" }
+    { "path": "../../contracts" },
+    { "path": "../contracts" },
+    { "path": "../../direct-messages/api" }
   ]
 }

@@ -3,6 +3,7 @@ import { profileLinkDomain, profileLinkSchema } from "#profile-dates/contracts";
 import type { SharedMemberProfile } from "#profile-dates/contracts";
 import { memberPhoto } from "#platform/web";
 import { Avatar, Chip, EmptyState, PageHeader } from "@folkstead/ui/controls";
+import { AvailableToCallBadge } from "#usual-times/web";
 import { ProfileContactValue, ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 
 /** A stored link is shown only when it is still an acceptable `https` link, like a stored date. */
@@ -42,7 +43,10 @@ export function SharedProfile({ profile, communityId, membershipId, communityNam
           actions={profile.fields.length > 0 || !profile.isViewer ? actions : undefined}>{profile.isViewer && profile.fields.length > 0
           ? "This is what other members see. Dates you share with Selected Members appear only for the people you chose."
           : undefined}</PageHeader>
-        {profile.owner && <Chip tone="accent">Owner</Chip>}
+        {(profile.owner || profile.availableToCall) && <div className="row">
+          {profile.owner && <Chip tone="accent">Owner</Chip>}
+          <AvailableToCallBadge available={profile.availableToCall} />
+        </div>}
       </div>
     </div>
     {profile.fields.length > 0 ? <div className="stack">
