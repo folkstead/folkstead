@@ -75,6 +75,17 @@ down the following in the thread:
   slice thread, and record them there. Escalate only product, security, or
   privacy decisions the plan does not cover.
 
+**Mark the slices in progress.** Before launching any slice thread, open one
+docs-only PR that sets each chosen slice's `- **Status:**` item to
+`in progress`, records the user's pick in the paragraph after its field list
+(for example "Authorized by the user on Dec 13, 2026, in a `/folkstead-build`
+run"), and changes nothing else. Then `plans:status` on `master` shows every
+thread what is being built. The user's pick approves merging this PR: add it to
+the merge queue (`gh pr merge --squash --auto`) once its checks pass. Launch the
+slice threads only after it merges, so each slice branch starts from the
+`in progress` line it later sets to `merged in #N`. If a slice is dropped
+later, set it back in the Finish PR.
+
 ## 3. Find existing work
 
 Before launching anything, check for threads, branches, and PRs already working
@@ -190,7 +201,9 @@ docs-only PR per plan touched, once no other open PR touches that plan:
   [plan status format](../../../docs/plans/plan-status-format.md#slice-5-summarize-merged-slices)
   describes, moving lasting decisions to the plan's decisions section first;
 - update the plan's own `**Status:**` line if the plan as a whole changed state
-  (for example to `complete`).
+  (for example to `complete`);
+- set any slice still marked `in progress` but no longer being built back to
+  its earlier state, with a sentence on why.
 
 Then report:
 

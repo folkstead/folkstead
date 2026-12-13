@@ -255,6 +255,11 @@ that message. Every slice gets the `<plan>/<id>` reference described above:
 - `/folkstead-build` lists references beside its numbered menu, confirms the
   references it understood, and uses them in slice-thread titles, prompts,
   branches, and PR bodies.
+- Before launching slice threads, `/folkstead-build` merges a status-only PR
+  that marks the picked slices `in progress`, so any thread reading
+  `plans:status` on `master` sees what is being built and doesn't plan over it.
+  The pick approves that PR. Slice threads start after it merges, so each slice
+  PR changes `in progress` to `merged in #N` without a conflict.
 - When batched slices share code beyond migrations, `/folkstead-build` also
   sets a merge order: foundations first, then the smallest. Later slices rebase
   onto earlier ones and reuse their work, and slices that would rewrite the same
