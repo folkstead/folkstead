@@ -174,7 +174,7 @@ community's separate totals, and a community where nobody has shared.
 
 ## Slice 3: Decline reason
 
-- **Status:** in progress
+- **Status:** merged in #219
 - **Parity:** M7
 
 A member who answers No can give a reason with one press; the organizer sees
