@@ -1,0 +1,144 @@
+# Plan status format
+
+Status: Proposed on Dec 12, 2026. Not authorized. Implementation waits until
+the [CI conflicts and monorepo structure](ci-and-monorepo-structure.md) and
+[React reuse cleanup](react-reuse-cleanup.md) runs finish, because Slice 1
+changes CI, adds a tool to the Nx workspace, and touches both plans.
+
+[Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
+
+**Goal** Keep planning in Markdown, with slice status that agents can read
+reliably and that parallel slices never conflict on. Agent consumption and
+conflict reduction come first; human readability is secondary.
+
+## Why
+
+Markdown plans in the repo stay. A GitHub issues pilot for the Meetups slices
+(PR #188) was reverted in PR #193. Plan edits stopped causing conflicts once
+parallel slices stopped editing shared status tables. Issues added a second
+tracking system, labels maintained by hand, and duplicated status.
+
+Three problems remain:
+
+| Problem | Evidence on `master` at `524147c` |
+| --- | --- |
+| Status goes stale after merge | [Community Chat](community-chat.md#message-bubbles-and-actions) still says "authorized and in progress" for the message bubbles, which merged in PR #91. [Communities Dashboard](communities-dashboard.md) Slice 4 still says "implemented in this PR, pending merge"; it merged in PR #141. Both lines were true when written and nobody returned to them |
+| Status is written in several places and in free text | Slice tables, a plan's top Status line, each slice section, and the list of approved plans in `AGENTS.md` all carry status. Wording varies: "Implemented", "implemented in #151", "merged in PR #24", "Status —", "Option B implemented in #159" |
+| Slice tables are shared rows | Parallel slices conflict on adjacent rows, so `AGENTS.md` defers table edits to one coordinator PR, and the tables are stale until it lands |
+
+## Proposal
+
+### Slice status lives only in its section
+
+Each slice section starts with one status line from a fixed set of words:
+
+```
+Status: merged in #141.
+Status: authorized on Dec 11, 2026. Gates: mockup review.
+Status: proposed. Depends on: Slice 8. Parity: M12.
+```
+
+- **States:** `proposed`, `authorized on <date>`, `in progress`,
+  `merged in #N`, `not kept`, and `superseded by <link>`. Free text may follow
+  after the fields.
+- **Optional fields:** `Depends on:` (slices in this plan, or linked slices in
+  another), `Gates:` (steps that must pass before implementation, such as a
+  mockup review or a decision), and `Parity:` (row ids in the
+  [Virtue Crew parity plan](virtue-crew-parity.md)).
+- **The delivering PR writes its own merge.** A slice PR sets its line to
+  `merged in #N` with its own PR number, which becomes true when it merges.
+  Nothing is edited after merge, so status can go stale only when a PR is
+  abandoned.
+- **Authorization** is the `authorized` state, set through a reviewed PR like
+  any decision. The prose list of approved plans in `AGENTS.md` is replaced by
+  a pointer to these lines.
+
+### No slice tables in plans
+
+Plans drop their slice tables. Each slice PR edits only its own section, so
+there are no shared rows, and the coordinator's batched status PR is no longer
+needed. A plan's top Status line describes only the plan as a whole
+(proposed, active, complete, or superseded) and changes rarely. Order and
+conflict notes that tables carry today move into each slice's
+`Depends on:` field or its section.
+
+### A format check in CI
+
+A small strict TypeScript tool in `tools/`, with tests, fails CI when a slice
+status line is missing or malformed, a `merged` slice names no PR, or a
+dependency names a slice that does not exist. It runs in the Hygiene job,
+because docs-only pull requests skip the application jobs. Nothing is
+generated or committed.
+
+### Query commands, if needed
+
+If agents struggle to find status or load too much plan text, the same tool
+gains commands with `--json` output:
+
+- `status [plan]`: every slice with its state, dependencies, and gates.
+- `ready`: slices that are authorized, have no open gates, and whose
+  dependencies have merged.
+- `show <plan> <slice>`: that slice's section plus the numbered decisions it
+  cites, so an agent reads one slice instead of a plan of 700 to 1,300 lines.
+
+These are built only when that need shows up, per the
+[engineering principles](../engineering-principles.md).
+
+### Decision numbers
+
+Each plan keeps a numbered **Decisions** section, as the
+[parity decisions](virtue-crew-parity.md#confirmed-decisions) do. Slices cite
+decisions by number instead of restating them, so a decision changes in one
+place and `show` can include only the ones a slice cites. Superseded decisions
+stay, marked with what replaced them. Existing plans adopt this when work next
+touches them.
+
+## What does not change
+
+- Plans stay in `docs/plans/` and change only through reviewed pull requests.
+- [The planning index](../plans.md) stays a table of contents with no status.
+- Slices keep their outcome, reference findings, decisions, and verification.
+
+## Slices
+
+### Slice 1: Status rules and check
+
+Status: proposed. Depends on: the CI and React reuse runs finishing.
+
+The tool's format check lands in the Hygiene job. Every plan's slice sections
+get a valid status line, slice tables are removed, the stale lines above are
+corrected, and `AGENTS.md`, the
+[slice coordination skill](../../.agents/skills/folkstead-implement-plan-slices/SKILL.md),
+and a slice template describe the rules. One PR, run when no other plan PR is
+open, because it touches every plan.
+
+### Slice 2: Query commands
+
+Status: proposed. Depends on: Slice 1. Gates: a demonstrated need.
+
+`status`, `ready`, and `show`, with `--json` output, as described above.
+
+## Considered and set aside
+
+- **GitHub issues for slice status.** Piloted and reverted (PRs #188 and
+  #193); see [Why](#why).
+- **Generated slice tables checked by CI.** Every slice PR would have to
+  regenerate its plan's table, so parallel slices would conflict on adjacent
+  rows again.
+- **A generated ready-to-start file.** Every status change would rewrite one
+  shared file.
+- **One file per slice.** Parallel slices would never share a file, but it
+  reverses the rule of adding slices to the area's existing plan, and the
+  status rules already remove the shared rows. Revisit if plan conflicts
+  return.
+- **Condensing shipped slices as a rule.** Optional tidying: `show` keeps what
+  agents read small without it.
+
+## Verification
+
+- Tool tests cover each state, each field, a missing or malformed line, a
+  merged slice with no PR, and an unknown dependency.
+- After Slice 1, the check passes on `master`, no plan has a slice table, and
+  no status line contradicts git history.
+- A PR with a malformed status line fails the Hygiene job with a message that
+  names the plan, the slice, and the expected format.
