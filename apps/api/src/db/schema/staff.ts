@@ -1,7 +1,7 @@
 import { sqliteTable, integer, text, index } from "drizzle-orm/sqlite-core";
 import { chatMessageReport } from "./chat.js";
 import { user } from "#platform/api/schema";
-import { directMessageReport } from "./direct-messages.js";
+import { directMessageReport } from "#direct-messages/api/schema";
 
 // One row per platform staff review request, kept for as long as the report record.
 export const staffAccessLog = sqliteTable("staff_access_log", {

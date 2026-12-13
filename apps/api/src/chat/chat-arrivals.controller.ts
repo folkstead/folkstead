@@ -3,7 +3,7 @@ import type { OnModuleDestroy } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import type { Request, Response } from "express";
 import type { Database, SessionAuth } from "#platform/api";
-import { directMute } from "../db/schema.js";
+import { directMute } from "#direct-messages/api";
 import { ChatService } from "./chat.service.js";
 import { ChatArrivals, streamWakeups } from "#messaging/api";
 import type { ChatArrival } from "#messaging/api";

@@ -9,7 +9,8 @@ import type {
   ChatReportItem, ChatReportListQuery, ChatReportPreview, ChatReportReceipt, ResolveChatReport, ResolveStaffChatReport,
 } from "../../../../libs/contracts/src/chat-report.js";
 import type { Database } from "#platform/api";
-import { chatMessageReport, chatPhoto, directMessageReport } from "../db/schema.js";
+import { directMessageReport } from "#direct-messages/api";
+import { chatMessageReport, chatPhoto } from "../db/schema.js";
 import { activeCommunityMember } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { fingerprint } from "#messaging/api";

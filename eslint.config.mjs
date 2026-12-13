@@ -36,7 +36,8 @@ const features = {
   "profile-dates": ["members"],
   "usual-times": [],
   communities: [],
-  messaging: []
+  messaging: [],
+  "direct-messages": ["messaging"]
 };
 
 /** The module boundary rule, allowing only the given relative imports (regular expressions) into other projects. */

@@ -24,6 +24,7 @@
     { "path": "../../libs/usual-times/contracts" },
     { "path": "../../libs/communities/web" },
     { "path": "../../libs/communities/contracts" },
-    { "path": "../../libs/messaging/web" }
+    { "path": "../../libs/messaging/web" },
+    { "path": "../../libs/direct-messages/contracts" }
   ]
 }

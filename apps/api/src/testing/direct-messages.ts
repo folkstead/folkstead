@@ -3,8 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { expect } from "vitest";
 import { z } from "zod";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { directConversationSchema, directMessageSchema } from "../../../../libs/contracts/src/direct-message.js";
-import type { DirectConversation, DirectMessage } from "../../../../libs/contracts/src/direct-message.js";
+import { directConversationSchema, directMessageSchema } from "#direct-messages/contracts";
+import type { DirectConversation, DirectMessage } from "#direct-messages/contracts";
 import { membership, user } from "#platform/api/schema";
 import { openTestApp } from "./test-app.js";
 

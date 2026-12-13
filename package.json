@@ -19,6 +19,10 @@
     "#platform/api/schema": {
       "folkstead-source": "./libs/platform/api/src/schema.ts",
       "default": "./dist/api/libs/platform/api/src/schema.js"
+    },
+    "#direct-messages/api/schema": {
+      "folkstead-source": "./libs/direct-messages/api/src/schema.ts",
+      "default": "./dist/api/libs/direct-messages/api/src/schema.js"
     }
   },
   "scripts": {

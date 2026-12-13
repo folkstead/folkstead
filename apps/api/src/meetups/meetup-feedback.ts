@@ -4,7 +4,8 @@ import type { Database } from "#platform/api";
 import type { meetup } from "../db/schema.js";
 import { activeCommunityMember } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
-import { directBlock, directConversation, meetupFeedback, meetupRsvp } from "../db/schema.js";
+import { directBlock, directConversation } from "#direct-messages/api";
+import { meetupFeedback, meetupRsvp } from "../db/schema.js";
 
 type Reader = Pick<Database, "select">;
 type MeetupRow = typeof meetup.$inferSelect;

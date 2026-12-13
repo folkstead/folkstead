@@ -32,7 +32,7 @@ import { purgeExpiredChatReports } from "./chat/chat-report-records.js";
 import { StaffModule } from "./staff/staff.module.js";
 import type { MailService } from "#platform/api";
 import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE } from "#platform/api";
-import { DirectMessagesModule } from "./direct-messages/direct-messages.module.js";
+import { DirectMessagesModule } from "#direct-messages/api";
 
 @Controller("api")
 class PlatformController {
@@ -59,10 +59,11 @@ class AppModule {
   ): DynamicModule {
     const meetups = MeetupsModule.register(database.db, auth, config.attendanceNoticeDelayMs);
     const conversations = ConversationsModule.register(database.db, auth);
+    const directMessages = DirectMessagesModule.register(database.db, auth);
     return {
       module: AppModule,
-      imports: [ChatFeedWakeupsModule, meetups, conversations, ChatModule.register(database.db, auth, config, meetups, conversations),
-        DirectMessagesModule.register(database.db, auth, config), StaffModule.register(database.db, auth, config),
+      imports: [ChatFeedWakeupsModule, meetups, conversations, ChatModule.register(database.db, auth, config, meetups, conversations, directMessages),
+        directMessages, StaffModule.register(database.db, auth, config),
         UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth),
         CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos")),
         MembersModule.register(database.db, auth)],

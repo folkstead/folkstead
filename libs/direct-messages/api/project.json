@@ -1,0 +1,17 @@
+{
+  "name": "direct-messages-api",
+  "projectType": "library",
+  "tags": ["layer:api", "feature:direct-messages"],
+  "sourceRoot": "libs/direct-messages/api/src",
+  "targets": {
+    "lint": { "command": "eslint libs/direct-messages/api" },
+    "typecheck": {
+      "command": "tsc -p libs/direct-messages/api && node tools/check-library-declarations.ts libs/direct-messages/api",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
+    "test": {
+      "command": "vitest run --config libs/direct-messages/api/vitest.config.ts",
+      "inputs": ["default", "^default", "{workspaceRoot}/apps/api/migrations/**/*"]
+    }
+  }
+}
