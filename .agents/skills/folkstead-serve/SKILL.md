@@ -8,6 +8,10 @@ description: Use when a live, isolated Folkstead preview should follow GitHub ma
 Run a loopback Folkstead preview that follows `origin/master` in a dedicated
 checkout. Use PowerShell 7.4 or later and the Node version in `.node-version`.
 
+When starting the preview in T3 Code, rename this thread with `t3_thread_update`
+(`action: "rename"`) to `Preview: master`. Skip this when the T3 thread tools
+are unavailable.
+
 The runtime, including the detached worktree and separate SQLite data, lives
 under `$env:LOCALAPPDATA\Folkstead\master-preview`. The preview uses web port 3232
 and API port 3002.
