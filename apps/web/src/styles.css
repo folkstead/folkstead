@@ -142,9 +142,10 @@ main { padding-top: 16px; }
   background: var(--popover);
   box-shadow: var(--elevation-3);
 }
-.community-more-menu a { min-height: 44px; justify-content: flex-start; padding-inline: 10px; border-radius: var(--radius-md); color: var(--foreground); font-size: .9rem; font-weight: 600; }
+.community-more-menu a { min-height: 44px; justify-content: flex-start; gap: 10px; padding-inline: 10px; border-radius: var(--radius-md); color: var(--foreground); font-size: .9rem; font-weight: 600; }
 .community-more-menu a:hover { background: var(--muted); }
 .community-more-menu a[data-status="active"] { background: var(--secondary); color: var(--primary); font-weight: 700; }
+.community-mobile-nav .community-more-menu a > svg { padding: 0; background: none; }
 .member-rows > li { display: grid; gap: var(--space-3); padding-block: var(--space-3); }
 .member-rows > li:first-child { padding-top: 0; }
 .member-rows > li:last-child { padding-bottom: 0; }

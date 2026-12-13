@@ -46,6 +46,7 @@ describe("the tab bars", () => {
     expect(phoneTabs()).toEqual(labels.slice(0, 3));
     await interact(() => button("More")?.click());
     expect(moreTabs()).toEqual(labels.slice(3));
+    expect(Array.from(container.querySelectorAll(".community-more-menu a"), (link) => link.querySelector("svg[aria-hidden='true']") !== null)).toEqual(labels.slice(3).map(() => true));
   });
 
   it.each([["Meetups", "meetups"], ["Chat", "chat"], ["Discussions", "discussions"], ["Members", "members"]] as const)("have no %s tab, anywhere, when that area is off", async (label, area) => {

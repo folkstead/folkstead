@@ -15,7 +15,7 @@ function mockCommunity(features: string[]) {
     return Response.json({});
   });
 }
-const membersLinks = () => Array.from(container.querySelectorAll("nav a")).filter((link) => link.textContent === "Members");
+const membersLinks = () => Array.from(container.querySelectorAll("nav a")).filter((link) => link.textContent?.trim() === "Members");
 const requestedDirectory = (fetcher: ReturnType<typeof mockCommunity>) => fetcher.mock.calls.some(([path]) => path === "/api/communities/" + first.id + "/members");
 
 it("shows the Members tab, in both navs, while the feature is on", async () => {

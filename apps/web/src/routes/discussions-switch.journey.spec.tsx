@@ -9,7 +9,7 @@ function mockCommunity(features: string[]) {
     return Response.json({});
   });
 }
-const discussionsLinks = () => Array.from(container.querySelectorAll("nav a")).filter((link) => link.textContent === "Discussions");
+const discussionsLinks = () => Array.from(container.querySelectorAll("nav a")).filter((link) => link.textContent?.trim() === "Discussions");
 const requestedThreads = (fetcher: ReturnType<typeof mockCommunity>) => fetcher.mock.calls.some(([path]) => String(path).includes("/threads"));
 const homeAction = () => Array.from(container.querySelectorAll("a")).filter((link) => link.textContent === "Go to Discussions");
 

@@ -11,7 +11,7 @@ function mockCommunity(features: string[]) {
     return Response.json({ ...emptyPage, areas: [] });
   });
 }
-const meetupsLinks = () => Array.from(container.querySelectorAll("nav a")).filter((link) => link.textContent === "Meetups");
+const meetupsLinks = () => Array.from(container.querySelectorAll("nav a")).filter((link) => link.textContent?.trim() === "Meetups");
 const requested = (fetcher: ReturnType<typeof mockCommunity>, part: string) => fetcher.mock.calls.some(([path]) => String(path).includes(part));
 const homeCards = () => Array.from(container.querySelectorAll("h2")).map((heading) => heading.textContent);
 

@@ -78,12 +78,9 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
         {tabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} describedBy={describedBy(tab)}>{tab.label}{badge(tab)}</TabLink>)}
       </nav>
       <nav className="community-mobile-nav" aria-label="Community mobile">
-        {barTabs.map((tab) => {
-          const { icon } = areaWeb[tab.area].tab;
-          return <TabLink key={tab.area} tab={tab} params={params} describedBy={describedBy(tab)}>
-            {icon !== undefined && <><Icon name={icon} size={19} /> </>}<span>{tab.label}</span>{badge(tab)}
-          </TabLink>;
-        })}
+        {barTabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} describedBy={describedBy(tab)}>
+          <TabIcon tab={tab} /><span>{tab.label}</span>{badge(tab)}
+        </TabLink>)}
         {moreTabs.length > 0 && <div
           className="community-mobile-more"
           ref={moreRef}
@@ -98,7 +95,7 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
             <Icon name="more" size={19} /> <span>More</span>
           </button>
           {moreOpen && <div className="community-more-menu" id="community-more-menu">
-            {moreTabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} onClick={closeMore}>{tab.label}</TabLink>)}
+            {moreTabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} onClick={closeMore}><TabIcon tab={tab} /><span>{tab.label}</span></TabLink>)}
           </div>}
         </div>}
       </nav>
@@ -108,6 +105,12 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
       {enabled.map(({ id }) => <AreaWork key={id} area={id} community={community} pathname={pathname} />)}
     </div>
   );
+}
+
+/** A tab's area icon in the phone bar and the More menu, followed by a space so the link's text reads cleanly. */
+function TabIcon({ tab }: { tab: CommunityTab }) {
+  const { icon } = areaWeb[tab.area].tab;
+  return icon === undefined ? null : <><Icon name={icon} size={19} /> </>;
 }
 
 /** One tab as a link to its area's route, in either bar. */
