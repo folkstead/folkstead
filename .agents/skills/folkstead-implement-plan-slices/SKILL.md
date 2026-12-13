@@ -12,11 +12,7 @@ code itself. Use `waypoint:using-waypoint` throughout.
 ## 1. Establish scope and authority
 
 Read `AGENTS.md`, `docs/plans.md`, the named plan section, and only its explicit
-dependencies. For plans whose open slices are GitHub issues (the Meetups pilot
-in `AGENTS.md`), list them with `gh issue list --label slice --label
-area:meetups --json number,title,labels`; a slice is ready only when it has
-`status:authorized` and no `needs:*` label. Then write down the following in
-the thread:
+dependencies. Then write down the following in the thread:
 
 - **Slices:** for each, the user-visible outcome, its confirmed decisions, and its
   prerequisites. Use the user's slicing if they gave one; otherwise use the plan's
@@ -69,12 +65,11 @@ must stand alone, because the thread starts without this conversation. Include:
    precisely referenced, plus explicit out-of-scope items, including the other
    slices.
 4. Instructions to write the slice's implementation plan into the relevant plan
-   with Virtue Crew reference findings per `AGENTS.md`, and to update the plan's
-   own Status line and slice table and any affected Virtue Crew parity row.
+   with Virtue Crew reference findings per `AGENTS.md`, to record the slice's
+   status only in its own slice section (never the plan's Status line or slice
+   table, which the coordinator updates in one docs-only PR once the slices
+   merge), and to update any affected Virtue Crew parity row.
    `docs/plans.md` carries no status; a slice edits it only to add a plan.
-   For an issue-tracked slice, instead label its issue `status:in-progress`
-   when the thread starts and put `Closes #N` in the PR; leave the plan's slice
-   table alone.
 5. Engineering constraints: community scoping, strict TypeScript with no `any`,
    casts, non-null assertions, or suppressions, and reuse of existing patterns.
 6. The tests the slice needs: contracts and validation, API authorization and
@@ -116,7 +111,9 @@ decisions. Stop and ask the user only for one of these blockers:
 
 ## 6. Finish
 
-Once every slice has merged, or reached its authorized stopping point, report:
+Once every slice has merged, or reached its authorized stopping point, open
+one docs-only PR that brings the plan's Status line and slice table up to date
+from the slice sections. Then report:
 
 - each slice's thread link, PR URL, and merge SHA, or its current state;
 - the plan decisions made along the way and where they are recorded;
