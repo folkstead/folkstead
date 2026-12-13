@@ -79,7 +79,7 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
   onChanged: (message: ChatMessage) => void;
 }) {
   if (message.notice?.kind === "celebration") {
-    return <ChatCelebrationRow message={message} source={source} navigate={navigate} highlighted={highlighted} onReply={onReply} onChanged={onChanged} />;
+    return <ChatCelebrationRow message={message} community={community} source={source} navigate={navigate} highlighted={highlighted} onReply={onReply} onChanged={onChanged} />;
   }
   const name = message.author?.displayName ?? "Former member";
   const markers = <>{message.edited && !message.removed && <span className="meta"> · Edited</span>}{message.pinned && !message.removed && <span className="meta"> · Pinned</span>}</>;
@@ -121,8 +121,9 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
  * A celebration: a notice from the member celebrated that members can react to and reply to. It is never edited,
  * removed, pinned, reported, or grouped, and it shows no sender card, only the milestone, never the date.
  */
-export function ChatCelebrationRow({ message, source, navigate, highlighted, onReply, onChanged }: {
+export function ChatCelebrationRow({ message, community, source, navigate, highlighted, onReply, onChanged }: {
   message: ChatMessage;
+  community: Community;
   source: ThreadSource;
   navigate: ((url: string) => void) | undefined;
   highlighted: boolean;
@@ -142,7 +143,7 @@ export function ChatCelebrationRow({ message, source, navigate, highlighted, onR
     <p className="chat-message-meta"><span className="avatar" aria-hidden="true"><Icon name="sparkles" size={16} /></span><span className="author">Celebration</span></p>
     <div className="chat-card chat-celebration">
       <span className="chat-card-kind">Celebration</span>
-      <p className="font-semibold">Congratulations, {name}!</p>
+      <p className="chat-celebration-member"><Avatar name={name} photo={message.author ? memberPhoto(community.id, message.author.id, message.author.photoVersion) : undefined} /><span className="font-semibold">Congratulations, {name}!</span></p>
       <p>{celebrationMilestoneLabel(notice.milestone)} since their {notice.fieldName}</p>
     </div>
   </MessageBubble>;

@@ -1641,6 +1641,13 @@ describe("celebration cards", () => {
     expect(container.textContent).not.toContain("No messages yet");
   });
 
+  it("shows the celebrated member's photo beside the congratulations when they have one", async () => {
+    await renderChat([celebration(5, { author: { ...dana, photoVersion: "0123456789abcdef" } })]);
+    expect(card()?.querySelector(".chat-celebration-member .avatar img")?.getAttribute("src")).toBe(
+      "/api/communities/" + community.id + "/members/" + dana.id + "/photo?v=0123456789abcdef");
+    expect(card()?.querySelector(".chat-celebration-member span.font-semibold")?.textContent).toBe("Congratulations, Dana!");
+  });
+
   it("names a member who has left as Former member, and pluralizes the milestone", async () => {
     await renderChat([celebration(5, { author: null }, { unit: "week", count: 3 })]);
     expect(card()?.textContent).toContain("Congratulations, Former member!");

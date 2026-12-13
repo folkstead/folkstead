@@ -42,7 +42,7 @@ describe("celebration consent", () => {
   });
 
   it("appears on the self profile only as the member's own state, or null", () => {
-    const self = { revision: 1, membershipId: randomUUID(), displayName: "Sam", layout: { sections: [] }, fields: [], inactiveEntries: [] };
+    const self = { revision: 1, membershipId: randomUUID(), displayName: "Sam", photoVersion: null, layout: { sections: [] }, fields: [], inactiveEntries: [] };
     expect(selfProfileDatesSchema.parse({ ...self, celebration: null }).celebration).toBeNull();
     expect(selfProfileDatesSchema.parse({ ...self, celebration: { fieldId, celebrations: "off", consent: true } }).celebration)
       .toEqual({ fieldId, celebrations: "off", consent: true });

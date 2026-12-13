@@ -19,7 +19,7 @@ const dateField = (id: string, name: string, format: "full-date" | "month-day", 
   sharing: "member-chooses" as const, recipients: [],
 });
 const profile = (celebration: SelfProfileDates["celebration"]): SelfProfileDates => ({
-  revision: 1, membershipId: "10000000-0000-4000-8000-000000000002", displayName: "Rae",
+  revision: 1, membershipId: "10000000-0000-4000-8000-000000000002", displayName: "Rae", photoVersion: null,
   fields: [dateField(birthdayId, "Birthday", "month-day", "01-01"), dateField(soberId, "Sober Date", "full-date", "2025-03-04")],
   layout: { sections: [{ id: sectionId, name: "Dates", icon: null, fieldIds: [birthdayId, soberId], subsections: [] }] },
   inactiveEntries: [], celebration,
