@@ -780,6 +780,100 @@ merge on green.
 **Verify** The shared suite, and a browser journey that turns Discussions off
 and opens an old Chat message that linked to one.
 
+#### Implementation
+
+Settled while building this slice. Slices 8 to 11 build on these.
+
+**The features.** `discussions` is a main area, on by default, and takes the
+Discussions tab and the "Go to Discussions" Home action from the area record.
+`discussion-photos` nests under it, on by default. Every Discussions endpoint
+calls `requireFeature` after the membership check, and its pages check that the
+area is on before they load, so an old link shows "This page is unavailable."
+without a request.
+
+**Things shareable into Chat** is `ChatShareable` in
+`libs/messaging/api/src/chat-shareables.ts`, which Chat, Discussions, and
+Meetups can all already import. Chat owns the calls; the interface sits in
+Messaging because Chat makes sense alone and neither sharer may import it
+(decision 18).
+
+- It was designed from its two users (decision 29). Chat asks two questions of
+  a shared item, and both the Discussions topic and the Meetup card answer them
+  today: may this member attach it to a message, and what does a message that
+  carries it show this viewer now.
+- `requireShareable(tx, sharer, itemId)` runs inside Chat's send transaction
+  and only reads (decision 30). It throws a 404 when the item is missing, is
+  not this member's to share, or its feature is off.
+- `shared(db, viewer, itemId)` returns what the message shows, or `null` when
+  the item is no longer available: removed, or its feature off or locked.
+- `sharer` and `viewer` are the account and the community row Chat's own
+  membership check loaded, so an implementer checks its switch with
+  `featureEnabled` at no cost (decision 18). Meetups needs the account because
+  a Meetup card is read for one member.
+- `ChatShareKinds` names what each kind returns: `thread` for a Discussions
+  topic and `meetup` for a Meetup card. The kinds match the message fields
+  that already exist, so the message contract and the draft store are
+  unchanged.
+- The app passes the implementers to Chat as `CHAT_SHAREABLES`, a list, built
+  with `chatShareablesFrom` as `areaSourcesFrom` builds the area sources. The
+  default, `quietChatShareables`, is an empty list: with no implementer for a
+  kind, sending is refused with a 404 and reading gives `null`.
+- Discussions implements it as `DiscussionsShareable`. `ChatService` no longer
+  knows `ConversationsService`.
+- **For Slice 8:** implement `ChatShareable<"meetup">` in Meetups from
+  `MeetupsService.shared`, add it to the list in `app.module.ts`, and replace
+  Chat's two `this.meetups.shared` calls with the point. The message's `meetup`
+  field has no unavailable form yet; that slice adds one for `null`.
+  `MEETUP_CHAT` is untouched here.
+
+**No longer available.** A message keeps its row in `chat_message_thread`
+whatever the switch says. When Discussions is off or locked, or the topic is
+gone, the message's `thread` is `{ available: false }`, and Chat shows the
+plain line "This discussion is no longer available." in place of the card.
+Turning Discussions on again restores the link, since nothing was changed.
+"Share a Discussion" leaves the composer's menu while the area is off, and a
+send that still carries a topic is refused with the 404.
+
+**Photos in Discussions** moves from the `community.discussion_photos` column
+and the Privacy & Access page to the `discussion-photos` switch on the Features
+page.
+
+- The migration writes `"discussion-photos":"off"` into `feature_switches` for
+  each community that had it off, with plain string functions and no JSON
+  function (decision 30), then drops the column. A community that had it on
+  stores nothing, as the default is on. A migration test covers both, and
+  switches that already hold other choices.
+- Its meaning changes under decision 4: off now hides photos already posted,
+  where before they stayed visible. The photo endpoints answer 404 and a topic
+  or reply is returned without its photo. The photos are kept and return with
+  the switch.
+- Discussions checks this switch itself. Chat's photo store no longer reads a
+  setting for the `discussion` place.
+
+**Left for Slice 11.** Chat still imports Discussions in two places: the
+foreign key from `chat_message_thread` to `thread`, and the photo routes for
+topics and replies, which Chat hosts because it owns the photo store. Chat's
+`discussions` entry in the lint map therefore stays.
+
+**Obligations (decision 31).** Discussions removes nothing when a member leaves
+today and has no check on blocks; this slice changes neither, and no clean-up
+depends on the switch.
+
+Reference: Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee)
+has no Discussions and no feature switches. What it shares into Chat was
+checked instead.
+
+| Behaviour | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| A message carries one shared item: a Meetup, a quick invite, or a Meetup photo | [`client/src/share-to-chat.tsx#L8-L10`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/share-to-chat.tsx#L8-L10), [`server/src/chat.ts#L80-L82`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L80-L82) | One shared item per message, each kind with its own reference | Chat reads the item through an interface its feature implements, so Chat does not join another feature's tables and the feature can be off |
+| A shared Meetup photo whose photo is gone still shows its message, without the photo | [`server/src/chat.ts#L212-L225`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L212-L225) | The message stays and says the item is gone | One plain line for every reason, including the feature being off, which Virtue Crew does not have |
+
+Verify with the API specs for Discussions off by its owner and locked by
+staff, sharing while off, an old message while off and on again, two
+communities, and the photos migration; the component test for the plain line;
+and the browser journey at 320px and desktop width.
+
 ### Slice 8: Meetups
 
 - **Status:** in progress
