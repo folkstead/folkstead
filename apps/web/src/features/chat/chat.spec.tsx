@@ -7,7 +7,7 @@ import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import { NoticeContext } from "#platform/web";
 import { ChatPageView } from "./chat";
 import { groupsWithPrevious, mergeMessages } from "./thread-messages";
-import { clearChatDrafts, stageChatMeetup, stageChatThread } from "./draft-store";
+import { clearChatDrafts, stageChatMeetup, stageChatThread } from "#messaging/web";
 
 const community: Community = {
   id: "635e6d96-edfa-417a-976d-5e7df718e19f",

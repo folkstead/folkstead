@@ -5,7 +5,7 @@ import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import type { SharedMemberProfile } from "#profile-dates/contracts";
 import { ChatPageView } from "./chat";
-import { clearChatDrafts } from "./draft-store";
+import { clearChatDrafts } from "#messaging/web";
 
 const community: Community = {
   id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "Share food.",

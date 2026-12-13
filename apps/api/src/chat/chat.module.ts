@@ -4,6 +4,7 @@ import type { Database, SessionAuth } from "#platform/api";
 import { ChatArrivalsController } from "./chat-arrivals.controller.js";
 import { ChatDashboardController } from "./chat-dashboard.controller.js";
 import { ChatUnreadTotalsController } from "./chat-unread-totals.controller.js";
+import { ChatArrivalsModule } from "#messaging/api";
 import { ChatFeedWakeupsModule } from "./feed-changes.js";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { ChatPhotosService } from "./chat-photos.service.js";
@@ -19,7 +20,7 @@ interface ChatConfig {
 }
 
 @Module({
-  imports: [ChatFeedWakeupsModule],
+  imports: [ChatFeedWakeupsModule, ChatArrivalsModule],
   // The reports controller comes first so its fixed paths (reports/mine, reports/summary) win over the :feed routes.
   controllers: [ChatReportsController, ChatArrivalsController, ChatController, ChatSearchController, ChatUnreadController, ChatDashboardController, ChatUnreadTotalsController, ChatMentionSuggestionsController],
   providers: [SessionGuard, ChatService, ChatReportsService, ChatPhotoFiles, ChatPhotosService],

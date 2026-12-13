@@ -7,7 +7,7 @@ import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { Button, Field, InlineError } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { api, ApiError } from "#platform/web";
-import { useMentionSuggestions } from "./mention-suggestions";
+import { useMentionSuggestions } from "#messaging/web";
 
 const holdDelay = 500;
 const holdTolerance = 10;

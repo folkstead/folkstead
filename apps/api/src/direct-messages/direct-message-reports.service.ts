@@ -7,7 +7,7 @@ import {
   purgeExpiredChatReports, reportAudience, reportReceipt, requireReportCapacity, requireUnusedReportOperation,
 } from "../chat/chat-report-records.js";
 import type { ReportDatabase } from "../chat/chat-report-records.js";
-import { fingerprint } from "../chat/chat.service.js";
+import { fingerprint } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { directMessageReport } from "../db/schema.js";
 import { DirectMessagesService, missingDirectMessage } from "./direct-messages.service.js";

@@ -3,5 +3,5 @@
 export { CommunitiesModule } from "./communities.module.js";
 export { CommunitiesService } from "./communities.service.js";
 export { dashboardCommunityColumns, projectDashboardCommunity } from "./dashboard-community.js";
-export { assertDisplayNameAvailable, comparableDisplayName } from "./display-names.js";
+export { assertDisplayNameAvailable } from "./display-names.js";
 export { logoMaxBytes } from "./logo.service.js";

@@ -9,9 +9,9 @@ import { ChatPhoto } from "./chat-photo";
 import { ReportMessageForm } from "./chat-reports";
 import { SenderCard } from "./sender-card";
 import { clientLink } from "./chat-links";
-import { MessageText } from "./message-text";
+import { MessageText } from "#messaging/web";
 import { attachmentQuote } from "./thread-messages";
-import type { ChatDraftAttachment } from "./draft-store";
+import type { ChatDraftAttachment } from "#messaging/web";
 import type { ThreadSource } from "./chat";
 
 type ChatCardProps = {

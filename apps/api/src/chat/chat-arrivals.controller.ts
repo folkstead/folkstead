@@ -5,10 +5,9 @@ import type { Request, Response } from "express";
 import type { Database, SessionAuth } from "#platform/api";
 import { directMute } from "../db/schema.js";
 import { ChatService } from "./chat.service.js";
-import { ChatArrivals } from "./feed-changes.js";
-import type { ChatArrival } from "./feed-changes.js";
+import { ChatArrivals, streamWakeups } from "#messaging/api";
+import type { ChatArrival } from "#messaging/api";
 import { AUTH, platformAccount, SessionGuard, DATABASE } from "#platform/api";
-import { streamWakeups } from "./wakeup-stream.js";
 
 // One stream per member per community. It names only the id of a new message from someone else that the member
 // could be notified about, so a sound never needs the message content.

@@ -12,7 +12,7 @@ import type { Database, SessionAuth } from "#platform/api";
 import { ChatPhotosService } from "./chat-photos.service.js";
 import { ChatService } from "./chat.service.js";
 import { AUTH, platformAccount, SessionGuard, DATABASE, validation } from "#platform/api";
-import { streamWakeups } from "./wakeup-stream.js";
+import { streamWakeups } from "#messaging/api";
 
 function operationKey(request: Request) {
   return validation(createOperationSchema, { operationKey: request.get(createOperationHeader) }).operationKey;

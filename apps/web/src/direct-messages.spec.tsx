@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cannotSendNotice } from "./features/chat/direct-messages";
-import { chatDraft, clearChatDrafts } from "./features/chat/draft-store";
+import { chatDraft, clearChatDrafts } from "#messaging/web";
 import { router } from "./router";
 
 vi.mock("better-auth/client", () => ({ createAuthClient: () => ({ signUp: { email: vi.fn() }, sendVerificationEmail: vi.fn(), signOut: vi.fn() }) }));

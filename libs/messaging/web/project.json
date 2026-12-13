@@ -1,0 +1,14 @@
+{
+  "name": "messaging-web",
+  "projectType": "library",
+  "tags": ["layer:web", "feature:messaging"],
+  "sourceRoot": "libs/messaging/web/src",
+  "targets": {
+    "lint": { "command": "eslint libs/messaging/web" },
+    "typecheck": {
+      "command": "tsc -p libs/messaging/web && node tools/check-library-declarations.ts libs/messaging/web",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
+    "test": { "command": "vitest run --config libs/messaging/web/vite.config.ts" }
+  }
+}

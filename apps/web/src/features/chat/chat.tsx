@@ -8,12 +8,11 @@ import { Button, EmptyState, InlineError, PageHeader, Spinner } from "@folkstead
 import { api, ApiError, communityPath, openEventStream } from "#platform/web";
 import { ChatActionsHint } from "./chat-message";
 import { clientLink, feedUrl } from "./chat-links";
-import { MessageText } from "./message-text";
+import { chatAttachment, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, MessageText, releaseAttachment, saveChatAttachment, saveChatDraft, saveChatOutbound, subscribeChatAttempt } from "#messaging/web";
 import { ChatRail, NewMessageLink } from "./chat-rail";
 import type { RailSelection } from "./chat-rail";
 import { useChatScroll } from "./chat-scroll";
-import { chatAttachment, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, releaseAttachment, saveChatDraft, saveChatOutbound, saveChatAttachment, subscribeChatAttempt } from "./draft-store";
-import type { ChatDraftPhoto, ChatSendAttempt } from "./draft-store";
+import type { ChatDraftPhoto, ChatSendAttempt } from "#messaging/web";
 import { ChatAttachmentCard, ChatMessageRow, ChatNotice } from "./chat-message-row";
 import { PinnedMessages } from "./chat-pins";
 import { ChatComposer, photoRefusal, useComposerDraft } from "./chat-composer";
