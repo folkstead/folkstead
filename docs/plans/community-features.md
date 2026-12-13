@@ -762,7 +762,7 @@ no member content.
 
 ### Slice 7: Discussions
 
-- **Status:** in progress
+- **Status:** merged in #239
 - **Depends on:** Slice 3
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
