@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { staffSessionSchema } from "#chat/contracts";
 import { api, useSignOut } from "#platform/web";
 import { useChangelogDialog } from "../changelog";
+import { DebugLinks, useDebugLinks } from "../debug-links";
 import { useDisclosure } from "../menu";
 import { InlineError } from "@folkstead/ui/controls";
 
@@ -15,6 +16,7 @@ export function AccountMenu({ email }: { email: string }) {
   // The dialog belongs to this component, not the popover, so it outlives the menu that opened it. It sits in the
   // document body, outside the header navigation.
   const changelog = useChangelogDialog("account-changelog-title", () => triggerRef.current?.focus());
+  const debug = useDebugLinks();
   const version = import.meta.env.VITE_FOLKSTEAD_APP_VERSION;
   // Staff are known to the server only; ask when the menu opens, and show the item to nobody else.
   const [staff, setStaff] = useState<{ email: string; staff: boolean }>();
@@ -46,10 +48,12 @@ export function AccountMenu({ email }: { email: string }) {
           <p className="account-identity"><span className="meta">Signed in as</span><span>{email}</span></p>
           <Link to="/account/usual-times">Usual Times</Link>
           <Link to="/account/notifications">Notifications</Link>
-          {staff?.email === email && staff.staff && <>
-            <Link to="/staff/reports">Staff Reports</Link>
+          {staff?.email === email && staff.staff && <Link to="/staff/reports">Staff Reports</Link>}
+          {debug.shown && <>
             <hr />
+            <DebugLinks hasDemo={debug.hasDemo} onSelect={() => setOpen(false)} />
           </>}
+          {((staff?.email === email && staff.staff) || debug.shown) && <hr />}
           <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
           <InlineError>{error}</InlineError>
           <button type="button" className="account-version" aria-label={`Open changelog, version ${version}`} aria-haspopup="dialog"

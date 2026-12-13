@@ -42,7 +42,7 @@ asks the supervisor to close its own processes and waits for it to finish.
 Leave unrelated listeners running if a port is occupied. The preview survives
 the launch shell closing and runs until stopped or Windows shuts down.
 
-Open **Debug → Local demo**, then use **Seed examples** to create the sample
+Open **Local demo** in the account menu (or **Debug** when signed out), then use **Seed examples** to create the sample
 communities and personas. Demo data lives in this checkout's ignored
 `.folkstead-demo` directory. **Reset and reseed** clears all data in that demo
 sandbox before recreating the examples. Ordinary local data lives separately.

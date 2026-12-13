@@ -254,13 +254,13 @@ deployment finish.
 ## Public demo mode
 
 While `/etc/folkstead/app.env` contains `FOLKSTEAD_DEMO=1`, the site is a public
-demo. Anyone can open **Debug → Local Demo**, seed the examples, enter as a
+demo. Anyone can open **Local Demo** (account menu, or **Debug** when signed out), seed the examples, enter as a
 persona, or reset all data. Never use it for real member data. The demo:
 
 - keeps its data in `/var/lib/folkstead` and marks that directory as demo data,
   so ordinary mode refuses to start on it;
 - refuses to claim a directory that already holds unmarked data;
-- captures mail in memory for **Debug → Local Test Inbox** instead of sending it,
+- captures mail in memory for **Local Test Inbox** (same menu) instead of sending it,
   so it needs no SMTP settings, and anyone can read that inbox;
 - uses Secure, demo-specific session cookies.
 

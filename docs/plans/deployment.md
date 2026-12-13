@@ -92,7 +92,7 @@ development and accepted that it is public. With `FOLKSTEAD_DEMO=1` in
   in-flight requests while later requests wait behind them. Event streams never
   hold that lock.
 
-Production web builds include the demo pages and show **Debug → Local Demo** and
+Production web builds include the demo pages and show **Local Demo** (account menu, or **Debug** when signed out) and
 the test inbox only when the API serves `/api/dev/demo`. Ordinary production
 returns 404 there and keeps the menu hidden.
 
@@ -134,7 +134,7 @@ Set `FOLKSTEAD_DEPLOY_ENABLED=true` only after these steps.
   matching the archive.
 - Operator, after the first deploy and every host change: the pre-flight checks,
   `https://www.virtue-crew.com/api/health`, the `ip virtue_crew_egress` table,
-  `https://folkstead.app/api/health`, and **Debug → Local Demo** seeding on a phone
+  `https://folkstead.app/api/health`, and **Local Demo** (account menu, or **Debug** when signed out) seeding on a phone
   and a desktop browser.
 - Monthly: the restore check gauge.
 

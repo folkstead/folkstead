@@ -30,7 +30,8 @@ import { InvitationUnavailable, JoinPage } from "#invitations/web";
 import { CommunityHomePage } from "./routes/community-home";
 import { membersRoutes } from "#members/web";
 import { StaffReportPage, StaffReportsPage } from "./routes/staff-reports";
-import { hostedBuild, hostedDemo, useHostedDemo } from "./hosted-demo";
+import { hostedBuild, hostedDemo } from "./hosted-demo";
+import { DebugLinks, useDebugLinks } from "./debug-links";
 import { useDisclosure } from "./menu";
 import { useMediaQuery } from "./media-query";
 import { useScrolled } from "./scroll-state";
@@ -167,7 +168,6 @@ function TopBar({ email, current, titles }: { email: string | undefined; current
           {email !== undefined ? <>
             {action}
             <nav className="account-nav" aria-label="Account">
-              <DebugMenu />
               <DisplayModeControl />
               <AccountMenu email={email} />
             </nav>
@@ -205,10 +205,9 @@ function DisplayModeControl() {
 function DebugMenu() {
   const href = useRouterState({ select: (state) => state.location.href });
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
-  const hosted = useHostedDemo();
-  const hasDemo = (import.meta.env.DEV && import.meta.env.VITE_FOLKSTEAD_DEMO === true) || hosted;
+  const { shown, hasDemo } = useDebugLinks();
 
-  if (!import.meta.env.DEV && !hosted) return null;
+  if (!shown) return null;
   return (
     <div className="debug-menu" ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
       <button
@@ -227,8 +226,7 @@ function DebugMenu() {
         </svg>
       </button>
       {open && <div className="menu-popover debug-popover" id="debug-menu">
-        {hasDemo && <a href="/dev/demo" onClick={() => setOpen(false)}>Local Demo</a>}
-        <a href="/dev/inbox" target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>Local Test Inbox</a>
+        <DebugLinks hasDemo={hasDemo} onSelect={() => setOpen(false)} />
       </div>}
     </div>
   );
