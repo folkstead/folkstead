@@ -133,10 +133,14 @@ Virtue Crew, read-only, commit
   scrolls, keeping the full-size bar at the top of the page; on phones the bar
   takes over the page title (and, where a page opts in, its main action) once
   the title scrolls away, so the pinned height carries what the member is
-  looking at. Chat keeps its own fixed layout. Verify by scrolling a long
-  community page at desktop width and at 390px and 320px: the bar stays
-  pinned, the tabs dock on desktop, the title appears in the bar on phones,
-  and nothing scrolls sideways.
+  looking at. Controls in the bar and the docked tabs cancel that scroll
+  padding, so moving keyboard focus onto one never scrolls the page (with
+  Virtue Crew's padding alone, Chrome scrolls the window up to clear it, which
+  could bring the title back and withdraw a focused bar action). Chat keeps its
+  own fixed layout. Verify by scrolling a long community page at desktop width
+  and at 390px and 320px: the bar stays pinned, the tabs dock on desktop, the
+  title appears in the bar on phones, Tab through the bar leaves the page
+  where it is, and nothing scrolls sideways.
 - [L211-L213](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L211-L213)
   and [L1006-L1009](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L1006-L1009):
   bordered card panels; quiet empty states. Carried forward. Different: light
