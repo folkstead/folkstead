@@ -852,6 +852,11 @@ Feature moves:
     to `master`.
   - Journey scope: the `discussions` entry skips 9 Members, Profile Dates, and
     theme journeys that open neither Discussions nor Chat.
+  - **Lint ran out of memory.** With Direct Messages and Discussions as
+    libraries, ESLint on the web app exceeded Node's default heap: app files were
+    read through the shared `project` list, after every library, so each
+    library's program was built first. Apps now read their files through their
+    own `tsconfig.json`, as libraries do since #177; the rules are unchanged.
 
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.

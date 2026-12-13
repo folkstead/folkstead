@@ -66,9 +66,11 @@ const contractsByPath = String.raw`^(\.\./)+libs/contracts/src/`;
  * Type-aware rules read each file through the first listed TypeScript project that contains it, and a project contains
  * the library source it imports. So each library's files are read through that library's own tsconfig.json; otherwise
  * a feature library listed earlier (such as `members` before `platform`) would read a shared file without that
- * library's own declarations, such as `libs/platform/web/src/env.d.ts`.
+ * library's own declarations, such as `libs/platform/web/src/env.d.ts`. Each app's files are read through the app's own
+ * tsconfig.json too: listed after every library, an app file would otherwise build each library's program first, and
+ * linting the web app ran out of memory once Discussions and Direct Messages became libraries.
  */
-const libraryProjects = globSync("libs/*/*/tsconfig.json", { cwd: import.meta.dirname }).map((path) => path.replaceAll("\\", "/").replace(/\/tsconfig\.json$/, ""))
+const libraryProjects = globSync(["libs/*/*/tsconfig.json", "apps/*/tsconfig.json"], { cwd: import.meta.dirname }).map((path) => path.replaceAll("\\", "/").replace(/\/tsconfig\.json$/, ""))
   .map((library) => ({
     files: [library + "/**/*.ts", library + "/**/*.tsx"],
     languageOptions: { parserOptions: { project: ["./" + library + "/tsconfig.json"] } }
