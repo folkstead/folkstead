@@ -56,6 +56,7 @@
 - Use the repo-local [folkstead-work-complete skill](.agents/skills/folkstead-work-complete/SKILL.md) when the user explicitly invokes `$folkstead-work-complete` to finish a tested PR, reconcile plans, and prepare any continuation prompt.
 - Use the repo-local [folkstead-serve skill](.agents/skills/folkstead-serve/SKILL.md) for `/folkstead-serve` and requests to run an isolated live preview that follows GitHub `master`.
 - Use the repo-local [folkstead-build skill](.agents/skills/folkstead-build/SKILL.md) for `/folkstead-build` and requests to find planned slices to build or to coordinate several slices through separate implementation threads.
+- Repo-local skills live in `.agents/skills/`, which Codex reads. `.claude/skills/` holds a pointer for each one, with the same `name` and `description`, so Claude Code can run it too. Add, rename, remove, or redescribe both together.
 - Use the repo-local [folkstead-stop skill](.agents/skills/folkstead-stop/SKILL.md) for `/folkstead-stop` and explicit requests to stop that preview.
 - Use shared transient save-success confirmations; keep errors, retries, and persistent instructions inline.
 - Keep pending indicators inside existing controls or fixed slots. Preserve labels, dimensions, and content; disable actions that depend on fresh data.
