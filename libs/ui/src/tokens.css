@@ -54,6 +54,7 @@
   --destructive: #a12a28;
   --destructive-surface: #fbebe8;
   --success: #285641;
+  --warning: #9a6700;
   --success-surface: #e4f0e6;
   --shadow-color: 60 45 20;
   --elevation-1: 0 1px 2px rgb(var(--shadow-color) / 6%);
@@ -77,6 +78,7 @@
   --destructive: #ff9a8f;
   --destructive-surface: #3a1f1c;
   --success: #8fd3ad;
+  --warning: #e3b341;
   --success-surface: #1c3226;
   --shadow-color: 0 0 0;
   --elevation-1: 0 1px 2px rgb(0 0 0 / 30%);

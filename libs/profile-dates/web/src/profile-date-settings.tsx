@@ -3,7 +3,8 @@ import type { FormEvent } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { requiredProfileCountsSchema } from "#profile-dates/contracts";
 import type { ProfileDateSettings } from "#profile-dates/contracts";
-import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Button, InlineError, PageHeader, Segmented } from "@folkstead/ui/controls";
+import { SaveBar, UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
 import { accessDenied, api, useLoad } from "#platform/web";
 import { moveBy, updateFieldOrder, updateSection } from "./profile-date-layout";
 import type { DateField, DateLayout, DateSection, DateSubsection, NewField, SettingsField } from "./profile-date-layout";
@@ -39,11 +40,12 @@ export function ProfileDateSettingsPage(props: { community: Community; initial: 
 }
 
 function SettingsForm({ community, initial }: { community: Community; initial: ProfileDateSettings }) {
-  const { draft, setDraft, lastSaved, validateNames, conflict, unavailable, markUnavailable, action, path, save, reload } = useSettingsDraft(community.id, initial);
+  const { draft, setDraft, lastSaved, validateNames, conflict, unavailable, markUnavailable, action, path, save, reload, discard } = useSettingsDraft(community.id, initial);
   const [selection, setSelection] = useState<Selection>();
   const [newField, setNewField] = useState<PendingField>();
   const [invalidName, setInvalidName] = useState(false);
   const [announcement, announce] = useState("");
+  const [view, setView] = useState<"edit" | "preview">("edit");
   const [focusTarget, setFocusTarget] = useState<{ id: string }>();
   const prefix = useId();
   const motion = useDateCanvasMotion();
@@ -69,6 +71,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   const fieldContainer = selectedField && destinations.find(({ fieldIds }) => fieldIds.includes(selectedField.id));
   const firstSection = layout.sections[0];
   const creationContainer = newField && destinations.find(({ id }) => id === newField.placement.container);
+  const dirty = draft !== lastSaved || !!newField;
   const dragDisabled = !!newField || action.pending;
   const savedSelected = lastSaved.fields.find(({ id }) => id === selectedField?.id);
   const counted = !newField && !!savedSelected?.required && !savedSelected.archived;
@@ -221,6 +224,14 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     });
   }
 
+  function discardChanges() {
+    discard();
+    setNewField(undefined);
+    setSelection(undefined);
+    announce("Changes discarded.");
+    focus("add-date");
+  }
+
   function renderFields(ids: string[], container: string) {
     return <FieldList ids={ids} container={container} definitions={definitions} pending={newField} selection={selection} prefix={prefix}
       disabled={dragDisabled} onInspect={(id) => inspect("field", id)}
@@ -239,12 +250,16 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   if (unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
   return <>
-    <PageHeader eyebrow={community.name} title="Profile Fields">Choose the fields members of {community.name} can add to their profiles.</PageHeader>
-    <form className="stack" onSubmit={submit} aria-busy={action.pending} data-release-editing={draft !== lastSaved || !!newField || action.pending || undefined} noValidate>
+    <PageHeader eyebrow={community.name} title="Profile Fields" actions={<Segmented label="View" value={view} onChange={setView}
+      options={[{ value: "edit", label: "Edit" }, { value: "preview", label: "Preview" }]} />}>
+      Choose the fields members of {community.name} can add to their profiles.
+    </PageHeader>
+    <form className="stack" onSubmit={submit} aria-busy={action.pending} data-release-editing={dirty || action.pending || undefined} noValidate>
+      <UnsavedChangesGuard when={dirty}>Your changes to Profile Fields haven’t been saved.</UnsavedChangesGuard>
       <fieldset className="form-stack min-w-0" disabled={action.pending}>
         <DateDragCanvas onDrop={dropField} onDragStart={motion.stop} announce={announce}>
-          <div className="layout date-settings-layout">
-            <section ref={motion.scope} className="panel date-structure" aria-labelledby={prefix + "structure"}>
+          <div className="layout date-settings-layout" hidden={view === "preview"}>
+            <section ref={motion.scope} className="date-stack" aria-labelledby={prefix + "structure"}>
               <header className="row spread date-structure-header">
                 <h2 id={prefix + "structure"}>Fields and Sections</h2>
                 <button type="button" className="date-text-button" disabled={dragDisabled} onClick={() => addGroup()}>Add section</button>
@@ -255,7 +270,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
               }} disabled={dragDisabled} onAdd={(kind) => startAdd({
                 container: selectedGroup?.group.id ?? fieldContainer?.id ?? firstSection?.id ?? "", before: null,
               }, "add-" + kind, kind)} />
-              {layout.sections.map((section, index) => <section className="date-group" aria-label={groupName(section)} key={section.id}>
+              {layout.sections.map((section, index) => <section className="date-group panel" aria-label={groupName(section)} key={section.id}>
                 {renderHeader(section, index, layout.sections.length, (offset) => {
                   changeLayout((current) => ({ ...current, sections: moveBy(current.sections, index, offset) }));
                 })}
@@ -269,7 +284,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                   {renderFields(subsection.fieldIds, subsection.id)}
                 </section>)}
               </section>)}
-              {archivedFields.length > 0 && <details className="date-archive">
+              {archivedFields.length > 0 && <details className="date-archive panel">
                 <summary>{`Archived fields (${archivedFields.length})`}</summary>
                 <p className="hint">Restored fields return to the end of the first section. Saved values stay private when restored.</p>
                 <ul className="date-list">
@@ -307,25 +322,24 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                     onClose={closeInspector} />
                   : <p className="hint">Select a field, section, or subsection to edit its properties.</p>}
               </section>
-              <div className="stack-tight">
-                {conflict && <>
-                  <InlineError tabIndex={-1} id={prefix + "conflict"}>
-                    Profile fields changed since you opened them. Your draft is still here.
-                  </InlineError>
-                  <div><Button type="button" variant="secondary" disabled={action.pending} onClick={reloadLatest}>Discard draft and reload</Button></div>
-                </>}
-                {action.status.message && <InlineError>
-                  {action.status.fields.fields?.[0] ?? action.status.fields.layout?.[0] ?? action.status.message}
-                </InlineError>}
-                <div className="row">
-                  <Button type="submit" pending={action.pending} disabled={conflict || !!newField}>Save changes</Button>
-                </div>
-              </div>
-              <SettingsPreview layout={layout} definitions={definitions} />
             </div>
           </div>
         </DateDragCanvas>
+        <div className="date-preview-pane" hidden={view === "edit"}>
+          <SettingsPreview layout={layout} definitions={definitions} />
+        </div>
       </fieldset>
+      <SaveBar dirty={dirty} pending={action.pending} saveDisabled={conflict || !!newField} onDiscard={discardChanges}>
+        {conflict && <>
+          <InlineError tabIndex={-1} id={prefix + "conflict"}>
+            Profile fields changed since you opened them. Your draft is still here.
+          </InlineError>
+          <div><Button type="button" variant="secondary" disabled={action.pending} onClick={reloadLatest}>Discard draft and reload</Button></div>
+        </>}
+        {action.status.message && <InlineError>
+          {action.status.fields.fields?.[0] ?? action.status.fields.layout?.[0] ?? action.status.message}
+        </InlineError>}
+      </SaveBar>
       <p className="sr-only" role="status">{announcement}</p>
     </form>
   </>;

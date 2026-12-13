@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, invite, join, saveSettings, signUp } from "./fixtures.js";
+import { createCommunity, inSampleView, invite, join, saveSettings, signUp } from "./fixtures.js";
 
 const phone = "Mobile phone";
 const email = "Contact email";
@@ -36,9 +36,10 @@ test("members share a phone number and email address only with the audiences the
     await page.goto("/c/contact-circle/admin/profile-fields");
     await addWidget(page, "phone", phone);
     await addWidget(page, "email", email);
-    const preview = page.getByRole("complementary", { name: "Sample Member View" });
-    await expect(preview.getByText(phone, { exact: true })).toBeVisible();
-    await expect(preview.getByText(email, { exact: true })).toBeVisible();
+    await inSampleView(page, async (preview) => {
+      await expect(preview.getByText(phone, { exact: true })).toBeVisible();
+      await expect(preview.getByText(email, { exact: true })).toBeVisible();
+    });
     await saveSettings(page);
 
     await signUp(a, "contacts-a@example.test", new URL(invitations.a).pathname);

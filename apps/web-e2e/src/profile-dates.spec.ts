@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { backLink, createCommunity, fillDate, goToYourCommunities, invite, join, saveSettings, signIn, signOut, signUp } from "./fixtures.js";
+import { backLink, createCommunity, fillDate, goToYourCommunities, inSampleView, invite, join, saveSettings, signIn, signOut, signUp } from "./fixtures.js";
 
 async function dragWidget(page: Page, source: Locator, target: Locator, expectDropTarget = true) {
   const from = await source.boundingBox();
@@ -64,13 +64,16 @@ test("owners arrange profile dates and members share them independently within e
     await expect(inspector.getByText("Dates", { exact: true })).toBeVisible();
     await fillDate(page, "Sober Date", "full-date");
 
-    const preview = page.getByRole("complementary", { name: "Sample Member View", exact: true });
-    const previewFields = preview.getByText(/^(Birthday|Sober Date)$/);
-    await expect(previewFields).toHaveText(["Birthday", "Sober Date"]);
+    const expectPreviewFields = (names: string[]) => inSampleView(page, (preview) =>
+      expect(preview.getByText(/^(Birthday|Sober Date)$/)).toHaveText(names));
+    // The editor lists the same fields in the same order, so checks made during an animation need not leave it.
+    const expectEditorOrder = (names: string[]) => expect.poll(() => page.getByRole("button", { name: /^Edit (Birthday|Sober Date)$/ })
+      .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")))).toEqual(names.map((name) => "Edit " + name));
+    await expectPreviewFields(["Birthday", "Sober Date"]);
     await page.getByRole("button", { name: "Move Sober Date up", exact: true }).press("Enter");
     await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toBeFocused();
     await expect(page.getByRole("status").filter({ hasText: "Sober Date moved to position 1." })).toBeAttached();
-    await expect(previewFields).toHaveText(["Sober Date", "Birthday"]);
+    await expectPreviewFields(["Sober Date", "Birthday"]);
     const canvas = page.getByRole("region", { name: "Fields and Sections", exact: true });
     await canvas.evaluate(async (element) => {
       await Promise.allSettled(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
@@ -88,7 +91,7 @@ test("owners arrange profile dates and members share them independently within e
     });
     const birthdayHandle = page.getByTitle("Drag Birthday", { exact: true });
     await dragWidget(page, birthdayHandle, page.getByRole("listitem", { name: "Sober Date", exact: true }));
-    await expect(previewFields).toHaveText(["Birthday", "Sober Date"]);
+    await expectEditorOrder(["Birthday", "Sober Date"]);
     const shiftedRow = canvas.getByRole("listitem", { name: "Sober Date", exact: true }).locator(".date-field-row");
     expect(await shiftedRow.evaluate(async (row) => {
       await Promise.all(row.getAnimations().map((animation) => animation.ready));
@@ -97,13 +100,13 @@ test("owners arrange profile dates and members share them independently within e
     await canvas.evaluate((element) => element.getAnimations({ subtree: true }).forEach((animation) => animation.finish()));
     await page.emulateMedia({ reducedMotion: "reduce" });
     await dragWidget(page, birthdayHandle, mainEnd);
-    await expect(previewFields).toHaveText(["Sober Date", "Birthday"]);
+    await expectEditorOrder(["Sober Date", "Birthday"]);
     expect(await shiftedRow.evaluate((row) => row.getAnimations())).toHaveLength(0);
     await canvas.dispatchEvent("restore-animation");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await dragWidget(page, birthdayHandle, page.getByRole("heading", { name: "Profile Fields", level: 1 }), false);
     await expect(page.getByRole("status").filter({ hasText: "Drag ended. Layout unchanged." })).toBeAttached();
-    await expect(previewFields).toHaveText(["Sober Date", "Birthday"]);
+    await expectPreviewFields(["Sober Date", "Birthday"]);
 
     await page.getByRole("button", { name: "Add section", exact: true }).click();
     const sectionName = page.getByLabel("Section name", { exact: true });
@@ -136,7 +139,7 @@ test("owners arrange profile dates and members share them independently within e
     await dragWidget(page, birthdayHandle, milestones.locator(":scope > [data-date-drop-end]"));
     await expect(milestones.getByRole("listitem", { name: "Birthday" })).toBeVisible();
     await moveDate(page, "Sober Date", "Milestones / Recovery");
-    await expect(preview.getByRole("heading", { name: "Recovery", exact: true })).toBeVisible();
+    await inSampleView(page, (preview) => expect(preview.getByRole("heading", { name: "Recovery", exact: true })).toBeVisible());
     await saveSettings(page);
 
     await signUp(member, memberEmail, new URL(invitation).pathname);
@@ -210,16 +213,18 @@ test("owners arrange profile dates and members share them independently within e
     await expect(sharingOptions).toHaveAccessibleDescription("Saving Only Me clears existing sharing choices for this field.");
     await expect(editBirthday).toContainText("Month and day · Only Me");
     await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toContainText("Full date · Only Me, Selected Members, or Community Members");
-    await expect(preview.getByText("Month and day · Only Me", { exact: true })).toBeVisible();
-    await expect(preview.getByText("Full date · Only Me, Selected Members, or Community Members", { exact: true })).toBeVisible();
+    await inSampleView(page, async (preview) => {
+      await expect(preview.getByText("Month and day · Only Me", { exact: true })).toBeVisible();
+      await expect(preview.getByText("Full date · Only Me, Selected Members, or Community Members", { exact: true })).toBeVisible();
+    });
     await inspector.getByRole("button", { name: "Done", exact: true }).press("Enter");
     await expect(editBirthday).toBeFocused();
-    const inspectorBounds = await inspector.boundingBox();
+    // The save bar sticks to the bottom of the phone screen, above the navigation bar, with both buttons in view.
     const saveBounds = await page.getByRole("button", { name: "Save changes", exact: true }).boundingBox();
-    const previewBounds = await preview.boundingBox();
-    if (!inspectorBounds || !saveBounds || !previewBounds) throw new Error("The inspector, save button, and sample must be laid out.");
-    expect(saveBounds.y).toBeGreaterThanOrEqual(inspectorBounds.y + inspectorBounds.height);
-    expect(previewBounds.y).toBeGreaterThanOrEqual(saveBounds.y + saveBounds.height);
+    const discardBounds = await page.getByRole("button", { name: "Discard", exact: true }).boundingBox();
+    if (!saveBounds || !discardBounds) throw new Error("The save bar buttons must be laid out.");
+    expect(saveBounds.y + saveBounds.height).toBeLessThanOrEqual(844);
+    expect(discardBounds.y + discardBounds.height).toBeLessThanOrEqual(844);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await saveSettings(page);
     await page.setViewportSize({ width: 1280, height: 1200 });

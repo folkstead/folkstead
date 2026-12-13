@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, invite, join, saveSettings, signUp } from "./fixtures.js";
+import { createCommunity, inSampleView, invite, join, saveSettings, signUp } from "./fixtures.js";
 
 const community = "Required Circle";
 const slug = "required-circle";
@@ -37,9 +37,10 @@ test("members are nudged to complete required fields without being blocked", asy
     await page.goto("/c/" + slug + "/admin/profile-fields");
     await addRequired(page, "phone", phone);
     await addRequired(page, "text", town);
-    const preview = page.getByRole("complementary", { name: "Sample Member View" });
-    await expect(preview.getByText("Required fields are marked.", { exact: false })).toBeVisible();
-    await expect(preview.getByText(/Required/).first()).toBeVisible();
+    await inSampleView(page, async (preview) => {
+      await expect(preview.getByText("Required fields are marked.", { exact: false })).toBeVisible();
+      await expect(preview.getByText(/Required/).first()).toBeVisible();
+    });
     await saveSettings(page);
 
     await signUp(a, "required-a@example.test", new URL(invitations.a).pathname);

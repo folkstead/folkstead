@@ -224,6 +224,14 @@ export async function fillLink(page: Page, name: string) {
   await editor.getByRole("button", { name: "Add field", exact: true }).click();
 }
 
+/** On Profile Fields, opens the Sample Member View, runs the checks on it, and returns to the editor. */
+export async function inSampleView(page: Page, check: (view: Locator) => Promise<void>) {
+  const views = page.getByRole("group", { name: "View", exact: true });
+  await views.getByRole("button", { name: "Preview", exact: true }).click();
+  await check(page.getByRole("complementary", { name: "Sample Member View", exact: true }));
+  await views.getByRole("button", { name: "Edit", exact: true }).click();
+}
+
 export async function saveSettings(page: Page) {
   const [response] = await Promise.all([
     page.waitForResponse((request) => request.request().method() === "PUT" && request.url().endsWith("/profile-dates/settings")),

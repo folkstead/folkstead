@@ -4,7 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { Community } from "@folkstead/contracts/community";
 import { updateProfileDateSettingsSchema } from "#profile-dates/contracts";
 import type { ProfileDateSettings } from "#profile-dates/contracts";
+import type * as UnsavedChanges from "@folkstead/ui/unsaved-changes";
 import { ProfileDateSettingsPage } from "./profile-date-settings";
+
+// The leave guard needs a router and is tested in libs/ui; here it only reports whether the page asked it to block.
+vi.mock("@folkstead/ui/unsaved-changes", async (importOriginal) => ({
+  ...await importOriginal<typeof UnsavedChanges>(),
+  UnsavedChangesGuard: ({ when }: { when: boolean }) => <i data-unsaved-guard={String(when)} hidden />,
+}));
 
 const community: Community = {
   id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "Share food.",
@@ -63,7 +70,7 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     if (!inspector) throw new Error("Missing Property Inspector");
     const preview = container.querySelector('[aria-label="Sample Member View"]');
     if (!preview) throw new Error("Missing Sample Member View");
-    const save = button(container, "Save changes");
+    expect(container.querySelector(".save-bar")).toBeNull();
     expect(previewOrder()).toEqual(["Birthday", "First meeting", "Anniversary", "Sober date"]);
     expect(button(container, "Edit Birthday").textContent).toContain("Month and day · Only Me or Community Members");
     expect(button(container, "Edit Sober date").textContent).toContain("Full date · Only Me");
@@ -73,8 +80,6 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
       "Month and day · Only Me or Community Members",
       "Full date · Only Me",
     ]);
-    expect(inspector.compareDocumentPosition(save)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(save.compareDocumentPosition(preview)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     const field = container.querySelector('[aria-label="Anniversary"]');
     if (!field) throw new Error("Missing Anniversary field");
     const moveUp = button(field, "Move Anniversary up");
@@ -91,7 +96,7 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     expect(document.activeElement).toBe(button(field, "Edit Anniversary"));
     act(() => moveUp.click());
     expect(document.activeElement).toBe(button(field, "Edit Anniversary"));
-    expect(container.querySelector('[role="status"]')?.textContent).toMatch(/Anniversary moved to position 1/);
+    expect(container.querySelector('p.sr-only[role="status"]')?.textContent).toMatch(/Anniversary moved to position 1/);
     expect(previewOrder()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
 
     act(() => button(toolbox ?? container, "Add date").click());
@@ -114,7 +119,7 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     act(() => button(container, "Edit section Milestones").click());
     expect(inspector.querySelector("input")?.value).toBe("Milestones");
     act(() => button(inspector, "Remove section Milestones").click());
-    expect(container.querySelector('[role="status"]')?.textContent).toBe("Milestones removed. Its fields moved to Dates.");
+    expect(container.querySelector('p.sr-only[role="status"]')?.textContent).toBe("Milestones removed. Its fields moved to Dates.");
     expect(document.activeElement).toBe(button(container, "Edit section Dates"));
     expect(previewOrder()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
     await act(() => { button(container, "Save changes").click(); return Promise.resolve(); });
@@ -279,7 +284,7 @@ function render(initialSettings: ProfileDateSettings) {
     if (!found) throw new Error("Missing button " + name);
     return found;
   };
-  const sectionNames = () => Array.from(container.querySelectorAll(".date-structure .date-group > .date-group-header button.date-group-name"),
+  const sectionNames = () => Array.from(container.querySelectorAll(".date-stack .date-group > .date-group-header button.date-group-name"),
     (node) => node.textContent);
   const cleanup = () => {
     act(() => root.unmount());
@@ -305,10 +310,13 @@ it("starts an empty layout with a Dates section that is not an unsaved change an
     act(() => named("Edit section Dates").click());
     expect(named("Remove section Dates").disabled).toBe(true);
     expect(container.textContent).toContain("A layout needs at least one section.");
+    expect(container.querySelector(".save-bar")).toBeNull();
+    act(() => named("Add section").click());
     await act(() => { named("Save changes").click(); return Promise.resolve(); });
     const body = requests[0]?.body;
     if (typeof body !== "string") throw new Error("Missing settings update");
-    expect(updateProfileDateSettingsSchema.parse(JSON.parse(body)).layout.sections).toMatchObject([{ name: "Dates", icon: null, fieldIds: [] }]);
+    expect(updateProfileDateSettingsSchema.parse(JSON.parse(body)).layout.sections)
+      .toMatchObject([{ name: "Dates", icon: null, fieldIds: [] }, { name: "New section" }]);
   } finally {
     cleanup();
   }
@@ -332,7 +340,7 @@ it("moves a removed first section's dates to the next section and restores archi
   try {
     act(() => named("Restore Sober date").click());
     expect(order()).toEqual(["Birthday", "Sober date", "Anniversary"]);
-    expect(container.querySelector('[role="status"]')?.textContent).toBe("Sober date restored to Dates.");
+    expect(container.querySelector('p.sr-only[role="status"]')?.textContent).toBe("Sober date restored to Dates.");
     act(() => named("Edit section Dates").click());
     act(() => named("Remove section Dates").click());
     expect(sectionNames()).toEqual(["Later"]);
@@ -821,6 +829,84 @@ describe("Required fields", () => {
       await settle();
       expect(container.querySelector(".date-inspector")?.textContent).toContain("We couldn’t count members.");
       expect(container.querySelector(".date-inspector")?.textContent).not.toContain("Birthday member");
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe("Edit and Preview, the save bar, and the leave guard", () => {
+  function mountPage() {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    act(() => root.render(<ProfileDateSettingsPage community={community} initial={initial} />));
+    const named = (name: string) => {
+      const found = Array.from(container.querySelectorAll("button")).find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent?.trim()) === name);
+      if (!found) throw new Error("Missing button " + name);
+      return found;
+    };
+    const cleanup = () => {
+      act(() => root.unmount());
+      container.remove();
+      vi.unstubAllGlobals();
+    };
+    return { container, named, cleanup };
+  }
+  const hidden = (container: HTMLElement, selector: string) => container.querySelector(selector)?.hasAttribute("hidden");
+
+  it("switches between the editor and the Sample Member View without touching the draft", () => {
+    const { container, named, cleanup } = mountPage();
+    try {
+      expect(named("Edit").getAttribute("aria-pressed")).toBe("true");
+      expect(hidden(container, ".date-settings-layout")).toBe(false);
+      expect(hidden(container, ".date-preview-pane")).toBe(true);
+      act(() => named("Edit Birthday").click());
+      act(() => named("Preview").click());
+      expect(named("Preview").getAttribute("aria-pressed")).toBe("true");
+      expect(hidden(container, ".date-settings-layout")).toBe(true);
+      expect(hidden(container, ".date-preview-pane")).toBe(false);
+      expect(container.querySelector(".date-sidebar")?.closest("[hidden]")).not.toBeNull();
+      expect(container.querySelector('[data-unsaved-guard="false"]')).not.toBeNull();
+      act(() => named("Edit").click());
+      expect(hidden(container, ".date-settings-layout")).toBe(false);
+      expect(container.querySelector('[aria-label="Property Inspector"] input')).not.toBeNull();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("shows the save bar only while there are unsaved changes, and Discard restores the saved layout", () => {
+    const { container, named, cleanup } = mountPage();
+    const order = () => Array.from(container.querySelectorAll('aside[aria-label="Sample Member View"] dt'), (node) => node.textContent);
+    try {
+      expect(container.querySelector(".save-bar")).toBeNull();
+      act(() => named("Move Anniversary up").click());
+      expect(order()).toEqual(["Birthday", "Anniversary", "First meeting", "Sober date"]);
+      expect(container.querySelector(".save-bar")?.textContent).toContain("Unsaved changes");
+      expect(container.querySelector('[data-unsaved-guard="true"]')).not.toBeNull();
+      act(() => named("Preview").click());
+      expect(container.querySelector(".save-bar")).not.toBeNull();
+      act(() => named("Discard").click());
+      expect(order()).toEqual(["Birthday", "First meeting", "Anniversary", "Sober date"]);
+      expect(container.querySelector(".save-bar")).toBeNull();
+      expect(container.querySelector('[data-unsaved-guard="false"]')).not.toBeNull();
+      expect(container.querySelector('p.sr-only[role="status"]')?.textContent).toBe("Changes discarded.");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("counts a pending new field as an unsaved change that Discard cancels", () => {
+    const { container, named, cleanup } = mountPage();
+    try {
+      act(() => named("Add date").click());
+      expect(container.querySelector('[aria-label="Pending date widget"]')).not.toBeNull();
+      expect(named("Save changes").disabled).toBe(true);
+      act(() => named("Discard").click());
+      expect(container.querySelector('[aria-label="Pending date widget"]')).toBeNull();
+      expect(container.querySelector(".save-bar")).toBeNull();
     } finally {
       cleanup();
     }

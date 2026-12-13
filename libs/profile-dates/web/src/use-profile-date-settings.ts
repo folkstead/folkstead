@@ -28,6 +28,12 @@ export function useSettingsDraft(communityId: string, initial: ProfileDateSettin
     setConflict(false);
   }
 
+  function discard() {
+    setDraft(lastSaved);
+    setValidateNames(false);
+    action.setStatus({ message: "", fields: {} });
+  }
+
   function reload(onLoaded: () => void) {
     void action.run(async (isCurrent) => {
       try {
@@ -104,5 +110,5 @@ export function useSettingsDraft(communityId: string, initial: ProfileDateSettin
     setUnavailable(true);
   }
 
-  return { draft, setDraft, lastSaved, validateNames, conflict, unavailable, markUnavailable, action, path, save, reload };
+  return { draft, setDraft, lastSaved, validateNames, conflict, unavailable, markUnavailable, action, path, save, reload, discard };
 }
