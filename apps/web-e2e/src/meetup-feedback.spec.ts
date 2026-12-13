@@ -41,7 +41,7 @@ test("a member sends private feedback after a Meetup starts and only the organiz
     });
     const { id } = meetupWriteResultSchema.parse(await created.json());
     await send(member, "PUT", `${base}/${id}/rsvp`, {
-      proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: null, shareAttendance: false,
+      proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: null, shareAttendance: false, declineReason: null,
     });
     await send(page, "POST", `${base}/${id}/confirm`, { expectedVersion: 1 });
     const detailPath = `/c/${community.slug}/meetups/${id}`;

@@ -109,7 +109,7 @@ it("returns private meetup priorities across active memberships, ordered before 
     const headers = () => ({ "idempotency-key": randomUUID() });
     expect((await app.request(detailPath + "/rsvp", {
       cookie: viewer, method: "PUT", headers: headers(),
-      json: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "no", participationMode: null, shareAttendance: false },
+      json: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "no", participationMode: null, shareAttendance: false, declineReason: null },
     })).status).toBe(200);
     expect((await dashboard()).needsReply.map(({ id }) => id)).not.toContain(firstProposal.id);
     expect((await app.request(detailPath, {

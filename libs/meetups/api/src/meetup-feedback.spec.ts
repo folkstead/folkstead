@@ -79,7 +79,7 @@ async function startedMeetup(answers: Partial<Record<Person, "yes" | "maybe" | "
     const who = people.find((candidate) => candidate === person);
     if (!who) throw new Error("Unknown person");
     const reply = await send("PUT", url + "/rsvp", {
-      proposalRevision: 1, expectedRsvpVersion: 0, answer, participationMode: null, shareAttendance: false,
+      proposalRevision: 1, expectedRsvpVersion: 0, answer, participationMode: null, shareAttendance: false, declineReason: null,
     }, who);
     expect(reply.status).toBe(200);
   }
@@ -156,7 +156,7 @@ it("refuses feedback before the start and on proposed or cancelled Meetups", asy
   const id = meetupWriteResultSchema.parse(await created.json()).id;
   const url = path() + "/" + id;
   expect((await send("PUT", url + "/rsvp", {
-    proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: null, shareAttendance: false,
+    proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: null, shareAttendance: false, declineReason: null,
   }, "alice")).status).toBe(200);
   expect((await details(url, "host")).feedback).toBeNull();
   expect((await details(url, "alice")).feedback).toBeNull();

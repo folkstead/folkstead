@@ -281,7 +281,8 @@ export class MeetupsService {
         .where(and(eq(membership.communityId, communityId), eq(membership.id, row.organizerId), activeCommunityMember())).get();
       const responses = tx.select({
         memberId: membership.id, displayName: membership.displayName, answer: meetupRsvp.answer,
-        participationMode: meetupRsvp.participationMode, shareAttendance: meetupRsvp.shareAttendance, version: meetupRsvp.version,
+        participationMode: meetupRsvp.participationMode, shareAttendance: meetupRsvp.shareAttendance,
+        declineReason: meetupRsvp.declineReason, version: meetupRsvp.version,
       }).from(meetupRsvp)
         .innerJoin(membership, and(eq(meetupRsvp.communityId, membership.communityId), eq(meetupRsvp.memberId, membership.id)))
         .innerJoin(user, eq(user.id, membership.accountId))
@@ -292,8 +293,10 @@ export class MeetupsService {
 
       const counts = { yes: 0, maybe: 0, no: 0 };
       const attendees: MeetupDetail["attendees"] = [];
-      for (const { answer, shareAttendance, displayName, participationMode } of responses) {
+      const reasons = { time: 0, place: 0, notThisTime: 0, none: 0 };
+      for (const { answer, shareAttendance, displayName, participationMode, declineReason } of responses) {
         if (answer) counts[answer]++;
+        if (answer === "no") reasons[declineReason === "not-this-time" ? "notThisTime" : declineReason ?? "none"]++;
         if (shareAttendance && participationMode && (answer === "yes" || answer === "maybe")) {
           attendees.push({ displayName, answer, participationMode });
         }
@@ -314,10 +317,13 @@ export class MeetupsService {
         counts,
         attendees,
         awaitingReplyCount: eligible === undefined ? null : eligible - counts.yes - counts.maybe - counts.no,
+        // Totals only: a reason is never tied to a name or member id.
+        declineReasons: row.organizerId === actor.id || actor.role === "owner" ? reasons : null,
         ownRsvp: {
           answer: own?.answer ?? null,
           participationMode: own?.participationMode ?? null,
           shareAttendance: own?.shareAttendance ?? false,
+          declineReason: own?.declineReason ?? null,
           version: own?.version ?? 0,
         },
         ...permissions(row, actor, now),
@@ -515,7 +521,11 @@ export class MeetupsService {
         participationMode = row.mode;
       }
     }
-    const values = { answer, shareAttendance, participationMode, version: expectedRsvpVersion + 1 };
+    const declineReason = answer === "no" ? input.declineReason : null;
+    if (declineReason === "place" && row.mode === "online") {
+      throw inputError("declineReason", "Online meetups have no place to change.");
+    }
+    const values = { answer, shareAttendance, participationMode, declineReason, version: expectedRsvpVersion + 1 };
     // A cleared response keeps its version so a stale first reply cannot be applied a second time.
     if (current) tx.update(meetupRsvp).set(values).where(condition).run();
     else tx.insert(meetupRsvp).values({ ...scope, ...values }).run();

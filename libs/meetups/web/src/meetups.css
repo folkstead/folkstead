@@ -48,3 +48,20 @@
 .ballot-options > li + li { border-top: 1px solid var(--border); }
 .ballot-rows .chip { justify-self: start; }
 .meetup-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.decline-reasons { display: grid; gap: var(--space-2); min-width: 0; }
+.decline-reasons legend { font-weight: 600; font-size: .9rem; margin-bottom: 0; }
+.decline-reasons .optional { color: var(--muted-foreground); font-weight: 400; }
+.decline-reason-options { display: grid; gap: var(--space-2); }
+.decline-reason { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 9px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--field); color: var(--foreground); font: 600 .9375rem/1.2 var(--font-sans); text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.decline-reason:not([aria-pressed="true"]):not(:disabled):hover { background: var(--muted); }
+.decline-reason[aria-pressed="true"] { background: var(--secondary); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.decline-reason:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.decline-reason:disabled { opacity: .55; cursor: default; }
+.decline-reason-check { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid var(--border-strong); border-radius: 50%; color: transparent; }
+.decline-reason[aria-pressed="true"] .decline-reason-check { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
+.decline-totals { display: grid; gap: var(--space-2); margin-top: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--muted); }
+.decline-totals h3 { font-size: .9375rem; }
+.decline-total-rows > div { display: flex; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-2); }
+.decline-total-rows > div + div { border-top: 1px solid var(--border); }
+.decline-total-rows dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.decline-prompt { display: grid; gap: var(--space-2); justify-items: start; border-top: 1px solid var(--border); padding-top: var(--space-3); }

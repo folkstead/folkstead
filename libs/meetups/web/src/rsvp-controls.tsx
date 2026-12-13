@@ -1,15 +1,16 @@
 import { useContext, useState } from "react";
 import type { FormEvent } from "react";
-import { meetupAnswerSchema, meetupParticipationModeSchema, meetupRsvpSchema } from "@folkstead/contracts/meetup";
+import { meetupAnswerSchema, meetupDeclineReasonSchema, meetupParticipationModeSchema, meetupRsvpSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupRsvp } from "@folkstead/contracts/meetup";
 import { Button, Field, InlineError } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
 import { NoticeContext } from "#platform/web";
-import { answerLabels, modeLabels } from "./meetup-time";
+import { answerLabels, declineReasonLabels, modeLabels } from "./meetup-time";
 import { useMeetupWrite } from "./resource";
 
 function rsvpDraft(meetup: MeetupDetail): MeetupRsvp {
-  const { answer, participationMode, shareAttendance, version } = meetup.ownRsvp;
-  return { answer, participationMode, shareAttendance, proposalRevision: meetup.proposalRevision, expectedRsvpVersion: version };
+  const { answer, participationMode, shareAttendance, declineReason, version } = meetup.ownRsvp;
+  return { answer, participationMode, shareAttendance, declineReason, proposalRevision: meetup.proposalRevision, expectedRsvpVersion: version };
 }
 
 export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, denyAccess, onAnswered }: {
@@ -29,6 +30,10 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
   const current = draft ?? latest;
   const stale = current.proposalRevision !== latest.proposalRevision || current.expectedRsvpVersion !== latest.expectedRsvpVersion;
   const joining = current.answer === "yes" || current.answer === "maybe";
+  const declining = current.answer === "no";
+  // An online Meetup has no place to change, so a reason saved or drafted for another mode is not carried over.
+  const reasons = meetupDeclineReasonSchema.options.filter((reason) => reason !== "place" || meetup.mode !== "online");
+  const declineReason = declining && current.declineReason !== null && reasons.includes(current.declineReason) ? current.declineReason : null;
   const disabled = !meetup.canRsvp || action.pending || action.uncertain;
   const blocked = disabled || refreshing || !!refreshError || stale || action.conflict;
 
@@ -36,7 +41,7 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
     const attending = answer === "yes" || answer === "maybe";
     setDraft({
       ...current, answer, participationMode: attending ? current.participationMode : null,
-      shareAttendance: attending && current.shareAttendance,
+      shareAttendance: attending && current.shareAttendance, declineReason: answer === "no" ? current.declineReason : null,
     });
   }
 
@@ -50,6 +55,7 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
     }
     const input = meetupRsvpSchema.parse({
       ...current, answer: clear ? null : current.answer, participationMode, shareAttendance: respond && current.shareAttendance,
+      declineReason: clear ? null : declineReason,
     });
     if (!draft) setDraft(current);
     void action.write(path + "/rsvp", "PUT", input, async () => {
@@ -79,6 +85,20 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
           ))}
         </div>
       </fieldset>
+      {declining && <fieldset className="decline-reasons" disabled={disabled}>
+        <legend>What’s in the way? <span className="optional">(optional)</span></legend>
+        <p className="hint">The organizer sees how many chose each reason, never who.</p>
+        <div className="decline-reason-options">
+          {reasons.map((reason) => (
+            <button key={reason} type="button" className="decline-reason" aria-pressed={declineReason === reason}
+              onClick={() => setDraft({ ...current, declineReason: declineReason === reason ? null : reason })}>
+              <span className="decline-reason-check" aria-hidden="true"><Icon name="check" size={14} /></span>
+              {declineReasonLabels[reason]}
+            </button>
+          ))}
+        </div>
+        <InlineError>{action.status.fields.declineReason?.[0]}</InlineError>
+      </fieldset>}
       {joining && meetup.mode === "hybrid" && <Field as="select" label="How will you join?" error={action.status.fields.participationMode?.[0]}
         controlProps={{ name: "participationMode", value: current.participationMode ?? "", required: true, disabled,
           onChange: (event) => {

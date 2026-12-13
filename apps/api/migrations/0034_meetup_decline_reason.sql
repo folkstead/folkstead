@@ -1,0 +1,1 @@
+ALTER TABLE `meetup_rsvp` ADD `decline_reason` text;
