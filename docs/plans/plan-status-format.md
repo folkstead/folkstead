@@ -139,7 +139,7 @@ open, because it touches every plan.
 
 ### Slice 2: Status and ready commands
 
-Status: in progress. Depends on: Slice 1. Authorized by the user on Dec 12,
+Status: merged in #208. Depends on: Slice 1. Authorized by the user on Dec 12,
 2026, ahead of a demonstrated need, because the parser already exists and the
 next parallel run can use `ready` directly.
 
