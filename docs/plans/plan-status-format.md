@@ -126,7 +126,7 @@ touches them.
 
 ### Slice 1: Status rules and check
 
-Status: in progress.
+Status: merged in #204.
 
 The tool's format check lands in the Hygiene job. Every plan's slice sections
 get a valid status line, slice tables are removed, the stale lines above are
