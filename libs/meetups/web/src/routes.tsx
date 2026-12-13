@@ -2,9 +2,9 @@ import { createRoute, notFound, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { meetupDetailSchema, meetupPageSchema } from "@folkstead/contracts/meetup";
-import { meetupBallotDetailSchema, meetupBallotListSchema } from "@folkstead/contracts/meetup-ballot";
+import { meetupBallotDetailSchema, meetupBallotListSchema } from "#meetups/contracts";
 import { api, idSearch, routeResourceError } from "#platform/web";
-import type { CommunityParent } from "#platform/web";
+import type { CommunityParent, OwnRouter } from "#platform/web";
 import { BallotDetails } from "./ballot-details";
 import { BallotForm } from "./ballot-form";
 import { MeetupDetails } from "./meetup-details";
@@ -43,13 +43,13 @@ export function meetupRoutes(community: CommunityParent) {
     component: function Meetups() {
       const router = useRouter();
       useEffect(() => () => router.clearCache({ filter: (match) => match.routeId === meetups.id }), [router]);
-      const view = meetups.useSearch().view ?? "upcoming";
-      const { page, ballots } = meetups.useLoaderData();
-      return <MeetupList community={meetups.useRouteContext().community} initial={page} ballots={ballots} view={view} />;
+      const view = meetups.useSearch<OwnRouter<typeof meetups>>().view ?? "upcoming";
+      const { page, ballots } = meetups.useLoaderData<OwnRouter<typeof meetups>>();
+      return <MeetupList community={meetups.useRouteContext<OwnRouter<typeof meetups>>().community} initial={page} ballots={ballots} view={view} />;
     },
     errorComponent: function MeetupsFailure({ reset }: ErrorComponentProps) {
       const router = useRouter();
-      return <MeetupListFailure community={meetups.useRouteContext().community} view={meetups.useSearch().view ?? "upcoming"} retry={() => {
+      return <MeetupListFailure community={meetups.useRouteContext<OwnRouter<typeof meetups>>().community} view={meetups.useSearch<OwnRouter<typeof meetups>>().view ?? "upcoming"} retry={() => {
         reset();
         void router.invalidate();
       }} />;
@@ -71,8 +71,8 @@ export function meetupRoutes(community: CommunityParent) {
       return source;
     },
     component: function NewMeetup() {
-      const source = newMeetup.useLoaderData();
-      return <MeetupForm key={source?.id ?? "new"} community={newMeetup.useRouteContext().community} {...(source ? { source } : {})} />;
+      const source = newMeetup.useLoaderData<OwnRouter<typeof newMeetup>>();
+      return <MeetupForm key={source?.id ?? "new"} community={newMeetup.useRouteContext<OwnRouter<typeof newMeetup>>().community} {...(source ? { source } : {})} />;
     },
   });
 
@@ -80,7 +80,7 @@ export function meetupRoutes(community: CommunityParent) {
     getParentRoute: () => community,
     path: "/meetups/find-a-time",
     component: function FindATime() {
-      return <BallotForm community={findATime.useRouteContext().community} />;
+      return <BallotForm community={findATime.useRouteContext<OwnRouter<typeof findATime>>().community} />;
     },
   });
 
@@ -92,8 +92,8 @@ export function meetupRoutes(community: CommunityParent) {
       return api(ballotPath(context.community.id, params.ballotId), meetupBallotDetailSchema, { signal: abortController.signal }).catch(routeResourceError);
     },
     component: function Ballot() {
-      const initial = ballot.useLoaderData();
-      return <BallotDetails key={initial.id} community={ballot.useRouteContext().community} initial={initial} />;
+      const initial = ballot.useLoaderData<OwnRouter<typeof ballot>>();
+      return <BallotDetails key={initial.id} community={ballot.useRouteContext<OwnRouter<typeof ballot>>().community} initial={initial} />;
     },
   });
 
@@ -104,8 +104,8 @@ export function meetupRoutes(community: CommunityParent) {
       meetupPath(context.community.id, params.meetupId), meetupDetailSchema, { signal: abortController.signal },
     ).catch(routeResourceError),
     component: function Meetup() {
-      const initial = meetup.useLoaderData();
-      const { community: current, email } = meetup.useRouteContext();
+      const initial = meetup.useLoaderData<OwnRouter<typeof meetup>>();
+      const { community: current, email } = meetup.useRouteContext<OwnRouter<typeof meetup>>();
       return <MeetupDetails key={initial.id} community={current} initial={initial} account={email} />;
     },
   });
@@ -117,8 +117,8 @@ export function meetupRoutes(community: CommunityParent) {
       meetupPath(context.community.id, params.meetupId), meetupDetailSchema, { signal: abortController.signal },
     ).catch(routeResourceError),
     component: function Edit() {
-      const initial = editMeetup.useLoaderData();
-      return <EditMeetup key={initial.id} community={editMeetup.useRouteContext().community} initial={initial} />;
+      const initial = editMeetup.useLoaderData<OwnRouter<typeof editMeetup>>();
+      return <EditMeetup key={initial.id} community={editMeetup.useRouteContext<OwnRouter<typeof editMeetup>>().community} initial={initial} />;
     },
   });
 

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { meetupBallotListSchema } from "@folkstead/contracts/meetup-ballot";
-import type { MeetupBallotList } from "@folkstead/contracts/meetup-ballot";
+import { meetupBallotListSchema } from "#meetups/contracts";
+import type { MeetupBallotList } from "#meetups/contracts";
 import { Button, Chip, InlineError } from "@folkstead/ui/controls";
 import { api } from "#platform/web";
 import { ballotPath } from "./resource";

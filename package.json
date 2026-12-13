@@ -27,6 +27,10 @@
     "#discussions/api/schema": {
       "folkstead-source": "./libs/discussions/api/src/schema.ts",
       "default": "./dist/api/libs/discussions/api/src/schema.js"
+    },
+    "#meetups/api/schema": {
+      "folkstead-source": "./libs/meetups/api/src/schema.ts",
+      "default": "./dist/api/libs/meetups/api/src/schema.js"
     }
   },
   "scripts": {

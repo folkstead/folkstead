@@ -8,9 +8,7 @@ import { PanelHeading } from "@folkstead/ui/icons";
 import { accessDenied, api, communityLogo, CommunityMark, rememberCount, skeletonCount } from "#platform/web";
 import { UnreadFeeds } from "../features/chat/unread-feeds";
 import { RequiredProfileCard } from "#profile-dates/web";
-import { formatMeetupStart } from "../features/meetups/meetup-time";
-import { MeetupUpdates } from "../features/meetups/meetup-updates";
-import { meetupPath } from "../features/meetups/resource";
+import { formatMeetupStart, MeetupUpdates, meetupPath } from "#meetups/web";
 
 type Priorities = z.infer<typeof meetupPrioritiesSchema>;
 type PrioritiesLoad = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; data: Priorities };

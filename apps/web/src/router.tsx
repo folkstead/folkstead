@@ -12,8 +12,7 @@ import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "@fo
 import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
 import { api, ApiError, communityPath, forgetAccount, launchSlug, rememberedCommunityId, rememberLastCommunity, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, chatSearch, chatSearchQuery, idSearch, routeResourceError } from "#platform/web";
 import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "./features/community-admin/routes";
-import { useCalendarSyncOnOpen } from "./features/meetups/device-calendar/use-device-calendar";
-import { meetupRoutes } from "./features/meetups/routes";
+import { meetupRoutes, useCalendarSyncOnOpen } from "#meetups/web";
 import { MessageMemberAction } from "./features/chat/direct-messages";
 import { chatRoutes } from "./features/chat/routes";
 import { listenForChatSoundUnlock } from "./features/chat/chat-sounds";

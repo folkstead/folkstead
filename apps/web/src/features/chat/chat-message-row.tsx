@@ -2,7 +2,7 @@ import type { ChatMessage, SharedThread } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import { urls } from "#platform/web";
-import { MeetupStatus, MeetupTime } from "../meetups/meetup-time";
+import { MeetupStatus, MeetupTime } from "#meetups/web";
 import { MessageBubble } from "./chat-message";
 import { ChatPhoto } from "./chat-photo";
 import { ReportMessageForm } from "./chat-reports";

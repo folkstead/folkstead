@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { MeetupBallotDetail, MeetupBallotSummary } from "@folkstead/contracts/meetup-ballot";
+import type { MeetupBallotDetail, MeetupBallotSummary } from "#meetups/contracts";
 import { container, visit, interact, element, write, submit, button, first, type Handler, mockApi, meetupId, meetupApi, viewerZone, meetupFixture, select, listItem, emptyPage, ballotsBase, findUrl } from "../../journey-harness";
 
 const ballotId = "6f1e9d5c-3b7a-4c8e-9a2d-1b4f7c0e8a35";

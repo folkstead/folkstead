@@ -1,14 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { meetupDetailSchema, meetupPageSchema, meetupPrioritiesSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
-import { meetup, meetupChangeNotice, meetupMutation, meetupRsvp } from "../db/schema.js";
-import { openTestApp } from "../testing/test-app.js";
+import { meetupDetailSchema, meetupPageSchema, meetupPrioritiesSchema, meetupWriteResultSchema } from "#contracts/meetup";
+import { openFeatureTestApp } from "#platform/api-testing";
+import type { FeatureTestApp } from "#platform/api-testing";
 import { membership, user } from "#platform/api/schema";
-import type { TestApp } from "../testing/test-app.js";
+import { MeetupsModule } from "./meetups.module.js";
+import { quietMeetupChat } from "./quiet-meetup-chat.js";
+import { meetup, meetupChangeNotice, meetupMutation, meetupRsvp } from "./schema.js";
 
-let app: TestApp;
+let app: FeatureTestApp;
 let owner: string;
 let participant: string;
 let outsider: string;
@@ -17,29 +18,22 @@ let secondId: string;
 let participantId: string;
 let secondParticipantId: string;
 let accountId: string;
+let ownerAccountId: string;
 
-async function createCommunity(name: string, displayName: string) {
-  const response = await app.request("/api/communities", {
-    cookie: owner, headers: { "idempotency-key": randomUUID() },
-    json: { name, purpose: "Make plans", guidelines: "Be kind", displayName, theme: "grove" },
-  });
-  expect(response.status).toBe(201);
-  return communitySchema.parse(await response.json()).id;
+function createCommunity(name: string, displayName: string) {
+  return app.createCommunity(ownerAccountId, name, displayName);
 }
 
 beforeAll(async () => {
-  app = await openTestApp();
-  await app.register("meetup-owner@example.test");
-  await app.register("meetup-participant@example.test");
-  await app.register("meetup-outsider@example.test");
-  owner = await app.signIn("meetup-owner@example.test");
-  participant = await app.signIn("meetup-participant@example.test");
-  outsider = await app.signIn("meetup-outsider@example.test");
-  communityId = await createCommunity("Meetup community", "Local organizer");
-  secondId = await createCommunity("Second meetup community", "Other organizer");
-  const account = app.db.select({ id: user.id }).from(user).where(eq(user.email, "meetup-participant@example.test")).get();
-  if (!account) throw new Error("Missing fixture account");
-  accountId = account.id;
+  app = await openFeatureTestApp((db, auth) => [MeetupsModule.register(db, auth, quietMeetupChat())]);
+  ownerAccountId = app.register("meetup-owner@example.test");
+  accountId = app.register("meetup-participant@example.test");
+  app.register("meetup-outsider@example.test");
+  owner = app.signIn("meetup-owner@example.test");
+  participant = app.signIn("meetup-participant@example.test");
+  outsider = app.signIn("meetup-outsider@example.test");
+  communityId = createCommunity("Meetup community", "Local organizer");
+  secondId = createCommunity("Second meetup community", "Other organizer");
   participantId = randomUUID();
   secondParticipantId = randomUUID();
   app.db.insert(membership).values([
@@ -405,11 +399,7 @@ it("bounds upcoming pages and includes future cancellations with stable timestam
 });
 
 it("projects private current replies and full-community upcoming priorities independently of cursors", async () => {
-  const created = await app.request("/api/communities", {
-    cookie: owner, headers: { "idempotency-key": randomUUID() },
-    json: { name: "Priority meetups", purpose: "Make plans", guidelines: "Be kind", displayName: "Priority organizer", theme: "grove" },
-  });
-  const scopedId = communitySchema.parse(await created.json()).id;
+  const scopedId = createCommunity("Priority meetups", "Priority organizer");
   const memberId = randomUUID();
   app.db.insert(membership).values({ id: memberId, communityId: scopedId, accountId, displayName: "Priority member", role: "member", createdAt: new Date() }).run();
   const scopedPath = path(scopedId);
@@ -493,7 +483,7 @@ it("projects private current replies and full-community upcoming priorities inde
 });
 
 it("keeps notices private through dismissal, membership suspension, expiry and a past cancellation", async () => {
-  const scopedId = await createCommunity("Meetup notice recipients", "Notice organizer");
+  const scopedId = createCommunity("Meetup notice recipients", "Notice organizer");
   const scopedPath = path(scopedId);
   const otherAccount = app.db.select({ id: user.id }).from(user).where(eq(user.email, "meetup-outsider@example.test")).get();
   if (!otherAccount) throw new Error("Missing fixture account");

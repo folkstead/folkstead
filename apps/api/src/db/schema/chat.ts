@@ -4,7 +4,7 @@ import { chatEmojis } from "../../../../../libs/contracts/src/chat.js";
 // The table file itself: drizzle-kit cannot load the library entry, whose Nest decorators it does not compile.
 import { thread } from "#discussions/api/schema";
 import { community, membership, user } from "#platform/api/schema";
-import { meetup } from "./meetups.js";
+import { meetup } from "#meetups/api/schema";
 
 export const chatFeedHead = sqliteTable("chat_feed_head", {
   communityId: text("community_id").notNull().references(() => community.id, { onDelete: "cascade" }),

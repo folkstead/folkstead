@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
-import { meetupBallotListLimit } from "../../../../libs/contracts/src/meetup-ballot.js";
+import { meetupBallotListLimit } from "#meetups/contracts";
 import type {
   ConvertMeetupBallot, CreateMeetupBallot, MeetupBallotDetail, MeetupBallotList, MeetupBallotState, MeetupBallotSummary,
   MeetupBallotTransition, MeetupBallotVote, MeetupBallotWriteResult,
-} from "../../../../libs/contracts/src/meetup-ballot.js";
-import { meetupJoinDetailsSchema } from "../../../../libs/contracts/src/meetup.js";
+} from "#meetups/contracts";
+import { meetupJoinDetailsSchema } from "#contracts/meetup";
 import type { Database } from "#platform/api";
-import { meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection } from "../db/schema.js";
+import { meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection } from "./schema.js";
 import { fingerprint, inputError, MeetupsService, timeChoice } from "./meetups.service.js";
 import { activeCommunityMember, MembershipGuard, DATABASE, validation } from "#platform/api";
 import { membership, user } from "#platform/api/schema";

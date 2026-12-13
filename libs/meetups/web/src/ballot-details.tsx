@@ -6,8 +6,8 @@ import type { Community } from "@folkstead/contracts/community";
 import { meetupJoinDetailsSchema } from "@folkstead/contracts/meetup";
 import {
   convertMeetupBallotSchema, meetupBallotDetailSchema, meetupBallotTransitionSchema, meetupBallotVoteSchema,
-} from "@folkstead/contracts/meetup-ballot";
-import type { MeetupBallotDetail, MeetupBallotState } from "@folkstead/contracts/meetup-ballot";
+} from "#meetups/contracts";
+import type { MeetupBallotDetail, MeetupBallotState } from "#meetups/contracts";
 import { BackLink, Button, Chip, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { localZone, NoticeContext } from "#platform/web";
 import { modeLabels, timeRange } from "./meetup-time";

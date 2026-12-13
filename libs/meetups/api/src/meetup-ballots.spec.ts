@@ -1,17 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import {
   meetupBallotDetailSchema, meetupBallotListSchema, meetupBallotWriteResultSchema,
-} from "../../../../libs/contracts/src/meetup-ballot.js";
-import { meetupDetailSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
-import { meetup, meetupBallot, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupRsvp } from "../db/schema.js";
-import { openTestApp } from "../testing/test-app.js";
+} from "#meetups/contracts";
+import { meetupDetailSchema, meetupWriteResultSchema } from "#contracts/meetup";
+import { openFeatureTestApp } from "#platform/api-testing";
+import type { FeatureTestApp } from "#platform/api-testing";
 import { membership, user } from "#platform/api/schema";
-import type { TestApp } from "../testing/test-app.js";
+import { MeetupsModule } from "./meetups.module.js";
+import { quietMeetupChat } from "./quiet-meetup-chat.js";
+import { meetup, meetupBallot, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupRsvp } from "./schema.js";
 
-let app: TestApp;
+let app: FeatureTestApp;
 let owner: string;
 let organizer: string;
 let voter: string;
@@ -22,36 +23,26 @@ let secondId: string;
 const ids = { organizer: "", voter: "", voterTwo: "", secondOrganizer: "", secondVoter: "" };
 const accounts = { organizer: "", voter: "", voterTwo: "" };
 
-async function createCommunity(name: string, displayName: string) {
-  const response = await app.request("/api/communities", {
-    cookie: owner, headers: { "idempotency-key": randomUUID() },
-    json: { name, purpose: "Find times", guidelines: "Be kind", displayName, theme: "grove" },
-  });
-  expect(response.status).toBe(201);
-  return communitySchema.parse(await response.json()).id;
-}
+let ownerAccount: string;
 
-function accountOf(email: string) {
-  const account = app.db.select({ id: user.id }).from(user).where(eq(user.email, email)).get();
-  if (!account) throw new Error("Missing fixture account");
-  return account.id;
+function createCommunity(name: string, displayName: string) {
+  return app.createCommunity(ownerAccount, name, displayName);
 }
 
 beforeAll(async () => {
-  app = await openTestApp();
-  const emails = ["ballot-owner", "ballot-organizer", "ballot-voter", "ballot-voter-two", "ballot-outsider"]
-    .map((name) => name + "@example.test");
-  for (const email of emails) await app.register(email);
-  owner = await app.signIn("ballot-owner@example.test");
-  organizer = await app.signIn("ballot-organizer@example.test");
-  voter = await app.signIn("ballot-voter@example.test");
-  voterTwo = await app.signIn("ballot-voter-two@example.test");
-  outsider = await app.signIn("ballot-outsider@example.test");
-  communityId = await createCommunity("Ballot community", "Community owner");
-  secondId = await createCommunity("Second ballot community", "Other owner");
-  accounts.organizer = accountOf("ballot-organizer@example.test");
-  accounts.voter = accountOf("ballot-voter@example.test");
-  accounts.voterTwo = accountOf("ballot-voter-two@example.test");
+  app = await openFeatureTestApp((db, auth) => [MeetupsModule.register(db, auth, quietMeetupChat())]);
+  ownerAccount = app.register("ballot-owner@example.test");
+  accounts.organizer = app.register("ballot-organizer@example.test");
+  accounts.voter = app.register("ballot-voter@example.test");
+  accounts.voterTwo = app.register("ballot-voter-two@example.test");
+  app.register("ballot-outsider@example.test");
+  owner = app.signIn("ballot-owner@example.test");
+  organizer = app.signIn("ballot-organizer@example.test");
+  voter = app.signIn("ballot-voter@example.test");
+  voterTwo = app.signIn("ballot-voter-two@example.test");
+  outsider = app.signIn("ballot-outsider@example.test");
+  communityId = createCommunity("Ballot community", "Community owner");
+  secondId = createCommunity("Second ballot community", "Other owner");
   Object.assign(ids, {
     organizer: randomUUID(), voter: randomUUID(), voterTwo: randomUUID(), secondOrganizer: randomUUID(), secondVoter: randomUUID(),
   });
@@ -367,7 +358,7 @@ it("derives expiry when no option remains in the future and keeps the closed bal
 });
 
 it("lists a bounded set of open ballots with the soonest option first and the viewer's own selections", async () => {
-  const scoped = await createCommunity("Listed ballots", "List owner");
+  const scoped = createCommunity("Listed ballots", "List owner");
   const listMember = randomUUID();
   app.db.insert(membership).values({
     id: listMember, communityId: scoped, accountId: accounts.voter, displayName: "List voter", role: "member", createdAt: new Date(),

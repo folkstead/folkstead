@@ -1,9 +1,9 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
+import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import {
   createMeetupSchema, meetupListQuerySchema, meetupNoticeDismissalSchema, meetupRsvpSchema, meetupTransitionSchema, saveMeetupFeedbackSchema, updateMeetupSchema,
-} from "../../../../libs/contracts/src/meetup.js";
+} from "#contracts/meetup";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MeetupsService } from "./meetups.service.js";
 

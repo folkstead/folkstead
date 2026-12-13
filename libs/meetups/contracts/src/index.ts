@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   localStartSchema, meetupFields, meetupJoinFieldsSchema, meetupTransitionSchema, rsvpVersionSchema, versionSchema,
-} from "./meetup.js";
+} from "#contracts/meetup";
 
 export const meetupBallotMinOptions = 2;
 export const meetupBallotMaxOptions = 3;

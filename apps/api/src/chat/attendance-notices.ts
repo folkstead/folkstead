@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, isNotNull, isNull, lte } from "drizzle-orm";
+import type { AttendanceChange } from "#meetups/api";
 import type { Database } from "#platform/api";
 import { chatMessage, meetup, meetupRsvp } from "../db/schema.js";
 import { liveAttendanceNotice, recordAttendance, removeAttendance, updateAttendanceSharing } from "./chat-notices.js";
@@ -12,17 +13,6 @@ type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export const ATTENDANCE_NOTICE_DELAY_MS = Symbol("attendance-notice-delay-ms");
 /** A Yes becomes a chat notice after this long, so a quick change of mind posts nothing. */
 export const defaultAttendanceNoticeDelayMs = 10_000;
-
-export interface RsvpNotice {
-  communityId: string;
-  meetupId: string;
-  memberId: string;
-  proposalRevision: number;
-  /** The answer this member had saved for this proposal before the save being settled, or null for none. */
-  previousAnswer: "yes" | "maybe" | "no" | null;
-  answer: "yes" | "maybe" | "no" | null;
-  shareAttendance: boolean;
-}
 
 /**
  * Turns Yes answers into Community Chat attendance notices after a short delay. The RSVP transaction records a due
@@ -48,7 +38,7 @@ export class AttendanceNotices {
    * notices existed) never posts one, and only refreshes whether attendance is shared on a published notice.
    * `changed` means a published notice changed (wake live clients); `pending` means a due time is waiting (arm the timer).
    */
-  settle(tx: Transaction, rsvp: RsvpNotice, now = new Date()) {
+  settle(tx: Transaction, rsvp: AttendanceChange, now = new Date()) {
     const { communityId, meetupId, memberId, proposalRevision, previousAnswer, answer, shareAttendance } = rsvp;
     const row = and(
       eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, meetupId),

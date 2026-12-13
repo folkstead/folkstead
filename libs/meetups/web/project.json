@@ -1,0 +1,14 @@
+{
+  "name": "meetups-web",
+  "projectType": "library",
+  "tags": ["layer:web", "feature:meetups"],
+  "sourceRoot": "libs/meetups/web/src",
+  "targets": {
+    "lint": { "command": "eslint libs/meetups/web" },
+    "typecheck": {
+      "command": "tsc -p libs/meetups/web && node tools/check-library-declarations.ts libs/meetups/web",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
+    "test": { "command": "vitest run --config libs/meetups/web/vite.config.ts" }
+  }
+}
