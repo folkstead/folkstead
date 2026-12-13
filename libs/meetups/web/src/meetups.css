@@ -34,9 +34,8 @@
 .meetup-attendees { margin-top: var(--space-2); }
 .meetup-attendees > li { padding-block: var(--space-2); }
 .meetup-attendees > li + li { border-top: 1px solid var(--border); }
-.meetup-rsvp-options span { font-weight: 600; }
-.meetup-rsvp-options input:not(:checked):not(:disabled) + span:hover { background: var(--muted); }
-.meetup-rsvp-options input:checked + span { color: var(--primary); }
+.meetup-rsvp-status { margin: var(--space-2) 0 0; color: var(--muted-foreground); font-size: .9375rem; }
+.meetup-rsvp-status strong { color: var(--foreground); font-weight: 600; }
 .meetup-review, .meetup-page-error { margin-bottom: var(--space-4); }
 .meetup-form { max-width: 680px; }
 .meetup-fieldset { min-width: 0; }
