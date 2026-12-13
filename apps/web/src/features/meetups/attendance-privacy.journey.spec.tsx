@@ -2,13 +2,14 @@ import { expect, it } from "vitest";
 import { container, visit, element, first, mockApi } from "../../journey-harness";
 
 const membershipId = "10000000-0000-4000-8000-000000000002";
-const selfProfile = { revision: 1, membershipId, displayName: "North at the table", fields: [], layout: { sections: [] }, inactiveEntries: [] };
+const selfProfile = { revision: 1, membershipId, displayName: "North at the table", photoVersion: null, fields: [], layout: { sections: [] }, inactiveEntries: [], celebration: null };
 const communityApi = "/api/communities/" + first.id;
 
 it("shows the Privacy section on the member's own profile with the saved setting", async () => {
   const fetcher = mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === communityApi + "/profile-dates/me") return Response.json(selfProfile);
+    if (url === communityApi + "/available-to-call/me") return Response.json({ on: false, hasUsualTimes: false });
     if (url === communityApi + "/attendance-sharing/me") return Response.json({ shown: false });
     return new Response(null, { status: 404 });
   });
