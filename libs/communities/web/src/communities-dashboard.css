@@ -1,6 +1,6 @@
 /* Imported from styles.css at this block's place in the cascade; see the comment there. */
 .chip.dashboard-count { margin-inline-start: auto; flex: none; padding: 2px 8px; border: 0; color: var(--muted-foreground); font-size: .75rem; font-variant-numeric: tabular-nums; }
-.dashboard-day { margin: var(--space-4) 0 var(--space-1); color: var(--foreground); font-size: .8125rem; font-weight: 700; letter-spacing: .06em; line-height: 1.3; text-transform: uppercase; }
+.dashboard-day { margin: var(--space-4) 0 var(--space-1); color: var(--primary); font-size: .8125rem; font-weight: 700; letter-spacing: .06em; line-height: 1.3; text-transform: uppercase; }
 .dashboard-day:first-child { margin-top: var(--space-2); }
 .dashboard-rows > li > .dashboard-row { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; color: var(--foreground); }
 .dashboard-time { flex: none; width: 4.6em; color: var(--muted-foreground); font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
