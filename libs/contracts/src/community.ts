@@ -68,6 +68,8 @@ export const communitySchema = z.object({
   logoVersion: communityLogoVersionSchema.optional(),
   // The effective features. A string, not the enum, so an older bundle still reads a payload that names a newer feature.
   features: z.array(z.string()),
+  // The owner's order of the movable tabs. Strings, not the enum, so an older bundle still reads a payload that names a newer area; absent or empty means record order.
+  tabOrder: z.array(z.string()).optional(),
   membership: z.object({ displayName: displayNameSchema, role: communityRoleSchema }),
 });
 

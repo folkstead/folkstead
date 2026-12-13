@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Req, 
 import type { Request } from "express";
 import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateChatHistorySchema, updateChatNoticesSchema, updateChatPhotosSchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateCommunityTimeZoneSchema, updateDirectMessagePhotosSchema, updateDirectMessagesSchema } from "#contracts/community";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
+import { updateNavigationSchema } from "#contracts/areas";
 import { updateFeatureSchema } from "#contracts/features";
 import { LogoService } from "./logo.service.js";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
@@ -59,6 +60,11 @@ export class CommunitiesController {
   @Patch("communities/:id/settings/appearance")
   updateAppearance(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
     return this.communities.updateAppearance(platformAccount(request).id, id, validation(updateCommunityAppearanceSchema, body));
+  }
+
+  @Patch("communities/:id/settings/navigation")
+  updateNavigation(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.communities.updateNavigation(platformAccount(request).id, id, validation(updateNavigationSchema, body));
   }
 
   @Patch("communities/:id/settings/time-zone")

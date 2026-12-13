@@ -28,6 +28,8 @@ export const community = sqliteTable("community", {
   attendanceNotices: text("attendance_notices", { enum: ["on", "off"] }).notNull().default("on"),
   // JSON text of the owner's feature choices, kept plain so it moves to PostgreSQL unchanged.
   featureSwitches: text("feature_switches").notNull().default("{}"),
+  // A JSON array of area ids: the owner's order of the movable tabs. `[]` means record order.
+  tabOrder: text("tab_order").notNull().default("[]"),
   // Set by platform staff. The plan is plain text so a retired plan never breaks a read; availability is JSON text kept the same way as the switches.
   plan: text("plan").notNull().default("standard"),
   featureAvailability: text("feature_availability").notNull().default("{}"),

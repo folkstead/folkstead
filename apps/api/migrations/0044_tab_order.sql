@@ -1,0 +1,1 @@
+ALTER TABLE `community` ADD `tab_order` text DEFAULT '[]' NOT NULL;

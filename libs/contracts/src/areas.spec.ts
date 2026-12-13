@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  areaForPath, areaIds, areaOn, areaRecords, communityAreas, communityTabs, enabledAreas, homeCards, phoneBarTabs, resolveAreas,
+  areaForPath, areaIds, areaOn, areaRecords, communityAreas, communityTabs, enabledAreas, homeCards, movableAreaIds, parseTabOrder, phoneBarTabs, resolveAreas,
+  tabOrderSchema, updateNavigationSchema,
 } from "./areas.js";
 import type { AreaRecordOf } from "./areas.js";
 import { effectiveFeatures, featureRecords } from "./features.js";
@@ -156,5 +157,67 @@ describe("resolveAreas", () => {
   it("throws when an area has both or neither source of contributions", () => {
     expect(() => resolveAreas([{ id: "x", feature: "alpha-feature", contributes: {} }], testFeatures)).toThrow(/x/);
     expect(() => resolveAreas([{ id: "x", feature: null }], testFeatures)).toThrow(/x/);
+  });
+});
+
+const areaOf = (community: typeof owner | typeof member, tabOrder?: readonly string[]) => communityTabs({ ...community, tabOrder }).map(({ area }) => area);
+
+describe("tab order", () => {
+  it("pins Home first and Admin last, and moves the rest", () => {
+    expect(communityAreas.filter(({ pin }) => pin !== null).map(({ id, pin }) => [id, pin])).toEqual([["home", "first"], ["admin", "last"]]);
+    expect(movableAreaIds).toEqual(["meetups", "chat", "discussions", "members", "profile"]);
+  });
+
+  it("reads damaged stored values as no order", () => {
+    for (const stored of [null, undefined, "chat", 7, {}, { 0: "chat" }]) expect(parseTabOrder(stored)).toEqual([]);
+  });
+
+  it("drops entries that are not strings, unknown, pinned, or repeated, keeping the first of a repeat", () => {
+    expect(parseTabOrder(["profile", 4, "retired", "home", "chat", "admin", "profile", "chat", null])).toEqual(["profile", "chat"]);
+  });
+
+  it("keeps today's order when the order is empty or absent", () => {
+    const today = [...areaIds];
+    expect(areaOf(owner, [])).toEqual(today);
+    expect(areaOf(owner)).toEqual(today);
+  });
+
+  it("puts the named tabs first among the movable ones and joins a missing area at the end in record order", () => {
+    expect(areaOf(owner, ["profile", "chat"])).toEqual(["home", "profile", "chat", "meetups", "discussions", "members", "admin"]);
+  });
+
+  it("keeps Home first and Admin last even when a bypassing order names them", () => {
+    expect(areaOf(owner, ["admin", "chat", "home"])).toEqual(["home", "chat", "meetups", "discussions", "members", "profile", "admin"]);
+  });
+
+  it("ignores unknown ids and gives an off area no tab", () => {
+    expect(areaOf({ ...owner, features: [] }, ["members", "retired", "profile"])).toEqual(["home", "profile", "meetups", "chat", "discussions", "admin"]);
+  });
+
+  it("orders a member's tabs without Admin", () => {
+    expect(areaOf(member, ["profile", "admin"])).toEqual(["home", "profile", "meetups", "chat", "discussions", "members"]);
+  });
+
+  it("leaves enabled areas and Home cards in record order", () => {
+    const arranged = { ...owner, tabOrder: ["profile", "discussions"] };
+    expect(enabledAreas(arranged).map(({ id }) => id)).toEqual([...areaIds]);
+    expect(homeCards(arranged, "main")).toEqual(homeCards(owner, "main"));
+  });
+});
+
+describe("tabOrderSchema", () => {
+  it("accepts unique known movable ids", () => {
+    expect(tabOrderSchema.safeParse(["chat", "profile"]).success).toBe(true);
+    expect(tabOrderSchema.safeParse([]).success).toBe(true);
+  });
+
+  it("rejects duplicates, unknown ids, and pinned ids", () => {
+    for (const bad of [["chat", "chat"], ["retired"], ["home"], ["admin"], [4]]) expect(tabOrderSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("takes only an order and the expected order", () => {
+    expect(updateNavigationSchema.safeParse({ order: ["chat"], expectedOrder: [] }).success).toBe(true);
+    expect(updateNavigationSchema.safeParse({ order: ["chat"], expectedOrder: [], extra: 1 }).success).toBe(false);
+    expect(updateNavigationSchema.safeParse({ order: ["chat"] }).success).toBe(false);
   });
 });

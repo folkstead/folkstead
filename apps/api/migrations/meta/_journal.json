@@ -309,6 +309,13 @@
       "when": 1797165067119,
       "tag": "0043_discussion_photos_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1797166462680,
+      "tag": "0044_tab_order",
+      "breakpoints": true
     }
   ]
 }

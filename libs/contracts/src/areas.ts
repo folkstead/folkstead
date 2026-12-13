@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import type { communityRoleSchema } from "./community.js";
 import { featureRecords } from "./features.js";
 import type { FeatureContributions, FeatureId } from "./features.js";
@@ -19,11 +19,13 @@ export interface AreaRecordOf<Id extends string, Feature extends string> {
   feature: Feature | null;
   /** Only a community owner sees the area. */
   ownerOnly?: true;
+  /** The tab is fixed at an end of the bar: nothing in an owner's order moves it. */
+  pin?: "first" | "last";
   contributes?: FeatureContributions;
 }
 
 export const areaRecords: readonly AreaRecordOf<AreaId, FeatureId>[] = [
-  { id: "home", feature: null, contributes: { tab: { label: "Home", path: "home" } } },
+  { id: "home", feature: null, pin: "first", contributes: { tab: { label: "Home", path: "home" } } },
   {
     id: "meetups",
     feature: null,
@@ -40,7 +42,7 @@ export const areaRecords: readonly AreaRecordOf<AreaId, FeatureId>[] = [
   { id: "discussions", feature: "discussions" },
   { id: "members", feature: "members-directory" },
   { id: "profile", feature: null, contributes: { tab: { label: "Profile", path: "profile" } } },
-  { id: "admin", feature: null, ownerOnly: true, contributes: { tab: { label: "Admin", path: "admin" } } },
+  { id: "admin", feature: null, ownerOnly: true, pin: "last", contributes: { tab: { label: "Admin", path: "admin" } } },
 ];
 
 /** An area with its contributions in hand, wherever they came from. */
@@ -48,6 +50,7 @@ export interface ResolvedArea<Id extends string = AreaId> {
   id: Id;
   feature: string | null;
   ownerOnly: boolean;
+  pin: "first" | "last" | null;
   contributes: FeatureContributions;
 }
 
@@ -60,16 +63,48 @@ export function resolveAreas<Id extends string, Feature extends string>(
     const own = area.contributes;
     if (area.feature === null) {
       if (own === undefined) throw new Error(`Area "${area.id}" has no feature and no contributions of its own.`);
-      return { id: area.id, feature: null, ownerOnly: area.ownerOnly === true, contributes: own };
+      return { id: area.id, feature: null, ownerOnly: area.ownerOnly === true, pin: area.pin ?? null, contributes: own };
     }
     if (own !== undefined) throw new Error(`Area "${area.id}" names feature "${area.feature}" and also has its own contributions.`);
     const record = records.find(({ id }) => id === area.feature);
     if (record === undefined) throw new Error(`Area "${area.id}" names feature "${area.feature}", which has no record.`);
-    return { id: area.id, feature: area.feature, ownerOnly: area.ownerOnly === true, contributes: record.contributes };
+    return { id: area.id, feature: area.feature, ownerOnly: area.ownerOnly === true, pin: area.pin ?? null, contributes: record.contributes };
   });
 }
 
 export const communityAreas: readonly ResolvedArea[] = resolveAreas(areaRecords, featureRecords);
+
+/** The areas an owner can arrange: those with no pin, in record order. */
+export const movableAreaIds: readonly AreaId[] = communityAreas.filter(({ pin }) => pin === null).map(({ id }) => id);
+
+/** A submitted order: unique, known, movable area ids. */
+export const tabOrderSchema = z.array(z.enum(movableAreaIds)).refine((order) => new Set(order).size === order.length, { error: "Each tab can appear once." });
+export const updateNavigationSchema = z.strictObject({ order: tabOrderSchema, expectedOrder: tabOrderSchema });
+export type UpdateNavigation = z.infer<typeof updateNavigationSchema>;
+
+/** Reads a stored order tolerantly: anything that is not a list gives none, and an entry that is unknown, pinned, or repeated is dropped. */
+export function parseTabOrder(stored: unknown, areas: readonly ResolvedArea<string>[] = communityAreas): string[] {
+  if (!Array.isArray(stored)) return [];
+  const movable = new Set(areas.filter(({ pin }) => pin === null).map(({ id }) => id));
+  const seen = new Set<string>();
+  const order: string[] = [];
+  const entries: unknown[] = stored;
+  for (const entry of entries) {
+    if (typeof entry === "string" && movable.has(entry) && !seen.has(entry)) {
+      seen.add(entry);
+      order.push(entry);
+    }
+  }
+  return order;
+}
+
+/** Pinned-first areas, then those named in `tabOrder`, then the other movable areas in list order, then pinned-last areas. */
+export function orderAreas<Id extends string>(areas: readonly ResolvedArea<Id>[], tabOrder: readonly string[]): ResolvedArea<Id>[] {
+  const movable = areas.filter(({ pin }) => pin === null);
+  const named = tabOrder.flatMap((id) => movable.filter((area) => area.id === id));
+  const rest = movable.filter((area) => !named.includes(area));
+  return [...areas.filter(({ pin }) => pin === "first"), ...new Set(named), ...rest, ...areas.filter(({ pin }) => pin === "last")];
+}
 
 /** The first three tabs fill the phone bar and the rest go under More (decision 10). */
 export const phoneBarTabs = 3;
@@ -78,6 +113,8 @@ type CommunityRole = z.infer<typeof communityRoleSchema>;
 /** What the helpers read of a community: its effective features and the signed-in member's role. */
 export interface AreaCommunity {
   features: readonly string[];
+  /** The owner's stored order of the movable tabs; absent or empty means record order. */
+  tabOrder?: readonly string[] | undefined;
   membership: { role: CommunityRole };
 }
 
@@ -100,11 +137,11 @@ export interface CommunityTab<Id extends string = AreaId> {
   path: string;
 }
 
-/** Tabs of the enabled areas that have one, in order. Slice 4 passes the owner's order here. */
+/** Tabs of the enabled areas that have one, in the owner's order (record order when none is stored). */
 export function communityTabs(community: AreaCommunity): CommunityTab[];
 export function communityTabs<Id extends string>(community: AreaCommunity, areas: readonly ResolvedArea<Id>[]): CommunityTab<Id>[];
 export function communityTabs(community: AreaCommunity, areas: readonly ResolvedArea<string>[] = communityAreas): CommunityTab<string>[] {
-  return enabledAreas(community, areas).flatMap(({ id, contributes }) => (contributes.tab ? [{ area: id, ...contributes.tab }] : []));
+  return orderAreas(enabledAreas(community, areas), community.tabOrder ?? []).flatMap(({ id, contributes }) => (contributes.tab ? [{ area: id, ...contributes.tab }] : []));
 }
 
 export interface HomeCardRef<Id extends string = AreaId> {
