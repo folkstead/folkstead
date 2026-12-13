@@ -1,7 +1,8 @@
 import { useBlocker } from "@tanstack/react-router";
-import { Children, useId, useLayoutEffect, useRef } from "react";
+import { Children, useId } from "react";
 import type { ReactNode } from "react";
 import { Button } from "./controls";
+import { ModalDialog } from "./modal-dialog";
 
 interface SaveBarProps {
   /** Whether the form has changes that are not saved. The bar shows only while this is true, while a save is pending, or while it has children. */
@@ -47,24 +48,16 @@ interface DiscardChangesDialogProps {
 
 /** A modal that asks whether to leave and lose unsaved changes. "Keep editing" has the initial focus. */
 export function DiscardChangesDialog({ open, onKeep, onDiscard, title = "Discard unsaved changes?", children = "Your changes haven’t been saved." }: DiscardChangesDialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const headingId = useId();
-  useLayoutEffect(() => {
-    const node = dialog.current;
-    if (open && node && !node.open) node.showModal();
-    // Closing the dialog some other way must leave the page usable.
-    return () => { if (node?.open) node.close(); };
-  }, [open]);
   if (!open) return null;
-  return <dialog ref={dialog} className="confirm-dialog" aria-labelledby={headingId}
-    onCancel={(event) => { event.preventDefault(); onKeep(); }}>
+  return <ModalDialog labelledBy={headingId} onClose={onKeep}>
     <h2 id={headingId}>{title}</h2>
     <p>{children}</p>
     <div className="row">
       <Button type="button" variant="secondary" autoFocus onClick={onKeep}>Keep editing</Button>
       <Button type="button" variant="danger" onClick={onDiscard}>Discard changes</Button>
     </div>
-  </dialog>;
+  </ModalDialog>;
 }
 
 /**

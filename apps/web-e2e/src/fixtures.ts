@@ -187,16 +187,30 @@ export async function post(page: Page, title: string, body: string) {
 }
 
 export async function fillDate(page: Page, name: string, format: "month-day" | "full-date") {
-  const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
+  const editor = page.getByRole("dialog");
   await expect(editor.getByRole("heading", { name: "Add Date Field", exact: true })).toBeVisible();
   await editor.getByLabel("Field name", { exact: true }).fill(name);
   await editor.getByLabel("Date format", { exact: true }).selectOption(format);
-  await editor.getByRole("button", { name: "Add field", exact: true }).click();
+  await saveInspector(page, "Add field");
+}
+
+/**
+ * Presses the inspector popup's button that saves to the server ("Add field" for a new field, "Save" for an existing one),
+ * and waits for the save to finish and the popup to close.
+ */
+export async function saveInspector(page: Page, label: "Add field" | "Save" = "Save") {
+  const dialog = page.getByRole("dialog");
+  const [response] = await Promise.all([
+    page.waitForResponse((request) => request.request().method() === "PUT" && request.url().endsWith("/profile-dates/settings")),
+    dialog.getByRole("button", { name: label, exact: true }).click(),
+  ]);
+  expect(response.status()).toBe(200);
+  await expect(dialog).toBeHidden();
 }
 
 /** Completes the Add Choice Field inspector with a name, a selection, and options, then adds the field. */
 export async function fillChoice(page: Page, name: string, options: string[], selection: "single" | "multiple" = "multiple") {
-  const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
+  const editor = page.getByRole("dialog");
   await expect(editor.getByRole("heading", { name: "Add Choice Field", exact: true })).toBeVisible();
   await editor.getByLabel("Field name", { exact: true }).fill(name);
   await editor.getByLabel("Selection", { exact: true }).selectOption(selection);
@@ -204,24 +218,24 @@ export async function fillChoice(page: Page, name: string, options: string[], se
     if (index > 0) await editor.getByRole("button", { name: "Add option", exact: true }).click();
     await editor.getByLabel("Option " + (index + 1), { exact: true }).fill(label);
   }
-  await editor.getByRole("button", { name: "Add field", exact: true }).click();
+  await saveInspector(page, "Add field");
 }
 
 /** Completes the Add Text Field inspector with a name and length, then adds the field. */
 export async function fillText(page: Page, name: string, length: "short" | "multiline") {
-  const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
+  const editor = page.getByRole("dialog");
   await expect(editor.getByRole("heading", { name: "Add Text Field", exact: true })).toBeVisible();
   await editor.getByLabel("Field name", { exact: true }).fill(name);
   await editor.getByLabel("Length", { exact: true }).selectOption(length);
-  await editor.getByRole("button", { name: "Add field", exact: true }).click();
+  await saveInspector(page, "Add field");
 }
 
 /** Completes the Add Link Field inspector with a name, then adds the field. */
 export async function fillLink(page: Page, name: string) {
-  const editor = page.getByRole("region", { name: "Property Inspector", exact: true });
+  const editor = page.getByRole("dialog");
   await expect(editor.getByRole("heading", { name: "Add Link Field", exact: true })).toBeVisible();
   await editor.getByLabel("Field name", { exact: true }).fill(name);
-  await editor.getByRole("button", { name: "Add field", exact: true }).click();
+  await saveInspector(page, "Add field");
 }
 
 /** On Profile Fields, opens the Sample Member View, runs the checks on it, and returns to the editor. */

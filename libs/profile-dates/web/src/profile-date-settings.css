@@ -1,15 +1,12 @@
 /* Imported from styles.css at this block's place in the cascade; see the comment there. */
-.date-settings-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 16px; }
 .date-settings-layout[hidden], .date-preview-pane[hidden] { display: none; }
-.date-sidebar { min-width: 0; position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; }
 .date-preview-pane { max-width: 640px; margin-inline: auto; }
 .date-stack { min-width: 0; display: grid; gap: 16px; }
 .date-stack > .panel { overflow-wrap: anywhere; }
-.date-preview, .date-inspector { min-width: 0; overflow-wrap: anywhere; }
+.date-preview { min-width: 0; overflow-wrap: anywhere; }
 .date-structure-header { gap: 6px 12px; }
-.date-structure-header h2, .date-preview h2, .date-inspector h2 { margin: 0; }
-.date-inspector h3, .date-toolbox h3 { font-size: .875rem; font-weight: 600; }
-.date-inspector { gap: 12px; }
+.date-structure-header h2, .date-preview h2 { margin: 0; }
+.confirm-dialog h3, .date-toolbox h3 { font-size: .875rem; font-weight: 600; }
 .field-label { font-size: .875rem; font-weight: 600; }
 .icon-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
 .icon-picker button { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--card); color: var(--foreground); cursor: pointer; }
@@ -32,7 +29,7 @@
 .date-group-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
 .date-group-name { width: 100%; min-height: 44px; padding: 6px 8px; border-radius: var(--radius-md); text-align: start; cursor: pointer; }
 .date-group-name:not([aria-disabled="true"]):hover { background: var(--muted); }
-.date-group-name[aria-pressed="true"] { background: var(--secondary); color: var(--primary); }
+.date-group-name[data-selected] { background: var(--secondary); color: var(--primary); }
 .date-subgroup { border-inline-start: 1px solid var(--border); margin: 10px 0 0 8px; padding-inline-start: 8px; }
 .date-list { list-style: none; padding: 0; margin: 4px 0 0; }
 .date-list > li + li { border-top: 1px solid var(--border); }
@@ -96,15 +93,10 @@
   to { opacity: 1; transform: translateY(0); background: transparent; }
 }
 
-@media (max-width: 760px) {
-  .date-settings-layout { grid-template-columns: minmax(0, 1fr); }
-  .date-sidebar { position: static; max-height: none; overflow-y: visible; }
-}
-
 @media (max-width: 560px) {
   .date-toolbox-widgets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 440px) {
-  .date-stack > .panel, .date-preview, .date-inspector { padding: 14px; }
+  .date-stack > .panel, .date-preview { padding: 14px; }
 }

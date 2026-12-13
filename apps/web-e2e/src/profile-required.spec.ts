@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, inSampleView, invite, join, saveSettings, signUp } from "./fixtures.js";
+import { createCommunity, inSampleView, invite, join, saveInspector, signUp } from "./fixtures.js";
 
 const community = "Required Circle";
 const slug = "required-circle";
@@ -9,17 +9,17 @@ const town = "Home town";
 
 async function addRequired(page: Page, kind: "phone" | "text", name: string) {
   await page.getByRole("region", { name: "Widget Toolbox" }).getByRole("button", { name: "Add " + kind, exact: true }).press("Enter");
-  const inspector = page.getByRole("region", { name: "Property Inspector", exact: true });
+  const inspector = page.getByRole("dialog");
   await expect(inspector.getByRole("heading", { name: "Add " + (kind === "phone" ? "Phone" : "Text") + " Field", exact: true })).toBeVisible();
   await inspector.getByLabel("Field name", { exact: true }).fill(name);
   await inspector.getByLabel("Required", { exact: true }).check();
-  await inspector.getByRole("button", { name: "Add field", exact: true }).click();
+  await saveInspector(page, "Add field");
 }
 
 async function ownerCount(page: Page, text: string) {
   await page.goto("/c/" + slug + "/admin/profile-fields");
   await page.getByRole("button", { name: "Edit " + phone, exact: true }).click();
-  const inspector = page.getByRole("region", { name: "Property Inspector", exact: true });
+  const inspector = page.getByRole("dialog");
   await expect(inspector.getByLabel("Required", { exact: true })).toBeChecked();
   await expect(inspector.getByText(text, { exact: true })).toBeVisible();
 }
@@ -41,7 +41,6 @@ test("members are nudged to complete required fields without being blocked", asy
       await expect(preview.getByText("Required fields are marked.", { exact: false })).toBeVisible();
       await expect(preview.getByText(/Required/).first()).toBeVisible();
     });
-    await saveSettings(page);
 
     await signUp(a, "required-a@example.test", new URL(invitations.a).pathname);
     await join(a, community, "Ana Required");

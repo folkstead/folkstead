@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, fillChoice, fillLink, fillText, invite, join, saveSettings, signUp } from "./fixtures.js";
+import { createCommunity, fillChoice, fillLink, fillText, invite, join, signUp } from "./fixtures.js";
 
 const community = "Widget Circle";
 const settingsPath = "/c/widget-circle/admin/profile-fields";
@@ -31,7 +31,7 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     // 1. The owner adds each widget. Length and selection are chosen while adding and fixed afterwards.
     await page.goto(settingsPath);
     const toolbox = page.getByRole("region", { name: "Widget Toolbox" });
-    const inspector = page.getByRole("region", { name: "Property Inspector", exact: true });
+    const inspector = page.getByRole("dialog");
     await expect(toolbox.getByRole("button", { name: /^Add (date|text|link|choice)$/ })).toHaveText([/Date/, /Text/, /Link/, /Choice/]);
 
     await toolbox.getByRole("button", { name: "Add text", exact: true }).press("Enter");
@@ -42,19 +42,28 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     await expect(inspector.getByLabel("Sharing options", { exact: true })).toHaveCount(0);
     await expect(inspector.getByText("Community Visible", { exact: true })).toBeVisible();
     await fillText(page, "Home town", "short");
+    await expect(inspector).toHaveCount(0);
+    await page.getByRole("button", { name: "Edit Home town", exact: true }).click();
     await expect(inspector.getByRole("heading", { name: "Text Field", exact: true })).toBeVisible();
     await expect(inspector.getByText("Short · Length fixed", { exact: true })).toBeVisible();
     await expect(inspector.getByLabel("Length", { exact: true })).toHaveCount(0);
+    await inspector.getByRole("button", { name: "Discard", exact: true }).click();
 
     await toolbox.getByRole("button", { name: "Add text", exact: true }).press("Enter");
     await fillText(page, "About me", "multiline");
+    await expect(inspector).toHaveCount(0);
+    await page.getByRole("button", { name: "Edit About me", exact: true }).click();
     await expect(inspector.getByText("Multiline · Length fixed", { exact: true })).toBeVisible();
+    await inspector.getByRole("button", { name: "Discard", exact: true }).click();
 
     await toolbox.getByRole("button", { name: "Add link", exact: true }).press("Enter");
     await expect(inspector.getByText(/^Members enter an https link\./)).toBeVisible();
     await fillLink(page, "Website");
+    await expect(inspector).toHaveCount(0);
+    await page.getByRole("button", { name: "Edit Website", exact: true }).click();
     await expect(inspector.getByRole("heading", { name: "Link Field", exact: true })).toBeVisible();
     await expect(inspector.getByText("Community Visible · Sharing fixed", { exact: true })).toBeVisible();
+    await inspector.getByRole("button", { name: "Discard", exact: true }).click();
 
     await toolbox.getByRole("button", { name: "Add choice", exact: true }).press("Enter");
     await expect(inspector.getByLabel("Selection", { exact: true }).locator("option")).toHaveText([
@@ -62,9 +71,12 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     ]);
     await expect(inspector.getByText("Selection is fixed when you add the field.", { exact: true })).toBeVisible();
     await fillChoice(page, "Preferred contact", ["Chat", "Phone", "Email"], "single");
+    await expect(inspector).toHaveCount(0);
+    await page.getByRole("button", { name: "Edit Preferred contact", exact: true }).click();
     await expect(inspector.getByText("Single selection · Selection fixed", { exact: true })).toBeVisible();
     await expect(inspector.getByText(/^Members pick one\./)).toBeVisible();
     await expect(inspector.getByLabel("Selection", { exact: true })).toHaveCount(0);
+    await inspector.getByRole("button", { name: "Discard", exact: true }).click();
 
     for (const [name, detail] of [
       ["Home town", "Short text · Community Visible"], ["About me", "Multiline text · Community Visible"],
@@ -72,7 +84,6 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     ] as const) {
       await expect(page.getByRole("button", { name: "Edit " + name, exact: true })).toContainText(detail);
     }
-    await saveSettings(page);
 
     await signUp(member, "widgets-member@example.test", new URL(memberInvitation).pathname);
     await join(member, community, "Mia Member");
@@ -177,6 +188,8 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     await page.getByRole("button", { name: "Edit About me", exact: true }).click();
     await expect(inspector.getByText("Multiline · Length fixed", { exact: true })).toBeVisible();
     expect(await noScroll(page)).toBe(true);
+    await inspector.getByRole("button", { name: "Discard", exact: true }).click();
+
   } finally {
     await memberContext.close();
     await viewerContext.close();

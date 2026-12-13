@@ -7,6 +7,7 @@ import { optionsError } from "./choice-options-editor";
 import { withDefaultSection } from "./profile-date-layout";
 
 export type SettingsTarget = { kind: "field" | "group"; id: string };
+type SaveOptions = { onInvalid: (target: SettingsTarget) => void; focus: (id: string) => void; onSaved?: (() => void) | undefined };
 
 // Owns the saved/draft settings, the save and reload requests, and their conflict and availability state.
 export function useSettingsDraft(communityId: string, initial: ProfileDateSettings) {
@@ -49,17 +50,24 @@ export function useSettingsDraft(communityId: string, initial: ProfileDateSettin
     });
   }
 
-  function save(event: FormEvent<HTMLFormElement>, { blocked, onInvalid, focus }: {
-    blocked: boolean; onInvalid: (target: SettingsTarget) => void; focus: (id: string) => void;
-  }) {
+  /** The page's Save changes button: saves the draft unless a new field is still being added. */
+  function save(event: FormEvent<HTMLFormElement>, options: SaveOptions & { blocked: boolean }) {
     event.preventDefault();
-    if (action.pending || conflict || blocked) return;
-    const { revision, ...settings } = draft;
+    if (!options.blocked) persist(draft, options);
+  }
+
+  /**
+   * Validates and saves `next` as the whole settings document. The draft changes only when the server accepts it, so a
+   * popup that fails to save keeps its own edits. `onSaved` runs once the server has accepted the change.
+   */
+  function persist(next: ProfileDateSettings, { onInvalid, focus, onSaved }: SaveOptions) {
+    if (action.pending || conflict) return;
+    const { revision, ...settings } = next;
     const parsed = updateProfileDateSettingsSchema.safeParse({ ...settings, expectedRevision: revision });
     if (!parsed.success) {
       setValidateNames(true);
-      const unnamed = draft.fields.find(({ name }) => !name.trim());
-      const unlabeled = draft.fields.find((field) => field.type === "choice" && !field.archived && optionsError(field.options));
+      const unnamed = next.fields.find(({ name }) => !name.trim());
+      const unlabeled = next.fields.find((field) => field.type === "choice" && !field.archived && optionsError(field.options));
       const optionProblem = unlabeled?.type === "choice" ? optionsError(unlabeled.options) : undefined;
       action.setStatus({ message: !unnamed && optionProblem ? optionProblem : "Enter a name for each field, section, and subsection.", fields: {} });
       if (unnamed) {
@@ -67,7 +75,7 @@ export function useSettingsDraft(communityId: string, initial: ProfileDateSettin
       } else if (unlabeled) {
         onInvalid({ kind: "field", id: unlabeled.id });
       } else {
-        const unnamedGroup = draft.layout.sections.flatMap((section) => [section, ...section.subsections])
+        const unnamedGroup = next.layout.sections.flatMap((section) => [section, ...section.subsections])
           .find(({ name }) => !name.trim());
         if (unnamedGroup) onInvalid({ kind: "group", id: unnamedGroup.id });
       }
@@ -81,6 +89,7 @@ export function useSettingsDraft(communityId: string, initial: ProfileDateSettin
         setLastSaved(saved);
         setValidateNames(false);
         notice("Profile fields saved.");
+        onSaved?.();
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
           if (isCurrent()) {
@@ -110,5 +119,5 @@ export function useSettingsDraft(communityId: string, initial: ProfileDateSettin
     setUnavailable(true);
   }
 
-  return { draft, setDraft, lastSaved, validateNames, conflict, unavailable, markUnavailable, action, path, save, reload, discard };
+  return { draft, setDraft, lastSaved, validateNames, conflict, unavailable, markUnavailable, action, path, save, persist, reload, discard };
 }

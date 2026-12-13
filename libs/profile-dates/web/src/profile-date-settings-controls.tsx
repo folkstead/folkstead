@@ -85,18 +85,18 @@ export function SectionIconPicker({ value, onChange }: { value: ProfileSectionIc
   </div>;
 }
 
-export function MoveFieldTo({ destinations, onMove }: { destinations: { id: string; name: string }[]; onMove: (id: string) => void }) {
+export function MoveFieldTo({ destinations, disabled, onMove }: { destinations: { id: string; name: string }[]; disabled?: boolean; onMove: (id: string) => void }) {
   const [chosen, setChosen] = useState("");
   const destination = destinations.find(({ id }) => id === chosen);
   if (!destinations.length) return null;
   return <div className="date-move-field">
     <Field as="select" label="Move to" controlProps={{
-      value: destination?.id ?? "", onChange: (event) => setChosen(event.target.value), children: <>
+      value: destination?.id ?? "", disabled, onChange: (event) => setChosen(event.target.value), children: <>
         <option value="">Choose a location</option>
         {destinations.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
       </>,
     }} />
-    <Button type="button" variant="secondary" disabled={!destination} onClick={() => {
+    <Button type="button" variant="secondary" disabled={disabled || !destination} onClick={() => {
       if (destination) onMove(destination.id);
     }}>Move</Button>
   </div>;

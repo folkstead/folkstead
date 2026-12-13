@@ -30,8 +30,8 @@ export function FieldList({ ids, container, definitions, pending, selection, pre
       return <Fragment key={id}>
         {pendingBefore === id && pendingWidget}
         <DateWidget id={id} name={fieldName} container={container} disabled={disabled} selected={selected}>
-          <button type="button" id={prefix + id} className="date-field-name" aria-pressed={selected}
-            aria-label={`Edit ${fieldName}`} aria-controls={prefix + "inspector"} aria-disabled={!!pending || undefined}
+          <button type="button" id={prefix + id} className="date-field-name" aria-haspopup="dialog"
+            aria-label={`Edit ${fieldName}`} aria-disabled={!!pending || undefined}
             aria-describedby={prefix + "details:" + id}
             onClick={() => onInspect(id)}>
             <span className="date-field-type" aria-hidden="true"><Icon name={widgetIcons[field.type]} size={16} /></span>
@@ -57,8 +57,8 @@ export function GroupHeader({ group, parent, index, count, prefix, selected, loc
   const Heading = parent ? "h4" : "h3";
   return <div className="date-group-header">
     <Heading>
-      <button type="button" className="date-group-name" id={prefix + group.id} aria-controls={prefix + "inspector"}
-        aria-label={`Edit ${kind} ${name}`} aria-pressed={selected}
+      <button type="button" className="date-group-name" id={prefix + group.id} aria-haspopup="dialog"
+        aria-label={`Edit ${kind} ${name}`} data-selected={selected || undefined}
         aria-disabled={locked || undefined} onClick={onInspect}>
         {name}
       </button>

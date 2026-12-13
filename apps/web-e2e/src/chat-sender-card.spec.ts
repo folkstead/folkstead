@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, invite, join, saveSettings, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, saveInspector, signUp } from "./fixtures.js";
 
 const phone = "Mobile phone";
 
@@ -23,10 +23,9 @@ test("a member opens another member's card from Community Chat and follows it to
     const invitations = { a: await invite(page, "card-a@example.test"), b: await invite(page, "card-b@example.test") };
     await page.goto("/c/card-circle/admin/profile-fields");
     await page.getByRole("region", { name: "Widget Toolbox" }).getByRole("button", { name: "Add phone", exact: true }).press("Enter");
-    const inspector = page.getByRole("region", { name: "Property Inspector", exact: true });
+    const inspector = page.getByRole("dialog");
     await inspector.getByLabel("Field name", { exact: true }).fill(phone);
-    await inspector.getByRole("button", { name: "Add field", exact: true }).click();
-    await saveSettings(page);
+    await saveInspector(page, "Add field");
 
     await signUp(a, "card-a@example.test", new URL(invitations.a).pathname);
     await join(a, "Card Circle", "Ana Author");

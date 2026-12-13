@@ -1,18 +1,19 @@
-import { useId, useLayoutEffect, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { requiredProfileCountsSchema } from "#profile-dates/contracts";
 import type { ProfileDateSettings } from "#profile-dates/contracts";
 import { Button, InlineError, PageHeader, Segmented } from "@folkstead/ui/controls";
+import { ModalDialog } from "@folkstead/ui/modal-dialog";
 import { SaveBar, UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
 import { accessDenied, api, useLoad } from "#platform/web";
-import { moveBy, updateFieldOrder, updateSection } from "./profile-date-layout";
+import { moveBy, updateFieldOrder, updateSection, updateSubsection } from "./profile-date-layout";
 import type { DateField, DateLayout, DateSection, DateSubsection, NewField, SettingsField } from "./profile-date-layout";
 import { DateDragCanvas, DateToolbox, templateKind, useDateCanvasMotion, widgetLabels } from "./profile-date-drag";
 import type { DatePlacement, WidgetKind } from "./profile-date-drag";
 import { newOption, optionsError } from "./choice-options-editor";
 import type { ChoiceOptionDraft } from "./choice-options-editor";
-import { FieldInspector, GroupInspector } from "./profile-date-inspector";
+import { FieldEditor, FieldInspector, GroupEditor, saveOnEnter } from "./profile-date-inspector";
 import { SettingsPreview } from "./profile-date-settings-controls";
 import { FieldList, GroupHeader, groupName } from "./profile-date-structure";
 import type { PendingField, Selection } from "./profile-date-structure";
@@ -40,13 +41,14 @@ export function ProfileDateSettingsPage(props: { community: Community; initial: 
 }
 
 function SettingsForm({ community, initial }: { community: Community; initial: ProfileDateSettings }) {
-  const { draft, setDraft, lastSaved, validateNames, conflict, unavailable, markUnavailable, action, path, save, reload, discard } = useSettingsDraft(community.id, initial);
+  const { draft, setDraft, lastSaved, validateNames, conflict, unavailable, markUnavailable, action, path, save, persist, reload, discard } = useSettingsDraft(community.id, initial);
   const [selection, setSelection] = useState<Selection>();
   const [newField, setNewField] = useState<PendingField>();
   const [invalidName, setInvalidName] = useState(false);
   const [announcement, announce] = useState("");
   const [view, setView] = useState<"edit" | "preview">("edit");
   const [focusTarget, setFocusTarget] = useState<{ id: string }>();
+  const focused = useRef<{ id: string }>();
   const prefix = useId();
   const motion = useDateCanvasMotion();
   const { layout } = draft;
@@ -72,6 +74,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   const firstSection = layout.sections[0];
   const creationContainer = newField && destinations.find(({ id }) => id === newField.placement.container);
   const dirty = draft !== lastSaved || !!newField;
+  const inspectorOpen = !!newField || (!!selectedField && !!fieldContainer) || !!selectedGroup;
   const dragDisabled = !!newField || action.pending;
   const savedSelected = lastSaved.fields.find(({ id }) => id === selectedField?.id);
   const counted = !newField && !!savedSelected?.required && !savedSelected.archived;
@@ -82,13 +85,15 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     },
   });
 
+  // The fieldset disables its controls while a save is pending, so focus waits until the save finishes.
   useLayoutEffect(() => {
-    if (!focusTarget) return;
+    if (!focusTarget || action.pending || focusTarget === focused.current) return;
+    focused.current = focusTarget;
     const target = document.getElementById(prefix + focusTarget.id);
     const disclosure = target?.closest("details");
     if (disclosure) disclosure.open = true;
     target?.focus();
-  }, [focusTarget, prefix]);
+  }, [focusTarget, prefix, action.pending]);
 
   function focus(id: string) {
     setFocusTarget({ id });
@@ -100,8 +105,15 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     focus("inspect-name");
   }
 
+  /** Opens an item's popup from the editor: an error from an earlier save does not belong in it. */
+  function openInspector(kind: Selection["kind"], id: string) {
+    if (!conflict && !newField) action.setStatus({ message: "", fields: {} });
+    inspect(kind, id);
+  }
+
   function startAdd(placement: DatePlacement, launcher: string, kind: WidgetKind) {
     if (dragDisabled) return;
+    if (!conflict) action.setStatus({ message: "", fields: {} });
     motion.capture();
     setNewField({ field: emptyField(kind), placement, launcher });
     setInvalidName(false);
@@ -139,16 +151,16 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     }
     const { container, before } = newField.placement;
     const field = { ...newField.field, id: crypto.randomUUID(), archived: false };
-    motion.capture();
-    setDraft((current) => ({
-      ...current,
-      fields: [...current.fields, field],
-      layout: updateFieldOrder(current.layout, container, (ids) => insertBefore(ids, field.id, before)),
-    }));
-    setNewField(undefined);
-    setSelection({ kind: "field", id: field.id });
-    announce(`${field.name} added to ${creationContainer?.name}.`);
-    focus(field.id);
+    persist({
+      ...draft, fields: [...draft.fields, field],
+      layout: updateFieldOrder(draft.layout, container, (ids) => insertBefore(ids, field.id, before)),
+    }, { onInvalid: ({ kind, id }) => inspect(kind, id), focus, onSaved: () => {
+      motion.capture();
+      setNewField(undefined);
+      setSelection(undefined);
+      announce(`${field.name} added to ${creationContainer?.name}.`);
+      focus(field.id);
+    } });
   }
 
   function moveField(field: SettingsField, source: string, { container, before }: DatePlacement, dropped = false) {
@@ -163,6 +175,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
       updateFieldOrder(current, source, (ids) => ids.filter((id) => id !== field.id)),
       container, () => order,
     ), dropped ? field.id : undefined);
+    setSelection(undefined);
     announce(`${field.name} moved to ${destination.name}, position ${order.indexOf(field.id) + 1}.`);
     focus(field.id);
   }
@@ -192,12 +205,30 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
     focus(field.id);
   }
 
+  function archiveField(field: SettingsField, container: string) {
+    changeArchiveStatus(field, container, true);
+  }
+
+  /** What the popup's Save does once the server has accepted the change: close it and return focus to the item. */
+  function saveOptions(target: Selection | undefined) {
+    return { onInvalid: ({ kind, id }: Selection) => inspect(kind, id), focus, onSaved: () => {
+      setSelection(undefined);
+      if (target) focus(target.id);
+    } };
+  }
+
   function addGroup(parent?: DateSection) {
     const group = { id: crypto.randomUUID(), name: parent ? "New subsection" : "New section", fieldIds: [] };
     changeLayout((current) => parent
       ? updateSection(current, parent.id, (section) => ({ ...section, subsections: [...section.subsections, group] }))
       : { ...current, sections: [...current.sections, { ...group, icon: null, subsections: [] }] });
     inspect("group", group.id);
+  }
+
+  function cancelAdd() {
+    motion.capture();
+    setNewField(undefined);
+    if (newField) focus(newField.launcher);
   }
 
   function closeInspector() {
@@ -234,7 +265,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
 
   function renderFields(ids: string[], container: string) {
     return <FieldList ids={ids} container={container} definitions={definitions} pending={newField} selection={selection} prefix={prefix}
-      disabled={dragDisabled} onInspect={(id) => inspect("field", id)}
+      disabled={dragDisabled} onInspect={(id) => openInspector("field", id)}
       onMove={({ id, name, container: parentId, index, offset }) => moveInPlace(name, id, index, offset, () => {
         changeLayout((current) => updateFieldOrder(current, parentId, (order) => moveBy(order, index, offset)));
       })} />;
@@ -243,10 +274,22 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   function renderHeader(group: DateSubsection, index: number, count: number, onMove: (offset: -1 | 1) => void, parent?: DateSection) {
     return <GroupHeader group={group} parent={parent} index={index} count={count} prefix={prefix}
       selected={selection?.kind === "group" && selection.id === group.id && !newField} locked={!!newField} disabled={dragDisabled}
-      onInspect={() => inspect("group", group.id)}
+      onInspect={() => openInspector("group", group.id)}
       onMove={(offset) => moveInPlace(groupName(group, parent), group.id, index, offset, () => onMove(offset))}
       onAdd={(kind) => startAdd({ container: group.id, before: null }, "add:" + group.id, kind)} />;
   }
+
+  const conflictMessage = conflict ? <>
+    <InlineError tabIndex={-1} id={prefix + "conflict"}>
+      Profile fields changed since you opened them. Your draft is still here.
+    </InlineError>
+    <div><Button type="button" variant="secondary" disabled={action.pending} onClick={reloadLatest}>Discard draft and reload</Button></div>
+  </> : null;
+  const errorMessage = action.status.message ? <InlineError>
+    {action.status.fields.fields?.[0] ?? action.status.fields.layout?.[0] ?? action.status.message}
+  </InlineError> : null;
+  // The popup shows save errors beside its own buttons, so the page's bar leaves them out while it is open.
+  const saveMessages = <>{conflictMessage}{errorMessage}</>;
 
   if (unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
   return <>
@@ -258,7 +301,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
       <UnsavedChangesGuard when={dirty}>Your changes to Profile Fields haven’t been saved.</UnsavedChangesGuard>
       <fieldset className="form-stack min-w-0" disabled={action.pending}>
         <DateDragCanvas onDrop={dropField} onDragStart={motion.stop} announce={announce}>
-          <div className="layout date-settings-layout" hidden={view === "preview"}>
+          <div className="date-settings-layout" hidden={view === "preview"}>
             <section ref={motion.scope} className="date-stack" aria-labelledby={prefix + "structure"}>
               <header className="row spread date-structure-header">
                 <h2 id={prefix + "structure"}>Fields and Sections</h2>
@@ -296,49 +339,47 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
                 </ul>
               </details>}
             </section>
-            <div className="date-sidebar">
-              <section className="panel date-inspector form-stack" id={prefix + "inspector"} aria-label="Property Inspector">
-                <h2>Property Inspector</h2>
-                {newField || (selectedField && fieldContainer) ? <FieldInspector prefix={prefix} pending={newField} selectedField={selectedField}
-                  fieldContainer={fieldContainer} creationContainerName={creationContainer?.name} savedField={savedSelected}
-                  showErrors={newField ? invalidName : validateNames} counted={counted} counts={counts} destinations={destinations}
-                  onPendingChange={setNewField} onChangeField={changeField} onChangeSharing={changeSharing} onChangeOptions={changeOptions}
-                  onAdd={addField}
-                  onCancel={() => {
-                    motion.capture();
-                    setNewField(undefined);
-                    if (newField) focus(newField.launcher);
-                  }}
-                  onMoveField={(field, source, container) => moveField(field, source, { container, before: null })}
-                  onArchive={(field, container) => changeArchiveStatus(field, container, true)}
-                  onClose={closeInspector} />
-                  : selectedGroup ? <GroupInspector group={selectedGroup.group} parent={selectedGroup.parent} layout={layout} prefix={prefix}
-                    showErrors={validateNames} changeLayout={changeLayout} onAddSubsection={addGroup}
-                    onRemoved={(message, focusId) => {
-                      setSelection(undefined);
-                      announce(message);
-                      focus(focusId);
-                    }}
-                    onClose={closeInspector} />
-                  : <p className="hint">Select a field, section, or subsection to edit its properties.</p>}
-              </section>
-            </div>
           </div>
         </DateDragCanvas>
+        {inspectorOpen && <ModalDialog wide labelledBy={prefix + "inspector-title"} onClose={() => {
+          if (action.pending) return;
+          if (newField) cancelAdd();
+          else closeInspector();
+        }}>
+          {newField && <div className="form-stack" onKeyDown={saveOnEnter(addField)}>
+            <FieldInspector prefix={prefix} pending={newField} selectedField={undefined} fieldContainer={undefined}
+              creationContainerName={creationContainer?.name} savedField={undefined} showErrors={invalidName} counted={false} counts={counts}
+              destinations={destinations} onPendingChange={setNewField} onChangeField={changeField} onChangeSharing={changeSharing}
+              onChangeOptions={changeOptions} onAdd={addField} onCancel={cancelAdd} onMoveField={() => undefined} onArchive={() => undefined}
+              locked={false} pendingSave={action.pending} messages={saveMessages} actions={null} />
+          </div>}
+          {!newField && selectedField && fieldContainer && <FieldEditor key={selectedField.id} field={selectedField} prefix={prefix}
+            fieldContainer={fieldContainer} savedField={savedSelected} validateNames={validateNames} counted={counted} counts={counts}
+            destinations={destinations} saving={action.pending} messages={saveMessages} onDiscard={closeInspector}
+            onSave={(field) => persist({ ...draft, fields: draft.fields.map((item) => item.id === field.id ? field : item) }, saveOptions(selection))}
+            onMoveField={(field, source, container) => moveField(field, source, { container, before: null })}
+            onArchive={archiveField} />}
+          {!newField && selectedGroup && <GroupEditor key={selectedGroup.group.id} group={selectedGroup.group} parent={selectedGroup.parent}
+            layout={layout} prefix={prefix} validateNames={validateNames} saving={action.pending} messages={saveMessages}
+            changeLayout={changeLayout} onAddSubsection={addGroup} onDiscard={closeInspector}
+            onSave={({ name, icon }) => persist({
+              ...draft, layout: updateSection(layout, selectedGroup.parent?.id ?? selectedGroup.group.id, (section) => selectedGroup.parent
+                ? updateSubsection(section, selectedGroup.group.id, (subsection) => ({ ...subsection, name }))
+                : { ...section, name, icon }),
+            }, saveOptions(selection))}
+            onRemoved={(message, focusId) => {
+              setSelection(undefined);
+              announce(message);
+              focus(focusId);
+            }} />}
+        </ModalDialog>}
         <div className="date-preview-pane" hidden={view === "edit"}>
           <SettingsPreview layout={layout} definitions={definitions} />
         </div>
       </fieldset>
       <SaveBar dirty={dirty} pending={action.pending} saveDisabled={conflict || !!newField} onDiscard={discardChanges}>
-        {conflict && <>
-          <InlineError tabIndex={-1} id={prefix + "conflict"}>
-            Profile fields changed since you opened them. Your draft is still here.
-          </InlineError>
-          <div><Button type="button" variant="secondary" disabled={action.pending} onClick={reloadLatest}>Discard draft and reload</Button></div>
-        </>}
-        {action.status.message && <InlineError>
-          {action.status.fields.fields?.[0] ?? action.status.fields.layout?.[0] ?? action.status.message}
-        </InlineError>}
+        {!inspectorOpen && conflictMessage}
+        {!inspectorOpen && errorMessage}
       </SaveBar>
       <p className="sr-only" role="status">{announcement}</p>
     </form>

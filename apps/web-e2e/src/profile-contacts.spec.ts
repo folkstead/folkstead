@@ -1,16 +1,16 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, inSampleView, invite, join, saveSettings, signUp } from "./fixtures.js";
+import { createCommunity, inSampleView, invite, join, saveInspector, signUp } from "./fixtures.js";
 
 const phone = "Mobile phone";
 const email = "Contact email";
 
 async function addWidget(page: Page, kind: "phone" | "email", name: string) {
   await page.getByRole("region", { name: "Widget Toolbox" }).getByRole("button", { name: "Add " + kind, exact: true }).press("Enter");
-  const inspector = page.getByRole("region", { name: "Property Inspector", exact: true });
+  const inspector = page.getByRole("dialog");
   await expect(inspector.getByRole("heading", { name: "Add " + (kind === "phone" ? "Phone" : "Email") + " Field", exact: true })).toBeVisible();
   await inspector.getByLabel("Field name", { exact: true }).fill(name);
-  await inspector.getByRole("button", { name: "Add field", exact: true }).click();
+  await saveInspector(page, "Add field");
 }
 
 async function save(page: Page, name: string) {
@@ -40,7 +40,6 @@ test("members share a phone number and email address only with the audiences the
       await expect(preview.getByText(phone, { exact: true })).toBeVisible();
       await expect(preview.getByText(email, { exact: true })).toBeVisible();
     });
-    await saveSettings(page);
 
     await signUp(a, "contacts-a@example.test", new URL(invitations.a).pathname);
     await join(a, "Contact Circle", "Ana Contact");

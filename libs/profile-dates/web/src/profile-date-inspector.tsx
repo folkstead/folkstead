@@ -1,10 +1,12 @@
+import { useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import type { useLoad } from "#platform/web";
 import {
   allowsCommunityMembers, allowsSelectedMembers, profileChoiceSelectionSchema, profileDateFormatSchema, profileDateSharingSchema, profileTextFormatSchema,
 } from "#profile-dates/contracts";
 import type { RequiredProfileCounts } from "#profile-dates/contracts";
 import { Button, Field } from "@folkstead/ui/controls";
-import { removeSection, removeSubsection, sectionReceiver, updateSection, updateSubsection } from "./profile-date-layout";
+import { removeSection, removeSubsection, sectionReceiver, updateSection } from "./profile-date-layout";
 import type { DateField, DateLayout, DateSection, DateSubsection, SettingsField } from "./profile-date-layout";
 import { widgetLabels } from "./profile-date-drag";
 import { ChoiceOptionsEditor, optionsError } from "./choice-options-editor";
@@ -39,7 +41,7 @@ function sharingHint(sharing: DateField["sharing"], saved: DateField["sharing"] 
 
 export function FieldInspector({
   prefix, pending, selectedField, fieldContainer, creationContainerName, savedField, showErrors, counted, counts, destinations,
-  onPendingChange, onChangeField, onChangeSharing, onChangeOptions, onAdd, onCancel, onMoveField, onArchive, onClose,
+  onPendingChange, onChangeField, onChangeSharing, onChangeOptions, onAdd, onCancel, onMoveField, onArchive, locked, pendingSave, messages, actions,
 }: {
   prefix: string; pending: PendingField | undefined; selectedField: SettingsField | undefined; fieldContainer: SettingsDestination | undefined;
   creationContainerName: string | undefined; savedField: SettingsField | undefined; showErrors: boolean; counted: boolean; counts: RequiredCounts;
@@ -51,7 +53,12 @@ export function FieldInspector({
   onAdd: () => void; onCancel: () => void;
   onMoveField: (field: SettingsField, source: string, container: string) => void;
   onArchive: (field: SettingsField, container: string) => void;
-  onClose: () => void;
+  /** Edits in the popup are unsaved, so actions that change the saved layout wait until they are saved or discarded. */
+  locked: boolean; pendingSave: boolean;
+  /** Save errors, shown above the buttons. */
+  messages: ReactNode;
+  /** The Discard and Save buttons for an existing field. */
+  actions: ReactNode;
 }) {
   const newField = pending;
   const field = newField?.field ?? selectedField;
@@ -64,7 +71,7 @@ export function FieldInspector({
   </div> : <p className="hint">Community Visible · Sharing fixed</p>;
   return <>
     <div className="stack-tight">
-      <h3>{newField ? `Add ${widgetLabels[field.type]} Field` : `${widgetLabels[field.type]} Field`}</h3>
+      <h3 id={prefix + "inspector-title"}>{newField ? `Add ${widgetLabels[field.type]} Field` : `${widgetLabels[field.type]} Field`}</h3>
       <p className="hint">{newField ? creationContainerName : fieldContainer?.name}</p>
     </div>
     <Field label="Field name" error={showErrors && !field.name.trim() ? "Enter a field name." : undefined}
@@ -148,31 +155,35 @@ export function FieldInspector({
           <option value={value} key={value}>{choiceSelectionLabels[value]} {"—"} {choiceSelectionHints[value]}</option>
         )),
       }} />}
+      {messages}
       <div className="row">
-        <Button type="button" className="date-compact-button" onClick={onAdd}>Add field</Button>
-        <button type="button" className="date-text-button" onClick={onCancel}>Cancel</button>
+        <Button type="button" className="date-compact-button" pending={pendingSave} onClick={onAdd}>Add field</Button>
+        <Button type="button" variant="quiet" className="date-compact-button" onClick={onCancel}>Cancel</Button>
       </div>
     </> : selectedField && fieldContainer && <>
       {field.type === "date" && <p className="hint">{dateFormatLabels[field.format]} · Format fixed</p>}
       {field.type === "text" && <p className="hint">{textFormatLabels[field.format]} · Length fixed</p>}
       {field.type === "choice" && <p className="hint">{choiceSelectionLabels[field.selection]} selection · Selection fixed</p>}
-      <MoveFieldTo key={selectedField.id} destinations={destinations.filter(({ id }) => id !== fieldContainer.id)}
+      <MoveFieldTo key={selectedField.id} disabled={locked} destinations={destinations.filter(({ id }) => id !== fieldContainer.id)}
         onMove={(container) => onMoveField(selectedField, fieldContainer.id, container)} />
+      {locked && <p className="hint">Save or discard your changes to move or archive this field.</p>}
+      {messages}
       <div className="row spread">
         <button type="button" className="date-text-button date-remove" aria-label={`Archive ${field.name.trim()}`}
-          disabled={!field.name.trim()} onClick={() => onArchive(selectedField, fieldContainer.id)}>Archive</button>
-        <button type="button" className="date-text-button" onClick={onClose}>Done</button>
+          disabled={locked || !field.name.trim()} onClick={() => onArchive(selectedField, fieldContainer.id)}>Archive</button>
+        {actions}
       </div>
     </>}
   </>;
 }
 
-export function GroupInspector({ group, parent, layout, prefix, showErrors, changeLayout, onAddSubsection, onRemoved, onClose }: {
-  group: DateSubsection; parent?: DateSection | undefined; layout: DateLayout; prefix: string; showErrors: boolean;
+export function GroupInspector({ group, name: draftName, icon, parent, layout, prefix, showErrors, locked, messages, actions, onEdit, changeLayout, onAddSubsection, onRemoved }: {
+  group: DateSubsection; name: string; icon: DateSection["icon"]; parent?: DateSection | undefined; layout: DateLayout; prefix: string; showErrors: boolean;
+  locked: boolean; messages: ReactNode; actions: ReactNode;
+  onEdit: (update: { name?: string; icon?: DateSection["icon"] }) => void;
   changeLayout: (update: (current: DateLayout) => DateLayout) => void;
   onAddSubsection: (section: DateSection) => void;
   onRemoved: (message: string, focusId: string) => void;
-  onClose: () => void;
 }) {
   const kind = parent ? "subsection" : "section";
   const name = groupName(group, parent);
@@ -182,27 +193,98 @@ export function GroupInspector({ group, parent, layout, prefix, showErrors, chan
   const receiver = parent ?? sectionReceiver(layout, section);
   const lastSection = !parent && layout.sections.length < 2;
   return <>
-    <h3>{parent ? "Subsection" : "Section"}</h3>
-    <Field label={label} error={showErrors && !group.name.trim() ? `Enter a ${kind} name.` : undefined}
-      controlProps={{ id: prefix + "inspect-name", value: group.name, maxLength: 60, required: true, onChange: (event) => {
-        const name = event.target.value;
-        changeLayout((current) => updateSection(current, section.id, (item) => parent
-          ? updateSubsection(item, group.id, (subsection) => ({ ...subsection, name }))
-          : { ...item, name }));
-      } }} />
-    {!parent && <SectionIconPicker value={section.icon}
-      onChange={(icon) => changeLayout((current) => updateSection(current, section.id, (item) => ({ ...item, icon })))} />}
-    {!parent && <div><Button type="button" variant="secondary" className="date-compact-button" onClick={() => onAddSubsection(section)}>Add subsection</Button></div>}
+    <h3 id={prefix + "inspector-title"}>{parent ? "Subsection" : "Section"}</h3>
+    <Field label={label} error={showErrors && !draftName.trim() ? `Enter a ${kind} name.` : undefined}
+      controlProps={{ id: prefix + "inspect-name", value: draftName, maxLength: 60, required: true, onChange: (event) => onEdit({ name: event.target.value }) }} />
+    {!parent && <SectionIconPicker value={icon} onChange={(next) => onEdit({ icon: next })} />}
+    {!parent && <div><Button type="button" variant="secondary" className="date-compact-button" disabled={locked} onClick={() => onAddSubsection(section)}>Add subsection</Button></div>}
+    {locked && <p className="hint">Save or discard your changes to add or remove sections.</p>}
+    {lastSection && <p className="hint" id={prefix + "last-section"}>A layout needs at least one section.</p>}
+    {messages}
     <div className="row spread">
       <button type="button" className="date-text-button date-remove" aria-label={`Remove ${kind} ${name}`}
-        disabled={lastSection} aria-describedby={lastSection ? prefix + "last-section" : undefined} onClick={() => {
+        disabled={locked || lastSection} aria-describedby={lastSection ? prefix + "last-section" : undefined} onClick={() => {
         changeLayout((current) => parent
           ? updateSection(current, parent.id, (item) => removeSubsection(item, group))
           : removeSection(current, section));
         onRemoved(`${name} removed. Its fields moved to ${receiver ? groupName(receiver) : "another section"}.`, receiver?.id ?? "");
       }}>Remove {kind}</button>
-      <button type="button" className="date-text-button" onClick={onClose}>Done</button>
+      {actions}
     </div>
-    {lastSection && <p className="hint" id={prefix + "last-section"}>A layout needs at least one section.</p>}
   </>;
+}
+
+/** The buttons that close an inspector popup for an existing item: Discard drops the popup's edits, Save keeps and saves them. */
+function EditActions({ pending, onDiscard, onSave }: { pending: boolean; onDiscard: () => void; onSave: () => void }) {
+  return <div className="row">
+    <Button type="button" variant="quiet" className="date-compact-button" onClick={onDiscard}>Discard</Button>
+    <Button type="button" className="date-compact-button" pending={pending} onClick={onSave}>Save</Button>
+  </div>;
+}
+
+/** Enter in a text box saves the popup instead of submitting the page's form behind it. */
+export function saveOnEnter(save: () => void) {
+  return (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement) || event.target.type === "button") return;
+    event.preventDefault();
+    save();
+  };
+}
+
+/**
+ * Edits a copy of one saved field. Nothing reaches the page's draft until Save, which hands the edited copy to `onSave`; Discard
+ * and closing the popup drop it. Render it with `key` set to the field's id so each field starts from its own copy.
+ */
+export function FieldEditor({ field, onSave, onDiscard, saving, validateNames, ...rest }: Omit<Parameters<typeof FieldInspector>[0],
+  "pending" | "selectedField" | "creationContainerName" | "showErrors" | "onPendingChange" | "onChangeField" | "onChangeSharing" | "onChangeOptions" |
+  "onAdd" | "onCancel" | "locked" | "pendingSave" | "actions"> & {
+  field: SettingsField; onSave: (field: SettingsField) => void; onDiscard: () => void; saving: boolean; validateNames: boolean;
+}) {
+  const [copy, setCopy] = useState(field);
+  const [attempted, setAttempted] = useState(false);
+  const locked = JSON.stringify(copy) !== JSON.stringify(field);
+  function save() {
+    const problem = !copy.name.trim() || (copy.type === "choice" && optionsError(copy.options));
+    if (problem) {
+      setAttempted(true);
+      document.getElementById(rest.prefix + (copy.name.trim() ? "inspect-options" : "inspect-name"))?.focus();
+      return;
+    }
+    onSave(copy);
+  }
+  return <div className="form-stack" onKeyDown={saveOnEnter(save)}>
+    <FieldInspector {...rest} pending={undefined} selectedField={copy} creationContainerName={undefined} showErrors={validateNames || attempted}
+      locked={locked} pendingSave={saving}
+      onPendingChange={() => undefined}
+      onChangeField={(_id, update) => setCopy((current) => ({ ...current, ...update }))}
+      onChangeSharing={(_id, sharing) => setCopy((current) => current.type === "date" || current.type === "phone" || current.type === "email"
+        ? { ...current, sharing } : current)}
+      onChangeOptions={(_id, options) => setCopy((current) => current.type === "choice" ? { ...current, options } : current)}
+      onAdd={save} onCancel={onDiscard}
+      actions={<EditActions pending={saving} onDiscard={onDiscard} onSave={save} />} />
+  </div>;
+}
+
+/** Edits a copy of one section or subsection's name and icon, the same way {@link FieldEditor} edits a field. */
+export function GroupEditor({ group, onSave, onDiscard, saving, validateNames, ...rest }: Omit<Parameters<typeof GroupInspector>[0],
+  "name" | "icon" | "showErrors" | "locked" | "actions" | "onEdit"> & {
+  onSave: (edit: { name: string; icon: DateSection["icon"] }) => void; onDiscard: () => void; saving: boolean; validateNames: boolean;
+}) {
+  const saved = { name: group.name, icon: rest.parent ? null : rest.layout.sections.find(({ id }) => id === group.id)?.icon ?? null };
+  const [copy, setCopy] = useState(saved);
+  const [attempted, setAttempted] = useState(false);
+  const locked = copy.name !== saved.name || copy.icon !== saved.icon;
+  function save() {
+    if (!copy.name.trim()) {
+      setAttempted(true);
+      document.getElementById(rest.prefix + "inspect-name")?.focus();
+      return;
+    }
+    onSave(copy);
+  }
+  return <div className="form-stack" onKeyDown={saveOnEnter(save)}>
+    <GroupInspector {...rest} group={group} name={copy.name} icon={copy.icon} showErrors={validateNames || attempted} locked={locked}
+      onEdit={(update) => setCopy((current) => ({ ...current, ...update }))}
+      actions={<EditActions pending={saving} onDiscard={onDiscard} onSave={save} />} />
+  </div>;
 }
