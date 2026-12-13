@@ -4,7 +4,7 @@
 const MONTHS = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec";
 const EXPECTED =
   "Expected: Status: <proposed | authorized on Mon D, YYYY | in progress | merged in #N | not kept | superseded by …>.[ Depends on: ….][ Gates: ….][ Parity: ….]";
-const PLAN_STATUS = /^Status: (?:proposed|active|complete|superseded)(?:[.;]|$)/;
+const PLAN_STATUS = /^Status: (proposed|active|complete|superseded)(?:[.;]|$)/;
 const STATE = new RegExp(
   `^(?:proposed|authorized on (?:${MONTHS}) \\d{1,2}, \\d{4}|in progress|merged in #\\d+(?:(?:, and |, | and )#\\d+)*|not kept)(?=\\.(?:\\s|$))`,
 );
@@ -27,6 +27,46 @@ interface Slice {
   id: string;
   line: number;
   dependsOn: string[];
+}
+
+export type SliceState = "proposed" | "authorized" | "in progress" | "merged" | "not kept" | "superseded";
+
+/** One slice, as parsed from its heading and Status line. */
+export interface SliceInfo {
+  id: string;
+  heading: string;
+  /** GitHub heading slug, without the leading #. */
+  anchor: string;
+  /** The line number of the slice's Status line. */
+  line: number;
+  state: SliceState;
+  authorizedOn: string | null;
+  prs: number[];
+  /** Raw Depends on items. */
+  dependsOn: string[];
+  gates: string | null;
+  parity: string[];
+}
+
+export interface PlanInfo {
+  name: string;
+  /** The plan's own state (proposed, active, complete, superseded), or null when it has no valid status line. */
+  state: string | null;
+  /** Slices with a well-formed Status line, in file order. */
+  slices: SliceInfo[];
+}
+
+/** The GitHub-style anchor for a heading: lowercase, only letters, digits, spaces, hyphens, and underscores, spaces as hyphens. */
+export function headingAnchor(heading: string): string {
+  return heading
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} _-]/gu, "")
+    .replace(/ /g, "-");
+}
+
+/** The id a `Depends on: Slice <id>` item names, or undefined for any other item. */
+export function namedSlice(item: string): string | undefined {
+  return /^Slice (\S+)$/.exec(item)?.[1]?.replace(/[:.,;—–-]+$/, "");
 }
 
 /** The lines with fenced code blocks emptied, so line numbers still match the file. */
@@ -62,16 +102,27 @@ function splitList(value: string): string[] {
     .filter((item) => item !== "");
 }
 
-type Parsed = { ok: true; dependsOn: string[] } | { ok: false; reason: string };
+type StatusFields = Pick<SliceInfo, "state" | "authorizedOn" | "prs" | "dependsOn" | "gates" | "parity">;
+type Parsed = ({ ok: true } & StatusFields) | { ok: false; reason: string };
+
+function stateOf(text: string): Pick<SliceInfo, "state" | "authorizedOn" | "prs"> {
+  if (text.startsWith("authorized on ")) return { state: "authorized", authorizedOn: text.slice("authorized on ".length), prs: [] };
+  if (text.startsWith("merged in ")) return { state: "merged", authorizedOn: null, prs: Array.from(text.matchAll(/#(\d+)/g), (match) => Number(match[1])) };
+  if (text === "in progress" || text === "not kept") return { state: text, authorizedOn: null, prs: [] };
+  return { state: "proposed", authorizedOn: null, prs: [] };
+}
 
 function parseSliceStatus(paragraph: string): Parsed {
   let rest = paragraph.slice("Status:".length).trim();
   const state = STATE.exec(rest)?.[0];
+  let info: Pick<SliceInfo, "state" | "authorizedOn" | "prs">;
   if (state !== undefined) {
+    info = stateOf(state);
     rest = rest.slice(state.length + 1).trim();
   } else if (rest.startsWith("superseded by ")) {
     const end = rest.search(SENTENCE_END);
     if (end < 0 || rest.slice("superseded by ".length, end).trim() === "") return { ok: false, reason: "superseded by names nothing or has no closing period" };
+    info = { state: "superseded", authorizedOn: null, prs: [] };
     rest = rest.slice(end + 1).trim();
   } else if (rest.startsWith("merged")) {
     return { ok: false, reason: "a merged slice must name its PR, as merged in #N, followed by a period" };
@@ -80,6 +131,8 @@ function parseSliceStatus(paragraph: string): Parsed {
   }
   const seen = new Set<string>();
   let dependsOn: string[] = [];
+  let gates: string | null = null;
+  let parity: string[] = [];
   for (;;) {
     const field = /^(Depends on|Gates|Parity): /.exec(rest);
     const name = field?.[1];
@@ -92,22 +145,23 @@ function parseSliceStatus(paragraph: string): Parsed {
     const value = after.slice(0, end).trim();
     if (value === "") return { ok: false, reason: `${name} is empty` };
     if (name === "Depends on") dependsOn = splitList(value);
+    if (name === "Gates") gates = value;
     if (name === "Parity") {
-      const bad = splitList(value).filter((item) => !/^[A-Z]{1,2}\d+$/.test(item));
+      parity = splitList(value);
+      const bad = parity.filter((item) => !/^[A-Z]{1,2}\d+$/.test(item));
       if (bad.length > 0) return { ok: false, reason: `Parity items must be row ids such as M12, not ${bad.join(", ")}` };
     }
     rest = after.slice(end + 1).trim();
   }
-  return { ok: true, dependsOn };
+  return { ok: true, ...info, dependsOn, gates, parity };
 }
 
 function dependencyProblems(path: string, slice: Slice, ids: ReadonlySet<string>, planNames: ReadonlySet<string>): string[] {
   const found: string[] = [];
   const where = `${path}:${slice.line}: Slice "${slice.id}"`;
   for (const item of slice.dependsOn) {
-    const named = /^Slice (\S+)$/.exec(item)?.[1];
-    if (named !== undefined) {
-      const id = named.replace(/[:.,;—–-]+$/, "");
+    const id = namedSlice(item);
+    if (id !== undefined) {
       if (!ids.has(id)) found.push(`${where} depends on Slice ${id}, which is not a slice of this plan.`);
       continue;
     }
@@ -138,19 +192,22 @@ export function planProblems(path: string, text: string, planNames: ReadonlySet<
   return inspectPlan(path, text, planNames).problems;
 }
 
-function inspectPlan(path: string, text: string, planNames: ReadonlySet<string>): { problems: string[]; slices: number } {
+function inspectPlan(path: string, text: string, planNames: ReadonlySet<string>): { problems: string[]; slices: number; info: PlanInfo } {
   const lines = withoutFences(text.split(/\r?\n/));
   const problems: string[] = [];
 
   const h1 = lines.findIndex((line) => line.startsWith("# "));
   const header = lines.slice(h1 + 1, h1 + 11);
   const statusLine = h1 < 0 ? undefined : header.find((line) => line.startsWith("Status:"));
-  if (statusLine === undefined || !PLAN_STATUS.test(statusLine)) {
+  const planState = statusLine === undefined ? undefined : PLAN_STATUS.exec(statusLine)?.[1];
+  if (statusLine === undefined || planState === undefined) {
     const at = statusLine === undefined ? Math.max(h1, 0) : h1 + 1 + header.indexOf(statusLine);
     problems.push(`${path}:${at + 1}: The plan needs a status line within 10 lines of its heading. Expected: Status: <proposed | active | complete | superseded>. followed by optional text.`);
   }
 
   const slices: Slice[] = [];
+  const model: SliceInfo[] = [];
+  const anchors = new Map<string, number>();
   lines.forEach((line, index) => {
     const heading = /^#{2,3}\s+(.+?)\s*$/.exec(line)?.[1];
     if (heading === undefined) return;
@@ -170,8 +227,24 @@ function inspectPlan(path: string, text: string, planNames: ReadonlySet<string>)
     }
     const id = sliceId(heading);
     const parsed = parseSliceStatus(paragraph.join(" "));
-    if (parsed.ok) slices.push({ id, line: start + 1, dependsOn: parsed.dependsOn });
-    else {
+    if (parsed.ok) {
+      slices.push({ id, line: start + 1, dependsOn: parsed.dependsOn });
+      const base = headingAnchor(heading);
+      const seen = anchors.get(base) ?? 0;
+      anchors.set(base, seen + 1);
+      model.push({
+        id,
+        heading,
+        anchor: seen === 0 ? base : `${base}-${seen}`,
+        line: start + 1,
+        state: parsed.state,
+        authorizedOn: parsed.authorizedOn,
+        prs: parsed.prs,
+        dependsOn: parsed.dependsOn,
+        gates: parsed.gates,
+        parity: parsed.parity,
+      });
+    } else {
       slices.push({ id, line: start + 1, dependsOn: [] });
       problems.push(`${path}:${start + 1}: Slice "${id}" has a malformed status line: ${parsed.reason}. ${EXPECTED}`);
     }
@@ -180,7 +253,13 @@ function inspectPlan(path: string, text: string, planNames: ReadonlySet<string>)
   const ids = new Set(slices.map((slice) => slice.id));
   for (const slice of slices) problems.push(...dependencyProblems(path, slice, ids, planNames));
   problems.push(...tableProblems(path, lines));
-  return { problems, slices: slices.length };
+  return { problems, slices: slices.length, info: { name: path.replace(/^.*\//, ""), state: planState ?? null, slices: model } };
+}
+
+/** The structured slices of each plan. Slices with a malformed Status line are left out; run the check first. */
+export function parsePlans(plans: PlanDoc[]): PlanInfo[] {
+  const names = new Set(plans.map((plan) => plan.name));
+  return plans.map((plan) => inspectPlan(`docs/plans/${plan.name}`, plan.text, names).info);
 }
 
 /** Problems in the planning index: one table row per plan file, and no row without a file. */

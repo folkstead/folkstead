@@ -12,7 +12,10 @@ code itself. Use `waypoint:using-waypoint` throughout.
 ## 1. Establish scope and authority
 
 Read `AGENTS.md`, `docs/plans.md`, the named plan section, and only its explicit
-dependencies. Then write down the following in the thread:
+dependencies. Run `pnpm plans:ready --all` to see which of the plan's
+authorized slices can start now and what the rest wait on, and `pnpm
+plans:status <plan>` for every slice's state. Then write down the following in
+the thread:
 
 - **Slices:** for each, the user-visible outcome, its confirmed decisions, and its
   prerequisites. Use the user's slicing if they gave one; otherwise use the plan's

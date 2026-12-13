@@ -92,10 +92,10 @@ A decentralized index, with a "Read when" line in each plan gathered by a
 command, was considered. It removes the shared file, but agents would have to
 assemble the index before using it, and the file now changes rarely.
 
-### Query commands, if needed
+### Query commands
 
-If agents struggle to find status or load too much plan text, the same tool
-gains commands with `--json` output:
+The same parser answers questions about slices, with `--json` output for
+agents:
 
 - `status [plan]`: every slice with its state, dependencies, and gates.
 - `ready`: slices that are authorized, have no open gates, and whose
@@ -103,8 +103,9 @@ gains commands with `--json` output:
 - `show <plan> <slice>`: that slice's section plus the numbered decisions it
   cites, so an agent reads one slice instead of a plan of 700 to 1,300 lines.
 
-These are built only when that need shows up, per the
-[engineering principles](../engineering-principles.md).
+`status` and `ready` ship in Slice 2, so the next parallel run picks slices with
+one command instead of checking dependencies by hand. `show` waits for its
+gate, per the [engineering principles](../engineering-principles.md).
 
 ### Decision numbers
 
@@ -136,11 +137,24 @@ corrected, and the planning index is cut to routing and grouped by area.
 and a slice template describe the rules. One PR, run when no other plan PR is
 open, because it touches every plan.
 
-### Slice 2: Query commands
+### Slice 2: Status and ready commands
 
-Status: proposed. Depends on: Slice 1. Gates: a demonstrated need.
+Status: in progress. Depends on: Slice 1. Authorized by the user on Dec 12,
+2026, ahead of a demonstrated need, because the parser already exists and the
+next parallel run can use `ready` directly.
 
-`status`, `ready`, and `show`, with `--json` output, as described above.
+`pnpm plans:status [plan]` and `pnpm plans:ready [--all]`, with `--json`, as
+described above. `ready` lists authorized slices with no gates whose
+dependencies have merged; `--all` adds the authorized slices that are waiting
+and why. A dependency on free text counts as unresolved, since a person must
+confirm it.
+
+### Slice 3: Show command
+
+Status: proposed. Depends on: Slice 2. Gates: plans with numbered decisions, or
+agents seen loading whole large plans for one slice.
+
+`show <plan> <slice>`, with `--json`, as described above.
 
 ## Considered and set aside
 
