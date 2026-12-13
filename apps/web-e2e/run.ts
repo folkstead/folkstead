@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { e2ePorts } from "./e2e-ports.ts";
+import { journeysToSkip, parseChangedFeatures } from "./journey-scope.ts";
 
 const directory = mkdtempSync(join(tmpdir(), "folkstead-e2e-"));
 const playwright = fileURLToPath(import.meta.resolve("@playwright/test/cli"));
@@ -14,6 +15,18 @@ function runPlaywright(args: string[], env: NodeJS.ProcessEnv) {
     child.once("error", reject);
     child.once("exit", (code) => resolve(code ?? 1));
   });
+}
+
+// CI passes --changed-features on pull requests whose changes stay inside scoped feature libraries (see
+// journey-scope.ts). The Playwright config skips the journeys those features cannot reach. Nx hashes the argument, so
+// a scoped run is cached apart from a full one.
+const scopeFlag = "--changed-features=";
+const scopeArgs = process.argv.slice(2).filter((arg) => arg.startsWith(scopeFlag));
+const playwrightArgs = process.argv.slice(2).filter((arg) => !arg.startsWith(scopeFlag));
+const changedFeatures = scopeArgs.length === 0 ? [] : parseChangedFeatures(scopeArgs.map((arg) => arg.slice(scopeFlag.length)).join(","));
+const skipped = journeysToSkip(changedFeatures);
+if (changedFeatures.length > 0) {
+  console.log(`Journeys scoped to changes in ${changedFeatures.join(", ")}; skipping ${skipped.length} journey files: ${skipped.join(", ") || "none"}`);
 }
 
 try {
@@ -27,8 +40,8 @@ try {
   const ports = process.env.CI ? undefined : await e2ePorts(process.env);
   if (ports) console.log(`Browser suite ports: web ${ports.FOLKSTEAD_E2E_WEB_PORT}, API ${ports.FOLKSTEAD_E2E_API_PORT}`);
   process.exitCode = installed !== 0 ? installed : await runPlaywright(
-    ["test", "--config", "apps/web-e2e/playwright.config.ts", ...process.argv.slice(2)],
-    { ...process.env, ...ports, FOLKSTEAD_E2E_DATA_DIR: directory },
+    ["test", "--config", "apps/web-e2e/playwright.config.ts", ...playwrightArgs],
+    { ...process.env, ...ports, FOLKSTEAD_E2E_DATA_DIR: directory, FOLKSTEAD_E2E_SKIP: skipped.join(",") },
   );
 } finally {
   rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
