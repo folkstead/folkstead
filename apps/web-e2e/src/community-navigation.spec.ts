@@ -43,7 +43,7 @@ for (const { name, viewport, narrow } of sizes) {
       await owner.goto(`/c/${slug}/admin`);
       await owner.getByRole("main").getByRole("link", { name: "Navigation", exact: true }).click();
       await expect(owner.getByRole("heading", { name: "Navigation", exact: true, level: 1 })).toBeVisible();
-      expect(await order(owner)).toEqual(["Home", "Meetups", "Chat", "Discussions", "Members", "Profile", "Admin"]);
+      await expect.poll(() => order(owner)).toEqual(["Home", "Meetups", "Chat", "Discussions", "Members", "Profile", "Admin"]);
       await expect(placement(owner, "profile")).toHaveText("Under More");
       const bar = owner.getByRole("list", { name: "Phone bar", exact: true });
       await expect(bar.getByRole("listitem")).toHaveText(["Home", "Meetups", "Chat", "More"]);
@@ -83,7 +83,7 @@ for (const { name, viewport, narrow } of sizes) {
       await owner.keyboard.press("Enter");
       await expect(owner.getByText("Navigation saved.", { exact: true })).toBeVisible();
       await expect(owner.getByRole("button", { name: "Save changes", exact: true })).toBeDisabled();
-      expect(await order(owner)).toEqual(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Admin"]);
+      await expect.poll(() => order(owner)).toEqual(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Admin"]);
 
       // Members see the new order in the bar that applies at this width.
       await member.goto(`/c/${slug}/home`);
@@ -165,7 +165,7 @@ test("an owner drags a tab by its handle to a new place on a wide screen", async
   await save.click();
   await expect(page.getByText("Navigation saved.", { exact: true })).toBeVisible();
   await page.reload();
-  expect(await order(page)).toEqual(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Admin"]);
+  await expect.poll(() => order(page)).toEqual(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Admin"]);
   expect(problems).toEqual([]);
 });
 
