@@ -41,6 +41,6 @@
 .navigation-note { flex: 1 0 100%; margin: 0 0 var(--space-2); padding-inline-start: 32px; }
 .navigation-preview { display: grid; gap: var(--space-3); min-width: 0; }
 .navigation-preview h2 { margin: 0; }
-.navigation-bar { display: flex; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); overflow: hidden; }
-.navigation-bar > span { flex: 1 1 0; min-width: 0; padding: var(--space-3) var(--space-1); text-align: center; font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
-.navigation-bar > span:first-child { color: var(--primary); }
+.navigation-bar { list-style: none; margin: 0; padding: 0; display: flex; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); overflow: hidden; }
+.navigation-bar > li { flex: 1 1 0; min-width: 0; padding: var(--space-3) var(--space-1); text-align: center; font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+.navigation-bar > li:first-child { color: var(--primary); }

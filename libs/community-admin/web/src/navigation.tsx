@@ -38,10 +38,10 @@ export function NavigationPreview({ tabs }: { tabs: readonly { area: string; lab
   const more = tabs.slice(phoneBarTabs);
   return <section className="panel navigation-preview" aria-labelledby={id}>
     <h2 id={id}>Phone bar preview</h2>
-    <div className="navigation-bar" aria-hidden="true">
-      {bar.map((tab) => <span key={tab.area}>{tab.label}</span>)}
-      {more.length > 0 && <span>More</span>}
-    </div>
+    <ul className="navigation-bar" aria-label="Phone bar">
+      {bar.map((tab) => <li key={tab.area}>{tab.label}</li>)}
+      {more.length > 0 && <li>More</li>}
+    </ul>
     <p className="hint">{more.length > 0 ? `Under More: ${more.map(({ label }) => label).join(", ")}.` : "Every tab fits on the phone bar, so there is no More."}</p>
     <p className="hint">Only owners see Admin, which is always last.</p>
   </section>;
