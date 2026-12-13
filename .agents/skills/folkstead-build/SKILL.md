@@ -122,6 +122,10 @@ and enforce it:
    rather than both add to it, start the later one, or pause that part of it,
    only after the earlier one merges.
 4. **Slices without shared hotspots** merge whenever they are ready.
+5. **An investigation merges when it is ready.** A slice whose cause is still
+   unknown, such as a flaky-test fix, never holds the others back, even when
+   the plan puts it first. Another slice waits for it only if it fails on what
+   that slice fixes.
 
 Show the order with its reasons when you recommend the batch, and tell each
 thread its place: which slices it waits for, and what it must reuse from them.
@@ -267,6 +271,10 @@ if it has something to change:
 - set any slice still marked `in progress` but no longer being built back to
   its earlier state, with a sentence on why.
 
+The Finish PR merges once its checks pass, under the `AGENTS.md` exception,
+as long as it does nothing but the steps above. If it records a decision the
+user has not confirmed, it needs their approval like any other PR.
+
 Then report:
 
 - each slice's thread link, PR URL, and merge SHA, or its current state;
@@ -277,3 +285,5 @@ Then report:
 If the user named a thread to notify when the run finishes, `t3_thread_send` it
 the same report. The receiver checks the merges on `master` before acting on
 it. Don't poll for, or launch, a next run unless the user authorized it.
+Once the Finish PR has merged and the report is sent, settle this coordinator
+thread with `t3_thread_organize` in T3 Code.
