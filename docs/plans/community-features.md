@@ -752,8 +752,11 @@ needed:
   so an area's contract schemas travel with it.
 - Members has two files because the directory can be off while a member's
   profile still opens from Chat and Meetups (decision 7).
-- The staff pages load the same way. The Profile Fields settings page keeps
-  its own file, as before.
+- The staff pages and the account's Usual Times page load the same way. The
+  Profile Fields settings page keeps its own file, as before.
+- Home's required-profile card is core, but its checks bring the phone number
+  library with them, so it is fetched like an area's Home cards, for every
+  community.
 - Code that several areas share, such as the message renderer, goes into files
   of its own that the bundler names, and loads with the first area that needs
   it.
@@ -781,11 +784,15 @@ next call tries again.
   download of that area's pages, so they are usually there by the click. Only
   code is fetched this way, never data. An area that is off has no tab, so it
   is never fetched.
-- What one area's page showed from another is fetched only where that other
-  area is on: the Message action on a member's profile (Chat) and the
-  attendance sharing panel on a member's own profile (Meetups). Today both
-  areas are always on, so nothing changes; when Slices 8 and 9 add the
-  switches, the action and the panel go with their area (decision 4).
+- The Message action on a member's profile belongs to Chat and is fetched
+  only where Chat is on. Chat is always on today, so nothing changes; when
+  Slice 9 adds the switch, the action goes with it (decision 4).
+- Member settings (Slice 2) load the same way. A setting's light declaration,
+  its id and feature, sits in its library's `shell.ts` and is made with
+  `onDemandMemberSetting`; the panel and its request are fetched when the
+  profile page loads the setting. The page already skips a setting whose
+  feature is off, so that setting's code is never requested. The attendance
+  sharing setting has no feature yet; Slice 8 names one.
 
 **The frame and Home.** `areaWeb` keeps its shape with three mechanical
 changes: `Unread` and `Work` move behind `frame`, the Home card components
