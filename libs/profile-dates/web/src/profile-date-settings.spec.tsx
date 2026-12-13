@@ -24,6 +24,21 @@ const community: Community = {
   guidelines: "Make room for everyone.", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory"], membership: { displayName: "North", role: "owner" },
 };
 
+/** The member preview: the real profile and Edit Profile form, fed the draft. */
+const memberPreview = (scope: ParentNode) => {
+  const found = scope.querySelector('section[aria-label="Member preview"]');
+  if (!found) throw new Error("Missing member preview");
+  return found;
+};
+const sampleNames = (scope: ParentNode) => Array.from(memberPreview(scope).querySelectorAll(".profile-facts dt"), (node) => node.textContent);
+const sampleValue = (scope: ParentNode, name: string) => Array.from(memberPreview(scope).querySelectorAll(".profile-facts > div"))
+  .find((row) => row.querySelector("dt")?.textContent === name)?.querySelector("dd")?.textContent;
+const sampleForm = (scope: ParentNode) => {
+  const found = memberPreview(scope).querySelector<HTMLFieldSetElement>("fieldset.date-sample");
+  if (!found) throw new Error("Missing the sample Edit Profile form");
+  return found;
+};
+
 const birthday = "20000000-0000-4000-8000-000000000001";
 const firstMeeting = "20000000-0000-4000-8000-000000000002";
 const soberDate = "20000000-0000-4000-8000-000000000003";
@@ -66,7 +81,7 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     return found;
   }
   function previewOrder() {
-    return Array.from(container.querySelectorAll('aside[aria-label="Sample Member View"] dt'), (node) => node.textContent);
+    return sampleNames(container);
   }
   try {
     act(() => root.render(<ProfileDateSettingsPage community={community} initial={initial} />));
@@ -79,18 +94,14 @@ it("previews reordered and flattened fields and keeps the versioned draft until 
     };
     expect(container.querySelector("dialog")).toBeNull();
     expect(container.querySelector('[aria-label="Property Inspector"]')).toBeNull();
-    const preview = container.querySelector('[aria-label="Sample Member View"]');
-    if (!preview) throw new Error("Missing Sample Member View");
     expect(container.querySelector(".save-bar")).toBeNull();
     expect(previewOrder()).toEqual(["Birthday", "First meeting", "Anniversary", "Sober date"]);
     expect(button(container, "Edit Birthday").textContent).toContain("Month and day · Only Me or Community Members");
     expect(button(container, "Edit Sober date").textContent).toContain("Full date · Only Me");
-    expect(Array.from(preview.querySelectorAll("dd"), (item) => item.textContent)).toEqual([
-      "Month and day · Only Me or Community Members",
-      "Full date · Only Me or Community Members",
-      "Month and day · Only Me or Community Members",
-      "Full date · Only Me",
+    expect(Array.from(memberPreview(container).querySelectorAll(".profile-facts dd"), (item) => item.textContent)).toEqual([
+      "March 14", "March 14, 1990", "March 14", "March 14, 1990",
     ]);
+    expect(memberPreview(container).textContent).toContain("Sample Member");
     const field = container.querySelector('[aria-label="Anniversary"]');
     if (!field) throw new Error("Missing Anniversary field");
     const moveUp = button(field, "Move Anniversary up");
@@ -162,8 +173,8 @@ it("offers four sharing policies and warns only when saving removes an audience 
   const root = createRoot(container);
   try {
     act(() => root.render(<ProfileDateSettingsPage community={community} initial={both} />));
-    expect(Array.from(container.querySelectorAll('[aria-label="Sample Member View"] dd'), (node) => node.textContent)[0])
-      .toBe("Month and day · Only Me, Selected Members, or Community Members");
+    expect(Array.from(container.querySelectorAll("button")).find((candidate) => candidate.getAttribute("aria-label") === "Edit Birthday")?.textContent)
+      .toContain("Month and day · Only Me, Selected Members, or Community Members");
     act(() => Array.from(container.querySelectorAll("button")).find((candidate) => candidate.getAttribute("aria-label") === "Edit Birthday")?.click());
     const select = Array.from(container.querySelectorAll("select")).find((candidate) => candidate.labels?.[0]?.textContent === "Sharing options");
     if (!select) throw new Error("Missing Sharing options");
@@ -353,7 +364,7 @@ it("moves a removed first section's dates to the next section and restores archi
       { id: second, name: "Later", icon: null, fieldIds: [anniversary], subsections: [] },
     ] },
   });
-  const order = () => Array.from(container.querySelectorAll('aside[aria-label="Sample Member View"] dt'), (node) => node.textContent);
+  const order = () => sampleNames(container);
   try {
     act(() => named("Restore Sober date").click());
     expect(order()).toEqual(["Birthday", "Sober date", "Anniversary"]);
@@ -395,8 +406,6 @@ const withChoice: ProfileDateSettings = {
   layout: { sections: initial.layout.sections.map((section, index) => index === 0 ? { ...section, fieldIds: [...section.fieldIds, volunteer] } : section) },
 };
 
-const previewDetail = (container: ParentNode) => Array.from(container.querySelectorAll('aside[aria-label="Sample Member View"] div'))
-  .find((row) => row.querySelector("dt")?.textContent === "Volunteer interests")?.querySelector("dd")?.textContent;
 
 function mount(settings: ProfileDateSettings) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -491,13 +500,13 @@ it("edits, reorders, and removes options and warns that removal drops members' c
     view.type(view.input("Option 1"), "Can lead");
     act(() => view.button("Move Can lead down", inspector()).click());
     expect(["Option 1", "Option 2", "Option 3"].map((label) => view.input(label).value)).toEqual(["Can drive", "Can lead", "Can set up"]);
-    expect(previewDetail(view.container)).toContain("Options members can pick: Can host, Can drive, Can set up");
+    expect(sampleValue(view.container, "Volunteer interests")).toBe("Can hostCan drive");
     act(() => view.button("Remove Can drive", inspector()).click());
     expect(inspector().textContent).toContain("Saving removes “Can drive” from members’ profiles.");
     expect(view.requests.filter(({ method }) => method === "PUT")).toHaveLength(0);
     await view.submit("Save", inspector());
     expect(view.container.querySelector("dialog")).toBeNull();
-    expect(previewDetail(view.container)).toContain("Options members can pick: Can lead, Can set up");
+    expect(sampleValue(view.container, "Volunteer interests")).toBe("Can leadCan set up");
     const body = view.requests.find(({ method }) => method === "PUT")?.body;
     if (typeof body !== "string") throw new Error("Missing settings update");
     const saved = updateProfileDateSettingsSchema.parse(JSON.parse(body)).fields.find(({ id }) => id === volunteer);
@@ -554,13 +563,16 @@ it("requires a name and distinct options before adding", async () => {
   }
 });
 
-it("shows the options in the sample member view", () => {
+it("shows the first two options on the sample profile and every option on the sample form", () => {
   const view = mount(withChoice);
   try {
-    const preview = view.container.querySelector('aside[aria-label="Sample Member View"]');
-    expect(preview?.textContent).toContain("Fields are optional. Members choose what to share.");
-    expect(previewDetail(view.container))
-      .toBe("Choice · Community VisibleTick what you like.Options members can pick: Can host, Can drive, Can set up");
+    expect(sampleValue(view.container, "Volunteer interests")).toBe("Can hostCan drive");
+    act(() => view.button("Edit form").click());
+    const form = sampleForm(view.container);
+    expect(form.disabled).toBe(true);
+    expect(form.textContent).toContain("Tick what you like.");
+    expect(Array.from(form.querySelectorAll<HTMLInputElement>("input[type=checkbox]"), (box) => box.labels?.[0]?.textContent))
+      .toEqual(expect.arrayContaining(["Can host", "Can drive", "Can set up"]));
     expect(view.button("Edit Volunteer interests").textContent).toContain("Choice · Community Visible");
   } finally {
     view.dispose();
@@ -606,15 +618,14 @@ it("adds a multiline Text field whose length is fixed once it is added", async (
     expect(inspector().textContent).toContain("Multiline \u00b7 Length fixed");
     expect(inspector().textContent).toContain("Community Visible \u00b7 Sharing fixed");
     expect(Array.from(inspector().querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Move to"]);
-    const preview = view.container.querySelector('aside[aria-label="Sample Member View"]');
-    expect(preview?.textContent).toContain("Up to 1,000 characters");
+    expect(sampleValue(view.container, "About me")).toBe("A longer sample answer.\nIt can run over several lines.");
     expect(savedFields(view).at(-1)).toMatchObject({ type: "text", format: "multiline", name: "About me", sharing: "community-visible", archived: false });
   } finally {
     view.dispose();
   }
 });
 
-it("adds a short Text field by default and previews its limit", async () => {
+it("adds a short Text field by default and previews a short sample answer", async () => {
   const view = mount(initial);
   try {
     act(() => view.button("Add text").click());
@@ -623,7 +634,7 @@ it("adds a short Text field by default and previews its limit", async () => {
     expect(view.button("Edit Home town").textContent).toContain("Short text \u00b7 Community Visible");
     act(() => view.button("Edit Home town").click());
     expect(view.inspector().textContent).toContain("Short \u00b7 Length fixed");
-    expect(view.container.querySelector('aside[aria-label="Sample Member View"]')?.textContent).toContain("Up to 100 characters");
+    expect(sampleValue(view.container, "Home town")).toBe("A short sample answer");
     expect(savedFields(view).at(-1)).toMatchObject({ type: "text", format: "short", name: "Home town" });
   } finally {
     view.dispose();
@@ -647,7 +658,7 @@ it("adds a Link field with Community Visible sharing and no other setting", asyn
     act(() => view.button("Edit Website").click());
     expect(inspector().querySelector("h3")?.textContent).toBe("Link Field");
     expect(inspector().textContent).toContain("Community Visible \u00b7 Sharing fixed");
-    expect(view.container.querySelector('aside[aria-label="Sample Member View"]')?.textContent).toContain("Shown as the website\u2019s domain");
+    expect(sampleValue(view.container, "Website")).toBe("example.com");
     expect(savedFields(view).at(-1)).toMatchObject({ type: "link", name: "Website", sharing: "community-visible", archived: false });
   } finally {
     view.dispose();
@@ -677,9 +688,7 @@ it("adds a single-select Choice whose selection is fixed once it is added", asyn
     expect(inspector().textContent).toContain("Single selection \u00b7 Selection fixed");
     expect(inspector().textContent).toContain("Members pick one.");
     expect(Array.from(inspector().querySelectorAll("select"), (item) => item.labels?.[0]?.textContent)).toEqual(["Move to"]);
-    const detail = Array.from(view.container.querySelectorAll('aside[aria-label="Sample Member View"] div'))
-      .find((row) => row.querySelector("dt")?.textContent === "Preferred contact")?.querySelector("dd")?.textContent;
-    expect(detail).toContain("Options members can pick one of: Chat, Phone");
+    expect(sampleValue(view.container, "Preferred contact")).toBe("Chat");
     expect(savedFields(view).at(-1)).toMatchObject({ type: "choice", selection: "single", name: "Preferred contact" });
   } finally {
     view.dispose();
@@ -739,8 +748,9 @@ it("adds Phone and Email widgets with the Date sharing policies and shows them i
     }
     expect(view.button("Edit Mobile").textContent).toContain("Phone · Only Me or Selected Members");
     expect(view.button("Edit Contact email").textContent).toContain("Email · Only Me or Selected Members");
-    expect(Array.from(view.container.querySelectorAll('aside[aria-label="Sample Member View"] dt'), (node) => node.textContent))
-      .toContain("Mobile");
+    expect(sampleNames(view.container)).toContain("Mobile");
+    expect(sampleValue(view.container, "Mobile")).toBe("(202) 555-0100");
+    expect(sampleValue(view.container, "Contact email")).toBe("member@example.com");
     act(() => view.button("Edit Mobile").click());
     expect(view.inspector().textContent).toContain("Phone Field");
     expect(view.inspector().textContent).not.toContain("Format fixed");
@@ -783,7 +793,7 @@ it("buffers edits in the dialog: Discard and Escape revert them, and the draft a
     act(() => view.button("Edit Birthday").click());
     view.type(view.input("Field name"), "Born");
     expect(view.container.querySelector(".save-bar")).toBeNull();
-    expect(view.container.querySelector('aside[aria-label="Sample Member View"]')?.textContent).not.toContain("Born");
+    expect(memberPreview(view.container).textContent).not.toContain("Born");
     expect(view.container.querySelector("form")?.hasAttribute("data-release-editing")).toBe(false);
     // Actions that change the saved layout wait while the dialog holds unsaved edits.
     expect(view.button("Archive Born").disabled).toBe(true);
@@ -816,7 +826,7 @@ it("saves a field's edits to the server from the dialog, closes it, and leaves n
     if (typeof body !== "string") throw new Error("Missing settings update");
     expect(updateProfileDateSettingsSchema.parse(JSON.parse(body))).toMatchObject({ expectedRevision: 7 });
     expect(savedFields(view).find(({ id }) => id === birthday)).toMatchObject({ name: "Born" });
-    expect(Array.from(view.container.querySelectorAll('aside[aria-label="Sample Member View"] dt'), (node) => node.textContent)).toContain("Born");
+    expect(sampleNames(view.container)).toContain("Born");
   } finally {
     view.dispose();
   }
@@ -913,7 +923,7 @@ describe("Required fields", () => {
   };
   const settle = () => act(async () => { await Promise.resolve(); });
 
-  it("offers a Required checkbox for every type, sent with the saved settings, and marks the sample view", async () => {
+  it("offers a Required checkbox for every type, sent with the saved settings, and marks the sample form", async () => {
     const requests: unknown[] = [];
     const { container, named, cleanup } = render(withChoice);
     vi.stubGlobal("fetch", vi.fn((_path: string, init?: RequestInit) => {
@@ -922,18 +932,18 @@ describe("Required fields", () => {
       return Promise.resolve(Response.json({ revision: 8, fields: saved.fields, layout: saved.layout }));
     }));
     try {
-      expect(container.querySelector('aside[aria-label="Sample Member View"]')?.textContent).toContain("Fields are optional.");
+      act(() => named("Edit form").click());
+      expect(sampleForm(container).textContent).not.toContain("Required");
       for (const name of ["Edit Birthday", "Edit Volunteer interests"]) {
         act(() => named(name).click());
         expect(checkbox(container).checked).toBe(false);
       }
       act(() => checkbox(container).click());
-      const sample = container.querySelector('aside[aria-label="Sample Member View"]');
-      expect(sample?.textContent).not.toContain("Required fields are marked.");
+      expect(sampleForm(container).textContent).not.toContain("Required");
       await act(() => { named("Save").click(); return Promise.resolve(); });
-      expect(sample?.textContent).toContain("Required fields are marked.");
-      const rows = [...(sample?.querySelectorAll("dt") ?? [])].map((term) => term.textContent + ":" + term.nextElementSibling?.textContent);
-      expect(rows.filter((row) => row.includes("Required")).map((row) => row.split(":")[0])).toEqual(["Volunteer interests"]);
+      const forms = [...sampleForm(container).querySelectorAll("form")];
+      expect(forms.filter((form) => form.textContent?.includes("Required.")).map((form) => form.getAttribute("aria-label"))).toEqual(["Volunteer interests"]);
+      expect(sampleForm(container).textContent).toContain("complete this detail: Volunteer interests.");
       expect(JSON.stringify(requests[0])).toContain('"required":true');
       expect(JSON.stringify(requests[0]).match(/"required":true/g)).toHaveLength(1);
     } finally {
@@ -959,8 +969,8 @@ describe("Required fields", () => {
         name.dispatchEvent(new Event("input", { bubbles: true }));
       });
       await act(() => { named("Add field").click(); return Promise.resolve(); });
-      const row = [...container.querySelectorAll('aside[aria-label="Sample Member View"] dt')].find((term) => term.textContent === "Home town");
-      expect(row?.nextElementSibling?.textContent).toContain("Required");
+      act(() => named("Edit form").click());
+      expect(sampleForm(container).querySelector('form[aria-label="Home town"]')?.textContent).toContain("Required");
       act(() => named("Edit Home town").click());
       expect(checkbox(container).checked).toBe(true);
     } finally {
@@ -1040,7 +1050,7 @@ describe("Edit and Preview, the save bar, and the leave guard", () => {
   }
   const hidden = (container: HTMLElement, selector: string) => container.querySelector(selector)?.hasAttribute("hidden");
 
-  it("switches between the editor and the Sample Member View without touching the draft", () => {
+  it("switches between the editor and the member preview without touching the draft", () => {
     const { container, named, cleanup } = mountPage();
     try {
       expect(named("Edit").getAttribute("aria-pressed")).toBe("true");
@@ -1061,9 +1071,44 @@ describe("Edit and Preview, the save bar, and the leave guard", () => {
     }
   });
 
+  it("previews the profile and the Edit Profile form, which is read-only and shows help, required marks, and sharing choices", () => {
+    const required = { ...initial, fields: initial.fields.map((field) => field.id === birthday ? { ...field, required: true, helpText: "Your birth month and day." } : field) };
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    act(() => root.render(<ProfileDateSettingsPage community={community} initial={required} />));
+    const named = (name: string) => {
+      const found = Array.from(container.querySelectorAll("button")).find((candidate) => candidate.textContent?.trim() === name);
+      if (!found) throw new Error("Missing button " + name);
+      return found;
+    };
+    try {
+      expect(named("Profile").getAttribute("aria-pressed")).toBe("true");
+      expect(sampleNames(container)).toEqual(["Birthday", "First meeting", "Anniversary", "Sober date"]);
+      expect(memberPreview(container).querySelector("h1")).toBeNull();
+      act(() => named("Edit form").click());
+      expect(named("Edit form").getAttribute("aria-pressed")).toBe("true");
+      const form = sampleForm(container);
+      expect(form.disabled).toBe(true);
+      expect(form.querySelectorAll("form")).toHaveLength(4);
+      const birthdayForm = form.querySelector('form[aria-label="Birthday"]');
+      expect(birthdayForm?.textContent).toContain("Required. Your birth month and day.");
+      expect(form.querySelector('form[aria-label="Anniversary"]')?.textContent).not.toContain("Required");
+      const sharing = Array.from(birthdayForm?.querySelectorAll("select") ?? []).find((select) => select.labels?.[0]?.textContent === "Who can see Birthday?");
+      expect(Array.from(sharing?.options ?? [], (option) => option.textContent)).toEqual(["Only Me", "Community Members"]);
+      for (const control of form.querySelectorAll("input, select, textarea, button")) expect(control.matches(":disabled")).toBe(true);
+      expect(container.querySelectorAll("form form")).toHaveLength(0);
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("shows the save bar only while there are unsaved changes, and Discard restores the saved layout", () => {
     const { container, named, cleanup } = mountPage();
-    const order = () => Array.from(container.querySelectorAll('aside[aria-label="Sample Member View"] dt'), (node) => node.textContent);
+    const order = () => sampleNames(container);
     try {
       expect(container.querySelector(".save-bar")).toBeNull();
       act(() => named("Move Anniversary up").click());

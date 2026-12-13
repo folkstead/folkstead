@@ -3,7 +3,7 @@ import { Button, Field, GlyphIcon } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { profileSectionIcons, profileTextLimits } from "#profile-dates/contracts";
 import type { ProfileChoiceSelection, ProfileDateFormat, ProfileSectionIcon, ProfileTextFormat } from "#profile-dates/contracts";
-import type { DateField, DateLayout, SettingsField } from "./profile-date-layout";
+import type { DateField, SettingsField } from "./profile-date-layout";
 
 export function PlusIcon() {
   return <GlyphIcon path="M8 3v10M3 8h10" />;
@@ -24,7 +24,7 @@ export const choiceSelectionOptions: ProfileChoiceSelection[] = ["multiple", "si
 export const choiceSelectionLabels: Record<ProfileChoiceSelection, string> = { multiple: "Multiple", single: "Single" };
 export const choiceSelectionHints: Record<ProfileChoiceSelection, string> = { multiple: "members pick any", single: "members pick one" };
 
-/** The row detail for any field, shown on the canvas and in the sample member view. */
+/** The row detail for any field, shown on the canvas. */
 export function fieldDetail(field: SettingsField) {
   return fieldKind(field) + (field.required ? " \u00b7 Required" : "");
 }
@@ -37,21 +37,6 @@ function fieldKind(field: SettingsField) {
     case "choice": return `${field.selection === "single" ? "Single choice" : "Choice"} · Community Visible`;
     case "phone": return `Phone · ${dateSharingLabels[field.sharing]}`;
     case "email": return `Email · ${dateSharingLabels[field.sharing]}`;
-  }
-}
-
-/** What the sample member view says about the control a member will see, beyond the field's name and help text. */
-function sampleLine(field: SettingsField) {
-  switch (field.type) {
-    case "date":
-    case "phone":
-    case "email": return null;
-    case "text": return textLimitLabels[field.format];
-    case "link": return "Shown as the website\u2019s domain";
-    case "choice": {
-      const labels = field.options.map(({ label }) => label.trim() || "Untitled option").join(", ");
-      return `Options members can pick${field.selection === "single" ? " one of" : ""}: ${labels}`;
-    }
   }
 }
 
@@ -100,39 +85,4 @@ export function MoveFieldTo({ destinations, disabled, onMove }: { destinations: 
       if (destination) onMove(destination.id);
     }}>Move</Button>
   </div>;
-}
-
-export function SettingsPreview({ layout, definitions }: { layout: DateLayout; definitions: Map<string, SettingsField> }) {
-  function dates(ids: string[]) {
-    return <dl className="date-preview-list">
-      {ids.map((id) => {
-        const field = definitions.get(id);
-        if (!field) return null;
-        const line = sampleLine(field);
-        return <div key={id}>
-          <dt>{field.name.trim() || `Untitled ${field.type}`}</dt>
-          <dd className="hint">
-            {fieldDetail(field)}
-            {field.helpText.trim() && <p>{field.helpText}</p>}
-            {line && <p>{line}</p>}
-          </dd>
-        </div>;
-      })}
-    </dl>;
-  }
-
-  return <aside className="preview date-preview" aria-label="Sample Member View">
-    <h2>Sample Member View</h2>
-    <p className="hint">{[...definitions.values()].some(({ required, archived }) => required && !archived)
-      ? "Required fields are marked. Members choose what to share." : "Fields are optional. Members choose what to share."}</p>
-    {layout.sections.map((section) => <section key={section.id}>
-      <h3>{section.name.trim() || "Untitled section"}</h3>
-      {section.fieldIds.length > 0 && dates(section.fieldIds)}
-      {section.subsections.map((subsection) => <section key={subsection.id}>
-        <h4>{subsection.name.trim() || "Untitled subsection"}</h4>
-        {subsection.fieldIds.length > 0 && dates(subsection.fieldIds)}
-      </section>)}
-    </section>)}
-    {!layout.sections.some(({ fieldIds, subsections }) => fieldIds.length > 0 || subsections.some((item) => item.fieldIds.length > 0)) && <p className="hint">Add a field to see it here.</p>}
-  </aside>;
 }

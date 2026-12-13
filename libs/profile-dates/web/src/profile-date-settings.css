@@ -1,11 +1,9 @@
 /* Imported from styles.css at this block's place in the cascade; see the comment there. */
 .date-settings-layout[hidden], .date-preview-pane[hidden] { display: none; }
-.date-preview-pane { max-width: 640px; margin-inline: auto; }
 .date-stack { min-width: 0; display: grid; gap: 16px; }
 .date-stack > .panel { overflow-wrap: anywhere; }
-.date-preview { min-width: 0; overflow-wrap: anywhere; }
 .date-structure-header { gap: 6px 12px; }
-.date-structure-header h2, .date-preview h2 { margin: 0; }
+.date-structure-header h2 { margin: 0; }
 .confirm-dialog h3, .date-toolbox h3 { font-size: .875rem; font-weight: 600; }
 .field-label { font-size: .875rem; font-weight: 600; }
 .icon-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
@@ -74,13 +72,6 @@
 .date-move-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .date-archive summary { min-height: 44px; padding: 11px 8px; font-size: .875rem; font-weight: 600; cursor: pointer; }
 .date-archive p, .date-archived-row { padding-inline: 8px; }
-.date-preview > p { margin-top: 6px; }
-.date-preview-list { display: grid; gap: 10px; margin-top: 12px; }
-.date-preview dt { font-size: .875rem; font-weight: 600; }
-.date-preview section { display: flow-root; margin-top: 14px; }
-.date-preview > section { border-top: 1px solid var(--border); padding-top: 12px; }
-.date-preview section section { border-inline-start: 1px solid var(--border); padding-inline-start: 12px; }
-.date-preview h3, .date-preview h4 { font-size: 1rem; font-weight: 600; }
 
 @media (prefers-reduced-motion: no-preference) {
   .date-list > li[data-date-drop-row]::before, .date-end-target::before, .date-end-target span { transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
@@ -98,5 +89,21 @@
 }
 
 @media (max-width: 440px) {
-  .date-stack > .panel, .date-preview { padding: 14px; }
+  .date-stack > .panel { padding: 14px; }
+}
+
+/* Inspector dialog heading: the widget's type tile beside its title and section. */
+.date-inspector-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
+.date-inspector-heading .date-field-type { grid-row: 1 / span 2; width: 36px; height: 36px; border-radius: var(--radius-md); }
+.date-inspector-heading h3 { margin: 0; font-size: 1.125rem; }
+.date-inspector-heading .hint { margin: 0; }
+
+/* The member preview: the real profile and Edit Profile form in a frame, at the width members get. */
+.date-preview { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); background: var(--background); }
+.date-preview-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.date-preview-bar .hint { margin: 0; }
+.date-sample { display: grid; gap: var(--space-4); min-width: 0; margin: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+.date-sample :disabled { opacity: .85; cursor: default; }
+@media (max-width: 440px) {
+  .date-preview { padding: 10px; }
 }

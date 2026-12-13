@@ -6,9 +6,10 @@ import {
 } from "#profile-dates/contracts";
 import type { RequiredProfileCounts } from "#profile-dates/contracts";
 import { Button, Field } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
 import { removeSection, removeSubsection, sectionReceiver, updateSection } from "./profile-date-layout";
 import type { DateField, DateLayout, DateSection, DateSubsection, SettingsField } from "./profile-date-layout";
-import { widgetLabels } from "./profile-date-drag";
+import { widgetIcons, widgetLabels } from "./profile-date-drag";
 import { ChoiceOptionsEditor, optionsError } from "./choice-options-editor";
 import type { ChoiceOptionDraft } from "./choice-options-editor";
 import {
@@ -70,7 +71,8 @@ export function FieldInspector({
     <span className="hint">Members see this before they enter anything. What they save appears on their profile for Community Members only after they confirm. Sharing is fixed when you add the field.</span>
   </div> : <p className="hint">Community Visible · Sharing fixed</p>;
   return <>
-    <div className="stack-tight">
+    <div className="date-inspector-heading">
+      <span className="date-field-type" aria-hidden="true"><Icon name={widgetIcons[field.type]} size={18} /></span>
       <h3 id={prefix + "inspector-title"}>{newField ? `Add ${widgetLabels[field.type]} Field` : `${widgetLabels[field.type]} Field`}</h3>
       <p className="hint">{newField ? creationContainerName : fieldContainer?.name}</p>
     </div>

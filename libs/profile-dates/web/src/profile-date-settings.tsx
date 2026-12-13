@@ -14,7 +14,7 @@ import type { DatePlacement, WidgetKind } from "./profile-date-drag";
 import { newOption, optionsError } from "./choice-options-editor";
 import type { ChoiceOptionDraft } from "./choice-options-editor";
 import { FieldEditor, FieldInspector, GroupEditor, saveOnEnter } from "./profile-date-inspector";
-import { SettingsPreview } from "./profile-date-settings-controls";
+import { SettingsPreview } from "./profile-date-preview";
 import { FieldList, GroupHeader, groupName } from "./profile-date-structure";
 import type { PendingField, Selection } from "./profile-date-structure";
 import { useSettingsDraft } from "./use-profile-date-settings";
@@ -373,9 +373,6 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
               focus(focusId);
             }} />}
         </ModalDialog>}
-        <div className="date-preview-pane" hidden={view === "edit"}>
-          <SettingsPreview layout={layout} definitions={definitions} />
-        </div>
       </fieldset>
       <SaveBar dirty={dirty} pending={action.pending} saveDisabled={conflict || !!newField} onDiscard={discardChanges}>
         {!inspectorOpen && conflictMessage}
@@ -383,5 +380,9 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
       </SaveBar>
       <p className="sr-only" role="status">{announcement}</p>
     </form>
+    {/* After the form, not inside it: the sample Edit Profile form is a form of its own. */}
+    <div className="date-preview-pane" hidden={view === "edit"}>
+      <SettingsPreview community={community} draft={draft} />
+    </div>
   </>;
 }

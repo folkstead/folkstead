@@ -21,6 +21,9 @@ export type PageTitleReporter = (handoff: PageTitleHandoff | undefined) => void;
 /** Provided by the app shell. Without it a PageHeader reports nothing and behaves as a plain header. */
 export const PageTitleContext = createContext<PageTitleReporter | undefined>(undefined);
 
+/** True inside a sample of another page: its PageHeader leaves the browser title and the phone bar alone and shows a subheading. */
+export const PageSampleContext = createContext(false);
+
 /** The latest handoff, kept outside React so a scroll across the title re-renders only the bar that shows it. */
 export function createPageTitleStore() {
   let current: PageTitleHandoff | undefined;

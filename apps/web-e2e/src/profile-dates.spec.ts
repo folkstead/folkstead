@@ -222,9 +222,11 @@ test("owners arrange profile dates and members share them independently within e
     await expect(editBirthday).toContainText("Month and day · Only Me");
     await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toContainText("Full date · Only Me, Selected Members, or Community Members");
     await inSampleView(page, async (preview) => {
-      await expect(preview.getByText("Month and day · Only Me", { exact: true })).toBeVisible();
-      await expect(preview.getByText("Full date · Only Me, Selected Members, or Community Members", { exact: true })).toBeVisible();
-    });
+      await expect(preview.getByRole("form", { name: "Birthday", exact: true })).toContainText("Who can see Birthday?Only Me");
+      const sharing = preview.getByLabel("Who can see Sober Date?", { exact: true });
+      await expect(sharing).toBeDisabled();
+      await expect(sharing.getByRole("option")).toHaveText(["Only Me", "Selected Members", "Community Members"]);
+    }, "form");
     // The save bar sticks to the bottom of the phone screen, above the navigation bar, with both buttons in view.
     await page.getByRole("button", { name: "Move Milestones up", exact: true }).click();
     await page.getByRole("button", { name: "Move Milestones down", exact: true }).click();

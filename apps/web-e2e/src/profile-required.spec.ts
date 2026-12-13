@@ -38,9 +38,10 @@ test("members are nudged to complete required fields without being blocked", asy
     await addRequired(page, "phone", phone);
     await addRequired(page, "text", town);
     await inSampleView(page, async (preview) => {
-      await expect(preview.getByText("Required fields are marked.", { exact: false })).toBeVisible();
-      await expect(preview.getByText(/Required/).first()).toBeVisible();
-    });
+      await expect(preview.getByRole("group", { name: "Required profile fields", exact: true })).toBeVisible();
+      await expect(preview.getByRole("form", { name: phone, exact: true })).toContainText("Required");
+      await expect(preview.getByRole("textbox", { name: town, exact: true })).toBeDisabled();
+    }, "form");
 
     await signUp(a, "required-a@example.test", new URL(invitations.a).pathname);
     await join(a, community, "Ana Required");

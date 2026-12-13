@@ -238,11 +238,17 @@ export async function fillLink(page: Page, name: string) {
   await saveInspector(page, "Add field");
 }
 
-/** On Profile Fields, opens the Sample Member View, runs the checks on it, and returns to the editor. */
-export async function inSampleView(page: Page, check: (view: Locator) => Promise<void>) {
+/**
+ * On Profile Fields, opens the member preview (the sample profile, or the sample Edit Profile form), runs the checks on
+ * it, and returns to the editor.
+ */
+export async function inSampleView(page: Page, check: (view: Locator) => Promise<void>, show: "profile" | "form" = "profile") {
   const views = page.getByRole("group", { name: "View", exact: true });
   await views.getByRole("button", { name: "Preview", exact: true }).click();
-  await check(page.getByRole("complementary", { name: "Sample Member View", exact: true }));
+  const preview = page.getByRole("region", { name: "Member preview", exact: true });
+  await preview.getByRole("group", { name: "Preview", exact: true })
+    .getByRole("button", { name: show === "profile" ? "Profile" : "Edit form", exact: true }).click();
+  await check(preview);
   await views.getByRole("button", { name: "Edit", exact: true }).click();
 }
 

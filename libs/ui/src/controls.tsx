@@ -1,7 +1,7 @@
 import { Slot, Slottable } from "@radix-ui/react-slot";
 import { forwardRef, useContext, useEffect, useId, useRef, useState } from "react";
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
-import { PageTitleContext, compactBarHeight } from "./page-title";
+import { PageSampleContext, PageTitleContext, compactBarHeight } from "./page-title";
 import type { PageTitleHandoff } from "./page-title";
 
 type ButtonProps = ComponentPropsWithoutRef<"button"> & {
@@ -186,16 +186,17 @@ function documentTitle(title: string, eyebrow: string | undefined) {
 
 /** Every routed page renders one PageHeader, which also names the page for the browser and assistive technology. */
 export function PageHeader({ eyebrow, title, children, actions, barAction }: PageHeaderProps) {
+  const sample = useContext(PageSampleContext);
   const report = useContext(PageTitleContext);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const offersAction = barAction !== undefined && Boolean(actions);
   useEffect(() => {
-    document.title = documentTitle(title, eyebrow);
-  }, [title, eyebrow]);
+    if (!sample) document.title = documentTitle(title, eyebrow);
+  }, [sample, title, eyebrow]);
   useEffect(() => {
     const heading = titleRef.current;
-    if (!report || !heading || typeof IntersectionObserver === "undefined") return;
+    if (sample || !report || !heading || typeof IntersectionObserver === "undefined") return;
     const firstAction = () => actionsRef.current?.querySelector<HTMLElement>("a, button");
     const send = (hidden: boolean) => {
       const label = offersAction ? firstAction()?.textContent?.trim() : undefined;
@@ -214,11 +215,11 @@ export function PageHeader({ eyebrow, title, children, actions, barAction }: Pag
       observer.disconnect();
       report(undefined);
     };
-  }, [report, title, offersAction]);
+  }, [sample, report, title, offersAction]);
   const intro = (
     <section className="intro">
       {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      <h1 tabIndex={-1} ref={titleRef}>{title}</h1>
+      {sample ? <h2>{title}</h2> : <h1 tabIndex={-1} ref={titleRef}>{title}</h1>}
       {children && <p className="reading-text">{children}</p>}
     </section>
   );
