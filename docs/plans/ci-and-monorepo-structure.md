@@ -287,7 +287,7 @@ layout, boundary rules, `OwnRouter`, and test placement; these add the rest.
   id and full path; a move must leave it unchanged.
 - Profile Fields stays registered by Community Admin, which loads the Profile
   Dates page lazily. Registering it from Profile Dates would close an import
-  cycle: Community Admin reaches Chat, which reaches Profile Dates.
+  cycle: Community Admin already reaches Profile Dates.
 - Feature CSS sits beside its feature, but `styles.css` imports it with
   `@import` at its cascade position, not the feature entry: component imports
   are emitted before `styles.css`, so feature rules would lose to rules they
