@@ -54,4 +54,7 @@ may wrap onto indented continuation lines. Put any explanation in its own
 paragraph after the list; if a bullet list follows the fields, put a lead-in
 sentence between them. When a slice's PR opens, set its `Status` item to
 `merged in #N` with that PR's number, so it is true once the PR merges and
-needs no later edit.
+needs no later edit. In the push that marks the PR ready, replace the slice's
+text below its field list with one to three lines on what shipped and a
+"Rules:" list of what later work relies on; the full detail stays in the PR
+body. See [Slice 7 of the plan status format](plans/plan-status-format.md#slice-7-slices-summarize-themselves).

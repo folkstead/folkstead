@@ -151,10 +151,14 @@ without this conversation. Open it with the slice's reference and ask for a
 3. The documents to read and the slice's confirmed decisions, quoted or
    precisely referenced, plus explicit out-of-scope items, including the other
    slices.
-4. Instructions to write the slice's implementation plan into the relevant plan
-   with Virtue Crew reference findings per `AGENTS.md`, to set only its own
-   slice's `- **Status:**` item to `merged in #N` with its own PR number (never
-   the plan's `**Status:**` line), to run `pnpm plans:check`, and to update any affected
+4. Instructions to keep the slice's implementation plan and Virtue Crew
+   reference findings in the PR body, and to change only its own slice section
+   in the plan (never the plan's `**Status:**` line or shared sections): set its
+   `- **Status:**` item to `merged in #N` with its own PR number, and in the
+   push that marks the PR ready replace the section's text with its summary as
+   the [plan status format](../../../docs/plans/plan-status-format.md#slice-7-slices-summarize-themselves)
+   describes, listing under "Promote" in the PR body any rule for the whole
+   plan or beyond. Also to run `pnpm plans:check` and update any affected
    Virtue Crew parity row.
    `docs/plans.md` carries no status; a slice edits it only to add a plan.
 5. Engineering constraints: community scoping, strict TypeScript with no `any`,
@@ -224,11 +228,14 @@ skill to the added slices.
 ## 7. Finish
 
 Once every slice has merged, or reached its authorized stopping point, open one
-docs-only PR per plan touched, once no other open PR touches that plan:
+docs-only PR per plan touched, once no other open PR touches that plan, and only
+if it has something to change:
 
-- summarize the run's merged slices as the
-  [plan status format](../../../docs/plans/plan-status-format.md#slice-5-summarize-merged-slices)
-  describes, moving lasting decisions to the plan's decisions section first;
+- check that each merged slice summarized itself, as the
+  [plan status format](../../../docs/plans/plan-status-format.md#slice-7-slices-summarize-themselves)
+  describes, and summarize any that did not;
+- move the rules the slice PRs flagged under "Promote" to the plan's Decisions
+  section or the engineering principles;
 - update the plan's own `**Status:**` line if the plan as a whole changed state
   (for example to `complete`);
 - set any slice still marked `in progress` but no longer being built back to

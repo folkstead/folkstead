@@ -63,8 +63,10 @@ Free prose goes here, as its own paragraph.
   a closing period for the parser to find.
 - **The delivering PR writes its own merge.** A slice PR sets its `Status`
   item to `merged in #N` with its own PR number, which becomes true when it
-  merges. Nothing is edited after merge, so status can go stale only when a PR
-  is abandoned.
+  merges. In the push that marks it ready, it also replaces its section's text
+  with a summary, as [Slice 7](#slice-7-slices-summarize-themselves)
+  describes. Nothing is edited after merge, so status can go stale only when a
+  PR is abandoned.
 - **Authorization** is the `authorized` state, set through a reviewed PR like
   any decision. The prose list of approved plans in `AGENTS.md` is replaced by
   a pointer to these items.
@@ -222,8 +224,9 @@ file per plan, and each merged slice shrinks to a short summary:
   the plan. Nothing an open or future slice needs may exist only in the
   summarized text.
 - Summaries land in a separate cleanup PR for one plan, opened when no open PR
-  touches that plan, such as at the end of a parallel run. A slice's own PR
-  does not summarize it, because reviewers need the detail.
+  touches that plan, such as at the end of a parallel run. Slice 7 replaced
+  this: a slice's own PR now summarizes it, and a cleanup PR is only for
+  slices merged before that rule and for rules that span several slices.
 - Plans whose own status is `complete` or `superseded` stay as they are, since
   the index keeps agents away from them, unless agents still read them: when
   skills, code comments, or other plans point into them for current rules.
@@ -266,6 +269,34 @@ that message. Every slice gets the `<plan>/<id>` reference described above:
   component wait. The first run had five slices sharing the directory card, the
   Chat timeline, and the demo seed, with only "whichever merges second rebases"
   to go on.
+
+### Slice 7: Slices summarize themselves
+
+- **Status:** merged in #NNN
+- **Depends on:** Slice 5
+
+Authorized by the user on Dec 13, 2026, after three `/folkstead-build` runs
+each ended with a cleanup PR the coordinator wrote from PR bodies and history
+(#231, #232, #245). Draft PRs now open early, so the number is known, and a
+summary touches only the slice's own section, so it never conflicts. A slice
+PR therefore summarizes its own slice:
+
+- In the push that marks it ready, the slice PR replaces its section's text
+  with one to three lines on what shipped, then the rules it settled that later
+  work relies on, after the lead-in "Rules:". The heading and field list stay.
+  That push reruns CI anyway, so the summary costs no extra run. A later push
+  that changes what shipped updates it.
+- The full spec, the implementation plan, the Virtue Crew reference findings,
+  and the reasoning live in the PR body, which reviewers and testers read, and
+  in git history. The diff shows the removed spec beside the code.
+- A rule for the whole plan or beyond it, or a decision the user confirms while
+  the slice is built, goes in the slice's summary and is flagged in the PR body
+  under "Promote". The coordinator moves flagged rules to the plan's Decisions
+  section or the [engineering principles](../engineering-principles.md) in one
+  docs PR when the run finishes, since those sections are shared.
+- Later slices in the same run read summaries written by the threads that built
+  the slices ahead of them, not full specs or a coordinator's reconstruction.
+- Slices merged before this rule are summarized as Slice 5 describes.
 
 ## Considered and set aside
 
