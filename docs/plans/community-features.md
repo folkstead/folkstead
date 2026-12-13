@@ -167,9 +167,12 @@ points.
 
 ### Slice 1: Feature switches and the Features page
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** meeting-slot-discovery/4, chat-follow-ups/12,
   meetup-follow-ups/17
+
+Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
+merge on green.
 
 The dependencies are the unfinished slices of the build run in decision 26.
 
@@ -204,8 +207,11 @@ old link shows the unavailable page.
 
 ### Slice 2: Member badges and member settings
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1, meeting-slot-discovery/4
+
+Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
+merge on green.
 
 **Outcome** An owner can turn Available to call off for the community. An extra
 can add a badge to a Members row and to a profile, and a setting for the
@@ -236,8 +242,11 @@ costs one query for each contributing feature.
 
 ### Slice 3: Tabs, Home, and background work from the feature records
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
+
+Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
+merge on green.
 
 **Outcome** A community with an area off has no tab, Home card, unread count, or
 background check for it.
@@ -258,8 +267,11 @@ request.
 
 ### Slice 4: Navigation order
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 3
+
+Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
+merge on green.
 
 **Outcome** An owner sets the order of the community's tabs on a Navigation page
 in Admin (decision 10).
@@ -275,8 +287,11 @@ member sees the new order.
 
 ### Slice 5: Load each area on demand
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 3
+
+Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
+merge on green.
 
 **Outcome** A member downloads an area's code when they first open it, and never
 for an area that is off.
@@ -290,8 +305,11 @@ confirming that a community with Meetups off requests no Meetups chunk.
 
 ### Slice 6: Plans, availability, and the staff page
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
+
+Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
+merge on green.
 
 **Outcome** Staff set a community's plan and release a feature to chosen
 communities. Owners see locked features with a reason.
@@ -307,8 +325,11 @@ intact, and that the record of changes is kept.
 
 ### Slice 7: Discussions
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 3
+
+Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
+merge on green.
 
 **Outcome** An owner can turn Discussions off.
 
@@ -324,8 +345,11 @@ and opens an old Chat message that linked to one.
 
 ### Slice 8: Meetups
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 7
+
+Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
+merge on green.
 
 **Outcome** An owner can turn Meetups off.
 
@@ -340,8 +364,11 @@ is turned off, and a browser journey covering Home and Chat with Meetups off.
 
 ### Slice 9: Chat
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 8
+
+Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
+merge on green.
 
 **Outcome** An owner can turn Chat off (decision 6).
 
@@ -360,8 +387,11 @@ with Chat off, and that nothing is posted. A browser journey with Chat off.
 
 ### Slice 10: Chat sub-features
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 9
+
+Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
+merge on green.
 
 **Outcome** Announcements, Direct Messages, Photos, automatic posts, and
 Celebrations (#221) are switches nested under Chat.
@@ -389,8 +419,11 @@ sub-feature, and the existing Direct Messages journeys updated for decision 5.
 
 ### Slice 11: Close the dependency map
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 10
+
+Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
+merge on green.
 
 **Outcome** Every entry in the `features` map in `eslint.config.mjs` is a
 declared `requires`, and each feature's tests run with only itself, what it
