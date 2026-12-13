@@ -930,7 +930,7 @@ Feature moves:
     `chat-web` 157 (485 before).
   - **Journey scope.** `chat: []`: every community page's frame reads Chat's
     unread summary, and the community switcher reads its unread totals.
-- **P6 Invitations: implemented in #N.** `libs/invitations/{contracts,web,api}`
+- **P6 Invitations: implemented in [#201](https://github.com/folkstead/folkstead/pull/201).** `libs/invitations/{contracts,web,api}`
   (`feature:invitations`, reaching Chat and Communities; only the apps import
   it). The API is `InvitationsModule.register(db, auth, config, mail,
   communities)`: it provides `MAIL` (the app's implementation and local inbox),
