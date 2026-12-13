@@ -3,7 +3,7 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { ZodType } from "zod";
-import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSchema, communitySchema, noCommunityLogoVersion } from "@folkstead/contracts/community";
+import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSchema, communitySchema, currentTimeZoneName, noCommunityLogoVersion } from "@folkstead/contracts/community";
 import type { ChatHistoryAccess, Community, CommunityDetails } from "@folkstead/contracts/community";
 import { celebrationSettingsSchema } from "#profile-dates/contracts";
 import type { CelebrationSettings } from "#profile-dates/contracts";
@@ -139,17 +139,17 @@ export function MilestoneCelebrationsForm({ community, settings }: { community: 
   </form>;
 }
 
-/** Every IANA zone the browser knows, plus UTC and the saved value when the list lacks them. */
+/** Every IANA zone the browser knows, plus UTC and the saved value when the list lacks them, each once under its current name. */
 function zoneChoices(current: string) {
   const known = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
-  return [...new Set([...known, "UTC", current])].sort((left, right) => left.localeCompare(right));
+  return [...new Set([...known, "UTC", current].map(currentTimeZoneName))].sort((left, right) => left.localeCompare(right));
 }
 
 export function TimeZoneForm({ community }: { community: Community }) {
   const [draft, setDraft] = useState<{ expected: string; value: string }>();
-  const value = draft?.value ?? community.timeZone;
+  const value = draft?.value ?? currentTimeZoneName(community.timeZone);
   const action = useSettingsSave(communityPath(community.id) + "/settings/time-zone", "Community time zone saved.", () => setDraft(undefined));
-  const changed = !!draft && draft.value !== draft.expected;
+  const changed = !!draft && draft.value !== currentTimeZoneName(draft.expected);
   return <form className="panel form-stack" aria-labelledby="time-zone-heading" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
     event.preventDefault();
     if (draft && changed) action.save({ timeZone: draft.value, expectedTimeZone: draft.expected });

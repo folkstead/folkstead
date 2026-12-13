@@ -106,6 +106,52 @@ describe("the Time Zone panel on Community Details", () => {
     expect(select()?.value).toBe("Etc/Unlisted");
   });
 
+  const optionValues = () => [...(select()?.options ?? [])].map((option) => option.value);
+  const browserZones = (zones: string[]) => vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(zones);
+  const parisSaved = { "GET /api/communities/sunday-table": { ...owner, timeZone: "Europe/Paris" } };
+  const calcuttaSaved = { "GET /api/communities/sunday-table": { ...owner, timeZone: "Asia/Calcutta" } };
+
+  it.each([
+    ["old names only", ["Asia/Calcutta", "Europe/Kiev", "Europe/Paris"]],
+    ["current names only", ["Asia/Kolkata", "Europe/Kyiv", "Europe/Paris"]],
+    ["both spellings", ["Asia/Calcutta", "Asia/Kolkata", "Europe/Kiev", "Europe/Kyiv", "Europe/Paris"]],
+  ])("lists each zone once under its current name when the browser lists %s", async (_name, zones) => {
+    browserZones(zones);
+    mockApi(parisSaved);
+    await visit("/c/sunday-table/admin/community-details");
+    expect(optionValues()).toEqual(["Asia/Kolkata", "Europe/Kyiv", "Europe/Paris", "UTC"]);
+  });
+
+  it.each([["old", "Asia/Calcutta"], ["current", "Asia/Kolkata"]])("shows a zone stored under an old name as the current name when the browser lists the %s one", async (_name, listed) => {
+    browserZones([listed, "Europe/Paris"]);
+    mockApi(calcuttaSaved);
+    await visit("/c/sunday-table/admin/community-details");
+    expect(select()?.value).toBe("Asia/Kolkata");
+    expect(optionValues()).not.toContain("Asia/Calcutta");
+    expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
+  });
+
+  it("saves the current name against the stored spelling, and returning to the shown zone is no change", async () => {
+    browserZones(["Asia/Calcutta", "Europe/Paris"]);
+    const calls = mockApi({ ...calcuttaSaved, ["PATCH " + settings + "time-zone"]: { ...owner, timeZone: "Europe/Paris" } });
+    await visit("/c/sunday-table/admin/community-details");
+    await interact(() => choose(select(), "Europe/Paris"));
+    await interact(() => choose(select(), "Asia/Kolkata"));
+    expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
+    await interact(() => choose(select(), "Europe/Paris"));
+    await interact(() => submit(form));
+    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ timeZone: "Europe/Paris", expectedTimeZone: "Asia/Calcutta" });
+  });
+
+  it("writes the current name when the browser lists only the old one", async () => {
+    browserZones(["Asia/Calcutta"]);
+    const calls = mockApi({ ...parisSaved, ["PATCH " + settings + "time-zone"]: { ...owner, timeZone: "Asia/Kolkata" } });
+    await visit("/c/sunday-table/admin/community-details");
+    await interact(() => choose(select(), "Asia/Kolkata"));
+    await interact(() => submit(form));
+    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ timeZone: "Asia/Kolkata", expectedTimeZone: "Europe/Paris" });
+  });
+
   it("keeps the choice and offers a reload when the zone changed first", async () => {
     mockApi({ ["PATCH " + settings + "time-zone"]: () => Response.json({ code: "COMMUNITY_SETTINGS_CONFLICT" }, { status: 409 }) });
     await visit("/c/sunday-table/admin/community-details");

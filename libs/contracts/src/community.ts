@@ -23,6 +23,35 @@ export const communityTimeZoneSchema = z.string().trim().max(100, "Choose a vali
     }
   }, "Choose a valid time zone.");
 
+/**
+ * Zones a browser may list under an old name, with the current IANA name. From the `iana` attribute in CLDR's
+ * `common/bcp47/timezone.xml`: its 19 ids whose current IANA name differs. Both spellings name the same zone.
+ */
+export const renamedTimeZones: ReadonlyMap<string, string> = new Map([
+  ["America/Buenos_Aires", "America/Argentina/Buenos_Aires"],
+  ["America/Catamarca", "America/Argentina/Catamarca"],
+  ["America/Cordoba", "America/Argentina/Cordoba"],
+  ["America/Jujuy", "America/Argentina/Jujuy"],
+  ["America/Mendoza", "America/Argentina/Mendoza"],
+  ["America/Coral_Harbour", "America/Atikokan"],
+  ["America/Godthab", "America/Nuuk"],
+  ["America/Indianapolis", "America/Indiana/Indianapolis"],
+  ["America/Louisville", "America/Kentucky/Louisville"],
+  ["Africa/Asmera", "Africa/Asmara"],
+  ["Asia/Calcutta", "Asia/Kolkata"],
+  ["Asia/Katmandu", "Asia/Kathmandu"],
+  ["Asia/Rangoon", "Asia/Yangon"],
+  ["Asia/Saigon", "Asia/Ho_Chi_Minh"],
+  ["Atlantic/Faeroe", "Atlantic/Faroe"],
+  ["Europe/Kiev", "Europe/Kyiv"],
+  ["Pacific/Enderbury", "Pacific/Kanton"],
+  ["Pacific/Ponape", "Pacific/Pohnpei"],
+  ["Pacific/Truk", "Pacific/Chuuk"],
+]);
+
+/** The current IANA name for a zone given under either spelling. Other names come back unchanged. */
+export const currentTimeZoneName = (timeZone: string) => renamedTimeZones.get(timeZone) ?? timeZone;
+
 export const createCommunitySchema = z.object({
   name: z.string().trim().min(1, "Enter a community name.").max(70),
   purpose: z.string().trim().min(1, "Say what brings you together.").max(300),

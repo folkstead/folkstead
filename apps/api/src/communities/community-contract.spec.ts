@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { communitySchema, communityTimeZoneSchema, createCommunitySchema, updateCommunityTimeZoneSchema } from "../../../../libs/contracts/src/community.js";
+import { communitySchema, communityTimeZoneSchema, createCommunitySchema, currentTimeZoneName, renamedTimeZones, updateCommunityTimeZoneSchema } from "../../../../libs/contracts/src/community.js";
 
 const draft = { name: "Table", purpose: "Eat", displayName: "Alex", guidelines: "Kind", theme: "grove" };
 
@@ -29,6 +29,33 @@ it("requires both zones to be valid when changing the zone", () => {
   expect(updateCommunityTimeZoneSchema.safeParse({ timeZone: "UTC" }).success).toBe(false);
   expect(updateCommunityTimeZoneSchema.safeParse({ timeZone: "Bad/Zone", expectedTimeZone: "UTC" }).success).toBe(false);
   expect(updateCommunityTimeZoneSchema.safeParse({ timeZone: "UTC", expectedTimeZone: "UTC", extra: 1 }).success).toBe(false);
+});
+
+const renamedPairs = [...renamedTimeZones];
+
+it("accepts every old and current zone name and stores it as given", () => {
+  for (const [old, current] of renamedPairs) {
+    expect(communityTimeZoneSchema.parse(old)).toBe(old);
+    expect(communityTimeZoneSchema.parse(current)).toBe(current);
+  }
+});
+
+it("maps an old zone name to its current name and leaves every other name alone", () => {
+  expect(renamedPairs).toHaveLength(19);
+  for (const [old, current] of renamedPairs) {
+    expect(currentTimeZoneName(old)).toBe(current);
+    expect(currentTimeZoneName(current)).toBe(current);
+  }
+  for (const zone of ["UTC", "Europe/Paris", "constructor"]) expect(currentTimeZoneName(zone)).toBe(zone);
+});
+
+it("has no chains, and an old name keeps the same offsets as its current name", () => {
+  const instants = [new Date("2026-01-15T12:00:00Z"), new Date("2026-07-15T12:00:00Z")];
+  const offset = (timeZone: string, date: Date) => new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "longOffset" }).format(date);
+  for (const [old, current] of renamedPairs) {
+    expect(renamedTimeZones.has(current)).toBe(false);
+    for (const date of instants) expect(offset(old, date)).toBe(offset(current, date));
+  }
 });
 
 it("requires a zone on every community summary", () => {
