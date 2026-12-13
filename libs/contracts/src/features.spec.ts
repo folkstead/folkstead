@@ -4,6 +4,7 @@ import {
   subFeatures, updateFeatureSchema,
 } from "./features.js";
 import type { FeatureRecordOf } from "./features.js";
+import { defaultPlan, featureAvailabilitySchema, featureLock, featureLockReasons, parseFeatureAvailability, planIds, planRecords } from "./features.js";
 
 type Id = "a" | "b" | "c" | "d" | "e";
 const record = (id: Id, parent: Id | null, mode: "on" | "off" = "on"): FeatureRecordOf<Id> => ({
@@ -29,6 +30,12 @@ describe("feature records", () => {
         seen.add(next);
       }
     }
+  });
+
+  it("only name plans that exist", () => {
+    for (const { plans } of featureRecords) if (plans !== "all") for (const plan of plans) expect(planIds).toContain(plan);
+    expect(planRecords.map(({ id }) => id)).toEqual([...planIds]);
+    expect(planIds).toContain(defaultPlan);
   });
 });
 
@@ -103,5 +110,98 @@ describe("schemas", () => {
     expect(updateFeatureSchema.safeParse({ mode: "off", expectedMode: "on" }).success).toBe(true);
     expect(updateFeatureSchema.safeParse({ mode: "off" }).success).toBe(false);
     expect(updateFeatureSchema.safeParse({ mode: "off", expectedMode: "on", extra: 1 }).success).toBe(false);
+  });
+});
+
+const withRecord = (id: Id, parent: Id | null, extra: Partial<FeatureRecordOf<Id>>): FeatureRecordOf<Id> => ({ ...record(id, parent), ...extra });
+const gated = [
+  withRecord("a", null, { released: false }),
+  withRecord("b", "a", {}),
+  withRecord("c", null, { plans: ["plus"] }),
+  withRecord("d", null, {}),
+];
+const standard = { plan: "standard", availability: {} };
+
+describe("featureLock", () => {
+  it("is open for a released feature on a plan that includes it", () => {
+    expect(featureLock("d", standard, gated)).toBeNull();
+    expect(featureLock("members-directory", standard)).toBeNull();
+  });
+
+  it("holds back an unreleased feature as release, and one outside the plan as plan", () => {
+    expect(featureLock("a", standard, gated)).toBe("release");
+    expect(featureLock("c", standard, gated)).toBe("plan");
+    expect(featureLock("c", { plan: "plus", availability: {} }, gated)).toBeNull();
+    expect(featureLock("c", { plan: "standard", availability: { c: "follow" } }, gated)).toBe("plan");
+  });
+
+  it("lets staff make a feature available whatever its release or plan", () => {
+    expect(featureLock("a", { plan: "standard", availability: { a: "available" } }, gated)).toBeNull();
+    expect(featureLock("c", { plan: "standard", availability: { c: "available" } }, gated)).toBeNull();
+  });
+
+  it("lets staff make a feature unavailable, as release if unreleased and plan otherwise", () => {
+    expect(featureLock("d", { plan: "plus", availability: { d: "unavailable" } }, gated)).toBe("plan");
+    expect(featureLock("a", { plan: "plus", availability: { a: "unavailable" } }, gated)).toBe("release");
+    expect(featureLock("members-directory", { plan: "standard", availability: { "members-directory": "unavailable" } })).toBe("plan");
+  });
+
+  it("treats an unknown feature as not released", () => {
+    expect(featureLock<string>("zzz", standard, gated)).toBe("release");
+  });
+
+  it("describes each lock", () => {
+    expect(featureLockReasons).toEqual({ release: "Coming soon", plan: "Not included in your plan" });
+  });
+});
+
+describe("effectiveFeatures with access", () => {
+  it("holds back an unreleased feature and its children by default", () => {
+    expect(effectiveFeatures({}, gated)).toEqual(["d"]);
+  });
+
+  it("hides the children of a locked parent but keeps their own choices", () => {
+    const open = { plan: "standard", availability: { a: "available" } } as const;
+    expect(effectiveFeatures({}, gated, open)).toEqual(["a", "b", "d"]);
+    expect(effectiveFeatures({}, tree, { plan: "standard", availability: { a: "unavailable" } })).toEqual(["d"]);
+    expect(effectiveFeatures({ b: "off" }, gated, open)).toEqual(["a", "d"]);
+  });
+
+  it("applies the plan, and works with the built-in records", () => {
+    expect(effectiveFeatures({}, gated, { plan: "plus", availability: { a: "available" } })).toEqual(["a", "b", "c", "d"]);
+    expect(effectiveFeatures({}, featureRecords, { plan: "standard", availability: { "members-directory": "unavailable" } })).toEqual([]);
+    expect(effectiveFeatures({}, featureRecords, standard)).toEqual(["members-directory"]);
+  });
+});
+
+describe("parseFeatureAvailability", () => {
+  it("keeps known ids with available or unavailable", () => {
+    expect(parseFeatureAvailability({ "members-directory": "unavailable" })).toEqual({ "members-directory": "unavailable" });
+    expect(parseFeatureAvailability({ "members-directory": "available" })).toEqual({ "members-directory": "available" });
+  });
+
+  it("drops follow, unknown keys and bad values", () => {
+    expect(parseFeatureAvailability({ "members-directory": "follow" })).toEqual({});
+    expect(parseFeatureAvailability({ retired: "available", "members-directory": "maybe" })).toEqual({});
+    expect(parseFeatureAvailability({ "members-directory": 1 })).toEqual({});
+  });
+
+  it.each([null, undefined, "x", 3, true, [], ["members-directory"], "{}"])("gives nothing for %j", (stored) => {
+    expect(parseFeatureAvailability(stored)).toEqual({});
+  });
+
+  it("ignores inherited keys", () => {
+    expect(parseFeatureAvailability(Object.create({ "members-directory": "unavailable" }))).toEqual({});
+  });
+
+  it("has a schema for the three values", () => {
+    expect(featureAvailabilitySchema.options).toEqual(["follow", "available", "unavailable"]);
+  });
+});
+
+describe("a locked setting", () => {
+  it("is listed with its lock, and the key may be omitted", () => {
+    expect(featureSettingSchema.safeParse({ id: "members-directory", mode: "on", locked: "plan" }).success).toBe(true);
+    expect(featureSettingSchema.safeParse({ id: "members-directory", mode: "on", locked: "other" }).success).toBe(false);
   });
 });

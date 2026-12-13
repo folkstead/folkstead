@@ -6,6 +6,16 @@ export const featureIdSchema = z.enum(featureIds);
 export const featureModeSchema = z.enum(["on", "off"]);
 export type FeatureMode = z.infer<typeof featureModeSchema>;
 
+// Both plans include every feature until pricing is decided; the names are placeholders that only staff see.
+export const planIds = ["standard", "plus"] as const;
+export type PlanId = (typeof planIds)[number];
+export const planIdSchema = z.enum(planIds);
+export const defaultPlan: PlanId = "standard";
+export const planRecords: readonly { id: PlanId; title: string }[] = [
+  { id: "standard", title: "Standard" },
+  { id: "plus", title: "Plus" },
+];
+
 /** One record per optional feature. Tabs, Home, the Features page, and on-demand loading are built from these. */
 export interface FeatureRecordOf<Id extends string> {
   id: Id;
@@ -17,6 +27,8 @@ export interface FeatureRecordOf<Id extends string> {
   default: FeatureMode;
   /** The plans that include it. Every feature is on every plan until pricing is decided (built in Slice 6). */
   plans: "all" | readonly string[];
+  /** Omit for a released feature. `false` holds it back everywhere as "Coming soon" until staff make it available to chosen communities. */
+  released?: boolean;
   /** Features that must be on for this one to be turned on (enforced by the Features page in a later slice). */
   requires: readonly Id[];
   /** What it adds to shared screens. Slice 3 builds tabs from `tab`; Slices 2 and 3 add Home cards, unread totals, and badges here. */
@@ -55,6 +67,54 @@ export function parseFeatureSwitches(stored: unknown): FeatureSwitches {
   return switches;
 }
 
+/** What staff decide for one community and one feature. A feature with none follows the community's plan. */
+export const featureAvailabilitySchema = z.enum(["follow", "available", "unavailable"]);
+export type FeatureAvailability = z.infer<typeof featureAvailabilitySchema>;
+export const featureAvailabilityLabels: Record<FeatureAvailability, string> = {
+  follow: "Follow plan",
+  available: "Available",
+  unavailable: "Not available",
+};
+
+/** The stored form; a missing key means "follow". */
+export type FeatureAvailabilities = Partial<Record<FeatureId, FeatureAvailability>>;
+
+/** Tolerant like parseFeatureSwitches; a stored "follow" is dropped. */
+export function parseFeatureAvailability(stored: unknown): FeatureAvailabilities {
+  if (typeof stored !== "object" || stored === null || Array.isArray(stored)) return {};
+  const availability: FeatureAvailabilities = {};
+  for (const id of featureIds) {
+    if (!Object.hasOwn(stored, id)) continue;
+    const value = featureAvailabilitySchema.safeParse(Reflect.get(stored, id));
+    if (value.success && value.data !== "follow") availability[id] = value.data;
+  }
+  return availability;
+}
+
+/** Why a feature is out of the owner's hands: not released yet, or not in the community's plan. */
+export const featureLockSchema = z.enum(["release", "plan"]);
+export type FeatureLock = z.infer<typeof featureLockSchema>;
+export const featureLockReasons: Record<FeatureLock, string> = {
+  release: "Coming soon",
+  plan: "Not included in your plan",
+};
+
+export type FeatureAccess<Id extends string = FeatureId> = { plan: string; availability: Partial<Record<Id, FeatureAvailability>> };
+
+/** The feature's own lock, not its ancestors'. */
+export function featureLock(id: FeatureId, access: FeatureAccess): FeatureLock | null;
+export function featureLock<Id extends string>(id: Id, access: FeatureAccess<Id>, records: readonly FeatureRecordOf<Id>[]): FeatureLock | null;
+export function featureLock(id: string, access: FeatureAccess<string>, records: readonly FeatureRecordOf<string>[] = featureRecords): FeatureLock | null {
+  const record = records.find((candidate) => candidate.id === id);
+  if (record === undefined) return "release";
+  const availability = access.availability[id] ?? "follow";
+  if (availability === "available") return null;
+  if (availability === "unavailable") return record.released === false ? "release" : "plan";
+  if (record.released === false) return "release";
+  if (record.plans !== "all" && !record.plans.includes(access.plan)) return "plan";
+  return null;
+}
+
 type Choices<Id extends string> = Partial<Record<Id, FeatureMode>>;
 
 export function featureChoice(switches: FeatureSwitches, id: FeatureId): FeatureMode;
@@ -63,15 +123,19 @@ export function featureChoice(switches: Choices<string>, id: string, records: re
   return switches[id] ?? records.find((record) => record.id === id)?.default ?? "off";
 }
 
-/** Features that are on and whose every ancestor is on, in record order. */
+/** Features that are on and not locked, and whose every ancestor is too, in record order. */
 export function effectiveFeatures(switches: FeatureSwitches): FeatureId[];
-export function effectiveFeatures<Id extends string>(switches: Choices<Id>, records: readonly FeatureRecordOf<Id>[]): Id[];
-export function effectiveFeatures(switches: Choices<string>, records: readonly FeatureRecordOf<string>[] = featureRecords): string[] {
+export function effectiveFeatures<Id extends string>(switches: Choices<Id>, records: readonly FeatureRecordOf<Id>[], access?: FeatureAccess<Id>): Id[];
+export function effectiveFeatures(
+  switches: Choices<string>,
+  records: readonly FeatureRecordOf<string>[] = featureRecords,
+  access: FeatureAccess<string> = { plan: defaultPlan, availability: {} },
+): string[] {
   const byId = new Map(records.map((record) => [record.id, record]));
   const on = (id: string | null): boolean => {
     if (id === null) return true;
     const record = byId.get(id);
-    return record !== undefined && featureChoice(switches, id, records) === "on" && on(record.parent);
+    return record !== undefined && featureChoice(switches, id, records) === "on" && featureLock(id, access, records) === null && on(record.parent);
   };
   return records.filter(({ id }) => on(id)).map(({ id }) => id);
 }
@@ -88,7 +152,7 @@ export function subFeatures(id: string, records: readonly FeatureRecordOf<string
 }
 
 // The id is a string so a browser on an older bundle still reads a list that names a newer feature.
-export const featureSettingSchema = z.strictObject({ id: z.string(), mode: featureModeSchema });
+export const featureSettingSchema = z.strictObject({ id: z.string(), mode: featureModeSchema, locked: featureLockSchema.optional() });
 export const featureSettingsSchema = z.strictObject({ features: z.array(featureSettingSchema) });
 export const updateFeatureSchema = z.strictObject({ mode: featureModeSchema, expectedMode: featureModeSchema });
 

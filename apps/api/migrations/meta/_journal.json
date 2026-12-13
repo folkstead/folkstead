@@ -288,6 +288,13 @@
       "when": 1797157017099,
       "tag": "0040_feature_switches",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1797160791811,
+      "tag": "0041_feature_plans_availability",
+      "breakpoints": true
     }
   ]
 }
