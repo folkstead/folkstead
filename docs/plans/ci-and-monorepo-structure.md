@@ -963,6 +963,80 @@ Feature moves:
   - **Journey scope.** `invitations: []`: every journey either joins through
     an invitation or creates a community, which lands on Admin's Members &
     Invitations and reads the invitations API.
+- **P7 Community Admin: implemented in [#202](https://github.com/folkstead/folkstead/pull/202).** `libs/community-admin/web`
+  (`feature:community-admin`, reaching Chat, Communities, Invitations, Members,
+  and Profile Dates; only the web app imports it). It holds the Admin pages
+  (details, appearance and its preview, privacy and access, automatic posts,
+  Members & Invitations with member access, profile fields, and report
+  review) and its CSS. Routes are `communityAdminRoute(community)`,
+  `communityAdminRoutes(communityAdmin)`, and
+  `legacyCommunityAdminRoutes(community)`, as before. Notable:
+  - **Web only.** There is no Community Admin API: the owner-only routes it
+    calls stay in Chat, Communities, Invitations, Members, and Profile Dates.
+    Owner access is still checked in the `/admin` route's `beforeLoad` and in
+    the two legacy redirects. The API enforces it as before.
+  - **Route hooks use `OwnRouter`.** The settings forms call plain
+    `useRouter().invalidate()`, as Chat's Direct Message pages do. That is
+    typed without the app's router.
+  - The journey spec stays in `apps/web`, so `community-admin-web` has no test
+    target. `styles.css` imports the moved CSS at the same place; the built
+    CSS is byte-identical. Tests are unchanged (web 328, API 318).
+  - **Journey scope.** `"community-admin": []`: creating a community lands on
+    Admin's Members & Invitations, so every journey reaches it.
+
+**Slice 11 summary.** Every feature is now a library:
+
+- Usual Times, Profile Dates, Communities, Members, Messaging, Direct
+  Messages, Discussions, Meetups, Chat, Invitations, and Community Admin,
+  under `libs/<feature>/{contracts,web,api}`. There are 32 projects with their
+  own `project.json` under `libs`, and 40 Nx projects in all.
+- Shared code lives in `libs/platform/{web,api,api-testing}`, `libs/ui`, and
+  `libs/contracts`.
+- **What stays in the apps.**
+  - Web: the shell and root composition (`router.tsx`, `main.tsx`, the
+    community frame, switcher, account menu, notifications, and community
+    home), sign-in, the staff report pages, the demo and dev inbox pages, the
+    changelog, and the journey harness.
+  - API: the root module and its wiring (`app.module.ts`, `main.ts`,
+    `config.ts`), authentication, mail sending and the local inbox, Staff, the
+    demo, the database, and the app schema. It also keeps the whole-app test
+    helpers (`apps/api/src/testing`) and the migrations (`apps/api/migrations`).
+- **Whole-app specs.** These need the composed app, so they stay in the apps:
+  - `apps/api/src/<feature>/*.spec.ts`: Chat, Communities, Direct Messages,
+    Invitations, Meetups, and Members. These checks need the `/api`
+    middleware, several features at once, the upload limit, or restarts.
+  - `apps/web/src/features/<feature>/*.journey.spec.tsx` and
+    `apps/web/src/routes/*.journey.spec.tsx`: specs that drive the whole
+    router.
+  - The browser journeys in `apps/web-e2e`.
+- **Task times now**, measured as in Slice 10 and "Before Slice 11": a warm
+  local Nx cache on the Windows laptop, `nx run-many -t lint typecheck test
+  build`, a trailing comment in one file, and the mean of two samples. The
+  same four files are now all inside libraries.
+
+  | Change | Pilot before (`81c5896`) | Before Slice 11 (after) | Now | Tasks that ran now |
+  | --- | --- | --- | --- | --- |
+  | None | 2.2 s | 1.3 s | 1.8 s | none |
+  | Usual Times web (`usual-times-grid.tsx`) | 26.9 s | 17.2 s | 19.6 s | `usual-times-web` (lint, typecheck, test), `meetups-web:test`, `chat-web:test`, `web` (test, build), `web-e2e:test` |
+  | Usual Times API (`usual-times.service.ts`) | 34.3 s | 33.7 s | 32.4 s | `usual-times-api` (lint, typecheck, test), `api` (test, build), `web-e2e:test` |
+  | Meetups web (`meetup-form.tsx`) | 25.8 s | 22.3 s | 19.3 s | `meetups-web` (lint, typecheck, test), `chat-web:test`, `web` (test, build), `web-e2e:test` |
+  | Meetups API (`meetups.service.ts`) | 34.4 s | 32.4 s | 35.6 s | `meetups-api` (lint, typecheck, test), `chat-api:test`, `invitations-api:test`, `api` (test, build), `web-e2e:test` |
+
+  - Samples differed by at most 0.6 s. The Meetups API figure uses the second
+    and third samples. The first (43.3 s) also reran the dependents' lint and
+    type checks, because its declaration cache entry was cold. Two further
+    samples matched the steady state (35.4 s and 36.0 s).
+  - **Before and after.** A change inside a feature no longer lints or
+    type-checks the apps. It reruns that library's checks, the tests of the
+    libraries that depend on it, and the app's tests and build. Meetups web
+    is down from 25.8 s in the pilot's before to 19.3 s, and Usual Times web
+    from 26.9 s to 19.6 s.
+  - The API cases are dominated by the app's own tests and build, which still
+    rerun. A Meetups API change also runs Chat's and Invitations' library
+    tests. That is why it is 3 s slower than before Slice 11, when those tests
+    ran inside `api:test`.
+  - Since Slice 12, a PR inside a feature also skips the browser journeys
+    listed for that feature.
 
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.

@@ -5,7 +5,7 @@ import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema }
 import { profileDateSettingsSchema } from "#profile-dates/contracts";
 import { Button, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { api, communityPath, NoticeContext, idSearch, requireCommunityOwner, routeResourceError } from "#platform/web";
-import type { CommunityAdminParent, CommunityParent } from "#platform/web";
+import type { CommunityAdminParent, CommunityParent, OwnRouter } from "#platform/web";
 import { ProfileDateSettingsPage } from "#profile-dates/web";
 import { InvitationsPage, requestInvitations } from "#invitations/web";
 import { CommunityReportPage, CommunityReportsPage } from "./chat-reports-admin";
@@ -54,7 +54,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
       communityPath(context.community.id) + "/chat/reports/summary", chatReportSummarySchema, { signal: abortController.signal, cache: "no-store" },
     ).then(({ open }) => open).catch(() => 0),
     component: function Admin() {
-      return <CommunityAdminPage community={communityAdminHome.useRouteContext().community} openReports={communityAdminHome.useLoaderData()} />;
+      return <CommunityAdminPage community={communityAdminHome.useRouteContext<OwnRouter<typeof communityAdminHome>>().community} openReports={communityAdminHome.useLoaderData<OwnRouter<typeof communityAdminHome>>()} />;
     },
   });
 
@@ -62,7 +62,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     getParentRoute: () => communityAdmin,
     path: "/community-details",
     component: function Details() {
-      const current = communityDetails.useRouteContext().community;
+      const current = communityDetails.useRouteContext<OwnRouter<typeof communityDetails>>().community;
       return <AdminSection slug={current.slug}><CommunityDetailsPage community={current} /></AdminSection>;
     },
   });
@@ -71,7 +71,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     getParentRoute: () => communityAdmin,
     path: "/appearance",
     component: function Appearance() {
-      const current = communityAppearance.useRouteContext().community;
+      const current = communityAppearance.useRouteContext<OwnRouter<typeof communityAppearance>>().community;
       return <AdminSection slug={current.slug}><AppearancePage community={current} /></AdminSection>;
     },
   });
@@ -88,8 +88,8 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
       return { chatHistory: history.chatHistory, chatPhotos: photos.chatPhotos, directMessages: direct.directMessages };
     },
     component: function Privacy() {
-      const current = privacyAndAccess.useRouteContext().community;
-      const { chatHistory, chatPhotos, directMessages } = privacyAndAccess.useLoaderData();
+      const current = privacyAndAccess.useRouteContext<OwnRouter<typeof privacyAndAccess>>().community;
+      const { chatHistory, chatPhotos, directMessages } = privacyAndAccess.useLoaderData<OwnRouter<typeof privacyAndAccess>>();
       return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} chatHistory={chatHistory} chatPhotos={chatPhotos} directMessages={directMessages} /></AdminSection>;
     },
   });
@@ -101,8 +101,8 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
       communityPath(context.community.id) + "/settings/chat-notices", chatNoticesSettingSchema, { signal: abortController.signal, cache: "no-store" },
     ).catch(routeResourceError),
     component: function AutomaticPostsRoute() {
-      const current = automaticPosts.useRouteContext().community;
-      return <AdminSection slug={current.slug}><AutomaticPostsPage community={current} notices={automaticPosts.useLoaderData()} /></AdminSection>;
+      const current = automaticPosts.useRouteContext<OwnRouter<typeof automaticPosts>>().community;
+      return <AdminSection slug={current.slug}><AutomaticPostsPage community={current} notices={automaticPosts.useLoaderData<OwnRouter<typeof automaticPosts>>()} /></AdminSection>;
     },
   });
 
@@ -118,8 +118,8 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
       return { access, invitations: { sequence, rows } };
     },
     component: function Invitations() {
-      const current = membersAndInvitations.useRouteContext().community;
-      const initial = membersAndInvitations.useLoaderData();
+      const current = membersAndInvitations.useRouteContext<OwnRouter<typeof membersAndInvitations>>().community;
+      const initial = membersAndInvitations.useLoaderData<OwnRouter<typeof membersAndInvitations>>();
       const setNotice = useContext(NoticeContext);
       return <AdminSection slug={current.slug}>
         <PageHeader eyebrow={current.name} title="Members & Invitations" actions={
@@ -142,8 +142,8 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
       communityPath(context.community.id) + "/chat/reports", chatReportListSchema, { signal: abortController.signal, cache: "no-store" },
     ).catch(routeResourceError),
     component: function Reports() {
-      const current = communityReports.useRouteContext().community;
-      return <AdminSection slug={current.slug}><CommunityReportsPage community={current} initial={communityReports.useLoaderData()} /></AdminSection>;
+      const current = communityReports.useRouteContext<OwnRouter<typeof communityReports>>().community;
+      return <AdminSection slug={current.slug}><CommunityReportsPage community={current} initial={communityReports.useLoaderData<OwnRouter<typeof communityReports>>()} /></AdminSection>;
     },
   });
 
@@ -157,7 +157,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
       ).catch(routeResourceError);
     },
     component: function Report() {
-      return <CommunityReportPage community={communityReport.useRouteContext().community} initial={communityReport.useLoaderData()} />;
+      return <CommunityReportPage community={communityReport.useRouteContext<OwnRouter<typeof communityReport>>().community} initial={communityReport.useLoaderData<OwnRouter<typeof communityReport>>()} />;
     },
   });
 
@@ -168,8 +168,8 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
       communityPath(context.community.id) + "/profile-dates/settings", profileDateSettingsSchema, { signal: abortController.signal },
     ).catch(routeResourceError),
     component: function Settings() {
-      const current = profileDateSettings.useRouteContext().community;
-      const initial = profileDateSettings.useLoaderData();
+      const current = profileDateSettings.useRouteContext<OwnRouter<typeof profileDateSettings>>().community;
+      const initial = profileDateSettings.useLoaderData<OwnRouter<typeof profileDateSettings>>();
       return <AdminSection slug={current.slug}>
         <Suspense fallback={<div className="loading-center"><Spinner size="lg" label="Loading profile fields" /></div>}>
           <ProfileDateSettingsPage community={current} initial={initial} />

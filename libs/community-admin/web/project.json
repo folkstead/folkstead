@@ -1,0 +1,13 @@
+{
+  "name": "community-admin-web",
+  "projectType": "library",
+  "tags": ["layer:web", "feature:community-admin"],
+  "sourceRoot": "libs/community-admin/web/src",
+  "targets": {
+    "lint": { "command": "eslint libs/community-admin/web" },
+    "typecheck": {
+      "command": "tsc -p libs/community-admin/web && node tools/check-library-declarations.ts libs/community-admin/web",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    }
+  }
+}

@@ -17,6 +17,8 @@ import { z } from "zod";
 export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>> = {
   // Every community page's frame reads Chat's unread summary, and the community switcher in the shell reads Chat's unread totals.
   chat: [],
+  // Creating a community lands on Admin's Members & Invitations, so every journey reaches Community Admin.
+  "community-admin": [],
   // Every journey signs up into Your Communities and creates its community through the Communities API.
   communities: [],
   // Every community page's frame shows Chat's unread total, which includes the Direct Messages unread summary.

@@ -33,6 +33,7 @@
     { "path": "../../libs/chat/web" },
     { "path": "../../libs/chat/contracts" },
     { "path": "../../libs/invitations/web" },
-    { "path": "../../libs/invitations/contracts" }
+    { "path": "../../libs/invitations/contracts" },
+    { "path": "../../libs/community-admin/web" }
   ]
 }
