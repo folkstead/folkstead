@@ -159,9 +159,11 @@ export function useFormPhoto({ place, enabled, busy }: { place: PhotoPlace; enab
     setPhotoState({ file, previewUrl: newPreviewUrl(file), uploadKey: crypto.randomUUID() });
     setAnnouncement("Photo attached.");
   }
+  /** The photo was sent: forget it and any refusal an earlier attempt left behind. */
   function clear() {
     releasePreview(photo);
     setPhotoState(undefined);
+    setError("");
   }
   function remove() {
     clear();
@@ -170,6 +172,8 @@ export function useFormPhoto({ place, enabled, busy }: { place: PhotoPlace; enab
   }
   /** Uploads the chosen photo to `path` once, under its own key, and returns its id; a retry reuses the stored upload. */
   async function upload(path: string) {
+    // A new attempt starts without the last attempt's refusal.
+    setError("");
     if (!photo) return undefined;
     if (photo.uploaded) return photo.uploaded.id;
     const uploaded = await api(path, chatPhotoUploadSchema, {

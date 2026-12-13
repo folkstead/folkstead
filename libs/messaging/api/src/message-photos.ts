@@ -16,6 +16,8 @@ export interface MessagePhotos {
   claim(tx: Transaction, place: PhotoPlace, communityId: string, authorId: string, photoId: string, messageId: string): void;
   /** The stored size of a message's live (undiscarded) photo, or null. */
   size(db: ReadDatabase, communityId: string, messageId: string): ChatPhoto | null;
+  /** The id of the photo a message claimed, even once discarded, or null. Lets a retried create tell whether it asks for the same photo. */
+  claimedPhotoId(db: ReadDatabase, communityId: string, messageId: string): string | null;
   /** Inside the removal transaction: discards the message's photo; its file goes unless a report keeps it. */
   release(tx: Transaction, communityId: string, messageId: string, now: Date): void;
   /** After commit: removes files nothing needs any more. Never throws. */

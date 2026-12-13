@@ -15,6 +15,7 @@ import { reply, thread, threadOutcome } from "./schema.js";
 // Photos in this feature are tested with Chat's real store in apps/api/src/chat/photos-everywhere.spec.ts.
 const noPhotos: MessagePhotos = {
   claim() { throw new NotFoundException({ code: "CHAT_PHOTO_NOT_FOUND" }); },
+  claimedPhotoId: () => null,
   size: () => null,
   release() { /* nothing to release */ },
   sweep: () => Promise.resolve(),

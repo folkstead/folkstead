@@ -237,15 +237,44 @@ it("posts a photo on a Discussion topic and on a reply, readable by active membe
   const first = await idOf(await postThread("alice", { title: "Retry", body: "x", photoId: staged.id }, key));
   const second = await idOf(await postThread("alice", { title: "Retry", body: "x", photoId: staged.id }, key));
   expect(second).toBe(first);
-  // The same key with other text conflicts; with the same text it returns the original topic and claims nothing new.
+  // The same key with other text, another photo, or no photo conflicts; the same request returns the original and claims nothing new.
   const conflict = await postThread("alice", { title: "Retry", body: "changed", photoId: staged.id }, key);
   expect([conflict.status, await code(conflict)]).toEqual([409, "CREATE_OPERATION_CONFLICT"]);
   const spare = await stage(upload, "alice");
-  const sameAgain = await postThread("alice", { title: "Retry", body: "x", photoId: spare.id }, key);
-  expect(await idOf(sameAgain)).toBe(first);
+  for (const changed of [{ title: "Retry", body: "x", photoId: spare.id }, { title: "Retry", body: "x" }]) {
+    const other = await postThread("alice", changed, key);
+    expect([other.status, await code(other)]).toEqual([409, "CREATE_OPERATION_CONFLICT"]);
+  }
+  expect(fileOf(spare.id).row.messageId).toBeNull();
+  // A reply behaves the same, including a photo-less original retried with a photo.
+  const replyPhotoStage = await stage(upload, "alice");
+  const replyKey = randomUUID();
+  const firstReply = await idOf(await postReply("alice", first, { body: "r", photoId: replyPhotoStage.id }, replyKey));
+  expect(await idOf(await postReply("alice", first, { body: "r", photoId: replyPhotoStage.id }, replyKey))).toBe(firstReply);
+  for (const changed of [{ body: "r", photoId: spare.id }, { body: "r" }]) {
+    const other = await postReply("alice", first, changed, replyKey);
+    expect([other.status, await code(other)]).toEqual([409, "CREATE_OPERATION_CONFLICT"]);
+  }
+  const plainKey = randomUUID();
+  await postReply("alice", first, { body: "plain" }, plainKey);
+  const addedPhoto = await postReply("alice", first, { body: "plain", photoId: spare.id }, plainKey);
+  expect([addedPhoto.status, await code(addedPhoto)]).toEqual([409, "CREATE_OPERATION_CONFLICT"]);
   expect(fileOf(spare.id).row.messageId).toBeNull();
   expect((await postThread("alice", { title: "Reuse", body: "x", photoId: staged.id })).status).toBe(404);
   expect((await postThread("alice", { title: "Nothing", body: "" })).status).toBe(400);
+});
+
+it("refuses an operation key already used for an upload in another place", async () => {
+  const data = bytes(await jpeg(12, 12));
+  const key = randomUUID();
+  const id = await f.between("alice", "bob");
+  expect((await uploadTo(threads + "/photos", "alice", data, key)).status).toBe(201);
+  for (const url of [directUpload(id), chat("community") + "/photos"]) {
+    const reused = await uploadTo(url, "alice", data, key);
+    expect([reused.status, await code(reused)]).toEqual([409, "CREATE_OPERATION_CONFLICT"]);
+  }
+  const replay = await uploadTo(threads + "/photos", "alice", data, key);
+  expect(replay.status).toBe(201);
 });
 
 it("never lets a photo staged for one place be attached in another", async () => {

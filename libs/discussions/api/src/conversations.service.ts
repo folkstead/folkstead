@@ -71,6 +71,11 @@ export class ConversationsService {
     @Inject(MESSAGE_PHOTOS) private readonly photos: MessagePhotos,
   ) {}
 
+  // A retry must ask for the photo the original claimed, or for none if it had none.
+  private differentPhoto(db: Reading, communityId: string, messageId: string, photoId: string | undefined) {
+    return this.photos.claimedPhotoId(db, communityId, messageId) !== (photoId ?? null);
+  }
+
   // For Chat's photo routes: the active member behind the account.
   member(accountId: string, communityId: string) {
     return this.memberships.require(accountId, communityId).membership;
@@ -95,7 +100,7 @@ export class ConversationsService {
       const original = tx.select().from(thread).where(and(
         eq(thread.communityId, communityId), eq(thread.authorId, membership.id), eq(thread.createOperationKey, operationKey),
       )).get();
-      if (original && (original.title !== content.title || original.body !== content.body)) {
+      if (original && (original.title !== content.title || original.body !== content.body || this.differentPhoto(tx, communityId, original.id, photoId))) {
         throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
       }
       let row = original;
@@ -184,7 +189,7 @@ export class ConversationsService {
         eq(reply.communityId, communityId), eq(reply.threadId, threadId),
         eq(reply.authorId, membership.id), eq(reply.createOperationKey, operationKey),
       )).get();
-      if (original && original.body !== content.body) {
+      if (original && (original.body !== content.body || this.differentPhoto(tx, communityId, original.id, photoId))) {
         throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
       }
       let row = original;

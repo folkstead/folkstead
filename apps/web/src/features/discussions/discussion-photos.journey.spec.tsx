@@ -155,6 +155,21 @@ describe("a new discussion with a photo", () => {
     expect(uploads).toHaveLength(2);
     expect(uploads[1]?.headers.get("idempotency-key")).not.toBe(uploads[0]?.headers.get("idempotency-key"));
     expect(container.querySelector(".toast")?.textContent).toBe("Discussion posted.");
+    expect(container.textContent).not.toContain("Add it again.");
+  });
+
+  it("clears an earlier refusal once the retried post succeeds", async () => {
+    let uploads = 0;
+    serve({ listPhotos: true, upload: () => (++uploads === 1 ? Response.json({ code: "CHAT_PHOTO_RATE_LIMITED" }, { status: 429 }) : Response.json(stored, { status: 201 })) });
+    await visit("/c/sunday-table/conversations");
+    await interact(() => write("[name=title]", "Garden day"));
+    await choose(photoFile());
+    await submitForm();
+    expect(alerts()).toContain("You can send 30 photos an hour. Try again later.");
+    await submitForm();
+    expect(container.querySelector(".toast")?.textContent).toBe("Discussion posted.");
+    expect(container.textContent).not.toContain("You can send 30 photos an hour.");
+    expect(alerts().filter((alert) => alert)).toEqual([]);
   });
 
   it("hides Add a photo and says why when the owner turns photos off, keeping the text", async () => {

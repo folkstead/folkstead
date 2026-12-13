@@ -448,6 +448,19 @@ describe("a conversation", () => {
     expect(container.querySelector("form[aria-label='Report message']")).toBeNull();
   });
 
+  it("reports a photo-only message as a Photo, not a shared Meetup", async () => {
+    const received = message({ body: null, photo: { width: 400, height: 300 } });
+    mockApi(conversationRoutes(conversation(), [received], {
+      ["GET " + conversationBase + "/messages/" + received.id + "/report-preview"]: { audience: "owners", messageVersion: 1, hasOpenReport: false, evidenceDays: 30, backupDays: 30 },
+    }));
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    await interact(() => container.querySelector<HTMLButtonElement>("article .chat-message-toolbar button[aria-label='Message actions']")?.click());
+    await interact(() => sheetButton(container.querySelector("dialog[open]") ?? document.body, "Report").click());
+    const form = container.querySelector("form[aria-label='Report message']");
+    expect(form?.textContent).toContain("Photo");
+    expect(form?.textContent).not.toContain("Shared a Meetup");
+  });
+
   it("shows the same cannot-send notice whether the other member left or blocked the viewer", async () => {
     const copies: string[] = [];
     for (const header of [
@@ -667,6 +680,23 @@ describe("photos in a conversation", () => {
     expect(alerts()).toContain("Photos are turned off in direct messages.");
     expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Look");
     expect(button("Chat actions")).toBeUndefined();
+  });
+
+  it.each(["DIRECT_CONVERSATION_UNAVAILABLE", "DIRECT_MESSAGES_DISABLED"])("returns the caption and the photo to the composer when the send is refused with %s", async (code) => {
+    mockApi(withPhotos([], {
+      ["POST " + conversationBase + "/photos"]: () => Response.json({ id: photoId, width: 400, height: 300 }, { status: 201 }),
+      ["POST " + conversationBase + "/messages"]: () => Response.json({ code }, { status: 403 }),
+    }));
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    await interact(() => requiredButton("Chat actions").click());
+    await interact(() => requiredButton("Add a photo").click());
+    await choose(new File([new Uint8Array(8)], "IMG_0001.jpg", { type: "image/jpeg" }));
+    await interact(() => write("textarea", "Look"));
+    await interact(() => requiredButton("Send").click());
+    expect(container.querySelector(".chat-outbound")).toBeNull();
+    expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Look");
+    expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
+    expect(button("Remove photo")).toBeDefined();
   });
 
   it("shows a received photo, opens it full size with Save, and quotes it as Photo", async () => {

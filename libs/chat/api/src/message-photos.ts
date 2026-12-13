@@ -5,7 +5,7 @@ import type { MessagePhotos, PhotoPlace } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { APP_CONFIG, DATABASE } from "#platform/api";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
-import { claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "./chat-photo-records.js";
+import { claimedPhoto, claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "./chat-photo-records.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type ReadDatabase = Pick<Database, "select">;
@@ -23,6 +23,10 @@ export class ChatMessagePhotos implements MessagePhotos {
   size(db: ReadDatabase, communityId: string, messageId: string) {
     const photo = livePhoto(db, communityId, messageId);
     return photo ? { width: photo.width, height: photo.height } : null;
+  }
+
+  claimedPhotoId(db: ReadDatabase, communityId: string, messageId: string) {
+    return claimedPhoto(db, communityId, messageId)?.id ?? null;
   }
 
   release(tx: Transaction, communityId: string, messageId: string, now: Date) {

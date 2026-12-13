@@ -47,7 +47,7 @@ export class ChatPhotosService {
       const original = this.db.select().from(chatPhoto).where(and(
         eq(chatPhoto.communityId, communityId), eq(chatPhoto.uploaderId, member.id), eq(chatPhoto.operationKey, operationKey),
       )).get();
-      if (original && original.fingerprint !== fingerprint) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
+      if (original && (original.fingerprint !== fingerprint || original.place !== place)) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
       return original;
     };
     const original = replay();

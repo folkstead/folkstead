@@ -53,6 +53,11 @@ export function livePhoto(db: ReadDatabase, communityId: string, messageId: stri
   )).get();
 }
 
+// The photo a message claimed, even once it is discarded.
+export function claimedPhoto(db: ReadDatabase, communityId: string, messageId: string) {
+  return db.select({ id: chatPhoto.id }).from(chatPhoto).where(and(eq(chatPhoto.communityId, communityId), eq(chatPhoto.messageId, messageId))).get();
+}
+
 // Keeps the file of a photo for a report's evidence window, even if its message is removed meanwhile.
 export function retainPhoto(tx: WriteDatabase, photoId: string, until: Date) {
   const current = tx.select({ retainUntil: chatPhoto.retainUntil }).from(chatPhoto).where(eq(chatPhoto.id, photoId)).get()?.retainUntil;

@@ -149,6 +149,13 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
     composer.setAnnouncement(reason);
   }
 
+  /** Puts a photo that was not sent back in the composer, or frees it when the composer already holds another attachment. */
+  function restorePhoto(photo: ChatDraftPhoto) {
+    if (chatAttachment(key)) releaseAttachment(photo);
+    else if (mounted.current) composer.attach(photo);
+    else saveChatAttachment(key, photo);
+  }
+
   async function sendRequest(first: ChatSendAttempt) {
     if (sending.current) return;
     sending.current = true;
@@ -181,13 +188,14 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
       if (request.attachment?.kind === "photo" && photoReason) {
         if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) returnPhoto(request, request.attachment, photoReason, refused);
       } else if (source.onSendRefused && (refused === "DIRECT_CONVERSATION_UNAVAILABLE" || refused === "DIRECT_MESSAGES_DISABLED")) {
-        // Retrying cannot help, so the words go back to the draft and the conversation says why it is closed.
+        // Retrying cannot help, so the words and any photo go back to the draft and the conversation says why it is closed.
         saveChatOutbound(key, undefined);
         if (mounted.current) {
           setOutboundState(undefined);
           composer.setDraft((current) => current ? request.body + "\n" + current : request.body);
           if (request.quoteMessageId) composer.setReplyState(chatReply(key));
         }
+        if (request.attachment?.kind === "photo") restorePhoto(request.attachment);
         source.onSendRefused(refused);
       } else if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) setOutbound({ ...request, status: "failed" });
     } finally {
