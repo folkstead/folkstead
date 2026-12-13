@@ -370,6 +370,107 @@ Slices 7 to 9.
 journey showing that a community with the directory off makes no directory
 request.
 
+#### Implementation
+
+Settled while building this slice. Slices 4, 5, and 7 to 9 build on these.
+
+**Areas** are the places a community's tabs lead to. `libs/contracts/src/areas.ts`
+lists them once, in today's tab order: Home, Meetups, Chat, Discussions,
+Members, Profile, and Admin.
+
+- An area names the feature that switches it, or none. Members names
+  `members-directory` and takes its tab from that record. Home, Profile, and
+  Admin are core (decision 2) and name none. Meetups, Chat, and Discussions
+  name none yet and carry a record-like `contributes` of their own.
+- **To make an area switchable** (Slices 7 to 9): add the feature record, move
+  the area's `contributes` into it, and name the feature on the area. Tabs,
+  Home, unread totals, the switcher, and the shell then follow the switch with
+  no other change.
+- `contributes` gains `homeCards` (each card's id and its slot on Home) and
+  `unread` (the area counts unread items). Admin is marked owner-only.
+- Everything shared asks the same helpers: which areas are on for a community
+  and role, and their tabs in order. The helpers take the list of areas as an
+  argument, so tests turn each area off before it has a real switch, and
+  Slice 4 passes the owner's order to the one function that returns the tabs.
+- The first three tabs fill the phone bar and the rest go under More
+  (decision 10). That is today's bar: Home, Meetups, Chat.
+
+**On the web**, `apps/web/src/areas.tsx` attaches code to each area by id, as
+Slice 1 settled for anything that needs code: the tab's route and phone icon,
+the unread watcher, work that runs while the community is open, work that runs
+for the signed-in account, the Home card components, and the paths that are
+safe to return to after sign-in. The app composes features, so no feature
+imports another for this.
+
+- Both tab bars are drawn from one list by one component. An area that is off
+  has no tab.
+- An area's unread watcher and background work are components the frame mounts
+  only while the area is on. Chat's unread count and arrival sounds move there,
+  so a community with Chat off opens no stream and makes no unread request. The
+  tab's count stays with the area's own web code, because Chat updates it live
+  from direct messages and read positions.
+- The shell starts account-wide work, the phone calendar sync and the sound
+  unlock, from the same list and names no feature. Skipping communities that
+  have Meetups off inside the sync is Slice 8's, as that slice says.
+- The sign-in redirect list is the union of each area's own paths and the core
+  paths. It accepts exactly what it accepted before. It cannot follow a
+  community's switches, because nobody is signed in yet; an area that is off
+  shows the unavailable page after sign-in.
+- The community switcher sends a member to the same area in the next community
+  when that area is on there, and to Home otherwise, for every area.
+- `/c/:slug/members`, "Back to Members", and "View member directory" ask
+  whether the Members area is on, not the feature by name.
+
+**Home** is one request (decision 20). `GET /api/communities/:id/home` returns
+one entry of data for each enabled area that contributes, and Home draws each
+area's cards in their slots: main panels, the grouped panel, and the actions
+beside Purpose and Guidelines. Purpose, Guidelines, the required-profile card,
+and "Invite someone" are core and always shown.
+
+- Meetups contributes Next Meetup, Meetup Updates, and Needs Your Reply from
+  what `GET .../meetups/priorities` returned; that endpoint is removed. Chat
+  contributes Announcements & Chat. Discussions contributes the "Go to
+  Discussions" action and needs no data.
+- One request means one failure: when Home cannot load, every data card shows
+  its error and one retry reloads them all. Before, Chat's card failed and
+  retried apart from the Meetups cards.
+- With no enabled area that needs data, Home makes no request.
+
+**On the API**, core owns one typed interface, `AreaSource`, in the Communities
+library: an area's Home data and its unread counts for a batch of memberships.
+Meetups and Chat each implement it, the app passes the list to
+`CommunitiesModule`, and the default is an empty list (decision 18).
+
+- Core checks the switch before it calls a source, from the row the membership
+  check already loaded, so a source is never called for a community where its
+  area is off. This is where decision 18's "each implementer checks its own
+  switch" is kept for these read-only contributions: the area names its
+  feature, so one check in core covers every source and none can forget it.
+  Extension points that write still check their own.
+- `GET /api/me/communities/unread`, which the switcher reads, moves from Chat
+  to core and sums each source's counts for the communities where its area is
+  on. Sources are called inside core's one read transaction and only read.
+- The Communities Dashboard keeps its three endpoints and their sections. Each
+  query now takes only the member's communities where its area is on, from a
+  shared helper that reads the switches in the application, not with a JSON
+  function in SQL (decision 30). Composing the dashboard into one response is
+  left until an area on it is switchable (Slices 8 and 9).
+
+Reference: Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee).
+
+| Behaviour | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| One list of destinations drawn by one component for the header bar and the phone bar, with an admin-only entry | [`client/src/main.tsx#L45-L52`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L45-L52), [`#L432-L447`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L432-L447) | One list, one component, an owner-only entry | The list is filtered by each community's switches, which Virtue Crew does not have. The phone bar keeps Folkstead's three tabs and More, as recorded in the [reference findings](reference-findings.md#mobile-community-navigation) |
+| The Chat entry carries the unread count and describes it to assistive technology | [`client/src/main.tsx#L437-L443`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L437-L443) | Count on the tab, capped at 99+, with a spoken description | Any area can declare a count, and nothing is checked for an area that is off |
+| Home loads one response that the server composes | [`client/src/home.tsx#L159`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/home.tsx#L159) | One request for Home | The response holds one entry for each enabled area, not one fixed shape, so an area that is off adds no query and no card |
+| The shell opens the Chat connection for every member | [`client/src/main.tsx#L278`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L278) | Unread counts and arrival sounds start with the community frame | They start only where Chat is on |
+
+Verify with the contract spec for areas, the API specs for unread totals, Home,
+and the dashboard helper across two communities with different switches, the
+component journeys for the tab bars and Home with each area off, and the
+browser journey with the directory off at 320px and desktop width.
+
 ### Slice 4: Navigation order
 
 - **Status:** in progress
