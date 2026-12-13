@@ -410,7 +410,7 @@ confirming that a community with Meetups off requests no Meetups chunk.
 
 ### Slice 6: Plans, availability, and the staff page
 
-- **Status:** in progress
+- **Status:** merged in #237
 - **Depends on:** Slice 1
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
