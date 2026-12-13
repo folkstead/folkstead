@@ -893,7 +893,7 @@ Feature moves:
     Route hooks use `OwnRouter`.
   - **Journey scope.** `meetups: []`: every journey opens Your Communities,
     whose dashboard reads the Meetups API, and joining lands on Home.
-- **P4 Chat: implemented in #N.** `libs/chat/{contracts,web,api}`
+- **P4 Chat: implemented in [#200](https://github.com/folkstead/folkstead/pull/200).** `libs/chat/{contracts,web,api}`
   (`feature:chat`, reaching Communities, Direct Messages, Discussions, Meetups,
   Members, Messaging, and Profile Dates; only the apps import it). The API is
   `ChatModule.register(...)` as before, with the reports (including
