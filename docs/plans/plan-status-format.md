@@ -190,6 +190,41 @@ with a message that shows the new one, every plan is converted in the same PR,
 and the template, `AGENTS.md`, and the skills describe the new shape. Agents
 stay the primary readers; the query output is unchanged.
 
+### Slice 5: Summarize merged slices
+
+- **Status:** merged in #210
+- **Depends on:** Slice 4
+
+Authorized by the user on Dec 12, 2026. About half of all plan text describes slices that have already merged (5,297 of
+10,827 lines on Dec 12, 2026), and agents still read it. Folkstead keeps one
+file per plan, and each merged slice shrinks to a short summary:
+
+- The heading stays, so links into the slice still resolve, and the field list
+  stays as it is.
+- The rest becomes one to three lines on what shipped and anything later work
+  relies on. The full text stays in the PR and in git history, which the
+  `merged in #N` item points to.
+- Before a slice is summarized, every lasting decision or constraint in it moves
+  to the plan's decisions section, or to the
+  [engineering principles](../engineering-principles.md) when it applies beyond
+  the plan. Nothing an open or future slice needs may exist only in the
+  summarized text.
+- Summaries land in a separate cleanup PR for one plan, opened when no open PR
+  touches that plan, such as at the end of a parallel run. A slice's own PR
+  does not summarize it, because reviewers need the detail.
+- Plans whose own status is `complete` or `superseded` stay as they are, since
+  the index keeps agents away from them, unless agents still read them: when
+  skills, code comments, or other plans point into them for current rules.
+
+This slice pilots the rule on the
+[CI conflicts and monorepo structure](ci-and-monorepo-structure.md) plan, where
+merged slices were about 92% of the text (1,603 lines, now 451). The plan is
+`complete`, but skills, code comments, and the engineering principles still
+point into it for migration, library, and remote cache rules, so its lasting
+rules now sit in its Decisions section. A plan that holds too many active slices
+is split by scope into separate plans instead; plans keep one layout, one file
+each.
+
 ## Considered and set aside
 
 - **GitHub issues for slice status.** Piloted and reverted (PRs #188 and
@@ -204,8 +239,10 @@ stay the primary readers; the query output is unchanged.
   without the rest of its plan. But it reverses the rule of adding slices to
   the area's existing plan, separates slices from the decisions they rely on,
   turns short slices into many tiny files, and the status rules already
-  remove the shared rows. Revisit if plan conflicts return or agents keep
-  loading large plans for one slice; a script can turn each field list into
+  remove the shared rows. Supporting it beside one file per plan would give
+  tools and agents two layouts to handle. Summarizing merged slices and
+  splitting plans by scope keep plans small instead; revisit only if a plan is
+  still too large after both. A script can turn each field list into
   frontmatter.
 - **Frontmatter for the plan's own status.** It would give plans a second
   format next to the slice field lists and separate the state from its
