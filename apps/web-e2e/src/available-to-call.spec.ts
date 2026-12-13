@@ -48,14 +48,14 @@ test.beforeAll(async ({ browser }) => {
   bob = await member(browser, phone);
   await signUp(owner, "call-owner@example.test");
   await createCommunity(owner, first.name, "Garden owner");
-  // New communities start with Available to call off.
-  await setFeature(owner, first.slug, "Available to Call", "On");
   const aliceLink = await invite(owner, "call-alice@example.test");
   const bobLink = await invite(owner, "call-bob@example.test");
+  // New communities start with Available to call off.
+  await setFeature(owner, first.slug, "Available to Call", "On");
   await goToYourCommunities(owner);
   await createCommunity(owner, second.name, "Orchard owner");
-  await setFeature(owner, second.slug, "Available to Call", "On");
   const secondLink = await invite(owner, "call-alice@example.test");
+  await setFeature(owner, second.slug, "Available to Call", "On");
   await signUp(alice, "call-alice@example.test", new URL(aliceLink).pathname);
   await join(alice, first.name, aliceName);
   await signUp(bob, "call-bob@example.test", new URL(bobLink).pathname);

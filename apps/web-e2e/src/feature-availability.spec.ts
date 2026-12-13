@@ -50,7 +50,7 @@ for (const { name, viewport, narrow } of sizes) {
       await expect(staff.getByText("No changes yet.", { exact: true })).toBeVisible();
       if (narrow) expect(await noSidewaysScroll(staff)).toBe(true);
       const directory = staff.getByLabel("Members Directory", { exact: true });
-      await expect(staff.getByText("Available to this community.", { exact: true })).toBeVisible();
+      await expect(staff.getByLabel("Members Directory", { exact: true })).toHaveAccessibleDescription("Available to this community.");
       await directory.selectOption({ label: "Not available" });
       await staff.getByRole("button", { name: "Save changes", exact: true }).click();
       await expect(staff.getByText(`${communityA.name} saved.`, { exact: true })).toBeVisible();
@@ -88,7 +88,7 @@ for (const { name, viewport, narrow } of sizes) {
       // Staff make it available again; the member's entry and the same directory return.
       await staff.getByLabel("Members Directory", { exact: true }).selectOption({ label: "Follow plan" });
       await staff.getByRole("button", { name: "Save changes", exact: true }).click();
-      await expect(staff.getByText("Available to this community.", { exact: true })).toBeVisible();
+      await expect(staff.getByLabel("Members Directory", { exact: true })).toHaveAccessibleDescription("Available to this community.");
       await expect(changes.getByText("Members Directory changed from Not available to Follow plan.", { exact: true })).toBeVisible();
       await memberA.goto(`/c/${communityA.slug}/home`);
       await expect(await membersEntry(memberA, narrow)).toBeVisible();

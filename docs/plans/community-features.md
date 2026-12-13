@@ -453,7 +453,7 @@ on the whole app. A feature joins with one entry in
 `apps/api/src/features/feature-suite.ts`: its id, its endpoints, and, when it
 contributes to a shared screen, how to set one up and how to read it back.
 For every entry the suite checks that off answers 404 and contributes
-nothing, that all on and each feature off alone behave, that two communities
+nothing, whether the owner turned it off or staff locked it (Slice 6), that all on and each feature off alone behave, that two communities
 with different switches do not affect each other, and that a block or a
 suspension hides a contribution about a member.
 
