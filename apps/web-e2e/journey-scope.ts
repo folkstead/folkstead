@@ -19,6 +19,19 @@ export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>>
   communities: [],
   // Every community page's frame shows Chat's unread total, which includes the Direct Messages unread summary.
   "direct-messages": [],
+  // Reached from its own pages and from Chat, whose messages show a shared topic through ConversationsService. These
+  // journeys open neither: only Home, Admin, Members, and profiles, which never call Discussions.
+  discussions: [
+    "community-themes.spec.ts",
+    "member-access.spec.ts",
+    "member-names.spec.ts",
+    "profile-contacts.spec.ts",
+    "profile-dates.spec.ts",
+    "profile-required.spec.ts",
+    "profile-widgets.spec.ts",
+    "selected-members.spec.ts",
+    "volunteer-interests.spec.ts",
+  ],
   // Creating a community lands on Admin's Members & Invitations, which lists each member's access.
   members: [],
   // Joining a community lands on Home, whose required-profile card calls the Profile Dates API.

@@ -6,7 +6,7 @@ import {
 } from "../../../../libs/contracts/src/chat.js";
 import type { ChatMessage } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { replyPageSchema, replySchema, threadDetailSchema, threadPageSchema, threadSchema } from "../../../../libs/contracts/src/conversation.js";
+import { replyPageSchema, replySchema, threadDetailSchema, threadPageSchema, threadSchema } from "#discussions/contracts";
 import { everyoneMentionError, mentionSuggestionsSchema } from "../../../../libs/contracts/src/mention.js";
 import { chatMessageMention, replyMention, threadMention } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";

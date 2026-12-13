@@ -4,7 +4,7 @@ import type { MentionSpan, ReadMentions } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { activeCommunityMember } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
-import { replyMention, threadMention } from "../db/schema.js";
+import { replyMention, threadMention } from "./schema.js";
 
 type ReadDatabase = Pick<Database, "select">;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];

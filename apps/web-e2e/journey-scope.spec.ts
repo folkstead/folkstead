@@ -118,6 +118,11 @@ describe("journeysOutsideFeature", () => {
       const source = readFileSync(fileURLToPath(new URL("src/" + journey, import.meta.url)), "utf8");
       expect(source, journey).not.toMatch(/meetup|usual.?times|suggested/i);
     }
+    // Discussions are reached through their pages and through Chat, which shows shared topics.
+    for (const journey of journeysOutsideFeature.discussions ?? []) {
+      const source = readFileSync(fileURLToPath(new URL("src/" + journey, import.meta.url)), "utf8");
+      expect(source, journey).not.toMatch(/discussion|conversation|thread|\/chat|meetup/i);
+    }
   });
 
   it("reads the Nx graph file", () => {

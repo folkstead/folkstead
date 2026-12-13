@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
 import { chatEmojis } from "../../../../../libs/contracts/src/chat.js";
-import { thread } from "./conversations.js";
+// The table file itself: drizzle-kit cannot load the library entry, whose Nest decorators it does not compile.
+import { thread } from "#discussions/api/schema";
 import { community, membership, user } from "#platform/api/schema";
 import { meetup } from "./meetups.js";
 

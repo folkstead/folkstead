@@ -27,7 +27,7 @@ import { NotificationsPage } from "./routes/notifications";
 import { AuthPage } from "./routes/auth";
 import { CommunityFrame } from "./routes/community-frame";
 import { CommunitySwitcher } from "./routes/community-switcher";
-import { discussionRoutes } from "./features/discussions/routes";
+import { discussionRoutes } from "#discussions/web";
 import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
 import { InvitationUnavailable, JoinPage } from "./routes/join";

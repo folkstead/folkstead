@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, lt, lte, or, sql } from "drizzle-orm";
-import type { CreateReply, CreateThread, Reply, SetOutcome, SharedThread, Thread, ThreadDetail } from "../../../../libs/contracts/src/conversation.js";
+import type { SharedThread } from "#contracts/chat";
+import type { CreateReply, CreateThread, Reply, SetOutcome, Thread, ThreadDetail } from "#discussions/contracts";
 import { resolveMentions } from "#messaging/api";
 import { readReplyMentions, readThreadMentions, saveReplyMentions, saveThreadMentions } from "./mentions.js";
 import type { Database } from "#platform/api";
 import { MembershipGuard, DATABASE } from "#platform/api";
 import { membership } from "#platform/api/schema";
-import { reply, thread, threadOutcome } from "../db/schema.js";
+import { reply, thread, threadOutcome } from "./schema.js";
 
 const pageSize = 20;
 

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { chatMessageSchema } from "../../../../libs/contracts/src/chat.js";
-import { replySchema, threadDetailSchema } from "../../../../libs/contracts/src/conversation.js";
+import { replySchema, threadDetailSchema } from "#discussions/contracts";
 import {
   everyoneMention, everyoneMentionError, mentionSuggestionLimit, mentionSuggestionsQuerySchema, mentionSuggestionsSchema, messageMentionSchema,
 } from "../../../../libs/contracts/src/mention.js";

@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { replyPageSchema, replySchema, threadDetailSchema, threadListItemSchema, threadPageSchema, threadSchema } from "../../../../libs/contracts/src/conversation.js";
-import { reply, thread, threadOutcome } from "../db/schema.js";
-import { openTestApp } from "../testing/test-app.js";
-import { communityLogo, membership, user } from "#platform/api/schema";
-import type { TestApp } from "../testing/test-app.js";
+import { replyPageSchema, replySchema, threadDetailSchema, threadListItemSchema, threadPageSchema, threadSchema } from "#discussions/contracts";
+import { openFeatureTestApp } from "#platform/api-testing";
+import type { FeatureTestApp } from "#platform/api-testing";
+import { communityLogo, membership } from "#platform/api/schema";
+import { ConversationsModule } from "./conversations.module.js";
+import { reply, thread, threadOutcome } from "./schema.js";
 
-let app: TestApp;
+let app: FeatureTestApp;
 let cookie: string;
 let outsider: string;
 let first: string;
@@ -20,31 +20,19 @@ let member: string;
 let memberId: string;
 
 beforeAll(async () => {
-  app = await openTestApp();
-  await app.register("author@example.test");
-  await app.register("outsider@example.test");
-  await app.register("member@example.test");
-  cookie = await app.signIn("author@example.test");
-  outsider = await app.signIn("outsider@example.test");
-  member = await app.signIn("member@example.test");
-  async function create(name: string, displayName: string) {
-    const response = await app.request("/api/communities", {
-      cookie, headers: { "idempotency-key": randomUUID() }, json: { name, purpose: "Shared conversation", guidelines: "Respect everyone.", displayName, theme: "grove" },
-    });
-    expect(response.status).toBe(201);
-    return communitySchema.parse(await response.json()).id;
-  }
-  first = await create("First room", "First profile");
-  second = await create("Second room", "Second profile");
-  third = await create("Third room", "Third profile");
-  fourth = await create("Fourth room", "Fourth profile");
-  fifth = await create("Fifth room", "Fifth profile");
-  const account = app.db.select().from(user).where(eq(user.email, "member@example.test")).get();
-  if (!account) throw new Error("Missing member account");
-  memberId = randomUUID();
-  app.db.insert(membership).values({
-    id: memberId, communityId: first, accountId: account.id, displayName: "Member profile", role: "member", createdAt: new Date(),
-  }).run();
+  app = await openFeatureTestApp((db, auth) => [ConversationsModule.register(db, auth)]);
+  const author = app.register("author@example.test");
+  app.register("outsider@example.test");
+  const memberAccount = app.register("member@example.test");
+  cookie = app.signIn("author@example.test");
+  outsider = app.signIn("outsider@example.test");
+  member = app.signIn("member@example.test");
+  first = app.createCommunity(author, "First room", "First profile");
+  second = app.createCommunity(author, "Second room", "Second profile");
+  third = app.createCommunity(author, "Third room", "Third profile");
+  fourth = app.createCommunity(author, "Fourth room", "Fourth profile");
+  fifth = app.createCommunity(author, "Fifth room", "Fifth profile");
+  memberId = app.join(first, memberAccount, "Member profile");
 });
 afterAll(async () => app?.close());
 

@@ -1,0 +1,13 @@
+{
+  "name": "discussions-web",
+  "projectType": "library",
+  "tags": ["layer:web", "feature:discussions"],
+  "sourceRoot": "libs/discussions/web/src",
+  "targets": {
+    "lint": { "command": "eslint libs/discussions/web" },
+    "typecheck": {
+      "command": "tsc -p libs/discussions/web && node tools/check-library-declarations.ts libs/discussions/web",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { createCommunitySchema } from "@folkstead/contracts/community";
-import { createReplySchema, createThreadSchema } from "@folkstead/contracts/conversation";
+import { createReplySchema, createThreadSchema } from "#discussions/contracts";
 import { createMeetupSchema } from "@folkstead/contracts/meetup";
 import { profileDateSettingsSchema } from "#profile-dates/contracts";
 

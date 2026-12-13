@@ -1,0 +1,13 @@
+{
+  "name": "discussions-contracts",
+  "projectType": "library",
+  "tags": ["layer:contracts", "feature:discussions"],
+  "sourceRoot": "libs/discussions/contracts/src",
+  "targets": {
+    "lint": { "command": "eslint libs/discussions/contracts" },
+    "typecheck": {
+      "command": "tsc -p libs/discussions/contracts && node tools/check-library-declarations.ts libs/discussions/contracts",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    }
+  }
+}

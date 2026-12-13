@@ -11,8 +11,8 @@ import {
   threadDetailSchema,
   threadPageSchema,
   threadSchema,
-} from "@folkstead/contracts/conversation";
-import type { Reply, ThreadDetail } from "@folkstead/contracts/conversation";
+} from "#discussions/contracts";
+import type { Reply, ThreadDetail } from "#discussions/contracts";
 import { Avatar, BackLink, Button, Chip, EmptyState, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { api, formatPostedAt, NoticeContext, useAction, useCreateOperation, useOlderPages, useRefreshedResource } from "#platform/web";
