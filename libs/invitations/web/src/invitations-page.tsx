@@ -5,8 +5,8 @@ import {
   invitationsSchema,
   generatedInvitationSchema,
   issueInvitationSchema,
-} from "@folkstead/contracts/invitation";
-import type { Invitation } from "@folkstead/contracts/invitation";
+} from "#invitations/contracts";
+import type { Invitation } from "#invitations/contracts";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Chip, Field, InlineError } from "@folkstead/ui/controls";
 import { api, apiAction, ApiError, communityLogo, communityPath, CommunityPreview, isNative, jsonPost, urls, useAction } from "#platform/web";

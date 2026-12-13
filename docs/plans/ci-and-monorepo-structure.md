@@ -930,6 +930,39 @@ Feature moves:
     `chat-web` 157 (485 before).
   - **Journey scope.** `chat: []`: every community page's frame reads Chat's
     unread summary, and the community switcher reads its unread totals.
+- **P6 Invitations: implemented in #N.** `libs/invitations/{contracts,web,api}`
+  (`feature:invitations`, reaching Chat and Communities; only the apps import
+  it). The API is `InvitationsModule.register(db, auth, config, mail,
+  communities)`: it provides `MAIL` (the app's implementation and local inbox),
+  `APP_CONFIG` declaring only `origin`, and imports Chat's
+  `ChatFeedWakeupsModule` and the app's one registered Communities module.
+  Contract names, API paths, responses, and status codes are unchanged; the
+  service and controller changed only their imports. Notable:
+  - **Contracts.** All of `invitation.ts` moved (`#invitations/contracts`);
+    no shared library read it. The browser journeys' fixtures import it too.
+  - **No tables-only alias.** No app schema file references `invitation`;
+    `apps/api/src/db/schema.ts` re-exports it from `#invitations/api` for the
+    demo. `drizzle.config.ts` lists the library schema; `db:generate` reports
+    no changes.
+  - **The `/invitations/$token` route stays in `router.tsx`.** It hangs off the
+    root route and redirects to the shell's sign-in, so it imports `JoinPage`,
+    `InvitationUnavailable`, and `invitationPreviewSchema` from the libraries.
+    Community Admin imports `InvitationsPage` and `requestInvitations` from
+    `#invitations/web` until P7 moves it.
+  - **Specs.** The 8 invitation specs run in `invitations-api` on
+    `openFeatureTestApp`, with a capturing `MailService`. Two tests were added
+    there: a preview and an acceptance reveal none of the recipient's other
+    memberships, and an owner of two communities cannot revoke, retry, or list
+    one community's invitation through the other's path. The
+    `Cache-Control: no-store` check needs the app's `/api` middleware, so it
+    became `apps/api/src/invitations/invitation-caching.spec.ts`, which also
+    checks the app's mail service and origin. The web journey spec stays in
+    `apps/web`, so `invitations-web` has no test target. Tests: API 318 and
+    `invitations-api` 10 (325 before, plus 3); web 328, unchanged. The built
+    CSS is byte-identical; no CSS belonged only to these pages.
+  - **Journey scope.** `invitations: []`: every journey either joins through
+    an invitation or creates a community, which lands on Admin's Members &
+    Invitations and reads the invitations API.
 
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.

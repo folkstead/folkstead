@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { communitySchema } from "@folkstead/contracts/community";
+import type * as Invitations from "#invitations/web";
 import type * as Platform from "#platform/web";
 
 const open = vi.fn<(options: { url: string }) => Promise<void>>(() => Promise.resolve());
@@ -123,9 +124,9 @@ describe("URLs that leave the page", () => {
   it("points native invitation links at the website and leaves browser links alone", async () => {
     const generated = "http://127.0.0.1:5173/invitations/abc_123?x=1";
     await load(true);
-    expect((await import("./routes/invitations")).shareInvitationUrl(generated)).toBe("https://folkstead.app/invitations/abc_123?x=1");
+    expect((await vi.importActual<typeof Invitations>("#invitations/web")).shareInvitationUrl(generated)).toBe("https://folkstead.app/invitations/abc_123?x=1");
     await load(false);
-    expect((await import("./routes/invitations")).shareInvitationUrl(generated)).toBe(generated);
+    expect((await vi.importActual<typeof Invitations>("#invitations/web")).shareInvitationUrl(generated)).toBe(generated);
   });
 });
 

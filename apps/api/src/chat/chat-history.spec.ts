@@ -6,7 +6,7 @@ import { chatChangesSchema, chatMessageSchema, chatPageSchema } from "../../../.
 import type { ChatMessage } from "../../../../libs/contracts/src/chat.js";
 import { dashboardUnreadCommunitiesSchema } from "#communities/contracts";
 import { chatHistorySettingSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
-import { invitationPreviewSchema } from "../../../../libs/contracts/src/invitation.js";
+import { invitationPreviewSchema } from "#invitations/contracts";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { chatReadPosition } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";

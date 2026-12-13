@@ -1,0 +1,17 @@
+{
+  "name": "invitations-api",
+  "projectType": "library",
+  "tags": ["layer:api", "feature:invitations"],
+  "sourceRoot": "libs/invitations/api/src",
+  "targets": {
+    "lint": { "command": "eslint libs/invitations/api" },
+    "typecheck": {
+      "command": "tsc -p libs/invitations/api && node tools/check-library-declarations.ts libs/invitations/api",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
+    "test": {
+      "command": "vitest run --config libs/invitations/api/vitest.config.ts",
+      "inputs": ["default", "^default", "{workspaceRoot}/apps/api/migrations/**/*"]
+    }
+  }
+}

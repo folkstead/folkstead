@@ -3,7 +3,7 @@ import type { ErrorComponentProps, ParsedLocation } from "@tanstack/react-router
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { communitiesSchema, communitySchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
-import { invitationPreviewSchema } from "@folkstead/contracts/invitation";
+import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "#chat/contracts";
 import { Button, PageHeader, Toast } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
@@ -26,7 +26,7 @@ import { CommunitySwitcher } from "./routes/community-switcher";
 import { discussionRoutes } from "#discussions/web";
 import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
-import { InvitationUnavailable, JoinPage } from "./routes/join";
+import { InvitationUnavailable, JoinPage } from "#invitations/web";
 import { CommunityHomePage } from "./routes/community-home";
 import { membersRoutes } from "#members/web";
 import { StaffReportPage, StaffReportsPage } from "./routes/staff-reports";

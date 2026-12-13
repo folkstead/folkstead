@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import { communitySchema } from "../../../libs/contracts/src/community.js";
 import { createOperationHeader } from "../../../libs/contracts/src/create-operation.js";
-import { generatedInvitationSchema } from "../../../libs/contracts/src/invitation.js";
+import { generatedInvitationSchema } from "#invitations/contracts";
 
 const password = "local-e2e-strong-password";
 export const guidelines = "Respect privacy and give everyone room to join the conversation.";

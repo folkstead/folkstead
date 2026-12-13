@@ -31,6 +31,8 @@
     { "path": "../../libs/meetups/api" },
     { "path": "../../libs/meetups/contracts" },
     { "path": "../../libs/chat/api" },
-    { "path": "../../libs/chat/contracts" }
+    { "path": "../../libs/chat/contracts" },
+    { "path": "../../libs/invitations/api" },
+    { "path": "../../libs/invitations/contracts" }
   ]
 }

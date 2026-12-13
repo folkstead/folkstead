@@ -1,0 +1,13 @@
+{
+  "name": "invitations-contracts",
+  "projectType": "library",
+  "tags": ["layer:contracts", "feature:invitations"],
+  "sourceRoot": "libs/invitations/contracts/src",
+  "targets": {
+    "lint": { "command": "eslint libs/invitations/contracts" },
+    "typecheck": {
+      "command": "tsc -p libs/invitations/contracts && node tools/check-library-declarations.ts libs/invitations/contracts",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { chatHistoryAccessSchema, displayNameSchema } from "./community.js";
+import { chatHistoryAccessSchema, displayNameSchema } from "#contracts/community";
 
 export const issueInvitationSchema = z.object({
   email: z.email().max(254).trim().transform((email) => email.toLowerCase()),
