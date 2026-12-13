@@ -5,7 +5,7 @@ import {
   chatChangesSchema, chatMessageSchema, chatPageSchema, chatSearchPageSchema, chatUnreadSummarySchema,
 } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { threadSchema } from "../../../../libs/contracts/src/conversation.js";
+import { threadSchema } from "#discussions/contracts";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { chatChange, chatMessage, chatMessageThread, thread } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";

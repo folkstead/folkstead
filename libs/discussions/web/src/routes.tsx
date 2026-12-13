@@ -1,7 +1,7 @@
 import { createRoute } from "@tanstack/react-router";
-import { replyPageSchema, threadDetailSchema, threadPageSchema } from "@folkstead/contracts/conversation";
+import { replyPageSchema, threadDetailSchema, threadPageSchema } from "#discussions/contracts";
 import { api, routeResourceError } from "#platform/web";
-import type { CommunityParent } from "#platform/web";
+import type { CommunityParent, OwnRouter } from "#platform/web";
 import { ConversationsPage, ThreadPage } from "./discussions";
 import { threadPath, threadsPath } from "./resource";
 
@@ -13,7 +13,8 @@ export function discussionRoutes(community: CommunityParent) {
       threadsPath(context.community.id), threadPageSchema, { signal: abortController.signal },
     ).catch(routeResourceError),
     component: function Conversations() {
-      return <ConversationsPage community={conversations.useRouteContext().community} initial={conversations.useLoaderData()} />;
+      const current = conversations.useRouteContext<OwnRouter<typeof conversations>>().community;
+      return <ConversationsPage community={current} initial={conversations.useLoaderData<OwnRouter<typeof conversations>>()} />;
     },
   });
 
@@ -29,8 +30,8 @@ export function discussionRoutes(community: CommunityParent) {
       return { topic, replies };
     },
     component: function Thread() {
-      const { topic, replies } = thread.useLoaderData();
-      return <ThreadPage key={topic.id} community={thread.useRouteContext().community} thread={topic} initial={replies} />;
+      const { topic, replies } = thread.useLoaderData<OwnRouter<typeof thread>>();
+      return <ThreadPage key={topic.id} community={thread.useRouteContext<OwnRouter<typeof thread>>().community} thread={topic} initial={replies} />;
     },
   });
 

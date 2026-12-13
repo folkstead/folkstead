@@ -1,7 +1,13 @@
 import { z } from "zod";
-import { sharedThreadSchema } from "./conversation.js";
 import { sharedMeetupSchema } from "./meetup.js";
 import { messageMentionSchema } from "./mention.js";
+
+// A Discussions topic shared into Chat: the shared contracts keep it while Chat is in the app (see P2a in docs/plans/ci-and-monorepo-structure.md).
+export const sharedThreadSchema = z.discriminatedUnion("available", [
+  z.object({ available: z.literal(true), id: z.uuid(), title: z.string() }),
+  z.object({ available: z.literal(false) }),
+]);
+export type SharedThread = z.infer<typeof sharedThreadSchema>;
 
 export const chatFeedSchema = z.enum(["community", "announcements"]);
 export type ChatFeed = z.infer<typeof chatFeedSchema>;

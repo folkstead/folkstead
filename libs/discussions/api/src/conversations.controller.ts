@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Inject, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { createReplySchema, createThreadSchema, cursorQuerySchema, setOutcomeSchema, threadListQuerySchema } from "../../../../libs/contracts/src/conversation.js";
-import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
+import { createReplySchema, createThreadSchema, cursorQuerySchema, setOutcomeSchema, threadListQuerySchema } from "#discussions/contracts";
+import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { ConversationsService } from "./conversations.service.js";
 

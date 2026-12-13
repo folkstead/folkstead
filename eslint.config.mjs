@@ -36,6 +36,7 @@ const features = {
   "profile-dates": ["members"],
   "usual-times": [],
   communities: [],
+  discussions: ["messaging"],
   messaging: [],
   "direct-messages": ["messaging"]
 };

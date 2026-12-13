@@ -12,7 +12,7 @@ import type { Database } from "#platform/api";
 import { messageExcerpt } from "../../../../libs/contracts/src/message-markdown.js";
 import { chatMeetupQuote, chatPhotoQuote, chatQuoteExcerptLength, chatThreadQuote } from "../../../../libs/contracts/src/chat.js";
 import { chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition, meetup } from "../db/schema.js";
-import { ConversationsService } from "../conversations/conversations.service.js";
+import { ConversationsService } from "#discussions/api";
 import { MeetupsService } from "../meetups/meetups.service.js";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "./chat-photo-records.js";

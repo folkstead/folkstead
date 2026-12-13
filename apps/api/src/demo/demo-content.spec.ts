@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { chatPageSchema, chatPinsPageSchema } from "../../../../libs/contracts/src/chat.js";
 import { communitiesDashboardSchema, dashboardUnreadCommunitiesSchema } from "#communities/contracts";
 import { communitiesSchema } from "../../../../libs/contracts/src/community.js";
-import { threadDetailSchema, threadPageSchema } from "../../../../libs/contracts/src/conversation.js";
+import { threadDetailSchema, threadPageSchema } from "#discussions/contracts";
 import { demoPersonas } from "../../../../libs/contracts/src/demo.js";
 import { memberAccessListSchema, memberDirectorySchema } from "#members/contracts";
 import { meetupBallotListSchema } from "../../../../libs/contracts/src/meetup-ballot.js";

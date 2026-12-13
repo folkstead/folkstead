@@ -15,7 +15,7 @@ import { accountChangedCode, accountHeader } from "../../../libs/contracts/src/a
 import { createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
 import { CommunitiesModule, logoMaxBytes } from "#communities/api";
-import { ConversationsModule } from "./conversations/conversations.module.js";
+import { ConversationsModule } from "#discussions/api";
 import { chatPhotoMaxBytes } from "../../../libs/contracts/src/chat.js";
 import { openDatabase } from "./db/database.js";
 import { InvitationsController } from "./invitations/invitations.controller.js";

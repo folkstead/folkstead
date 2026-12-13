@@ -1,0 +1,17 @@
+{
+  "name": "discussions-api",
+  "projectType": "library",
+  "tags": ["layer:api", "feature:discussions"],
+  "sourceRoot": "libs/discussions/api/src",
+  "targets": {
+    "lint": { "command": "eslint libs/discussions/api" },
+    "typecheck": {
+      "command": "tsc -p libs/discussions/api && node tools/check-library-declarations.ts libs/discussions/api",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
+    "test": {
+      "command": "vitest run --config libs/discussions/api/vitest.config.ts",
+      "inputs": ["default", "^default", "{workspaceRoot}/apps/api/migrations/**/*"]
+    }
+  }
+}

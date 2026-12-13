@@ -25,6 +25,8 @@
     { "path": "../../libs/communities/web" },
     { "path": "../../libs/communities/contracts" },
     { "path": "../../libs/messaging/web" },
-    { "path": "../../libs/direct-messages/contracts" }
+    { "path": "../../libs/direct-messages/contracts" },
+    { "path": "../../libs/discussions/web" },
+    { "path": "../../libs/discussions/contracts" }
   ]
 }

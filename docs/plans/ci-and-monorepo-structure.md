@@ -831,6 +831,27 @@ Feature moves:
   - **Journey scope.** `"direct-messages": []`: every community page's frame
     reads the Direct Messages unread summary for Chat's unread total, so every
     journey reaches the feature's API.
+- **P2a Discussions: implemented in #N.** `libs/discussions/{contracts,web,api}`
+  (`feature:discussions`, reaching Messaging). The API is
+  `ConversationsModule.register(db, auth)`, with the thread, reply, outcome, and
+  mention tables and their mention persistence; the routes are
+  `discussionRoutes(community)`, now with `OwnRouter` route hooks. Chat imports
+  `ConversationsService` from `#discussions/api`. Contract names, API paths, and
+  routes are unchanged. Notable:
+  - **A tables-only alias, as in P2b.** Chat's schema needs `thread` for its
+    foreign key, so it imports `#discussions/api/schema`; drizzle-kit cannot
+    load the library entry's Nest code. `drizzle.config.ts` lists the library
+    schema; `db:generate` reports no changes.
+  - **`sharedThreadSchema` moved to the shared chat contracts.** Chat's message
+    contract (still shared) reads it, and shared libraries may not reach a
+    feature. It can return to Discussions when Chat's contracts move (P4).
+  - Specs: the 17 Discussions API tests run on `openFeatureTestApp` in
+    `discussions-api`; Chat's share and mention specs stay in `apps/api`. The
+    journey spec stays in `apps/web`. Tests: API 422 before, now API 405 and
+    discussions-api 17; web 588, unchanged. The built CSS is byte-identical
+    to `master`.
+  - Journey scope: the `discussions` entry skips 9 Members, Profile Dates, and
+    theme journeys that open neither Discussions nor Chat.
 
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.

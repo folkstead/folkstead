@@ -1,5 +1,6 @@
+// Discussions contracts: topics, replies, and outcomes. The topic a Chat message shares is in the shared chat contracts.
 import { z } from "zod";
-import { messageMentionSchema } from "./mention.js";
+import { messageMentionSchema } from "#contracts/mention";
 
 export const createThreadSchema = z.object({
   title: z.string().trim().min(1, "Enter a topic.").max(120),
@@ -51,9 +52,3 @@ export type ThreadListItem = z.infer<typeof threadListItemSchema>;
 export type SetOutcome = z.infer<typeof setOutcomeSchema>;
 export type ThreadDetail = z.infer<typeof threadDetailSchema>;
 export type Reply = z.infer<typeof replySchema>;
-
-export const sharedThreadSchema = z.discriminatedUnion("available", [
-  z.object({ available: z.literal(true), id: z.uuid(), title: z.string() }),
-  z.object({ available: z.literal(false) }),
-]);
-export type SharedThread = z.infer<typeof sharedThreadSchema>;
