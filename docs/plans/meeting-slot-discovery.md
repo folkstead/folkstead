@@ -38,7 +38,7 @@ Slice 1.
 | --- | --- | --- | --- |
 | 1. Usual times | A member marks when they are usually free, once for every community, and a line after an RSVP keeps it current | | PR #95 |
 | 2. Suggested times | **Find a time** and the proposal form suggest times with a count of members each suits | 1 | PR #109 |
-| 3. Decline reason | A member who answers No can give a reason with one press; the organizer sees totals | | #ISSUE-07 |
+| 3. Decline reason | A member who answers No can give a reason with one press; the organizer sees totals | | #186 |
 
 ## Preferred direction
 
@@ -174,7 +174,7 @@ community's separate totals, and a community where nobody has shared.
 ## Slice 3: Decline reason
 
 Authorized. Where the organizer sees the totals needs a mockup review before
-implementation. Tracked in #ISSUE-07.
+implementation. Tracked in #186.
 
 - When a member answers No, show the reasons as buttons under the question
   "What's in the way?", marked optional, with the line "The organizer sees
@@ -187,7 +187,7 @@ implementation. Tracked in #ISSUE-07.
 
 ## Slice 4: Available to call
 
-Proposed on Dec 12, 2026. Tracked in #ISSUE-08.
+Proposed on Dec 12, 2026. Tracked in #187.
 
 Reference: the `available-to-call` topic in Virtue Crew's
 [`help-content.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx)

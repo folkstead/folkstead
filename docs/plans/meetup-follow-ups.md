@@ -37,13 +37,13 @@ PR. Hands-on testing and explicit merge approval apply separately to each PR.
 | 6 | [Instant Upcoming and Past switching](#6-instant-upcoming-and-past-switching) | 1 and 5 for the Upcoming page | PR #76 |
 | 7 | [Upcoming and Past cross-fade](#7-upcoming-and-past-cross-fade) | 6. Optional | Not kept (PR #80) |
 | 8 | [Arrival note](#8-arrival-note) | Shipped Meetups | PR #128 |
-| 9 | [Welcome buddies](#9-welcome-buddies) | 8 | #ISSUE-01 |
+| 9 | [Welcome buddies](#9-welcome-buddies) | 8 | #180 |
 | 10 | [Private feedback](#10-private-feedback) | Shipped Meetups | PR #133 |
-| 11 | [Quick invites](#11-quick-invites) | Shipped Meetups | #ISSUE-02 |
-| 12 | [Activity ideas](#12-activity-ideas) | Shipped Meetups | #ISSUE-03 |
-| 13 | [Shared Meetup photos](#13-shared-meetup-photos) | Protected uploads from [Chat follow-ups](chat-follow-ups.md) Slice 1 | #ISSUE-04 |
-| 14 | [Video rooms](#14-video-rooms) | A cost decision in [monetization](monetization.md) | #ISSUE-05 |
-| 15 | [Recurring Meetups](#15-recurring-meetups) | Design not started | #ISSUE-06 |
+| 11 | [Quick invites](#11-quick-invites) | Shipped Meetups | #181 |
+| 12 | [Activity ideas](#12-activity-ideas) | Shipped Meetups | #182 |
+| 13 | [Shared Meetup photos](#13-shared-meetup-photos) | Protected uploads from [Chat follow-ups](chat-follow-ups.md) Slice 1 | #183 |
+| 14 | [Video rooms](#14-video-rooms) | A cost decision in [monetization](monetization.md) | #184 |
+| 15 | [Recurring Meetups](#15-recurring-meetups) | Design not started | #185 |
 
 The order is a priority recommendation. Avoid concurrent editing of the same
 Meetup files. Each section below defines a complete user outcome and the tests
