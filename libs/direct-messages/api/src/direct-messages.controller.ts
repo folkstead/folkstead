@@ -1,15 +1,13 @@
 import { Body, Controller, Delete, Get, Head, HttpCode, Inject, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from "@nestjs/common";
 import type { OnModuleDestroy } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { chatChangesQuerySchema, chatMessagesQuerySchema, chatReadPositionSchema, editChatMessageSchema, setChatReactionSchema } from "../../../../libs/contracts/src/chat.js";
-import { createChatReportSchema } from "../../../../libs/contracts/src/chat-report.js";
-import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
+import { chatChangesQuerySchema, chatMessagesQuerySchema, chatReadPositionSchema, editChatMessageSchema, setChatReactionSchema } from "#contracts/chat";
+import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import {
   createDirectMessageSchema, directConversationsQuerySchema, openDirectConversationSchema, removeDirectMessageSchema,
-} from "../../../../libs/contracts/src/direct-message.js";
+} from "#direct-messages/contracts";
 import type { Database, SessionAuth } from "#platform/api";
 import { streamWakeups } from "#messaging/api";
-import { DirectMessageReportsService } from "./direct-message-reports.service.js";
 import { AUTH, platformAccount, SessionGuard, DATABASE, validation } from "#platform/api";
 import { DirectMessagesService } from "./direct-messages.service.js";
 
@@ -25,7 +23,6 @@ export class DirectMessagesController implements OnModuleDestroy {
 
   constructor(
     @Inject(DirectMessagesService) private readonly directMessages: DirectMessagesService,
-    @Inject(DirectMessageReportsService) private readonly reports: DirectMessageReportsService,
     @Inject(AUTH) private readonly auth: SessionAuth,
     @Inject(DATABASE) private readonly db: Database,
   ) {}
@@ -104,20 +101,6 @@ export class DirectMessagesController implements OnModuleDestroy {
     @Req() request: Request, @Param("id") id: string, @Param("conversationId") conversationId: string, @Param("messageId") messageId: string, @Body() body: unknown,
   ) {
     return this.directMessages.react(platformAccount(request).id, id, conversationId, messageId, validation(setChatReactionSchema, body));
-  }
-
-  @Get(":conversationId/messages/:messageId/report-preview")
-  reportPreview(@Req() request: Request, @Param("id") id: string, @Param("conversationId") conversationId: string, @Param("messageId") messageId: string) {
-    return this.reports.preview(platformAccount(request).id, id, conversationId, messageId);
-  }
-
-  @Post(":conversationId/messages/:messageId/reports")
-  report(
-    @Req() request: Request, @Param("id") id: string, @Param("conversationId") conversationId: string, @Param("messageId") messageId: string, @Body() body: unknown,
-  ) {
-    return this.reports.submit(
-      platformAccount(request).id, id, conversationId, messageId, operationKey(request), validation(createChatReportSchema, body),
-    );
   }
 
   @Get(":conversationId/changes")

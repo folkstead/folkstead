@@ -1,16 +1,90 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { chatReadPositionSchema } from "../../../../libs/contracts/src/chat.js";
+import { z } from "zod";
+import { chatReadPositionSchema } from "#contracts/chat";
 import {
-  directChangesSchema, directConversationDailyLimit, directConversationListSchema, directMessagePageSchema, directMessageSchema, directUnreadSummarySchema,
-} from "../../../../libs/contracts/src/direct-message.js";
-import { directConversation } from "../db/schema.js";
-import { openDirectFixture } from "../testing/direct-messages.js";
+  directChangesSchema, directConversationDailyLimit, directConversationListSchema, directConversationSchema, directMessagePageSchema, directMessageSchema,
+  directUnreadSummarySchema,
+} from "#direct-messages/contracts";
+import type { DirectConversation, DirectMessage } from "#direct-messages/contracts";
+import { openFeatureTestApp } from "#platform/api-testing";
 import { membership, user } from "#platform/api/schema";
-import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
+import { DirectMessagesModule } from "./direct-messages.module.js";
+import { directConversation } from "./schema.js";
 
-let f: DirectFixture;
+// Access through suspension, the owner's setting, shared feeds, sign-out, live events, and reports run on the whole
+// app in apps/api/src/direct-messages and apps/api/src/chat.
+const directNames = ["owner", "alice", "bob", "carol", "dave", "staff", "other"] as const;
+type DirectName = typeof directNames[number];
+
+// One community with an owner and four members, and a second community where Alice and Bob also belong under
+// other profiles. "staff" is an account with no membership; "other" owns the second community.
+async function openDirectFixture(prefix: string) {
+  const app = await openFeatureTestApp((db, auth) => [DirectMessagesModule.register(db, auth)]);
+  const email = (name: DirectName) => `${prefix}-${name}@example.test`;
+  const accounts: Record<DirectName, string> = { owner: "", alice: "", bob: "", carol: "", dave: "", staff: "", other: "" };
+  const cookies: Record<DirectName, string> = { owner: "", alice: "", bob: "", carol: "", dave: "", staff: "", other: "" };
+  for (const name of directNames) {
+    accounts[name] = app.register(email(name));
+    cookies[name] = app.signIn(email(name));
+  }
+  const communityId = app.createCommunity(accounts.owner, "Direct community");
+  const otherCommunityId = app.createCommunity(accounts.other, "Other direct community");
+  for (const [name, displayName] of [["alice", "Alice"], ["bob", "Bob"], ["carol", "Carol"], ["dave", "Dave"]] as const) app.join(communityId, accounts[name], displayName);
+  app.join(otherCommunityId, accounts.alice, "Alice elsewhere");
+  app.join(otherCommunityId, accounts.bob, "Bob elsewhere");
+
+  function member(name: DirectName, id = communityId) {
+    const row = app.db.select().from(membership).where(and(eq(membership.communityId, id), eq(membership.accountId, accounts[name]))).get();
+    if (!row) throw new Error("Missing membership for " + name);
+    return row;
+  }
+
+  const base = (id = communityId) => `/api/communities/${id}/direct-messages`;
+
+  function open(name: DirectName, memberId: string, id = communityId, key: string = randomUUID()) {
+    return app.request(base(id), { cookie: cookies[name], headers: { "idempotency-key": key }, json: { memberId } });
+  }
+
+  async function conversation(response: Response, status = 200): Promise<DirectConversation> {
+    expect(response.status).toBe(status);
+    return directConversationSchema.parse(await response.json());
+  }
+
+  // Opens (or creates) the conversation between two members of the community and returns its ID.
+  async function between(from: DirectName, to: DirectName, id = communityId) {
+    return (await conversation(await open(from, member(to, id).id, id))).id;
+  }
+
+  function send(name: DirectName, conversationId: string, body: string, extra: object = {}, key: string = randomUUID(), id = communityId) {
+    return app.request(base(id) + `/${conversationId}/messages`, { cookie: cookies[name], headers: { "idempotency-key": key }, json: { body, ...extra } });
+  }
+
+  async function message(response: Response, status = 201): Promise<DirectMessage> {
+    expect(response.status).toBe(status);
+    return directMessageSchema.parse(await response.json());
+  }
+
+  async function code(response: Response) {
+    return z.looseObject({ code: z.string().optional() }).parse(await response.json()).code;
+  }
+
+  async function header(name: DirectName, conversationId: string, id = communityId) {
+    return conversation(await app.request(base(id) + `/${conversationId}`, { cookie: cookies[name] }));
+  }
+
+  const setStatus = (name: DirectName, status: "active" | "suspended" | "revoked", id = communityId) => {
+    app.db.update(membership).set({ status }).where(eq(membership.id, member(name, id).id)).run();
+  };
+
+  return {
+    app, cookies, communityId, otherCommunityId, email, member, base, open, conversation, between, send, message, code, header, setStatus,
+    close: () => app.close(),
+  };
+}
+
+let f: Awaited<ReturnType<typeof openDirectFixture>>;
 
 beforeAll(async () => { f = await openDirectFixture("dm"); });
 afterAll(async () => f?.close());
@@ -313,7 +387,7 @@ it("counts only the other member's live messages as unread and keeps read positi
   expect((await f.header("dave", id)).unreadCount).toBe(1);
   const summary = directUnreadSummarySchema.parse(await (await get("dave", f.base() + "/summary")).json());
   expect(summary.unread).toBeGreaterThanOrEqual(1);
-  const secondDevice = await f.app.signIn(f.email("dave"));
+  const secondDevice = f.app.signIn(f.email("dave"));
   const read = await f.app.request(path(id, "/read"), { cookie: secondDevice, method: "PUT", json: { sequence: theirs.sequence } });
   expect(chatReadPositionSchema.parse(await read.json())).toEqual({ sequence: theirs.sequence });
   const backwards = await write("dave", path(id, "/read"), "PUT", { sequence: before.feedHead });

@@ -2,26 +2,23 @@ import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import type { Database, SessionAuth } from "#platform/api";
 import { ChatArrivalsModule } from "#messaging/api";
-import { DirectMessageReportsService } from "./direct-message-reports.service.js";
 import { DirectMessagesController } from "./direct-messages.controller.js";
-import { APP_CONFIG, AUTH, SessionGuard, DATABASE } from "#platform/api";
+import { AUTH, SessionGuard, DATABASE } from "#platform/api";
 import { DirectMessageWakeups, DirectMessagesService } from "./direct-messages.service.js";
 
 // Community-local 1:1 messages. They have their own tables and routes, so no shared-feed query can reach them.
-interface DirectMessagesConfig {
-  staffEmails: readonly string[];
-}
-
+// Reporting a direct message is part of Chat's reports, which read the conversation through DirectMessagesService.
 @Module({
   imports: [ChatArrivalsModule],
   controllers: [DirectMessagesController],
-  providers: [SessionGuard, DirectMessageWakeups, DirectMessagesService, DirectMessageReportsService],
+  providers: [SessionGuard, DirectMessageWakeups, DirectMessagesService],
+  exports: [DirectMessagesService],
 })
 export class DirectMessagesModule {
-  static register(db: Database, auth: SessionAuth, config: DirectMessagesConfig): DynamicModule {
+  static register(db: Database, auth: SessionAuth): DynamicModule {
     return {
       module: DirectMessagesModule,
-      providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: APP_CONFIG, useValue: config }],
+      providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }],
     };
   }
 }

@@ -1,7 +1,7 @@
 import { createRoute, notFound, useRouter, useRouterState } from "@tanstack/react-router";
 import { chatPageSchema } from "@folkstead/contracts/chat";
 import { chatReportMineSchema } from "@folkstead/contracts/chat-report";
-import { directConversationSchema, directMessagePageSchema } from "@folkstead/contracts/direct-message";
+import { directConversationSchema, directMessagePageSchema } from "#direct-messages/contracts";
 import { memberDirectorySchema } from "#members/contracts";
 import { api, communityPath, chatSearch, chatSearchQuery, idSearch, routeResourceError } from "#platform/web";
 import type { CommunityParent } from "#platform/web";

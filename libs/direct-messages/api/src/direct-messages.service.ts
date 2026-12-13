@@ -2,19 +2,19 @@ import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, desc, eq, gt, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
-import { chatQuoteExcerptLength } from "../../../../libs/contracts/src/chat.js";
-import type { ChatChangesQuery, ChatMessagesQuery, ChatReadPosition, EditChatMessage, SetChatReaction } from "../../../../libs/contracts/src/chat.js";
-import { messageExcerpt } from "../../../../libs/contracts/src/message-markdown.js";
-import { directConversationDailyLimit } from "../../../../libs/contracts/src/direct-message.js";
+import { chatQuoteExcerptLength } from "#contracts/chat";
+import type { ChatChangesQuery, ChatMessagesQuery, ChatReadPosition, EditChatMessage, SetChatReaction } from "#contracts/chat";
+import { messageExcerpt } from "#contracts/message-markdown";
+import { directConversationDailyLimit } from "#direct-messages/contracts";
 import type {
   CreateDirectMessage, DirectChanges, DirectConversation, DirectConversationList, DirectConversationsQuery, DirectMessage, DirectMessagePage,
   DirectSendBlockedReason, DirectUnreadSummary, OpenDirectConversation, RemoveDirectMessage,
-} from "../../../../libs/contracts/src/direct-message.js";
+} from "#direct-messages/contracts";
 import { ChatArrivals, encodePageCursor, fingerprint, pageCursor } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { activeCommunityMember, missingCommunity, DATABASE } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
-import { directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMutation, directMute, directReadPosition } from "../db/schema.js";
+import { directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMutation, directMute, directReadPosition } from "./schema.js";
 
 type ReadDatabase = Pick<Database, "select">;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];

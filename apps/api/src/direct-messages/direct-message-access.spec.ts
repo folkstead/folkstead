@@ -9,10 +9,10 @@ import { z } from "zod";
 import { directMessagesSettingSchema } from "../../../../libs/contracts/src/community.js";
 import {
   directConversationListSchema, directMessagePageSchema, directUnreadSummarySchema,
-} from "../../../../libs/contracts/src/direct-message.js";
-import type { DirectConversation } from "../../../../libs/contracts/src/direct-message.js";
+} from "#direct-messages/contracts";
+import type { DirectConversation } from "#direct-messages/contracts";
 import { memberAccessListSchema } from "#members/contracts";
-import { directBlock, directConversation, directMessage, directMessageReaction, directMute, directReadPosition } from "../db/schema.js";
+import { directBlock, directConversation, directMessage, directMessageReaction, directMute, directReadPosition } from "#direct-messages/api";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import { membership } from "#platform/api/schema";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";

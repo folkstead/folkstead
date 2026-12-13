@@ -5,9 +5,12 @@ export * from "./schema/invitations.js";
 export * from "./schema/conversations.js";
 export * from "./schema/meetups.js";
 export * from "./schema/chat.js";
-export * from "./schema/direct-messages.js";
 export * from "./schema/staff.js";
 export { accountUsualTimes } from "#usual-times/api";
+export {
+  directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMessageReport, directMutation, directMute,
+  directReadPosition,
+} from "#direct-messages/api";
 export {
   profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldChoice, profileFieldOption,
   profileRequiredDismissal,

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { directConversationListSchema } from "../../../libs/contracts/src/direct-message.js";
+import { directConversationListSchema } from "#direct-messages/contracts";
 import { createCommunity, invite, join, openMessageActions, signUp } from "./fixtures.js";
 
 const unavailablePage = "This page is unavailable.";

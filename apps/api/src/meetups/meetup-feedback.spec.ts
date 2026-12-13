@@ -5,7 +5,8 @@ import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import {
   meetupDetailSchema, meetupFeedbackMaxLength, meetupWriteResultSchema, saveMeetupFeedbackSchema,
 } from "../../../../libs/contracts/src/meetup.js";
-import { directBlock, directConversation, meetup, meetupFeedback, meetupMutation, meetupRsvp } from "../db/schema.js";
+import { directBlock, directConversation } from "#direct-messages/api";
+import { meetup, meetupFeedback, meetupMutation, meetupRsvp } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";

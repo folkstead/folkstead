@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { DirectConversation } from "@folkstead/contracts/direct-message";
+import type { DirectConversation } from "#direct-messages/contracts";
 import type { Community } from "@folkstead/contracts/community";
 import { UnreadCount } from "@folkstead/ui/controls";
 import { clientLink, conversationUrl, feedUrl, messagesUrl, newMessageUrl } from "./chat-links";

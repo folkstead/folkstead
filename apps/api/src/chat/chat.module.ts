@@ -10,6 +10,8 @@ import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { ChatPhotosService } from "./chat-photos.service.js";
 import { ChatReportsController } from "./chat-reports.controller.js";
 import { ChatReportsService } from "./chat-reports.service.js";
+import { DirectMessageReportsController } from "./direct-message-reports.controller.js";
+import { DirectMessageReportsService } from "./direct-message-reports.service.js";
 import { ChatController, ChatMentionSuggestionsController, ChatSearchController, ChatUnreadController } from "./chat.controller.js";
 import { APP_CONFIG, AUTH, SessionGuard, DATABASE } from "#platform/api";
 import { ChatService } from "./chat.service.js";
@@ -22,14 +24,17 @@ interface ChatConfig {
 @Module({
   imports: [ChatFeedWakeupsModule, ChatArrivalsModule],
   // The reports controller comes first so its fixed paths (reports/mine, reports/summary) win over the :feed routes.
-  controllers: [ChatReportsController, ChatArrivalsController, ChatController, ChatSearchController, ChatUnreadController, ChatDashboardController, ChatUnreadTotalsController, ChatMentionSuggestionsController],
-  providers: [SessionGuard, ChatService, ChatReportsService, ChatPhotoFiles, ChatPhotosService],
+  controllers: [ChatReportsController, ChatArrivalsController, ChatController, ChatSearchController, ChatUnreadController, ChatDashboardController, ChatUnreadTotalsController, ChatMentionSuggestionsController,
+    DirectMessageReportsController],
+  providers: [SessionGuard, ChatService, ChatReportsService, ChatPhotoFiles, ChatPhotosService, DirectMessageReportsService],
 })
 export class ChatModule {
-  static register(db: Database, auth: SessionAuth, config: ChatConfig, meetups: DynamicModule, conversations: DynamicModule): DynamicModule {
+  static register(
+    db: Database, auth: SessionAuth, config: ChatConfig, meetups: DynamicModule, conversations: DynamicModule, directMessages: DynamicModule,
+  ): DynamicModule {
     return {
       module: ChatModule,
-      imports: [meetups, conversations],
+      imports: [meetups, conversations, directMessages],
       providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: APP_CONFIG, useValue: config }],
     };
   }

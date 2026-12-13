@@ -5,14 +5,13 @@ import { chatReportBackupDays, chatReportEvidenceDays } from "../../../../libs/c
 import type { ChatReportPreview, ChatReportReceipt, CreateChatReport } from "../../../../libs/contracts/src/chat-report.js";
 import {
   purgeExpiredChatReports, reportAudience, reportReceipt, requireReportCapacity, requireUnusedReportOperation,
-} from "../chat/chat-report-records.js";
-import type { ReportDatabase } from "../chat/chat-report-records.js";
+} from "./chat-report-records.js";
+import type { ReportDatabase } from "./chat-report-records.js";
 import { fingerprint } from "#messaging/api";
 import type { Database } from "#platform/api";
-import { directMessageReport } from "../db/schema.js";
-import { DirectMessagesService, missingDirectMessage } from "./direct-messages.service.js";
+import { directMessageReport, DirectMessagesService, missingDirectMessage } from "#direct-messages/api";
 import { APP_CONFIG, DATABASE } from "#platform/api";
-import type { Participant } from "./direct-messages.service.js";
+import type { Participant } from "#direct-messages/api";
 
 const day = 86_400_000;
 

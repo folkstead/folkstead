@@ -803,6 +803,34 @@ Feature moves:
     Invitations imports Chat's notices and feed wakeups; Staff imports Chat's
     report records and photo files; Community Admin web imports Chat's report
     review.
+- **P2b Direct Messages: implemented in [#196](https://github.com/folkstead/folkstead/pull/196).** `libs/direct-messages/{contracts,api}`
+  (`feature:direct-messages`, reaching `messaging`); there is no web library,
+  so the Direct Message pages stay in Chat's web folder. Notable:
+  - **Reports moved into Chat first.** `DirectMessageReportsService` and a new
+    `DirectMessageReportsController` in `apps/api/src/chat` serve the same two
+    paths, methods, guard, and responses. Chat reads the conversation through
+    `DirectMessagesService`, which `DirectMessagesModule` exports; the app
+    passes the one registered module to `ChatModule.register`. Direct Messages
+    no longer needs the app configuration, so it is
+    `DirectMessagesModule.register(db, auth)`, and it imports nothing from Chat.
+  - **Edges now point down.** Chat (`directMute`, `directMessageReport`), Meetups
+    (`directBlock`, `directConversation`), the web app, and the browser journeys
+    import `#direct-messages/api` or `#direct-messages/contracts`.
+  - **A tables-only alias.** drizzle-kit loads the app's schema folder without
+    decorators, so the staff schema's reference to `directMessageReport` cannot
+    load the library entry. It imports `#direct-messages/api/schema`, a new
+    entry like `#platform/api/schema` in `tsconfig.base.json` and `package.json`.
+    Other code uses the entry. `drizzle.config.ts` lists the library schema;
+    `db:generate` reports no changes.
+  - **Specs.** `direct-messages.spec.ts` (12 tests) runs on `openFeatureTestApp`
+    in `direct-messages-api`, with its fixture inline. The access, events, and
+    report specs stay whole-app specs in `apps/api`: they suspend members through
+    Members, change the owner's setting through Communities, compare Chat's shared
+    feeds, sign out, or report through Chat. API tests: 422 in the app and 12 in
+    the library, 434 as before.
+  - **Journey scope.** `"direct-messages": []`: every community page's frame
+    reads the Direct Messages unread summary for Chat's unread total, so every
+    journey reaches the feature's API.
 
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.

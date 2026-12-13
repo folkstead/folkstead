@@ -4,8 +4,8 @@ import type { ChatChanges, ChatMessage, ChatPage } from "@folkstead/contracts/ch
 import type { Community } from "@folkstead/contracts/community";
 import {
   directChangesSchema, directConversationSchema, directMessagePageSchema, directMessageSchema,
-} from "@folkstead/contracts/direct-message";
-import type { DirectConversation, DirectMessage, DirectMessagePage } from "@folkstead/contracts/direct-message";
+} from "#direct-messages/contracts";
+import type { DirectConversation, DirectMessage, DirectMessagePage } from "#direct-messages/contracts";
 import type { MemberDirectory } from "#members/contracts";
 import { Button, ChevronIcon, EmptyState, Field, InlineError, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
 import { accessDenied, api, ApiError, communityPath, NoticeContext, skeletonCount, useCreateOperation } from "#platform/web";

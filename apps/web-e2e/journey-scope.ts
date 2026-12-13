@@ -17,6 +17,8 @@ import { z } from "zod";
 export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>> = {
   // Every journey signs up into Your Communities and creates its community through the Communities API.
   communities: [],
+  // Every community page's frame shows Chat's unread total, which includes the Direct Messages unread summary.
+  "direct-messages": [],
   // Creating a community lands on Admin's Members & Invitations, which lists each member's access.
   members: [],
   // Joining a community lands on Home, whose required-profile card calls the Profile Dates API.

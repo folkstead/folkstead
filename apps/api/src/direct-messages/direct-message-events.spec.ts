@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
-import { directEventSchema } from "../../../../libs/contracts/src/direct-message.js";
-import type { DirectEvent } from "../../../../libs/contracts/src/direct-message.js";
-import { directConversation } from "../db/schema.js";
+import { directEventSchema } from "#direct-messages/contracts";
+import type { DirectEvent } from "#direct-messages/contracts";
+import { directConversation } from "#direct-messages/api";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsQuerySchema, messageTextSchema, removeChatMessageSchema } from "./chat.js";
+import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsQuerySchema, messageTextSchema, removeChatMessageSchema } from "#contracts/chat";
 
 // Each member may start this many new conversations per community in any rolling 24 hours.
 export const directConversationDailyLimit = 20;
