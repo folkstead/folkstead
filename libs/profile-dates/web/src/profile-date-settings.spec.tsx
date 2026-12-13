@@ -413,7 +413,13 @@ it("offers Community Visible only while adding a choice field and never for date
   try {
     expect(Array.from(view.container.querySelectorAll('[aria-label="Widget Toolbox"] button'), (item) => item.getAttribute("aria-label")))
       .toEqual(["Add date", "Add text", "Add link", "Add choice", "Add phone", "Add email"]);
-    expect(view.container.querySelector('[aria-label="Widget Toolbox"]')?.textContent).toContain("Drag a widget into the layout, or select it to add one.");
+    expect(view.container.querySelector('[aria-label="Widget Toolbox"]')?.textContent).toContain("Tip: Drag a widget into the layout, or select it to add one.");
+    const toolboxButtons = Array.from(view.container.querySelectorAll('[aria-label="Widget Toolbox"] button'));
+    expect(toolboxButtons.map((item) => item.textContent)).toEqual(["Date", "Text", "Link", "Choice", "Phone", "Email"]);
+    expect(toolboxButtons.every((item) => item.querySelector("svg") !== null)).toBe(true);
+    const birthday = view.button("Edit Birthday");
+    expect(birthday.querySelector(".date-field-type svg")).not.toBeNull();
+    expect(birthday.getAttribute("aria-label")).toBe("Edit Birthday");
     act(() => view.button("Add choice").click());
     expect(view.container.querySelector('[aria-label="Pending choice widget"]')?.textContent).toBe("New choice Pending");
     const inspector = view.inspector();
@@ -436,6 +442,7 @@ it("offers Community Visible only while adding a choice field and never for date
     act(() => view.button("Add widget to Dates").click());
     expect(Array.from(view.container.querySelectorAll(".date-add-menu-popup button"), (item) => item.textContent))
       .toEqual(["Date", "Text", "Link", "Choice", "Phone", "Email"]);
+    expect(Array.from(view.container.querySelectorAll(".date-add-menu-popup button")).every((item) => item.querySelector("svg") !== null)).toBe(true);
   } finally {
     view.dispose();
   }

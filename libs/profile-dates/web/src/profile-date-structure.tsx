@@ -1,7 +1,8 @@
 import { Fragment } from "react";
 import { MoveControls } from "@folkstead/ui/controls";
 import type { DateSection, DateSubsection, NewField, SettingsField } from "./profile-date-layout";
-import { DateAddMenu, DateEndTarget, DateWidget } from "./profile-date-drag";
+import { Icon } from "@folkstead/ui/icons";
+import { DateAddMenu, DateEndTarget, DateWidget, widgetIcons } from "./profile-date-drag";
 import type { DatePlacement, WidgetKind } from "./profile-date-drag";
 import { fieldDetail } from "./profile-date-settings-controls";
 
@@ -33,6 +34,7 @@ export function FieldList({ ids, container, definitions, pending, selection, pre
             aria-label={`Edit ${fieldName}`} aria-controls={prefix + "inspector"} aria-disabled={!!pending || undefined}
             aria-describedby={prefix + "details:" + id}
             onClick={() => onInspect(id)}>
+            <span className="date-field-type" aria-hidden="true"><Icon name={widgetIcons[field.type]} size={16} /></span>
             <span>{fieldName}</span>
             <span className="hint" id={prefix + "details:" + id}>{fieldDetail(field)}</span>
           </button>

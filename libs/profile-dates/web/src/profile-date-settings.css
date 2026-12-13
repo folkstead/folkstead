@@ -11,8 +11,14 @@
 .icon-picker button { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--card); color: var(--foreground); cursor: pointer; }
 .icon-picker button:hover { background: var(--muted); }
 .icon-picker button[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary); color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.date-toolbox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; background: var(--secondary); border-radius: var(--radius-md); margin-top: 8px; }
-.date-toolbox-widget, .date-drag-preview { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); color: var(--primary); font-size: .875rem; font-weight: 600; }
+.date-toolbox { display: grid; gap: 8px; padding: 10px; background: var(--secondary); border-radius: var(--radius-md); margin-top: 8px; }
+.date-toolbox-widgets { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.date-toolbox-tip { margin: 0; text-align: center; text-wrap: balance; font-size: .75rem; color: var(--muted-foreground); }
+.date-toolbox-tip svg { display: inline; vertical-align: -2px; margin-inline-end: 6px; }
+.date-toolbox-widget { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 60px; padding: 8px 4px 6px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); color: var(--primary); font-size: .75rem; font-weight: 600; }
+.date-toolbox-widget:not(:disabled):hover { border-color: var(--primary); }
+.date-drag-preview { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); color: var(--primary); font-size: .875rem; font-weight: 600; }
+.date-drag-preview > span { display: inline-flex; align-items: center; gap: 6px; }
 .date-toolbox-widget:not(:disabled), .date-drag-handle { cursor: grab; touch-action: none; }
 .date-toolbox-widget:disabled { opacity: .55; }
 .date-drag-preview { pointer-events: none; }
@@ -44,11 +50,13 @@
 .date-end-target[data-drop-target] { background: var(--secondary); }
 .date-add-menu { position: relative; }
 .date-add-menu-popup { position: absolute; z-index: 2; inset-inline-end: 0; min-width: 7rem; padding: 4px; border: 1px solid var(--border); background: var(--popover); border-radius: 12px; box-shadow: var(--elevation-3); }
-.date-add-menu-popup button { width: 100%; text-align: start; }
-.date-field-name { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; text-align: start; font-weight: 600; min-height: 44px; padding: 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
+.date-add-menu-popup button { display: inline-flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; text-align: start; }
+.date-field-name { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-content: center; text-align: start; font-weight: 600; min-height: 44px; padding: 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
 .date-field-name .hint { font-weight: 400; font-size: .8125rem; }
 .date-field-name[aria-disabled="true"], .date-group-name[aria-disabled="true"] { cursor: default; }
-.date-field-name[aria-disabled="true"] > :first-child { color: var(--muted-foreground); }
+.date-field-name[aria-disabled="true"] > span:nth-child(2) { color: var(--muted-foreground); }
+.date-field-type { grid-row: 1 / span 2; align-self: center; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--secondary); color: var(--primary); }
+.date-field-name > :not(.date-field-type) { grid-column: 2; }
 .choice-options { min-width: 0; display: grid; gap: var(--space-2); border: 0; padding: 0; margin: 0; }
 .choice-options legend { font-weight: 600; font-size: .9rem; padding: 0; margin-bottom: 4px; }
 .choice-list { list-style: none; margin: 0; padding: 0; }
@@ -87,6 +95,10 @@
 
 @media (max-width: 760px) {
   .date-settings-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .date-toolbox-widgets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 440px) {

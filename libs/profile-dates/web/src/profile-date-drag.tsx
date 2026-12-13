@@ -3,6 +3,8 @@ import { Accessibility } from "@dnd-kit/dom";
 import { DragDropProvider, DragOverlay, PointerSensor, useDraggable, useDroppable } from "@dnd-kit/react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { Icon } from "@folkstead/ui/icons";
+import type { IconName } from "@folkstead/ui/icons";
 import { PlusIcon } from "./profile-date-settings-controls";
 
 /** Widgets in toolbox and add-menu order. */
@@ -10,6 +12,9 @@ export const widgetKinds = ["date", "text", "link", "choice", "phone", "email"] 
 export type WidgetKind = (typeof widgetKinds)[number];
 export const widgetLabels: Record<WidgetKind, string> = {
   date: "Date", text: "Text", link: "Link", choice: "Choice", phone: "Phone", email: "Email",
+};
+export const widgetIcons: Record<WidgetKind, IconName> = {
+  date: "calendar", text: "text", link: "link", choice: "choice", phone: "phone", email: "email",
 };
 const widgetTemplates: Record<WidgetKind, string> = {
   date: "date-template", text: "text-template", link: "link-template", choice: "choice-template",
@@ -107,7 +112,13 @@ export function DateDragCanvas({ children, onDrop, onDragStart, announce }: {
     }}>
     {children}
     <DragOverlay className="date-drag-preview" dropAnimation={null}>
-      {(source) => <span aria-hidden="true">{typeof source.data.name === "string" ? source.data.name : "Field"}</span>}
+      {(source) => {
+        const kind = widgetKinds.find((candidate) => widgetIcons[candidate] === source.data.icon);
+        return <span aria-hidden="true">
+          {kind && <Icon name={widgetIcons[kind]} size={16} />}
+          {typeof source.data.name === "string" ? source.data.name : "Field"}
+        </span>;
+      }}
     </DragOverlay>
   </DragDropProvider>;
 }
@@ -116,10 +127,10 @@ function ToolboxWidget({ kind, id, disabled, onAdd }: {
   kind: WidgetKind; id: string; disabled: boolean; onAdd: () => void;
 }) {
   const label = widgetLabels[kind];
-  const drag = useDraggable({ id: widgetTemplates[kind], disabled, data: { name: label } });
+  const drag = useDraggable({ id: widgetTemplates[kind], disabled, data: { name: label, icon: widgetIcons[kind] } });
   return <button type="button" id={id} className="date-toolbox-widget" ref={drag.ref} disabled={disabled}
     aria-label={`Add ${kind}`} data-dragging={drag.isDragging || undefined} onClick={onAdd}>
-    <span aria-hidden="true">⠿</span> {label}
+    <Icon name={widgetIcons[kind]} size={20} /><span>{label}</span>
   </button>;
 }
 
@@ -128,8 +139,10 @@ export function DateToolbox({ ids, disabled, onAdd }: {
 }) {
   return <section className="date-toolbox" aria-label="Widget Toolbox">
     <h3>Widgets</h3>
-    {widgetKinds.map((kind) => <ToolboxWidget key={kind} kind={kind} id={ids[kind]} disabled={disabled} onAdd={() => onAdd(kind)} />)}
-    <p className="hint">Drag a widget into the layout, or select it to add one.</p>
+    <div className="date-toolbox-widgets">
+      {widgetKinds.map((kind) => <ToolboxWidget key={kind} kind={kind} id={ids[kind]} disabled={disabled} onAdd={() => onAdd(kind)} />)}
+    </div>
+    <p className="date-toolbox-tip"><Icon name="lightbulb" size={14} /><span>Tip: Drag a widget into the layout, or select it to add one.</span></p>
   </section>;
 }
 
@@ -181,7 +194,7 @@ export function DateAddMenu({ name, id, disabled, onAdd }: { name: string; id: s
     </button>
     {open && !disabled && <div className="date-add-menu-popup" id={popupId}>
       {widgetKinds.map((kind, index) => <button type="button" className="date-text-button" key={kind} ref={index === 0 ? option : undefined}
-        onClick={() => { setOpen(false); onAdd(kind); }}>{widgetLabels[kind]}</button>)}
+        onClick={() => { setOpen(false); onAdd(kind); }}><Icon name={widgetIcons[kind]} size={18} /><span>{widgetLabels[kind]}</span></button>)}
     </div>}
   </div>;
 }
