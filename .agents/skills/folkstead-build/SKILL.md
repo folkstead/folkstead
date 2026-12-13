@@ -55,6 +55,12 @@ menu shown in this thread. Without one, ask for references instead of guessing.
 Refuse a slice that has merged, is gated, or has unmerged dependencies, and say
 why.
 
+**Handed off from a `Plan:` thread**, the launch message carries the user's
+pick by reference, with each slice's `Merge` policy and the deployment limit.
+That pick is the authorization: skip the menu, repeat the references, and go
+straight to step 2. A pick sent to a running build is added as step 6
+describes.
+
 ## 2. Establish scope and authority
 
 Read each chosen slice's section and only its explicit dependencies. Then write
