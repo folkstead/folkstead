@@ -25,7 +25,9 @@ If the PR or tested revision is ambiguous, ask only for the missing fact.
    identified PR was already merged, verify that state and continue with the plan
    check and handoff.
 3. Check whether the result changes plan status, confirms decisions, or reveals a
-   follow-up. Update only the affected slices' `- **Status:**` items (`merged in #N`) and,
+   follow-up. Update only the affected slices' `- **Status:**` items (`merged in #N`),
+   summarize any merged slice whose section still holds its full text (see
+   `docs/plans/plan-status-format.md`, Slice 7), and,
    if the plan as a whole changed state, its own `**Status:**` line, then run
    `pnpm plans:check`; the index carries no status. Record implementation, merge and CI only from
    observed evidence. Keep unapproved follow-ups proposed. If the plan edits
