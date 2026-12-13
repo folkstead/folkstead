@@ -212,17 +212,17 @@ describe("tab order", () => {
   });
 
   it("ignores unknown ids and gives an off area no tab", () => {
-    expect(areaOf({ ...owner, features: ["discussions"] }, ["members", "retired", "profile"])).toEqual(["home", "profile", "meetups", "chat", "discussions", "admin"]);
+    expect(areaOf({ ...owner, features: ["discussions"] }, ["members", "retired", "profile"])).toEqual(["home", "profile", "chat", "discussions", "admin"]);
   });
 
   it("keeps a named area's place when it is turned on again, and puts an unnamed one at the end", () => {
     const stored = ["members", "profile", "chat"];
-    // Members and Discussions are off when the order was saved, so only Profile and Chat were arranged.
-    expect(areaOf({ ...owner, features: [] }, ["profile", "chat"])).toEqual(["home", "profile", "chat", "meetups", "admin"]);
+    // Meetups, Members and Discussions are off when the order was saved, so only Profile and Chat were arranged.
+    expect(areaOf({ ...owner, features: [] }, ["profile", "chat"])).toEqual(["home", "profile", "chat", "admin"]);
     // Members, named in the order, returns to its place; Discussions, which is not named, joins after the named ones.
     expect(areaOf(owner, stored)).toEqual(["home", "members", "profile", "chat", "meetups", "discussions", "admin"]);
-    expect(areaOf({ ...owner, features: ["members-directory"] }, stored)).toEqual(["home", "members", "profile", "chat", "meetups", "admin"]);
-    expect(areaOf({ ...owner, features: ["discussions"] }, ["profile", "chat"])).toEqual(["home", "profile", "chat", "meetups", "discussions", "admin"]);
+    expect(areaOf({ ...owner, features: ["members-directory"] }, stored)).toEqual(["home", "members", "profile", "chat", "admin"]);
+    expect(areaOf({ ...owner, features: ["discussions"] }, ["profile", "chat"])).toEqual(["home", "profile", "chat", "discussions", "admin"]);
   });
 
   it("orders a member's tabs without Admin", () => {
