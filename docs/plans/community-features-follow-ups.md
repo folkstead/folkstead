@@ -80,7 +80,10 @@ Slices 4 to 7 change nothing a member sees.
 
 ### Slice 1: One answer when photos are off
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Authorized by the user on Dec 13, 2026, at build start.
 
 Reference: Virtue Crew has no switch for photos in a place. A code search at
 `129cfe1` for `photosEnabled`, `PHOTOS_DISABLED`, and `chatPhotos` found
@@ -138,7 +141,10 @@ keep the text, and hide Add a photo. The `photos-everywhere` and
 
 ### Slice 2: Communities Dashboard in one response
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Authorized by the user on Dec 13, 2026, at build start.
 
 Reference: Virtue Crew has one crew and no cross-community dashboard, as the
 [Communities Dashboard plan](communities-dashboard.md#virtue-crew-reference)
@@ -179,7 +185,10 @@ the page makes one dashboard request.
 
 ### Slice 3: Current time zone names
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** on green
+
+Authorized by the user on Dec 13, 2026, at build start.
 
 Reference: Virtue Crew builds its list the same way, from
 `Intl.supportedValuesOf('timeZone')` plus UTC, the device zone, and the saved
@@ -230,7 +239,10 @@ contract spec keeps both spellings valid. The `chat-celebrations` and
 
 ### Slice 4: Report list rules in the shared stylesheet
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** on green
+
+Authorized by the user on Dec 13, 2026, at build start.
 
 **Outcome** Contributors find the report list rules where rules shared by two
 features live. Nothing changes on screen.
@@ -250,7 +262,10 @@ the CI plan describes for a style move.
 
 ### Slice 5: One declaration for an on-demand member setting
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** on green
+
+Authorized by the user on Dec 13, 2026, at build start.
 
 **Outcome** A contributor adding a member setting writes its id and feature
 once.
@@ -275,7 +290,10 @@ code joined the first bundle. The `available-to-call` browser journey passes.
 
 ### Slice 6: Steady journeys for the header and the community logo
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** on green
+
+Authorized by the user on Dec 13, 2026, at build start.
 
 **Outcome** Contributors stop rerunning CI for two journeys that fail without
 a change behind them (decision 3).
