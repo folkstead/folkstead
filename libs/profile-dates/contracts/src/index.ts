@@ -244,6 +244,25 @@ const inactiveTextSchema = z.strictObject({
 });
 const inactiveLinkSchema = z.strictObject({ ...inactiveBase, type: z.literal("link"), value: profileLinkSchema });
 
+/** Whether Community Chat celebrates milestones of the owner's chosen date field. */
+export const celebrationModeSchema = z.enum(["on", "off"]);
+export type CelebrationMode = z.infer<typeof celebrationModeSchema>;
+const celebrationFieldChoiceSchema = z.strictObject({ id: stableIdSchema, name: nameSchema });
+/** Owner-only: the switch, the chosen field, and the active full-date Date fields that could be chosen, in layout order. */
+export const celebrationSettingsSchema = z.strictObject({
+  celebrations: celebrationModeSchema,
+  fieldId: stableIdSchema.nullable(),
+  fields: z.array(celebrationFieldChoiceSchema),
+});
+const celebrationValuesSchema = z.strictObject({ celebrations: celebrationModeSchema, fieldId: stableIdSchema.nullable() });
+export const updateCelebrationSettingsSchema = celebrationValuesSchema.extend({ expected: celebrationValuesSchema })
+  .refine((input) => input.celebrations === "off" || input.fieldId !== null, {
+    path: ["fieldId"], message: "Choose which date to celebrate.",
+  });
+/** The member's own consent to be celebrated for one field. It is never read by anyone else. */
+export const celebrationConsentSchema = z.strictObject({ consent: z.boolean() });
+export const putCelebrationConsentSchema = celebrationConsentSchema;
+
 export const selfProfileDatesSchema = z.strictObject({
   revision: revisionSchema,
   membershipId: stableIdSchema,
@@ -256,6 +275,10 @@ export const selfProfileDatesSchema = z.strictObject({
   inactiveEntries: z.array(z.discriminatedUnion("type", [
     savedEntrySchema, inactiveChoiceSchema, inactiveTextSchema, inactiveLinkSchema, savedPhoneSchema, savedEmailSchema,
   ])),
+  /** The celebrated field, the community's switch, and this member's own consent; null when no field is chosen. */
+  celebration: z.strictObject({
+    fieldId: stableIdSchema, celebrations: celebrationModeSchema, consent: z.boolean(),
+  }).nullable(),
 });
 
 const sharedAudienceSchema = z.enum(["selected-members", "community-members"]);
@@ -338,6 +361,9 @@ export const requiredProfileCountsSchema = z.strictObject({
 export type ProfileDateFormat = z.infer<typeof profileDateFormatSchema>;
 export type ProfileDateSettings = z.infer<typeof profileDateSettingsSchema>;
 export type UpdateProfileDateSettings = z.infer<typeof updateProfileDateSettingsSchema>;
+export type CelebrationSettings = z.infer<typeof celebrationSettingsSchema>;
+export type UpdateCelebrationSettings = z.infer<typeof updateCelebrationSettingsSchema>;
+export type CelebrationConsent = z.infer<typeof celebrationConsentSchema>;
 export type SelfProfileDates = z.infer<typeof selfProfileDatesSchema>;
 export type ProfileField = z.infer<typeof profileFieldSchema>;
 export type SharedMemberProfile = z.infer<typeof sharedMemberProfileSchema>;

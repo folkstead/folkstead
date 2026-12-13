@@ -100,7 +100,7 @@ it("member entries validate calendar dates and expose only explicitly shared dat
   const initial = await memberProfile(id);
   expect(initial.status).toBe(200);
   expect(await initial.json()).toEqual({
-    membershipId, displayName: "Community member", photoVersion: null, revision: 0, fields: [], layout: emptyLayout, inactiveEntries: [],
+    membershipId, displayName: "Community member", photoVersion: null, revision: 0, fields: [], layout: emptyLayout, inactiveEntries: [], celebration: null,
   });
   const emptyShared = { displayName: "Community member", photoVersion: null, isViewer: false, owner: false, availableToCall: false, fields: [], layout: emptyLayout };
   const initialShared = await sharedProfile(id, membershipId);

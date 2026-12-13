@@ -3,7 +3,7 @@
 export * from "./schema/auth.js";
 export * from "./schema/staff.js";
 export {
-  chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction, chatMutation,
+  chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction, chatMutation,
   chatPhoto, chatReaction, chatReadPosition,
 } from "#chat/api";
 export { invitation } from "#invitations/api";
@@ -18,6 +18,6 @@ export {
   meetupFeedback, meetupMutation, meetupRsvp,
 } from "#meetups/api";
 export {
-  profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldChoice, profileFieldOption,
+  profileCelebrationConsent, profileCelebrationSettings, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldChoice, profileFieldOption,
   profileRequiredDismissal,
 } from "#profile-dates/api";

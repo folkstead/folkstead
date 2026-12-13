@@ -70,6 +70,33 @@ export const profileRequiredDismissal = sqliteTable("profile_required_dismissal"
     .onDelete("cascade"),
 ]);
 
+/**
+ * Whether Community Chat celebrates milestones of one Date field. No row means off with no field. The field is a full-date,
+ * active Date field; archiving it turns celebrations off. Saving never changes the layout revision.
+ */
+export const profileCelebrationSettings = sqliteTable("profile_celebration_settings", {
+  communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),
+  celebrations: text("celebrations", { enum: ["on", "off"] }).notNull().default("off"),
+  fieldId: text("field_id"),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.fieldId], foreignColumns: [profileDateField.communityId, profileDateField.id] }),
+]);
+
+/** A member's consent to be celebrated for one field. Only that member ever reads it. Removed with the membership or the field. */
+export const profileCelebrationConsent = sqliteTable("profile_celebration_consent", {
+  communityId: text("community_id").notNull(),
+  membershipId: text("membership_id").notNull(),
+  fieldId: text("field_id").notNull(),
+  consentedAt: integer("consented_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.membershipId, table.fieldId] }),
+  foreignKey({ columns: [table.communityId, table.membershipId], foreignColumns: [membership.communityId, membership.id] })
+    .onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.fieldId], foreignColumns: [profileDateField.communityId, profileDateField.id] })
+    .onDelete("cascade"),
+  index("profile_celebration_consent_field").on(table.communityId, table.fieldId),
+]);
+
 export const profileDateGrant = sqliteTable("profile_date_grant", {
   communityId: text("community_id").notNull(),
   membershipId: text("membership_id").notNull(),

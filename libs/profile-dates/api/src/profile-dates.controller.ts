@@ -18,6 +18,16 @@ export class ProfileDatesController {
     return this.profileDates.updateSettings(platformAccount(request).id, id, body);
   }
 
+  @Get("profile-dates/celebrations")
+  celebrationSettings(@Req() request: Request, @Param("id") id: string) {
+    return this.profileDates.celebrationSettings(platformAccount(request).id, id);
+  }
+
+  @Put("profile-dates/celebrations")
+  updateCelebrationSettings(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.profileDates.updateCelebrationSettings(platformAccount(request).id, id, body);
+  }
+
   @Get("profile-dates/me")
   self(@Req() request: Request, @Param("id") id: string) {
     return this.profileDates.self(platformAccount(request).id, id);
@@ -37,6 +47,11 @@ export class ProfileDatesController {
   @Get("profile-dates/required-counts")
   requiredCounts(@Req() request: Request, @Param("id") id: string) {
     return this.profileDates.requiredCounts(platformAccount(request).id, id);
+  }
+
+  @Put("profile-dates/me/:fieldId/celebration")
+  saveCelebrationConsent(@Req() request: Request, @Param("id") id: string, @Param("fieldId") fieldId: string, @Body() body: unknown) {
+    return this.profileDates.saveCelebrationConsent(platformAccount(request).id, id, fieldId, body);
   }
 
   @Put("profile-dates/me/:fieldId")

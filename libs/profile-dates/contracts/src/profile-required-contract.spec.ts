@@ -40,11 +40,11 @@ describe("required field definitions", () => {
         id: base.id, name: "Birthday", helpText: "", type: "date", format: "month-day", sharing: "member-chooses", required: true,
         value: null, shared: false, recipients: [], version: 0,
       }],
-      inactiveEntries: [],
+      inactiveEntries: [], celebration: null,
     });
     expect(self.success).toBe(true);
     const inactive = selfProfileDatesSchema.safeParse({
-      revision: 1, membershipId: randomUUID(), displayName: "Sam", photoVersion: null, layout, fields: [],
+      revision: 1, membershipId: randomUUID(), displayName: "Sam", photoVersion: null, layout, fields: [], celebration: null,
       inactiveEntries: [{ id: base.id, name: "Birthday", helpText: "", type: "date", format: "month-day", required: true, value: "05-17", version: 1 }],
     });
     expect(inactive.success).toBe(false);

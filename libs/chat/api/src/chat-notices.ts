@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Database } from "#platform/api";
-import { chatMessage } from "./schema.js";
+import type { CelebrationMilestone } from "#contracts/chat";
+import { chatCelebration, chatMessage } from "./schema.js";
 import { recordChatChange, reserveSequence } from "./feed-changes.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -13,7 +14,7 @@ export type NoticeRow = typeof chatMessage.$inferSelect;
 
 function insertNotice(
   tx: Transaction, communityId: string, authorId: string, now: Date,
-  notice: Pick<typeof chatMessage.$inferInsert, "noticeKind" | "noticeMeetupId" | "noticeShared">,
+  notice: Pick<typeof chatMessage.$inferInsert, "noticeKind" | "noticeMeetupId" | "noticeShared" | "cardKind">,
 ) {
   const row = tx.insert(chatMessage).values({
     id: randomUUID(), communityId, feed: "community", authorId, createOperationKey: "notice:" + randomUUID(), createFingerprint: "notice",
@@ -60,4 +61,28 @@ export function removeAttendance(tx: Transaction, notice: NoticeRow, now: Date) 
   const version = notice.version + 1;
   tx.update(chatMessage).set({ removedAt: now, version, updatedAt: now }).where(eq(chatMessage.id, notice.id)).run();
   recordChatChange(tx, { communityId: notice.communityId, feed: "community", kind: "removed", messageId: notice.id, messageVersion: version });
+}
+
+export interface CelebrationPost {
+  communityId: string;
+  memberId: string;
+  fieldId: string;
+  /** The date the milestone counts from, YYYY-MM-DD. */
+  startDate: string;
+  /** The celebration day it is posted for, YYYY-MM-DD. */
+  day: string;
+  milestone: CelebrationMilestone;
+}
+
+/**
+ * A celebration card: an entry authored by the member celebrated, with no body and no notice columns (`card_kind` marks it). The
+ * caller has checked that nothing was posted for this member, field, start date, milestone, or day; two unique indexes back it.
+ */
+export function recordCelebration(tx: Transaction, post: CelebrationPost, now: Date) {
+  const row = insertNotice(tx, post.communityId, post.memberId, now, { cardKind: "celebration" });
+  tx.insert(chatCelebration).values({
+    communityId: post.communityId, feed: "community", messageId: row.id, memberId: post.memberId, fieldId: post.fieldId,
+    startDate: post.startDate, day: post.day, unit: post.milestone.unit, count: post.milestone.count,
+  }).run();
+  return row;
 }
