@@ -8,7 +8,8 @@ import { createApp } from "../app.module.js";
 import { session, verification } from "../db/schema.js";
 import { createMailService, openLocalInbox } from "../mail/mail.service.js";
 import { user } from "#platform/api/schema";
-import type { LocalInbox, MailService } from "../mail/mail.service.js";
+import type { LocalInbox } from "../mail/mail.service.js";
+import type { MailService } from "#platform/api";
 
 describe("platform authentication through HTTP", () => {
   const directory = mkdtempSync(join(tmpdir(), "folkstead-auth-"));

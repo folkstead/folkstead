@@ -1,15 +1,14 @@
 import type { Request, Response } from "express";
-import type { PlatformAuth } from "../auth/auth.js";
+import type { Database, SessionAuth } from "#platform/api";
 import { readPlatformSession } from "#platform/api";
-import type { AppDatabase } from "../db/database.js";
 
 const heartbeatMilliseconds = 15_000;
 
 export interface WakeupStreamOptions {
   request: Request;
   response: Response;
-  auth: PlatformAuth;
-  db: AppDatabase;
+  auth: SessionAuth;
+  db: Database;
   accountId: string;
   // Throws when the member may no longer receive this stream.
   authorize: () => void;

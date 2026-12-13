@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { and, desc, eq, lt, lte, or, sql } from "drizzle-orm";
 import type { CreateReply, CreateThread, Reply, SetOutcome, SharedThread, Thread, ThreadDetail } from "../../../../libs/contracts/src/conversation.js";
 import { readReplyMentions, readThreadMentions, resolveMentions, saveReplyMentions, saveThreadMentions } from "../chat/mentions.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { MembershipGuard, DATABASE } from "#platform/api";
 import { membership } from "#platform/api/schema";
 import { reply, thread, threadOutcome } from "../db/schema.js";
@@ -34,7 +34,7 @@ function activityAt(asOf: number | undefined) {
   return sql<number>`coalesce((select max(${reply.createdAt}) from ${reply} where ${reply.communityId} = ${thread.communityId} and ${reply.threadId} = ${thread.id}${upTo(asOf)}), ${thread.createdAt})`;
 }
 
-type Reading = Pick<AppDatabase, "select">;
+type Reading = Pick<Database, "select">;
 interface ReplyRow { id: string; body: string; createdAt: Date; authorDisplayName: string; authorId: string }
 interface ThreadRow extends ReplyRow { title: string }
 
@@ -63,7 +63,7 @@ function toPage<T extends { id: string; createdAt: Date }, R>(rows: T[], present
 @Injectable()
 export class ConversationsService {
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
   ) {}
 
@@ -193,18 +193,18 @@ export class ConversationsService {
     return toPage(rows, (row) => replyView(this.db, communityId, row, viewer.id));
   }
 
-  shareable(db: Pick<AppDatabase, "select">, communityId: string, threadId: string) {
+  shareable(db: Pick<Database, "select">, communityId: string, threadId: string) {
     const row = this.sharedRow(db, communityId, threadId);
     if (!row) throw topicMissing();
     return row;
   }
 
-  shared(db: Pick<AppDatabase, "select">, communityId: string, threadId: string): SharedThread {
+  shared(db: Pick<Database, "select">, communityId: string, threadId: string): SharedThread {
     const row = this.sharedRow(db, communityId, threadId);
     return row ? { available: true, id: row.id, title: row.title } : { available: false };
   }
 
-  private sharedRow(db: Pick<AppDatabase, "select">, communityId: string, threadId: string) {
+  private sharedRow(db: Pick<Database, "select">, communityId: string, threadId: string) {
     return db.select({ id: thread.id, title: thread.title }).from(thread)
       .where(and(eq(thread.communityId, communityId), eq(thread.id, threadId))).get();
   }

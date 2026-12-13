@@ -1,7 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import type { PlatformAuth } from "../auth/auth.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database, SessionAuth } from "#platform/api";
 import { AttendanceNotices, ATTENDANCE_NOTICE_DELAY_MS, defaultAttendanceNoticeDelayMs } from "../chat/attendance-notices.js";
 import { ChatFeedWakeupsModule } from "../chat/feed-changes.js";
 import { ScheduledPostsModule } from "../chat/scheduled-posts.js";
@@ -20,7 +19,7 @@ import { MeetupsService } from "./meetups.service.js";
   exports: [MeetupsService, AttendanceNotices],
 })
 export class MeetupsModule {
-  static register(db: AppDatabase, auth: PlatformAuth, attendanceNoticeDelayMs = defaultAttendanceNoticeDelayMs): DynamicModule {
+  static register(db: Database, auth: SessionAuth, attendanceNoticeDelayMs = defaultAttendanceNoticeDelayMs): DynamicModule {
     return {
       module: MeetupsModule,
       imports: [ScheduledPostsModule.register(db)],

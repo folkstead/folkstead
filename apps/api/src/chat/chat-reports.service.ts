@@ -7,9 +7,7 @@ import type {
   CreateChatReport, ResolveChatReport,
 } from "../../../../libs/contracts/src/chat-report.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
-import { APP_CONFIG } from "../config.js";
-import type { AppConfig } from "../config.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { chatMessageReport, chatPhoto } from "../db/schema.js";
 import { ChatPhotoFiles, photoNotFound } from "./chat-photo-files.js";
 import { livePhoto, retainPhoto } from "./chat-photo-records.js";
@@ -18,18 +16,22 @@ import {
   reportReceipt, requireReportCapacity, requireUnusedReportOperation, resolveReport,
 } from "./chat-report-records.js";
 import type { ReportDatabase } from "./chat-report-records.js";
-import { missingCommunity, DATABASE } from "#platform/api";
+import { APP_CONFIG, missingCommunity, DATABASE } from "#platform/api";
 import { ChatService, fingerprint } from "./chat.service.js";
 
 type Member = ReturnType<ChatService["access"]>;
 const day = 86_400_000;
 
+interface ReportConfig {
+  staffEmails: readonly string[];
+}
+
 @Injectable()
 export class ChatReportsService {
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(DATABASE) private readonly db: Database,
     @Inject(ChatService) private readonly chat: ChatService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(APP_CONFIG) private readonly config: ReportConfig,
     @Inject(ChatPhotoFiles) private readonly photoFiles: ChatPhotoFiles,
   ) {}
 

@@ -3,8 +3,6 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import { assertOrdinaryStorage, demoStorage, hostedDemoStorage } from "./demo/storage.js";
 
-export const APP_CONFIG = Symbol("app-config");
-
 const port = z.coerce.number().int().min(1).max(65_535);
 
 export interface AppConfig {

@@ -7,9 +7,8 @@ import { createOperationHeader, createOperationSchema } from "../../../../libs/c
 import {
   createDirectMessageSchema, directConversationsQuerySchema, openDirectConversationSchema, removeDirectMessageSchema,
 } from "../../../../libs/contracts/src/direct-message.js";
-import type { PlatformAuth } from "../auth/auth.js";
+import type { Database, SessionAuth } from "#platform/api";
 import { streamWakeups } from "../chat/wakeup-stream.js";
-import type { AppDatabase } from "../db/database.js";
 import { DirectMessageReportsService } from "./direct-message-reports.service.js";
 import { AUTH, platformAccount, SessionGuard, DATABASE, validation } from "#platform/api";
 import { DirectMessagesService } from "./direct-messages.service.js";
@@ -27,8 +26,8 @@ export class DirectMessagesController implements OnModuleDestroy {
   constructor(
     @Inject(DirectMessagesService) private readonly directMessages: DirectMessagesService,
     @Inject(DirectMessageReportsService) private readonly reports: DirectMessageReportsService,
-    @Inject(AUTH) private readonly auth: PlatformAuth,
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(AUTH) private readonly auth: SessionAuth,
+    @Inject(DATABASE) private readonly db: Database,
   ) {}
 
   @Get()

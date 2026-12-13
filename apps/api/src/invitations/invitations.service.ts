@@ -5,14 +5,10 @@ import type { AcceptInvitation, Invitation } from "../../../../libs/contracts/sr
 import { recordMemberJoined } from "../chat/chat-notices.js";
 import { ChatFeedWakeups } from "../chat/feed-changes.js";
 import { assertDisplayNameAvailable, CommunitiesService } from "#communities/api";
-import { APP_CONFIG } from "../config.js";
-import type { AppConfig } from "../config.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database, MailService } from "#platform/api";
 import { chatFeedHead, chatReadPosition, invitation } from "../db/schema.js";
-import { MAIL } from "../mail/mail.service.js";
-import { MembershipGuard, DATABASE } from "#platform/api";
+import { APP_CONFIG, MAIL, MembershipGuard, DATABASE } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
-import type { MailService } from "../mail/mail.service.js";
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1_000;
 
@@ -47,7 +43,7 @@ function freshInvitation(communityId: string, email: string, now: Date) {
   };
 }
 
-function validInvitation(db: Pick<AppDatabase, "select">, token: string, email: string) {
+function validInvitation(db: Pick<Database, "select">, token: string, email: string) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw missing();
   const found = db.select({
     id: invitation.id,
@@ -70,7 +66,7 @@ function validInvitation(db: Pick<AppDatabase, "select">, token: string, email: 
   return found;
 }
 
-function checkRecipient(db: Pick<AppDatabase, "select">, communityId: string, email: string, now: Date, replacing?: string) {
+function checkRecipient(db: Pick<Database, "select">, communityId: string, email: string, now: Date, replacing?: string) {
   const alreadyMember = db.select({ id: membership.id }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
     .where(and(eq(membership.communityId, communityId), eq(user.email, email))).get();
   if (alreadyMember) throw new ConflictException({ code: "ALREADY_MEMBER" });
@@ -85,7 +81,7 @@ function checkRecipient(db: Pick<AppDatabase, "select">, communityId: string, em
   if (pending) throw new ConflictException({ code: "INVITATION_ALREADY_PENDING" });
 }
 
-function createInvitation(db: AppDatabase, communityId: string, email: string, deliveryStatus: "pending" | "not_requested") {
+function createInvitation(db: Database, communityId: string, email: string, deliveryStatus: "pending" | "not_requested") {
   const now = new Date();
   const generated = freshInvitation(communityId, email, now);
   const created = db.transaction((tx) => {
@@ -95,11 +91,15 @@ function createInvitation(db: AppDatabase, communityId: string, email: string, d
   return { created, token: generated.token };
 }
 
+interface InvitationsConfig {
+  origin: string;
+}
+
 @Injectable()
 export class InvitationsService {
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(APP_CONFIG) private readonly config: InvitationsConfig,
     @Inject(MAIL) private readonly mail: MailService,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(CommunitiesService) private readonly communities: CommunitiesService,

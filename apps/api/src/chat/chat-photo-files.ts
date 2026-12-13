@@ -4,10 +4,8 @@ import { randomUUID } from "node:crypto";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, eq, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import { z } from "zod";
-import { APP_CONFIG } from "../config.js";
-import type { AppConfig } from "../config.js";
-import type { AppDatabase } from "../db/database.js";
-import { DATABASE } from "#platform/api";
+import type { Database } from "#platform/api";
+import { APP_CONFIG, DATABASE } from "#platform/api";
 import { chatPhoto } from "../db/schema.js";
 
 // A photo that no message claims within this long is discarded, and its file removed.
@@ -19,13 +17,17 @@ export function photoNotFound() {
 
 // The files of Community Chat photos, beside the database in one directory for each community, named by a random key.
 // A file is removed once its photo is discarded and no report still needs it; the database rows say which.
+interface PhotoConfig {
+  databasePath: string;
+}
+
 @Injectable()
 export class ChatPhotoFiles {
   private readonly directory: string;
 
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
-    @Inject(APP_CONFIG) config: AppConfig,
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(APP_CONFIG) config: PhotoConfig,
   ) {
     this.directory = resolve(dirname(config.databasePath), "chat-photos");
   }

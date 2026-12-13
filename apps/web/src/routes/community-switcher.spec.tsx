@@ -7,7 +7,7 @@ import { router } from "../router";
 import { CommunitySwitcher, switchDestination } from "./community-switcher";
 
 vi.mock("virtual:folkstead-changelog", () => ({ default: [] }));
-vi.mock("../auth-client", () => ({ auth: { signOut: vi.fn() } }));
+vi.mock("better-auth/client", () => ({ createAuthClient: () => ({ signOut: vi.fn() }) }));
 
 const container = document.createElement("div");
 let root: ReturnType<typeof createRoot>;

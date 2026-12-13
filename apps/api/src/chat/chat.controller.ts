@@ -8,8 +8,7 @@ import {
 } from "../../../../libs/contracts/src/chat.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
 import { mentionSuggestionsQuerySchema } from "../../../../libs/contracts/src/mention.js";
-import type { PlatformAuth } from "../auth/auth.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database, SessionAuth } from "#platform/api";
 import { ChatPhotosService } from "./chat-photos.service.js";
 import { ChatService } from "./chat.service.js";
 import { AUTH, platformAccount, SessionGuard, DATABASE, validation } from "#platform/api";
@@ -31,8 +30,8 @@ export class ChatController implements OnModuleDestroy {
   constructor(
     @Inject(ChatService) private readonly chat: ChatService,
     @Inject(ChatPhotosService) private readonly photos: ChatPhotosService,
-    @Inject(AUTH) private readonly auth: PlatformAuth,
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(AUTH) private readonly auth: SessionAuth,
+    @Inject(DATABASE) private readonly db: Database,
   ) {}
 
   @Get("messages")

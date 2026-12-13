@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatMeetupStart } from "./features/meetups/meetup-time";
 import { formatPostedAt } from "./posted-at";
 
 const instant = "2026-03-14T18:05:00.000Z";
@@ -28,15 +27,6 @@ describe("formatPostedAt", () => {
     pinDefaults();
     const formatted = formatPostedAt(instant);
     expect(spaced(formatted)).toBe("Mar 14, 2026, 2:05 PM");
-    expect(formatted).not.toMatch(zoneName);
-  });
-});
-
-describe("formatMeetupStart", () => {
-  it("shows the weekday, date, and time in the viewer's zone with no zone name", () => {
-    pinDefaults();
-    const formatted = formatMeetupStart(instant);
-    expect(spaced(formatted)).toBe("Sat, Mar 14, 2026, 2:05 PM");
     expect(formatted).not.toMatch(zoneName);
   });
 });

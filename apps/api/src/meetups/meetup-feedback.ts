@@ -1,12 +1,12 @@
 import { and, asc, eq, exists } from "drizzle-orm";
 import type { MeetupFeedback } from "../../../../libs/contracts/src/meetup.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import type { meetup } from "../db/schema.js";
 import { activeCommunityMember } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
 import { directBlock, directConversation, meetupFeedback, meetupRsvp } from "../db/schema.js";
 
-type Reader = Pick<AppDatabase, "select">;
+type Reader = Pick<Database, "select">;
 type MeetupRow = typeof meetup.$inferSelect;
 
 /** True when either member has blocked the other. A block lives on the pair's direct conversation. */

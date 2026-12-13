@@ -1,13 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, isNotNull, isNull, lte } from "drizzle-orm";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { chatMessage, meetup, meetupRsvp } from "../db/schema.js";
 import { liveAttendanceNotice, recordAttendance, removeAttendance, updateAttendanceSharing } from "./chat-notices.js";
 import { activeCommunityMember } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { ScheduledPosts } from "./scheduled-posts.js";
 
-type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export const ATTENDANCE_NOTICE_DELAY_MS = Symbol("attendance-notice-delay-ms");
 /** A Yes becomes a chat notice after this long, so a quick change of mind posts nothing. */
@@ -99,7 +99,7 @@ export class AttendanceNotices {
     this.scheduled.arm();
   }
 
-  private nextDueAt(db: Pick<AppDatabase, "select">) {
+  private nextDueAt(db: Pick<Database, "select">) {
     return db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp)
       .where(isNotNull(meetupRsvp.chatNoticeDueAt)).orderBy(asc(meetupRsvp.chatNoticeDueAt)).limit(1).get()?.due ?? undefined;
   }

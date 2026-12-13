@@ -7,13 +7,13 @@ import {
 import type { MentionSuggestionsQuery, MessageMention } from "../../../../libs/contracts/src/mention.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
 import { comparableDisplayName } from "#communities/api";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { activeCommunityMember } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
 import { chatMessageMention, replyMention, threadMention } from "../db/schema.js";
 
-type ReadDatabase = Pick<AppDatabase, "select">;
-type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type ReadDatabase = Pick<Database, "select">;
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /** Where a body is posted. `@everyone` is allowed only in the first two, and only for the owner. */
 export type MentionPlace = "community" | "announcements" | "discussion";

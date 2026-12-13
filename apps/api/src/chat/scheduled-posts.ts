@@ -1,10 +1,10 @@
 import { Inject, Injectable, Module } from "@nestjs/common";
 import type { DynamicModule, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { DATABASE } from "#platform/api";
 import { ChatFeedWakeups, ChatFeedWakeupsModule } from "./feed-changes.js";
 
-type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const retryDelayMs = 5_000;
 const maxTimerMs = 2 ** 31 - 1;
@@ -13,7 +13,7 @@ const maxTimerMs = 2 ** 31 - 1;
 export interface ScheduledPostSource {
   readonly name: string;
   /** The earliest time something is waiting to post, or undefined when nothing is. */
-  nextDueAt(db: Pick<AppDatabase, "select">): Date | undefined;
+  nextDueAt(db: Pick<Database, "select">): Date | undefined;
   /**
    * Posts what is due at `now`, inside an immediate transaction. Re-read the community's switch here, at the moment of
    * posting. Settle what came due even when nothing posts. Returns the communities it posted to, so their feeds wake.
@@ -32,7 +32,7 @@ export class ScheduledPosts implements OnApplicationBootstrap, OnModuleDestroy {
   private closed = false;
 
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(DATABASE) private readonly db: Database,
     @Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups,
   ) {}
 
@@ -113,7 +113,7 @@ export class ScheduledPosts implements OnApplicationBootstrap, OnModuleDestroy {
 
 @Module({})
 export class ScheduledPostsModule {
-  static register(db: AppDatabase): DynamicModule {
+  static register(db: Database): DynamicModule {
     return {
       module: ScheduledPostsModule,
       imports: [ChatFeedWakeupsModule],

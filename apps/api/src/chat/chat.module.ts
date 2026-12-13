@@ -1,9 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import type { PlatformAuth } from "../auth/auth.js";
-import { APP_CONFIG } from "../config.js";
-import type { AppConfig } from "../config.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database, SessionAuth } from "#platform/api";
 import { ChatArrivalsController } from "./chat-arrivals.controller.js";
 import { ChatDashboardController } from "./chat-dashboard.controller.js";
 import { ChatUnreadTotalsController } from "./chat-unread-totals.controller.js";
@@ -13,8 +10,13 @@ import { ChatPhotosService } from "./chat-photos.service.js";
 import { ChatReportsController } from "./chat-reports.controller.js";
 import { ChatReportsService } from "./chat-reports.service.js";
 import { ChatController, ChatMentionSuggestionsController, ChatSearchController, ChatUnreadController } from "./chat.controller.js";
-import { AUTH, SessionGuard, DATABASE } from "#platform/api";
+import { APP_CONFIG, AUTH, SessionGuard, DATABASE } from "#platform/api";
 import { ChatService } from "./chat.service.js";
+
+interface ChatConfig {
+  databasePath: string;
+  staffEmails: readonly string[];
+}
 
 @Module({
   imports: [ChatFeedWakeupsModule],
@@ -23,7 +25,7 @@ import { ChatService } from "./chat.service.js";
   providers: [SessionGuard, ChatService, ChatReportsService, ChatPhotoFiles, ChatPhotosService],
 })
 export class ChatModule {
-  static register(db: AppDatabase, auth: PlatformAuth, config: AppConfig, meetups: DynamicModule, conversations: DynamicModule): DynamicModule {
+  static register(db: Database, auth: SessionAuth, config: ChatConfig, meetups: DynamicModule, conversations: DynamicModule): DynamicModule {
     return {
       module: ChatModule,
       imports: [meetups, conversations],

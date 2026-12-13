@@ -1,10 +1,8 @@
-import { Link, useRouter } from "@tanstack/react-router";
-import { useContext, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
-import { clearListMemory, flushSession, forgetAccount, formText, NoticeContext, useAction } from "#platform/web";
-import { auth } from "../auth-client";
-import { forgetLastCommunity } from "../last-community";
+import { auth, flushSession, formText, useAction } from "#platform/web";
 
 type Mode = "signin" | "signup" | "recover" | "reset";
 
@@ -26,38 +24,6 @@ interface AuthPageProps {
   mode: Mode;
   next?: string | undefined;
   token?: string | undefined;
-}
-
-/** Signs out of the platform and returns to Sign in, keeping `next` as the destination after the next sign-in. */
-export function useSignOut(next?: string) {
-  const { pending, status, run } = useAction();
-  const router = useRouter();
-  const setNotice = useContext(NoticeContext);
-  return {
-    pending,
-    error: status.message,
-    signOut: () => void run(async () => {
-      const result = await auth.signOut();
-      if (result.error) throw new Error("Sign-out failed");
-      forgetAccount();
-      forgetLastCommunity();
-      await flushSession();
-      setNotice("");
-      clearListMemory();
-      router.clearCache();
-      await router.navigate({ to: "/sign-in", search: next ? { next } : {}, replace: true });
-    }, "We couldn't sign you out. Please try again."),
-  };
-}
-
-export function SignOut({ next, label = "Sign out", variant = "quiet" }: { next?: string; label?: string; variant?: "quiet" | "secondary" }) {
-  const { pending, error, signOut } = useSignOut(next);
-  return (
-    <div className="stack-tight">
-      <Button type="button" variant={variant} pending={pending} onClick={signOut}>{label}</Button>
-      <InlineError>{error}</InlineError>
-    </div>
-  );
 }
 
 export function AuthPage({ mode, next, token }: AuthPageProps) {

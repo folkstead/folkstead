@@ -3,11 +3,10 @@ import { chatPinsPageSchema } from "@folkstead/contracts/chat";
 import type { ChatFeed } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, InlineError } from "@folkstead/ui/controls";
-import { accessDenied, api, useLoad } from "#platform/web";
+import { accessDenied, api, formatPostedAt, useLoad } from "#platform/web";
 import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 import { clientLink, feedUrl } from "./chat-links";
 import { attachmentQuote } from "./thread-messages";
-import { formatPostedAt } from "../../posted-at";
 
 export function PinnedMessages({ community, feed, feedBase, navigate, refresh }: {
   community: Community; feed: ChatFeed; feedBase: string; navigate: ((url: string) => void) | undefined; refresh: number;

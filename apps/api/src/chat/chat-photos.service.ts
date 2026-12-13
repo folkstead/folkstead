@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { chatPhotoMaxBytes, chatPhotoMaxSide } from "../../../../libs/contracts/src/chat.js";
 import type { ChatFeed, ChatPhotoUpload } from "../../../../libs/contracts/src/chat.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { chatPhoto } from "../db/schema.js";
 import { ChatPhotoFiles, photoNotFound } from "./chat-photo-files.js";
 import { livePhoto, requirePhotosOn, requireUploadCapacity } from "./chat-photo-records.js";
@@ -41,7 +41,7 @@ function isUniqueViolation(error: unknown) {
 @Injectable()
 export class ChatPhotosService {
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(DATABASE) private readonly db: Database,
     @Inject(ChatService) private readonly chat: ChatService,
     @Inject(ChatPhotoFiles) private readonly files: ChatPhotoFiles,
   ) {}

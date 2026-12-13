@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { router } from "./router";
 
-vi.mock("./auth-client", () => ({ auth: { signUp: { email: vi.fn() }, sendVerificationEmail: vi.fn(), signOut: vi.fn() } }));
+vi.mock("better-auth/client", () => ({ createAuthClient: () => ({ signUp: { email: vi.fn() }, sendVerificationEmail: vi.fn(), signOut: vi.fn() }) }));
 vi.mock("virtual:folkstead-changelog", () => ({ default: [] }));
 
 const container = document.createElement("div");

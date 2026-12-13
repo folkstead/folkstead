@@ -2,8 +2,7 @@ import { Controller, Get, Head, HttpCode, Inject, Param, Req, Res, UseGuards } f
 import type { OnModuleDestroy } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import type { Request, Response } from "express";
-import type { PlatformAuth } from "../auth/auth.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database, SessionAuth } from "#platform/api";
 import { directMute } from "../db/schema.js";
 import { ChatService } from "./chat.service.js";
 import { ChatArrivals } from "./feed-changes.js";
@@ -21,8 +20,8 @@ export class ChatArrivalsController implements OnModuleDestroy {
   constructor(
     @Inject(ChatService) private readonly chat: ChatService,
     @Inject(ChatArrivals) private readonly arrivals: ChatArrivals,
-    @Inject(AUTH) private readonly auth: PlatformAuth,
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(AUTH) private readonly auth: SessionAuth,
+    @Inject(DATABASE) private readonly db: Database,
   ) {}
 
   @Head()

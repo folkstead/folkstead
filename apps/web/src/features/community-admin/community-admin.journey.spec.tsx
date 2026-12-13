@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { setDisplayMode } from "../../display-mode";
+import { setDisplayMode } from "#platform/web";
 import { container, visit, interact, element, submit, button, first, second, mockApi } from "../../journey-harness";
 
 it("refreshes member access without showing an older roster after a suspension", async () => {

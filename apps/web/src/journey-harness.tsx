@@ -6,7 +6,7 @@ import type { MeetupChangeNotice, MeetupDetail, MeetupListSummary } from "@folks
 import { router } from "./router";
 
 /*
- * Shared setup for the journey specs beside each feature. Importing this module mocks the auth client and the
+ * Shared setup for the journey specs beside each feature. Importing this module mocks the auth client library and the
  * changelog chunk, and mounts a fresh React root for every test. It also holds the fixtures and helpers that more than
  * one feature's spec uses.
  */
@@ -29,8 +29,8 @@ vi.mock("virtual:folkstead-changelog", () => {
   };
 });
 
-vi.mock("./auth-client", () => ({
-  auth: { signUp: { email: signup }, sendVerificationEmail: verification, signOut: signOutRequest },
+vi.mock("better-auth/client", () => ({
+  createAuthClient: () => ({ signUp: { email: signup }, sendVerificationEmail: verification, signOut: signOutRequest }),
 }));
 
 export const container = document.createElement("div");

@@ -10,7 +10,6 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { toNodeHandler } from "better-auth/node";
 import express from "express";
 import type { Request } from "express";
-import { APP_CONFIG } from "./config.js";
 import type { AppConfig } from "./config.js";
 import { accountChangedCode, accountHeader } from "../../../libs/contracts/src/account.js";
 import { createAuth } from "./auth/auth.js";
@@ -25,14 +24,14 @@ import { MeetupsModule } from "./meetups/meetups.module.js";
 import { ProfileDatesModule } from "#profile-dates/api";
 import { UsualTimesModule } from "#usual-times/api";
 import { MembersModule } from "#members/api";
-import { MAIL } from "./mail/mail.service.js";
-import type { MailService, TestInbox } from "./mail/mail.service.js";
+import type { TestInbox } from "./mail/mail.service.js";
 import { ChatModule } from "./chat/chat.module.js";
 import { ChatFeedWakeupsModule } from "./chat/feed-changes.js";
 import { ChatPhotoFiles } from "./chat/chat-photo-files.js";
 import { purgeExpiredChatReports } from "./chat/chat-report-records.js";
 import { StaffModule } from "./staff/staff.module.js";
-import { AUTH, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE } from "#platform/api";
+import type { MailService } from "#platform/api";
+import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE } from "#platform/api";
 import { DirectMessagesModule } from "./direct-messages/direct-messages.module.js";
 
 @Controller("api")
