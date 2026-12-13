@@ -831,7 +831,7 @@ Feature moves:
   - **Journey scope.** `"direct-messages": []`: every community page's frame
     reads the Direct Messages unread summary for Chat's unread total, so every
     journey reaches the feature's API.
-- **P2a Discussions: implemented in #N.** `libs/discussions/{contracts,web,api}`
+- **P2a Discussions: implemented in [#197](https://github.com/folkstead/folkstead/pull/197).** `libs/discussions/{contracts,web,api}`
   (`feature:discussions`, reaching Messaging). The API is
   `ConversationsModule.register(db, auth)`, with the thread, reply, outcome, and
   mention tables and their mention persistence; the routes are
