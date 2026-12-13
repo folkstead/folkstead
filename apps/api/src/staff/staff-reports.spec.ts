@@ -7,10 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { chatMessageSchema } from "../../../../libs/contracts/src/chat.js";
 import type { ChatMessage } from "../../../../libs/contracts/src/chat.js";
-import {
-  chatReportListSchema, chatReportMineSchema, chatReportPreviewSchema, chatReportReceiptSchema, chatReportSummarySchema,
-  staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema,
-} from "../../../../libs/contracts/src/chat-report.js";
+import { chatReportListSchema, chatReportMineSchema, chatReportPreviewSchema, chatReportReceiptSchema, chatReportSummarySchema, staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "#chat/contracts";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { readConfig } from "../config.js";
 import { chatMessageReport, staffAccessLog } from "../db/schema.js";

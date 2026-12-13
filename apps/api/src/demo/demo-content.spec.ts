@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { z } from "zod";
-import { chatPageSchema, chatPinsPageSchema } from "../../../../libs/contracts/src/chat.js";
+import { chatPinsPageSchema } from "#chat/contracts";
+import { chatPageSchema } from "../../../../libs/contracts/src/chat.js";
 import { communitiesDashboardSchema, dashboardUnreadCommunitiesSchema } from "#communities/contracts";
 import { communitiesSchema } from "../../../../libs/contracts/src/community.js";
 import { threadDetailSchema, threadPageSchema } from "#discussions/contracts";

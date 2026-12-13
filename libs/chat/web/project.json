@@ -1,0 +1,14 @@
+{
+  "name": "chat-web",
+  "projectType": "library",
+  "tags": ["layer:web", "feature:chat"],
+  "sourceRoot": "libs/chat/web/src",
+  "targets": {
+    "lint": { "command": "eslint libs/chat/web" },
+    "typecheck": {
+      "command": "tsc -p libs/chat/web && node tools/check-library-declarations.ts libs/chat/web",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
+    "test": { "command": "vitest run --config libs/chat/web/vite.config.ts" }
+  }
+}

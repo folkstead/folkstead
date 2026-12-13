@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { staffChatReportItemSchema, staffChatReportListSchema } from "@folkstead/contracts/chat-report";
-import type { StaffChatReportItem, StaffChatReportList } from "@folkstead/contracts/chat-report";
+import { staffChatReportItemSchema, staffChatReportListSchema } from "#chat/contracts";
+import type { StaffChatReportItem, StaffChatReportList } from "#chat/contracts";
 import { BackLink, PageHeader } from "@folkstead/ui/controls";
 import { api } from "#platform/web";
-import { ReportDetailView, ReportList, staffOutcomes } from "../features/chat/report-review";
+import { ReportDetailView, ReportList, staffOutcomes } from "#chat/web";
 
 const staffNote = "Staff can see reported messages only, and each view is logged.";
 

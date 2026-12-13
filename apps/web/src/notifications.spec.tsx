@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chatSoundsKey } from "./features/chat/chat-sounds";
+import { chatSoundsKey } from "#chat/web";
 import { NotificationsPage } from "./routes/notifications";
 import { NoticeContext } from "#platform/web";
 

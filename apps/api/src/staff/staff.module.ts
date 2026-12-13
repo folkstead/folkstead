@@ -2,7 +2,7 @@ import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import type { Database, SessionAuth } from "#platform/api";
 import type { AppConfig } from "../config.js";
-import { ChatPhotoFiles } from "../chat/chat-photo-files.js";
+import { ChatPhotoFiles } from "#chat/api";
 import { StaffController } from "./staff.controller.js";
 import { APP_CONFIG, AUTH, SessionGuard, DATABASE } from "#platform/api";
 import { StaffReportsService } from "./staff-reports.service.js";

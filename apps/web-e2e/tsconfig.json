@@ -13,6 +13,7 @@
     { "path": "../../libs/contracts" },
     { "path": "../../libs/communities/contracts" },
     { "path": "../../libs/members/contracts" },
-    { "path": "../../libs/direct-messages/contracts" }
+    { "path": "../../libs/direct-messages/contracts" },
+    { "path": "../../libs/chat/contracts" }
   ]
 }

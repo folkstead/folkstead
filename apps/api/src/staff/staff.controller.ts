@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Query, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { chatReportListQuerySchema, resolveStaffChatReportSchema } from "../../../../libs/contracts/src/chat-report.js";
+import { chatReportListQuerySchema, resolveStaffChatReportSchema } from "#chat/contracts";
 import { createOperationHeader, createOperationSchema } from "../../../../libs/contracts/src/create-operation.js";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { StaffReportsService } from "./staff-reports.service.js";

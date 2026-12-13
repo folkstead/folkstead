@@ -207,8 +207,8 @@ main { padding-top: 16px; }
 }
 @import "../../../libs/meetups/web/src/meetups.css";
 
-@import "./features/chat/chat-page.css";
-@import "./features/chat/direct-messages.css";
+@import "../../../libs/chat/web/src/chat-page.css";
+@import "../../../libs/chat/web/src/direct-messages.css";
 
 @import "../../../libs/profile-dates/web/src/profile-date-settings.css";
 
@@ -216,7 +216,7 @@ main { padding-top: 16px; }
   .layout, .auth-layout, .community-list, .meetup-fields { grid-template-columns: minmax(0, 1fr); }
   .shell { padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right)); }
 }
-@import "./features/chat/chat-phone.css";
+@import "../../../libs/chat/web/src/chat-phone.css";
 
 @media (max-width: 620px) {
   html:has(.community-mobile-nav) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
@@ -287,5 +287,5 @@ main { padding-top: 16px; }
 
 @import "../../../libs/profile-dates/web/src/profile.css";
 
-@import "./features/chat/reports.css";
+@import "../../../libs/chat/web/src/reports.css";
 .item-title .unread-count { margin-inline-start: var(--space-2); vertical-align: middle; }

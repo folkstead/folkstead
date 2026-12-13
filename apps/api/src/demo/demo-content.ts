@@ -6,7 +6,7 @@ import { meetupNoticeChangeSchema, meetupTimeOptions } from "../../../../libs/co
 import type { MeetupNoticeChange } from "../../../../libs/contracts/src/meetup.js";
 import { allowsCommunityMembers, allowsSelectedMembers, isProfileDateValue } from "#profile-dates/contracts";
 import type { ProfileDateFormat, ProfileDateSharing } from "#profile-dates/contracts";
-import { recordChatChange } from "../chat/feed-changes.js";
+import { recordChatChange } from "#chat/api";
 import type { AppDatabase } from "../db/database.js";
 import * as schema from "../db/schema.js";
 

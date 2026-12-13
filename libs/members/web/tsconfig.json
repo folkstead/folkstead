@@ -17,6 +17,8 @@
     { "path": "../../platform/web" },
     { "path": "../../ui" },
     { "path": "../../contracts" },
-    { "path": "../contracts" }
+    { "path": "../contracts" },
+    { "path": "../../profile-dates/web" },
+    { "path": "../../profile-dates/contracts" }
   ]
 }

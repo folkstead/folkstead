@@ -31,6 +31,10 @@
     "#meetups/api/schema": {
       "folkstead-source": "./libs/meetups/api/src/schema.ts",
       "default": "./dist/api/libs/meetups/api/src/schema.js"
+    },
+    "#chat/api/schema": {
+      "folkstead-source": "./libs/chat/api/src/schema.ts",
+      "default": "./dist/api/libs/chat/api/src/schema.js"
     }
   },
   "scripts": {

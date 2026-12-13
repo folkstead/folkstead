@@ -15,6 +15,8 @@ import { z } from "zod";
  * An entry with no journeys is still scoped, but skips nothing: every journey reaches that feature.
  */
 export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>> = {
+  // Every community page's frame reads Chat's unread summary, and the community switcher in the shell reads Chat's unread totals.
+  chat: [],
   // Every journey signs up into Your Communities and creates its community through the Communities API.
   communities: [],
   // Every community page's frame shows Chat's unread total, which includes the Direct Messages unread summary.

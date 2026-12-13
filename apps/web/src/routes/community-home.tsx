@@ -6,7 +6,7 @@ import { meetupPrioritiesSchema } from "@folkstead/contracts/meetup";
 import { Button, InlineError, PageHeader, Skeleton, SkeletonRegion, SkeletonRows, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { accessDenied, api, communityLogo, CommunityMark, rememberCount, skeletonCount } from "#platform/web";
-import { UnreadFeeds } from "../features/chat/unread-feeds";
+import { UnreadFeeds } from "#chat/web";
 import { RequiredProfileCard } from "#profile-dates/web";
 import { formatMeetupStart, MeetupUpdates, meetupPath } from "#meetups/web";
 

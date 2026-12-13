@@ -1,17 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { eq } from "drizzle-orm";
-import type {
-  ChatReportListQuery, ResolveStaffChatReport, StaffChatReportItem, StaffChatReportList, StaffSession,
-} from "../../../../libs/contracts/src/chat-report.js";
-import { findReport, isExpired, missingReport, projectReport, purgeExpiredChatReports, reportPage, resolveReport, staffReports } from "../chat/chat-report-records.js";
-import type { JoinedReport, ReportDatabase, ReportRecord } from "../chat/chat-report-records.js";
+import type { ChatReportListQuery, ResolveStaffChatReport, StaffChatReportItem, StaffChatReportList, StaffSession } from "#chat/contracts";
+import { chatPhoto, findReport, isExpired, missingReport, projectReport, purgeExpiredChatReports, reportPage, resolveReport, staffReports } from "#chat/api";
+import type { JoinedReport, ReportDatabase, ReportRecord } from "#chat/api";
 import type { AppConfig } from "../config.js";
 import type { Database } from "#platform/api";
-import { chatPhoto, staffAccessLog } from "../db/schema.js";
+import { staffAccessLog } from "../db/schema.js";
 import { APP_CONFIG, DATABASE } from "#platform/api";
 import { user } from "#platform/api/schema";
-import { ChatPhotoFiles, photoNotFound } from "../chat/chat-photo-files.js";
+import { ChatPhotoFiles, photoNotFound } from "#chat/api";
 
 function project(row: JoinedReport, now: Date): StaffChatReportItem {
   return { ...projectReport(row, now), communityId: row.report.communityId, communityName: row.communityName };

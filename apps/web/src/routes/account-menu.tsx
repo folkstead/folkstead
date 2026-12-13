@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { staffSessionSchema } from "@folkstead/contracts/chat-report";
+import { staffSessionSchema } from "#chat/contracts";
 import { api, useSignOut } from "#platform/web";
 import { useChangelogDialog } from "../changelog";
 import { useDisclosure } from "../menu";

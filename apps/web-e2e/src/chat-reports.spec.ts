@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { chatReportMineSchema } from "../../../libs/contracts/src/chat-report.js";
+import { chatReportMineSchema } from "#chat/contracts";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { createCommunity, invite, join, openAccountMenu, openMessageActions, signUp } from "./fixtures.js";
 

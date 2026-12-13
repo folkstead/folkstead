@@ -4,20 +4,17 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { communitiesSchema, communitySchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { invitationPreviewSchema } from "@folkstead/contracts/invitation";
-import { staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "@folkstead/contracts/chat-report";
-import { sharedMemberProfileSchema } from "#profile-dates/contracts";
-import { BackLink, Button, PageHeader, Toast } from "@folkstead/ui/controls";
+import { staffChatReportItemSchema, staffChatReportListSchema, staffSessionSchema } from "#chat/contracts";
+import { Button, PageHeader, Toast } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
 import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
 import { api, ApiError, communityPath, forgetAccount, launchSlug, rememberedCommunityId, rememberLastCommunity, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, chatSearch, chatSearchQuery, idSearch, routeResourceError } from "#platform/web";
 import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "./features/community-admin/routes";
 import { meetupRoutes, useCalendarSyncOnOpen } from "#meetups/web";
-import { MessageMemberAction } from "./features/chat/direct-messages";
-import { chatRoutes } from "./features/chat/routes";
-import { listenForChatSoundUnlock } from "./features/chat/chat-sounds";
+import { MessageMemberAction, chatRoutes, listenForChatSoundUnlock } from "#chat/web";
 import { clearChatDrafts } from "#messaging/web";
-import { OwnProfileRequiredPrompt, profileRoutes, SharedProfile } from "#profile-dates/web";
+import { profileRoutes } from "#profile-dates/web";
 import { usualTimesRoutes } from "#usual-times/web";
 import { communitiesRoutes } from "#communities/web";
 import { ReleaseUpdate } from "./changelog";
@@ -427,26 +424,6 @@ const legacyWelcome = createRoute({
   beforeLoad: ({ params }) => { redirect({ to: "/c/$slug/home", params, replace: true, throw: true }); },
 });
 
-const memberProfile = createRoute({
-  getParentRoute: () => community,
-  path: "/members/$membershipId",
-  loader: ({ context, params, abortController }) => api(
-    communityPath(context.community.id) + "/members/" + encodeURIComponent(params.membershipId) + "/profile",
-    sharedMemberProfileSchema, { signal: abortController.signal },
-  ).catch(routeResourceError),
-  component: function MemberProfile() {
-    const appRouter = useRouter();
-    const current = memberProfile.useRouteContext().community;
-    const { membershipId } = memberProfile.useParams();
-    const profile = memberProfile.useLoaderData();
-    return <><BackLink><Link to="/c/$slug/members" params={{ slug: current.slug }}>Back to Members</Link></BackLink>
-      <OwnProfileRequiredPrompt community={current} isViewer={profile.isViewer} />
-      <SharedProfile profile={profile} communityName={current.name} actions={profile.isViewer
-        ? <Button asChild variant="secondary"><Link to="/c/$slug/profile" params={{ slug: current.slug }}>Edit Profile</Link></Button>
-        : <MessageMemberAction community={current} membershipId={membershipId} navigate={(url) => appRouter.history.push(url)} />} /></>;
-  },
-});
-
 const staffArea = createRoute({
   getParentRoute: () => secure,
   path: "/staff",
@@ -526,7 +503,7 @@ export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, community.addChildren([
-      home, legacyWelcome, ...membersRoutes(community), memberProfile,
+      home, legacyWelcome, ...membersRoutes(community, { MessageAction: MessageMemberAction }),
       ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
     ]), staffArea.addChildren([staffReports, staffReport])]),

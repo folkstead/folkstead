@@ -1,0 +1,17 @@
+{
+  "name": "chat-api",
+  "projectType": "library",
+  "tags": ["layer:api", "feature:chat"],
+  "sourceRoot": "libs/chat/api/src",
+  "targets": {
+    "lint": { "command": "eslint libs/chat/api" },
+    "typecheck": {
+      "command": "tsc -p libs/chat/api && node tools/check-library-declarations.ts libs/chat/api",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
+    "test": {
+      "command": "vitest run --config libs/chat/api/vitest.config.ts",
+      "inputs": ["default", "^default", "{workspaceRoot}/apps/api/migrations/**/*"]
+    }
+  }
+}

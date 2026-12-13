@@ -39,7 +39,8 @@ const features = {
   discussions: ["messaging"],
   messaging: [],
   "direct-messages": ["messaging"],
-  meetups: ["communities", "direct-messages", "usual-times", "messaging"]
+  meetups: ["communities", "direct-messages", "usual-times", "messaging"],
+  chat: ["communities", "direct-messages", "discussions", "meetups", "members", "messaging", "profile-dates"]
 };
 
 /** The module boundary rule, allowing only the given relative imports (regular expressions) into other projects. */
