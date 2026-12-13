@@ -73,4 +73,3 @@ it.each([[[], false], [["members-directory"], true]] as const)("shows the direct
   expect(container.querySelector("h1")?.textContent).toBe("Members & Invitations");
   expect(Array.from(container.querySelectorAll("a")).some((link) => link.textContent === "View member directory")).toBe(shown);
 });
-
