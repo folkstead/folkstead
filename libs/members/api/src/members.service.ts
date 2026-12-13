@@ -2,7 +2,7 @@ import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
 import type { MemberAccessEntry, MemberAccessList, MemberDirectory, UpdateMemberAccess } from "#members/contracts";
 import { activeCommunityMember, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, requireFeature } from "#platform/api";
-import type { Database } from "#platform/api";
+import type { Database, FeatureRow } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
 import { revokeReceivedGrants } from "#profile-dates/api";
 
@@ -27,7 +27,7 @@ export class MembersService {
     return this.directory(this.memberships.require(accountId, communityId));
   }
 
-  private directory(viewer: { community: { id: string; featureSwitches: string }; membership: { id: string } }): MemberDirectory {
+  private directory(viewer: { community: FeatureRow & { id: string }; membership: { id: string } }): MemberDirectory {
     const communityId = viewer.community.id;
     const rows = this.db.select({ membershipId: membership.id, displayName: membership.displayName, role: membership.role, storageKey: memberPhoto.storageKey })
       .from(membership)

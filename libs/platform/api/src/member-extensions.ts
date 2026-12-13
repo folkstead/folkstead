@@ -6,6 +6,7 @@ import type { FeatureId } from "#contracts/features";
 import type { MemberBadge } from "#contracts/member-badges";
 import type { Database } from "./database.js";
 import { featureEnabled } from "./features.js";
+import type { FeatureRow } from "./features.js";
 import { activeCommunityMember } from "./membership.guard.js";
 import { membership, user } from "./schema.js";
 
@@ -85,7 +86,7 @@ export class MemberBadges {
   /** Each subject's badges, in feature record order. A subject with none is absent. With no badge feature on, no query runs. */
   for(
     db: Reader,
-    community: { id: string; featureSwitches: string },
+    community: FeatureRow & { id: string },
     { viewerId, subjectIds, now }: { viewerId: string; subjectIds: readonly string[]; now: Date },
   ): Map<string, MemberBadge[]> {
     const badges = new Map<string, MemberBadge[]>();

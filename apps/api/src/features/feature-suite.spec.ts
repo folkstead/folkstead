@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { featureIds } from "#contracts/features";
+import { featureIds, featureSettingsSchema } from "#contracts/features";
 import type { FeatureId, FeatureSwitches } from "#contracts/features";
 import { membership } from "#platform/api/schema";
 import { addMember, blockBetween, createCommunity, createPerson, setStatus } from "../testing/community-world.js";
@@ -17,11 +17,14 @@ type Role = typeof roles[number];
 type Members = Record<Role, SuiteMember>;
 interface World extends SuiteWorld { members: Members }
 
+const staffEmail = "suite-staff@example.test";
 let app: TestApp;
+let staff: Person;
 const people = new Map<Role, Person>();
 afterEach(() => vi.useRealTimers());
 beforeAll(async () => {
-  app = await openTestApp();
+  app = await openTestApp({ staffEmails: [staffEmail] });
+  staff = await createPerson(app, staffEmail);
   for (const role of roles) people.set(role, await createPerson(app, "suite-" + role + "@example.test"));
 });
 afterAll(async () => app?.close());
@@ -52,6 +55,22 @@ async function openCommunity(switches: FeatureSwitches, setUp: readonly FeatureS
   const world = { app, communityId, members };
   for (const entry of setUp) for (const role of roles) await entry.contribution?.setUp(world, members[role]);
   return world;
+}
+
+/** Staff make the feature unavailable to the community, or let it follow the plan again, through the staff page's own endpoint. */
+async function setLocked(world: World, id: FeatureId, locked: boolean) {
+  const access = (isLocked: boolean) => ({ plan: "standard", availability: isLocked ? { [id]: "unavailable" } : {} });
+  const response = await app.request("/api/staff/communities/" + world.communityId + "/access", {
+    method: "PATCH", cookie: staff.cookie, json: { ...access(locked), expected: access(!locked) },
+  });
+  expect(response.status).toBe(200);
+}
+
+/** What the owner's Features page shows for one feature. */
+async function ownerSetting(world: World, id: FeatureId) {
+  const response = await app.request("/api/communities/" + world.communityId + "/features", { cookie: world.members.owner.cookie });
+  expect(response.status).toBe(200);
+  return featureSettingsSchema.parse(await response.json()).features.find((setting) => setting.id === id);
 }
 
 /** The contribution is read at its own moment. */
@@ -103,6 +122,26 @@ it("has an entry for every feature, once", () => {
 describe.each(featureSuite)("$id", (entry) => {
   it("answers 404 from its endpoints and contributes nothing while off", async () => {
     await expectOff(await openCommunity(choose({ [entry.id]: "off" })), entry);
+  });
+
+  it("answers 404 and contributes nothing while staff have made it unavailable, keeps the owner's choice, and returns intact when unlocked", async () => {
+    const world = await openCommunity(allOn);
+    await setLocked(world, entry.id, true);
+    await expectOff(world, entry);
+    expect(await ownerSetting(world, entry.id)).toMatchObject({ mode: "on" });
+    for (const other of featureSuite.filter(({ id }) => id !== entry.id)) await expectOn(world, other);
+    await setLocked(world, entry.id, false);
+    expect(await ownerSetting(world, entry.id)).toMatchObject({ mode: "on" });
+    await expectOn(world, entry);
+  });
+
+  it("is locked whatever the owner chose, and the other community is unaffected", async () => {
+    const locked = await openCommunity(choose({ [entry.id]: "off" }));
+    const other = await openCommunity(choose({ [entry.id]: "on" }));
+    await setLocked(locked, entry.id, true);
+    await expectOff(locked, entry);
+    expect(await ownerSetting(locked, entry.id)).toMatchObject({ mode: "off" });
+    await expectOn(other, entry);
   });
 
   it("answers its endpoints and contributes while on", async () => {

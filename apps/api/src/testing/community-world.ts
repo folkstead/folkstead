@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import type { FeatureSwitches } from "#contracts/features";
+import type { FeatureId, FeatureSwitches } from "#contracts/features";
 import { directBlock, directConversation } from "#direct-messages/api";
 import { memberDirectorySchema } from "#members/contracts";
 import { community, membership, user } from "#platform/api/schema";
@@ -33,6 +33,11 @@ export function insertAccount(app: TestApp, email: string): string {
 
 export function setSwitches(app: TestApp, communityId: string, switches: FeatureSwitches) {
   app.db.update(community).set({ featureSwitches: JSON.stringify(switches) }).where(eq(community.id, communityId)).run();
+}
+
+/** What staff decided for the community: a feature they made unavailable reads as off whatever the owner chose. */
+export function setAvailability(app: TestApp, communityId: string, availability: Partial<Record<FeatureId, "available" | "unavailable">>) {
+  app.db.update(community).set({ featureAvailability: JSON.stringify(availability) }).where(eq(community.id, communityId)).run();
 }
 
 /** Creates a community through the API, owned by `owner`, and stores `switches` as its feature choices. */

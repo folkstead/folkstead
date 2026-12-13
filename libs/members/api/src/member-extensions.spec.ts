@@ -3,7 +3,7 @@ import { MemberBadges, MemberLifecycle, MemberVisibility } from "#platform/api";
 import type { Database, MemberBadgeAsk, MemberBadgeSource, MemberBlocks, MemberLifecycleSource } from "#platform/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
-import { membership } from "#platform/api/schema";
+import { community as communityTable, membership } from "#platform/api/schema";
 import { eq } from "drizzle-orm";
 
 // Core's extension points are composed here with fake features, since no feature library may import another.
@@ -14,8 +14,8 @@ const ids = new Map<string, string>();
 const id = (name: string) => ids.get(name) ?? "";
 const everyone = ["viewer", "ann", "ben", "suspended", "cat"];
 
-const on = { featureSwitches: JSON.stringify({ "available-to-call": "on" }) };
-const off = { featureSwitches: "{}" };
+const on = JSON.stringify({ "available-to-call": "on" });
+const off = "{}";
 /** A reader that fails the test if it is used: the proof that something ran no query. */
 const unused: Pick<Database, "select"> = { select: () => { throw new Error("A query ran."); } };
 
@@ -71,7 +71,12 @@ function badgeSource(wearing: string[], calls: MemberBadgeAsk[] = []): MemberBad
 }
 const now = new Date("2026-12-14T13:00:00Z");
 const asking = (subjects: string[]) => ({ viewerId: id("viewer"), subjectIds: subjects.map(id), now });
-const community = (row: { featureSwitches: string }) => ({ id: communityId, ...row });
+/** The community's own row, with the owner's choices replaced. */
+function community(featureSwitches: string) {
+  const row = app.db.select().from(communityTable).where(eq(communityTable.id, communityId)).get();
+  if (!row) throw new Error("Missing community");
+  return { ...row, featureSwitches };
+}
 
 it("asks each source once for the members the viewer can see, and labels the badge from the feature record", () => {
   const calls: MemberBadgeAsk[] = [];
@@ -93,6 +98,14 @@ it("skips a source whose feature is off, with no query at all", () => {
   expect(new MemberBadges([], new MemberVisibility(blocks)).for(unused, community(on), asking(["ann"]))).toEqual(new Map());
   expect(calls).toHaveLength(0);
   expect(blocks.asked).toBe(0);
+});
+
+it("skips a source whose feature staff made unavailable, though the owner chose it on, with no query at all", () => {
+  const calls: MemberBadgeAsk[] = [];
+  const badges = new MemberBadges([badgeSource(["ann"], calls)], new MemberVisibility(blocking()));
+  const locked = { ...community(on), featureAvailability: JSON.stringify({ "available-to-call": "unavailable" }) };
+  expect(badges.for(unused, locked, asking(["ann"]))).toEqual(new Map());
+  expect(calls).toHaveLength(0);
 });
 
 it("gives no badges when nobody is visible, without asking the source", () => {

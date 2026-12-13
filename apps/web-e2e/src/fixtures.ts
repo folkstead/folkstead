@@ -244,7 +244,7 @@ export async function setFeature(page: Page, slug: string, title: string, mode: 
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   const saved = page.getByText(`${title} turned ${mode.toLowerCase()}.`, { exact: true });
   // Turning off a main area asks first; an extra or a sub-feature saves straight away.
-  const confirm = page.getByRole("button", { name: "Turn off", exact: true });
+  const confirm = page.getByRole("button", { name: `Turn off ${title}`, exact: true });
   await expect(saved.or(confirm).first()).toBeVisible();
   if (await confirm.isVisible()) await confirm.click();
   await expect(saved).toBeVisible();

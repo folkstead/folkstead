@@ -39,7 +39,12 @@ it("keeps Available to call on for communities that existed before it was a swit
     }
     const upgraded = openDatabase(path);
     try {
-      const read = (name: string) => upgraded.db.select({ featureSwitches: community.featureSwitches }).from(community).where(eq(community.id, ids.get(name) ?? "")).get() ?? { featureSwitches: "" };
+      const readId = (id: string) => {
+        const row = upgraded.db.select().from(community).where(eq(community.id, id)).get();
+        if (!row) throw new Error("Missing community");
+        return row;
+      };
+      const read = (name: string) => readId(ids.get(name) ?? "");
       for (const name of before.keys()) expect(communityFeatures(read(name)), name).toContain("available-to-call");
       expect(storedFeatureSwitches(read("empty"))).toEqual({ "available-to-call": "on" });
       expect(storedFeatureSwitches(read("empty-spaced"))).toEqual({ "available-to-call": "on" });
@@ -49,8 +54,7 @@ it("keeps Available to call on for communities that existed before it was a swit
 
       const created = randomUUID();
       upgraded.db.insert(community).values({ id: created, slug: "newer", name: "Newer", purpose: "Make plans", guidelines: "Be kind", theme: "grove", createdAt: new Date() }).run();
-      const fresh = upgraded.db.select({ featureSwitches: community.featureSwitches }).from(community).where(eq(community.id, created)).get() ?? { featureSwitches: "" };
-      expect(communityFeatures(fresh)).toEqual(["members-directory"]);
+      expect(communityFeatures(readId(created))).toEqual(["members-directory"]);
     } finally {
       upgraded.close();
     }

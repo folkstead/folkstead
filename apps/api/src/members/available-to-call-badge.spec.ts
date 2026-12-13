@@ -4,7 +4,7 @@ import { availableToCall } from "#usual-times/api";
 import { availableToCallSettingSchema } from "#usual-times/contracts";
 import { membership } from "#platform/api/schema";
 import {
-  addMember, blockBetween, createCommunity, createPerson, directoryBadges, insertAccount, mondayAfternoon, optedIn, optInToCall, profileBadges, setStatus, setSwitches,
+  addMember, blockBetween, createCommunity, createPerson, directoryBadges, insertAccount, mondayAfternoon, optedIn, optInToCall, profileBadges, setAvailability, setStatus, setSwitches,
 } from "../testing/community-world.js";
 import type { Person } from "../testing/community-world.js";
 import { openTestApp } from "../testing/test-app.js";
@@ -122,6 +122,21 @@ it("runs no query for the badge, nor for blocks, while the feature is off", asyn
   expect(await statementsAbout(tables, async () => { await directoryBadges(app, communityId, owner); })).not.toEqual([]);
 });
 
+it("runs no query for the badge while staff have made it unavailable, though the owner chose it on, and it returns when staff let it follow the plan", async () => {
+  const { communityId, id } = await newCommunity("Locked", on);
+  vi.useFakeTimers({ toFake: ["Date"], now: mondayAfternoon });
+  const tables = ["available_to_call", "account_usual_times", "direct_block"];
+  setAvailability(app, communityId, { [feature]: "unavailable" });
+  const statements = await statementsAbout(tables, async () => {
+    expect([...(await directoryBadges(app, communityId, owner)).values()].every((badges) => badges.length === 0)).toBe(true);
+    expect(await profileBadges(app, communityId, owner, id("ann"))).toEqual([]);
+  });
+  expect(statements).toEqual([]);
+  expect(optedIn(app, communityId, id("ann"))).toBe(true);
+  setAvailability(app, communityId, {});
+  expect((await directoryBadges(app, communityId, owner)).get(id("ann"))).toEqual([feature]);
+});
+
 it("costs one statement for Available to call however many members the directory lists", async () => {
   const communityId = await createCommunity(app, owner, "Fifty", on);
   for (let index = 1; index < 50; index += 1) {
@@ -153,6 +168,14 @@ it("removes the opt-in when a member leaves one community, even with the feature
   expect(optedIn(app, second.communityId, annSecond)).toBe(false);
   expect(optedIn(app, second.communityId, second.id("ben"))).toBe(true);
   expect(app.db.select().from(membership).where(eq(membership.id, annSecond)).all()).toHaveLength(1);
+});
+
+it("removes the opt-in when a member leaves while staff have made the feature unavailable", async () => {
+  const { communityId, id } = await newCommunity("Locked leave", on);
+  setAvailability(app, communityId, { [feature]: "unavailable" });
+  app.db.transaction((tx) => app.memberLifecycle().left(tx, { communityId, membershipId: id("ann") }));
+  expect(optedIn(app, communityId, id("ann"))).toBe(false);
+  expect(optedIn(app, communityId, id("ben"))).toBe(true);
 });
 
 it("follows each community's own switch and opt-in for one member who belongs to two", async () => {
