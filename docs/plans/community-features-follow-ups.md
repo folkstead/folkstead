@@ -63,6 +63,8 @@ first because its two flaky journeys force CI reruns on every other slice's PR.
 says so in a "Changes for members" paragraph. That slice's PR states those
 changes at the top of its description, and so does the build's report when
 the PR merges, because a build may merge on green before the user has tested.
+The PR's summary replaces the slice's section here, so the paragraph moves to
+the PR description and is not kept only in this plan.
 Slices 4 to 7 change nothing a member sees.
 
 **Shared files.** Each slice lists the files it touches. Two pairs meet:
@@ -298,8 +300,8 @@ cause found for each.
 ### Slice 7: Migration specs under load
 
 - **Status:** proposed
-- **Gates:** a second failure with its output kept, as
-  [described below](#slice-7-migration-specs-under-load)
+- **Gates:** an issue titled "Migration specs failed under load" that holds
+  the output of a second failure
 
 Slice 11 of Community features saw eight migration specs in `apps/api` fail
 once, in a local run of lint, type checks, tests, and build together. They
@@ -311,12 +313,12 @@ in a combined local run does this before rerunning:
 
 - Saves the full output of the failing run, with the command, the machine,
   and the commit.
-- Attaches it in a comment on the PR being worked on, or on a new issue when
-  there is no PR, with the title "Migration specs failed under load".
-- Adds a link to that comment or issue under this heading, in the same PR or
-  the next plan PR.
+- Opens an issue titled "Migration specs failed under load" and attaches the
+  output, or adds it to that issue when one exists.
+- Names the issue in the description of the PR being worked on. That PR does
+  not edit this slice.
 
-The gate opens when one such link is here. None is yet.
+The gate opens when that issue exists. None does yet.
 
 **Outcome** The migration specs pass when every target runs at once.
 
