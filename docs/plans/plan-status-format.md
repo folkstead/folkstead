@@ -239,7 +239,7 @@ each.
 
 ### Slice 6: Slice references
 
-- **Status:** in progress
+- **Status:** merged in #214
 - **Depends on:** Slice 5
 
 Authorized by the user on Dec 13, 2026, after the first `/folkstead-build` run

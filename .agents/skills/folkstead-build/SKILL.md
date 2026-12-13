@@ -44,8 +44,14 @@ before launching anything ("Building `chat-follow-ups/3` and
 it in the thread by reference. No separate docs PR is
 needed, since each slice PR sets its own line to `merged in #N`.
 
-**With a plan name**, do the same for that plan only. If the user already named
-the slices to build, skip the recommendation.
+**With a plan name**, do the same for that plan only.
+
+**With slices named**, skip the recommendation and build them. Arguments and
+replies may mix references (`chat-follow-ups/3`) with numbers, such as
+`/folkstead-build 1 2 chat-follow-ups/12`. Numbers mean positions in the latest
+menu shown in this thread. Without one, ask for references instead of guessing.
+Refuse a slice that has merged, is gated, or has unmerged dependencies, and say
+why.
 
 ## 2. Establish scope and authority
 
