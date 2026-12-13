@@ -145,7 +145,7 @@ describe("slice field lists", () => {
 });
 
 describe("slice headings", () => {
-  it.each(["## Slice 3: Decline reason", "## 9. Welcome buddies", "### Slice P2a — Usual times", "## 4a. Photos"])("requires a status after %s", (heading) => {
+  it.each(["## Slice 3: Decline reason", "## 9. Welcome buddies", "### Slice P — Usual times", "## 4a. Photos"])("requires a status after %s", (heading) => {
     const found = problems(`${heading}\n\nSome text.\n`);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(/^docs\/plans\/x\.md:5: /);
@@ -160,12 +160,32 @@ describe("slice headings", () => {
   });
 });
 
+describe("slice ids", () => {
+  it.each(["Pilot", "Slice Alpha: Two", "Slice P2a — Three", "Slice 1.2: Odd", "Message bubbles"])("rejects a status list under %s with no valid id", (title) => {
+    const found = problems(section(title, "Status: proposed"));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^docs\/plans\/x\.md:7: /);
+    expect(found[0]).toContain(`Slice "${title}" needs an id`);
+    expect(found[0]).toContain("Slices are never renumbered.");
+  });
+
+  it.each(["Slice 3: Three", "Slice 3a: Three", "4. Four", "4b. Four", "Slice A: Letter", "Slice Pa — Letters"])("accepts %s", (title) => {
+    expect(problems(section(title, "Status: proposed"))).toEqual([]);
+  });
+
+  it("rejects a repeated id and names both lines", () => {
+    const found = problems(`${section("Slice 1: One", "Status: proposed")}\n${section("1. Again", "Status: proposed")}`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^docs\/plans\/x\.md:11: Slice id "1" is already used by the slice at line 7\./);
+  });
+});
+
 describe("dependencies", () => {
   const slices = `${section("Slice 1: One", "Status: proposed")}\n${section("2. Two", "Status: proposed")}\n`;
 
   it("accepts slices of the same plan, plan links, and free text", () => {
     expect(
-      problems(`${slices}${section("Slice P2a — Three", "Status: proposed", "Depends on: Slice 1, Slice 2, and Slice P2a, [Other plan](other.md#anchor), the CI run finishing").replace("## ", "### ")}`),
+      problems(`${slices}${section("Slice P — Three", "Status: proposed", "Depends on: Slice 1, Slice 2, and Slice P, [Other plan](other.md#anchor), the CI run finishing").replace("## ", "### ")}`),
     ).toEqual([]);
   });
 
@@ -183,6 +203,25 @@ describe("dependencies", () => {
     const found = problems(`${slices}${section("Slice 3: Three", "Status: proposed", "Depends on: [Gone](gone.md#a)")}`);
     expect(found).toHaveLength(1);
     expect(found[0]).toContain("gone.md");
+  });
+});
+
+describe("ref dependencies", () => {
+  const docs = (item: string) => [
+    { name: "x.md", text: plan(`${section("Slice 1: One", "Status: proposed", `Depends on: ${item}`)}`) },
+    { name: "other.md", text: plan(section("Slice 2: Two", "Status: proposed")) },
+  ];
+  const index = "| [x](plans/x.md) |\n| [other](plans/other.md) |\n";
+
+  it("accepts a bare ref to an existing slice and free text with a slash", () => {
+    expect(checkPlanDocs(index, docs("other/2")).problems).toEqual([]);
+    expect(checkPlanDocs(index, docs("either/or")).problems).toEqual([]);
+  });
+
+  it("rejects a bare ref to a missing slice of a known plan", () => {
+    const found = checkPlanDocs(index, docs("other/9")).problems;
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("other/9");
   });
 });
 

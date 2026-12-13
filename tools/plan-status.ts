@@ -37,6 +37,8 @@ export type SliceState = "proposed" | "authorized" | "in progress" | "merged" | 
 /** One slice, as parsed from its heading and Status line. */
 export interface SliceInfo {
   id: string;
+  /** The short stable reference, `<plan file name without .md>/<id>`. */
+  ref: string;
   heading: string;
   /** GitHub heading slug, without the leading #. */
   anchor: string;
@@ -87,10 +89,20 @@ function withoutFences(lines: string[]): string[] {
   });
 }
 
-function sliceId(heading: string): string {
+const SLICE_ID = /^(?:\d+[a-z]?|[A-Z][a-z]?)$/;
+const BARE_REF = /^([a-z0-9][a-z0-9-]*)\/(\S+)$/;
+
+/** The plan and slice id a bare `<plan>/<id>` dependency item names, or undefined for any other item. */
+export function namedRef(item: string): { plan: string; id: string } | undefined {
+  const match = BARE_REF.exec(item);
+  return match === null ? undefined : { plan: match[1] ?? "", id: match[2] ?? "" };
+}
+
+/** The slice id a heading starts with (`Slice <id>` or `<n>.`), or undefined when it has no valid one. */
+function sliceId(heading: string): string | undefined {
   const token = /^Slice (\S+)/.exec(heading)?.[1];
-  if (token !== undefined) return token.replace(/[:.,;—–-]+$/, "");
-  return /^(\d+[a-z]?)\.\s/.exec(heading)?.[1] ?? heading;
+  const id = token !== undefined ? token.replace(/[:.,;—–-]+$/, "") : /^(\d+[a-z]?)\.\s/.exec(heading)?.[1];
+  return id !== undefined && SLICE_ID.test(id) ? id : undefined;
 }
 
 function splitList(value: string): string[] {
@@ -218,21 +230,36 @@ function inspectPlan(path: string, text: string, planNames: ReadonlySet<string>)
   const slices: Slice[] = [];
   const model: SliceInfo[] = [];
   const anchors = new Map<string, number>();
+  const idLines = new Map<string, number>();
+  const planName = path.replace(/^.*\//, "");
   lines.forEach((line, index) => {
     const heading = /^#{2,3}\s+(.+?)\s*$/.exec(line)?.[1];
     if (heading === undefined) return;
     const start = lines.findIndex((candidate, at) => at > index && candidate.trim() !== "");
     const first = lines[start];
-    const id = sliceId(heading);
     const named = /^Slice \S+/.test(heading) || /^\d+[a-z]?\.\s/.test(heading);
     if (first?.startsWith("Status:") === true) {
-      slices.push({ id, line: start + 1, dependsOn: [] });
-      problems.push(`${path}:${start + 1}: Slice "${id}" uses the old Status line. ${EXPECTED}`);
+      const oldId = sliceId(heading) ?? heading;
+      slices.push({ id: oldId, line: start + 1, dependsOn: [] });
+      problems.push(`${path}:${start + 1}: Slice "${oldId}" uses the old Status line. ${EXPECTED}`);
       return;
     }
     if (first?.startsWith("- **Status:**") !== true) {
-      if (named) problems.push(`${path}:${index + 1}: Slice "${id}" has no field list with a Status item directly under its heading. ${EXPECTED}`);
+      if (named) problems.push(`${path}:${index + 1}: Slice "${sliceId(heading) ?? heading}" has no field list with a Status item directly under its heading. ${EXPECTED}`);
       return;
+    }
+    const id = sliceId(heading);
+    if (id === undefined) {
+      problems.push(
+        `${path}:${start + 1}: Slice "${heading}" needs an id: start its heading with "Slice <n>" (or "<n>."), using the next unused number or a letter suffix such as 3a. Slices are never renumbered.`,
+      );
+      return;
+    }
+    const earlier = idLines.get(id);
+    if (earlier !== undefined) {
+      problems.push(`${path}:${start + 1}: Slice id "${id}" is already used by the slice at line ${earlier}. Slice ids must be unique within a plan; use the next unused number or a letter suffix such as 3a.`);
+    } else {
+      idLines.set(id, start + 1);
     }
     let end = start;
     while (end < lines.length && (lines[end] ?? "").trim() !== "" && !/^#{1,6}\s/.test(lines[end] ?? "")) end += 1;
@@ -249,6 +276,7 @@ function inspectPlan(path: string, text: string, planNames: ReadonlySet<string>)
       anchors.set(base, seen + 1);
       model.push({
         id,
+        ref: `${planName.replace(/\.md$/, "")}/${id}`,
         heading,
         anchor: seen === 0 ? base : `${base}-${seen}`,
         line: start + 1,
@@ -268,7 +296,7 @@ function inspectPlan(path: string, text: string, planNames: ReadonlySet<string>)
   const ids = new Set(slices.map((slice) => slice.id));
   for (const slice of slices) problems.push(...dependencyProblems(path, slice, ids, planNames));
   problems.push(...tableProblems(path, lines));
-  return { problems, slices: slices.length, info: { name: path.replace(/^.*\//, ""), state: planState ?? null, slices: model } };
+  return { problems, slices: slices.length, info: { name: planName, state: planState ?? null, slices: model } };
 }
 
 /** The structured slices of each plan. Slices with a malformed Status line are left out; run the check first. */
@@ -301,10 +329,19 @@ export function checkPlanDocs(indexText: string, plans: PlanDoc[]): PlanCheck {
   const names = new Set(plans.map((plan) => plan.name));
   const problems = indexProblems("docs/plans.md", indexText, names);
   let slices = 0;
-  for (const plan of plans) {
-    const result = inspectPlan(`docs/plans/${plan.name}`, plan.text, names);
+  const inspected = plans.map((plan) => inspectPlan(`docs/plans/${plan.name}`, plan.text, names));
+  const refs = new Set(inspected.flatMap((result) => result.info.slices.map((slice) => slice.ref)));
+  for (const result of inspected) {
     problems.push(...result.problems);
     slices += result.slices;
+    for (const slice of result.info.slices) {
+      for (const item of slice.dependsOn) {
+        const ref = namedRef(item);
+        if (ref !== undefined && names.has(`${ref.plan}.md`) && !refs.has(item)) {
+          problems.push(`docs/plans/${result.info.name}:${slice.line}: Slice "${slice.id}" depends on ${item}, which is not a slice of ${ref.plan}.md.`);
+        }
+      }
+    }
   }
   return { problems, plans: plans.length, slices };
 }

@@ -3,8 +3,8 @@
 **Status:** complete
 
 All slices and the follow-on sections (the history access setting, the [compact
-Chat layout](#compact-chat-layout), and [message bubbles and
-actions](#message-bubbles-and-actions)) have shipped.
+Chat layout](#slice-3a--compact-chat-layout), and [message bubbles and
+actions](#slice-6--message-bubbles-and-actions)) have shipped.
 
 [Planning index](../plans.md) · [Meetups and Chat roadmap](meetups-and-chat.md) ·
 [Account boundaries](accounts-and-owner-access.md) ·
@@ -47,7 +47,7 @@ PR, and CI.
   owner can post or reply in Announcements. Owners can remove messages from
   either shared feed and cannot edit another member's text.
 - Show the community and posting display name near the composer (revised in
-  [Compact Chat layout](#compact-chat-layout)). Use a labeled,
+  [Compact Chat layout](#slice-3a--compact-chat-layout)). Use a labeled,
   multiline plain-text input with a 2,000-character limit and visible Send button.
   Enforce the same limit on the server. Preserve keyboard access
   to message actions without requiring gestures. Give the timeline its own
@@ -166,7 +166,7 @@ preview using the [repository instructions](../development.md#local-demo) before
 PR/CI. Verify desktop, mobile, keyboard, and API behavior and keep the preview
 running for the user's hands-on check.
 
-## Community history access setting
+## Slice 1a — Community history access setting
 
 - **Status:** merged in #68
 
@@ -262,7 +262,7 @@ per-feed pin list so the timeline and composer stay available on phones.
   removal in an already open feed. At phone width, use the keyboard to open
   search, follow a result, and access pinned messages and the composer.
 
-## Compact Chat layout
+## Slice 3a — Compact Chat layout
 
 - **Status:** merged in #59
 
@@ -456,7 +456,7 @@ to private conversations. Owners can turn direct messages off.
   the Members directory lists. Each pair has one conversation, and picking a
   member with an existing conversation opens it. Group messages stay out of
   scope.
-- Follow the [Compact Chat layout](#compact-chat-layout) on phones and desktop:
+- Follow the [Compact Chat layout](#slice-3a--compact-chat-layout) on phones and desktop:
   no visible page title block, conversations listed in the desktop rail and the
   phone tab row, **New message** as an icon beside search, and the one-row
   composer.
@@ -542,7 +542,7 @@ Before external launch, confirm retention and deletion, moderation operations,
 abuse limits, backup and restore behavior, and support access with the
 [account and owner-access plan](accounts-and-owner-access.md).
 
-## Message bubbles and actions
+## Slice 6 — Message bubbles and actions
 
 - **Status:** merged in #91
 

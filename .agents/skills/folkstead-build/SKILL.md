@@ -36,8 +36,12 @@ plus the candidates worth doing next, chosen so their files do not overlap
 (slices in different feature areas rarely do) and preferring slices that
 unblock others or close [parity](../../../docs/plans/virtue-crew-parity.md)
 rows. Show the three groups briefly, then the recommended batch with each
-slice's outcome and why. Stop and wait for the user to pick. Their pick is the
-authorization for those slices; record it in the thread. No separate docs PR is
+slice's outcome and why. Number every slice you list and show its reference
+beside it, such as `1. chat-follow-ups/3: Profile photos`. Stop and wait for the
+user to pick, by number or by reference. Repeat the references you understood
+before launching anything ("Building `chat-follow-ups/3` and
+`chat-follow-ups/2`"). Their pick is the authorization for those slices; record
+it in the thread by reference. No separate docs PR is
 needed, since each slice PR sets its own line to `merged in #N`.
 
 **With a plan name**, do the same for that plan only. If the user already named
@@ -92,8 +96,10 @@ the full journey suite.
 Use `t3_thread_launch` with `title` `<plan title> · <slice heading>`, both as
 written in the plan (for example `Meetup follow-ups · Slice 3: Decline reason`),
 and `workspaceStrategy` `{type: "worktree", baseRef: "origin/master",
-startFromOrigin: true, branch: "dh/<slice-name>"}`. Each prompt
-must stand alone, because the thread starts without this conversation. Include:
+startFromOrigin: true, branch: "dh/<plan>-<id>"}`, such as
+`dh/chat-follow-ups-3`. Each prompt must stand alone, because the thread starts
+without this conversation. Open it with the slice's reference and ask for a
+`Slice: <ref>` line in the PR body. Include:
 
 1. The authority from step 2, stated exactly, with the merge and deployment
    limits.

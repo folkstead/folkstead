@@ -1,11 +1,11 @@
 // Read-only queries over docs/plans: every slice's status, and which authorized slices are ready to start.
 // See docs/plans/plan-status-format.md.
-import { checkPlanDocs, namedSlice, parsePlans } from "./plan-status.ts";
+import { checkPlanDocs, namedRef, namedSlice, parsePlans } from "./plan-status.ts";
 import type { PlanDoc, PlanInfo, SliceInfo } from "./plan-status.ts";
 
 const LINK = /\[[^\]]*\]\(([^)]*)\)/;
 const OPEN_STATES: readonly SliceInfo["state"][] = ["proposed", "authorized", "in progress"];
-const USAGE = ["Usage:", "  node tools/plan-query.ts status [plan] [--json]", "  node tools/plan-query.ts ready [--all] [--json]"].join("\n");
+const USAGE = ["Usage:", "  node tools/plan-query.ts status [plan | plan/id] [--json]", "  node tools/plan-query.ts ready [--all] [--json]"].join("\n");
 
 export interface Dependency {
   text: string;
@@ -30,6 +30,11 @@ export interface QueryResult {
 function resolves(item: string, plan: PlanInfo, plans: readonly PlanInfo[]): boolean {
   const id = namedSlice(item);
   if (id !== undefined) return plan.slices.some((slice) => slice.id === id && slice.state === "merged");
+  const ref = namedRef(item);
+  if (ref !== undefined) {
+    const owner = plans.find((candidate) => candidate.name === `${ref.plan}.md`);
+    if (owner !== undefined) return owner.slices.some((slice) => slice.id === ref.id && slice.state === "merged");
+  }
   const target = LINK.exec(item)?.[1];
   if (target === undefined) return false;
   const [file = "", anchor] = target.split("#");
@@ -52,9 +57,13 @@ function rows(plans: readonly PlanInfo[]): SliceRow[] {
   );
 }
 
-/** Every slice, in file order, or only one plan's (by file name, with or without .md). Undefined for an unknown plan. */
+/** Every slice, in file order, only one plan's (by file name, with or without .md), or only the slice with a given ref. Undefined for an unknown plan or ref. */
 export function statusSlices(plans: readonly PlanInfo[], plan: string | undefined): SliceRow[] | undefined {
   if (plan === undefined) return rows(plans);
+  if (plan.includes("/")) {
+    const found = rows(plans).filter((row) => row.slice.ref === plan);
+    return found.length === 0 ? undefined : found;
+  }
   const name = plan.endsWith(".md") ? plan : `${plan}.md`;
   // Dependencies resolve against every plan, so filter the rows rather than the plans.
   return plans.some((candidate) => candidate.name === name) ? rows(plans).filter((row) => row.plan === name) : undefined;
@@ -78,11 +87,9 @@ function stateText(slice: SliceInfo): string {
 
 function textLine(row: SliceRow): string {
   const { slice } = row;
-  const label = slice.id === slice.heading ? slice.heading : `Slice ${slice.id}`;
   const waits = OPEN_STATES.includes(slice.state) ? row.dependsOn.filter((item) => !item.resolved).map((item) => item.text) : [];
   return [
-    row.plan,
-    label,
+    slice.ref,
     stateText(slice),
     ...(slice.gates === null ? [] : [`gates: ${slice.gates}`]),
     ...(waits.length === 0 ? [] : [`waits on: ${waits.join(", ")}`]),
@@ -94,6 +101,7 @@ function jsonRow(row: SliceRow, withReadiness: boolean): Record<string, unknown>
   return {
     plan: row.plan,
     id: slice.id,
+    ref: slice.ref,
     heading: slice.heading,
     anchor: slice.anchor,
     path: `docs/plans/${row.plan}`,
@@ -126,7 +134,7 @@ export function runQuery(args: string[], indexText: string, plans: PlanDoc[]): Q
   }
   const infos = parsePlans(plans);
   const found = command === "status" ? statusSlices(infos, plan) : readySlices(infos, flags.includes("--all"));
-  if (found === undefined) return usage(`Unknown plan: ${plan ?? ""}.`);
+  if (found === undefined) return usage(`Unknown ${plan?.includes("/") === true ? "slice" : "plan"}: ${plan ?? ""}.`);
   const json = flags.includes("--json");
   const stdout = json
     ? JSON.stringify(found.map((row) => jsonRow(row, command === "ready")), null, 2)

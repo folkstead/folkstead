@@ -373,7 +373,7 @@ setup remains parity row J3's next step.
   fields, and the prompt disappears; the owner sees the count drop, and another
   member sees only what each field's sharing policy allows.
 
-## First slice behavior
+## Slice 1 · First slice behavior
 
 - **Status:** merged in #7
 

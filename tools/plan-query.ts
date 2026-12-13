@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { runQuery } from "./plan-queries.ts";
 
-// Usage: node tools/plan-query.ts status [plan] [--json] | ready [--all] [--json], from the repository root.
+// Usage: node tools/plan-query.ts status [plan | plan/id] [--json] | ready [--all] [--json], from the repository root.
 const names = readdirSync("docs/plans")
   .filter((name) => name.endsWith(".md"))
   .sort();
