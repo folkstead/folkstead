@@ -48,7 +48,7 @@ for (const { name, viewport, narrow } of sizes) {
       await owner.getByRole("main").getByRole("link", { name: "Features", exact: true }).click();
       await expect(owner.getByRole("heading", { name: "Features", exact: true, level: 1 })).toBeVisible();
       await expect(owner.getByRole("heading", { name: "Main Areas", exact: true })).toBeVisible();
-      await expect(owner.getByRole("heading", { name: "Extras", exact: true })).toHaveCount(0);
+      await expect(owner.getByRole("heading", { name: "Extras", exact: true })).toBeVisible();
       const row = owner.getByRole("main").getByRole("link", { name: /^Members Directory/ });
       await expect(row).toContainText("On");
       if (narrow) expect(await noSidewaysScroll(owner)).toBe(true);

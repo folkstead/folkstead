@@ -242,8 +242,12 @@ export async function setFeature(page: Page, slug: string, title: string, mode: 
   if (await radio.isChecked()) return;
   await radio.check();
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  if (mode === "Off") await page.getByRole("button", { name: `Turn off ${title}`, exact: true }).click();
-  await expect(page.getByText(`${title} turned ${mode.toLowerCase()}.`, { exact: true })).toBeVisible();
+  const saved = page.getByText(`${title} turned ${mode.toLowerCase()}.`, { exact: true });
+  // Turning off a main area asks first; an extra or a sub-feature saves straight away.
+  const confirm = page.getByRole("button", { name: "Turn off", exact: true });
+  await expect(saved.or(confirm).first()).toBeVisible();
+  if (await confirm.isVisible()) await confirm.click();
+  await expect(saved).toBeVisible();
 }
 
 /** Opens the header's account menu and returns it. */
