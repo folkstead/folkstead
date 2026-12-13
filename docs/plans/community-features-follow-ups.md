@@ -56,7 +56,25 @@ What the check on `master` found:
 
 ## Slices
 
-Slices 1 to 6 are independent and can be built in any order or together.
+Recommended merge order: 6, then 4 and 5, then 3, 2, and 1. Slice 6 goes
+first because its two flaky journeys force CI reruns on every other slice's PR.
+
+**Changes for members.** A slice that changes something a member sees today
+says so in a "Changes for members" paragraph. That slice's PR states those
+changes at the top of its description, and so does the build's report when
+the PR merges, because a build may merge on green before the user has tested.
+Slices 4 to 7 change nothing a member sees.
+
+**Shared files.** Each slice lists the files it touches. Two pairs meet:
+
+- Slices 1 and 2 both edit `libs/chat/api/src/chat.service.ts`, in different
+  methods: Slice 1 the photo check, Slice 2 the dashboard's unread query. They
+  are not built at the same time; Slice 1 rebases onto Slice 2.
+- Slices 3 and 6 share no file as planned. Slice 3 runs
+  `community-admin.spec.ts` and does not edit it. They would meet in
+  `libs/community-admin/web/src/community-settings.tsx` only if Slice 6 finds
+  the logo failure is in the product, and then in a different form. Slice 6
+  merges first.
 
 ### Slice 1: One answer when photos are off
 
@@ -70,6 +88,12 @@ There is no equivalent to carry forward.
 **Outcome** A member who is writing a post with a photo when the owner turns
 photos off reads "Photos are turned off in Community Chat.", "in direct
 messages.", or "in Discussions.", and keeps their text (decision 1).
+
+**Changes for members** In Chat and Direct Messages, a post whose photo can
+no longer be sent stops showing "Failed to send" with Retry. The text and the
+photo return to the composer with the line above, and Add a photo goes. In all
+three places, "We couldn’t send this photo. Add it again." no longer appears
+for photos turned off.
 
 What a member reads on `master` depends on the place and the moment:
 
@@ -97,6 +121,12 @@ The slice covers:
   (`discussion-photos.journey.spec.tsx`), and `chat-photos.spec.tsx` stubs a
   403 for Chat. Both change to the real answer.
 
+Files: in `libs/chat/api/src`, `chat-photos.service.ts` and the photo check
+in `chat.service.ts`; `libs/direct-messages/api/src/direct-messages.service.ts`;
+`libs/discussions/api/src/conversations.service.ts`;
+`libs/messaging/web/src/message-photo.tsx`; `libs/chat/web/src/chat.tsx`; and
+their specs, with the photo specs in `apps/api/src` and `apps/web/src`.
+
 **Verify** API specs for each place, off by the owner and locked by staff:
 upload and send answer 404 with the code, a post without a photo still saves,
 a non-member and a member of another community get the plain 404, and the
@@ -116,6 +146,10 @@ records. This slice changes no content on the page.
 unread Community Chat in one request, as Home does (decision 20 of Community
 features).
 
+**Changes for members** Your Communities has one loading state and one retry
+for the whole page, where Meetups, Announcements, and Community Chat each
+have their own today. This matches Home ("One failure shows one retry").
+
 The slice covers:
 
 - One endpoint owned by Communities, which asks each area that contributes for
@@ -124,12 +158,15 @@ The slice covers:
   asks for.
 - The three existing endpoints are removed in the same PR, with their web
   calls.
-- One member-visible change: the page has one loading state and one retry,
-  where each section has its own today. This matches Home ("One failure shows
-  one retry").
 - The comment in `apps/web-e2e/journey-scope.ts` that names the Meetups
   dashboard API is updated.
 - No query uses a JSON function or relies on one writer at a time.
+
+Files: `libs/communities/{api,web,contracts}/src`; in `libs/chat/api/src`,
+`chat-dashboard.controller.ts`, `chat.module.ts`, and the dashboard query in
+`chat.service.ts`; in `libs/meetups/api/src`, `meetup-dashboard.controller.ts`,
+`meetups.module.ts`, and `meetups.service.ts`; `apps/api/src/app.module.ts`;
+`apps/web-e2e/journey-scope.ts`; and their specs.
 
 **Verify** API specs: one response holds all three sections; a community with
 Meetups, Chat, or Announcements off contributes nothing to that section; a
@@ -153,6 +190,10 @@ showing current names.
 renamed zone under its current name in Community Details, in any browser
 (decision 2).
 
+**Changes for members** An owner whose community is stored under an old name,
+such as `Asia/Calcutta`, sees it selected under the current name,
+`Asia/Kolkata`. The old names leave the list. Times do not change.
+
 Checked in Node 24.19, which shares its zone data with Chrome-family browsers:
 the list has the old name and not the current one for `Asia/Calcutta`
 (Kolkata), `Asia/Saigon` (Ho_Chi_Minh), `Europe/Kiev` (Kyiv), `Asia/Katmandu`
@@ -175,6 +216,10 @@ The slice covers:
 - The server keeps accepting both spellings.
 - `apps/web-e2e/src/chat-celebrations.spec.ts` returns to `Asia/Kolkata`.
 
+Files: `libs/contracts/src/community.ts`; `zoneChoices` and `TimeZoneForm` in
+`libs/community-admin/web/src/community-settings.tsx`;
+`apps/web-e2e/src/chat-celebrations.spec.ts`; and their specs.
+
 **Verify** Unit specs with a browser list of old names, of current names, and
 of both: each zone appears once under its current name. A stored
 `Asia/Calcutta` shows `Asia/Kolkata` selected with Save unavailable. The
@@ -196,6 +241,8 @@ features stay in `apps/web/src/styles.css`.
 - The four rules move into `styles.css` at the place of today's `@import`, and
   the file is deleted.
 
+Files: `apps/web/src/styles.css` and `libs/chat/web/src/reports.css`.
+
 **Verify** The production build's CSS is the same as on `master`, compared as
 the CI plan describes for a style move.
 
@@ -216,6 +263,10 @@ are on demand, and no setting uses `memberSetting` alone.
 - The two agreement tests are removed, since there is nothing left to
   disagree.
 
+Files: `libs/platform/web/src/member-settings.tsx`; `shell.ts` and the
+setting's own file in `libs/usual-times/web/src` and `libs/meetups/web/src`;
+and their specs.
+
 **Verify** Type checks, the member settings specs, and both settings' specs
 pass. `apps/web/src/first-bundle.spec.ts` still passes, so neither setting's
 code joined the first bundle. The `available-to-call` browser journey passes.
@@ -235,6 +286,11 @@ a change behind them (decision 3).
   the product, such as a confirmation that can leave before it is seen, is
   fixed in the product.
 
+Files: `apps/web-e2e/src/sticky-header.spec.ts` and
+`apps/web-e2e/src/community-admin.spec.ts`. A product cause adds the shell
+header's files or the logo form in
+`libs/community-admin/web/src/community-settings.tsx`.
+
 **Verify** Each journey passes 30 times in a row locally with
 `--repeat-each=30`, and with four workers as CI runs them. The PR records the
 cause found for each.
@@ -242,12 +298,25 @@ cause found for each.
 ### Slice 7: Migration specs under load
 
 - **Status:** proposed
-- **Gates:** a second failure, with its output kept
+- **Gates:** a second failure with its output kept, as
+  [described below](#slice-7-migration-specs-under-load)
 
 Slice 11 of Community features saw eight migration specs in `apps/api` fail
 once, in a local run of lint, type checks, tests, and build together. They
 passed alone, on rerun, and in CI. No output was kept, so there is nothing to
 investigate yet.
+
+**When it happens again.** Whoever sees a migration spec in `apps/api` fail
+in a combined local run does this before rerunning:
+
+- Saves the full output of the failing run, with the command, the machine,
+  and the commit.
+- Attaches it in a comment on the PR being worked on, or on a new issue when
+  there is no PR, with the title "Migration specs failed under load".
+- Adds a link to that comment or issue under this heading, in the same PR or
+  the next plan PR.
+
+The gate opens when one such link is here. None is yet.
 
 **Outcome** The migration specs pass when every target runs at once.
 
