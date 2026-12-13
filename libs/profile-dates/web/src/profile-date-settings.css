@@ -48,6 +48,7 @@
 .date-end-target[data-drop-target] { background: var(--secondary); }
 .date-add-menu { position: relative; }
 .date-add-menu-popup { position: absolute; z-index: 2; inset-inline-end: 0; min-width: 7rem; padding: 4px; border: 1px solid var(--border); background: var(--popover); border-radius: 12px; box-shadow: var(--elevation-3); }
+.date-add-menu-popup-above { bottom: calc(100% + 4px); }
 .date-add-menu-popup button { display: inline-flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; text-align: start; }
 .date-field-name { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-content: center; text-align: start; font-weight: 600; min-height: 44px; padding: 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
 .date-field-name .hint { font-weight: 400; font-size: .8125rem; }

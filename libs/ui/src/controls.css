@@ -224,14 +224,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .save-bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .save-bar-status { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: .875rem; font-weight: 600; }
 .save-bar-dot { width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--warning); }
-.confirm-dialog { position: fixed; inset: 0; margin: auto; width: min(100% - 2rem, 26rem); max-height: 90dvh; padding: var(--space-4); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); box-shadow: var(--elevation-3); overscroll-behavior: contain; }
+.confirm-dialog { --dialog-padding-end: var(--space-4); --dialog-visible-height: calc(100dvh - var(--dialog-viewport-top, 0px) - var(--dialog-viewport-bottom, 0px)); position: fixed; inset: var(--dialog-viewport-top, 0px) 0 var(--dialog-viewport-bottom, 0px); margin: auto; width: min(100% - 2rem, 26rem); max-height: min(90dvh, var(--dialog-visible-height) - 2rem); padding: var(--space-4) var(--space-4) var(--dialog-padding-end); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); box-shadow: var(--elevation-3); overscroll-behavior: contain; }
 .confirm-dialog[open] { display: grid; gap: var(--space-3); align-content: start; }
 .confirm-dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .confirm-dialog h2, .confirm-dialog p { margin: 0; }
 .confirm-dialog h2 { font-size: 1.125rem; }
-.confirm-dialog-wide { width: min(560px, 100vw - 32px); max-width: none; max-height: min(90dvh, 760px); }
+.confirm-dialog-wide { width: min(560px, 100vw - 32px); max-width: none; max-height: min(90dvh, 760px, var(--dialog-visible-height) - 2rem); }
+/* Keeps a dialog's buttons in view while its other content scrolls behind them. */
+.confirm-dialog .dialog-actions { position: sticky; bottom: 0; z-index: 1; margin-block-end: calc(-1 * var(--dialog-padding-end)); padding-block: var(--space-2) var(--dialog-padding-end); background: var(--card); }
 @media (max-width: 560px) {
-  .confirm-dialog-wide { inset: auto 0 0; margin: 0; width: 100%; max-height: 90dvh; border-width: 1px 0 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); }
+  .confirm-dialog-wide { inset: auto 0 var(--dialog-viewport-bottom, 0px); margin: 0; width: 100%; max-height: calc(var(--dialog-visible-height) * .9); border-width: 1px 0 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; --dialog-padding-end: calc(var(--space-4) + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 620px) {
   .save-bar { padding-inline: var(--space-3); }

@@ -169,15 +169,40 @@ export function DateEndTarget({ container, disabled }: { container: string; disa
   </div>;
 }
 
+/** Whether the bottom of a popup falls off the screen or sits under something drawn over it, such as a fixed bar. */
+function hiddenBelow(popup: HTMLElement) {
+  const { left, right, bottom } = popup.getBoundingClientRect();
+  const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+  if (bottom > viewportHeight) return true;
+  // jsdom has no layout, so it cannot hit-test.
+  if (typeof document.elementFromPoint !== "function") return false;
+  const top = document.elementFromPoint((left + right) / 2, bottom - 2);
+  return top !== null && !popup.contains(top);
+}
+
 export function DateAddMenu({ name, id, disabled, onAdd }: { name: string; id: string; disabled: boolean; onAdd: (kind: WidgetKind) => void }) {
   const [open, setOpen] = useState(false);
+  const [above, setAbove] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
   const option = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
   const popupId = useId();
   const label = `Add widget to ${name}`;
 
   useLayoutEffect(() => {
-    if (open) option.current?.focus();
+    if (!open) {
+      setAbove(false);
+      return;
+    }
+    // Open upward when the screen's edge, the phone navigation, or the save bar would hide the end of the list.
+    const list = popup.current;
+    const button = launcher.current;
+    if (list && button && hiddenBelow(list)) {
+      const room = button.getBoundingClientRect();
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      if (room.top > viewportHeight - room.bottom) setAbove(true);
+    }
+    option.current?.focus();
   }, [open]);
 
   return <div className="date-add-menu" onBlur={(event) => {
@@ -192,7 +217,7 @@ export function DateAddMenu({ name, id, disabled, onAdd }: { name: string; id: s
       aria-expanded={open && !disabled} aria-controls={open && !disabled ? popupId : undefined} disabled={disabled} onClick={() => setOpen(!open)}>
       <PlusIcon />
     </button>
-    {open && !disabled && <div className="date-add-menu-popup" id={popupId}>
+    {open && !disabled && <div ref={popup} className={above ? "date-add-menu-popup date-add-menu-popup-above" : "date-add-menu-popup"} id={popupId}>
       {widgetKinds.map((kind, index) => <button type="button" className="date-text-button" key={kind} ref={index === 0 ? option : undefined}
         onClick={() => { setOpen(false); onAdd(kind); }}><Icon name={widgetIcons[kind]} size={18} /><span>{widgetLabels[kind]}</span></button>)}
     </div>}
