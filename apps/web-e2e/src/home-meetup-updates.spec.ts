@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupDetailSchema, meetupPrioritiesSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
+import { communityHomeSchema } from "#communities/contracts";
 import { createCommunity, goToYourCommunities, invite, join, signUp, waitForRouteToSettle } from "./fixtures.js";
 
 test.use({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
@@ -117,8 +118,9 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await bystander.goto(home);
     await expect(bystander.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
     await expect(updatesRegion(bystander)).toHaveCount(0);
-    const bystanderPriorities = await bystander.request.get(`/api/communities/${garden.id}/meetups/priorities`);
-    expect(meetupPrioritiesSchema.parse(await bystanderPriorities.json()).changeNotices).toEqual([]);
+    const bystanderHome = await bystander.request.get(`/api/communities/${garden.id}/home`);
+    const meetupsEntry = communityHomeSchema.parse(await bystanderHome.json()).areas.find(({ id }) => id === "meetups");
+    expect(meetupPrioritiesSchema.parse(meetupsEntry?.data).changeNotices).toEqual([]);
     await page.goto(home);
     await expect(page.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
     await expect(updatesRegion(page)).toHaveCount(0);

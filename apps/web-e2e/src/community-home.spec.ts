@@ -128,25 +128,32 @@ test("Home shows this community's unread feeds, leaves read positions alone, and
   await member.reload();
   await expect(rows.chat).toHaveAccessibleDescription("You’re caught up.");
 
-  await member.route("**/api/communities/*/chat/unread", (route) => route.fulfill({ status: 503 }));
-  let priorities = 0;
-  await member.route("**/meetups/priorities", (route) => {
-    priorities++;
-    return route.continue();
+  // One request carries every card's data, so when it fails every card shows its error and one retry reloads them all.
+  let homeReads = 0;
+  let homeFails = true;
+  await member.route("**/api/communities/*/home", (route) => {
+    homeReads++;
+    return homeFails ? route.fulfill({ status: 503 }) : route.continue();
   });
   await member.reload();
+  const nextMeetup = member.getByRole("region", { name: "Next Meetup", exact: true });
+  const needsReply = member.getByRole("region", { name: "Needs Your Reply", exact: true });
   await expect(rows.region.getByRole("alert")).toBeVisible();
-  await expect(member.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: /Garden proposal/ })).toBeVisible();
+  await expect(nextMeetup.getByRole("alert")).toBeVisible();
+  await expect(needsReply.getByText("Unavailable.", { exact: true })).toBeVisible();
   await expect(rows.announcements).toHaveAttribute("href", `/c/${garden.slug}/chat/announcements`);
   await expect(rows.chat).toHaveAttribute("href", `/c/${garden.slug}/chat`);
-  await member.unroute("**/api/communities/*/chat/unread");
-  const before = priorities;
+  homeFails = false;
+  const before = homeReads;
   await rows.region.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(rows.announcements).toHaveAccessibleDescription("You’re caught up.");
   await expect(rows.chat).toHaveAccessibleDescription("You’re caught up.");
   await expect(rows.region.getByRole("alert")).toHaveCount(0);
-  await expect(member.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: /Garden proposal/ })).toBeVisible();
-  expect(priorities).toBe(before);
+  await expect(nextMeetup.getByRole("alert")).toHaveCount(0);
+  await expect(needsReply.getByRole("link", { name: /Garden proposal/ })).toBeVisible();
+  // The retry is one more request for the whole page, not one per card.
+  expect(homeReads).toBe(before + 1);
+  await member.unroute("**/api/communities/*/home");
 
   const roster = memberAccessListSchema.parse(await (await page.request.get(`${ownerGarden.path}/members/access`)).json());
   const membership = roster.members.find(({ displayName }) => displayName === "Garden member");
