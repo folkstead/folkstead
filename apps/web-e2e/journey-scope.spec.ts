@@ -113,10 +113,11 @@ describe("journeysOutsideFeature", () => {
   });
 
   it("never lists a journey that reaches a feature's pages", () => {
-    // A cheap guard for the Usual Times entry: its pages are reached through Meetups and the account page.
+    // A cheap guard for the Usual Times entry: its pages are reached through Meetups and the account page, and its badge
+    // through the Members directory, shared profiles, and Edit Profile.
     for (const journey of journeysOutsideFeature["usual-times"] ?? []) {
       const source = readFileSync(fileURLToPath(new URL("src/" + journey, import.meta.url)), "utf8");
-      expect(source, journey).not.toMatch(/meetup|usual.?times|suggested/i);
+      expect(source, journey).not.toMatch(/meetup|usual.?times|suggested|name: "Members"|\/members(?![-\w])|\/profile(?![-\w])|Edit Profile/i);
     }
     // Discussions are reached through their pages and through Chat, which shows shared topics.
     for (const journey of journeysOutsideFeature.discussions ?? []) {

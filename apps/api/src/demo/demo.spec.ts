@@ -62,6 +62,19 @@ function expectSeededUsualTimes(testApp: TestApp) {
   const grids = rows.map((row) => usualTimeSlotsSchema.parse(JSON.parse(row.slots)));
   expect(grids.filter((slots) => slots.length === 0)).toHaveLength(1);
   expect(grids.filter((slots) => slots.length > 0)).toHaveLength(17);
+  expect(rows.every((row) => row.timeZone === "America/New_York")).toBe(true);
+  expect(grids.filter((slots) => slots.length === 21)).toHaveLength(1);
+}
+
+/** Four Samba 1 members show Available to call; one is free at every time, so the badge always appears for her. */
+async function expectSeededAvailableToCall(testApp: TestApp, cookie: string) {
+  expect(testApp.db.select().from(schema.availableToCall).all()).toHaveLength(4);
+  const rows = communitiesSchema.parse(await (await testApp.request("/api/me/communities", { cookie })).json());
+  const samba = rows.find((row) => row.name === "Samba 1");
+  if (!samba) throw new Error("Expected Samba 1");
+  const directory = memberDirectorySchema.parse(await (await testApp.request("/api/communities/" + samba.id + "/members", { cookie })).json());
+  expect(directory.members.find(({ displayName }) => displayName === "Yuki S")?.availableToCall).toBe(true);
+  expect(directory.members.find(({ displayName }) => displayName === "Jan G")?.availableToCall).toBe(false);
 }
 
 async function dateSettings(testApp: TestApp, communityId: string, cookie: string) {
@@ -87,6 +100,7 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   const rows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: mary })).json());
   expect(rows).toHaveLength(9);
   expect(rows.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Rummikub", "Samba 2"]);
+  await expectSeededAvailableToCall(app, mary);
   const dylanRows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: await enter("dylan-h") })).json());
   expect(dylanRows).toHaveLength(9);
   expect(dylanRows.every((row) => row.membership.role === "member" && row.membership.displayName === "Dylan H")).toBe(true);

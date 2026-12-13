@@ -236,16 +236,12 @@ declines with a reason and the organizer sees the totals and the prompt.
 
 ## Slice 4: Available to call
 
-- **Status:** proposed
+- **Status:** merged in #215
 - **Depends on:** Slice 1, [Phone and
   Email](profile-fields.md#slice-b--phone-and-email)
 - **Parity:** P5
 
-Proposed on Dec 12, 2026; not authorized.
-
-Reference: the `available-to-call` topic in Virtue Crew's
-[`help-content.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx)
-at `129cfe1`. Virtue Crew shows the badge during a member's exact free hours.
+Authorized on Dec 12, 2026.
 
 **Outcome** A member can choose to show an **Available to call** badge on
 their community profile and in the directory during their usual times.
@@ -257,9 +253,79 @@ their community profile and in the directory during their usual times.
 - The badge says nothing about a phone number. Who sees the number is the
   member's choice on the Phone field in [profile fields](profile-fields.md#additional-widgets).
 - A block between two members hides the badge from both.
+- A suspended member, a former member, and anyone outside the community see
+  nothing.
 
-**Verify** The badge at day-part boundaries and across time zones, the opt-in
-for each community, and that a blocked or suspended member sees nothing.
+Decided on Dec 12, 2026 while planning the slice:
+
+- **Time zone.** The device's zone is recorded on the account when usual
+  times are saved, and when the switch is turned on if no zone is recorded
+  yet (grids saved before this slice). A device zone that is not a valid
+  IANA zone is left out, so saving usual times never fails on it. The zone is
+  never returned by any route, including to the member.
+- **Switch.** An **Available to Call** panel on Edit Profile, after the
+  profile fields, with the checkbox "Show when I'm available to call". It
+  saves on change, with the pending state in the control, an inline error,
+  and a shared success notice. It is loaded with Edit Profile, so it has no
+  loading state of its own.
+- **Usual times first.** Turning it on needs a saved grid; the API refuses
+  otherwise, and the switch is disabled with a link to set usual times. A
+  member who is on and later clears the grid can still turn it off, and the
+  badge stays hidden until times return. Without this, an early opt-in
+  would start showing a badge later from a page that promises organizers
+  see only totals.
+- **Computed per request.** The server works out the current day and day
+  part in the member's zone when the directory or a profile is read, and
+  returns only `availableToCall: true` or `false`. No grid, zone, or day
+  part is in any response. Day parts match Slice 1: before noon, noon to 5,
+  and after 5.
+- **Who sees it.** Active members of the community. The member sees their
+  own badge, the only sign the setting works. A block in either direction
+  hides it from both members; other members still see it.
+- **Ownership.** Usual Times owns the opt-in table and the rule; Direct
+  Messages owns the block lookup; Members and Profile Dates ask Usual Times
+  for the badge.
+
+Storage: a nullable `time_zone` on `account_usual_times`, and an
+`available_to_call` row per community membership that is on.
+
+API: `GET` and `PUT /api/communities/:id/available-to-call/me` read and set
+the caller's own switch, `{ on, hasUsualTimes }`. Only an active member of
+that community can use them; anyone else gets the same not-found response
+as other community routes. `PUT /api/account/usual-times` accepts an
+optional `timeZone`. The directory entry and the shared profile gain
+`availableToCall`.
+
+Reference: Virtue Crew at `129cfe19776d396367aba4bea42b42416d7152ee`:
+the [`available-to-call` help topic](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx#L122-L125),
+the [setting](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/profile.tsx#L486-L489),
+the [per-request check](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L243-L276),
+the [badge](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/crew-profile.tsx#L36-L58),
+and the [block topic](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx#L139-L143).
+Carried forward: an opt-in setting titled "Show when I'm available to
+call", off by default; a badge reading "Available to call" in the directory
+and on the profile; a check on the server for each request against the
+member's saved free time in their own zone; exact hours kept private; the
+phone number's audience kept separate; and a block hiding the badge both
+ways. Intentional differences: the badge follows Slice 1's day parts, not
+exact windows; it is turned on per community, since profiles are separate
+in each; the zone comes from the device when usual times are saved, in
+place of a time zone field on the profile, because Folkstead has no member
+zone setting yet (parity row P2); and turning it on needs saved usual times.
+How to verify: the browser journey below, and comparing the copy with the
+help topic.
+
+Verification: contract tests reject extra keys and invalid zones. API tests
+cover each day-part boundary (11:59, 12:00, 16:59, 17:00, and midnight),
+one instant that is a different day in two zones, a clock change, the
+opt-in in each community, the grid requirement, a block in either
+direction, suspended and former members and other communities, and that no
+response includes usual times or the zone. Web component tests cover the
+badge and each state of the switch. A browser journey with a fixed browser
+zone sets a full grid, turns the badge on, and checks that another member
+sees it in the directory and on the profile at phone and desktop widths,
+that the second community shows none, and that turning it off removes it.
+Demo people in one community have the badge on.
 
 ## To do later
 

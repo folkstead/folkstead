@@ -32,9 +32,9 @@ const layers = {
  * docs/plans/ci-and-monorepo-structure.md.
  */
 const features = {
-  "members": ["profile-dates"],
-  "profile-dates": ["members"],
-  "usual-times": [],
+  "members": ["profile-dates", "usual-times"],
+  "profile-dates": ["members", "usual-times"],
+  "usual-times": ["direct-messages"],
   communities: [],
   discussions: ["messaging"],
   messaging: [],

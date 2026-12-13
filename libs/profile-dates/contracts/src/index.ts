@@ -265,6 +265,7 @@ export const sharedMemberProfileSchema = z.strictObject({
   photoVersion: photoVersionSchema.nullable(),
   isViewer: z.boolean(),
   owner: z.boolean(),
+  availableToCall: z.boolean(),
   fields: z.array(z.discriminatedUnion("type", [
     memberDateFieldSchema.omit({ helpText: true }).extend({
       value: dateValueSchema, audience: z.enum(["selected-members", "community-members"]),

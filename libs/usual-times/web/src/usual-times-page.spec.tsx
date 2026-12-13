@@ -47,6 +47,7 @@ describe("UsualTimesPage", () => {
     expect(container.querySelector("h1")?.textContent).toBe("When Are You Usually Free?");
     expect(text()).toContain("Organizers see how many members a time suits, never who.");
     expect(text()).toContain("These times apply in every community you belong to.");
+    expect(text()).toContain("If you show Available to call in a community, the badge follows these times.");
     expect(container.querySelector("a")).toBeNull();
     expect(named("Friday evening").getAttribute("aria-pressed")).toBe("true");
     expect(text()).not.toContain("Not now");
@@ -61,7 +62,7 @@ describe("UsualTimesPage", () => {
     await tap("Save times");
     const init = respond.mock.calls[0]?.[0];
     expect(init?.method).toBe("PUT");
-    expect(JSON.parse(requestBody(init))).toEqual({ slots: [mon] });
+    expect(JSON.parse(requestBody(init))).toEqual({ slots: [mon], timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     expect(notice).toHaveBeenCalledWith("Usual times saved.");
     expect(container.querySelector("form")?.hasAttribute("data-release-editing")).toBe(false);
     expect(named("Monday morning").getAttribute("aria-pressed")).toBe("true");

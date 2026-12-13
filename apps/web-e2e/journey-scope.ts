@@ -26,6 +26,7 @@ export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>>
   // Reached from its own pages and from Chat, whose messages show a shared topic through ConversationsService. These
   // journeys open neither: only Home, Admin, Members, and profiles, which never call Discussions.
   discussions: [
+    "available-to-call.spec.ts",
     "community-themes.spec.ts",
     "member-access.spec.ts",
     "member-names.spec.ts",
@@ -45,18 +46,13 @@ export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>>
   meetups: [],
   // Joining a community lands on Home, whose required-profile card calls the Profile Dates API.
   "profile-dates": [],
-  // Reached only from Meetups (the meetup and ballot forms, meetup details) and the account's Usual Times page.
+  // Reached from Meetups (the meetup and ballot forms, meetup details), the account's Usual Times page, and the Available to
+  // call badge, which the Members directory, shared profiles, and Edit Profile read. These journeys open none of them: only
+  // Admin's Members & Invitations, the community switcher, and themes.
   "usual-times": [
     "community-switcher.spec.ts",
     "community-themes.spec.ts",
     "member-access.spec.ts",
-    "member-names.spec.ts",
-    "profile-contacts.spec.ts",
-    "profile-dates.spec.ts",
-    "profile-required.spec.ts",
-    "profile-widgets.spec.ts",
-    "selected-members.spec.ts",
-    "volunteer-interests.spec.ts",
   ],
 };
 

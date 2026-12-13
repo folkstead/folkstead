@@ -17,6 +17,7 @@ import type { ChoiceOption } from "./profile-field-choices.js";
 import { completions, readRequired, requiredFields } from "./profile-required.js";
 import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE, photoVersion, validation } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
+import { availableToCallIds } from "#usual-times/api";
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: "base" });
 type Layout = ProfileDateSettings["layout"];
@@ -478,6 +479,7 @@ export class ProfileDatesService {
       }
       return {
         displayName: subject.displayName, photoVersion: subject.storageKey === null ? null : photoVersion(subject.storageKey), owner: subject.role === "owner", isViewer: viewer.id === membershipId, fields,
+        availableToCall: availableToCallIds(tx, { communityId, viewerId: viewer.id, subjectIds: [membershipId], now: new Date() }).has(membershipId),
         layout: visibleLayout(layout, new Set(fields.map(({ id }) => id))),
       };
     });

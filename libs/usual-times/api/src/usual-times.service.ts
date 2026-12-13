@@ -28,8 +28,10 @@ export class UsualTimesService {
   }
 
   save(accountId: string, body: unknown): SelfUsualTimes {
-    const slots = canonical(validation(saveUsualTimesSchema, body).slots);
-    const values = { slots: JSON.stringify(slots), checkedAt: new Date() };
+    const input = validation(saveUsualTimesSchema, body);
+    const slots = canonical(input.slots);
+    // A save without a zone keeps the stored one.
+    const values = { slots: JSON.stringify(slots), checkedAt: new Date(), ...(input.timeZone === undefined ? {} : { timeZone: input.timeZone }) };
     this.db.insert(accountUsualTimes).values({ accountId, ...values })
       .onConflictDoUpdate({ target: accountUsualTimes.accountId, set: values }).run();
     return { slots, reminder: null };

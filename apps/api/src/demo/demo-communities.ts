@@ -1,3 +1,4 @@
+import { usualDays, usualParts } from "#usual-times/contracts";
 import type { UsualTimeSlot } from "#usual-times/contracts";
 import type { ProfileDateFormat, ProfileDateSharing } from "#profile-dates/contracts";
 import type * as schema from "../db/schema.js";
@@ -26,6 +27,8 @@ export type DemoCommunity = {
   members: string[];
   /** A member whose access is suspended, so Community Admin has someone to restore. */
   suspended?: string;
+  /** Members who show the Available to call badge here, by display name. */
+  availableToCall?: string[];
   mainDates: DateExample[];
   /** Community Visible Choice fields, placed after the dates in the first section. */
   choices?: ChoiceExample[];
@@ -43,6 +46,9 @@ export const people = [
 ] as const;
 
 const slot = (day: UsualTimeSlot["day"], part: UsualTimeSlot["part"]): UsualTimeSlot => ({ day, part });
+const fullWeek = usualDays.flatMap((day) => usualParts.map((part) => slot(day, part)));
+/** Free at every time, so this person's Available to call badge shows whenever the demo is opened. */
+const demoAlwaysFree = "Yuki S";
 const usualTimePatterns = [
   [slot("thu", "evening"), slot("sat", "afternoon"), slot("sun", "morning")],
   [slot("fri", "evening"), slot("sat", "afternoon"), slot("sun", "afternoon")],
@@ -56,6 +62,7 @@ const usualTimePatterns = [
  * community shows varied counts. One person dismissed the reminder (an empty grid, `[]`); the rest have no row.
  */
 export function demoUsualTimes(index: number): UsualTimeSlot[] | undefined {
+  if (people[index] === demoAlwaysFree) return fullWeek;
   if (index % 3 === 2) return index === 5 ? [] : undefined;
   return usualTimePatterns[index % usualTimePatterns.length];
 }
@@ -585,7 +592,7 @@ export const communities: DemoCommunity[] = [
   { community: { slug: "mahjong-2", name: "Mahjong 2", purpose: "A smaller mahjong group that meets on weekends.", guidelines: "Arrive on time and bring a dessert when you can.", theme: "tide" },
     members: mahjong2Members, mainDates: [birthday, joined], content: mahjong2 },
   { community: { slug: "samba-1", name: "Samba 1", purpose: "Rehearsals and parades for our first samba band.", guidelines: "Show up on time, look after each other, and keep the rhythm fun.", theme: "berry" },
-    members: samba1Members, suspended: "Cheryl A", mainDates: [birthday, joined],
+    members: samba1Members, suspended: "Cheryl A", availableToCall: [demoAlwaysFree, "Kyle G", "Debbie S", "Traci G"], mainDates: [birthday, joined],
     nestedDate: { section: "Samba journey", icon: "star", subsection: "Milestones", field: { name: "First Parade", format: "full-date", sharing: "selected-or-community" } },
     content: samba1 },
   { community: { slug: "samba-2", name: "Samba 2", purpose: "Our second samba band, rehearsing on Tuesday evenings.", guidelines: "Be on time, share instruments, and cheer each other on.", theme: "ochre" },

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { DemoCommunity } from "./demo-communities.js";
 import { demoTimeZone } from "./demo-content.js";
+import * as schema from "../db/schema.js";
 import * as platformSchema from "#platform/api/schema";
 import type { Transaction } from "./demo-content.js";
 
@@ -25,5 +26,10 @@ export function seedCommunity(tx: Transaction, example: DemoCommunity, accounts:
   }
   example.members.forEach((name, index) => join(name, index === 0 ? "owner" : "member"));
   if (example.suspended) join(example.suspended, "member", { status: "suspended", accessVersion: 1 });
+  for (const name of example.availableToCall ?? []) {
+    const membershipId = members.get(name);
+    if (!membershipId) throw new Error("Unknown demo member " + name);
+    tx.insert(schema.availableToCall).values({ communityId: id, membershipId, createdAt: joinedAt }).run();
+  }
   return { id, members };
 }
