@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import { meetupPageSchema } from "@folkstead/contracts/meetup";
 import type { MeetupListSummary } from "@folkstead/contracts/meetup";
 import type { MeetupBallotList } from "#meetups/contracts";
@@ -49,7 +50,7 @@ function MeetupsFrame({ community, view, upcomingTab, refresh, children }: {
       <PageHeader eyebrow={community.name} title="Meetups" barAction="plus"
         actions={<Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>} />
       <div className="stack">
-        <div><Button asChild variant="secondary"><Link to="/c/$slug/meetups/find-a-time" params={params}>Find a time</Link></Button></div>
+        {hasFeature(community, "find-a-time") && <div><Button asChild variant="secondary"><Link to="/c/$slug/meetups/find-a-time" params={params}>Find a time</Link></Button></div>}
         <div className="row spread meetup-toolbar">
           <nav className="segmented" aria-label="Meetup views">
             {(["upcoming", "past"] as const).map((option) => (
@@ -96,7 +97,7 @@ export function MeetupList({ community, initial, ballots: initialBallots, view }
       disabled: resource.refreshing || switching,
       run: () => {
         void resource.refresh();
-        if (view === "upcoming") void ballots.load();
+        if (view === "upcoming" && hasFeature(community, "find-a-time")) void ballots.load();
       },
     }}>
       {/* The list keeps the previous view, marked busy, until the chosen view arrives; its own state resets per view. */}
@@ -143,7 +144,7 @@ function MeetupViewList({ community, view, resource, ballots, stale, focusViews 
         <h2 id="needs-reply-heading">Needs Your Reply</h2>
         {needsReply.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}
       </section>}
-      {view === "upcoming" && <BallotSection slug={community.slug} list={ballots.list} loading={ballots.loading} retry={() => void ballots.load()} />}
+      {view === "upcoming" && hasFeature(community, "find-a-time") && <BallotSection slug={community.slug} list={ballots.list} loading={ballots.loading} retry={() => void ballots.load()} />}
       {chronological.length > 0 && <section className="stack meetup-group" aria-labelledby="chronological-heading">
         <h2 id="chronological-heading">{view === "upcoming" ? "Upcoming Meetups" : "Past Meetups"}</h2>
         {chronological.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}

@@ -27,7 +27,7 @@ afterEach(() => {
 const communityId = "635e6d96-edfa-417a-976d-5e7df718e19f";
 const owner = {
   id: communityId, slug: "sunday-table", name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone.",
-  theme: "clay", timeZone: "Pacific/Auckland", hasLogo: false, features: ["members-directory"], membership: { displayName: "North", role: "owner" },
+  theme: "clay", timeZone: "Pacific/Auckland", hasLogo: false, features: ["members-directory", "meetups", "find-a-time"], membership: { displayName: "North", role: "owner" },
 };
 const settings = "/api/communities/" + communityId + "/settings/";
 const celebrationsPath = "/api/communities/" + communityId + "/profile-dates/celebrations";

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos"] as const;
+export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"] as const;
 export type FeatureId = (typeof featureIds)[number];
 export const featureIdSchema = z.enum(featureIds);
 export const featureModeSchema = z.enum(["on", "off"]);
@@ -94,6 +94,53 @@ export const featureRecords: readonly FeatureRecord[] = [{
   title: "Photos in Discussions",
   summary: "Members can add a photo to a topic or a reply.",
   whenOff: "Members can’t add photos to Discussions, and photos already posted are hidden.",
+}, {
+  id: "meetups",
+  parent: null,
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: {
+    tab: { label: "Meetups", path: "meetups" },
+    homeCards: [{ id: "next-meetup", slot: "main" }, { id: "meetup-updates", slot: "main" }, { id: "needs-your-reply", slot: "grouped" }],
+  },
+  title: "Meetups",
+  summary: "Members propose a meetup, reply Yes, Maybe, or No, and see what’s coming up.",
+  whenOff: "Members no longer see the Meetups tab, their meetups on Home and the Communities Dashboard, or Meetup cards and attendance notices in Chat. Phone calendar events stop updating.",
+}, {
+  id: "find-a-time",
+  parent: "meetups",
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: {},
+  title: "Find a Time",
+  summary: "An organizer offers a few times and members vote before the meetup is proposed.",
+  whenOff: "Members can’t start or vote in a time poll, and open polls are hidden.",
+}, {
+  id: "meetup-feedback",
+  parent: "meetups",
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: {},
+  title: "Private Feedback",
+  summary: "After a meetup, someone who replied can send the organizer a private note.",
+  whenOff: "Members can’t send or read private feedback. Notes already sent are kept.",
+}, {
+  id: "attendee-names",
+  parent: "meetups",
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: {},
+  title: "Attendee Names",
+  summary: "A meetup lists who is coming, for members who choose to show their name.",
+  whenOff: "Meetups and attendance notices in Chat show how many are coming but name nobody. Each member’s choice is kept.",
 }];
 
 /** The owner's stored choices; a feature with none uses its record's default. */

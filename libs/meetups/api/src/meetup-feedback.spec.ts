@@ -4,7 +4,8 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import {
   meetupDetailSchema, meetupFeedbackMaxLength, meetupWriteResultSchema, saveMeetupFeedbackSchema,
 } from "#contracts/meetup";
-import { directBlock, directConversation } from "#direct-messages/api";
+import { memberExtensions } from "#platform/api";
+import type { MemberBlocks } from "#platform/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { membership } from "#platform/api/schema";
@@ -21,6 +22,15 @@ let otherId: string;
 const cookies = new Map<Person, string>();
 const members = new Map<Person, string>();
 const accounts = new Map<Person, string>();
+// A block in either direction between two members; the real block rows are Direct Messages' and are covered on the whole app in apps/api.
+const blockedPairs = new Set<string>();
+const pair = (first: string, second: string) => [first, second].sort().join("|");
+const fakeBlocks: MemberBlocks = {
+  blockedWith: (_db, _communityId, memberId) => new Set([...blockedPairs].flatMap((key) => {
+    const [low = "", high = ""] = key.split("|");
+    return low === memberId ? [high] : high === memberId ? [low] : [];
+  })),
+};
 
 const cookie = (person: Person) => cookies.get(person) ?? "";
 const path = (id = communityId) => "/api/communities/" + id + "/meetups";
@@ -40,7 +50,7 @@ function createCommunity(name: string) {
 }
 
 beforeAll(async () => {
-  app = await openFeatureTestApp((db, auth) => [MeetupsModule.register(db, auth, quietMeetupChat())]);
+  app = await openFeatureTestApp((db, auth) => [MeetupsModule.register(db, auth, quietMeetupChat(), memberExtensions({ blocks: fakeBlocks }))]);
   for (const person of people) {
     const email = `feedback-${person}@example.test`;
     accounts.set(person, app.register(email));
@@ -93,18 +103,9 @@ function save(url: string, person: Person, body: string | null, expectedVersion 
 }
 
 function block(blocker: Person, other: Person) {
-  const [low, high] = [member(blocker), member(other)].sort();
-  if (!low || !high) throw new Error("Missing members");
-  const conversationId = randomUUID();
-  app.db.insert(directConversation).values({
-    id: conversationId, communityId, lowMemberId: low, highMemberId: high, createdById: member(blocker),
-    createOperationKey: randomUUID(), createFingerprint: "x", createdAt: new Date(), lastActivityAt: new Date(),
-  }).run();
-  app.db.insert(directBlock).values({ communityId, conversationId, blockerId: member(blocker), createdAt: new Date() }).run();
-  return () => {
-    app.db.delete(directBlock).where(eq(directBlock.conversationId, conversationId)).run();
-    app.db.delete(directConversation).where(eq(directConversation.id, conversationId)).run();
-  };
+  const key = pair(member(blocker), member(other));
+  blockedPairs.add(key);
+  return () => { blockedPairs.delete(key); };
 }
 
 it("validates feedback bodies", () => {
@@ -219,12 +220,13 @@ it("stops writing when the organizer has left but keeps the author's note readab
   app.db.update(membership).set({ status: "active" }).where(eq(membership.id, member("host"))).run();
 });
 
-it("still shows the organizer a note whose author has left, under the name they wrote with", async () => {
+it.each(["revoked", "suspended"] as const)("hides the organizer's view of a note whose author is %s, and shows it again with their access (decision 23)", async (status) => {
   const { url } = await startedMeetup({ dave: "maybe" });
   expect((await save(url, "dave", "From dave")).status).toBe(200);
-  app.db.update(membership).set({ status: "revoked" }).where(eq(membership.id, member("dave"))).run();
-  expect((await details(url, "host")).feedback).toMatchObject({ notes: [{ authorDisplayName: "dave", body: "From dave" }] });
+  app.db.update(membership).set({ status }).where(eq(membership.id, member("dave"))).run();
+  expect((await details(url, "host")).feedback).toEqual({ role: "organizer", notes: [] });
   app.db.update(membership).set({ status: "active" }).where(eq(membership.id, member("dave"))).run();
+  expect((await details(url, "host")).feedback).toMatchObject({ notes: [{ authorDisplayName: "dave", body: "From dave" }] });
 });
 
 it("orders notes by when they were first sent", async () => {

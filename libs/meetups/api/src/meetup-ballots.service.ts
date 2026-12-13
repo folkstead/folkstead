@@ -10,7 +10,7 @@ import { meetupJoinDetailsSchema } from "#contracts/meetup";
 import type { Database } from "#platform/api";
 import { meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection } from "./schema.js";
 import { fingerprint, inputError, MeetupsService, timeChoice } from "./meetups.service.js";
-import { activeCommunityMember, MembershipGuard, DATABASE, validation } from "#platform/api";
+import { activeCommunityMember, MembershipGuard, requireFeature, DATABASE, validation } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
 import type { Transaction } from "./meetups.service.js";
 
@@ -68,9 +68,16 @@ export class MeetupBallotsService {
     @Inject(MeetupsService) private readonly meetups: MeetupsService,
   ) {}
 
+  // The active member and the community's row, once find-a-time is on there.
+  private access(accountId: string, communityId: string) {
+    const access = this.memberships.require(accountId, communityId);
+    requireFeature(access.community, "find-a-time");
+    return access;
+  }
+
   list(accountId: string, communityId: string): MeetupBallotList {
     return this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor } = this.access(accountId, communityId);
       const now = new Date();
       const nextStart = sql<number | null>`(select min(${meetupBallotOption.startAt}) from ${meetupBallotOption}
         where ${meetupBallotOption.communityId} = ${meetupBallot.communityId} and ${meetupBallotOption.ballotId} = ${meetupBallot.id}
@@ -106,7 +113,7 @@ export class MeetupBallotsService {
 
   detail(accountId: string, communityId: string, id: string): MeetupBallotDetail {
     return this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor } = this.access(accountId, communityId);
       const row = this.find(tx, communityId, id);
       const now = new Date();
       const options = this.options(tx, communityId, id);
@@ -147,7 +154,7 @@ export class MeetupBallotsService {
     const originalFingerprint = fingerprint(input);
     const choices = input.options.map((option) => timeChoice({ ...option, planningZone: input.planningZone }));
     return this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor } = this.access(accountId, communityId);
       const original = tx.select({ id: meetupBallot.id, fingerprint: meetupBallot.createFingerprint, meetupId: meetupBallot.meetupId })
         .from(meetupBallot).where(and(
           eq(meetupBallot.communityId, communityId), eq(meetupBallot.organizerId, actor.id), eq(meetupBallot.createOperationKey, operationKey),
@@ -179,7 +186,7 @@ export class MeetupBallotsService {
   change(accountId: string, communityId: string, id: string, operationKey: string, change: Change): MeetupBallotWriteResult {
     const currentFingerprint = fingerprint(change);
     return this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor } = this.access(accountId, communityId);
       const row = this.find(tx, communityId, id);
       const receipt = { communityId, ballotId: id, memberId: actor.id, operationKey };
       const previous = tx.select({ fingerprint: meetupBallotMutation.fingerprint }).from(meetupBallotMutation).where(and(

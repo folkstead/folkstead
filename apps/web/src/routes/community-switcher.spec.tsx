@@ -34,7 +34,7 @@ const sunday: Community = {
   purpose: "Share food.",
   guidelines: "Make room for everyone.",
   theme: "clay",
-  timeZone: "UTC", hasLogo: false, features: ["members-directory"],
+  timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups"],
   membership: { displayName: "North at the table", role: "owner" },
 };
 const grove: Community = {
@@ -112,7 +112,7 @@ function standard(totals: unknown = [], extra?: (path: string) => Response | und
 }
 
 describe("switchDestination", () => {
-  const features = ["members-directory", "discussions"];
+  const features = ["members-directory", "discussions", "meetups"];
   const owner = { slug: "quiet-hollow", features, membership: { displayName: "N", role: "owner" } } as const;
   const member = { slug: "morning-grove", features, membership: { displayName: "N", role: "member" } } as const;
   const cases: Array<[string, string]> = [
@@ -144,10 +144,16 @@ describe("switchDestination", () => {
   });
 
   it("opens Home from Members when the other community has switched the directory off", () => {
-    const off = { ...member, features: [] };
+    const off = { ...member, features: ["meetups"] };
     expect(switchDestination("/c/sunday-table/members", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
     expect(switchDestination("/c/sunday-table/members/5f2d1c9e-0000-4000-8000-000000000001", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
     expect(switchDestination("/c/sunday-table/meetups", off)).toEqual({ to: "/c/$slug/meetups", params: { slug: "morning-grove" } });
+  });
+
+  it("opens Home from Meetups when the other community has switched them off", () => {
+    const off = { ...member, features: [] };
+    expect(switchDestination("/c/sunday-table/meetups", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
+    expect(switchDestination("/c/sunday-table/meetups/new", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
   });
 
   it("opens Home from Discussions when the other community has switched them off", () => {

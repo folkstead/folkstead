@@ -72,7 +72,7 @@ export class ChatReportsService {
       if (audience === "unavailable") throw new ConflictException({ code: "CHAT_REPORT_NO_REVIEWER" });
       const now = new Date();
       requireReportCapacity(tx, communityId, member.id, now);
-      const attachment = target.meetup ? { kind: "meetup" as const, title: target.meetup.title }
+      const attachment = target.meetup?.available ? { kind: "meetup" as const, title: target.meetup.title }
         : target.thread?.available ? { kind: "discussion" as const, title: target.thread.title } : null;
       // The report keeps the photo for its evidence window, even if the message is removed meanwhile.
       const photo = target.photo ? livePhoto(tx, communityId, messageId) : undefined;

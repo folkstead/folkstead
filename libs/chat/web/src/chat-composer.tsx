@@ -140,6 +140,10 @@ export function ChatComposer({ composer, community, source, replySource, outboun
   onSubmit: (event: FormEvent) => void;
 }) {
   const { draft, attachment, incoming, announcement, photoError, photosAllowed, addPhoto, composerId, choice, fileInput, menuOpen, setMenuOpen, actionsWrap, actionsButton, menuId } = composer;
+  // The menu offers only what is on, and is not there at all when it would be empty.
+  const meetupsOn = areaOn(community.features, "meetups");
+  const discussionsOn = areaOn(community.features, "discussions");
+  const canShare = source.sharing && (meetupsOn || discussionsOn);
   const cardId = useId();
   const promptId = useId();
   const hintId = useId();
@@ -174,7 +178,7 @@ export function ChatComposer({ composer, community, source, replySource, outboun
       <ChatAttachmentCard id={cardId} attachment={attachment} slug={community.slug} navigate={navigate} />
       <Button type="button" variant="quiet" onClick={composer.removeAttachment}>Remove attachment</Button></div>}
     <InlineError>{photoError}</InlineError>
-    {(source.sharing || photosAllowed) && <div className="chat-composer-actions" ref={actionsWrap}
+    {(canShare || photosAllowed) && <div className="chat-composer-actions" ref={actionsWrap}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
       onKeyDown={(event) => { if (event.key === "Escape" && menuOpen) { event.preventDefault(); setMenuOpen(false); actionsButton.current?.focus(); } }}>
       <Button type="button" variant="quiet" className="chat-composer-icon" ref={actionsButton} aria-label="Chat actions" title="Chat actions" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined}
@@ -183,9 +187,9 @@ export function ChatComposer({ composer, community, source, replySource, outboun
       </Button>
       {menuOpen && <div className="chat-composer-menu" id={menuId}>
         {photosAllowed && <button type="button" onClick={() => { setMenuOpen(false); fileInput.current?.click(); }}>Add a photo</button>}
-        {source.sharing && <>
-          <a href={`/c/${encodeURIComponent(community.slug)}/meetups`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Meetup</a>
-          {areaOn(community.features, "discussions") && <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Discussion</a>}
+        {canShare && <>
+          {meetupsOn && <a href={`/c/${encodeURIComponent(community.slug)}/meetups`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Meetup</a>}
+          {discussionsOn && <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Discussion</a>}
         </>}
       </div>}
     </div>}

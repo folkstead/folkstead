@@ -66,15 +66,15 @@ describe("featureChoice", () => {
 
 describe("effectiveFeatures", () => {
   it("lists on features in record order", () => {
-    expect(effectiveFeatures({})).toEqual(["members-directory", "discussions", "discussion-photos"]);
-    expect(effectiveFeatures({ "members-directory": "off" })).toEqual(["discussions", "discussion-photos"]);
+    expect(effectiveFeatures({})).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
+    expect(effectiveFeatures({ "members-directory": "off" })).toEqual(["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
     expect(effectiveFeatures({}, tree)).toEqual(["a", "b", "c", "d"]);
   });
 
   it("nests Photos in Discussions under Discussions, both on by default", () => {
-    expect(effectiveFeatures({})).toEqual(["members-directory", "discussions", "discussion-photos"]);
-    expect(effectiveFeatures({ discussions: "off" })).toEqual(["members-directory"]);
-    expect(effectiveFeatures({ "discussion-photos": "off" })).toEqual(["members-directory", "discussions"]);
+    expect(effectiveFeatures({})).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
+    expect(effectiveFeatures({ discussions: "off" })).toEqual(["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
+    expect(effectiveFeatures({ "discussion-photos": "off" })).toEqual(["members-directory", "discussions", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
     expect(subFeatures("discussions").map(({ id }) => id)).toEqual(["discussion-photos"]);
   });
 
@@ -86,6 +86,19 @@ describe("effectiveFeatures", () => {
     expect(effectiveFeatures({ c: "off" }, tree)).toEqual(["a", "b", "d"]);
     expect(effectiveFeatures({ e: "on" }, tree)).toEqual(["a", "b", "c", "d", "e"]);
     expect(effectiveFeatures({ e: "on", a: "off" }, tree)).toEqual(["d"]);
+  });
+});
+
+describe("Meetups features", () => {
+  it("nest Find a Time, Private Feedback, and Attendee Names under Meetups, all on by default", () => {
+    expect(subFeatures("meetups").map(({ id }) => id)).toEqual(["find-a-time", "meetup-feedback", "attendee-names"]);
+    expect(featureRecords.find(({ id }) => id === "meetups")).toMatchObject({ parent: null, group: "main", default: "on", plans: "all" });
+  });
+
+  it("hide the three sub-features when Meetups is off but keep their own choices", () => {
+    expect(effectiveFeatures({ meetups: "off" })).toEqual(["members-directory", "discussions", "discussion-photos"]);
+    expect(effectiveFeatures({ meetups: "off", "find-a-time": "on" })).toEqual(["members-directory", "discussions", "discussion-photos"]);
+    expect(effectiveFeatures({ "find-a-time": "off" })).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "meetup-feedback", "attendee-names"]);
   });
 });
 
@@ -192,8 +205,8 @@ describe("effectiveFeatures with access", () => {
 
   it("applies the plan, and works with the built-in records", () => {
     expect(effectiveFeatures({}, gated, { plan: "plus", availability: { a: "available" } })).toEqual(["a", "b", "c", "d"]);
-    expect(effectiveFeatures({}, featureRecords, { plan: "standard", availability: { "members-directory": "unavailable" } })).toEqual(["discussions", "discussion-photos"]);
-    expect(effectiveFeatures({}, featureRecords, standard)).toEqual(["members-directory", "discussions", "discussion-photos"]);
+    expect(effectiveFeatures({}, featureRecords, { plan: "standard", availability: { "members-directory": "unavailable" } })).toEqual(["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
+    expect(effectiveFeatures({}, featureRecords, standard)).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
   });
 });
 

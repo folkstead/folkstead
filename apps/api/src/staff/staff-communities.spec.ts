@@ -21,9 +21,10 @@ const atcSetting = { id: "available-to-call", mode: "off" } as const;
 const follow: StaffCommunityAccess = { plan: "standard", availability: {} };
 const unavailable: StaffCommunityAccess = { plan: "standard", availability: { "members-directory": "unavailable" } };
 const available: StaffCommunityAccess = { plan: "standard", availability: { "members-directory": "available" } };
-// The two Discussions features, which these specs leave as they are.
-const discussionSettings = [{ id: "discussions", mode: "on" }, { id: "discussion-photos", mode: "on" }];
-const discussionAccess = [{ id: "discussions", availability: "follow" }, { id: "discussion-photos", availability: "follow" }];
+// The Discussions and Meetups features, which these specs leave as they are.
+const otherIds = ["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"];
+const discussionSettings = otherIds.map((id) => ({ id, mode: "on" }));
+const discussionAccess = otherIds.map((id) => ({ id, availability: "follow" }));
 
 let app: TestApp;
 let cookies: Record<Name, string>;
@@ -112,7 +113,7 @@ describe("making the directory unavailable", () => {
     expect(detail.features).toEqual([{ id: "members-directory", availability: "unavailable", locked: "plan" }, atc, ...discussionAccess]);
     expect((await community_(a, "/members")).status).toBe(404);
     const mine = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: cookies.memberA })).json());
-    expect(mine.find(({ id }) => id === a)?.features).toEqual(["discussions", "discussion-photos"]);
+    expect(mine.find(({ id }) => id === a)?.features).toEqual(otherIds);
     expect(featureSettingsSchema.parse(await (await community_(a, "/features", "ownerA")).json()).features)
       .toEqual([{ id: "members-directory", mode: "on", locked: "plan" }, atcSetting, ...discussionSettings]);
     for (const [mode, expectedMode] of [["on", "on"], ["off", "on"]] as const) {

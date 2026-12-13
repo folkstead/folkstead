@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { meetupDetailSchema, meetupWriteResultSchema } from "#contracts/meetup";
+import { memberExtensions } from "#platform/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { membership } from "#platform/api/schema";
@@ -37,7 +38,7 @@ function accountOf(person: Person) {
 }
 
 beforeAll(async () => {
-  app = await openFeatureTestApp((db, auth) => [MeetupsModule.register(db, auth, quietMeetupChat())]);
+  app = await openFeatureTestApp((db, auth) => [MeetupsModule.register(db, auth, quietMeetupChat(), memberExtensions())]);
   for (const person of people) {
     const email = `decline-${person}@example.test`;
     accounts.set(person, app.register(email));

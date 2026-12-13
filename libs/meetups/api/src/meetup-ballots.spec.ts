@@ -5,6 +5,7 @@ import {
   meetupBallotDetailSchema, meetupBallotListSchema, meetupBallotWriteResultSchema,
 } from "#meetups/contracts";
 import { meetupDetailSchema, meetupWriteResultSchema } from "#contracts/meetup";
+import { memberExtensions } from "#platform/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { membership, user } from "#platform/api/schema";
@@ -30,7 +31,7 @@ function createCommunity(name: string, displayName: string) {
 }
 
 beforeAll(async () => {
-  app = await openFeatureTestApp((db, auth) => [MeetupsModule.register(db, auth, quietMeetupChat())]);
+  app = await openFeatureTestApp((db, auth) => [MeetupsModule.register(db, auth, quietMeetupChat(), memberExtensions())]);
   ownerAccount = app.register("ballot-owner@example.test");
   accounts.organizer = app.register("ballot-organizer@example.test");
   accounts.voter = app.register("ballot-voter@example.test");

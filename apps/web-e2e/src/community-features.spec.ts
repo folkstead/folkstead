@@ -31,7 +31,7 @@ for (const { name, viewport, narrow } of sizes) {
       await signUp(member, `features-member-${tag}@example.test`);
       const community = await createCommunityWithApi(owner, "Features " + tag, "Olive Owner");
       expect(community.slug).toBe(slug);
-      expect(community.features).toEqual(["members-directory", "discussions", "discussion-photos"]);
+      expect(community.features).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
       await joinWithApi(member, await inviteWithApi(owner, community.id, `features-member-${tag}@example.test`), "Pat Member");
 
       // Before: the member sees the tab and the directory, and learns the owner's profile link.

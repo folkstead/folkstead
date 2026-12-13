@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { and, asc, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { ChatSearchQuery, CreateChatMessage, SetChatPin, ChatUnreadSummary } from "#chat/contracts";
-import type { ChatChangesQuery, ChatFeed, ChatMessage, SharedThread, ChatMessagesQuery, ChatPinsQuery, EditChatMessage, RemoveChatMessage, SetChatReaction } from "#contracts/chat";
+import type { ChatChangesQuery, ChatFeed, ChatMeetupCard, ChatMessage, SharedThread, ChatMessagesQuery, ChatPinsQuery, EditChatMessage, RemoveChatMessage, SetChatReaction } from "#contracts/chat";
 import type { MentionSuggestionsQuery } from "#contracts/mention";
 import type { DashboardUnreadCommunities } from "#communities/contracts";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
@@ -14,14 +14,13 @@ import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "#contracts/ch
 import { chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition } from "./schema.js";
 import { meetup } from "#meetups/api";
 import { profileDateField } from "#profile-dates/api";
-import { MeetupsService } from "#meetups/api";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "./chat-photo-records.js";
 import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
 import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMentions } from "./mentions.js";
 import { CHAT_SHAREABLES, chatShareable, ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, resolveMentions } from "#messaging/api";
 import type { AnyChatShareable } from "#messaging/api";
-import { activeCommunityAccount, activeCommunityMember, communitiesWithArea, DATABASE, photoVersion } from "#platform/api";
+import { activeCommunityAccount, activeCommunityMember, communitiesWithArea, DATABASE, featureEnabled, photoVersion } from "#platform/api";
 import { community, communityLogo, memberPhoto, membership, user } from "#platform/api/schema";
 
 type ReadDatabase = Pick<Database, "select">;
@@ -86,10 +85,16 @@ function visible(floors: FeedFloors) {
   );
 }
 
+// Attendance notices belong to Meetups: while it is off they are neither listed nor sent as changes, and they return with it.
+// Built from the community row in the application, so no SQL reads the switches. Member-joined notices and celebrations are unaffected.
+function attendanceListed(meetupsOn: boolean) {
+  return meetupsOn ? undefined : or(isNull(chatMessage.noticeKind), ne(chatMessage.noticeKind, "meetup-attendance"));
+}
+
 // What the timeline lists: visible entries, minus removed notices. A removed notice has no tombstone; it survives only
 // in the change feed, so clients that had shown it can drop it.
-function listed(floors: FeedFloors) {
-  return and(visible(floors), or(isNull(chatMessage.noticeKind), isNull(chatMessage.removedAt)));
+function listed(floors: FeedFloors, meetupsOn: boolean) {
+  return and(visible(floors), or(isNull(chatMessage.noticeKind), isNull(chatMessage.removedAt)), attendanceListed(meetupsOn));
 }
 
 function readSequence(db: ReadDatabase, communityId: string, feed: ChatFeed, memberId: string) {
@@ -111,7 +116,6 @@ export function unreadCounts(db: ReadDatabase, member: MemberRow): ChatUnreadSum
 export class ChatService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
-    @Inject(MeetupsService) private readonly meetups: MeetupsService,
     @Inject(CHAT_SHAREABLES) private readonly shareables: readonly AnyChatShareable[],
     @Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups,
     @Inject(ChatPhotoFiles) private readonly photoFiles: ChatPhotoFiles,
@@ -175,6 +179,7 @@ export class ChatService {
         eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
       )).get() ?? { messageHead: 0, changeHead: 0 };
       const floors = historyFloors(tx, communityId, member.id);
+      const meetupsOn = featureEnabled(member.community, "meetups");
       const readPosition = readSequence(tx, communityId, feed, member.id);
       const unreadWhere = and(unreadMessages(communityId, feed, member.id, Math.max(readPosition, floors[feed])), visible(floors));
       const firstUnreadSequence = tx.select({ sequence: chatMessage.sequence }).from(chatMessage)
@@ -184,26 +189,26 @@ export class ChatService {
       if (query.around || (query.beforeSequence === undefined && query.afterSequence === undefined && firstUnreadSequence !== null)) {
         const around = query.around
           ? tx.select({ sequence: chatMessage.sequence }).from(chatMessage).where(and(
-              eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, query.around), listed(floors),
+              eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, query.around), listed(floors, meetupsOn),
             )).get()?.sequence
           : firstUnreadSequence ?? undefined;
         if (around === undefined) throw missingMessage();
         const before = Math.floor((query.limit - 1) / 2);
         const older = tx.select().from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lte(chatMessage.sequence, around), listed(floors),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lte(chatMessage.sequence, around), listed(floors, meetupsOn),
         )).orderBy(desc(chatMessage.sequence)).limit(before + 1).all().reverse();
         const newer = tx.select().from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, around), listed(floors),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, around), listed(floors, meetupsOn),
         )).orderBy(asc(chatMessage.sequence)).limit(query.limit - older.length).all();
         rows = [...older, ...newer];
       } else if (query.afterSequence !== undefined) {
         rows = tx.select().from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, query.afterSequence), listed(floors),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, query.afterSequence), listed(floors, meetupsOn),
         )).orderBy(asc(chatMessage.sequence)).limit(query.limit).all();
       } else {
         rows = tx.select().from(chatMessage).where(and(
           eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed),
-          query.beforeSequence === undefined ? undefined : lt(chatMessage.sequence, query.beforeSequence), listed(floors),
+          query.beforeSequence === undefined ? undefined : lt(chatMessage.sequence, query.beforeSequence), listed(floors, meetupsOn),
         )).orderBy(desc(chatMessage.sequence)).limit(query.limit).all().reverse();
       }
       const first = rows.at(0)?.sequence;
@@ -211,10 +216,10 @@ export class ChatService {
       return {
         items: rows.map((row) => this.project(tx, member, floors, row)),
         hasOlder: first !== undefined && tx.select({ id: chatMessage.id }).from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lt(chatMessage.sequence, first), listed(floors),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), lt(chatMessage.sequence, first), listed(floors, meetupsOn),
         )).get() !== undefined,
         hasNewer: last !== undefined && tx.select({ id: chatMessage.id }).from(chatMessage).where(and(
-          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, last), listed(floors),
+          eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, last), listed(floors, meetupsOn),
         )).get() !== undefined,
         changeCursor: head.changeHead,
         feedHead: head.messageHead,
@@ -290,7 +295,9 @@ export class ChatService {
       }
       if (input.meetupId) {
         if (feed !== "community") throw new BadRequestException({ code: "CHAT_MEETUP_NOT_ALLOWED" });
-        this.meetups.shared(tx, accountId, communityId, input.meetupId);
+        const sharing = chatShareable(this.shareables, "meetup");
+        if (!sharing) throw new NotFoundException({ code: "CHAT_SHARE_UNAVAILABLE" });
+        sharing.requireShareable(tx, { accountId, community: member.community }, input.meetupId);
       }
       if (input.threadId) {
         if (feed !== "community") throw new BadRequestException({ code: "CHAT_THREAD_NOT_ALLOWED" });
@@ -403,6 +410,7 @@ export class ChatService {
     return this.db.transaction((tx) => {
       const member = requireMember(tx, accountId, communityId);
       const floors = historyFloors(tx, communityId, member.id);
+      const meetupsOn = featureEnabled(member.community, "meetups");
       const head = tx.select().from(chatFeedHead).where(and(
         eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
       )).get() ?? { messageHead: 0, changeHead: 0 };
@@ -421,10 +429,10 @@ export class ChatService {
       )).orderBy(asc(chatChange.cursor)).limit(query.limit + 1).all();
       const page = rows.slice(0, query.limit);
       return {
-        // Changes to messages this member cannot see are skipped; the cursor still advances past them.
+        // Changes to messages this member cannot see (attendance notices included while Meetups is off) are skipped; the cursor still advances past them.
         changes: page.flatMap((change) => {
           const row = tx.select().from(chatMessage).where(and(
-            eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, change.messageId), visible(floors),
+            eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, change.messageId), visible(floors), attendanceListed(meetupsOn),
           )).get();
           return row ? [{ cursor: change.cursor, kind: change.kind, message: this.project(tx, member, floors, row) }] : [];
         }),
@@ -516,7 +524,7 @@ export class ChatService {
   }
 
   private project(db: ReadDatabase, member: Member, floors: FeedFloors, row: typeof chatMessage.$inferSelect): ChatMessage {
-    if (row.noticeKind) return this.projectNotice(db, row);
+    if (row.noticeKind) return this.projectNotice(db, member, row);
     if (row.cardKind) return this.projectCelebration(db, member, row);
     const author = messageAuthor(db, row);
     const quoteRow = !row.removedAt && row.quoteMessageId ? db.select().from(chatMessage).where(and(
@@ -549,7 +557,7 @@ export class ChatService {
         edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt,
         unavailable: !quoteRow || quoteRow.removedAt !== null,
       } : null,
-      meetup: attachment ? this.meetups.shared(db, member.accountId, row.communityId, attachment.meetupId) : null,
+      meetup: attachment ? this.sharedMeetup(db, member, attachment.meetupId) : null,
       thread: threadAttachment ? this.sharedThread(db, member, threadAttachment.threadId) : null,
       photo: this.photoOf(db, row),
       reactionRevision: row.reactionRevision,
@@ -564,6 +572,12 @@ export class ChatService {
   // A shared topic as this viewer reads it now, or the plain "no longer available" form when it is gone, its feature is off, or nothing implements it.
   private sharedThread(db: ReadDatabase, member: Member, threadId: string): SharedThread {
     const found = chatShareable(this.shareables, "thread")?.shared(db, { accountId: member.accountId, community: member.community }, threadId) ?? null;
+    return found ? { available: true, ...found } : { available: false };
+  }
+
+  // A shared Meetup as this viewer reads it now, or the plain "no longer available" form when it is gone, Meetups is off, or nothing implements it.
+  private sharedMeetup(db: ReadDatabase, member: Member, meetupId: string): ChatMeetupCard {
+    const found = chatShareable(this.shareables, "meetup")?.shared(db, { accountId: member.accountId, community: member.community }, meetupId) ?? null;
     return found ? { available: true, ...found } : { available: false };
   }
 
@@ -616,14 +630,15 @@ export class ChatService {
 
   // A notice is served without body, quote, reactions, or pin. Unshared attendance has no author, so the member is
   // not named in pages or in the change feed; the notice is the same for every reader, including the member.
-  private projectNotice(db: ReadDatabase, row: typeof chatMessage.$inferSelect): ChatMessage {
+  private projectNotice(db: ReadDatabase, member: Member, row: typeof chatMessage.$inferSelect): ChatMessage {
     const attendance = row.noticeKind === "meetup-attendance" && row.noticeMeetupId ? {
       kind: "meetup-attendance" as const,
       meetup: {
         id: row.noticeMeetupId,
         title: db.select({ title: meetup.title }).from(meetup).where(and(eq(meetup.communityId, row.communityId), eq(meetup.id, row.noticeMeetupId))).get()?.title ?? "",
       },
-      attendanceShared: row.noticeShared === true,
+      // The notice stores the member's own choice; with Attendee Names off it names nobody, and names them again when the switch returns.
+      attendanceShared: row.noticeShared === true && featureEnabled(member.community, "attendee-names"),
     } : null;
     const named = attendance === null || attendance.attendanceShared;
     return {

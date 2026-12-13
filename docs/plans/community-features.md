@@ -1200,6 +1200,9 @@ no longer knows `MeetupsService`.
 **Visibility and obligations (decisions 23 and 31).** Private feedback asks
 `MemberVisibility.visibleIds` in place of reading Direct Messages' block rows,
 so Meetups no longer imports Direct Messages and its lint map entry goes.
+One thing changes for existing communities: the question also covers
+suspension, so an organizer no longer sees a note whose author is suspended,
+until that member's access returns. Before, only a block hid it.
 `MeetupsModule.register` takes the member extensions module the app already
 builds. Meetups does nothing when a member is suspended today: unseen change
 notices are kept through a suspension on purpose, and names and organizers are

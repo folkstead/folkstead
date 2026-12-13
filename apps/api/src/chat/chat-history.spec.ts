@@ -130,7 +130,7 @@ it("keeps full history by default for existing and early members and records no 
   const meetup = meetupWriteResultSchema.parse(await (await write(`/api/communities/${communityId}/meetups`, owner, schedule)).json());
   meetupId = meetup.id;
   oldMeetup = chatMessageSchema.parse(await (await write(base() + "/messages", owner, { meetupId })).json());
-  expect(oldMeetup.meetup?.id).toBe(meetupId);
+  expect(oldMeetup.meetup).toMatchObject({ available: true, id: meetupId });
   await app.request(base() + `/messages/${oldOwner.id}/reactions`, { cookie: early, method: "PUT", json: { emoji: "like", active: true, operationKey: randomUUID() } });
   expect((await mutate(base() + `/messages/${oldOwner.id}/pin`, owner, { pinned: true }, "PUT")).status).toBe(200);
   const everything = await timeline(early);

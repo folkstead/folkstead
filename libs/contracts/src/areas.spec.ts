@@ -7,9 +7,9 @@ import type { AreaRecordOf } from "./areas.js";
 import { effectiveFeatures, featureRecords } from "./features.js";
 import type { FeatureRecordOf } from "./features.js";
 
-const owner = { features: ["members-directory", "discussions"], membership: { role: "owner" as const } };
-const member = { features: ["members-directory", "discussions"], membership: { role: "member" as const } };
-const memberNoDirectory = { features: ["discussions"], membership: { role: "member" as const } };
+const owner = { features: ["members-directory", "discussions", "meetups"], membership: { role: "owner" as const } };
+const member = { features: ["members-directory", "discussions", "meetups"], membership: { role: "member" as const } };
+const memberNoDirectory = { features: ["discussions", "meetups"], membership: { role: "member" as const } };
 
 describe("areas", () => {
   it("list every area id once, in tab order, with unique tab paths", () => {
@@ -44,11 +44,11 @@ describe("communityTabs", () => {
 
   it("has no Members tab when the directory is off", () => {
     expect(communityTabs(memberNoDirectory).map(({ area }) => area)).not.toContain("members");
-    expect(communityTabs({ ...owner, features: ["discussions"] }).map(({ area }) => area)).toEqual(["home", "meetups", "chat", "discussions", "profile", "admin"]);
+    expect(communityTabs({ ...owner, features: ["discussions", "meetups"] }).map(({ area }) => area)).toEqual(["home", "meetups", "chat", "discussions", "profile", "admin"]);
   });
 
   it("has no Discussions tab or Home action when Discussions is off", () => {
-    const off = { ...member, features: ["members-directory"] };
+    const off = { ...member, features: ["members-directory", "meetups"] };
     expect(communityTabs(off).map(({ area }) => area)).toEqual(["home", "meetups", "chat", "members", "profile"]);
     expect(homeCards(off, "aside")).toEqual([]);
     expect(areaOn(off.features, "discussions")).toBe(false);
@@ -58,11 +58,32 @@ describe("communityTabs", () => {
 describe("staff access", () => {
   it("gives no Members tab or area when staff lock the directory, even with its switch on", () => {
     const features = effectiveFeatures({ "members-directory": "on" }, featureRecords, { plan: "standard", availability: { "members-directory": "unavailable" } });
-    expect(features).toEqual(["discussions", "discussion-photos"]);
+    expect(features).toEqual(["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
     expect(areaOn(features, "members")).toBe(false);
     expect(communityTabs({ ...owner, features }).map(({ area }) => area)).not.toContain("members");
     const open = effectiveFeatures({ "members-directory": "on" }, featureRecords, { plan: "standard", availability: { "members-directory": "available" } });
     expect(areaOn(open, "members")).toBe(true);
+  });
+});
+
+describe("the Meetups area", () => {
+  it("takes its tab and Home cards from the meetups feature record", () => {
+    const record = featureRecords.find(({ id }) => id === "meetups");
+    const area = communityAreas.find(({ id }) => id === "meetups");
+    expect(areaRecords.find(({ id }) => id === "meetups")).toEqual({ id: "meetups", feature: "meetups" });
+    expect(area?.feature).toBe("meetups");
+    expect(area?.contributes).toEqual(record?.contributes);
+    expect(area?.contributes.tab).toEqual({ label: "Meetups", path: "meetups" });
+  });
+
+  it("disappears with its tab and Home cards when Meetups is off", () => {
+    const off = { ...member, features: ["members-directory", "discussions"] };
+    const on = { ...member, features: ["members-directory", "discussions", "meetups"] };
+    expect(communityTabs(off).map(({ area }) => area)).not.toContain("meetups");
+    expect(homeCards(off, "main")).toEqual([]);
+    expect(areaOn(off.features, "meetups")).toBe(false);
+    expect(communityTabs(on).map(({ area }) => area)).toContain("meetups");
+    expect(areaOn(["meetups"], "meetups")).toBe(true);
   });
 });
 

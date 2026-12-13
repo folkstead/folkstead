@@ -17,8 +17,18 @@ function mockProfile(features: string[]) {
 const requested = (fetcher: ReturnType<typeof mockProfile>, path: string) => fetcher.mock.calls.some(([url]) => url === communityApi + path);
 const headings = () => Array.from(container.querySelectorAll("h2")).map((heading) => heading.textContent);
 
+it("leaves out and never loads the attendance setting on Edit Profile while Attendee Names is off", async () => {
+  for (const features of [["members-directory", "meetups"], ["members-directory"]]) {
+    const fetcher = mockProfile(features);
+    await visit("/c/sunday-table/profile");
+    expect(requested(fetcher, "/attendance-sharing/me")).toBe(false);
+    expect(headings()).not.toContain("Privacy");
+    expect(container.textContent).not.toContain("Show my name on Meetups I’m attending");
+  }
+});
+
 it("leaves out and never loads Available to Call on Edit Profile while the feature is off, but keeps Privacy", async () => {
-  const fetcher = mockProfile(["members-directory"]);
+  const fetcher = mockProfile(["members-directory", "meetups", "attendee-names"]);
   await visit("/c/sunday-table/profile");
   expect(requested(fetcher, "/available-to-call/me")).toBe(false);
   expect(headings()).not.toContain("Available to Call");
@@ -26,7 +36,7 @@ it("leaves out and never loads Available to Call on Edit Profile while the featu
 });
 
 it("shows Available to Call, then Privacy, on Edit Profile while the feature is on", async () => {
-  const fetcher = mockProfile(["members-directory", "available-to-call"]);
+  const fetcher = mockProfile(["members-directory", "meetups", "attendee-names", "available-to-call"]);
   await visit("/c/sunday-table/profile");
   expect(requested(fetcher, "/available-to-call/me")).toBe(true);
   const shown = headings();

@@ -17,10 +17,12 @@ function rsvpDraft(meetup: MeetupDetail): MeetupRsvp {
   return { answer, participationMode, declineReason, proposalRevision: meetup.proposalRevision, expectedRsvpVersion: version };
 }
 
-export function RsvpControls({ meetup, slug, path, refreshing, refresh, refreshError, denyAccess, onAnswered }: {
+export function RsvpControls({ meetup, slug, namesOn, path, refreshing, refresh, refreshError, denyAccess, onAnswered }: {
   meetup: MeetupDetail;
   /** The community the Meetup belongs to, for the link to its Privacy settings. */
   slug: string;
+  /** Whether Attendee Names is on; off, the page says nothing about the member's name choice. */
+  namesOn: boolean;
   path: string;
   refreshing: boolean;
   refresh: () => Promise<void>;
@@ -122,7 +124,7 @@ export function RsvpControls({ meetup, slug, path, refreshing, refresh, refreshE
             <option key={mode} value={mode}>{modeLabels[mode]}</option>
           ))}</>,
         }} />}
-      {joining && <p className="hint">
+      {joining && namesOn && <p className="hint">
         {meetup.ownAttendanceShown ? "Your name will appear on the attendee list." : "Your name is hidden from the attendee list."}{" "}
         <Link to="/c/$slug/profile" params={{ slug }} hash="privacy">Change in Privacy settings</Link>
       </p>}

@@ -3,6 +3,7 @@
 export { MeetupsModule } from "./meetups.module.js";
 export { MeetupsAreaSource } from "./meetups-area-source.js";
 export { MeetupsService } from "./meetups.service.js";
+export { MeetupsShareable } from "./meetups-shareable.js";
 export { attendanceShown } from "./attendance-sharing.js";
 export { MEETUP_CHAT } from "./meetup-chat.js";
 export type { AttendanceChange, MeetupChat } from "./meetup-chat.js";

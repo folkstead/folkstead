@@ -7,12 +7,12 @@ import type { CommunitiesDashboard } from "#communities/contracts";
 import { meetupNoticeChangeSchema, meetupTimeOptions } from "#contracts/meetup";
 import type {
   CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange, MeetupUpdateChange,
-  MeetupRsvp, MeetupSummary, MeetupTransition, SaveMeetupFeedback, SharedMeetup, UpdateMeetup,
+  MeetupRsvp, MeetupSummary, MeetupTransition, SaveMeetupFeedback, UpdateMeetup,
 } from "#contracts/meetup";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
 import type { Database } from "#platform/api";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
-import { activeCommunityAccount, activeCommunityMember, communitiesWithArea, MembershipGuard, DATABASE } from "#platform/api";
+import { activeCommunityAccount, activeCommunityMember, communitiesWithArea, featureEnabled, MemberVisibility, MembershipGuard, requireFeature, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
 import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "./schema.js";
 import { attendanceShown } from "./attendance-sharing.js";
@@ -150,11 +150,19 @@ export class MeetupsService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
+    @Inject(MemberVisibility) private readonly visibility: MemberVisibility,
   ) {}
+
+  // The active member and the community's row, once Meetups (or the sub-feature named, which a Meetups switch also covers) is on there.
+  private access(accountId: string, communityId: string, feature: "meetups" | "meetup-feedback" = "meetups") {
+    const access = this.memberships.require(accountId, communityId);
+    requireFeature(access.community, feature);
+    return access;
+  }
 
   list(accountId: string, communityId: string, { view, cursor }: MeetupListQuery) {
     return this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor } = this.access(accountId, communityId);
       const now = Date.now();
       const endAt = sql`${meetup.startAt} + ${meetup.durationMinutes} * ${minute}`;
       const past = view === "past";
@@ -199,7 +207,7 @@ export class MeetupsService {
 
   dismissNotice(accountId: string, communityId: string, meetupId: string, version: number) {
     return this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor } = this.access(accountId, communityId);
       tx.update(meetupChangeNotice).set({ dismissedAt: new Date() }).where(and(
         eq(meetupChangeNotice.communityId, communityId), eq(meetupChangeNotice.meetupId, meetupId),
         eq(meetupChangeNotice.memberId, actor.id), eq(meetupChangeNotice.version, version), isNull(meetupChangeNotice.dismissedAt),
@@ -273,7 +281,7 @@ export class MeetupsService {
 
   detail(accountId: string, communityId: string, id: string): MeetupDetail {
     return this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor, community: access } = this.access(accountId, communityId);
       const row = this.find(tx, communityId, id);
       const now = new Date();
       const organizer = tx.select({ displayName: membership.displayName }).from(membership)
@@ -294,6 +302,8 @@ export class MeetupsService {
           activeCommunityMember(), ne(membership.id, row.organizerId),
         )).orderBy(membership.displayName, membership.id).all();
 
+      // With Attendee Names off the counts stay and no name shows; each member's own choice is kept.
+      const namesShown = featureEnabled(access, "attendee-names");
       const counts = { yes: 0, maybe: 0, no: 0 };
       const attendees: MeetupDetail["attendees"] = [];
       const reasons = { time: 0, place: 0, notThisTime: 0, none: 0 };
@@ -301,7 +311,7 @@ export class MeetupsService {
         if (answer) counts[answer]++;
         if (answer === "no") reasons[declineReason === "not-this-time" ? "notThisTime" : declineReason ?? "none"]++;
         // A missing setting row means the member shows their name.
-        if ((shown ?? true) && participationMode && (answer === "yes" || answer === "maybe")) {
+        if (namesShown && (shown ?? true) && participationMode && (answer === "yes" || answer === "maybe")) {
           attendees.push({ displayName, answer, participationMode });
         }
       }
@@ -331,25 +341,16 @@ export class MeetupsService {
         },
         ownAttendanceShown: attendanceShown(tx, communityId, actor.id),
         ...permissions(row, actor, now),
-        feedback: feedbackFor(tx, row, actor.id, now),
+        feedback: featureEnabled(access, "meetup-feedback") ? feedbackFor(tx, this.visibility, row, actor.id, now) : null,
       };
     });
-  }
-
-  shared(db: Pick<Database, "select">, accountId: string, communityId: string, id: string): SharedMeetup {
-    this.memberships.require(accountId, communityId);
-    const row = this.find(db, communityId, id);
-    return {
-      id: row.id, title: row.title, startAt: row.startAt.toISOString(), durationMinutes: row.durationMinutes,
-      mode: row.mode, status: row.status, planningZone: row.planningZone, version: row.version,
-    };
   }
 
   create(accountId: string, communityId: string, operationKey: string, input: CreateMeetup) {
     const originalFingerprint = fingerprint(input);
     const choice = timeChoice(input);
     return this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor } = this.access(accountId, communityId);
       const original = tx.select({ id: meetup.id, fingerprint: meetup.createFingerprint }).from(meetup).where(and(
         eq(meetup.communityId, communityId), eq(meetup.organizerId, actor.id), eq(meetup.createOperationKey, operationKey),
       )).get();
@@ -379,7 +380,7 @@ export class MeetupsService {
     const currentFingerprint = fingerprint(change);
     const choice = change.action === "edit" ? timeChoice(change.input) : undefined;
     const result = this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor } = this.access(accountId, communityId);
       const row = this.find(tx, communityId, id);
       const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
       const previous = tx.select({ fingerprint: meetupMutation.fingerprint }).from(meetupMutation).where(and(
@@ -455,7 +456,7 @@ export class MeetupsService {
   saveFeedback(accountId: string, communityId: string, id: string, operationKey: string, input: SaveMeetupFeedback) {
     const currentFingerprint = fingerprint(input);
     this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor } = this.access(accountId, communityId, "meetup-feedback");
       const row = this.find(tx, communityId, id);
       const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
       const previous = tx.select({ fingerprint: meetupMutation.fingerprint }).from(meetupMutation).where(and(
@@ -469,7 +470,7 @@ export class MeetupsService {
       const now = new Date();
       const note = feedbackNote(tx, row, actor.id);
       // Deleting needs only an existing note, so a blocked or departed member can still remove what they wrote.
-      if (input.body === null ? !note : !canWriteFeedback(tx, row, actor.id, now)) throw unavailable();
+      if (input.body === null ? !note : !canWriteFeedback(tx, this.visibility, row, actor.id, now)) throw unavailable();
       if (input.expectedVersion !== (note?.version ?? 0)) throw stale();
       const scope = and(
         eq(meetupFeedback.communityId, communityId), eq(meetupFeedback.meetupId, id), eq(meetupFeedback.authorId, actor.id),
