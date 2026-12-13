@@ -1,10 +1,11 @@
 # Community features follow-ups
 
-**Status:** proposed
+**Status:** active
 
 Proposed on Dec 13, 2026, from what the [Community features](community-features.md)
-build left open. Each item was checked against `master` at `4ed99aa`. Nothing
-here is authorized.
+build left open. Each item was checked against `master` at `4ed99aa`. Slices 1 to 6
+were built and merged on Dec 13, 2026. Slice 7 is gated and Slice 8 is
+proposed; neither is authorized.
 
 [Planning index](../plans.md) · [Community features](community-features.md) ·
 [Engineering principles](../engineering-principles.md) ·
@@ -52,31 +53,34 @@ What the check on `master` found:
    nothing stored is rewritten until its owner saves. Confirmed by the user on
    Dec 13, 2026.
 3. **Flaky tests are fixed at their cause.** No retries are added, no
-   assertion is loosened, and no journey is skipped. Proposed.
+   assertion is loosened, and no journey is skipped. Applied in Slice 6.
+4. **A switch below a place may tell a member it is off, with its own code on
+   a 404, only after the membership and the place itself are checked.**
+   Everyone else gets the answer for a community that does not exist. The
+   shared feature suite records the code as `ownOffCode`. From Slice 1.
+5. **A page that spans communities is composed like Home.** Core loads the
+   account's active memberships once and passes each area only the
+   memberships of communities where it is on. An area never works out the
+   account's communities itself. From Slice 2.
+6. **Zone names are listed and compared through `currentTimeZoneName`** in
+   the contracts library, and stored values are sent back as stored. Any
+   other place that lists or compares zone names, such as a Meetup's planning
+   zone, uses the same table. From Slice 3.
+7. **A member setting is declared once,** with `onDemandMemberSetting` in its
+   library's shell. Its own file exports a `MemberSettingPart` (`load` and
+   `Panel`), never an id or a feature. From Slice 5.
+8. **Every save confirmation stays for its full four seconds,** including one
+   that replaces or repeats the one before it. From Slice 6.
+9. **A journey measures an animated element only after waiting for the size
+   it should settle at,** and a journey that reads its community's link gives
+   each repeat its own account and community, so it can be verified with
+   `--repeat-each` and several workers. From Slice 6.
 
 ## Slices
 
-Recommended merge order: 6, then 4 and 5, then 3, 2, and 1. Slice 6 goes
-first because its two flaky journeys force CI reruns on every other slice's PR.
-
-**Changes for members.** A slice that changes something a member sees today
-says so in a "Changes for members" paragraph. That slice's PR states those
-changes at the top of its description, and so does the build's report when
-the PR merges, because a build may merge on green before the user has tested.
-The PR's summary replaces the slice's section here, so the paragraph moves to
-the PR description and is not kept only in this plan.
-Slices 4 to 7 change nothing a member sees.
-
-**Shared files.** Each slice lists the files it touches. Two pairs meet:
-
-- Slices 1 and 2 both edit `libs/chat/api/src/chat.service.ts`, in different
-  methods: Slice 1 the photo check, Slice 2 the dashboard's unread query. They
-  are not built at the same time; Slice 1 rebases onto Slice 2.
-- Slices 3 and 6 share no file as planned. Slice 3 runs
-  `community-admin.spec.ts` and does not edit it. They would meet in
-  `libs/community-admin/web/src/community-settings.tsx` only if Slice 6 finds
-  the logo failure is in the product, and then in a different form. Slice 6
-  merges first.
+Slices 1 to 6 merged on Dec 13, 2026, in the order 4, 5, 3, 2, 6, and 1. Each
+section below is its PR's summary. The changes members see are stated at the
+top of PRs #257, #254, #253, and #255.
 
 ### Slice 1: One answer when photos are off
 
@@ -180,7 +184,7 @@ library's shell, and its own file exports a `MemberSettingPart` (`load` and
 - **Status:** merged in #255
 - **Merge:** on green
 
-Authorized by the user on Dec 13, 2026, at build start. Both journeys were
+Both journeys were
 reproduced and fixed at their cause (decision 3). `sticky-header.spec.ts:51`
 read the bar's resting height while the bar was still growing back, and now
 waits for it. `community-admin.spec.ts:5` exposed a product fault: a save
@@ -232,6 +236,27 @@ The gate opens when that issue exists. None does yet.
 
 **Verify** The combined run passes ten times in a row on the machine where it
 failed.
+
+### Slice 8: New communities stored under current zone names
+
+- **Status:** proposed
+
+Found by Slice 3. The create form stores the device zone as the browser
+reports it, so a Chrome-family browser still stores a new community under an
+old name such as `Asia/Calcutta`. It shows and works correctly (decision 2);
+only the stored spelling is old.
+
+Reference: the same as Slice 3. Virtue Crew takes the device zone the same
+way and has no table of renamed zones.
+
+**Outcome** A new community is stored under its zone's current IANA name.
+
+- The create form sends the device zone through `currentTimeZoneName`
+  (decision 6). Nothing a member sees changes, and nothing stored is migrated.
+
+**Verify** A unit spec creates a community from a device zone of
+`Asia/Calcutta` and sends `Asia/Kolkata`. The journey that creates a
+community passes.
 
 ## Considered and set aside
 
