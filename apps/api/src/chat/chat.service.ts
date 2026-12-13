@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, desc, eq, exists, gt, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -16,19 +16,15 @@ import { ConversationsService } from "../conversations/conversations.service.js"
 import { MeetupsService } from "../meetups/meetups.service.js";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "./chat-photo-records.js";
-import { ChatArrivals, ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
-import { chatMentionAliases, clearChatMentions, mentionSuggestions, noMentions, readChatMentions, replaceChatMentions, resolveMentions } from "./mentions.js";
+import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
+import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMentions } from "./mentions.js";
+import { ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, resolveMentions } from "#messaging/api";
 import { activeCommunityAccount, activeCommunityMember, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
-import { encodePageCursor, pageCursor } from "./page-cursor.js";
 
 type ReadDatabase = Pick<Database, "select">;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Member = typeof membership.$inferSelect;
-
-export function fingerprint(value: object) {
-  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
-}
 
 function missingMessage() {
   return new NotFoundException({ code: "CHAT_MESSAGE_NOT_FOUND" });

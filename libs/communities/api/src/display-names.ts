@@ -2,14 +2,9 @@ import { BadRequestException } from "@nestjs/common";
 import { and, eq, ne } from "drizzle-orm";
 import type { Database } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
-import { activeCommunityMember } from "#platform/api";
+import { activeCommunityMember, comparableDisplayName } from "#platform/api";
 
 export const displayNameTaken = "That name is already used in this community. Choose a different one.";
-
-/** Case-, width-, and spacing-insensitive form used only to compare names within one community. */
-export function comparableDisplayName(name: string) {
-  return name.trim().replace(/\s+/g, " ").normalize("NFKC").toLocaleLowerCase("en");
-}
 
 /**
  * Call inside the write transaction that inserts or renames a membership.

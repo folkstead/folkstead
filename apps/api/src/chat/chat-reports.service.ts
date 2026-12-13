@@ -17,7 +17,8 @@ import {
 } from "./chat-report-records.js";
 import type { ReportDatabase } from "./chat-report-records.js";
 import { APP_CONFIG, missingCommunity, DATABASE } from "#platform/api";
-import { ChatService, fingerprint } from "./chat.service.js";
+import { fingerprint } from "#messaging/api";
+import { ChatService } from "./chat.service.js";
 
 type Member = ReturnType<ChatService["access"]>;
 const day = 86_400_000;

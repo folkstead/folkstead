@@ -8,7 +8,7 @@ import {
   createDirectMessageSchema, directConversationsQuerySchema, openDirectConversationSchema, removeDirectMessageSchema,
 } from "../../../../libs/contracts/src/direct-message.js";
 import type { Database, SessionAuth } from "#platform/api";
-import { streamWakeups } from "../chat/wakeup-stream.js";
+import { streamWakeups } from "#messaging/api";
 import { DirectMessageReportsService } from "./direct-message-reports.service.js";
 import { AUTH, platformAccount, SessionGuard, DATABASE, validation } from "#platform/api";
 import { DirectMessagesService } from "./direct-messages.service.js";

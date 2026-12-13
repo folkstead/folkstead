@@ -10,9 +10,7 @@ import type {
   CreateDirectMessage, DirectChanges, DirectConversation, DirectConversationList, DirectConversationsQuery, DirectMessage, DirectMessagePage,
   DirectSendBlockedReason, DirectUnreadSummary, OpenDirectConversation, RemoveDirectMessage,
 } from "../../../../libs/contracts/src/direct-message.js";
-import { fingerprint } from "../chat/chat.service.js";
-import { ChatArrivals } from "../chat/feed-changes.js";
-import { encodePageCursor, pageCursor } from "../chat/page-cursor.js";
+import { ChatArrivals, encodePageCursor, fingerprint, pageCursor } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { activeCommunityMember, missingCommunity, DATABASE } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";

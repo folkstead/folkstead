@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { ChatPageView } from "./chat";
-import { clearChatDrafts, stageChatMeetup } from "./draft-store";
+import { clearChatDrafts, stageChatMeetup } from "#messaging/web";
 
 const community: Community = {
   id: "635e6d96-edfa-417a-976d-5e7df718e19f",

@@ -17,7 +17,7 @@ import { meetupRoutes } from "./features/meetups/routes";
 import { MessageMemberAction } from "./features/chat/direct-messages";
 import { chatRoutes } from "./features/chat/routes";
 import { listenForChatSoundUnlock } from "./features/chat/chat-sounds";
-import { clearChatDrafts } from "./features/chat/draft-store";
+import { clearChatDrafts } from "#messaging/web";
 import { OwnProfileRequiredPrompt, profileRoutes, SharedProfile } from "#profile-dates/web";
 import { usualTimesRoutes } from "#usual-times/web";
 import { communitiesRoutes } from "#communities/web";

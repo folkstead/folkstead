@@ -12,7 +12,7 @@ import type { Database } from "#platform/api";
 import { chatMessageReport, chatPhoto, directMessageReport } from "../db/schema.js";
 import { activeCommunityMember } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
-import { fingerprint } from "./chat.service.js";
+import { fingerprint } from "#messaging/api";
 
 // Everything the reporting and review flows share. Reports about shared-feed messages and about direct messages
 // are stored in two tables and read only through these helpers, together, so reviewers see one list and the

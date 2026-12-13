@@ -771,6 +771,38 @@ Feature moves:
   6. Community Admin (web only).
 
   Authentication and mail stay in the app.
+- **P1 Messaging: implemented in #N.** `libs/messaging/{api,web}`
+  (`feature:messaging`, reaching only shared libraries; the apps import it).
+  API: `fingerprint`, the page cursor, `streamWakeups`, `ChatArrivals`, and
+  mention resolution and suggestions. Web: the draft store, `MessageText`, and
+  mention suggestions. Notable:
+  - **One arrivals instance.** `ChatArrivals` is its own static
+    `ChatArrivalsModule`, which Chat and Direct Messages both import, so Nest
+    shares one instance. Direct Messages no longer imports Chat's
+    `ChatFeedWakeupsModule`. The Chat arrivals spec's direct message case
+    covers it.
+  - **`comparableDisplayName` moved to `libs/platform/api`.** Mention
+    resolution compares names as unique display names do, and messaging may not
+    depend on Communities.
+  - **Thread and reply mention persistence** moved from `apps/api/src/chat`
+    to `apps/api/src/conversations/mentions.ts`, still in the app (Discussions
+    takes them into its library in P2a). They touch only Discussions' tables,
+    and moving them is what ends Discussions' import of Chat. Chat keeps
+    `chatMessageMention`; both read mentions through `readableMentions`.
+  - **Contracts stay shared.** `mention.ts` and `message-markdown.ts` remain in
+    `libs/contracts`, the smaller change; the API also parses them.
+  - **The mention suggestions spec was split.** Its three field tests moved to
+    `messaging-web` with a small fetch stub; the Chat page tests stay in
+    `apps/web`. Tests: web 629 before, now web 588 and messaging-web 41; API
+    434, unchanged. The moved CSS stays in the app's `chat.css`.
+  - **Remaining edges** (Nx graph): Discussions no longer imports Chat in
+    either layer, and Meetups web no longer imports Chat web. Still in the app:
+    Meetups API imports Chat's attendance notices, scheduled posts, and feed
+    changes (P3's `MEETUP_CHAT` token); Chat API imports Meetups and
+    Conversations services; Direct Messages API imports Chat's report records;
+    Invitations imports Chat's notices and feed wakeups; Staff imports Chat's
+    report records and photo files; Community Admin web imports Chat's report
+    review.
 
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.

@@ -22,6 +22,7 @@
     { "path": "../../libs/usual-times/api" },
     { "path": "../../libs/usual-times/contracts" },
     { "path": "../../libs/communities/api" },
-    { "path": "../../libs/communities/contracts" }
+    { "path": "../../libs/communities/contracts" },
+    { "path": "../../libs/messaging/api" }
   ]
 }

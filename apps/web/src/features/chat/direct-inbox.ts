@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { directConversationListSchema, directEventSchema, directUnreadSummarySchema } from "@folkstead/contracts/direct-message";
 import type { DirectConversation } from "@folkstead/contracts/direct-message";
 import { api, communityPath, openEventStream, rememberCount } from "#platform/web";
-import { onChatScopeReset } from "./draft-store";
+import { onChatScopeReset } from "#messaging/web";
 
 /**
  * The member's direct-message list and unread total for one community, shared by the Chat rail, the phone list,
