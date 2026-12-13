@@ -1,7 +1,7 @@
 {
   "name": "messaging-web",
   "projectType": "library",
-  "tags": ["layer:web", "feature:messaging"],
+  "tags": ["layer:web", "scope:shared"],
   "sourceRoot": "libs/messaging/web/src",
   "targets": {
     "lint": { "command": "eslint libs/messaging/web" },

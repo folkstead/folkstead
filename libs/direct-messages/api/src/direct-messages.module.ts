@@ -7,15 +7,14 @@ import { AUTH, SessionGuard, DATABASE } from "#platform/api";
 import { DirectMessageWakeups, DirectMessagesService } from "./direct-messages.service.js";
 
 // Community-local 1:1 messages. They have their own tables and routes, so no shared-feed query can reach them.
-// Reporting a direct message is part of Chat's reports, which read the conversation through DirectMessagesService.
+// Reporting a direct message is part of Chat's reports, which read the reported message with `directParticipant`.
 @Module({
   imports: [ChatArrivalsModule],
   controllers: [DirectMessagesController],
   providers: [SessionGuard, DirectMessageWakeups, DirectMessagesService],
-  exports: [DirectMessagesService],
 })
 export class DirectMessagesModule {
-  // `photos` provides MESSAGE_PHOTOS: Chat's photo store, which this module cannot import.
+  // `photos` provides MESSAGE_PHOTOS: the photo store, which Chat implements and this module does not import.
   static register(db: Database, auth: SessionAuth, photos: DynamicModule): DynamicModule {
     return {
       module: DirectMessagesModule,

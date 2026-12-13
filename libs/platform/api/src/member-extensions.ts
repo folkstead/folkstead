@@ -48,7 +48,8 @@ export interface MemberBadgeSource {
 export const MEMBER_LIFECYCLE = Symbol("member-lifecycle");
 
 export interface MemberLifecycleSource {
-  feature: FeatureId;
+  /** The feature whose data it looks after. Omitted by a part of core, which has no switch. */
+  feature?: FeatureId;
   /** Each runs inside the caller's transaction (decision 30), whether or not the feature is on (decision 31). `joined` runs as the membership is made. */
   joined(tx: Transaction, member: { communityId: string; membershipId: string }): void;
   suspended(tx: Transaction, member: { communityId: string; membershipId: string }): void;

@@ -10,8 +10,8 @@ import { everyoneMentionError, mentionSuggestionsSchema } from "#contracts/menti
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { membership } from "#platform/api/schema";
-import { chatTestModules } from "./chat-test-modules.js";
-import { chatMessageMention } from "./schema.js";
+import { chatWithSharers } from "../testing/chat-with-sharers.js";
+import { chatMessageMention } from "#chat/api";
 
 let app: FeatureTestApp;
 let owner: string;
@@ -40,7 +40,7 @@ let bo: Person;
 let bystander: Person;
 
 beforeAll(async () => {
-  app = await openFeatureTestApp(chatTestModules);
+  app = await openFeatureTestApp(chatWithSharers);
   ownerAccount = app.register("mention-owner@example.test");
   owner = app.signIn("mention-owner@example.test");
   communityId = app.createCommunity(ownerAccount, "Mention community", "Owner");

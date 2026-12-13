@@ -8,7 +8,7 @@ export { auth } from "./auth-client";
 export { displayModes, setDisplayMode, startDisplayMode, useDisplayMode } from "./display-mode";
 export type { DisplayMode } from "./display-mode";
 export { launchSlug, rememberedCommunityId, rememberLastCommunity } from "./last-community";
-export { formatPostedAt } from "./posted-at";
+export { formatDay, formatPostedAt } from "./posted-at";
 export { SignOut, useSignOut } from "./sign-out";
 export { clearListMemory, rememberCount, skeletonCount } from "./list-memory";
 export { flushSession, isNative, openEventStream, openExternal, startNative, urls } from "./native";

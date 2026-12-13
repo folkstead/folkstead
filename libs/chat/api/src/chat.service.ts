@@ -370,7 +370,7 @@ export class ChatService {
     }, { behavior: "immediate" });
     if (result.changed) {
       this.wakeups.notify(communityId, feed);
-      this.arrivals.publish({ communityId, messageId: result.message.id, authorMemberId: result.authorMemberId, conversation: null });
+      this.arrivals.publish({ communityId, messageId: result.message.id, authorMemberId: result.authorMemberId, audience: null });
     }
     return result.message;
   }

@@ -1,6 +1,6 @@
 import { ConflictException } from "@nestjs/common";
 import { and, eq, exists, inArray, ne, sql } from "drizzle-orm";
-import type { Database } from "#platform/api";
+import type { Database, MemberLifecycleSource } from "#platform/api";
 import { activeCommunityMember } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
 import { profileDateEntry, profileDateGrant } from "./schema.js";
@@ -33,7 +33,7 @@ export function clearFieldGrants(tx: Transaction, communityId: string, fieldIds:
 
 /**
  * Withdraws every date shared with a membership. Any flow that ends or pauses a membership's access
- * (suspension, leaving, removal) must call this in the same transaction.
+ * (suspension, leaving, removal) must do this in the same transaction; they reach it through {@link profileDatesLifecycle}.
  */
 export function revokeReceivedGrants(tx: Transaction, communityId: string, recipientId: string) {
   bumpEntriesWithGrants(tx, communityId, eq(profileDateGrant.recipientId, recipientId));
@@ -41,6 +41,23 @@ export function revokeReceivedGrants(tx: Transaction, communityId: string, recip
     eq(profileDateGrant.communityId, communityId), eq(profileDateGrant.recipientId, recipientId),
   )).run();
 }
+
+/**
+ * What Profile Dates does when a member's access changes (decisions 16 and 31 in docs/plans/community-features.md): dates
+ * shared with a member who is suspended or leaves are withdrawn, in the transaction that changes their access, and stay
+ * withdrawn when access returns. Profile fields are core, so this names no feature. Folkstead has no flow yet for deleting
+ * an account; whichever slice builds one adds what it removes here.
+ */
+export const profileDatesLifecycle: MemberLifecycleSource = {
+  joined: () => undefined,
+  suspended(tx, { communityId, membershipId }) {
+    revokeReceivedGrants(tx, communityId, membershipId);
+  },
+  left(tx, { communityId, membershipId }) {
+    revokeReceivedGrants(tx, communityId, membershipId);
+  },
+  accountDeleted: () => undefined,
+};
 
 export function replaceGrants(
   tx: Transaction, scope: { communityId: string; membershipId: string; fieldId: string }, recipientIds: string[],

@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { selfProfileDatesSchema, sharedMemberProfileSchema } from "#profile-dates/contracts";
-import { profileDateEntry, profileDateGrant, ProfileDatesModule } from "#profile-dates/api";
+import { profileDateEntry, profileDateGrant, profileDatesLifecycle, ProfileDatesModule } from "#profile-dates/api";
+import { memberExtensions } from "#platform/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { membership } from "#platform/api/schema";
@@ -18,7 +19,7 @@ const blank: Person = { accountId: "", cookie: "" };
 const people = { owner: blank, sharer: blank, recipient: blank, bystander: blank };
 
 beforeAll(async () => {
-  app = await openFeatureTestApp((db, auth) => [MembersModule.register(db, auth, { databasePath: joinPath(tmpdir(), "folkstead-members-test.sqlite") }), ProfileDatesModule.register(db, auth)]);
+  app = await openFeatureTestApp((db, auth) => [MembersModule.register(db, auth, { databasePath: joinPath(tmpdir(), "folkstead-members-test.sqlite") }, memberExtensions({ lifecycle: [profileDatesLifecycle] })), ProfileDatesModule.register(db, auth)]);
   for (const key of ["owner", "sharer", "recipient", "bystander"] as const) {
     const email = "grant-access-" + key + "@example.test";
     people[key] = { accountId: app.register(email), cookie: app.signIn(email) };

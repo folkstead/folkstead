@@ -6,7 +6,7 @@ export {
   celebrationCandidates, celebrationCommunities, ProfileCelebrationChanges, ProfileCelebrationChangesModule,
 } from "./profile-celebrations.js";
 export type { CelebrationCandidate } from "./profile-celebrations.js";
-export { revokeReceivedGrants } from "./profile-date-grants.js";
+export { profileDatesLifecycle } from "./profile-date-grants.js";
 export {
   profileCelebrationConsent, profileCelebrationSettings, profileDateCelebration, profileDateEntry, profileDateField, profileDateGrant, profileDateSection,
   profileDateSettings, profileFieldChoice, profileFieldOption, profileRequiredDismissal,

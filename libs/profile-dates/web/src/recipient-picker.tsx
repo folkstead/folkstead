@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { profileDateRecipientLimit } from "#profile-dates/contracts";
-import { memberDirectorySchema } from "#members/contracts";
+import { memberDirectorySchema } from "@folkstead/contracts/member-directory";
 import { Avatar, Button, Field, Skeleton, SkeletonList } from "@folkstead/ui/controls";
 import { api, communityPath, rememberCount, skeletonCount } from "#platform/web";
 

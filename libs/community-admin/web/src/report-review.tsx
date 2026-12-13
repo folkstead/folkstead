@@ -1,12 +1,11 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { ZodType } from "zod";
-import { chatReportNoteMaxLength } from "#chat/contracts";
-import type { ChatReportItem, ChatReportOutcome } from "#chat/contracts";
+import { chatReportFeedLabels, chatReportNoteMaxLength } from "@folkstead/contracts/chat-reports";
+import type { ChatReportItem, ChatReportOutcome } from "@folkstead/contracts/chat-reports";
 import { Button, Chip, EmptyState, Field, InlineError } from "@folkstead/ui/controls";
-import { api, ApiError, NoticeContext, useCreateOperation, useOlderPages } from "#platform/web";
+import { api, ApiError, formatDay, NoticeContext, useCreateOperation, useOlderPages } from "#platform/web";
 import { chatPhotoUrl } from "#messaging/web";
-import { reportDate, reportFeedLabel } from "./chat-reports";
 
 /** Owners and staff review the same report shape; staff reports add the community's name. */
 export type ReviewedReport = ChatReportItem & { communityName?: string };
@@ -27,10 +26,10 @@ export const directOwnerOutcomes: readonly ReviewOutcome[] = ownerOutcomes.filte
 export const staffOutcomes: readonly ReviewOutcome[] = (["no-action", "community-suspended", "account-suspended"] as const)
   .map((value) => ({ value, label: outcomeLabels[value] }));
 
-const feedLabel = (report: ChatReportItem) => reportFeedLabel(report.feed);
+const feedLabel = (report: ChatReportItem) => chatReportFeedLabels[report.feed];
 const reporterName = (report: ChatReportItem) => report.reporterDisplayName ?? "Former member";
 const reportedName = (report: ChatReportItem) => report.reportedDisplayName ?? "Former member";
-const expiry = (report: ChatReportItem) => report.expired ? "Evidence expired" : "Expires " + reportDate(report.expiresAt);
+const expiry = (report: ChatReportItem) => report.expired ? "Evidence expired" : "Expires " + formatDay(report.expiresAt);
 
 function StatusChip({ report }: { report: ChatReportItem }) {
   return <Chip tone={report.status === "resolved" ? "success" : undefined}>{report.status === "resolved" ? "Resolved" : "Open"}</Chip>;
@@ -62,7 +61,7 @@ export function ReportList<T extends ReviewedReport>({ initial, loadMore, link }
     <ul className="panel item-rows report-rows">
       {pages.items.map((report) => <li key={report.id}>{link(report, <>
         <span className="item-title">{reporterName(report)} reported {reportedName(report)}</span>
-        <span className="hint">{report.communityName ? report.communityName + " · " : ""}{feedLabel(report)} · Sent {reportDate(report.submittedAt)} · {expiry(report)}</span>
+        <span className="hint">{report.communityName ? report.communityName + " · " : ""}{feedLabel(report)} · Sent {formatDay(report.submittedAt)} · {expiry(report)}</span>
         <StatusChip report={report} />
       </>)}</li>)}
     </ul>
@@ -136,7 +135,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
   return <div className="stack">
     <section className="panel stack" aria-labelledby={headingId}>
       <h2 id={headingId}>Reported Message</h2>
-      <p className="hint">{report.communityName ? report.communityName + " · " : ""}{feedLabel(report)} · Sent {reportDate(report.submittedAt)} · {expiry(report)}</p>
+      <p className="hint">{report.communityName ? report.communityName + " · " : ""}{feedLabel(report)} · Sent {formatDay(report.submittedAt)} · {expiry(report)}</p>
       <p>Reported by <strong>{reporterName(report)}</strong> about a message from <strong>{reportedName(report)}</strong>.</p>
       {evidence && !report.expired
         ? <>
@@ -144,7 +143,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
           {evidence.photo && <img className="chat-report-photo" src={chatPhotoUrl(path)} alt="The reported photo" width={evidence.photo.width} height={evidence.photo.height} />}
           {evidence.attachment && <p className="hint">Shared {evidence.attachment.kind === "meetup" ? "Meetup" : "discussion"}: {evidence.attachment.title}</p>}
         </>
-        : <p>The reported text expired on {reportDate(report.expiresAt)} and is no longer available.</p>}
+        : <p>The reported text expired on {formatDay(report.expiresAt)} and is no longer available.</p>}
       <div className="stack-tight">
         <h3>Reason</h3>
         {report.reason ? <p className="reading-text">{report.reason}</p> : <p className="hint">No reason was given.</p>}
@@ -154,7 +153,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
     {report.status === "resolved"
       ? <section className="panel stack" aria-labelledby={headingId + "-resolved"}>
         <h2 id={headingId + "-resolved"} ref={status} tabIndex={-1}>Resolved</h2>
-        <p><strong>{report.outcome ? outcomeLabels[report.outcome] : "Resolved"}</strong>{report.resolvedAt && <> · {reportDate(report.resolvedAt)}</>}</p>
+        <p><strong>{report.outcome ? outcomeLabels[report.outcome] : "Resolved"}</strong>{report.resolvedAt && <> · {formatDay(report.resolvedAt)}</>}</p>
         {report.note && <p className="reading-text">{report.note}</p>}
         {error && <p className="hint" role="status">{error}</p>}
       </section>

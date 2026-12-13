@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { Module, NotFoundException } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
@@ -9,25 +8,14 @@ import {
   directUnreadSummarySchema,
 } from "#direct-messages/contracts";
 import type { DirectConversation, DirectMessage } from "#direct-messages/contracts";
-import { MESSAGE_PHOTOS } from "#messaging/api";
-import type { MessagePhotos } from "#messaging/api";
+import { quietMessagePhotos } from "#messaging/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import { membership, user } from "#platform/api/schema";
 import { DirectMessagesModule } from "./direct-messages.module.js";
 import { directConversation } from "./schema.js";
 
-// These specs cannot import Chat, so photos are stood in for by a store that has none: photos are off and no upload exists.
+// These specs run without Chat, so the photo store is the do-nothing default: no upload exists and no photo is ever found.
 // Photos in this feature are tested with Chat's real store in apps/api/src/chat/photos-everywhere.spec.ts.
-const noPhotos: MessagePhotos = {
-  claim() { throw new NotFoundException({ code: "CHAT_PHOTO_NOT_FOUND" }); },
-  claimedPhotoId: () => null,
-  size: () => null,
-  release() { /* nothing to release */ },
-  sweep: () => Promise.resolve(),
-};
-
-@Module({ providers: [{ provide: MESSAGE_PHOTOS, useValue: noPhotos }], exports: [MESSAGE_PHOTOS] })
-class NoPhotosModule {}
 
 // Access through suspension, the owner's setting, shared feeds, sign-out, live events, and reports run on the whole
 // app in apps/api/src/direct-messages and apps/api/src/chat.
@@ -37,7 +25,7 @@ type DirectName = typeof directNames[number];
 // One community with an owner and four members, and a second community where Alice and Bob also belong under
 // other profiles. "staff" is an account with no membership; "other" owns the second community.
 async function openDirectFixture(prefix: string) {
-  const app = await openFeatureTestApp((db, auth) => [DirectMessagesModule.register(db, auth, { module: NoPhotosModule })]);
+  const app = await openFeatureTestApp((db, auth) => [DirectMessagesModule.register(db, auth, quietMessagePhotos())]);
   const email = (name: DirectName) => `${prefix}-${name}@example.test`;
   const accounts: Record<DirectName, string> = { owner: "", alice: "", bob: "", carol: "", dave: "", staff: "", other: "" };
   const cookies: Record<DirectName, string> = { owner: "", alice: "", bob: "", carol: "", dave: "", staff: "", other: "" };

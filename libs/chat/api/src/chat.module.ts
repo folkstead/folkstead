@@ -9,7 +9,6 @@ import { ChatFeedWakeupsModule } from "./feed-changes.js";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { ChatPhotoPlaces } from "./chat-photo-places.js";
 import { ChatPhotosService } from "./chat-photos.service.js";
-import { DirectMessagePhotosController, DiscussionPhotosController } from "./message-photos.controller.js";
 import { ChatReportsController } from "./chat-reports.controller.js";
 import { ChatReportsService } from "./chat-reports.service.js";
 import { DirectMessageReportsController } from "./direct-message-reports.controller.js";
@@ -27,20 +26,17 @@ interface ChatConfig {
   imports: [ChatFeedWakeupsModule, ChatArrivalsModule],
   // The reports controller comes first so its fixed paths (reports/mine, reports/summary) win over the :feed routes.
   controllers: [ChatReportsController, ChatArrivalsController, ChatController, ChatSearchController, ChatUnreadController, ChatDashboardController, ChatMentionSuggestionsController,
-    DirectMessageReportsController, DirectMessagePhotosController, DiscussionPhotosController],
+    DirectMessageReportsController],
   providers: [SessionGuard, ChatService, ChatAreaSource, ChatReportsService, ChatPhotoFiles, ChatPhotosService, ChatPhotoPlaces, DirectMessageReportsService],
   // Core reads Chat's Home data and unread counts through this.
   exports: [ChatAreaSource],
 })
 export class ChatModule {
-  static register(
-    db: Database, auth: SessionAuth, config: ChatConfig, conversations: DynamicModule, directMessages: DynamicModule,
-    shareables: DynamicModule,
-  ): DynamicModule {
-    // `conversations` still serves the photo routes for topics and replies; `shareables` provides CHAT_SHAREABLES, the things a message can carry.
+  static register(db: Database, auth: SessionAuth, config: ChatConfig, shareables: DynamicModule): DynamicModule {
+    // `shareables` provides CHAT_SHAREABLES, the things a message can carry: the app's list, or `quietChatShareables()` for none.
     return {
       module: ChatModule,
-      imports: [conversations, directMessages, shareables],
+      imports: [shareables],
       providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: APP_CONFIG, useValue: config }],
     };
   }

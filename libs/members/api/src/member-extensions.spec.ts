@@ -117,7 +117,7 @@ it("gives no badges when nobody is visible, without asking the source", () => {
 
 it("calls every lifecycle source whether or not its feature is on", () => {
   const events: string[] = [];
-  const record = (feature: MemberLifecycleSource["feature"], tag: string): MemberLifecycleSource => ({
+  const record = (feature: NonNullable<MemberLifecycleSource["feature"]>, tag: string): MemberLifecycleSource => ({
     feature,
     joined: (_tx, member) => { events.push(tag + " joined " + member.membershipId); },
     suspended: (_tx, member) => { events.push(tag + " suspended " + member.membershipId); },

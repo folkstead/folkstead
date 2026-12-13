@@ -63,6 +63,27 @@ function requireMember(db: ReadDatabase, accountId: string, communityId: string)
   return member;
 }
 
+// The one access rule: an active member of this community who is one of the conversation's two participants. Exported for
+// Chat's reports, which read one reported message as its reporter does.
+export function directParticipant(db: ReadDatabase, accountId: string, communityId: string, conversationId: string): Participant {
+  const member = activeMember(db, accountId, communityId);
+  const conversation = member && db.select().from(directConversation).where(and(
+    eq(directConversation.communityId, communityId), eq(directConversation.id, conversationId), includesMember(member.id),
+  )).get();
+  if (!member || !conversation) throw missingConversation();
+  return { member, conversation, otherId: conversation.lowMemberId === member.id ? conversation.highMemberId : conversation.lowMemberId };
+}
+
+// Whether the participant may see the photos of this conversation now.
+export function directPhotosShown({ member }: Participant) {
+  return photosShown(member);
+}
+
+// One message of the participant's conversation, removed or not.
+export function directMessageFor(db: ReadDatabase, { conversation }: Participant, messageId: string) {
+  return db.select().from(directMessage).where(and(inConversation(conversation), eq(directMessage.id, messageId))).get();
+}
+
 // The other participant's community display name while their membership and account are active.
 function activeDisplayName(db: ReadDatabase, communityId: string, memberId: string) {
   return db.select({ displayName: membership.displayName }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(and(
@@ -143,32 +164,32 @@ export class DirectMessagesService {
       .where(and(eq(directConversation.communityId, communityId), includesMember(member.id))).get()?.head ?? 0;
   }
 
-  // The one access rule: an active member of this community who is one of the conversation's two participants.
-  participant(db: ReadDatabase, accountId: string, communityId: string, conversationId: string): Participant {
-    const member = activeMember(db, accountId, communityId);
-    const conversation = member && db.select().from(directConversation).where(and(
-      eq(directConversation.communityId, communityId), eq(directConversation.id, conversationId), includesMember(member.id),
-    )).get();
-    if (!member || !conversation) throw missingConversation();
-    return { member, conversation, otherId: conversation.lowMemberId === member.id ? conversation.highMemberId : conversation.lowMemberId };
+  private participant(db: ReadDatabase, accountId: string, communityId: string, conversationId: string): Participant {
+    return directParticipant(db, accountId, communityId, conversationId);
   }
 
-  // A participant who can send a photo in the conversation now: Chat checks this before it takes a photo for a message.
-  // Photos off answers as a missing community does.
-  photoSender(db: ReadDatabase, accountId: string, communityId: string, conversationId: string): Participant {
-    const participant = this.participant(db, accountId, communityId, conversationId);
-    requireFeature(participant.member.community, "direct-message-photos");
-    this.requireSending(db, participant);
-    return participant;
+  private message(db: ReadDatabase, participant: Participant, messageId: string) {
+    return directMessageFor(db, participant, messageId);
   }
 
-  // Whether the participant may see the photos of this conversation now. Chat asks before it serves one.
-  photosShown({ member }: Participant) {
-    return photosShown(member);
+  // A participant who can send a photo in the conversation now stores one for a message. Photos off answers as a missing community does.
+  uploadPhoto(accountId: string, communityId: string, conversationId: string, operationKey: string, data: unknown) {
+    return this.photos.upload(communityId, "direct", operationKey, data, (db) => {
+      const participant = this.participant(db, accountId, communityId, conversationId);
+      requireFeature(participant.member.community, "direct-message-photos");
+      this.requireSending(db, participant);
+      return participant.member;
+    });
   }
 
-  message(db: ReadDatabase, { conversation }: Participant, messageId: string) {
-    return db.select().from(directMessage).where(and(inConversation(conversation), eq(directMessage.id, messageId))).get();
+  // A message's photo, for a participant while photos are shown and the message stands.
+  readPhoto(accountId: string, communityId: string, conversationId: string, messageId: string) {
+    return this.photos.read(communityId, (db) => {
+      const participant = this.participant(db, accountId, communityId, conversationId);
+      if (!directPhotosShown(participant)) return undefined;
+      const message = this.message(db, participant, messageId);
+      return message && !message.removedAt ? message.id : undefined;
+    });
   }
 
   open(accountId: string, communityId: string, operationKey: string, input: OpenDirectConversation): DirectConversation {
@@ -335,10 +356,11 @@ export class DirectMessagesService {
     if (result.participant) {
       this.notifyBoth(result.participant);
       const { member, conversation } = result.participant;
-      this.arrivals.publish({
-        communityId, messageId: result.message.id, authorMemberId: member.id,
-        conversation: { id: conversation.id, memberIds: [conversation.lowMemberId, conversation.highMemberId] },
-      });
+      // Only the other participant hears it, and not one who muted the conversation.
+      const muted = this.db.select({ one: directMute.memberId }).from(directMute).where(and(
+        eq(directMute.communityId, communityId), eq(directMute.conversationId, conversation.id), eq(directMute.memberId, result.participant.otherId),
+      )).get();
+      this.arrivals.publish({ communityId, messageId: result.message.id, authorMemberId: member.id, audience: muted ? [] : [result.participant.otherId] });
     }
     return result.message;
   }
