@@ -90,19 +90,26 @@ Folkstead is a **modular monolith** in an Nx monorepo. The React client and the 
 ```mermaid
 flowchart LR
   subgraph web["apps/web (React + Vite)"]
-    R[TanStack Router] --> F[Feature modules]
-    F --> H[Hookstate client state]
+    R[Shell + TanStack Router]
   end
   subgraph api["apps/api (NestJS)"]
-    C[Thin controllers] --> S[Feature services<br/>business rules + community scope]
-    S --> D[(SQLite via Drizzle)]
+    M[Root module, auth, mail]
   end
-  K["libs/contracts<br/>(shared Zod schemas)"]
-  U["libs/ui<br/>(shared accessible controls)"]
-  F -- "HTTP + JSON" --> C
-  K -.-> F
-  K -.-> C
-  U -.-> F
+  subgraph libs["libs/feature-name/{contracts,web,api}"]
+    FW[Feature screens + routes]
+    FA[Feature modules<br/>business rules + community scope]
+    FC[Feature contracts]
+  end
+  P["libs/platform, libs/ui, libs/contracts<br/>(shared code, controls, Zod schemas)"]
+  D[(SQLite via Drizzle)]
+  R --> FW
+  M --> FA
+  FW -- "HTTP + JSON" --> FA
+  FA --> D
+  FC -.-> FW
+  FC -.-> FA
+  P -.-> FW
+  P -.-> FA
 ```
 
 | Layer | Technology |
@@ -115,11 +122,14 @@ flowchart LR
 
 ```text
 apps/
-  api/        NestJS API: auth, communities, chat, meetups, members, invitations, …
-  web/        React client: routes and feature modules
+  api/        NestJS API: root module, auth, mail, staff, demo, migrations
+  web/        React client: shell, root routes, sign-in
   web-e2e/    Playwright browser journeys, including community isolation
 libs/
-  contracts/  Zod API contracts shared across the stack
+  <feature>/  One folder per feature (chat, meetups, members, …) with
+              contracts/, web/, and api/ libraries
+  platform/   Shared web and API code: API client, guards, database, test app
+  contracts/  Zod API contracts shared across features
   ui/         Shared accessible controls
 docs/         Engineering principles, UI style guide, and feature plans
 ```

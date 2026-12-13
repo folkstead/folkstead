@@ -10,14 +10,45 @@ work touches it. They do not authorize implementing unapproved features.
 
 ## Structure and ownership
 
-Use a modular monolith: one React app and one NestJS backend organized around
-features. Meetups and Chat each own their components, hooks, backend module, and
-tests. Create Nx libraries for real boundaries, not automatically for every folder.
-Avoid circular feature dependencies and miscellaneous utility collections.
+Use a modular monolith: one React app and one NestJS backend, composed from
+feature libraries. Each feature lives in `libs/<feature>/{contracts,web,api}`
+(only the layers it has), named for what members see. It holds its components,
+hooks, API path helpers, routes, Nest module, schema tables, and tests. Code
+that several features need lives in `libs/platform/{web,api,api-testing}`,
+`libs/ui`, and `libs/contracts`. Avoid circular feature dependencies and
+miscellaneous utility collections.
 
-In the web app, feature code lives in `features/<name>`, named for what members
-see, together with its API path helpers; `routes/` holds route wrappers and the
-shell.
+The apps keep what composes the features:
+- Web: the shell, the root, signed-in and community routes, and sign-in.
+- API: the root module and configuration, authentication, mail sending,
+  Staff, the demo, and migrations.
+A feature exports a function that takes its parent route and returns its
+routes; it never imports the router. Its API is a `register(...)` dynamic
+module that the root module imports.
+
+Each project carries a layer tag and, for features, a `feature:<name>` tag.
+Lint enforces the dependency rules:
+- A feature reaches only its own libraries, shared libraries, and the features
+  `eslint.config.mjs` lists for it, always through their entry aliases.
+- Shared libraries reach only shared libraries.
+- No library imports an app.
+
+Route hooks in a library pass the route's own type
+(`route.useLoaderData<OwnRouter<typeof route>>()`); lint rejects an untyped
+route hook in `libs/*/web`.
+
+When one feature must act inside another feature's database transaction, as
+Meetups does for Chat's attendance notices and cards, the calling feature
+declares a typed interface and injection token. The other feature implements
+it, and the app wires the two. Work that can happen after the commit, such as
+live updates, goes through the existing event modules, like `ChatArrivals`.
+Consider domain events with an outbox only when several features react to the
+same change.
+
+Feature specs run on the feature's own modules with `openFeatureTestApp`. Specs
+that need the composed app, such as several features at once or the `/api`
+middleware, stay in `apps/api` or `apps/web`. Browser journeys stay in
+`apps/web-e2e`.
 
 Routes compose screens and load data. Controllers validate requests and call
 services. Components own presentation and interaction; backend services own
@@ -48,11 +79,13 @@ shared piece does not otherwise have.
 Code reaches a library only through its alias in `tsconfig.base.json`; lint
 rejects relative paths into another project. The web app imports `libs/ui` and
 `libs/contracts` through `@folkstead/ui/*` and `@folkstead/contracts/*`. Feature
-and platform libraries use `#` aliases (for example `#usual-times/web`,
+and platform libraries use `#` aliases (for example `#chat/web`,
 `#platform/api`), which root `package.json` `imports` also declares so Vite and
 the built API resolve them under Node. The API app itself still reaches
-`libs/contracts` by relative path. See Slice 10 in
-[CI conflicts and monorepo structure](plans/ci-and-monorepo-structure.md).
+`libs/contracts` by relative path, an allowed exception for code Node runs
+without alias rewriting. Apps type-check against libraries' emitted
+declarations, so each file is checked by exactly one project. See Slices 9–11
+in [CI conflicts and monorepo structure](plans/ci-and-monorepo-structure.md).
 
 Keep shared UI in `libs/ui` and Zod API input/output schemas in `libs/contracts`.
 Infer TypeScript types from schemas; validate untrusted inputs at boundaries.
