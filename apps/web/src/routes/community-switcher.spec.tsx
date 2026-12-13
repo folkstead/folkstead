@@ -33,7 +33,7 @@ const sunday: Community = {
   purpose: "Share food.",
   guidelines: "Make room for everyone.",
   theme: "clay",
-  timeZone: "UTC", hasLogo: false,
+  timeZone: "UTC", hasLogo: false, features: ["members-directory"],
   membership: { displayName: "North at the table", role: "owner" },
 };
 const grove: Community = {
@@ -179,7 +179,7 @@ describe("community switcher", () => {
     const images: string[] = [];
     vi.stubGlobal("Image", class { set src(value: string) { images.push(value); } });
     const fetcher = mockApi((path) => path === listPath
-      ? Response.json([sunday, { ...grove, hasLogo: true, logoVersion: "0123456789abcdef" }, hollow])
+      ? Response.json([sunday, { ...grove, hasLogo: true, features: ["members-directory"], logoVersion: "0123456789abcdef" }, hollow])
       : standard([{ communitySlug: "morning-grove", unread: 3 }])(path));
     await visit("/c/sunday-table/members");
     expect(menu()).toBeNull();

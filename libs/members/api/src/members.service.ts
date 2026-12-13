@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
 import type { MemberAccessEntry, MemberAccessList, MemberDirectory, UpdateMemberAccess } from "#members/contracts";
-import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE, photoVersion } from "#platform/api";
+import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE, photoVersion, requireFeature } from "#platform/api";
 import type { Database } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
 import { revokeReceivedGrants } from "#profile-dates/api";
@@ -14,8 +14,19 @@ export class MembersService {
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
   ) {}
 
+  // The Members tab. Off hides this list only; people can still be chosen (choices) and profiles still open.
   list(accountId: string, communityId: string): MemberDirectory {
     const viewer = this.memberships.require(accountId, communityId);
+    requireFeature(viewer.community, "members-directory");
+    return this.directory(viewer, communityId);
+  }
+
+  // The same people for features that pick them, such as New Message and Selected Members; they stay open with the directory off.
+  choices(accountId: string, communityId: string): MemberDirectory {
+    return this.directory(this.memberships.require(accountId, communityId), communityId);
+  }
+
+  private directory(viewer: { membership: { id: string } }, communityId: string): MemberDirectory {
     const rows = this.db.select({ membershipId: membership.id, displayName: membership.displayName, role: membership.role, storageKey: memberPhoto.storageKey })
       .from(membership)
       .innerJoin(user, eq(user.id, membership.accountId))

@@ -25,6 +25,11 @@ export class MembersController {
     return this.members.list(platformAccount(request).id, id);
   }
 
+  @Get("choices")
+  choices(@Req() request: Request, @Param("id") id: string) {
+    return this.members.choices(platformAccount(request).id, id);
+  }
+
   @Get("access")
   listAccess(@Req() request: Request, @Param("id") id: string) {
     return this.members.listAccess(platformAccount(request).id, id);

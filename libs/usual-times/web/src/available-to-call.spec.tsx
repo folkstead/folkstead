@@ -12,7 +12,7 @@ const denied = vi.fn<() => void>();
 const respond = vi.fn<(url: string, init: RequestInit | undefined) => Promise<Response>>();
 const community = communitySchema.parse({
   id: "10000000-0000-4000-8000-000000000001", slug: "garden", name: "Garden", purpose: "", guidelines: "", theme: "grove", timeZone: "UTC",
-  hasLogo: false, membership: { displayName: "Alice", role: "member" },
+  hasLogo: false, features: ["members-directory"], membership: { displayName: "Alice", role: "member" },
 });
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;

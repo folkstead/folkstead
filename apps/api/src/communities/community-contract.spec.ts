@@ -46,8 +46,17 @@ it("accepts only on and off for each notice, and requires the expected values", 
 it("requires a zone on every community summary", () => {
   const summary = {
     id: "0b3f0a0e-8e0c-4f6b-9f6e-3a1d3f5f4b11", slug: "table", name: "Table", purpose: "Eat", guidelines: "Kind", theme: "grove",
-    hasLogo: false, membership: { displayName: "Alex", role: "owner" },
+    hasLogo: false, features: [], membership: { displayName: "Alex", role: "owner" },
   };
   expect(communitySchema.safeParse(summary).success).toBe(false);
   expect(communitySchema.safeParse({ ...summary, timeZone: "UTC" }).success).toBe(true);
+});
+
+it("requires the effective features, and reads a feature name it does not know", () => {
+  const summary = {
+    id: "0b3f0a0e-8e0c-4f6b-9f6e-3a1d3f5f4b11", slug: "table", name: "Table", purpose: "Eat", guidelines: "Kind", theme: "grove",
+    timeZone: "UTC", hasLogo: false, membership: { displayName: "Alex", role: "owner" },
+  };
+  expect(communitySchema.safeParse(summary).success).toBe(false);
+  expect(communitySchema.safeParse({ ...summary, features: ["members-directory", "a-newer-feature"] }).success).toBe(true);
 });
