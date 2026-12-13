@@ -695,7 +695,7 @@ component specs for the page and the tab bars, and the browser journey at
 
 ### Slice 5: Load each area on demand
 
-- **Status:** in progress
+- **Status:** merged in #240
 - **Depends on:** Slice 3
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
