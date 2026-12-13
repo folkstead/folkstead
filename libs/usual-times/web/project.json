@@ -1,7 +1,7 @@
 {
   "name": "usual-times-web",
   "projectType": "library",
-  "tags": ["layer:web", "feature:usual-times"],
+  "tags": ["layer:web", "feature:usual-times", "kind:extra"],
   "sourceRoot": "libs/usual-times/web/src",
   "targets": {
     "lint": { "command": "eslint libs/usual-times/web" },

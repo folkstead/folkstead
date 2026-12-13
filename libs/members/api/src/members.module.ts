@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import { APP_CONFIG, AUTH, DATABASE, MembershipGuard, SessionGuard } from "#platform/api";
+import { APP_CONFIG, AUTH, DATABASE, MembershipGuard, memberExtensions, SessionGuard } from "#platform/api";
 import type { Database, SessionAuth } from "#platform/api";
 import { MembersController } from "./members.controller.js";
 import { MembersService } from "./members.service.js";
@@ -15,9 +15,11 @@ interface MembersConfig {
   providers: [SessionGuard, MembershipGuard, MembersService, ProfilePhotoService],
 })
 export class MembersModule {
-  static register(db: Database, auth: SessionAuth, config: MembersConfig): DynamicModule {
+  /** `extensions` binds what features add to members (badges, blocks, lifecycle); by default none do. */
+  static register(db: Database, auth: SessionAuth, config: MembersConfig, extensions: DynamicModule = memberExtensions()): DynamicModule {
     return {
       module: MembersModule,
+      imports: [extensions],
       providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: APP_CONFIG, useValue: config }],
     };
   }

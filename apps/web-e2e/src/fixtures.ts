@@ -233,6 +233,19 @@ export async function saveSettings(page: Page) {
   await expect(page.getByText("Profile fields saved.", { exact: true })).toBeVisible();
 }
 
+/** As the community owner, turns one feature On or Off on its page under Admin, then Features, and waits for the confirmation. */
+export async function setFeature(page: Page, slug: string, title: string, mode: "On" | "Off") {
+  await page.goto(`/c/${slug}/admin/features`);
+  await page.getByRole("main").getByRole("link", { name: new RegExp(`^${title}`) }).click();
+  await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
+  const radio = page.getByRole("radio", { name: mode, exact: true });
+  if (await radio.isChecked()) return;
+  await radio.check();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  if (mode === "Off") await page.getByRole("button", { name: `Turn off ${title}`, exact: true }).click();
+  await expect(page.getByText(`${title} turned ${mode.toLowerCase()}.`, { exact: true })).toBeVisible();
+}
+
 /** Opens the header's account menu and returns it. */
 export async function openAccountMenu(page: Page) {
   const trigger = page.getByRole("banner").getByRole("button", { name: "Account menu", exact: true });

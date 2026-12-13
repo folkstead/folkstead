@@ -3,9 +3,9 @@ import { button, container, first, interact, mockApi, visit } from "../journey-h
 
 const memberId = "10000000-0000-4000-8000-000000000002";
 const directory = { viewerMembershipId: "10000000-0000-4000-8000-000000000001", members: [
-  { membershipId: memberId, displayName: "Birch", photoVersion: null, owner: false, availableToCall: false },
+  { membershipId: memberId, displayName: "Birch", photoVersion: null, owner: false, badges: [] },
 ] };
-const profile = { displayName: "Birch", photoVersion: null, isViewer: false, owner: false, availableToCall: false, fields: [], layout: { sections: [] } };
+const profile = { displayName: "Birch", photoVersion: null, isViewer: false, owner: false, badges: [], fields: [], layout: { sections: [] } };
 
 function mockCommunity(features: string[]) {
   return mockApi((path) => {

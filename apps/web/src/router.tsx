@@ -16,7 +16,7 @@ import { attendancePrivacy, meetupRoutes } from "#meetups/web";
 import { MessageMemberAction, chatRoutes } from "#chat/web";
 import { clearChatDrafts } from "#messaging/web";
 import { profileRoutes } from "#profile-dates/web";
-import { usualTimesRoutes } from "#usual-times/web";
+import { availableToCallSetting, usualTimesRoutes } from "#usual-times/web";
 import { communitiesRoutes } from "#communities/web";
 import { accountWork, areaSignInReturns } from "./areas";
 import type { SignInReturn } from "./areas";
@@ -521,7 +521,7 @@ export const router = createRouter({
     signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, community.addChildren([
       home, legacyWelcome, ...membersRoutes(community, { MessageAction: MessageMemberAction }),
-      ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community, { privacy: attendancePrivacy }),
+      ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting, attendancePrivacy] }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
     ]), staffArea.addChildren([staffReports, staffReport, staffCommunities, staffCommunity])]),
     ...devRoutes(),

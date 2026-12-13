@@ -1,46 +1,48 @@
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
 import type { MemberAccessEntry, MemberAccessList, MemberDirectory, UpdateMemberAccess } from "#members/contracts";
-import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE, photoVersion, requireFeature } from "#platform/api";
+import { activeCommunityMember, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, requireFeature } from "#platform/api";
 import type { Database } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
 import { revokeReceivedGrants } from "#profile-dates/api";
-import { availableToCallIds } from "#usual-times/api";
 
 @Injectable()
 export class MembersService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
+    @Inject(MemberBadges) private readonly memberBadges: MemberBadges,
+    @Inject(MemberLifecycle) private readonly lifecycle: MemberLifecycle,
   ) {}
 
   // The Members tab. Off hides this list only; people can still be chosen (choices) and profiles still open.
   list(accountId: string, communityId: string): MemberDirectory {
     const viewer = this.memberships.require(accountId, communityId);
     requireFeature(viewer.community, "members-directory");
-    return this.directory(viewer, communityId);
+    return this.directory(viewer);
   }
 
   // The same people for features that pick them, such as New Message and Selected Members; they stay open with the directory off.
   choices(accountId: string, communityId: string): MemberDirectory {
-    return this.directory(this.memberships.require(accountId, communityId), communityId);
+    return this.directory(this.memberships.require(accountId, communityId));
   }
 
-  private directory(viewer: { membership: { id: string } }, communityId: string): MemberDirectory {
+  private directory(viewer: { community: { id: string; featureSwitches: string }; membership: { id: string } }): MemberDirectory {
+    const communityId = viewer.community.id;
     const rows = this.db.select({ membershipId: membership.id, displayName: membership.displayName, role: membership.role, storageKey: memberPhoto.storageKey })
       .from(membership)
       .innerJoin(user, eq(user.id, membership.accountId))
       .leftJoin(memberPhoto, eq(memberPhoto.membershipId, membership.id))
       .where(and(eq(membership.communityId, communityId), activeCommunityMember())).all();
     const collator = new Intl.Collator(undefined, { sensitivity: "base" });
-    const available = availableToCallIds(this.db, {
-      communityId, viewerId: viewer.membership.id, subjectIds: rows.map(({ membershipId }) => membershipId), now: new Date(),
+    const badges = this.memberBadges.for(this.db, viewer.community, {
+      viewerId: viewer.membership.id, subjectIds: rows.map(({ membershipId }) => membershipId), now: new Date(),
     });
     return {
       viewerMembershipId: viewer.membership.id,
       members: rows.map(({ role, storageKey, ...entry }) => ({
         ...entry, owner: role === "owner", photoVersion: storageKey === null ? null : photoVersion(storageKey),
-        availableToCall: available.has(entry.membershipId),
+        badges: badges.get(entry.membershipId) ?? [],
       }))
         .sort((left, right) => collator.compare(left.displayName, right.displayName) || left.membershipId.localeCompare(right.membershipId)),
     };
@@ -116,7 +118,10 @@ export class MembersService {
         eq(membership.status, target.status),
         eq(membership.accessVersion, target.accessVersion),
       )).run();
-      if (input.status === "suspended") revokeReceivedGrants(tx, communityId, membershipId);
+      if (input.status === "suspended") {
+        revokeReceivedGrants(tx, communityId, membershipId);
+        this.lifecycle.suspended(tx, { communityId, membershipId });
+      }
       return {
         membershipId: target.membershipId,
         displayName: target.displayName,

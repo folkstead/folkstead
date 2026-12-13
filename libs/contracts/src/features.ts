@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const featureIds = ["members-directory"] as const;
+export const featureIds = ["members-directory", "available-to-call"] as const;
 export type FeatureId = (typeof featureIds)[number];
 export const featureIdSchema = z.enum(featureIds);
 export const featureModeSchema = z.enum(["on", "off"]);
@@ -23,6 +23,8 @@ export interface FeatureContributions {
   homeCards?: readonly { id: string; slot: "main" | "grouped" | "aside" }[];
   /** Counts unread items: shown on its tab and added to the community's total in the switcher. */
   unread?: true;
+  /** A badge beside a member’s name in the directory and on their profile, drawn from this label (Slice 2). */
+  badge?: { label: string };
 }
 
 /** One record per optional feature. Tabs, Home, the Features page, and on-demand loading are built from these. */
@@ -59,6 +61,17 @@ export const featureRecords: readonly FeatureRecord[] = [{
   title: "Members Directory",
   summary: "A list of everyone in the community, with a link to each member’s profile.",
   whenOff: "Members no longer see the Members tab or the list of members. Profiles still open from Chat and Meetups.",
+}, {
+  id: "available-to-call",
+  parent: null,
+  group: "extra",
+  default: "off",
+  plans: "all",
+  requires: [],
+  contributes: { badge: { label: "Available to call" } },
+  title: "Available to Call",
+  summary: "Members can show a badge by their name during their usual free times, without showing the times.",
+  whenOff: "Members no longer see Available to call badges or the setting on Edit Profile. Each member’s choice is kept.",
 }];
 
 /** The owner's stored choices; a feature with none uses its record's default. */

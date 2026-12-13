@@ -22,14 +22,14 @@ import { openDatabase } from "./db/database.js";
 import { InvitationsModule } from "#invitations/api";
 import { MeetupsAreaSource, MeetupsModule } from "#meetups/api";
 import { ProfileDatesModule } from "#profile-dates/api";
-import { UsualTimesModule } from "#usual-times/api";
+import { availableToCallBadge, availableToCallLifecycle, UsualTimesModule } from "#usual-times/api";
 import { MembersModule } from "#members/api";
 import type { TestInbox } from "./mail/mail.service.js";
 import { ChatAreaSource, ChatFeedWakeupsModule, ChatModule, ChatPhotoFiles, MeetupChatModule, MessagePhotosModule, purgeExpiredChatReports } from "#chat/api";
 import { StaffModule } from "./staff/staff.module.js";
 import type { MailService } from "#platform/api";
-import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE } from "#platform/api";
-import { DirectMessagesModule } from "#direct-messages/api";
+import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE, memberExtensions } from "#platform/api";
+import { DirectMessagesModule, directMessageBlocks } from "#direct-messages/api";
 
 @Controller("api")
 class PlatformController {
@@ -62,13 +62,15 @@ class AppModule {
     // Core reads Home and unread totals through the areas' sources; the same module objects are reused so Nest builds each once.
     const areaSources = areaSourcesFrom([chat, meetups], [ChatAreaSource, MeetupsAreaSource]);
     const communities = CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"), areaSources);
+    // What features add to members, bound once: who blocks whom, the badges beside a name, and what a feature does when a member's access changes.
+    const members = memberExtensions({ blocks: directMessageBlocks, badges: [availableToCallBadge], lifecycle: [availableToCallLifecycle] });
     return {
       module: AppModule,
       imports: [ChatFeedWakeupsModule, meetups, conversations, chat,
         directMessages, StaffModule.register(database.db, auth, config),
-        UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth),
+        UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth, members),
         communities, InvitationsModule.register(database.db, auth, config, mail, communities),
-        MembersModule.register(database.db, auth, config)],
+        MembersModule.register(database.db, auth, config, members)],
       controllers: [PlatformController],
       providers: [
         { provide: APP_CONFIG, useValue: config },

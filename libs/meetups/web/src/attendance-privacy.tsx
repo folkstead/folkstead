@@ -3,7 +3,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { attendanceSharingSchema } from "#meetups/contracts";
 import type { AttendanceSharing, UpdateAttendanceSharing } from "#meetups/contracts";
 import { Button, InlineError } from "@folkstead/ui/controls";
-import { accessDenied, api, ApiError, communityPath, NoticeContext, useAction } from "#platform/web";
+import { accessDenied, api, ApiError, communityPath, memberSetting, NoticeContext, useAction } from "#platform/web";
 
 const sharingPath = (communityId: string) => communityPath(communityId) + "/attendance-sharing/me";
 
@@ -85,10 +85,10 @@ export function AttendancePrivacySetting({ community, initial, onAccessDenied }:
   );
 }
 
-/** Composed into the profile page by the app, so Profile never imports Meetups. */
-export const attendancePrivacy = {
-  load(communityId: string, signal: AbortSignal) {
-    return api(sharingPath(communityId), attendanceSharingSchema, { signal, cache: "no-store" });
-  },
+/** Composed into the profile page by the app, so Profile never imports Meetups. Always there: it has no feature switch. */
+export const attendancePrivacy = memberSetting({
+  id: "attendance-privacy",
+  feature: null,
+  load: (communityId, signal) => api(sharingPath(communityId), attendanceSharingSchema, { signal, cache: "no-store" }),
   Panel: AttendancePrivacySetting,
-};
+});

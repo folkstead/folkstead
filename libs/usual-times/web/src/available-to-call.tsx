@@ -3,14 +3,9 @@ import { useContext, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { availableToCallSettingSchema, saveAvailableToCallSchema } from "#usual-times/contracts";
 import type { AvailableToCallSetting as Setting } from "#usual-times/contracts";
-import { Chip, InlineError } from "@folkstead/ui/controls";
-import { accessDenied, api, ApiError, communityPath, NoticeContext, useAction } from "#platform/web";
+import { InlineError } from "@folkstead/ui/controls";
+import { accessDenied, api, ApiError, communityPath, memberSetting, NoticeContext, useAction } from "#platform/web";
 import { deviceTimeZone, putJson } from "./use-usual-times-save";
-
-/** The badge other members see next to a name. Shown only when the member is available now. */
-export function AvailableToCallBadge({ available }: { available: boolean }) {
-  return available ? <Chip tone="success">Available to call</Chip> : null;
-}
 
 const failure = "We couldn’t save that. Try again.";
 const usualTimesLink = (label: string) => <Link to="/account/usual-times">{label}</Link>;
@@ -66,3 +61,11 @@ export function AvailableToCallSetting({ community, initial, onAccessDenied }: {
     </section>
   );
 }
+
+/** Available to call on Edit Profile: loaded and shown only where the owner has the feature on. */
+export const availableToCallSetting = memberSetting({
+  id: "available-to-call",
+  feature: "available-to-call",
+  load: (communityId, signal) => api(communityPath(communityId) + "/available-to-call/me", availableToCallSettingSchema, { signal, cache: "no-store" }),
+  Panel: AvailableToCallSetting,
+});

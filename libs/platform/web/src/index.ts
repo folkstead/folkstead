@@ -15,6 +15,9 @@ export { isNativeOrigin, nativeBackAction, nativeUrls, publicWebsite } from "./n
 export { chatSearch, chatSearchQuery, idSearch, requireCommunityOwner, routeResourceError } from "./routing";
 export { accessDenied, formText, NoticeContext, useAction, useCreateOperation, useLoad, useNotice, useOlderPages, useRefreshedResource } from "./state";
 export type { ActionStatus, LoadState } from "./state";
+export { MemberBadges } from "./member-badges";
+export { memberSetting } from "./member-settings";
+export type { MemberSetting } from "./member-settings";
 export { CommunityMark, CommunityPreview, communityLogo, memberPhoto } from "./community-mark";
 export type { CommunityAdminParent, CommunityParent, OwnRouter, ParentRoute, SecureParent } from "./routing";
 export type { HomeCardProps, HomeLoad } from "./home-card";

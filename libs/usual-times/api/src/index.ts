@@ -1,5 +1,5 @@
 // Usual Times on the API: a member's usual free times, and the totals a community's planners see.
 export { UsualTimesModule } from "./usual-times.module.js";
 export { accountUsualTimes, availableToCall } from "./schema.js";
-export { availableToCallIds, usualSlotAt } from "./available-to-call.js";
+export { availableToCallBadge, availableToCallLifecycle, usualSlotAt } from "./available-to-call.js";
 export { usualTimesReminderIntervalMs } from "./usual-times.service.js";

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { membership } from "#platform/api/schema";
+import { community, membership } from "#platform/api/schema";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { availableToCallSettingSchema, saveAvailableToCallSchema, saveUsualTimesSchema } from "#usual-times/contracts";
@@ -36,6 +36,9 @@ beforeAll(async () => {
   }
   communityId = app.createCommunity(accounts.get("owner") ?? "", "Call");
   otherCommunityId = app.createCommunity(accounts.get("owner") ?? "", "Call elsewhere");
+  const switchOn = (id: string) => app.db.update(community).set({ featureSwitches: JSON.stringify({ "available-to-call": "on" }) }).where(eq(community.id, id)).run();
+  switchOn(communityId);
+  switchOn(otherCommunityId);
   for (const name of ["ann", "ben", "cat", "dan"]) memberships.set(name, app.join(communityId, accounts.get(name) ?? "", name));
   app.join(otherCommunityId, accounts.get("ann") ?? "", "Ann elsewhere");
   memberships.set("late", app.join(communityId, accounts.get("late") ?? "", "late"));
@@ -126,4 +129,21 @@ it("never returns the zone or the usual times", async () => {
   expect(bodies[1]).toBe(JSON.stringify({ on: true, hasUsualTimes: true }));
   for (const body of [bodies[1], bodies[2]]) expect(body).not.toMatch(/Paris|zone|slots|mon|morning/i);
   expect(bodies[0]).not.toMatch(/Paris|zone/i);
+});
+
+it("answers 404 for both requests while the feature is off, and keeps the saved choice for when it returns", async () => {
+  expect((await saveTimes("dan", { slots })).status).toBe(200);
+  expect(await setting(await put("dan", { on: true }))).toEqual({ on: true, hasUsualTimes: true });
+  const setSwitches = (mode: "on" | "off") => app.db.update(community).set({ featureSwitches: JSON.stringify({ "available-to-call": mode }) }).where(eq(community.id, communityId)).run();
+  try {
+    setSwitches("off");
+    for (const response of [await get("dan"), await put("dan", { on: false }), await put("dan", { on: true })]) {
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ code: "COMMUNITY_NOT_FOUND" });
+    }
+    setSwitches("on");
+    expect(await setting(await get("dan"))).toEqual({ on: true, hasUsualTimes: true });
+  } finally {
+    setSwitches("on");
+  }
 });

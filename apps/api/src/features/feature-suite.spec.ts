@@ -1,0 +1,160 @@
+import { eq } from "drizzle-orm";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { featureIds } from "#contracts/features";
+import type { FeatureId, FeatureSwitches } from "#contracts/features";
+import { membership } from "#platform/api/schema";
+import { addMember, blockBetween, createCommunity, createPerson, setStatus } from "../testing/community-world.js";
+import type { Person } from "../testing/community-world.js";
+import { openTestApp } from "../testing/test-app.js";
+import type { TestApp } from "../testing/test-app.js";
+import { featureSuite } from "./feature-suite.js";
+import type { FeatureSuiteEntry, SuiteMember, SuiteWorld } from "./feature-suite.js";
+
+// Decision 25: off means 404 and no contribution, nothing crosses communities, blocks and suspension are respected, and the
+// combinations (all on, each feature off alone) behave. Every entry in feature-suite.ts runs through every case.
+const roles = ["owner", "member", "viewer", "subject", "spare"] as const;
+type Role = typeof roles[number];
+type Members = Record<Role, SuiteMember>;
+interface World extends SuiteWorld { members: Members }
+
+let app: TestApp;
+const people = new Map<Role, Person>();
+afterEach(() => vi.useRealTimers());
+beforeAll(async () => {
+  app = await openTestApp();
+  for (const role of roles) people.set(role, await createPerson(app, "suite-" + role + "@example.test"));
+});
+afterAll(async () => app?.close());
+
+const person = (role: Role) => {
+  const found = people.get(role);
+  if (!found) throw new Error("Missing " + role);
+  return found;
+};
+const choose = (modes: FeatureSwitches): FeatureSwitches => modes;
+const allOn = featureIds.reduce<FeatureSwitches>((switches, id) => ({ ...switches, [id]: "on" }), {});
+const allOnExcept = (off: FeatureId) => featureIds.reduce<FeatureSwitches>((switches, id) => ({ ...switches, [id]: id === off ? "off" : "on" }), {});
+
+let counter = 0;
+/** A community with the given choices where the same five accounts are members, and every contribution set up for every member. */
+async function openCommunity(switches: FeatureSwitches, setUp: readonly FeatureSuiteEntry[] = featureSuite): Promise<World> {
+  counter += 1;
+  const communityId = await createCommunity(app, person("owner"), "Suite " + counter, switches);
+  const ownerRow = app.db.select({ id: membership.id }).from(membership).where(eq(membership.communityId, communityId)).get();
+  const found = (role: Role, membershipId: string): SuiteMember => ({ ...person(role), membershipId });
+  const members: Members = {
+    owner: found("owner", ownerRow?.id ?? ""),
+    member: found("member", addMember(app, communityId, person("member"), "Member")),
+    viewer: found("viewer", addMember(app, communityId, person("viewer"), "Viewer")),
+    subject: found("subject", addMember(app, communityId, person("subject"), "Subject")),
+    spare: found("spare", addMember(app, communityId, person("spare"), "Spare")),
+  };
+  const world = { app, communityId, members };
+  for (const entry of setUp) for (const role of roles) await entry.contribution?.setUp(world, members[role]);
+  return world;
+}
+
+/** The contribution is read at its own moment. */
+function atContributionTime(entry: FeatureSuiteEntry) {
+  vi.useRealTimers();
+  if (entry.contribution?.at) vi.useFakeTimers({ toFake: ["Date"], now: entry.contribution.at });
+}
+
+async function expectOff(world: World, entry: FeatureSuiteEntry) {
+  atContributionTime(entry);
+  const { viewer, subject, member } = world.members;
+  if (entry.contribution) {
+    const shown = await entry.contribution.seenOn(world, viewer, subject);
+    expect(shown.length).toBeGreaterThan(0);
+    for (const answer of shown) expect(answer, entry.id + " is not shown").toBe(false);
+  }
+  for (const { method, path, json } of entry.endpoints) {
+    const response = await app.request(path({ communityId: world.communityId, memberId: member.membershipId }), { method, cookie: member.cookie, ...(json ? { json } : {}) });
+    expect(response.status, entry.id + " " + method).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "COMMUNITY_NOT_FOUND" });
+  }
+}
+
+async function expectOn(world: World, entry: FeatureSuiteEntry) {
+  atContributionTime(entry);
+  const { viewer, subject, member } = world.members;
+  if (entry.contribution) {
+    const shown = await entry.contribution.seenOn(world, viewer, subject);
+    expect(shown.length).toBeGreaterThan(0);
+    for (const answer of shown) expect(answer, entry.id + " is shown").toBe(true);
+  }
+  for (const { method, path, json, status } of entry.endpoints) {
+    const response = await app.request(path({ communityId: world.communityId, memberId: member.membershipId }), { method, cookie: member.cookie, ...(json ? { json } : {}) });
+    expect(response.status, entry.id + " " + method).toBe(status ?? 200);
+  }
+}
+
+const hidden = async (entry: FeatureSuiteEntry, world: World, viewer: SuiteMember, subject: SuiteMember) =>
+  (await entry.contribution?.seenOn(world, viewer, subject) ?? []).every((answer) => !answer);
+const visible = async (entry: FeatureSuiteEntry, world: World, viewer: SuiteMember, subject: SuiteMember) => {
+  const answers = await entry.contribution?.seenOn(world, viewer, subject) ?? [];
+  return answers.length > 0 && answers.every(Boolean);
+};
+
+it("has an entry for every feature, once", () => {
+  expect(featureSuite.map(({ id }) => id).sort()).toEqual([...featureIds].sort());
+});
+
+describe.each(featureSuite)("$id", (entry) => {
+  it("answers 404 from its endpoints and contributes nothing while off", async () => {
+    await expectOff(await openCommunity(choose({ [entry.id]: "off" })), entry);
+  });
+
+  it("answers its endpoints and contributes while on", async () => {
+    await expectOn(await openCommunity(choose({ [entry.id]: "on" })), entry);
+  });
+
+  it("is off alone while every other feature is on, and on with all of them on", async () => {
+    await expectOn(await openCommunity(allOn), entry);
+    await expectOff(await openCommunity(allOnExcept(entry.id)), entry);
+  });
+
+  it("leaves every other feature on when it is the only one off", async () => {
+    const world = await openCommunity(allOnExcept(entry.id));
+    for (const other of featureSuite.filter(({ id }) => id !== entry.id)) await expectOn(world, other);
+  });
+
+  it("does not cross communities: one member in two, with different switches", async () => {
+    const on = await openCommunity(choose({ [entry.id]: "on" }));
+    const off = await openCommunity(choose({ [entry.id]: "off" }));
+    await expectOn(on, entry);
+    await expectOff(off, entry);
+    const swapped = [await openCommunity(choose({ [entry.id]: "off" })), await openCommunity(choose({ [entry.id]: "on" }))] as const;
+    await expectOff(swapped[0], entry);
+    await expectOn(swapped[1], entry);
+  });
+
+  it.runIf(entry.contribution !== undefined)("contributes only in the community where the member set it up", async () => {
+    const withSetUp = await openCommunity(choose({ [entry.id]: "on" }));
+    const without = await openCommunity(choose({ [entry.id]: "on" }), featureSuite.filter(({ id }) => id !== entry.id));
+    atContributionTime(entry);
+    expect(await visible(entry, withSetUp, withSetUp.members.viewer, withSetUp.members.subject)).toBe(true);
+    expect(await hidden(entry, without, without.members.viewer, without.members.subject)).toBe(true);
+  });
+
+  it.runIf(entry.contribution !== undefined)("respects a block in either direction, and suspension", async () => {
+    const world = await openCommunity(choose({ [entry.id]: "on" }));
+    const { viewer, subject, member, spare, owner } = world.members;
+    atContributionTime(entry);
+    expect(await visible(entry, world, viewer, subject)).toBe(true);
+    blockBetween(app, world.communityId, viewer.membershipId, subject.membershipId, subject.membershipId);
+    blockBetween(app, world.communityId, member.membershipId, spare.membershipId, member.membershipId);
+    for (const [first, second] of [[viewer, subject], [subject, viewer], [member, spare], [spare, member]] as const) {
+      expect(await hidden(entry, world, first, second), "blocked pair").toBe(true);
+    }
+    // A third member still sees them, and each sees themself.
+    expect(await visible(entry, world, owner, subject)).toBe(true);
+    expect(await visible(entry, world, owner, spare)).toBe(true);
+    expect(await visible(entry, world, subject, subject)).toBe(true);
+    expect(await visible(entry, world, viewer, viewer)).toBe(true);
+
+    setStatus(app, subject.membershipId, "suspended");
+    expect(await hidden(entry, world, owner, subject), "a suspended member").toBe(true);
+    expect(await visible(entry, world, owner, spare), "an active member").toBe(true);
+  });
+});

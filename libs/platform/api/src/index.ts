@@ -13,3 +13,5 @@ export { comparableDisplayName } from "./display-names.js";
 export { CommunityPhotoFiles, encodePhoto, photoVersion } from "./community-photos.js";
 export type { PhotoShape } from "./community-photos.js";
 export { areaEnabled, communitiesWithArea, communityFeatureAccess, communityFeatures, featureEnabled, requireFeature, storedFeatureAvailability, storedFeatureSwitches } from "./features.js";
+export { MEMBER_BADGES, MEMBER_BLOCKS, MEMBER_LIFECYCLE, memberExtensions, MemberBadges, MemberLifecycle, MemberVisibility } from "./member-extensions.js";
+export type { MemberBadgeAsk, MemberBadgeSource, MemberBlocks, MemberLifecycleSource } from "./member-extensions.js";

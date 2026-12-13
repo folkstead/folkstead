@@ -73,8 +73,9 @@ async function expectSeededAvailableToCall(testApp: TestApp, cookie: string) {
   const samba = rows.find((row) => row.name === "Samba 1");
   if (!samba) throw new Error("Expected Samba 1");
   const directory = memberDirectorySchema.parse(await (await testApp.request("/api/communities/" + samba.id + "/members", { cookie })).json());
-  expect(directory.members.find(({ displayName }) => displayName === "Yuki S")?.availableToCall).toBe(true);
-  expect(directory.members.find(({ displayName }) => displayName === "Jan G")?.availableToCall).toBe(false);
+  const badged = (name: string) => directory.members.find(({ displayName }) => displayName === name)?.badges.some(({ feature }) => feature === "available-to-call");
+  expect(badged("Yuki S")).toBe(true);
+  expect(badged("Jan G")).toBe(false);
 }
 
 async function dateSettings(testApp: TestApp, communityId: string, cookie: string) {

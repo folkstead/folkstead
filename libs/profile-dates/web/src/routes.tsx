@@ -1,42 +1,32 @@
-import type { ComponentType } from "react";
+import { Fragment } from "react";
 import { createRoute, useRouter } from "@tanstack/react-router";
+import { hasFeature } from "@folkstead/contracts/features";
 import { selfProfileDatesSchema } from "#profile-dates/contracts";
-import { availableToCallSettingSchema } from "#usual-times/contracts";
-import { AvailableToCallSetting } from "#usual-times/web";
 import { api, communityPath, routeResourceError } from "#platform/web";
-import type { Community } from "@folkstead/contracts/community";
-import type { CommunityParent, OwnRouter } from "#platform/web";
+import type { CommunityParent, MemberSetting, OwnRouter } from "#platform/web";
 import { ProfileDateEditor } from "./profile-date-editor";
 
-/** A settings panel another feature owns, shown on the member's own profile page with the data its loader fetched. */
-export type ProfileSection<T> = {
-  load(communityId: string, signal: AbortSignal): Promise<T>;
-  Panel: ComponentType<{ community: Community; initial: T; onAccessDenied(): void | Promise<void> }>;
-};
-
-export function profileRoutes<T>(community: CommunityParent, { privacy }: { privacy: ProfileSection<T> }) {
+/** The member's own profile page. Other features add panels through `settings`, in the order given; one whose feature is off is not loaded or shown. */
+export function profileRoutes(community: CommunityParent, { settings }: { settings: readonly MemberSetting[] }) {
   const profile = createRoute({
     getParentRoute: () => community,
     path: "/profile",
     loader: ({ context, abortController }) => {
       const path = communityPath(context.community.id);
       const { signal } = abortController;
+      const shown = settings.filter((setting) => setting.feature === null || hasFeature(context.community, setting.feature));
       return Promise.all([
         api(path + "/profile-dates/me", selfProfileDatesSchema, { signal }),
-        api(path + "/available-to-call/me", availableToCallSettingSchema, { signal, cache: "no-store" }),
-        privacy.load(context.community.id, signal),
-      ]).then(([profile, availableToCall, section]) => ({ profile, availableToCall, section })).catch(routeResourceError);
+        Promise.all(shown.map(async (setting) => ({ id: setting.id, panel: await setting.load(context.community, signal) }))),
+      ]).then(([profile, panels]) => ({ profile, panels })).catch(routeResourceError);
     },
     component: function Profile() {
       const router = useRouter();
       const current = profile.useRouteContext<OwnRouter<typeof profile>>().community;
-      const { profile: initial, availableToCall, section } = profile.useLoaderData<OwnRouter<typeof profile>>();
+      const { profile: initial, panels } = profile.useLoaderData<OwnRouter<typeof profile>>();
       const reload = () => router.invalidate();
       return <ProfileDateEditor community={current} initial={initial} onAccessDenied={reload} onPhotoChanged={reload}
-        settings={<>
-          <AvailableToCallSetting community={current} initial={availableToCall} onAccessDenied={reload} />
-          <privacy.Panel community={current} initial={section} onAccessDenied={reload} />
-        </>} />;
+        settings={<>{panels.map(({ id, panel }) => <Fragment key={id}>{panel({ onAccessDenied: reload })}</Fragment>)}</>} />;
     },
   });
 

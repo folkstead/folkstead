@@ -5,6 +5,7 @@ import {
 } from "./features.js";
 import type { FeatureRecordOf } from "./features.js";
 import { defaultPlan, featureAvailabilitySchema, featureLock, featureLockReasons, parseFeatureAvailability, planIds, planRecords } from "./features.js";
+import { memberBadgeSchema } from "./member-badges.js";
 
 type Id = "a" | "b" | "c" | "d" | "e";
 const record = (id: Id, parent: Id | null, mode: "on" | "off" = "on"): FeatureRecordOf<Id> => ({
@@ -36,6 +37,21 @@ describe("feature records", () => {
     for (const { plans } of featureRecords) if (plans !== "all") for (const plan of plans) expect(planIds).toContain(plan);
     expect(planRecords.map(({ id }) => id)).toEqual([...planIds]);
     expect(planIds).toContain(defaultPlan);
+  });
+});
+
+describe("badge features", () => {
+  it("declare the label a badge shows, and Available to call is an extra that starts off", () => {
+    const record = featureRecords.find(({ id }) => id === "available-to-call");
+    expect(record).toMatchObject({ parent: null, group: "extra", default: "off", plans: "all", requires: [], contributes: { badge: { label: "Available to call" } } });
+    expect(effectiveFeatures({})).not.toContain("available-to-call");
+    expect(effectiveFeatures({ "available-to-call": "on" })).toContain("available-to-call");
+  });
+
+  it("are exchanged as a feature and a label only", () => {
+    expect(memberBadgeSchema.safeParse({ feature: "available-to-call", label: "Available to call" }).success).toBe(true);
+    expect(memberBadgeSchema.safeParse({ feature: "available-to-call" }).success).toBe(false);
+    expect(memberBadgeSchema.safeParse({ feature: "x", label: "X", extra: 1 }).success).toBe(false);
   });
 });
 
