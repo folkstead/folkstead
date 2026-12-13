@@ -727,7 +727,7 @@ do not use `.theme-option`, so nothing draws a button.
 
 ## 16. Prominent RSVP answers
 
-- **Status:** in progress
+- **Status:** merged in #222
 - **Depends on:** shipped Meetups
 - **Gates:** none; the user reviewed the mockup on Dec 12, 2026
 - **Parity:** M1

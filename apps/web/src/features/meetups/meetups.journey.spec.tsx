@@ -643,7 +643,7 @@ it("describes the saved reply, never the draft", async () => {
   await interact(() => select("participationMode", "in-person"));
   expect(answerStatus()).toBe("Awaiting your reply");
   setDetail({ ...meetupFixture, canRsvp: true, canEdit: false, canReschedule: false, awaitingReplyCount: null,
-    ownRsvp: { answer: "yes", participationMode: "in-person", shareAttendance: false, version: 1 } });
+    ownRsvp: { answer: "yes", participationMode: "in-person", shareAttendance: false, declineReason: null, version: 1 } });
   await interact(submit);
   expect(answerStatus()).toBe("Your reply: Yes · In person");
   await interact(() => element("[name=answer][value=maybe]", HTMLInputElement).click());
@@ -652,7 +652,7 @@ it("describes the saved reply, never the draft", async () => {
 });
 
 it("shows the saved answer alone when it carries no participation mode", async () => {
-  mockRsvpDetail({ ownRsvp: { answer: "no", participationMode: null, shareAttendance: false, version: 1 } });
+  mockRsvpDetail({ ownRsvp: { answer: "no", participationMode: null, shareAttendance: false, declineReason: null, version: 1 } });
   await visit(meetupUrl);
   expect(answerStatus()).toBe("Your reply: No");
   expect(element("[name=answer][value=no]", HTMLInputElement).checked).toBe(true);
