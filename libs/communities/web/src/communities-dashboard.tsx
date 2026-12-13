@@ -1,26 +1,25 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { ZodType } from "zod";
-import { communitiesDashboardSchema, dashboardMeetupLimit, dashboardUnreadCommunitiesSchema } from "#communities/contracts";
+import { communitiesDashboardSchema, dashboardMeetupLimit } from "#communities/contracts";
 import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "#communities/contracts";
 import { BackLink, Button, ChevronIcon, Chip, EmptyState, InlineError, PageHeader, Skeleton, SkeletonList, SkeletonRegion } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import type { IconName } from "@folkstead/ui/icons";
 import { api, ApiError, CommunityMark, communityLogo, localZone, rememberCount, sessionSchema, skeletonCount } from "#platform/web";
 import { groupByDay } from "./dashboard-days";
+/**
+ * `refreshing` keeps the last data on screen while a newer copy loads; a skeleton shows only when there is none.
+ * `outdated` is a failed refresh: the data stays on screen, with a way to try again.
+ */
+type DashboardLoad = { status: "loading" | "error" | "retrying" } | { status: "ready" | "refreshing" | "outdated"; data: CommunitiesDashboard };
 
-
-/** `refreshing` keeps the last data on screen while a newer copy loads; a skeleton shows only when there is none. */
-type SectionLoad<T> = { status: "loading" | "error" | "retrying" } | { status: "ready" | "refreshing"; data: T };
-
-function sectionData<T>(load: SectionLoad<T>): T | undefined {
-  return load.status === "ready" || load.status === "refreshing" ? load.data : undefined;
+function loadedData(load: DashboardLoad): CommunitiesDashboard | undefined {
+  return "data" in load ? load.data : undefined;
 }
 
-function keepData<T>(load: SectionLoad<T>): SectionLoad<T> {
-  return load.status === "ready" || load.status === "refreshing" ? { status: "refreshing", data: load.data } : { status: "loading" };
+function keepData(load: DashboardLoad): DashboardLoad {
+  return "data" in load ? { status: "refreshing", data: load.data } : { status: "loading" };
 }
-const loadingSection: SectionLoad<never> = { status: "loading" };
 const dashboardPath = "/api/me/communities/dashboard";
 
 function SectionCount({ count, singular, plural }: { count: number; singular: string; plural: string }) {
@@ -96,33 +95,27 @@ function MeetupSection({ id, icon, title, entries, empty, busy, reply }: {
   );
 }
 
-function UnreadSection({ id, icon, feedName, to, load, retry }: {
+function UnreadSection({ id, icon, feedName, to, unread, busy }: {
   id: string;
   icon: IconName;
   feedName: "Announcements" | "Community Chat";
   to: "/c/$slug/chat/announcements" | "/c/$slug/chat";
-  load: SectionLoad<DashboardUnreadCommunities>;
-  retry: () => void;
+  /** Undefined while the dashboard loads. */
+  unread: DashboardUnreadCommunities | undefined;
+  busy: boolean;
 }) {
-  const subject = feedName.toLowerCase();
-  const unread = sectionData(load);
   return (
-    <section className="stack-tight" aria-labelledby={id} aria-busy={load.status === "refreshing" || undefined}>
+    <section className="stack-tight" aria-labelledby={id} aria-busy={busy || undefined}>
       <PanelHeading icon={icon}>
         <h2 id={id}>Unread {feedName}</h2>
         {unread?.length ? <SectionCount count={unread.length} singular="community" plural="communities" /> : undefined}
       </PanelHeading>
-      {load.status === "loading" && <SkeletonList label={`Loading unread ${subject}`} count={skeletonCount(id, undefined)} className="item-rows dashboard-rows">
+      {unread === undefined ? <SkeletonList label={`Loading unread ${feedName.toLowerCase()}`} count={skeletonCount(id, undefined)} className="item-rows dashboard-rows">
         {(index) => <a aria-hidden="true" className="dashboard-row">
           <span className="community-mark"><Skeleton width={28} height={28} /></span>
           <span className="dashboard-row-body"><span className="dashboard-row-title"><Skeleton shape="inline" width={index % 2 ? "48%" : "62%"} /></span></span>
         </a>}
-      </SkeletonList>}
-      {(load.status === "error" || load.status === "retrying") && <div className="row">
-        <InlineError>We couldn’t load unread {subject}.</InlineError>
-        <Button variant="secondary" pending={load.status === "retrying"} onClick={retry}>Try again</Button>
-      </div>}
-      {unread !== undefined && (unread.length ? <ul className="item-rows dashboard-rows">
+      </SkeletonList> : unread.length ? <ul className="item-rows dashboard-rows">
         {unread.map((row) => (
           <li key={row.communitySlug}>
             <Link className="dashboard-row" to={to} params={{ slug: row.communitySlug }} aria-label={`${row.communityName}, ${feedName}`}>
@@ -132,106 +125,52 @@ function UnreadSection({ id, icon, feedName, to, load, retry }: {
             </Link>
           </li>
         ))}
-      </ul> : <p className="hint">You’re caught up.</p>)}
+      </ul> : <p className="hint">You’re caught up.</p>}
     </section>
   );
 }
 
 export function CommunitiesDashboardPage({ email }: { email: string }) {
   const router = useRouter();
-  const [meetups, setMeetups] = useState<SectionLoad<CommunitiesDashboard>>({ status: "loading" });
-  const [announcements, setAnnouncements] = useState<SectionLoad<DashboardUnreadCommunities>>({ status: "loading" });
-  const [chat, setChat] = useState<SectionLoad<DashboardUnreadCommunities>>({ status: "loading" });
-  type RequestKey = "meetups" | "announcements" | "chat";
-  const requests = useRef<Partial<Record<RequestKey, AbortController>>>({});
-  const refresh = useCallback(async (scope: "initial" | "dashboard" | "announcements" | "chat" = "dashboard") => {
-    const keys: RequestKey[] = scope === "announcements" || scope === "chat" ? [scope] : ["meetups", "announcements", "chat"];
-    const controllers: Partial<Record<RequestKey, AbortController>> = {};
-    for (const key of keys) {
-      requests.current[key]?.abort();
-      const controller = new AbortController();
-      requests.current[key] = controller;
-      controllers[key] = controller;
-    }
+  const [load, setLoad] = useState<DashboardLoad>({ status: "loading" });
+  const request = useRef<AbortController | undefined>(undefined);
+  const refresh = useCallback(async (scope: "initial" | "refresh" | "retry" = "refresh") => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     const pathname = router.latestLocation.pathname;
-    const isCurrent = (key: RequestKey) => {
-      const controller = controllers[key];
-      return controller !== undefined && !controller.signal.aborted && requests.current[key] === controller
-        && router.latestLocation.pathname === pathname;
-    };
-    if (scope === "announcements") setAnnouncements({ status: "retrying" });
-    else if (scope === "chat") setChat({ status: "retrying" });
-    else {
-      // A refresh keeps what is on screen; only sections with nothing to show fall back to a skeleton.
-      setMeetups(keepData);
-      setAnnouncements(keepData);
-      setChat(keepData);
-    }
-
-    function abortAll() {
-      for (const controller of Object.values(requests.current)) controller?.abort();
-    }
-
-    function failAffected() {
-      if (keys.includes("meetups")) setMeetups({ status: "error" });
-      if (keys.includes("announcements")) setAnnouncements({ status: "error" });
-      if (keys.includes("chat")) setChat({ status: "error" });
-    }
+    const isCurrent = () => !controller.signal.aborted && request.current === controller && router.latestLocation.pathname === pathname;
+    // A refresh keeps what is on screen; with nothing to show it falls back to a skeleton.
+    setLoad(scope === "retry" ? { status: "retrying" } : keepData);
 
     async function invalidateSession() {
-      abortAll();
-      setMeetups({ status: "error" });
-      setAnnouncements({ status: "error" });
-      setChat({ status: "error" });
+      controller.abort();
+      setLoad({ status: "error" });
       await router.invalidate();
-    }
-
-    async function readSection<T>(key: RequestKey, path: string, schema: ZodType<T>, setLoad: (load: SectionLoad<T>) => void, remember: (data: T) => void) {
-      const controller = controllers[key];
-      if (!controller) return;
-      try {
-        const data = await api(path, schema, { signal: controller.signal, cache: "no-store" });
-        if (isCurrent(key)) {
-          remember(data);
-          setLoad({ status: "ready", data });
-        }
-      } catch (error) {
-        if (!isCurrent(key)) return;
-        if (error instanceof ApiError && error.status === 401) await invalidateSession();
-        else setLoad({ status: "error" });
-      }
     }
 
     try {
       if (scope !== "initial") {
-        const sessionKey = keys[0];
-        if (sessionKey === undefined) return;
-        const controller = controllers[sessionKey];
-        if (!controller) return;
         const session = await api("/api/session", sessionSchema, { signal: controller.signal });
-        if (!isCurrent(sessionKey)) return;
+        if (!isCurrent()) return;
         if (session.email !== email) {
           await invalidateSession();
           return;
         }
       }
-      await Promise.all([
-        readSection("announcements", dashboardPath + "/announcements", dashboardUnreadCommunitiesSchema, setAnnouncements,
-          (data) => rememberCount("unread-announcements", undefined, data.length)),
-        readSection("chat", dashboardPath + "/chat", dashboardUnreadCommunitiesSchema, setChat,
-          (data) => rememberCount("unread-community-chat", undefined, data.length)),
-        readSection("meetups", dashboardPath, communitiesDashboardSchema, setMeetups, (data) => {
-          rememberCount("upcoming-meetups", undefined, data.upcoming.length);
-          rememberCount("needs-your-reply", undefined, data.needsReply.length);
-        }),
-      ]);
+      const data = await api(dashboardPath, communitiesDashboardSchema, { signal: controller.signal, cache: "no-store" });
+      if (!isCurrent()) return;
+      rememberCount("upcoming-meetups", undefined, data.upcoming.length);
+      rememberCount("needs-your-reply", undefined, data.needsReply.length);
+      rememberCount("unread-announcements", undefined, data.unreadAnnouncements.length);
+      rememberCount("unread-community-chat", undefined, data.unreadCommunityChat.length);
+      setLoad({ status: "ready", data });
     } catch (error) {
-      const current = keys.some(isCurrent);
-      if (!current) return;
+      if (!isCurrent()) return;
       if (error instanceof ApiError && error.status === 401) {
         await invalidateSession();
       } else {
-        failAffected();
+        setLoad((previous) => "data" in previous ? { status: "outdated", data: previous.data } : { status: "error" });
       }
     }
   }, [email, router]);
@@ -251,10 +190,8 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
         if (document.hasFocus()) onFocus();
       } else {
         onBlur();
-        for (const controller of Object.values(requests.current)) controller?.abort();
-        setMeetups({ status: "loading" });
-        setAnnouncements({ status: "loading" });
-        setChat({ status: "loading" });
+        request.current?.abort();
+        setLoad({ status: "loading" });
       }
     }
     void refresh("initial");
@@ -265,14 +202,13 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      for (const controller of Object.values(requests.current)) controller?.abort();
+      request.current?.abort();
     };
   }, [refresh]);
 
-  // The sections below wait for the meetups, so a dashboard with no communities never flashes unread rows.
-  const holding = meetups.status === "loading";
-  const meetupData = sectionData(meetups);
-  const refreshing = meetups.status === "refreshing";
+  const holding = load.status === "loading";
+  const data = loadedData(load);
+  const refreshing = load.status === "refreshing";
   return (
     <>
       <div className="page-toolbar">
@@ -281,31 +217,31 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
       </div>
       <PageHeader title="Communities Dashboard">What’s coming up and what’s new across your communities.</PageHeader>
       {holding && <SkeletonRegion label="Loading dashboard" />}
-      {meetupData && !meetupData.hasCommunities && (
+      {(load.status === "error" || load.status === "retrying") && <div className="panel">
+        <div className="row">
+          <InlineError>We couldn’t load your dashboard.</InlineError>
+          <Button variant="secondary" pending={load.status === "retrying"} onClick={() => void refresh("retry")}>Try again</Button>
+        </div>
+      </div>}
+      {load.status === "outdated" && <div className="row">
+        <InlineError>We couldn’t refresh this page.</InlineError>
+        <Button variant="quiet" onClick={() => void refresh()}>Try again</Button>
+      </div>}
+      {data && !data.hasCommunities && (
         <EmptyState title="No communities yet" action={<Button asChild variant="secondary"><Link to="/communities">Your Communities</Link></Button>}>
           Join or create a community to see its meetups and messages here.
         </EmptyState>
       )}
-      {(holding || meetups.status === "error" || (meetupData?.hasCommunities)) && <div className="stack" aria-hidden={holding || undefined}>
-        {meetups.status === "error" && <div className="panel">
-          <div className="row">
-            <InlineError>We couldn’t load meetups.</InlineError>
-            <Button variant="secondary" onClick={() => void refresh()}>Try again</Button>
-          </div>
-        </div>}
-        {(holding || meetupData) && <>
-          <div className="panel">
-            <MeetupSection id="upcoming-meetups" icon="calendar" title="Upcoming Meetups" entries={meetupData?.upcoming} empty="No upcoming meetups." busy={refreshing} />
-          </div>
-          <div className="panel">
-            <MeetupSection id="needs-your-reply" icon="reply" title="Needs Your Reply" entries={meetupData?.needsReply} empty="No meetups need your reply." busy={refreshing} reply />
-          </div>
-        </>}
+      {(holding || data?.hasCommunities) && <div className="stack" aria-hidden={holding || undefined}>
+        <div className="panel">
+          <MeetupSection id="upcoming-meetups" icon="calendar" title="Upcoming Meetups" entries={data?.upcoming} empty="No upcoming meetups." busy={refreshing} />
+        </div>
+        <div className="panel">
+          <MeetupSection id="needs-your-reply" icon="reply" title="Needs Your Reply" entries={data?.needsReply} empty="No meetups need your reply." busy={refreshing} reply />
+        </div>
         <div className="panel stack panel-groups">
-          <UnreadSection id="unread-announcements" icon="megaphone" feedName="Announcements" to="/c/$slug/chat/announcements"
-            load={holding ? loadingSection : announcements} retry={() => void refresh("announcements")} />
-          <UnreadSection id="unread-community-chat" icon="chat" feedName="Community Chat" to="/c/$slug/chat"
-            load={holding ? loadingSection : chat} retry={() => void refresh("chat")} />
+          <UnreadSection id="unread-announcements" icon="megaphone" feedName="Announcements" to="/c/$slug/chat/announcements" unread={data?.unreadAnnouncements} busy={refreshing} />
+          <UnreadSection id="unread-community-chat" icon="chat" feedName="Community Chat" to="/c/$slug/chat" unread={data?.unreadCommunityChat} busy={refreshing} />
         </div>
       </div>}
     </>

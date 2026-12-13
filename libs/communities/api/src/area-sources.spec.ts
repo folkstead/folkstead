@@ -5,7 +5,7 @@ import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { communityHomeSchema, communityUnreadTotalsSchema } from "#communities/contracts";
+import { communitiesDashboardSchema, communityHomeSchema, communityUnreadTotalsSchema } from "#communities/contracts";
 import { communitiesWithArea } from "#platform/api";
 import { community as communityTable, membership } from "#platform/api/schema";
 import { openFeatureTestApp } from "#platform/api-testing";
@@ -14,9 +14,17 @@ import { AREA_SOURCES } from "./area-sources.js";
 import type { AreaMember, AreaSource } from "./area-sources.js";
 import { CommunitiesModule } from "./communities.module.js";
 
-const calls: { area: string; kind: "home" | "unread"; memberIds: string[] }[] = [];
+const calls: { area: string; kind: "home" | "unread" | "dashboard"; memberIds: string[] }[] = [];
 const memberUnread = new Map<string, number>();
 const alwaysUnread = new Map<string, number>();
+
+/** A dashboard row for a member; the fake sources use it to show which members they were given. */
+function row(member: AreaMember) {
+  return {
+    communityId: member.communityId, communityName: member.displayName, communitySlug: "community-" + member.communityId,
+    communityTheme: "grove" as const, communityHasLogo: false,
+  };
+}
 
 /** Plain objects stand in for the areas; the real ones are tested with the whole app. */
 const sources: AreaSource[] = [
@@ -24,11 +32,13 @@ const sources: AreaSource[] = [
     area: "members",
     home: (_tx, viewer) => { calls.push({ area: "members", kind: "home", memberIds: [viewer.id] }); return { who: viewer.displayName }; },
     unread: (_tx, members) => { calls.push({ area: "members", kind: "unread", memberIds: members.map(({ id }) => id) }); return pick(members, memberUnread); },
+    dashboard: (_tx, members) => { calls.push({ area: "members", kind: "dashboard", memberIds: members.map(({ id }) => id) }); return { unreadAnnouncements: members.map(row) }; },
   },
   {
     area: "chat",
     home: (_tx, viewer) => ({ chat: viewer.displayName }),
     unread: (_tx, members) => pick(members, alwaysUnread),
+    dashboard: (_tx, members) => { calls.push({ area: "chat", kind: "dashboard", memberIds: members.map(({ id }) => id) }); return { unreadCommunityChat: members.map(row) }; },
   },
 ];
 
@@ -47,6 +57,9 @@ let quietApp: FeatureTestApp;
 let alice = "";
 let bob = "";
 let outsider = "";
+let carol = "";
+let carolId = "";
+let carolMembership = "";
 let aliceId = "";
 let bobId = "";
 let directoryOn = { id: "", slug: "", membership: "" };
@@ -80,6 +93,9 @@ beforeAll(async () => {
     method: "PATCH", cookie: app.signIn("areas-owner@example.test"), json: { mode: "off", expectedMode: "on" },
   });
   expect(off.status).toBe(200);
+  carolId = app.register("areas-carol@example.test");
+  carol = app.signIn("areas-carol@example.test");
+  carolMembership = app.join(directoryOff.id, carolId, "Carol");
 });
 
 afterAll(async () => {
@@ -115,7 +131,70 @@ it("keeps totals to the account's own communities, omits zero, and orders by nam
   expect(await totals(alice)).toEqual([]);
 });
 
+const dashboard = async (cookie = alice) => communitiesDashboardSchema.parse(await (await get("/api/me/communities/dashboard", cookie)).json());
+const dashboardCalls = () => calls.filter(({ kind }) => kind === "dashboard");
+
+it("merges what each area contributes into one dashboard response, giving each area only its communities in name order", async () => {
+  const page = await dashboard();
+  expect(page.hasCommunities).toBe(true);
+  expect(page.upcoming).toEqual([]);
+  expect(page.needsReply).toEqual([]);
+  // Names sort case-insensitively: "alpha off" before "Beta on".
+  expect(page.unreadAnnouncements.map(({ communityId }) => communityId)).toEqual([directoryOn.id]);
+  expect(page.unreadCommunityChat.map(({ communityId }) => communityId)).toEqual([directoryOff.id, directoryOn.id]);
+  expect(dashboardCalls()).toEqual([
+    { area: "members", kind: "dashboard", memberIds: [directoryOn.membership] },
+    { area: "chat", kind: "dashboard", memberIds: [directoryOff.membership, directoryOn.membership] },
+  ]);
+});
+
+it("does not call an area that is on in none of the account's communities", async () => {
+  const page = await dashboard(carol);
+  expect(page).toEqual({
+    hasCommunities: true, upcoming: [], needsReply: [], unreadAnnouncements: [],
+    unreadCommunityChat: [expect.objectContaining({ communityId: directoryOff.id })],
+  });
+  expect(dashboardCalls()).toEqual([{ area: "chat", kind: "dashboard", memberIds: [carolMembership] }]);
+});
+
+it("gives an account with no communities an empty dashboard without calling any area", async () => {
+  expect(await dashboard(outsider)).toEqual({ hasCommunities: false, upcoming: [], needsReply: [], unreadAnnouncements: [], unreadCommunityChat: [] });
+  expect(calls).toEqual([]);
+});
+
+it("keeps to the account's own communities, never passing another account's memberships", async () => {
+  expect((await dashboard(bob)).unreadCommunityChat.map(({ communityId }) => communityId)).toEqual([bobOnly.id]);
+  expect(dashboardCalls()).toEqual([
+    { area: "members", kind: "dashboard", memberIds: [bobOnly.membership] },
+    { area: "chat", kind: "dashboard", memberIds: [bobOnly.membership] },
+  ]);
+});
+
+it("passes no suspended or former membership to any area", async () => {
+  for (const status of ["suspended", "revoked"] as const) {
+    app.db.update(membership).set({ status }).where(eq(membership.id, directoryOn.membership)).run();
+    try {
+      calls.length = 0;
+      const page = await dashboard();
+      expect(page.unreadAnnouncements).toEqual([]);
+      expect(page.unreadCommunityChat.map(({ communityId }) => communityId)).toEqual([directoryOff.id]);
+      expect(dashboardCalls().flatMap(({ memberIds }) => memberIds)).toEqual([directoryOff.membership]);
+    } finally {
+      app.db.update(membership).set({ status: "active" }).where(eq(membership.id, directoryOn.membership)).run();
+    }
+  }
+  calls.length = 0;
+  app.db.update(membership).set({ status: "revoked" }).where(eq(membership.accountId, carolId)).run();
+  try {
+    expect(await dashboard(carol)).toEqual({ hasCommunities: false, upcoming: [], needsReply: [], unreadAnnouncements: [], unreadCommunityChat: [] });
+    expect(calls).toEqual([]);
+  } finally {
+    app.db.update(membership).set({ status: "active" }).where(eq(membership.accountId, carolId)).run();
+  }
+});
+
 it("answers 401 to signed-out reads", async () => {
+  expect((await app.request("/api/me/communities/dashboard")).status).toBe(401);
   expect((await app.request("/api/me/communities/unread")).status).toBe(401);
   expect((await app.request(`/api/communities/${directoryOn.id}/home`)).status).toBe(401);
 });

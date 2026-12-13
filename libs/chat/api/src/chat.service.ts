@@ -20,7 +20,7 @@ import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-chang
 import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMentions } from "./mentions.js";
 import { CHAT_SHAREABLES, chatShareable, ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, resolveMentions } from "#messaging/api";
 import type { AnyChatShareable } from "#messaging/api";
-import { activeCommunityAccount, activeCommunityMember, communitiesWithArea, communitiesWithFeature, DATABASE, featureEnabled, photoVersion, requireFeature } from "#platform/api";
+import { activeCommunityMember, DATABASE, featureEnabled, photoVersion, requireFeature } from "#platform/api";
 import { community, communityLogo, memberPhoto, membership, user } from "#platform/api/schema";
 
 type ReadDatabase = Pick<Database, "select">;
@@ -141,6 +141,27 @@ export function unreadCounts(db: ReadDatabase, member: MemberRow & { community: 
   return { announcements: featureEnabled(member.community, "announcements") ? total("announcements") : 0, community: total("community") };
 }
 
+// The communities of these memberships that have unread messages in the feed, for the Communities Dashboard: the same rule as
+// unreadCounts, in one query. Core passes active memberships of communities where Chat is on, and the caller drops Announcements'
+// when that switch is off. Name order, then slug.
+export function unreadCommunities(db: ReadDatabase, memberIds: readonly string[], feed: ChatFeed): DashboardUnreadCommunities {
+  if (memberIds.length === 0) return [];
+  const unread = db.select({ id: chatMessage.id }).from(chatMessage).where(unreadMessages(
+    membership.communityId, feed, membership.id,
+    sql<number>`max(coalesce(${chatReadPosition.sequence}, 0), coalesce(${chatReadPosition.historyFloor}, 0))`,
+  ));
+  return db.select(dashboardCommunityColumns).from(membership)
+    .innerJoin(community, eq(community.id, membership.communityId))
+    .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
+    .leftJoin(chatReadPosition, and(
+      eq(chatReadPosition.communityId, membership.communityId),
+      eq(chatReadPosition.feed, feed),
+      eq(chatReadPosition.memberId, membership.id),
+    ))
+    .where(and(inArray(membership.id, memberIds), exists(unread)))
+    .orderBy(asc(sql`${community.name} collate nocase`), asc(community.slug)).all().map(projectDashboardCommunity);
+}
+
 @Injectable()
 export class ChatService {
   constructor(
@@ -185,26 +206,6 @@ export class ChatService {
     return this.db.select().from(chatFeedHead).where(and(
       eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
     )).get()?.changeHead ?? 0;
-  }
-
-  unreadCommunities(accountId: string, feed: ChatFeed): DashboardUnreadCommunities {
-    const enabled = feed === "announcements" ? communitiesWithFeature(this.db, accountId, "announcements") : communitiesWithArea(this.db, accountId, "chat");
-    if (enabled.length === 0) return [];
-    const unread = this.db.select({ id: chatMessage.id }).from(chatMessage).where(unreadMessages(
-      membership.communityId, feed, membership.id,
-      sql<number>`max(coalesce(${chatReadPosition.sequence}, 0), coalesce(${chatReadPosition.historyFloor}, 0))`,
-    ));
-    return this.db.select(dashboardCommunityColumns).from(membership)
-      .innerJoin(user, eq(user.id, membership.accountId))
-      .innerJoin(community, eq(community.id, membership.communityId))
-      .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
-      .leftJoin(chatReadPosition, and(
-        eq(chatReadPosition.communityId, membership.communityId),
-        eq(chatReadPosition.feed, feed),
-        eq(chatReadPosition.memberId, membership.id),
-      ))
-      .where(and(activeCommunityAccount(accountId), inArray(community.id, enabled), exists(unread)))
-      .orderBy(asc(sql`${community.name} collate nocase`), asc(community.slug)).all().map(projectDashboardCommunity);
   }
 
   unreadSummary(accountId: string, communityId: string): ChatUnreadSummary {

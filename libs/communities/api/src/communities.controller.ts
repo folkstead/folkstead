@@ -41,6 +41,11 @@ export class CommunitiesController {
     return this.areas.unreadTotals(platformAccount(request).id);
   }
 
+  @Get("me/communities/dashboard")
+  dashboard(@Req() request: Request) {
+    return this.areas.dashboard(platformAccount(request).id);
+  }
+
   @Get("communities/:id/home")
   home(@Req() request: Request, @Param("id") id: string) {
     return this.areas.home(platformAccount(request).id, id);

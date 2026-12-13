@@ -1,14 +1,14 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { communityAreas } from "#contracts/areas";
-import type { CommunityHome, CommunityUnreadTotals } from "#communities/contracts";
+import type { CommunitiesDashboard, CommunityHome, CommunityUnreadTotals } from "#communities/contracts";
 import { activeCommunityAccount, areaEnabled, DATABASE, missingCommunity } from "#platform/api";
 import type { Database } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { AREA_SOURCES } from "./area-sources.js";
-import type { AreaSource } from "./area-sources.js";
+import type { AreaSource, AreaTransaction } from "./area-sources.js";
 
-/** What the areas give core for shared screens: a community's Home, and the unread totals across communities. */
+/** What the areas give core for shared screens: a community's Home, the unread totals across communities, and the Communities Dashboard. */
 @Injectable()
 export class CommunityAreasService {
   constructor(
@@ -34,14 +34,27 @@ export class CommunityAreasService {
     });
   }
 
+  /**
+   * The Communities Dashboard in one read: each area that is on in some of the account's active communities adds its sections,
+   * from just those communities. An area that is on nowhere is not asked. A source that throws fails the whole request.
+   */
+  dashboard(accountId: string): CommunitiesDashboard {
+    return this.db.transaction((tx) => {
+      const rows = this.activeMemberships(tx, accountId);
+      const page: CommunitiesDashboard = { hasCommunities: rows.length > 0, upcoming: [], needsReply: [], unreadAnnouncements: [], unreadCommunityChat: [] };
+      for (const source of this.sources) {
+        if (!source.dashboard) continue;
+        const members = rows.filter((row) => areaEnabled(row.community, source.area)).map((row) => ({ ...row.member, community: row.community }));
+        if (members.length > 0) Object.assign(page, source.dashboard(tx, members));
+      }
+      return page;
+    });
+  }
+
   /** Unread per active community of the account, summed over the areas that are on there; communities with none are omitted. */
   unreadTotals(accountId: string): CommunityUnreadTotals {
     return this.db.transaction((tx) => {
-      const rows = tx.select({ member: membership, community }).from(membership)
-        .innerJoin(user, eq(user.id, membership.accountId))
-        .innerJoin(community, eq(community.id, membership.communityId))
-        .where(activeCommunityAccount(accountId))
-        .orderBy(asc(sql`${community.name} collate nocase`), asc(community.slug)).all();
+      const rows = this.activeMemberships(tx, accountId);
       const sums = new Map<string, number>();
       for (const source of this.sources) {
         if (!source.unread) continue;
@@ -54,5 +67,14 @@ export class CommunityAreasService {
         return unread > 0 ? [{ communitySlug: slug, unread }] : [];
       });
     });
+  }
+
+  // The account's active memberships with their communities, in the order core lists communities: name, then slug.
+  private activeMemberships(tx: AreaTransaction, accountId: string) {
+    return tx.select({ member: membership, community }).from(membership)
+      .innerJoin(user, eq(user.id, membership.accountId))
+      .innerJoin(community, eq(community.id, membership.communityId))
+      .where(activeCommunityAccount(accountId))
+      .orderBy(asc(sql`${community.name} collate nocase`), asc(community.slug)).all();
   }
 }

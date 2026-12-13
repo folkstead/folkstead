@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { chatPinsPageSchema, chatSearchPageSchema, chatUnreadSummarySchema } from "#chat/contracts";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
 import type { ChatMessage } from "../../../../libs/contracts/src/chat.js";
-import { dashboardUnreadCommunitiesSchema } from "#communities/contracts";
+import { communitiesDashboardSchema } from "#communities/contracts";
 import { chatHistorySettingSchema, communitySchema } from "../../../../libs/contracts/src/community.js";
 import { invitationPreviewSchema } from "#invitations/contracts";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
@@ -82,8 +82,10 @@ const changes = async (cookie: string, feed = "community", after = 0) => {
 const search = async (cookie: string, q: string) => chatSearchPageSchema.parse(await (await get(`/api/communities/${communityId}/chat/search?q=${encodeURIComponent(q)}`, cookie)).json());
 const pins = async (cookie: string, feed = "community") => chatPinsPageSchema.parse(await (await get(base(feed) + "/pins", cookie)).json());
 const unread = async (cookie: string) => chatUnreadSummarySchema.parse(await (await get(`/api/communities/${communityId}/chat/unread`, cookie)).json());
-const dashboard = async (cookie: string, feed: "chat" | "announcements") =>
-  dashboardUnreadCommunitiesSchema.parse(await (await get(`/api/me/communities/dashboard/${feed}`, cookie)).json());
+const dashboard = async (cookie: string, feed: "chat" | "announcements") => {
+  const page = communitiesDashboardSchema.parse(await (await get("/api/me/communities/dashboard", cookie)).json());
+  return feed === "chat" ? page.unreadCommunityChat : page.unreadAnnouncements;
+};
 const ids = (items: Array<{ id: string }>) => items.map(({ id }) => id);
 
 const write = (path: string, cookie: string, json: object, method = "POST") =>

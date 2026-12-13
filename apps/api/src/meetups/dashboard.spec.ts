@@ -102,7 +102,7 @@ it("returns private meetup priorities across active memberships, ordered before 
     expect(page.needsReply.map(({ title }) => title)).toEqual(["North plans", "East plans", "Proposal 4", "Proposal 5", "Proposal 6"]);
     const northPage = meetupPageSchema.parse(await (await app.request(`/api/communities/${north.id}/meetups`, { cookie: viewer })).json());
     expect(northPage.items.map(({ id }) => id)).not.toContain(firstProposal.id);
-    expect(await dashboard(outsider)).toEqual({ hasCommunities: false, upcoming: [], needsReply: [] });
+    expect(await dashboard(outsider)).toEqual({ hasCommunities: false, upcoming: [], needsReply: [], unreadAnnouncements: [], unreadCommunityChat: [] });
     expect((await app.request(path)).status).toBe(401);
 
     const detailPath = `/api/communities/${north.id}/meetups/${firstProposal.id}`;

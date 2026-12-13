@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import type { z } from "zod";
 import { chatPinsPageSchema } from "#chat/contracts";
 import { chatPageSchema } from "../../../../libs/contracts/src/chat.js";
-import { communitiesDashboardSchema, dashboardUnreadCommunitiesSchema } from "#communities/contracts";
+import { communitiesDashboardSchema } from "#communities/contracts";
 import { communitiesSchema } from "../../../../libs/contracts/src/community.js";
 import { threadDetailSchema, threadPageSchema } from "#discussions/contracts";
 import { demoPersonas } from "../../../../libs/contracts/src/demo.js";
@@ -103,10 +103,8 @@ it("gives every persona a priority, unread chat and announcements, a change noti
     const dashboard = await read("/api/me/communities/dashboard", cookie, communitiesDashboardSchema);
     expect(dashboard.hasCommunities, name).toBe(true);
     expect(dashboard.needsReply.length, name).toBeGreaterThan(0);
-    const unreadChat = await read("/api/me/communities/dashboard/chat", cookie, dashboardUnreadCommunitiesSchema);
-    const unreadAnnouncements = await read("/api/me/communities/dashboard/announcements", cookie, dashboardUnreadCommunitiesSchema);
-    expect(unreadChat.length, name).toBeGreaterThan(0);
-    expect(unreadAnnouncements.length, name).toBeGreaterThan(0);
+    expect(dashboard.unreadCommunityChat.length, name).toBeGreaterThan(0);
+    expect(dashboard.unreadAnnouncements.length, name).toBeGreaterThan(0);
 
     let notices = 0;
     let selected = 0;

@@ -141,47 +141,26 @@ keep the text, and hide Add a photo. The `photos-everywhere` and
 
 ### Slice 2: Communities Dashboard in one response
 
-- **Status:** in progress
-- **Merge:** after testing
+- **Status:** merged in #254
+- **Merge:** on green
 
-Authorized by the user on Dec 13, 2026, at build start.
+The Communities Dashboard loads in one request. Communities owns
+`GET /api/me/communities/dashboard` and composes it as Home is composed
+(decision 20 of Community features); Meetups' endpoint and Chat's
+`/announcements` and `/chat` under it are removed. The page has one loading
+state and one retry; a failed refresh keeps the page on screen with its own
+retry, as Home does.
 
-Reference: Virtue Crew has one crew and no cross-community dashboard, as the
-[Communities Dashboard plan](communities-dashboard.md#virtue-crew-reference)
-records. This slice changes no content on the page.
+Rules:
 
-**Outcome** Your Communities loads its Meetups, unread Announcements, and
-unread Community Chat in one request, as Home does (decision 20 of Community
-features).
-
-**Changes for members** Your Communities has one loading state and one retry
-for the whole page, where Meetups, Announcements, and Community Chat each
-have their own today. This matches Home ("One failure shows one retry").
-
-The slice covers:
-
-- One endpoint owned by Communities, which asks each area that contributes for
-  the member's communities where that area is on. An area that is on nowhere
-  runs no query. Meetups and Chat are the two contributors that decision 29
-  asks for.
-- The three existing endpoints are removed in the same PR, with their web
-  calls.
-- The comment in `apps/web-e2e/journey-scope.ts` that names the Meetups
-  dashboard API is updated.
-- No query uses a JSON function or relies on one writer at a time.
-
-Files: `libs/communities/{api,web,contracts}/src`; in `libs/chat/api/src`,
-`chat-dashboard.controller.ts`, `chat.module.ts`, and the dashboard query in
-`chat.service.ts`; in `libs/meetups/api/src`, `meetup-dashboard.controller.ts`,
-`meetups.module.ts`, and `meetups.service.ts`; `apps/api/src/app.module.ts`;
-`apps/web-e2e/journey-scope.ts`; and their specs.
-
-**Verify** API specs: one response holds all three sections; a community with
-Meetups, Chat, or Announcements off contributes nothing to that section; a
-suspended or former membership contributes nothing; another account's
-communities never appear. The feature suite still passes. The
-`communities-dashboard` and `community-switcher` browser journeys pass, and
-the page makes one dashboard request.
+- Core loads the account's active memberships once, in one read transaction,
+  and passes each area only the memberships of communities where it is on,
+  through `AreaSource.dashboard`. An area that is on nowhere is not called, and
+  an area never works out the account's communities itself.
+- An area checks its own sub-features from the membership's community row, as
+  Chat does for Announcements, with no query.
+- The response is one strict contract in `libs/communities/contracts`; a new
+  section is a new field that an area fills.
 
 ### Slice 3: Current time zone names
 

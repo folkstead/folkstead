@@ -5,7 +5,7 @@ import { chatMessageSchema } from "../../../../libs/contracts/src/chat.js";
 import { meetupDetailSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { mentionSuggestionsSchema } from "../../../../libs/contracts/src/mention.js";
 import { chatReportListSchema, chatReportReceiptSchema, chatUnreadSummarySchema, staffChatReportListSchema } from "#chat/contracts";
-import { communityUnreadTotalsSchema, dashboardUnreadCommunitiesSchema } from "#communities/contracts";
+import { communitiesDashboardSchema, communityUnreadTotalsSchema } from "#communities/contracts";
 import { invitationPreviewSchema } from "#invitations/contracts";
 import { community, membership, user } from "#platform/api/schema";
 import { chatMessage, chatReadPosition, meetupRsvp } from "../db/schema.js";
@@ -317,9 +317,10 @@ it("keeps one community's Chat switch out of another's unread totals, dashboard,
     return new Map(communityUnreadTotalsSchema.parse(await response.json()).map(({ communitySlug, unread }) => [communitySlug, unread]));
   };
   const dashboard = async (feed: "chat" | "announcements") => {
-    const response = await call("alice", `/api/me/communities/dashboard/${feed}`);
+    const response = await call("alice", "/api/me/communities/dashboard");
     expect(response.status).toBe(200);
-    return dashboardUnreadCommunitiesSchema.parse(await response.json()).map(({ communityId }) => communityId);
+    const page = communitiesDashboardSchema.parse(await response.json());
+    return (feed === "chat" ? page.unreadCommunityChat : page.unreadAnnouncements).map(({ communityId }) => communityId);
   };
   const chatUnread = async (id: string) => {
     const { announcements, community: unread } = chatUnreadSummarySchema.parse(await (await call("alice", `/api/communities/${id}/chat/unread`)).json());

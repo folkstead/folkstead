@@ -186,8 +186,7 @@ it("still counts open reports on Admin's page while Chat is off", async () => {
 
 it("opens the Communities Dashboard when no community has Chat unread, as when every community has Chat off", async () => {
   const fetcher = mockApi((path) => {
-    if (path === "/api/me/communities/dashboard") return Response.json({ hasCommunities: true, upcoming: [], needsReply: [] });
-    if (path.startsWith("/api/me/communities/dashboard/")) return Response.json([]);
+    if (path === "/api/me/communities/dashboard") return Response.json({ hasCommunities: true, upcoming: [], needsReply: [], unreadAnnouncements: [], unreadCommunityChat: [] });
     return new Response(null, { status: 404 });
   });
   await visit("/communities/dashboard");
@@ -195,5 +194,5 @@ it("opens the Communities Dashboard when no community has Chat unread, as when e
   expect(section("unread-announcements")?.textContent).toContain("You’re caught up.");
   expect(section("unread-community-chat")?.textContent).toContain("You’re caught up.");
   expect(container.querySelector('a[href*="/chat"]')).toBeNull();
-  expect(fetcher.mock.calls.some(([path]) => path === "/api/me/communities/dashboard/chat")).toBe(true);
+  expect(fetcher.mock.calls.filter(([path]) => String(path).startsWith("/api/me/communities/dashboard")).map(([path]) => path)).toEqual(["/api/me/communities/dashboard"]);
 });

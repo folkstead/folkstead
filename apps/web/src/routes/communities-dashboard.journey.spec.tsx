@@ -5,14 +5,17 @@ const dashboardCommunity = {
   communityId: "635e6d96-edfa-417a-976d-5e7df718e19f", communityName: "Sunday Table", communitySlug: "sunday-table", communityTheme: "clay", communityHasLogo: false,
 };
 
+const emptyDashboard = { hasCommunities: true, upcoming: [], needsReply: [], unreadAnnouncements: [], unreadCommunityChat: [] };
+const dashboardApi = "/api/me/communities/dashboard";
+const dashboardRequests = (fetcher: ReturnType<typeof mockApi>) => fetcher.mock.calls.filter(([path]) => String(path).startsWith(dashboardApi));
+
 const dashboardMeetup = (n: number, startAt: string, community: Partial<typeof dashboardCommunity & { communityLogoVersion: string }> = {}) => ({
   id: "5f0f2bd5-8f0e-4a41-9d7c-6c1b7d2c3a1" + n, title: "Garden swap " + n, startAt, ...dashboardCommunity, ...community,
 });
 
 it("shows the dashboard as three panels with four named sections", async () => {
   mockApi((path) => {
-    if (path === "/api/me/communities/dashboard") return Response.json({ hasCommunities: true, upcoming: [], needsReply: [] });
-    if (path.startsWith("/api/me/communities/dashboard/")) return Response.json([]);
+    if (path === dashboardApi) return Response.json(emptyDashboard);
     return new Response(null, { status: 404 });
   });
   await visit("/communities/dashboard");
@@ -41,9 +44,7 @@ it("groups dashboard meetups by local day with count pills, themed marks, and a 
     ];
     const needsReply = [dashboardMeetup(6, local(2026, 11, 14, 12, 0), { communityTheme: "berry" })];
     mockApi((path) => {
-      if (path === "/api/me/communities/dashboard") return Response.json({ hasCommunities: true, upcoming, needsReply });
-      if (path === "/api/me/communities/dashboard/announcements") return Response.json([dashboardCommunity]);
-      if (path === "/api/me/communities/dashboard/chat") return Response.json([]);
+      if (path === dashboardApi) return Response.json({ ...emptyDashboard, upcoming, needsReply, unreadAnnouncements: [dashboardCommunity] });
       return new Response(null, { status: 404 });
     });
     await visit("/communities/dashboard");
@@ -92,8 +93,8 @@ it("groups dashboard meetups by local day with count pills, themed marks, and a 
 it("shows a community's logo in its dashboard mark", async () => {
   const meetup = dashboardMeetup(1, "2040-01-15T10:00:00.000Z", { communityHasLogo: true, communityLogoVersion: "0123456789abcdef" });
   mockApi((path) => {
-    if (path === "/api/me/communities/dashboard") return Response.json({ hasCommunities: true, upcoming: [meetup], needsReply: [] });
-    return Response.json([]);
+    if (path === dashboardApi) return Response.json({ ...emptyDashboard, upcoming: [meetup] });
+    return new Response(null, { status: 404 });
   });
   await visit("/communities/dashboard");
   expect(element("section[aria-labelledby=upcoming-meetups] .community-mark img.mark", HTMLImageElement).getAttribute("src"))
@@ -106,8 +107,7 @@ it("keeps the dashboard content on screen while Refresh loads, marking its secti
   const second = Promise.withResolvers<Response>();
   let meetupCalls = 0;
   mockApi((path) => {
-    if (path === "/api/me/communities/dashboard") return ++meetupCalls === 1 ? Response.json({ hasCommunities: true, upcoming: [meetup], needsReply: [] }) : second.promise;
-    if (path.startsWith("/api/me/communities/dashboard/")) return Response.json(unread);
+    if (path === dashboardApi) return ++meetupCalls === 1 ? Response.json({ ...emptyDashboard, upcoming: [meetup], unreadAnnouncements: unread, unreadCommunityChat: unread }) : second.promise;
     return new Response(null, { status: 404 });
   });
   await visit("/communities/dashboard");
@@ -120,7 +120,7 @@ it("keeps the dashboard content on screen while Refresh loads, marking its secti
   expect(button("Refresh")?.getAttribute("aria-busy")).toBe("true");
   expect(button("Refresh")?.disabled).toBe(true);
   expect(container.querySelector("#upcoming-meetups")?.closest("section")?.getAttribute("aria-busy")).toBe("true");
-  await interact(() => second.resolve(Response.json({ hasCommunities: true, upcoming: [{ ...meetup, title: "Seed swap" }], needsReply: [] })));
+  await interact(() => second.resolve(Response.json({ ...emptyDashboard, upcoming: [{ ...meetup, title: "Seed swap" }] })));
   expect(container.textContent).toContain("Seed swap");
   expect(container.textContent).not.toContain("Garden swap 1");
   expect(container.querySelector("#upcoming-meetups")?.closest("section")?.hasAttribute("aria-busy")).toBe(false);
@@ -130,8 +130,7 @@ it("keeps the dashboard content on screen while Refresh loads, marking its secti
 it("builds the dashboard skeleton from the real row markup, with the list limit first and the last count after", async () => {
   const held = Promise.withResolvers<Response>();
   mockApi((path) => {
-    if (path === "/api/me/communities/dashboard") return held.promise;
-    if (path.startsWith("/api/me/communities/dashboard/")) return Response.json([]);
+    if (path === dashboardApi) return held.promise;
     return new Response(null, { status: 404 });
   });
   await visit("/communities/dashboard");
@@ -141,14 +140,112 @@ it("builds the dashboard skeleton from the real row markup, with the list limit 
   const skeleton = rows(section("upcoming-meetups") + " [role=status]");
   expect(skeleton).toHaveLength(5);
   expect(skeleton[0]).toEqual(["dashboard-time", "community-mark", "dashboard-row-body"]);
-  // The unread list already answered (empty) while the meetups are held, so its skeleton shows the minimum row.
-  expect(rows(section("unread-announcements") + " [role=status]")).toHaveLength(1);
+  // Nothing is remembered for the unread lists, so their skeleton shows the typical number of rows.
+  expect(rows(section("unread-announcements") + " [role=status]")).toHaveLength(3);
   expect(container.querySelectorAll(section("upcoming-meetups") + " [role=status] .skeleton[data-shape=inline]")).toHaveLength(15);
   await interact(() => held.resolve(Response.json({
-    hasCommunities: true, upcoming: [dashboardMeetup(1, "2027-03-04T18:00:00.000Z"), dashboardMeetup(2, "2027-03-04T19:00:00.000Z")], needsReply: [],
+    ...emptyDashboard, upcoming: [dashboardMeetup(1, "2027-03-04T18:00:00.000Z"), dashboardMeetup(2, "2027-03-04T19:00:00.000Z")],
   })));
   expect(container.querySelector(section("upcoming-meetups") + " [role=status]")).toBeNull();
   const loaded = rows(section("upcoming-meetups") + " ul");
   expect(loaded).toHaveLength(2);
   expect(loaded[0]).toEqual(skeleton[0]);
+});
+
+it("shows one loading state for the whole page while its one request is pending", async () => {
+  const held = Promise.withResolvers<Response>();
+  mockApi((path) => path === dashboardApi ? held.promise : new Response(null, { status: 404 }));
+  await visit("/communities/dashboard");
+  const loading = () => Array.from(container.querySelectorAll("[role=status]")).filter((region) => region.textContent === "Loading dashboard");
+  expect(loading()).toHaveLength(1);
+  expect(container.querySelector("[role=alert]")).toBeNull();
+  expect(button("Try again")).toBeUndefined();
+  await interact(() => held.resolve(Response.json(emptyDashboard)));
+  expect(loading()).toHaveLength(0);
+});
+
+it("shows one error and one Try again when the request fails, and no sections, until retrying loads the page", async () => {
+  const retry = Promise.withResolvers<Response>();
+  let calls = 0;
+  const fetcher = mockApi((path) => {
+    if (path === dashboardApi) return ++calls === 1 ? new Response(null, { status: 500 }) : retry.promise;
+    return new Response(null, { status: 404 });
+  });
+  await visit("/communities/dashboard");
+  expect(container.querySelectorAll("[role=alert]")).toHaveLength(1);
+  expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn\u2019t load your dashboard.");
+  expect(Array.from(container.querySelectorAll("button")).filter((candidate) => candidate.textContent === "Try again")).toHaveLength(1);
+  expect(container.querySelector("section[aria-labelledby]")).toBeNull();
+  await interact(() => button("Try again")?.click());
+  expect(dashboardRequests(fetcher)).toHaveLength(2);
+  expect(button("Try again")?.getAttribute("aria-busy")).toBe("true");
+  await interact(() => retry.resolve(Response.json({ ...emptyDashboard, unreadCommunityChat: [dashboardCommunity] })));
+  expect(container.querySelector("[role=alert]")).toBeNull();
+  expect(button("Try again")).toBeUndefined();
+  expect(container.querySelector("section[aria-labelledby=unread-community-chat] a")?.getAttribute("href")).toBe("/c/sunday-table/chat");
+});
+
+it("keeps the page on screen when a refresh fails, with one way to try again", async () => {
+  let calls = 0;
+  mockApi((path) => {
+    if (path === dashboardApi) return ++calls === 2 ? new Response(null, { status: 500 }) : Response.json({ ...emptyDashboard, upcoming: [dashboardMeetup(1, "2027-03-04T18:00:00.000Z")] });
+    return new Response(null, { status: 404 });
+  });
+  await visit("/communities/dashboard");
+  await interact(() => button("Refresh")?.click());
+  expect(container.textContent).toContain("Garden swap 1");
+  expect(container.querySelectorAll("[role=alert]")).toHaveLength(1);
+  expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn\u2019t refresh this page.");
+  await interact(() => button("Try again")?.click());
+  expect(container.querySelector("[role=alert]")).toBeNull();
+  expect(container.textContent).toContain("Garden swap 1");
+});
+
+it("makes one request for the whole page on load, and one more for each Refresh", async () => {
+  const fetcher = mockApi((path) => path === dashboardApi ? Response.json(emptyDashboard) : new Response(null, { status: 404 }));
+  await visit("/communities/dashboard");
+  expect(dashboardRequests(fetcher).map(([path]) => path)).toEqual([dashboardApi]);
+  await interact(() => button("Refresh")?.click());
+  expect(dashboardRequests(fetcher).map(([path]) => path)).toEqual([dashboardApi, dashboardApi]);
+});
+
+it("keeps the page on screen, busy, while Try again retries a failed refresh", async () => {
+  const meetup = dashboardMeetup(1, "2027-03-04T18:00:00.000Z");
+  const loaded = { ...emptyDashboard, upcoming: [meetup], unreadCommunityChat: [dashboardCommunity] };
+  const retry = Promise.withResolvers<Response>();
+  let calls = 0;
+  mockApi((path) => {
+    if (path !== dashboardApi) return new Response(null, { status: 404 });
+    return ++calls === 2 ? new Response(null, { status: 500 }) : calls === 3 ? retry.promise : Response.json(loaded);
+  });
+  await visit("/communities/dashboard");
+  await interact(() => button("Refresh")?.click());
+  expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn\u2019t refresh this page.");
+  await interact(() => button("Try again")?.click());
+  expect(calls).toBe(3);
+  expect(container.textContent).toContain("Garden swap 1");
+  expect(container.querySelector("section[aria-labelledby=unread-community-chat] a")).not.toBeNull();
+  expect(container.querySelector("section[aria-labelledby=upcoming-meetups]")?.getAttribute("aria-busy")).toBe("true");
+  expect(container.textContent).not.toContain("We couldn\u2019t load your dashboard.");
+  await interact(() => retry.resolve(Response.json(loaded)));
+  expect(container.querySelector("[role=alert]")).toBeNull();
+  expect(container.querySelector("section[aria-labelledby=upcoming-meetups]")?.hasAttribute("aria-busy")).toBe(false);
+  expect(container.textContent).toContain("Garden swap 1");
+});
+
+it("sends a signed-out member to sign-in when the dashboard request answers 401", async () => {
+  let signedOut = false;
+  vi.stubGlobal("fetch", vi.fn((path: string) => {
+    if (path === "/api/session") return Promise.resolve(signedOut ? new Response(null, { status: 401 }) : Response.json({ email: "north@example.test" }));
+    if (path === dashboardApi) {
+      signedOut = true;
+      return Promise.resolve(new Response(null, { status: 401 }));
+    }
+    if (path === "/api/me/communities/unread" || path === "/api/me/communities") return Promise.resolve(Response.json([]));
+    return Promise.resolve(new Response(null, { status: 404 }));
+  }));
+  const app = await visit("/communities/dashboard");
+  await interact(() => undefined);
+  expect(app.state.location.pathname).toBe("/sign-in");
+  expect(container.querySelector("section[aria-labelledby=upcoming-meetups]")).toBeNull();
 });
