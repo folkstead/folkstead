@@ -4,7 +4,7 @@
 
 Slices 1 to 6, 8, and 10 have shipped; Slice 7 was not kept. Slices 9 and 11 to
 15, carried from Virtue Crew on Dec 12, 2026, are proposed. Slices 16 and 17,
-requested on Dec 12, 2026, are proposed.
+requested on Dec 12, 2026, have shipped.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
@@ -706,24 +706,32 @@ the [migration plan](virtue-crew-migration.md).
 
 ## Slices 16 and 17: RSVP clarity and attendance sharing
 
-Requested by the user on Dec 12, 2026, after using a Meetup's page: the RSVP
-answers are not prominent, the selected answer is hard to see, and the "Share
-my attendance with this community" checkbox starts unticked, which nudges
-members not to share. The user confirmed the direction below, including both
-decisions in Slice 17. Neither slice is authorized for implementation yet.
+Requested by the user on Dec 12, 2026, after using a Meetup's page, and built in
+#222 and #227. The full slice text is in those PRs.
 
-Reference: Virtue Crew's
-[`RsvpControls`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L1483-L1583)
-at `129cfe1` shows Yes, Maybe, and No as large buttons, each with an icon
-(check, question mark, cross), marks the chosen one with `aria-pressed`, and
-states "Your reply: Yes" or "Awaiting your reply" under them. It has no
-per-reply sharing choice. Folkstead keeps its explicit **Save RSVP** step,
-because hybrid replies also choose how to join and the save is revision-checked.
+### RSVP and attendance rules
 
-Today the answers are radio inputs hidden behind plain text spans
-(`libs/meetups/web/src/rsvp-controls.tsx`), styled in `meetups.css` with only a
-text colour change when selected. `.theme-list` hides the input, but the spans
-do not use `.theme-option`, so nothing draws a button.
+- **Answers.** The RSVP answers stay a native radio group, styled as the shared
+  `.theme-list--prominent` tiles in `apps/web/src/styles.css`. The reply is a
+  draft until **Save RSVP**, because hybrid replies also choose how to join
+  and the save is revision-checked. The status line shows the saved reply, not
+  the draft. The selection never depends on colour alone.
+- **Attendance sharing.** One setting per community membership, stored by
+  Meetups in `meetup_attendance_sharing`, and on when no row exists. It
+  applies when attendance is read, to every reply, so the RSVP no longer
+  carries a sharing choice. Attendee lists name Yes and Maybe respondents whose
+  setting is on, and never No or unanswered replies. Consent is never inferred
+  from another community.
+- **Saving the setting.** `GET` and `PUT /api/communities/:id/attendance-sharing/me`
+  act on the caller's own active membership. The `PUT` carries `expectedShown`
+  and is refused as stale when the saved value has moved.
+- **Chat notices** read the setting when they publish.
+  `MeetupChat.attendanceSharingChanged` updates live notices in the same
+  transaction as the save.
+- **Profile composition.** The profile page takes the Privacy section as a
+  composed panel, `profileRoutes(community, { privacy })`, so Profile never
+  imports Meetups. It sits in the Edit Profile `settings` slot beside
+  Available to Call.
 
 ## 16. Prominent RSVP answers
 
@@ -732,49 +740,9 @@ do not use `.theme-option`, so nothing draws a button.
 - **Gates:** none; the user reviewed the mockup on Dec 12, 2026
 - **Parity:** M1
 
-Authorized by the user on Dec 12, 2026, in a `/folkstead-build` run, with merge on green.
-
-**Outcome** On a Meetup's page, **Can you make it?** shows Yes, Maybe, and No
-as three large, equal buttons that read as the main action of the section, and
-the chosen answer is unmistakable before and after saving.
-
-The slice covers:
-
-- Each answer is a full-width tile at least 64px tall with an icon and its
-  label, three across at phone width. Keep the native radio group for keyboard
-  and screen readers, with a visible focus ring.
-- The chosen answer fills with the community's primary colour, shows a check
-  mark, and has a stronger border. The selected state never depends on colour
-  alone. Unselected tiles get a hover state; disabled tiles look disabled.
-- Under the group, a status line states the saved reply in words: "Your reply:
-  Yes · In person", or "Awaiting your reply". An unsaved change keeps the
-  draft selection visible and the status line on the saved reply, so the
-  difference is clear.
-- Use theme tokens only, and check both light and dark modes and all community
-  themes for contrast.
-
-**Verify** Component tests for the selected state, the status line before and
-after saving, and an unsaved change. The Meetups journey selects each answer by
-role and checks the status line. Phone-width preview: all three tiles fit on
-one row without wrapping text, the selected tile is obvious in light and dark
-modes, and keyboard focus is visible.
-
-**Implementation notes** The answers reuse the shared `.theme-list` radio tiles
-with a `.theme-list--prominent` modifier in `apps/web/src/styles.css`: a column
-layout at least 64px tall, a hover state on unselected tiles, and, when chosen,
-a `--primary` fill with `--primary-foreground` text, an inner ring, and a check
-badge. The radios stay native inputs inside their labels, so arrow keys, the
-accessible names "Yes", "Maybe", and "No", and the shared focus ring are
-unchanged. The status line under the tiles reads the saved reply, not the
-draft, and the answer group points at it with `aria-describedby`. The icons are
-`check`, `help`, and `x` from `libs/ui/src/icons.tsx`.
-
-Carried forward from Virtue Crew's `RsvpControls`: large equal answer buttons
-with a check, question mark, and cross, and the "Your reply" or "Awaiting your
-reply" line. Intentional differences: Folkstead keeps a radio group instead of
-`aria-pressed` buttons because the reply is a draft until **Save RSVP**; the
-status line adds the saved participation mode; and selection is also marked by
-a check badge, not only by colour.
+**Can you make it?** shows Yes, Maybe, and No as large tiles, with a filled,
+checked selection and a "Your reply" status line for the saved answer. See
+[RSVP and attendance rules](#rsvp-and-attendance-rules).
 
 ## 17. Attendance sharing from privacy settings
 
@@ -783,88 +751,10 @@ a check badge, not only by colour.
 - **Gates:** none
 - **Parity:** M6, C15
 
-Authorized by the user on Dec 12, 2026, in a `/folkstead-build` run, with merge on green.
-
-**Outcome** Whether a member's name shows on Meetups they attend comes from one
-per-community privacy setting, on by default, instead of a checkbox on every
-reply.
-
-Decisions confirmed by the user on Dec 12, 2026:
-
-1. A new **Show my name on Meetups I'm attending** setting, per community
-   membership, defaults on. This replaces the per-reply "defaults off" choice
-   in the [Meetups and Chat](meetups-and-chat.md) baseline. Consent is still
-   never inferred from another community.
-2. The setting applies when attendance is read, to every reply, including
-   replies already saved. Turning it off hides the member's name everywhere at
-   once. The live site runs only the public demo, so no real member's earlier
-   choice is overridden.
-3. The setting lives in a **Privacy** section on the member's own community
-   profile page (`/c/<slug>/profile`), not on a separate settings page.
-
-The slice covers:
-
-- Store the setting on the member, owned by the Meetups feature, so platform
-  code does not learn about Meetups. A missing row means on. Expose read and
-  update endpoints scoped to the member's own active membership, with the usual
-  community isolation and stale-write protection.
-- Remove `shareAttendance` from the RSVP request and stored reply, with a
-  migration. The attendee list names Yes and Maybe respondents whose setting is
-  on. Counts are unchanged, and No and unanswered replies are still never
-  listed.
-- The RSVP form drops the checkbox. For Yes and Maybe it shows one line instead:
-  "Your name will appear on the attendee list." or "Your name is hidden from
-  the attendee list.", linking to the Privacy section.
-- Community Chat attendance notices read the same setting when they publish.
-  Changing the setting updates the member's live notices in that community, as
-  changing the per-reply choice does today.
-- The profile page composes the setting from the Meetups feature, so the
-  Profile feature does not import Meetups directly.
-- Update the demo data, the [Meetups and Chat](meetups-and-chat.md) baseline
-  wording, and parity row M6 in the same PR.
-
-**Verify** API tests: the default is on; the setting changes the attendee list
-for existing replies in both directions; another community's setting has no
-effect; a suspended or revoked member cannot change it; a stale write is
-rejected. Chat tests: a notice published after the setting is turned off names
-no one, and turning the setting off updates a live notice. Browser journeys:
-answer Yes and see your name on the attendee list without ticking anything;
-turn the setting off on the profile page and see the name gone from the
-Meetup; turn it on again. Phone-width preview of the RSVP form and the Privacy
-section.
-
-**Implementation notes** Meetups stores the setting in
-`meetup_attendance_sharing`, one row per membership, written only when the
-member saves it; a missing row means on. The migration drops
-`meetup_rsvp.share_attendance` without copying it, as decision 2 allows.
-`GET` and `PUT /api/communities/:id/attendance-sharing/me` read and save it for
-the caller's own active membership. The save carries `expectedShown` and is
-refused as stale when the saved value has moved, following the community
-settings' expected-value pattern. The Meetup detail reports the viewer's own
-setting so the RSVP form can say whether their name appears.
-
-Community Chat reads the setting when an attendance notice publishes, and
-`MeetupChat.attendanceSharingChanged` updates the member's live notices in the
-same transaction as the save, then wakes the community's Chat. An RSVP no
-longer changes a notice's sharing.
-
-The profile route takes the Privacy section as a composed panel with its own
-loader (`profileRoutes(community, { privacy })`), the way `membersRoutes`
-takes Chat's Message action, so the Profile feature never imports Meetups. The
-app passes the Meetups panel. The RSVP line links to `#privacy` on the profile
-page.
-
-Virtue Crew reference, checked at `129cfe1`:
-[`RsvpControls`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L1483-L1583)
-has no sharing choice, and the
-[Meetup detail](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L1314-L1349)
-names every Yes, Maybe, and No respondent to all members. Chat attendance
-notices are a per-viewer display choice (`includesAttendance` in
-[`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L132-L134)),
-not the attendee's choice. There's no member privacy setting to carry forward.
-The intentional difference is that Folkstead still asks for each member's
-consent, per community. It keeps No replies unlisted, and now defaults the
-consent on from one setting.
+A per-community **Show my name on Meetups I'm attending** setting, on by
+default in the Privacy section of the member's profile, replaces the RSVP
+sharing checkbox for attendee lists and Chat attendance notices. See
+[RSVP and attendance rules](#rsvp-and-attendance-rules).
 
 ## Later candidates and boundaries
 
