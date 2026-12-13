@@ -3,6 +3,7 @@ import { z } from "zod";
 export const meetupModeSchema = z.enum(["in-person", "online", "hybrid"]);
 export const meetupParticipationModeSchema = z.enum(["in-person", "online"]);
 export const meetupAnswerSchema = z.enum(["yes", "maybe", "no"]);
+export const meetupDeclineReasonSchema = z.enum(["time", "place", "not-this-time"]);
 export const meetupViewSchema = z.enum(["upcoming", "past"]);
 
 export const localStartSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/, "Enter a date and time.");
@@ -61,15 +62,22 @@ const rsvpFields = z.object({
   answer: meetupAnswerSchema.nullable(),
   participationMode: meetupParticipationModeSchema.nullable(),
   shareAttendance: z.boolean(),
+  /** Why a member said No. Optional, and only with No. */
+  declineReason: meetupDeclineReasonSchema.nullable(),
 });
 
 export const meetupRsvpSchema = rsvpFields.extend({
+  /** Optional in the request so a tab opened before reasons existed still saves. Read as null. */
+  declineReason: meetupDeclineReasonSchema.nullable().default(null),
   proposalRevision: versionSchema,
   expectedRsvpVersion: rsvpVersionSchema,
 }).strict().refine(
   ({ answer, participationMode, shareAttendance }) =>
     answer === "yes" || answer === "maybe" || (participationMode === null && !shareAttendance),
   { path: ["answer"], message: "Only Yes and Maybe can share attendance or select a participation mode." },
+).refine(
+  ({ answer, declineReason }) => declineReason === null || answer === "no",
+  { path: ["declineReason"], message: "Only No can have a reason." },
 );
 
 export const saveMeetupFeedbackSchema = z.strictObject({
@@ -119,6 +127,10 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
     displayName: z.string(), answer: z.enum(["yes", "maybe"]), participationMode: meetupParticipationModeSchema,
   })),
   awaitingReplyCount: z.int().nonnegative().nullable(),
+  /** Totals of the reasons given with No. Only the organizer and owners receive them, and never who chose what. */
+  declineReasons: z.strictObject({
+    time: z.int().nonnegative(), place: z.int().nonnegative(), notThisTime: z.int().nonnegative(), none: z.int().nonnegative(),
+  }).nullable(),
   ownRsvp: rsvpFields.extend({ version: rsvpVersionSchema }),
   canEdit: z.boolean(),
   canReschedule: z.boolean(),
@@ -164,6 +176,7 @@ export type UpdateMeetup = z.infer<typeof updateMeetupSchema>;
 export type MeetupTransition = z.infer<typeof meetupTransitionSchema>;
 export type SaveMeetupFeedback = z.infer<typeof saveMeetupFeedbackSchema>;
 export type MeetupFeedback = z.infer<typeof meetupFeedbackSchema>;
+export type MeetupDeclineReason = z.infer<typeof meetupDeclineReasonSchema>;
 export type MeetupRsvp = z.infer<typeof meetupRsvpSchema>;
 export type MeetupListQuery = z.infer<typeof meetupListQuerySchema>;
 export type MeetupSummary = z.infer<typeof meetupSummarySchema>;

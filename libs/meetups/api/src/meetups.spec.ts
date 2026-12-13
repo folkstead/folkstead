@@ -52,7 +52,7 @@ const schedule = {
 const hybrid = { ...schedule, mode: "hybrid", meetingUrl: "https://meet.example.test/room" };
 const online = { ...hybrid, mode: "online", location: "" };
 const reply = {
-  proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: null, shareAttendance: false,
+  proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: null, shareAttendance: false, declineReason: null,
 };
 
 function send(method: string, url: string, json: object, cookie = owner, key = randomUUID()) {
@@ -194,7 +194,7 @@ it("counts active replies and exposes only opt-in community-local attendance", a
   expect((await send("PUT", url + "/rsvp", { ...reply, participationMode: "online" }, participant)).status).toBe(200);
   expect(await details(url)).toMatchObject({ counts: { yes: 1, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: 0 });
   expect(await details(url, participant)).toMatchObject({
-    ownRsvp: { answer: "yes", participationMode: "online", shareAttendance: false, version: 1 },
+    ownRsvp: { answer: "yes", participationMode: "online", shareAttendance: false, declineReason: null, version: 1 },
     awaitingReplyCount: null,
   });
   expect((await send("PUT", url + "/rsvp", {
@@ -431,7 +431,7 @@ it("projects private current replies and full-community upcoming priorities inde
     expect(response.status).toBe(200);
     const body: unknown = await response.json();
     expect(body).toHaveProperty("needsReply");
-    for (const field of ["attendees", "counts", "ownRsvp", "participationMode", "shareAttendance"]) {
+    for (const field of ["attendees", "counts", "ownRsvp", "participationMode", "shareAttendance", "declineReason", "declineReasons"]) {
       expect(body).not.toHaveProperty("items.0." + field);
       expect(body).not.toHaveProperty("needsReply.0." + field);
       expect(body).not.toHaveProperty("nextConfirmed." + field);

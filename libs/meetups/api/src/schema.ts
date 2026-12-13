@@ -37,6 +37,8 @@ export const meetupRsvp = sqliteTable("meetup_rsvp", {
   answer: text("answer", { enum: ["yes", "maybe", "no"] }),
   participationMode: text("participation_mode", { enum: ["in-person", "online"] }),
   shareAttendance: integer("share_attendance", { mode: "boolean" }).notNull(),
+  // Why a No was given. Only counted for the organizer and owners, never shown with a name.
+  declineReason: text("decline_reason", { enum: ["time", "place", "not-this-time"] }),
   version: integer("version").notNull(),
   // When a Yes becomes a Community Chat attendance notice; cleared if the answer leaves Yes first, or once handled.
   chatNoticeDueAt: integer("chat_notice_due_at", { mode: "timestamp_ms" }),

@@ -239,6 +239,13 @@
       "when": 1797096259352,
       "tag": "0033_chat_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1797146663886,
+      "tag": "0034_meetup_decline_reason",
+      "breakpoints": true
     }
   ]
 }

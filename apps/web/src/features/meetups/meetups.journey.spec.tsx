@@ -175,12 +175,12 @@ it("keeps a draft reply on refresh and requires fresh consent on a new proposal"
   await interact(() => select("participationMode", "in-person"));
   await interact(submit);
   expect(fetcher.mock.calls.find(([url]) => url === meetupApi + "/rsvp")?.[1]?.body).toBe(JSON.stringify({
-    answer: "yes", participationMode: "in-person", shareAttendance: false, proposalRevision: 2, expectedRsvpVersion: 0,
+    answer: "yes", participationMode: "in-person", shareAttendance: false, declineReason: null, proposalRevision: 2, expectedRsvpVersion: 0,
   }));
 });
 
 it("retries a lost clear-RSVP response after refresh shows the reply was cleared", async () => {
-  const replied: MeetupDetail["ownRsvp"] = { answer: "yes", participationMode: "online", shareAttendance: true, version: 1 };
+  const replied: MeetupDetail["ownRsvp"] = { answer: "yes", participationMode: "online", shareAttendance: true, declineReason: null, version: 1 };
   let detail = { ...meetupFixture, ownRsvp: replied, canRsvp: true, canEdit: false, canReschedule: false };
   const fetcher = mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
@@ -202,7 +202,7 @@ it("retries a lost clear-RSVP response after refresh shows the reply was cleared
   await interact(() => retry?.click());
   const requests = fetcher.mock.calls.filter(([url]) => url === meetupApi + "/rsvp").map(([, init]) => init);
   expect(requests).toHaveLength(2);
-  expect(requests[0]?.body).toBe('{"answer":null,"participationMode":null,"shareAttendance":false,"proposalRevision":1,"expectedRsvpVersion":1}');
+  expect(requests[0]?.body).toBe('{"answer":null,"participationMode":null,"shareAttendance":false,"declineReason":null,"proposalRevision":1,"expectedRsvpVersion":1}');
   expect(requests[1]?.body).toBe(requests[0]?.body);
   expect(new Headers(requests[1]?.headers).get("idempotency-key")).toBe(new Headers(requests[0]?.headers).get("idempotency-key"));
   expect(container.textContent).toContain("RSVP cleared.");

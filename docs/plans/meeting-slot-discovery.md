@@ -174,21 +174,65 @@ community's separate totals, and a community where nobody has shared.
 
 ## Slice 3: Decline reason
 
-- **Status:** authorized on Dec 11, 2026
-- **Gates:** mockup review of where the organizer sees the totals
+- **Status:** merged in #219
 - **Parity:** M7
 
 A member who answers No can give a reason with one press; the organizer sees
 totals.
 
-- When a member answers No, show the reasons as buttons under the question
-  "What's in the way?", marked optional, with the line "The organizer sees
-  how many chose each reason, never who." One press chooses a reason and a
-  second press clears it. A member can choose one at most.
-- Reasons: "The time doesn't work", "The place doesn't work", and "Not for me
-  this time". Hide the place reason for online Meetups.
-- The reason saves with the existing **Save RSVP** action.
-- The organizer sees totals per reason only.
+On Dec 12, 2026 the user approved option A of the mockup: totals in the
+Attendance panel, and a prompt to change the time when that is the leading
+reason.
+
+- **Member.** When a member answers No, the RSVP form shows "What's in the
+  way? (optional)" with the line "The organizer sees how many chose each
+  reason, never who." The reasons are full-width toggle buttons of at least
+  44px, each with a check mark when chosen: "The time doesn't work", "The
+  place doesn't work", and "Not for me this time". One press chooses a
+  reason, a second press clears it, and choosing another replaces it. The
+  place reason is hidden for online Meetups.
+- **Saving.** The reason saves with the existing **Save RSVP** action and its
+  retry protection. Changing the answer away from No clears it, in the form
+  and on the server.
+- **Organizer.** Under the Yes, Maybe, and No counts, the Attendance panel
+  shows "Why people said No": a total for each reason that applies to the
+  Meetup, a "No reason given" total, and "Totals only. Nobody's reason is
+  shown." The organizer and community owners see it once someone has said
+  No. Other members see only the three counts.
+- **Prompt.** When "The time doesn't work" has more than each other reason,
+  the organizer also sees "Most who said No say the time doesn't work." with
+  **Change the time**, which opens the existing edit form, where suggested
+  times help pick a new one. Owners see the totals without the prompt.
+- **Storage.** A nullable `decline_reason` on `meetup_rsvp`, so a reason
+  belongs to one membership's reply to one proposal revision. A reschedule
+  starts a new revision, so earlier reasons stop counting with earlier
+  replies.
+- **API.** `PUT .../rsvp` accepts `declineReason`, one of `time`, `place`,
+  and `not-this-time`, or null. The contract rejects a reason with any answer
+  but No, and the server rejects `place` for an online Meetup. The Meetup
+  detail response carries `declineReasons` totals for the organizer and
+  owners and null for everyone else. Totals count active members' current
+  replies only and never include names or member ids.
+
+Reference: Virtue Crew at `129cfe19776d396367aba4bea42b42416d7152ee` has no
+decline reasons. Checked:
+[the RSVP write](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L740-L780),
+which stores only the answer, and
+[the organizer's Replies panel](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L1405-L1420),
+which shows Can make it, Maybe, Can't make it, and Awaiting reply only to
+the organizer, beside the way to propose a replacement time. Carried
+forward: organizer-only totals beside the way to change the time.
+Intentional differences: the reason itself, and owners seeing the totals
+too, as the plan's boundaries require. Verify with the browser journey
+below.
+
+Verification: contract tests for reason values and a reason with Yes or
+Maybe. API tests for the place reason on an online Meetup, totals for the
+organizer and owners, null totals for other members, no member ids,
+isolation between communities, the reason cleared when the answer leaves
+No, and a retried save. Component tests for both views. A browser journey
+at 320px with no horizontal scrolling and at desktop width: a member
+declines with a reason and the organizer sees the totals and the prompt.
 
 ## Slice 4: Available to call
 
@@ -257,9 +301,6 @@ date, not only a day of the week, for a clash to mean anything.
   reply as today.
 
 ## Open questions
-
-- Where the decline reason totals appear for the organizer, and whether they
-  prompt an offer of other times (Slice 3).
 
 Decided on Dec 11, 2026: the hours each time of day covers, the three decline
 reasons with one choice at most, one grid per account in place of one per

@@ -8,7 +8,7 @@ import { Icon } from "@folkstead/ui/icons";
 import { isNative, NoticeContext, urls } from "#platform/web";
 import { stageChatMeetup } from "#messaging/web";
 import { formatMeetupCalendar } from "./meetup-calendar";
-import { answerLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
+import { answerLabels, declineReasonLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
 import { useDeviceCalendar } from "./device-calendar/use-device-calendar";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { UsualTimesReminderLine } from "#usual-times/web";
@@ -42,6 +42,9 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
   const version = attempt?.version;
   const stale = version !== undefined && version !== meetup.version;
   const cancellationStale = cancelling !== undefined && cancelling.version !== meetup.version;
+  const reasons = meetup.declineReasons;
+  const showReasons = reasons !== null && meetup.counts.no > 0;
+  const timeLeads = reasons !== null && reasons.time > reasons.place && reasons.time > reasons.notThisTime;
   const joinUrl = /^https:\/\//i.test(meetup.meetingUrl) && meetup.canJoin ? meetup.meetingUrl : undefined;
 
   useEffect(() => {
@@ -182,6 +185,20 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
               ))}
             </dl>
             {meetup.awaitingReplyCount !== null && <p className="hint">Awaiting replies: {meetup.awaitingReplyCount}</p>}
+            {reasons && showReasons && <div className="decline-totals">
+              <h3>Why people said No</h3>
+              <dl className="decline-total-rows">
+                <div><dt>{declineReasonLabels.time}</dt><dd>{reasons.time}</dd></div>
+                {meetup.mode !== "online" && <div><dt>{declineReasonLabels.place}</dt><dd>{reasons.place}</dd></div>}
+                <div><dt>{declineReasonLabels["not-this-time"]}</dt><dd>{reasons.notThisTime}</dd></div>
+                <div><dt>No reason given</dt><dd>{reasons.none}</dd></div>
+              </dl>
+              <p className="hint">Totals only. Nobody’s reason is shown.</p>
+              {meetup.canReschedule && timeLeads && <div className="decline-prompt">
+                <p>Most who said No say the time doesn’t work.</p>
+                <Button asChild variant="secondary"><Link to="/c/$slug/meetups/$meetupId/edit" params={params}>Change the time</Link></Button>
+              </div>}
+            </div>}
             {meetup.attendees.length > 0 && <ul className="stack-tight meetup-attendees">{meetup.attendees.map((person, index) => (
               <li key={index}>{person.displayName} <span className="hint">· {answerLabels[person.answer]} · {modeLabels[person.participationMode]}</span></li>
             ))}</ul>}

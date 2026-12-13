@@ -313,7 +313,7 @@ test("a member meets again from a completed meetup without copying its date, pla
     const sourcePath = `/c/${community.slug}/meetups/${id}`;
     expect((await page.request.put(`${apiPath}/${id}/rsvp`, {
       headers: headers(),
-      data: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: "online", shareAttendance: false },
+      data: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: "online", shareAttendance: false, declineReason: null },
     })).status()).toBe(200);
     expect((await member.request.post(`${apiPath}/${id}/confirm`, {
       headers: { origin: new URL(member.url()).origin, "idempotency-key": randomUUID() }, data: { expectedVersion: 1 },

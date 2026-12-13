@@ -3,7 +3,7 @@ import { eq, and } from "drizzle-orm";
 import { chatEmojis } from "../../../../libs/contracts/src/chat.js";
 import type { ChatEmoji, ChatFeed } from "../../../../libs/contracts/src/chat.js";
 import { meetupNoticeChangeSchema, meetupTimeOptions } from "../../../../libs/contracts/src/meetup.js";
-import type { MeetupNoticeChange } from "../../../../libs/contracts/src/meetup.js";
+import type { MeetupDeclineReason, MeetupNoticeChange } from "../../../../libs/contracts/src/meetup.js";
 import { allowsCommunityMembers, allowsSelectedMembers, isProfileDateValue } from "#profile-dates/contracts";
 import type { ProfileDateFormat, ProfileDateSharing } from "#profile-dates/contracts";
 import { recordChatChange } from "#chat/api";
@@ -22,10 +22,11 @@ const day = 24 * hour;
 export const demoTimeZone = "America/New_York";
 const planningZone = demoTimeZone;
 
-type Answer = "yes" | "maybe" | "no";
 type Mode = "in-person" | "online" | "hybrid";
-/** Member display name, answer, whether attendance is shared, and the chosen way to join a hybrid meetup. */
-type RsvpSeed = [member: string, answer: Answer, shareAttendance?: boolean, participation?: "in-person" | "online"];
+/** Member display name, answer, whether attendance is shared, and the chosen way to join a hybrid meetup. A No may carry a reason instead. */
+type RsvpSeed =
+  | [member: string, answer: "yes" | "maybe", shareAttendance?: boolean, participation?: "in-person" | "online"]
+  | [member: string, answer: "no", declineReason?: MeetupDeclineReason];
 /** Member display name, hours after the thread opened, and the reply. */
 type ReplySeed = [member: string, hoursLater: number, body: string];
 type WhenSeed = { inDays: number; at: string };
@@ -135,14 +136,18 @@ export function seedContent(
     }).run();
 
     function recordRsvps(rsvps: RsvpSeed[], revision: number) {
-      for (const [name, answer, share = false, chosen] of rsvps) {
+      for (const rsvp of rsvps) {
+        const [name, answer] = rsvp;
+        const share = rsvp[1] === "no" ? false : rsvp[2] ?? false;
+        const chosen = rsvp[1] === "no" ? undefined : rsvp[3];
+        const declineReason = rsvp[1] === "no" ? rsvp[2] ?? null : null;
         const memberId = member(name);
         if (memberId === organizerId) throw new Error("The organizer does not reply to their own meetup: " + name);
         const attending = answer !== "no";
         const participationMode = !attending ? null : seed.mode === "hybrid" ? chosen ?? "in-person" : seed.mode;
         tx.insert(schema.meetupRsvp).values({
           communityId, meetupId: id, memberId, proposalRevision: revision, answer, participationMode,
-          shareAttendance: attending && share, version: 1,
+          shareAttendance: attending && share, declineReason, version: 1,
         }).run();
       }
     }

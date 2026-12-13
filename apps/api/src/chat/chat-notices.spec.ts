@@ -80,7 +80,7 @@ async function openScenario(options: { attendanceNoticeDelayMs?: number } = {}) 
       method: "PUT", cookie: cookie(person), headers: { "idempotency-key": randomUUID() },
       json: {
         proposalRevision: current.proposalRevision, expectedRsvpVersion: current.ownRsvp.version, answer,
-        participationMode: answer === "no" ? null : "in-person", shareAttendance: answer === "no" ? false : share,
+        participationMode: answer === "no" ? null : "in-person", shareAttendance: answer === "no" ? false : share, declineReason: null,
       },
     });
     expect(response.status).toBe(200);
