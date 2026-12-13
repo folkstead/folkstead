@@ -347,7 +347,7 @@ costs one query for each contributing feature.
 
 ### Slice 3: Tabs, Home, and background work from the feature records
 
-- **Status:** in progress
+- **Status:** merged in #236
 - **Depends on:** Slice 1
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
