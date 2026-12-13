@@ -35,6 +35,8 @@ interface Place {
   place: PlaceFeature;
   /** A member whose membership the specs suspend, and for Direct Messages a participant. */
   suspendee: DirectName;
+  /** An active member who is not a participant of the place's conversation, for Direct Messages. */
+  bystander?: DirectName;
   uploadUrl: (communityId: string) => string;
   /** Each way to send a post with a photo: a topic and a reply in Discussions. */
   sends: ((name: DirectName, photoId: string, communityId: string) => Promise<Response>)[];
@@ -65,6 +67,7 @@ const placeTable: Place[] = [{
   photos: "direct-message-photos",
   place: "direct-messages",
   suspendee: "bob",
+  bystander: "carol",
   uploadUrl: (id) => `${f.base(id)}/${conversationId}/photos`,
   sends: [(name, photoId, id) => f.send(name, conversationId, "With a photo", { photoId }, randomUUID(), id)],
   plain: (name, id) => f.send(name, conversationId, "Text only", {}, randomUUID(), id),
@@ -171,6 +174,7 @@ describe.each(ways)("while the photo switch is %s", (_title, who) => {
       const missing = randomUUID();
       const outsiders = ["other", "staff"] as const;
       const before = await Promise.all(outsiders.map((name) => refusals(place, name, f.communityId)));
+      const bystanderBefore = place.bystander ? await refusals(place, place.bystander, f.communityId) : undefined;
       await whileOff(who, place.photos, async () => {
         const read = await f.app.request(seen, { cookie: f.cookies.alice });
         expect(await answer(read)).toEqual([404, "CHAT_PHOTO_NOT_FOUND"]);
@@ -181,7 +185,13 @@ describe.each(ways)("while the photo switch is %s", (_title, who) => {
           expect(answers).toEqual(before[index]);
           expect(answers.map(([, code]) => code)).not.toContain(chatPhotosOffCode);
         }
-        // A suspended or former member of this community, and for Direct Messages a member who is no participant.
+        // An active member who is not a participant of the conversation gets what they got with photos on, not the photos-off code.
+        if (place.bystander) {
+          const answers = await refusals(place, place.bystander, f.communityId);
+          expect(answers).toEqual(bystanderBefore);
+          expect(answers.map(([, code]) => code)).not.toContain(chatPhotosOffCode);
+        }
+        // A suspended or former member of this community.
         for (const status of ["suspended", "revoked"] as const) {
           f.setStatus(place.suspendee, status);
           try {

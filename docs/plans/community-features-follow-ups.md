@@ -80,64 +80,27 @@ Slices 4 to 7 change nothing a member sees.
 
 ### Slice 1: One answer when photos are off
 
-- **Status:** in progress
-- **Merge:** after testing
+- **Status:** merged in #257
+- **Merge:** on green
 
-Authorized by the user on Dec 13, 2026, at build start.
+With photos off in Community Chat, Direct Messages, or Discussions, a member
+who adds or sends a photo reads "Photos are turned off in \<place\>.", keeps
+their text and photo in the composer, and is no longer offered Add a photo.
+Upload and send answer 404 `CHAT_PHOTOS_DISABLED` (`chatPhotosOffCode` in the
+chat contracts), for a switch the owner turned off or staff locked.
 
-Reference: Virtue Crew has no switch for photos in a place. A code search at
-`129cfe1` for `photosEnabled`, `PHOTOS_DISABLED`, and `chatPhotos` found
-nothing, and the photo mentions in `client/src/admin.tsx` are report evidence.
-There is no equivalent to carry forward.
+Rules:
 
-**Outcome** A member who is writing a post with a photo when the owner turns
-photos off reads "Photos are turned off in Community Chat.", "in direct
-messages.", or "in Discussions.", and keeps their text (decision 1).
-
-**Changes for members** In Chat and Direct Messages, a post whose photo can
-no longer be sent stops showing "Failed to send" with Retry. The text and the
-photo return to the composer with the line above, and Add a photo goes. In all
-three places, "We couldn’t send this photo. Add it again." no longer appears
-for photos turned off.
-
-What a member reads on `master` depends on the place and the moment:
-
-| Moment | Chat and Direct Messages | Discussions |
-| --- | --- | --- |
-| The photo is uploaded after the switch | 404 `CHAT_PHOTO_NOT_FOUND`: "We couldn’t send this photo. Add it again." | The same |
-| The photo was uploaded before, and the post is sent after | 404 `COMMUNITY_NOT_FOUND`: "Failed to send" with a Retry that cannot succeed | 403 `CHAT_PHOTOS_DISABLED`: "Photos are turned off in Discussions." |
-
-The slice covers:
-
-- Upload and send answer 404 with one code for photos off, in all three
-  places, for a switch turned off by the owner or locked by staff. Reading a
-  photo keeps its plain 404. With the place itself off (Chat, Direct Messages,
-  or Discussions), every answer stays the plain 404 of a missing community.
-- The photo store all three places upload through
-  (`libs/chat/api/src/chat-photos.service.ts`) turns every 404 from a place's
-  check into `CHAT_PHOTO_NOT_FOUND` today. It lets this one code through.
-- Chat and Direct Messages return the text and photo to the composer with the
-  line, as Discussions does, and stop offering Add a photo. "Failed to send"
-  with Retry stays for failures a retry can fix.
-- The "chat" and "direct" place names in `libs/messaging/web` become used, so
-  they stay. The earlier idea of dropping them no longer applies.
-- Found while planning: two specs stub answers the server cannot give. The
-  Discussions journey spec stubs a 403 on upload
-  (`discussion-photos.journey.spec.tsx`), and `chat-photos.spec.tsx` stubs a
-  403 for Chat. Both change to the real answer.
-
-Files: in `libs/chat/api/src`, `chat-photos.service.ts` and the photo check
-in `chat.service.ts`; `libs/direct-messages/api/src/direct-messages.service.ts`;
-`libs/discussions/api/src/conversations.service.ts`;
-`libs/messaging/web/src/message-photo.tsx`; `libs/chat/web/src/chat.tsx`; and
-their specs, with the photo specs in `apps/api/src` and `apps/web/src`.
-
-**Verify** API specs for each place, off by the owner and locked by staff:
-upload and send answer 404 with the code, a post without a photo still saves,
-a non-member and a member of another community get the plain 404, and the
-place itself off gives the plain 404. Web specs for each place show the line,
-keep the text, and hide Add a photo. The `photos-everywhere` and
-`chat-sub-features` browser journeys pass.
+- Each place calls `requirePhotos` from `#messaging/api` only after its
+  membership check and its own switch. Everyone but an active member of a
+  place that is on gets the answer they got before, the same as for a
+  community that does not exist.
+- The photo store passes this one code through; every other 404 from a place's
+  check, and every refusal to read a photo, stays `CHAT_PHOTO_NOT_FOUND`.
+- In the shared feature suite, `ownOffCode` is the code an endpoint answers
+  when its own feature is off; `offCode` applies while a feature above it is.
+- Chat's composer hides Add a photo after this refusal until the page reloads,
+  as `useFormPhoto` does for Discussions.
 
 ### Slice 2: Communities Dashboard in one response
 
