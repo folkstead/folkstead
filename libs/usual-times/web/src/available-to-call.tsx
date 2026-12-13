@@ -3,8 +3,9 @@ import { useContext, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { availableToCallSettingSchema, saveAvailableToCallSchema } from "#usual-times/contracts";
 import type { AvailableToCallSetting as Setting } from "#usual-times/contracts";
+import type { MemberSettingPart } from "#platform/web";
 import { InlineError } from "@folkstead/ui/controls";
-import { accessDenied, api, ApiError, communityPath, memberSetting, NoticeContext, useAction } from "#platform/web";
+import { accessDenied, api, ApiError, communityPath, NoticeContext, useAction } from "#platform/web";
 import { deviceTimeZone, putJson } from "./use-usual-times-save";
 
 const failure = "We couldn’t save that. Try again.";
@@ -62,10 +63,8 @@ export function AvailableToCallSetting({ community, initial, onAccessDenied }: {
   );
 }
 
-/** Available to call on Edit Profile: loaded and shown only where the owner has the feature on. */
-export const availableToCallSetting = memberSetting({
-  id: "available-to-call",
-  feature: "available-to-call",
+/** The setting's loader and panel. The shell declares the setting, with its id and feature. */
+export const availableToCallPart: MemberSettingPart<Setting> = {
   load: (communityId, signal) => api(communityPath(communityId) + "/available-to-call/me", availableToCallSettingSchema, { signal, cache: "no-store" }),
   Panel: AvailableToCallSetting,
-});
+};

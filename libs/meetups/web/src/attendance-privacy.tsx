@@ -4,7 +4,8 @@ import { hasFeature } from "@folkstead/contracts/features";
 import { attendanceSharingSchema } from "#meetups/contracts";
 import type { AttendanceSharing, UpdateAttendanceSharing } from "#meetups/contracts";
 import { Button, InlineError } from "@folkstead/ui/controls";
-import { accessDenied, api, ApiError, communityPath, memberSetting, NoticeContext, useAction } from "#platform/web";
+import type { MemberSettingPart } from "#platform/web";
+import { accessDenied, api, ApiError, communityPath, NoticeContext, useAction } from "#platform/web";
 
 const sharingPath = (communityId: string) => communityPath(communityId) + "/attendance-sharing/me";
 
@@ -86,10 +87,8 @@ export function AttendancePrivacySetting({ community, initial, onAccessDenied }:
   );
 }
 
-/** Composed into the profile page by the app, so Profile never imports Meetups. Neither loaded nor shown while Attendee Names is off. */
-export const attendancePrivacy = memberSetting({
-  id: "attendance-privacy",
-  feature: "attendee-names",
+/** The setting's loader and panel. The shell declares the setting, with its id and feature. */
+export const attendancePrivacyPart: MemberSettingPart<AttendanceSharing> = {
   load: (communityId, signal) => api(sharingPath(communityId), attendanceSharingSchema, { signal, cache: "no-store" }),
   Panel: AttendancePrivacySetting,
-});
+};
