@@ -1,6 +1,6 @@
 import { Link, createRoute, notFound, redirect } from "@tanstack/react-router";
 import { Suspense, useContext } from "react";
-import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSchema, directMessagePhotosSettingSchema, directMessagesSettingSchema, discussionPhotosSettingSchema } from "@folkstead/contracts/community";
+import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSchema, directMessagePhotosSettingSchema, directMessagesSettingSchema } from "@folkstead/contracts/community";
 import { areaOn } from "@folkstead/contracts/areas";
 import { featureRecords, featureSettingsSchema } from "@folkstead/contracts/features";
 import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "#chat/contracts";
@@ -127,16 +127,15 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     getParentRoute: () => communityAdmin,
     path: "/privacy-and-access",
     loader: async ({ context, abortController }) => {
-      const [history, photos, directPhotos, discussionPhotos, direct] = await Promise.all([
+      const [history, photos, directPhotos, direct] = await Promise.all([
         api(communityPath(context.community.id) + "/settings/chat-history", chatHistorySettingSchema, { signal: abortController.signal, cache: "no-store" }),
         api(communityPath(context.community.id) + "/settings/chat-photos", chatPhotosSettingSchema, { signal: abortController.signal, cache: "no-store" }),
         api(communityPath(context.community.id) + "/settings/direct-message-photos", directMessagePhotosSettingSchema, { signal: abortController.signal, cache: "no-store" }),
-        api(communityPath(context.community.id) + "/settings/discussion-photos", discussionPhotosSettingSchema, { signal: abortController.signal, cache: "no-store" }),
         api(communityPath(context.community.id) + "/settings/direct-messages", directMessagesSettingSchema, { signal: abortController.signal, cache: "no-store" }),
       ]).catch(routeResourceError);
       return {
         chatHistory: history.chatHistory, directMessages: direct.directMessages,
-        photos: { chat: photos.chatPhotos, direct: directPhotos.directMessagePhotos, discussion: discussionPhotos.discussionPhotos },
+        photos: { chat: photos.chatPhotos, direct: directPhotos.directMessagePhotos },
       };
     },
     component: function Privacy() {

@@ -763,7 +763,6 @@ describe("the Direct Messages setting", () => {
     ["GET /api/communities/" + communityId + "/settings/chat-history"]: { chatHistory: "all" },
     ["GET /api/communities/" + communityId + "/settings/chat-photos"]: { chatPhotos: "on" },
     ["GET /api/communities/" + communityId + "/settings/direct-message-photos"]: { directMessagePhotos: "on" },
-    ["GET /api/communities/" + communityId + "/settings/discussion-photos"]: { discussionPhotos: "on" },
   };
 
   it("shows a labelled On and Off choice with what it means, and saves it with a toast", async () => {
@@ -799,7 +798,6 @@ describe("the Photos in Community Chat setting", () => {
     ["GET /api/communities/" + communityId + "/settings/chat-history"]: { chatHistory: "all" },
     ["GET /api/communities/" + communityId + "/settings/direct-messages"]: { directMessages: "on" },
     ["GET /api/communities/" + communityId + "/settings/direct-message-photos"]: { directMessagePhotos: "on" },
-    ["GET /api/communities/" + communityId + "/settings/discussion-photos"]: { discussionPhotos: "on" },
   };
 
   it("shows a labelled On and Off choice, and saves it with the version it started from", async () => {
@@ -821,10 +819,6 @@ describe.each([
     title: "Photos in Direct Messages", route: "direct-message-photos", field: "directMessagePhotos", heading: "direct-message-photos-heading",
     hint: "When off, members can’t send new photos in direct messages. Photos already sent stay visible, and removing a message removes its photo.",
   },
-  {
-    title: "Photos in Discussions", route: "discussion-photos", field: "discussionPhotos", heading: "discussion-photos-heading",
-    hint: "When off, members can’t add new photos to Discussions. Photos already posted stay visible.",
-  },
 ])("the $title setting", ({ title, route, field, heading, hint }) => {
   const settings = "/api/communities/" + communityId + "/settings/" + route;
   const owner = { ...community, membership: { displayName: "North", role: "owner" } };
@@ -834,7 +828,6 @@ describe.each([
     ["GET /api/communities/" + communityId + "/settings/direct-messages"]: { directMessages: "on" },
     ["GET /api/communities/" + communityId + "/settings/chat-photos"]: { chatPhotos: "on" },
     ["GET /api/communities/" + communityId + "/settings/direct-message-photos"]: { directMessagePhotos: "on" },
-    ["GET /api/communities/" + communityId + "/settings/discussion-photos"]: { discussionPhotos: "on" },
   };
 
   it("shows a labelled On and Off choice, and saves it with the version it started from", async () => {

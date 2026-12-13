@@ -15,7 +15,8 @@ import { accountChangedCode, accountHeader } from "../../../libs/contracts/src/a
 import { createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
 import { areaSourcesFrom, CommunitiesModule, logoMaxBytes } from "#communities/api";
-import { ConversationsModule } from "#discussions/api";
+import { ConversationsModule, DiscussionsShareable } from "#discussions/api";
+import { chatShareablesFrom } from "#messaging/api";
 import { chatPhotoMaxBytes } from "#chat/contracts";
 import { profilePhotoMaxBytes } from "#contracts/profile-photo";
 import { openDatabase } from "./db/database.js";
@@ -58,7 +59,9 @@ class AppModule {
     const photos = MessagePhotosModule.register(database.db, config);
     const conversations = ConversationsModule.register(database.db, auth, photos);
     const directMessages = DirectMessagesModule.register(database.db, auth, photos);
-    const chat = ChatModule.register(database.db, auth, config, meetups, conversations, directMessages);
+    // What a Chat message can carry is listed here, not imported by Chat.
+    const shareables = chatShareablesFrom([conversations], [DiscussionsShareable]);
+    const chat = ChatModule.register(database.db, auth, config, meetups, conversations, directMessages, shareables);
     // Core reads Home and unread totals through the areas' sources; the same module objects are reused so Nest builds each once.
     const areaSources = areaSourcesFrom([chat, meetups], [ChatAreaSource, MeetupsAreaSource]);
     const communities = CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"), areaSources);

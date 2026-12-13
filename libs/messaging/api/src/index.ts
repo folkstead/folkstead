@@ -1,6 +1,8 @@
 // Messaging on the API: the pieces Chat, Direct Messages, and Discussions share. Each feature keeps its own tables.
 export { ChatArrivals, ChatArrivalsModule } from "./chat-arrivals.js";
 export type { ChatArrival } from "./chat-arrivals.js";
+export { CHAT_SHAREABLES, chatShareable, chatShareablesFrom, quietChatShareables } from "./chat-shareables.js";
+export type { AnyChatShareable, ChatShareable, ChatShareKind, ChatShareKinds, ChatShareViewer } from "./chat-shareables.js";
 export { fingerprint } from "./fingerprint.js";
 export { MESSAGE_PHOTOS } from "./message-photos.js";
 export type { MessagePhotos, PhotoPlace } from "./message-photos.js";

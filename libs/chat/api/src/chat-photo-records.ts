@@ -10,10 +10,11 @@ import { photoNotFound } from "./chat-photo-files.js";
 type ReadDatabase = Pick<Database, "select">;
 type WriteDatabase = Pick<Database, "select" | "update">;
 
-// The owner's switch for the place. Announcements have none: only the owner posts there, and that is the rule.
+// The owner's switch for the place. Announcements have none: only the owner posts there, and that is the rule. Discussions has none
+// here either: it checks its own `discussion-photos` switch before it asks.
 export function photosOn(db: ReadDatabase, communityId: string, place: PhotoPlace) {
-  if (place === "announcements") return true;
-  const mode = place === "community" ? community.chatPhotos : place === "direct" ? community.directMessagePhotos : community.discussionPhotos;
+  if (place === "announcements" || place === "discussion") return true;
+  const mode = place === "community" ? community.chatPhotos : community.directMessagePhotos;
   return db.select({ mode }).from(community).where(eq(community.id, communityId)).get()?.mode === "on";
 }
 

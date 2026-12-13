@@ -59,7 +59,17 @@ for (const { name, viewport } of widths) {
     }).toBe("off");
   }
 
-  test(`members post photos in a direct message, an Announcement, and a Discussion, then the owner turns two places off (${name})`, async ({ page, member }) => {
+  /** Photos in Discussions is a sub-feature of Discussions on the Features page. */
+  async function turnOffDiscussionPhotos(page: Page, slug: string) {
+    await page.goto(`/c/${slug}/admin/features`);
+    await page.getByRole("button", { name: /^Sub-features/ }).click();
+    await page.getByRole("link", { name: /^Photos in Discussions/ }).click();
+    await page.getByRole("radio", { name: "Off", exact: true }).check();
+    await page.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(page.getByText("Photos in Discussions turned off.", { exact: true })).toBeVisible();
+  }
+
+  test(`members post photos in a direct message, an Announcement, and a Discussion, then the owner turns two places off, and off hides Discussion photos (${name})`, async ({ page, member }) => {
     test.setTimeout(240_000);
     const memberEmail = `photos-everywhere-member-${name}@example.test`;
     await signUp(page, `photos-everywhere-owner-${name}@example.test`);
@@ -119,9 +129,10 @@ for (const { name, viewport } of widths) {
     await page.reload();
     await viewFullSize(page, page.getByRole("button", { name: "Photo from Garden member: Here is the bed. Open full size" }), "Garden member", "Here is the bed");
 
-    // The owner turns direct-message and Discussion photos off. Photos already sent stay, and Add a photo goes away.
+    // The owner turns direct-message photos off on Privacy & Access and Discussion photos off on the Features page.
+    // Direct-message photos already sent stay; Discussion photos already posted are hidden. Add a photo goes away in both.
     await turnOff(page, community.id, slug, "Photos in Direct Messages", "direct-message-photos", "directMessagePhotos");
-    await turnOff(page, community.id, slug, "Photos in Discussions", "discussion-photos", "discussionPhotos");
+    await turnOffDiscussionPhotos(page, slug);
 
     await member.goto(conversationUrl);
     await expect(sentDirect).toBeVisible();
@@ -131,7 +142,8 @@ for (const { name, viewport } of widths) {
 
     await member.goto(topicUrl);
     await expect(member.getByLabel("Reply to this discussion")).toBeVisible();
-    await expect(member.getByRole("button", { name: "Photo from Garden member: Here is the bed. Open full size" })).toBeVisible();
+    await expect(member.getByText("Here is the bed", { exact: true })).toBeVisible();
+    await expect(member.getByRole("button", { name: "Photo from Garden member: Here is the bed. Open full size" })).toHaveCount(0);
     await expect(member.getByRole("button", { name: "Add a photo", exact: true })).toHaveCount(0);
     await member.goto(`/c/${slug}/conversations`);
     await expect(member.getByLabel("Topic", { exact: true })).toBeVisible();

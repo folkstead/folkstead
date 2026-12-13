@@ -4,11 +4,13 @@ import type { Database, SessionAuth } from "#platform/api";
 import { ConversationsController } from "./conversations.controller.js";
 import { AUTH, SessionGuard, MembershipGuard, DATABASE } from "#platform/api";
 import { ConversationsService } from "./conversations.service.js";
+import { DiscussionsShareable } from "./discussions-shareable.js";
 
 @Module({
   controllers: [ConversationsController],
-  providers: [SessionGuard, MembershipGuard, ConversationsService],
-  exports: [ConversationsService],
+  providers: [SessionGuard, MembershipGuard, ConversationsService, DiscussionsShareable],
+  // Chat reads topics through DiscussionsShareable, as the app lists it in `chatShareablesFrom`.
+  exports: [ConversationsService, DiscussionsShareable],
 })
 export class ConversationsModule {
   // `photos` provides MESSAGE_PHOTOS: Chat's photo store, which this module cannot import.

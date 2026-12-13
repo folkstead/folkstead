@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { and, asc, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { ChatSearchQuery, CreateChatMessage, SetChatPin, ChatUnreadSummary } from "#chat/contracts";
-import type { ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, ChatPinsQuery, EditChatMessage, RemoveChatMessage, SetChatReaction } from "#contracts/chat";
+import type { ChatChangesQuery, ChatFeed, ChatMessage, SharedThread, ChatMessagesQuery, ChatPinsQuery, EditChatMessage, RemoveChatMessage, SetChatReaction } from "#contracts/chat";
 import type { MentionSuggestionsQuery } from "#contracts/mention";
 import type { DashboardUnreadCommunities } from "#communities/contracts";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
@@ -14,13 +14,13 @@ import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "#contracts/ch
 import { chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition } from "./schema.js";
 import { meetup } from "#meetups/api";
 import { profileDateField } from "#profile-dates/api";
-import { ConversationsService } from "#discussions/api";
 import { MeetupsService } from "#meetups/api";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "./chat-photo-records.js";
 import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
 import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMentions } from "./mentions.js";
-import { ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, resolveMentions } from "#messaging/api";
+import { CHAT_SHAREABLES, chatShareable, ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, resolveMentions } from "#messaging/api";
+import type { AnyChatShareable } from "#messaging/api";
 import { activeCommunityAccount, activeCommunityMember, communitiesWithArea, DATABASE, photoVersion } from "#platform/api";
 import { community, communityLogo, memberPhoto, membership, user } from "#platform/api/schema";
 
@@ -35,7 +35,9 @@ function messageAuthor(db: ReadDatabase, row: { communityId: string; authorId: s
   return author ? { id: author.id, displayName: author.displayName, photoVersion: author.storageKey === null ? null : photoVersion(author.storageKey) } : null;
 }
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-type Member = typeof membership.$inferSelect;
+type MemberRow = typeof membership.$inferSelect;
+// The active member with the community's row, which the membership check loads in the same query: what a shared item's feature needs to check its switch.
+type Member = MemberRow & { community: typeof community.$inferSelect };
 
 function missingMessage() {
   return new NotFoundException({ code: "CHAT_MESSAGE_NOT_FOUND" });
@@ -54,13 +56,14 @@ function unreadMessages(
 }
 
 function requireMember(db: ReadDatabase, accountId: string, communityId: string): Member {
-  const row = db.select({ membership }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(and(
-    eq(membership.communityId, communityId),
-    eq(membership.accountId, accountId),
-    activeCommunityMember(),
-  )).get();
+  const row = db.select({ membership, community }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
+    .innerJoin(community, eq(community.id, membership.communityId)).where(and(
+      eq(membership.communityId, communityId),
+      eq(membership.accountId, accountId),
+      activeCommunityMember(),
+    )).get();
   if (!row) throw new NotFoundException({ code: "COMMUNITY_NOT_FOUND" });
-  return row.membership;
+  return { ...row.membership, community: row.community };
 }
 
 type FeedFloors = Record<ChatFeed, number>;
@@ -96,7 +99,7 @@ function readSequence(db: ReadDatabase, communityId: string, feed: ChatFeed, mem
 }
 
 // The one unread-count rule per feed: after the read position and the history floor, not the member's own, not removed.
-export function unreadCounts(db: ReadDatabase, member: Member): ChatUnreadSummary {
+export function unreadCounts(db: ReadDatabase, member: MemberRow): ChatUnreadSummary {
   const floors = historyFloors(db, member.communityId, member.id);
   const total = (feed: ChatFeed) => db.select({ value: count() }).from(chatMessage).where(and(
     unreadMessages(member.communityId, feed, member.id, Math.max(readSequence(db, member.communityId, feed, member.id), floors[feed])), visible(floors),
@@ -109,7 +112,7 @@ export class ChatService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MeetupsService) private readonly meetups: MeetupsService,
-    @Inject(ConversationsService) private readonly conversations: ConversationsService,
+    @Inject(CHAT_SHAREABLES) private readonly shareables: readonly AnyChatShareable[],
     @Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups,
     @Inject(ChatPhotoFiles) private readonly photoFiles: ChatPhotoFiles,
     @Inject(ChatArrivals) private readonly arrivals: ChatArrivals,
@@ -291,7 +294,9 @@ export class ChatService {
       }
       if (input.threadId) {
         if (feed !== "community") throw new BadRequestException({ code: "CHAT_THREAD_NOT_ALLOWED" });
-        this.conversations.shareable(tx, communityId, input.threadId);
+        const sharing = chatShareable(this.shareables, "thread");
+        if (!sharing) throw new NotFoundException({ code: "CHAT_SHARE_UNAVAILABLE" });
+        sharing.requireShareable(tx, { accountId, community: member.community }, input.threadId);
       }
       if (input.quoteMessageId) {
         const quote = tx.select().from(chatMessage).where(and(
@@ -545,7 +550,7 @@ export class ChatService {
         unavailable: !quoteRow || quoteRow.removedAt !== null,
       } : null,
       meetup: attachment ? this.meetups.shared(db, member.accountId, row.communityId, attachment.meetupId) : null,
-      thread: threadAttachment ? this.conversations.shared(db, row.communityId, threadAttachment.threadId) : null,
+      thread: threadAttachment ? this.sharedThread(db, member, threadAttachment.threadId) : null,
       photo: this.photoOf(db, row),
       reactionRevision: row.reactionRevision,
       pinned: row.pinnedAt !== null,
@@ -554,6 +559,12 @@ export class ChatService {
       ...(row.removedAt ? noMentions : readChatMentions(db, row, member.id, isOwn)),
       notice: null,
     };
+  }
+
+  // A shared topic as this viewer reads it now, or the plain "no longer available" form when it is gone, its feature is off, or nothing implements it.
+  private sharedThread(db: ReadDatabase, member: Member, threadId: string): SharedThread {
+    const found = chatShareable(this.shareables, "thread")?.shared(db, { accountId: member.accountId, community: member.community }, threadId) ?? null;
+    return found ? { available: true, ...found } : { available: false };
   }
 
   private reactionsOf(db: ReadDatabase, member: Member, row: typeof chatMessage.$inferSelect) {

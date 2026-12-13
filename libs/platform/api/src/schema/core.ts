@@ -23,7 +23,6 @@ export const community = sqliteTable("community", {
   directMessages: text("direct_messages", { enum: ["on", "off"] }).notNull().default("on"),
   chatPhotos: text("chat_photos", { enum: ["on", "off"] }).notNull().default("on"),
   directMessagePhotos: text("direct_message_photos", { enum: ["on", "off"] }).notNull().default("on"),
-  discussionPhotos: text("discussion_photos", { enum: ["on", "off"] }).notNull().default("on"),
   timeZone: text("time_zone").notNull().default("UTC"),
   joinNotices: text("join_notices", { enum: ["on", "off"] }).notNull().default("on"),
   attendanceNotices: text("attendance_notices", { enum: ["on", "off"] }).notNull().default("on"),

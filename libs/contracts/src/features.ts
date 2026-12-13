@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const featureIds = ["members-directory", "available-to-call"] as const;
+export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos"] as const;
 export type FeatureId = (typeof featureIds)[number];
 export const featureIdSchema = z.enum(featureIds);
 export const featureModeSchema = z.enum(["on", "off"]);
@@ -72,6 +72,28 @@ export const featureRecords: readonly FeatureRecord[] = [{
   title: "Available to Call",
   summary: "Members can show a badge by their name during their usual free times, without showing the times.",
   whenOff: "Members no longer see Available to call badges or the setting on Edit Profile. Each member’s choice is kept.",
+}, {
+  id: "discussions",
+  parent: null,
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: { tab: { label: "Discussions", path: "conversations" }, homeCards: [{ id: "discussions-link", slot: "aside" }] },
+  title: "Discussions",
+  summary: "Topics that members start, reply to, and settle with an outcome.",
+  whenOff: "Members no longer see the Discussions tab, its topics, or their replies. A Chat message that linked a discussion says it is no longer available.",
+}, {
+  id: "discussion-photos",
+  parent: "discussions",
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: {},
+  title: "Photos in Discussions",
+  summary: "Members can add a photo to a topic or a reply.",
+  whenOff: "Members can’t add photos to Discussions, and photos already posted are hidden.",
 }];
 
 /** The owner's stored choices; a feature with none uses its record's default. */

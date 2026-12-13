@@ -1,0 +1,41 @@
+import { expect, it } from "vitest";
+import { button, container, first, interact, mockApi, visit } from "../journey-harness";
+
+const threadId = "20000000-0000-4000-8000-000000000001";
+
+function mockCommunity(features: string[]) {
+  return mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return Response.json({ ...first, membership: { ...first.membership, role: "member" }, features });
+    return Response.json({});
+  });
+}
+const discussionsLinks = () => Array.from(container.querySelectorAll("nav a")).filter((link) => link.textContent === "Discussions");
+const requestedThreads = (fetcher: ReturnType<typeof mockCommunity>) => fetcher.mock.calls.some(([path]) => String(path).includes("/threads"));
+const homeAction = () => Array.from(container.querySelectorAll("a")).filter((link) => link.textContent === "Go to Discussions");
+
+it("shows the Discussions tab, in both navs, and the Home action while Discussions is on", async () => {
+  mockCommunity(["discussions"]);
+  await visit("/c/sunday-table/home");
+  expect(homeAction()).toHaveLength(1);
+  const onBar = discussionsLinks().length;
+  await interact(() => button("More")?.click());
+  expect(discussionsLinks().length).toBeGreaterThan(onBar);
+});
+
+it("removes the Discussions tab from both navs and the Home action while Discussions is off", async () => {
+  const fetcher = mockCommunity([]);
+  await visit("/c/sunday-table/home");
+  expect(discussionsLinks()).toHaveLength(0);
+  expect(homeAction()).toHaveLength(0);
+  await interact(() => button("More")?.click());
+  expect(container.querySelector(".community-more-menu")).not.toBeNull();
+  expect(discussionsLinks()).toHaveLength(0);
+  expect(requestedThreads(fetcher)).toBe(false);
+});
+
+it.each(["/c/sunday-table/conversations", "/c/sunday-table/conversations/" + threadId])("shows the unavailable page for %s and makes no request for topics while Discussions is off", async (path) => {
+  const fetcher = mockCommunity([]);
+  await visit(path);
+  expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");
+  expect(requestedThreads(fetcher)).toBe(false);
+});

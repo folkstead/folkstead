@@ -8,7 +8,8 @@ import { thread } from "#discussions/api";
 import { meetupWriteResultSchema } from "#contracts/meetup";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
-import { membership } from "#platform/api/schema";
+import { quietChatShareables } from "#messaging/api";
+import { community, membership } from "#platform/api/schema";
 import { chatTestModules } from "./chat-test-modules.js";
 import { chatChange, chatMessage, chatMessageThread } from "./schema.js";
 
@@ -216,5 +217,58 @@ it("projects an unavailable discussion without its identifier or title", async (
     expect(raw).not.toContain("Vanishing title");
   } finally {
     await isolated.close();
+  }
+});
+
+const setSwitches = (communityId: string, switches: object) =>
+  app.db.update(community).set({ featureSwitches: JSON.stringify(switches) }).where(eq(community.id, communityId)).run();
+
+it("shows a shared discussion as unavailable while Discussions is off, and refuses new shares", async () => {
+  const planning = await topic(north, owner, "Switched off");
+  const shared = await created(await post({ threadId: planning.id }));
+  const read = async () => chatPageSchema.parse(await (await app.request(base() + "/messages", { cookie: owner })).json()).items.find(({ id }) => id === shared.id)?.thread;
+  setSwitches(north, { discussions: "off" });
+  try {
+    expect(await read()).toEqual({ available: false });
+    const count = shares().length;
+    const refused = await post({ threadId: planning.id });
+    expect(refused.status).toBe(404);
+    expect(await refused.json()).toEqual({ code: "COMMUNITY_NOT_FOUND" });
+    expect(shares()).toHaveLength(count);
+    expect(await (await post({ body: "Plain text" })).json()).toMatchObject({ body: "Plain text" });
+  } finally {
+    setSwitches(north, {});
+  }
+  expect(await read()).toEqual({ available: true, id: planning.id, title: "Switched off" });
+});
+
+it("scopes the switch to its own community", async () => {
+  const southTopic = await topic(south, member, "South garden");
+  const shared = await created(await post({ threadId: southTopic.id }, member, "community", south));
+  setSwitches(north, { discussions: "off" });
+  try {
+    const page = chatPageSchema.parse(await (await app.request(base("community", south) + "/messages", { cookie: member })).json());
+    expect(page.items.find(({ id }) => id === shared.id)?.thread).toEqual({ available: true, id: southTopic.id, title: "South garden" });
+  } finally {
+    setSwitches(north, {});
+  }
+});
+
+it("refuses a share with 404 CHAT_SHARE_UNAVAILABLE when nothing implements the kind, and shows no thread", async () => {
+  const quiet = await openFeatureTestApp((db, auth) => chatTestModules(db, auth, quietChatShareables()));
+  try {
+    const ownerAccount = quiet.register("quiet-owner@example.test");
+    const cookie = quiet.signIn("quiet-owner@example.test");
+    const id = quiet.createCommunity(ownerAccount, "Quiet", "Owner");
+    const made = threadSchema.parse(await (await quiet.request(`/api/communities/${id}/threads`, {
+      cookie, headers: { "idempotency-key": randomUUID() }, json: { title: "Nobody shares", body: "Body" },
+    })).json());
+    const path = `/api/communities/${id}/chat/community/messages`;
+    const refused = await quiet.request(path, { cookie, headers: { "idempotency-key": randomUUID() }, json: { threadId: made.id } });
+    expect(refused.status).toBe(404);
+    expect(await refused.json()).toEqual({ code: "CHAT_SHARE_UNAVAILABLE" });
+    expect(quiet.db.select().from(chatMessage).where(eq(chatMessage.communityId, id)).all()).toEqual([]);
+  } finally {
+    await quiet.close();
   }
 });

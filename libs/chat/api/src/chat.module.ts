@@ -35,10 +35,12 @@ interface ChatConfig {
 export class ChatModule {
   static register(
     db: Database, auth: SessionAuth, config: ChatConfig, meetups: DynamicModule, conversations: DynamicModule, directMessages: DynamicModule,
+    shareables: DynamicModule,
   ): DynamicModule {
+    // `conversations` still serves the photo routes for topics and replies; `shareables` provides CHAT_SHAREABLES, the things a message can carry.
     return {
       module: ChatModule,
-      imports: [meetups, conversations, directMessages],
+      imports: [meetups, conversations, directMessages, shareables],
       providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: APP_CONFIG, useValue: config }],
     };
   }

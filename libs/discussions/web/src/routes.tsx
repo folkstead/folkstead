@@ -1,4 +1,5 @@
-import { createRoute } from "@tanstack/react-router";
+import { createRoute, notFound } from "@tanstack/react-router";
+import { areaOn } from "@folkstead/contracts/areas";
 import { replyPageSchema, threadDetailSchema, threadPageSchema } from "#discussions/contracts";
 import { api, routeResourceError } from "#platform/web";
 import type { CommunityParent, OwnRouter } from "#platform/web";
@@ -9,6 +10,10 @@ export function discussionRoutes(community: CommunityParent) {
   const conversations = createRoute({
     getParentRoute: () => community,
     path: "/conversations",
+    // Off answers like a missing page, before any request for the topics.
+    beforeLoad: ({ context }) => {
+      if (!areaOn(context.community.features, "discussions")) notFound({ throw: true });
+    },
     loader: ({ context, abortController }) => api(
       threadsPath(context.community.id), threadPageSchema, { signal: abortController.signal },
     ).catch(routeResourceError),
@@ -21,6 +26,10 @@ export function discussionRoutes(community: CommunityParent) {
   const thread = createRoute({
     getParentRoute: () => community,
     path: "/conversations/$threadId",
+    // Off answers like a missing page, before any request for the topics.
+    beforeLoad: ({ context }) => {
+      if (!areaOn(context.community.features, "discussions")) notFound({ throw: true });
+    },
     loader: async ({ context, params, abortController }) => {
       const path = threadPath(context.community.id, params.threadId);
       const [topic, replies] = await Promise.all([

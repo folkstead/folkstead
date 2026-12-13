@@ -5,7 +5,7 @@
 .chat-card > a:hover, .chat-card > a:focus-visible { text-decoration-line: underline; }
 .chat-card p { margin: 0; }
 .chat-celebration-member { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
-.chat-card[data-unavailable] p:last-child { min-height: 44px; display: flex; align-items: center; color: var(--muted-foreground); font-size: .875rem; }
+.chat-gone { margin: 0; color: var(--muted-foreground); font-size: .875rem; }
 .chat-composer .chat-card { border-color: transparent; background: var(--muted); }
 
 /* Composer: one attachment with its remove action, or the choice between two. */

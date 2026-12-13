@@ -58,16 +58,16 @@ it("drops the Members Directory from a community's features when staff lock it, 
     });
     expect(created.status).toBe(201);
     const { id, slug, features } = communitySchema.parse(await created.json());
-    expect(features).toEqual(["members-directory"]);
+    expect(features).toEqual(["members-directory", "discussions", "discussion-photos"]);
     const read = async () => communitySchema.parse(await (await app.request("/api/communities/" + slug, { cookie: owner })).json()).features;
     const access = (next: object, expected: object) => app.request(`/api/staff/communities/${id}/access`, { method: "PATCH", cookie: staff, json: { ...next, expected } });
     const follow = { plan: "standard", availability: {} };
     const locked = { plan: "standard", availability: { "members-directory": "unavailable" } };
     expect((await access(locked, follow)).status).toBe(200);
-    expect(await read()).toEqual([]);
+    expect(await read()).toEqual(["discussions", "discussion-photos"]);
     expect((await app.request(`/api/communities/${id}/home`, { cookie: owner })).status).toBe(200);
     expect((await access(follow, locked)).status).toBe(200);
-    expect(await read()).toEqual(["members-directory"]);
+    expect(await read()).toEqual(["members-directory", "discussions", "discussion-photos"]);
   } finally {
     await app.close();
   }
