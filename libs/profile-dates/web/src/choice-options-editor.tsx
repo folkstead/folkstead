@@ -1,8 +1,7 @@
 import { comparableOptionLabel, profileChoiceOptionLimit } from "#profile-dates/contracts";
 import type { ProfileChoiceSelection } from "#profile-dates/contracts";
-import { Button, InlineError, Input } from "@folkstead/ui/controls";
+import { Button, InlineError, Input, MoveControls } from "@folkstead/ui/controls";
 import { moveBy } from "./profile-date-layout";
-import { MoveControls } from "./profile-date-settings-controls";
 
 export interface ChoiceOptionDraft {
   id: string;

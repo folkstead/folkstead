@@ -24,7 +24,7 @@ const accepted: readonly string[] = [
   // Staff and admin reports
   "/staff/reports", "/staff/reports/" + id, "/staff/communities", "/staff/communities/" + id, c + "/admin/reports", c + "/admin/reports/" + id, c + "/chat/reports/mine",
   // Admin
-  c + "/admin", c + "/admin/community-details", c + "/admin/appearance", c + "/admin/features", c + "/admin/features/members-directory",
+  c + "/admin", c + "/admin/community-details", c + "/admin/appearance", c + "/admin/features", c + "/admin/features/members-directory", c + "/admin/navigation",
   c + "/admin/automatic-posts", c + "/admin/privacy-and-access", c + "/admin/members-and-invitations", c + "/admin/profile-fields",
   // Profile, members, discussions
   c + "/profile", c + "/settings/profile-dates", c + "/members", c + "/members/" + id, c + "/conversations", c + "/conversations/" + id,
@@ -55,7 +55,7 @@ const rejected: readonly string[] = [
   c + "/chat/reports", c + "/chat/reports/", c + "/chat/reports/mine/x", c + "/chat/reports/other",
   // Admin near-misses
   c + "/admin/", c + "/admin/other", c + "/admin/appearance/", c + "/admin/appearance/x", c + "/admin/features/", c + "/admin/features/a/b",
-  c + "/admin/features?x=1", c + "/admin?x=1",
+  c + "/admin/features?x=1", c + "/admin/navigation/", c + "/admin/navigation/x", c + "/admin?x=1",
   // Profile, members, discussions near-misses
   c + "/profile/", c + "/profile/x", c + "/settings", c + "/settings/", c + "/settings/profile-dates/", c + "/settings/other",
   c + "/members/", c + "/members/a/b", c + "/conversations/", c + "/conversations/a/b", c + "/conversations?x=1",
