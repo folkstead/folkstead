@@ -53,7 +53,7 @@
 
 - Follow the [UI style guide](docs/ui-style-guide.md) when writing or reviewing user-facing labels, headings, and copy.
 - In UI review, compare the implementation with the documented reference behavior and intentional differences. Include phone-width preview steps and expected results for responsive changes. Cover adopted behaviors that could regress in the existing test suite.
-- Use the repo-local [fs-work-complete skill](.agents/skills/fs-work-complete/SKILL.md) when the user explicitly invokes `$fs-work-complete` to finish a tested PR, reconcile plans, and prepare any continuation prompt.
+- Use the repo-local [folkstead-work-complete skill](.agents/skills/folkstead-work-complete/SKILL.md) when the user explicitly invokes `$folkstead-work-complete` to finish a tested PR, reconcile plans, and prepare any continuation prompt.
 - Use the repo-local [folkstead-serve skill](.agents/skills/folkstead-serve/SKILL.md) for `/folkstead-serve` and requests to run an isolated live preview that follows GitHub `master`.
 - Use the repo-local [folkstead-implement-plan-slices skill](.agents/skills/folkstead-implement-plan-slices/SKILL.md) for `/folkstead-implement-plan-slices` and requests to coordinate several plan slices through separate implementation threads.
 - Use the repo-local [folkstead-stop skill](.agents/skills/folkstead-stop/SKILL.md) for `/folkstead-stop` and explicit requests to stop that preview.
