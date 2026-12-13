@@ -93,8 +93,8 @@ All confirmed by the user on Dec 13, 2026.
 16. **Core owns a fixed set of extension points:** tabs, Home cards, unread
     totals, member badges (on a directory row and on a profile), member
     settings, admin pages, things shareable into Chat, automatic posts in Chat,
-    and member lifecycle (joined, left, suspended, blocked). A new point is added only under
-    decision 29.
+    and member lifecycle (joined, left, suspended, blocked). A new point is
+    added only under decision 29.
 17. **Extras depend only on core.** A link between features is either a declared
     `requires`, which the Features page enforces, or goes through an extension
     point. Lint rejects anything else.
