@@ -50,6 +50,7 @@ explicit dependencies. Rules for writing plans and recording status live in
 | [Open your last community on launch](plans/last-community-on-launch.md) | Changing what opens on launch or after sign-in, the header brand link, or the remembered community |
 | [Help and community pages](plans/help-and-community-pages.md) | Planning the Help page, an owner's own questions, or owner-written community pages |
 | [Community Admin](plans/community-admin.md) | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
+| [Community features](plans/community-features.md) | Making a capability switchable for each community, adding an optional feature, connecting one feature to another, or changing the Features page, tab order, plans, or feature availability |
 
 ## Members and profiles
 

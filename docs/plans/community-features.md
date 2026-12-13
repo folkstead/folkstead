@@ -1,0 +1,426 @@
+# Community features
+
+**Status:** proposed
+
+Proposed on Dec 13, 2026, from a design discussion that started with making
+Available to call optional. The decisions below are confirmed; no slice is
+authorized.
+
+[Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
+[Community Admin](community-admin.md) · [Meeting slot discovery](meeting-slot-discovery.md) ·
+[Monetization](monetization.md)
+
+**Goal** An owner chooses which features their community uses, from main areas
+such as Chat down to small extras such as Available to call. A feature that is
+off costs that community nothing: no queries, no requests, no downloaded code.
+Contributors add a feature without editing the others.
+
+## Why
+
+- **Some features suit only some communities.** Available to call came from
+  Virtue Crew, a support community. A book club has no use for it.
+- **Features lean on each other.** The `features` map in `eslint.config.mjs`
+  lets Chat import seven other features, Members and Profile Dates import each
+  other, and Invitations imports Chat (`master` at `8305814`).
+- **Shared screens name features directly.** The community tabs are written out
+  twice in `apps/web/src/routes/community-frame.tsx`, Home imports Chat, Meetups,
+  and Profile Dates, and the sign-in redirect list in `apps/web/src/router.tsx`
+  is kept by hand.
+- **Every community pays for every feature.** The community frame checks Chat
+  unread counts and loads Chat sounds for all communities, the shell runs Meetup
+  calendar sync for everyone, and the web app is one bundle.
+- **The pattern keeps growing.** Available to call
+  ([#215](https://github.com/folkstead/folkstead/pull/215)) adds three entries
+  to that map: Members and Profile Dates import Usual Times for the badge, and
+  Usual Times imports Direct Messages to look up blocks. The directory entry
+  gains a field named for one feature, `availableToCall`. Celebrations (#221)
+  and Attendance sharing (#227) were built in the same run, before this plan.
+- **The right pattern exists once.** Meetups posts to Chat through `MEETUP_CHAT`,
+  an interface Meetups owns, Chat implements, and the app wires, with a
+  do-nothing `QuietMeetupChat`. Members receives its Message button from the
+  router in the same way.
+
+## Decisions
+
+All confirmed by the user on Dec 13, 2026.
+
+### Product
+
+1. **Every optional capability is a switch**, including main areas (Meetups,
+   Chat, Discussions, Members Directory), their sub-features (such as Photos in
+   Chat), and extras (such as Available to call).
+2. **Core is always on:** membership, a member's own profile, profile fields,
+   Home, Admin, invitations, notifications, and usual times, which belong to the
+   account and cover all of a member's communities.
+3. **Sub-features nest under a parent**, to any depth: photos in direct messages
+   sit under Direct Messages, which sits under Chat. Turning a parent off hides
+   everything beneath it. Each keeps its own choice, which returns with the
+   parent.
+4. **Off means hidden everywhere, with data kept.** Turning a feature on again
+   restores it. A feature that needs a read-only state offers it as its own
+   setting.
+5. **Direct Messages follows decision 4** and drops today's read-only off state.
+   It is a sub-feature of Chat.
+6. **Chat can be turned off.** That community then has no Announcements and no
+   automatic posts.
+7. **Members Directory off hides the list only.** A member's shared profile
+   still opens from Chat and Meetups.
+8. **Each feature declares its default** for new communities: main areas and
+   their common parts on, specialised extras off. Existing communities keep
+   everything they have.
+9. **Turning off a main area asks the owner to confirm**, naming what members
+   lose and that content is kept. Members are not notified. An old link shows
+   "This page is unavailable."
+10. **Owners arrange the community tabs.** One order applies to every member.
+    Home is first and Admin is last. The first three fill the phone bar and the
+    rest go under More.
+
+### Platform layer
+
+11. **A feature can be unavailable to a community**, everywhere or for chosen
+    communities. This allows early release and an emergency switch-off.
+12. **Paid tiers, mechanism only.** A community has a plan, and each feature
+    states which plans include it. Every feature is on every plan until pricing
+    is decided in [monetization](monetization.md). Billing is out of scope.
+13. **Losing access behaves as decision 4.**
+14. **Unavailable features show as locked** on the Features page with a reason:
+    "Coming soon" when not released, "Not included in your plan" otherwise.
+15. **Staff set a community's plan and availability on a staff page**, and each
+    change is recorded.
+
+### Architecture
+
+16. **Core owns a fixed set of extension points:** tabs, Home cards, unread
+    totals, member badges (on a directory row and on a profile), member
+    settings, admin pages, things shareable into Chat, automatic posts in Chat,
+    and member lifecycle (joined, left, suspended, blocked). A new point is
+    added only under decision 29.
+17. **Extras depend only on core.** A link between features is either a declared
+    `requires`, which the Features page enforces, or goes through an extension
+    point. Lint rejects anything else.
+18. **Extension points are typed interfaces called directly**, inside the
+    caller's transaction, with one or many implementers and a do-nothing
+    default. The owner is the side that makes sense alone. Each implementer
+    checks its own switch.
+19. **No event bus.** The durable queue stays for email, push, and delayed work,
+    which checks the switch when it runs, not when it was scheduled.
+20. **The server composes.** A page's endpoint asks each enabled feature for its
+    data in one batch and returns one response. Small contributions, such as a
+    badge, are data that core draws, so they need no web code.
+21. **Switches live on the community row**, which every community request
+    already loads to check membership, so reading them adds no query. The
+    community payload carries the effective list.
+22. **A disabled feature's endpoints answer 404**, as for a missing community.
+23. **Core answers "can this member see that member?"** Features ask that one
+    question and do not each implement blocks and suspension. Every feature
+    states what it does when a member leaves, is suspended, or deletes their
+    account.
+24. **Each feature has one typed record:** id, parent, group, default, plans,
+    what it requires, and what it contributes. Tabs, Home, the Features page,
+    and on-demand loading are built from these records.
+25. **One shared test suite runs against every feature:** off means 404 and no
+    contributions, nothing crosses communities, and blocks are respected.
+    Combinations are tested as all on, each feature off alone, and each
+    `requires` pair.
+
+### Delivery
+
+26. **Nothing starts until the build run of Dec 13, 2026 is complete**,
+    including Available to call (#215), Celebrations (#221), and Attendance
+    sharing (#227). This plan converts what that run built.
+27. **Foundation first** (Slices 1 to 3), then the conversion slices run
+    alongside parity work where files do not overlap. New parity features are
+    built switchable from the start.
+28. **Mockups for the Features page, the switch-off confirmation, Navigation,
+    and the staff page were approved in the planning thread.** They were not
+    committed; each slice below describes its screen. The Features mockup
+    showed Celebrations under Extras; it nests under Chat (Slice 10).
+
+### Robustness
+
+Confirmed by the user on Dec 13, 2026, after a review of the design's weak
+points.
+
+29. **A new extension point needs two features that use it**, and is designed
+    from those two. Until a second feature arrives, the first keeps a declared
+    `requires` or a point it owns itself, as `MEETUP_CHAT` does. This keeps core
+    from collecting one-off points. The points in decision 16 are the starting
+    set. Member badges are the one exception with a single user, Available to
+    call: accepted because the alternative is a field named for one feature in
+    the directory, which is what this plan removes.
+30. **Work inside a caller's transaction is all or nothing and stays small.** An
+    implementer receives the caller's transaction and does only quick database
+    writes through it: no network, no files, no waiting. If it fails, the whole
+    save fails. Anything slow, external, or allowed to fail goes on the queue.
+    The rule must hold on PostgreSQL as well as SQLite, since Folkstead is
+    expected to move there: implementers rely on no SQLite behaviour, such as
+    one writer at a time, and an error inside a PostgreSQL transaction ends that
+    transaction, so there is no partial success to design around. Database
+    calls become awaited on PostgreSQL, so the interfaces change from plain
+    calls to awaited ones; that mechanical change belongs to the migration.
+31. **A hidden feature keeps its obligations.** While a feature is off or
+    unavailable, its data is still removed when a member leaves or deletes their
+    account, still withdrawn on a block or suspension, and still included in any
+    export. Decision 23 applies whether or not the feature is on.
+
+## Slices
+
+### Slice 1: Feature switches and the Features page
+
+- **Status:** proposed
+- **Depends on:** meeting-slot-discovery/4, chat-follow-ups/12,
+  meetup-follow-ups/17
+
+The dependencies are the unfinished slices of the build run in decision 26.
+
+Reference: Virtue Crew has no equivalent. Its tree at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee)
+has no feature switches or community settings; `client/src/admin.tsx` and
+`server/src/admin.ts` manage users and activity for its single community.
+
+**Outcome** An owner opens Features in Admin and turns Members Directory off and
+on again.
+
+- The feature record (decision 24) and the stored switches (21), with the
+  effective list in the community payload.
+- One owner-only endpoint to switch a feature, which rejects a stale value with
+  the existing settings conflict and accepts a retry.
+- A server check that features use to answer 404 when off (22).
+- Features joins the Admin sections. The page groups Main Areas and Extras. A
+  parent row summarises its sub-features ("3 of 5 on") and expands to list
+  them. Each feature has a page with On, Off, and Save, in the form Direct
+  Messages uses today.
+- The confirmation in decision 9.
+- Members Directory as the first switch (7). Its tab is hidden by a direct
+  check until Slice 3.
+- The [engineering principles](../engineering-principles.md) gain the rules in
+  decisions 16 to 19 and 29 to 31, since they apply beyond this plan.
+
+**Verify** API tests for owner-only writes, a stale write, a retried write, 404
+from the directory when off, a profile that still opens, and isolation between
+two communities with different switches. A browser journey at 320px and desktop
+width: an owner turns the directory off, a member sees no Members tab, and an
+old link shows the unavailable page.
+
+### Slice 2: Member badges and member settings
+
+- **Status:** proposed
+- **Depends on:** Slice 1, meeting-slot-discovery/4
+
+**Outcome** An owner can turn Available to call off for the community. An extra
+can add a badge to a Members row and to a profile, and a setting for the
+member, without Members or profiles importing it.
+
+[Available to call](meeting-slot-discovery.md#slice-4-available-to-call) was
+built in #215 before this plan, with direct imports. This slice converts it as
+the first extra:
+
+- The two extension points. Badges are composed on the server in one batch
+  (20), as data. `availableToCall` leaves the directory entry and the shared
+  profile. The lookup from #215 already takes a batch of members.
+- The `settings` slot that #215 added to the profile editor becomes the member
+  settings extension point.
+- The visibility question and the lifecycle interface (23). The block lookup
+  moves from Direct Messages to core, so Usual Times no longer imports it.
+- Available to call becomes an extra with an owner switch. Existing communities
+  keep it on and new ones start with it off (8). A member's own opt-in is
+  unchanged.
+- The lint rule in decision 17 for libraries tagged as extras, which removes the
+  three map entries #215 added.
+- The shared test suite (25).
+
+**Verify** The suite against Available to call, and its existing tests and
+journey unchanged in what they assert. API tests that with the feature off the
+directory adds nothing and runs no query for it, and that a batch of 50 members
+costs one query for each contributing feature.
+
+### Slice 3: Tabs, Home, and background work from the feature records
+
+- **Status:** proposed
+- **Depends on:** Slice 1
+
+**Outcome** A community with an area off has no tab, Home card, unread count, or
+background check for it.
+
+- Both tab bars, Home, and unread totals are built from the records.
+- Work the shell starts for an area, such as Chat sounds, unread checks, and
+  calendar sync, runs only where that area is on.
+- The sign-in redirect list comes from the records.
+- The Communities Dashboard and the switcher's counts respect each community's
+  switches.
+
+Members Directory is the only switchable area at this point. The others move in
+Slices 7 to 9.
+
+**Verify** Component tests for the tabs and Home with each area off. A browser
+journey showing that a community with the directory off makes no directory
+request.
+
+### Slice 4: Navigation order
+
+- **Status:** proposed
+- **Depends on:** Slice 3
+
+**Outcome** An owner sets the order of the community's tabs on a Navigation page
+in Admin (decision 10).
+
+- Tabs move by dragging and by Move up and Move down buttons.
+- The page shows which tabs sit on the phone bar and which go under More, with a
+  preview of the bar.
+- An area that is turned on later joins at the end.
+
+**Verify** API tests for owner-only writes, a stale write, and isolation. A
+browser journey at 320px with keyboard only: an owner reorders the tabs and a
+member sees the new order.
+
+### Slice 5: Load each area on demand
+
+- **Status:** proposed
+- **Depends on:** Slice 3
+
+**Outcome** A member downloads an area's code when they first open it, and never
+for an area that is off.
+
+- Each area's routes load on demand, in the form the Profile Fields settings
+  page uses today.
+- Pending navigation keeps the existing progress line and loading states.
+
+**Verify** Bundle sizes before and after, recorded in the PR. A browser journey
+confirming that a community with Meetups off requests no Meetups chunk.
+
+### Slice 6: Plans, availability, and the staff page
+
+- **Status:** proposed
+- **Depends on:** Slice 1
+
+**Outcome** Staff set a community's plan and release a feature to chosen
+communities. Owners see locked features with a reason.
+
+- Decisions 11 to 15. Availability for a feature is Follow plan, Available, or
+  Not available.
+- The staff page lists communities and records each change with who made it.
+- An unavailable feature answers 404, as when off.
+
+**Verify** API tests that only staff can write, that an owner cannot turn on a
+locked feature, that a feature in use disappears when access is lost and returns
+intact, and that the record of changes is kept.
+
+### Slice 7: Discussions
+
+- **Status:** proposed
+- **Depends on:** Slice 3
+
+**Outcome** An owner can turn Discussions off.
+
+- Discussions becomes a main area with its tab and routes from the records.
+- "Things shareable into Chat" becomes an extension point that Discussions
+  contributes to, replacing Chat's import of Discussions. A message that carries
+  a link to a Discussion shows a plain "no longer available" line when
+  Discussions is off.
+- The existing setting for photos in Discussions becomes a sub-feature.
+
+**Verify** The shared suite, and a browser journey that turns Discussions off
+and opens an old Chat message that linked to one.
+
+### Slice 8: Meetups
+
+- **Status:** proposed
+- **Depends on:** Slice 7
+
+**Outcome** An owner can turn Meetups off.
+
+- Meetups becomes a main area. Its sub-features are listed and decided in this
+  slice, including Attendance sharing (#227).
+- Meetup cards in Chat use the extension point from Slice 7.
+- Phone calendar sync, Home priorities, and dashboard entries follow the switch.
+  Delayed attendance notices check it when they run (19).
+
+**Verify** The shared suite, a delayed notice that does not post after Meetups
+is turned off, and a browser journey covering Home and Chat with Meetups off.
+
+### Slice 9: Chat
+
+- **Status:** proposed
+- **Depends on:** Slice 8
+
+**Outcome** An owner can turn Chat off (decision 6).
+
+- Chat becomes a main area.
+- "Automatic posts in Chat" becomes an extension point that core owns and Chat
+  alone implements, with a do-nothing default (18). Join notices, attendance
+  notices, and Celebrations ask it to post, so Chat no longer knows about any
+  of them and none of them imports Chat. The posts `MEETUP_CHAT` makes move to
+  it; anything else that interface does stays where it is.
+- With Chat off, the point posts nothing and the caller still saves.
+- Reports about messages stay with Chat. Their Admin and staff pages follow the
+  switch for new reports and keep open ones reachable.
+
+**Verify** The shared suite. API tests that a Meetup saves and a member joins
+with Chat off, and that nothing is posted. A browser journey with Chat off.
+
+### Slice 10: Chat sub-features
+
+- **Status:** proposed
+- **Depends on:** Slice 9
+
+**Outcome** Announcements, Direct Messages, Photos, automatic posts, and
+Celebrations (#221) are switches nested under Chat.
+
+Celebrations shows the three layers a feature can have. This slice adds only the
+first: the owner switch for the community. The choice of which Profile Date
+fields are celebrated stays a setting on the Celebrations page, and each
+member's consent stays theirs. All three are kept while the feature is off.
+
+The slice covers:
+
+- The existing Direct Messages and automatic post settings, and the separate
+  photo settings for Community Chat and for direct messages, move from Privacy &
+  Access and Automatic Posts to the Features page, keeping each community's
+  current choice.
+- Photos in direct messages nests under Direct Messages, which nests under
+  Chat, so nesting goes three levels deep here.
+- The photo settings change meaning under decision 4: off hides photos already
+  sent, where today they stay visible. The PR names this change.
+- Direct Messages off now hides conversations (5). A community that has it off
+  today sees old conversations disappear, so the PR names this change.
+
+**Verify** A migration test for each existing setting, the shared suite for each
+sub-feature, and the existing Direct Messages journeys updated for decision 5.
+
+### Slice 11: Close the dependency map
+
+- **Status:** proposed
+- **Depends on:** Slice 10
+
+**Outcome** Every entry in the `features` map in `eslint.config.mjs` is a
+declared `requires`, and each feature's tests run with only itself, what it
+requires, and do-nothing defaults.
+
+- Resolves what Slices 7 to 10 leave, including the Members and Profile Dates
+  cycle and Community Admin's imports.
+
+**Verify** Lint passes with no feature import outside core and declared
+`requires`. Chat's test setup no longer assembles Meetups, Discussions, and
+Direct Messages.
+
+## Considered and set aside
+
+- **Third-party plugins.** Folkstead is one hosted service, so outside code
+  could run only as an external service or in a sandboxed frame. Not needed
+  now. The extension points in decision 16 are where a public API would attach.
+- **An event bus between features.** A Meetup and its Chat post save in one
+  transaction today, most contributions are questions that need answers, and
+  direct calls stay traceable. Revisit for more than one process or for
+  third-party webhooks.
+- **Each feature serving its own data from its own endpoint.** Simple for one
+  feature, but a Members page with eight badge features would make eight
+  requests.
+- **A separate table of enabled features.** It adds a query to every community
+  request.
+- **Logging and skipping a failed implementer.** PostgreSQL ends the whole
+  transaction on an error; see decision 30.
+- **A profile sections extension point.** No feature needs one yet; see
+  decision 29.
+- **Off as read-only.** The feature's tab, code, and queries would still load.
+- **Switches only for main areas.** Not chosen; see decision 1.
+- **Announcements as always-on core.** Not chosen; see decision 6.
