@@ -11,7 +11,7 @@ import { ProfileDateSettingsPage } from "#profile-dates/web";
 import { InvitationsPage, requestInvitations } from "#invitations/web";
 import { CommunityReportPage, CommunityReportsPage } from "./chat-reports-admin";
 import { AdminSection, AutomaticPostsPage, CommunityAdminPage, PrivacyAndAccessPage } from "./community-admin";
-import { FeaturePage, FeaturesPage, hiddenBy } from "./features";
+import { FeaturePage, FeaturesPage, hiddenReason } from "./features";
 import { AppearancePage, CommunityDetailsPage } from "./community-settings";
 import { MemberAccess, requestMemberAccess } from "./member-access";
 
@@ -106,14 +106,18 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
       const record = featureRecords.find(({ id }) => id === params.featureId);
       const own = settings.features.find(({ id }) => id === params.featureId);
       if (!record || !own) return unavailable();
-      return { record, mode: own.mode, ancestorOff: hiddenBy(settings, record)?.title };
+      const hidden = hiddenReason(settings, record);
+      return {
+        record, mode: own.mode, locked: own.locked, ancestorOff: hidden && !hidden.locked ? hidden.parent.title : undefined,
+        ancestorLocked: hidden?.locked ? hidden.parent.title : undefined,
+      };
     },
     component: function Feature() {
       const current = feature.useRouteContext<OwnRouter<typeof feature>>().community;
-      const { record, mode, ancestorOff } = feature.useLoaderData<OwnRouter<typeof feature>>();
+      const { record, mode, ancestorOff, ancestorLocked, locked } = feature.useLoaderData<OwnRouter<typeof feature>>();
       return <>
         <BackLink><Link to="/c/$slug/admin/features" params={{ slug: current.slug }}>Back to Features</Link></BackLink>
-        <FeaturePage key={record.id} community={current} record={record} mode={mode} {...(ancestorOff ? { ancestorOff } : {})} />
+        <FeaturePage key={record.id} community={current} record={record} mode={mode} {...(ancestorOff ? { ancestorOff } : {})} {...(ancestorLocked ? { ancestorLocked } : {})} {...(locked ? { locked } : {})} />
       </>;
     },
   });

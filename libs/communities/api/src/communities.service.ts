@@ -7,10 +7,10 @@ import type {
   UpdateDirectMessagePhotos, UpdateDirectMessages, UpdateDiscussionPhotos,
 } from "#contracts/community";
 import type { Database } from "#platform/api";
-import { featureChoice, featureIds, featureIdSchema } from "#contracts/features";
+import { featureChoice, featureIds, featureIdSchema, featureLock } from "#contracts/features";
 import type { FeatureSetting, FeatureSettings, UpdateFeature } from "#contracts/features";
 import { communityLogoVersion } from "./logo.service.js";
-import { communityFeatures, DATABASE, MembershipGuard, missingCommunity, storedFeatureSwitches } from "#platform/api";
+import { communityFeatureAccess, communityFeatures, DATABASE, MembershipGuard, missingCommunity, storedFeatureSwitches } from "#platform/api";
 import { community, membership } from "#platform/api/schema";
 
 function project(row: { community: typeof community.$inferSelect; membership: typeof membership.$inferSelect; logo?: { storageKey: string } | null }): Community {
@@ -181,8 +181,15 @@ export class CommunitiesService {
   }
 
   features(accountId: string, id: string): FeatureSettings {
-    const switches = storedFeatureSwitches(this.memberships.require(accountId, id, "owner").community);
-    return { features: featureIds.map((feature) => ({ id: feature, mode: featureChoice(switches, feature) })) };
+    const { community: current } = this.memberships.require(accountId, id, "owner");
+    const switches = storedFeatureSwitches(current);
+    const access = communityFeatureAccess(current);
+    return {
+      features: featureIds.map((feature) => {
+        const locked = featureLock(feature, access);
+        return { id: feature, mode: featureChoice(switches, feature), ...(locked ? { locked } : {}) };
+      }),
+    };
   }
 
   // The owner's own choice, whatever a parent feature does to what members see; a sub-feature can be switched while its parent is off.
@@ -191,6 +198,8 @@ export class CommunitiesService {
       const { community: current } = this.memberships.require(accountId, id, "owner");
       const feature = featureIdSchema.safeParse(featureId);
       if (!feature.success) throw missingCommunity();
+      // Staff hold this feature back: the owner cannot change it at all, and the stored choice stays as it was.
+      if (featureLock(feature.data, communityFeatureAccess(current))) throw settingsConflict();
       const switches = storedFeatureSwitches(current);
       const choice = featureChoice(switches, feature.data);
       if (choice === mode) return { id: feature.data, mode };

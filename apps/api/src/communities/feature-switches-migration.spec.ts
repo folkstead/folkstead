@@ -36,9 +36,9 @@ it("keeps the Members Directory on for a community created before feature switch
     }
     const upgraded = openDatabase(path);
     try {
-      const row = upgraded.db.select({ featureSwitches: community.featureSwitches }).from(community).get();
-      expect(row).toEqual({ featureSwitches: "{}" });
-      expect(communityFeatures(row ?? { featureSwitches: "" })).toEqual(["members-directory"]);
+      const row = upgraded.db.select().from(community).get();
+      expect(row?.featureSwitches).toBe("{}");
+      expect(row ? communityFeatures(row) : []).toEqual(["members-directory"]);
     } finally {
       upgraded.close();
     }

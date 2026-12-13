@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import type { ChatReportListQuery, ResolveStaffChatReport, StaffChatReportItem, StaffChatReportList, StaffSession } from "#chat/contracts";
 import { chatPhoto, findReport, isExpired, missingReport, projectReport, purgeExpiredChatReports, reportPage, resolveReport, staffReports } from "#chat/api";
@@ -8,7 +8,7 @@ import type { AppConfig } from "../config.js";
 import type { Database } from "#platform/api";
 import { staffAccessLog } from "../db/schema.js";
 import { APP_CONFIG, DATABASE } from "#platform/api";
-import { user } from "#platform/api/schema";
+import { isStaff, requireStaff } from "./staff-account.js";
 import { ChatPhotoFiles, photoNotFound } from "#chat/api";
 
 function project(row: JoinedReport, now: Date): StaffChatReportItem {
@@ -86,14 +86,12 @@ export class StaffReportsService {
     void this.photoFiles.sweep();
   }
 
-  // Staff are listed by email in the configuration and must have a verified, active platform account.
   private isStaff(db: Pick<ReportDatabase, "select">, accountId: string) {
-    const account = db.select().from(user).where(eq(user.id, accountId)).get();
-    return account !== undefined && account.emailVerified && account.status === "active" && this.config.staffEmails.includes(account.email.toLowerCase());
+    return isStaff(db, this.config, accountId);
   }
 
   private requireStaff(tx: ReportDatabase, accountId: string) {
-    if (!this.isStaff(tx, accountId)) throw new NotFoundException({ code: "NOT_FOUND" });
+    requireStaff(tx, this.config, accountId);
   }
 
   private log(tx: ReportDatabase, staffAccountId: string, report: ReportRecord | null, action: "list" | "view" | "resolve", createdAt: Date) {

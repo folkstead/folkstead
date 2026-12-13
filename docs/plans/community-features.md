@@ -410,7 +410,7 @@ confirming that a community with Meetups off requests no Meetups chunk.
 
 ### Slice 6: Plans, availability, and the staff page
 
-- **Status:** in progress
+- **Status:** merged in #237
 - **Depends on:** Slice 1
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
@@ -427,6 +427,123 @@ communities. Owners see locked features with a reason.
 **Verify** API tests that only staff can write, that an owner cannot turn on a
 locked feature, that a feature in use disappears when access is lost and returns
 intact, and that the record of changes is kept.
+
+#### Implementation
+
+Settled while building this slice. Later slices build on these.
+
+Reference: Virtue Crew has no equivalent. Its tree at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee)
+serves one community and has no plans, tiers, feature availability, or
+platform staff. `client/src/admin.tsx`, `server/src/admin.ts`, and
+`server/src/admin-activity.ts` manage that community's users and activity, and
+`server/src/root-admin.ts` provisions its one root admin. There is no behaviour
+to carry forward. The staff pages follow Folkstead's own Staff Reports: the
+same staff check, the same 404 for everyone else, and a page that states what
+staff can see.
+
+**Plans** are a list in `libs/contracts/src/features.ts`: `planIds`,
+`planRecords`, and `defaultPlan`.
+
+- There are two, `standard` and `plus`, so that setting a plan is a real
+  change that can be recorded and tested. Both include every feature. The
+  names are placeholders that only staff see; [monetization](monetization.md)
+  decides the real ones, and a rename then needs a migration of the stored id.
+- A community's plan is the text column `community.plan`, default `standard`.
+  It is plain text, so a retired plan cannot break a read: a feature limited
+  to named plans is then locked, and a feature on every plan is unaffected.
+- **A record states its plans** in `plans`: `"all"`, or a list of plan ids. A
+  spec checks every id is a real plan.
+
+**Released or not** is the record's optional `released` field. Leave it out for
+a released feature; `released: false` holds a feature back everywhere as
+"Coming soon" until staff make it available to chosen communities (early
+release).
+
+- It lives in code, so it costs no query, and releasing to everyone is a
+  one-line change that ships with a deploy (decision 21).
+- **An emergency switch-off** is immediate for chosen communities, from the
+  staff page. Switching a feature off everywhere means setting
+  `released: false` and deploying. A switch staff could flip for every
+  community at once was set aside: it would add a query to every community
+  request or a cache that every server process has to refresh, and nothing
+  needs it yet.
+
+**Availability** is one text column, `community.feature_availability`, holding
+a JSON object such as `{"members-directory":"unavailable"}`.
+
+- A feature's availability is Follow plan (`follow`), Available (`available`),
+  or Not available (`unavailable`). A missing key means Follow plan, so a new
+  feature and a new community store nothing.
+- It is read and written whole by the application, as the switches are, with
+  no JSON function in any query (decision 30).
+- It is kept apart from `feature_switches` so that a staff write never touches
+  the owner's choice. That is what makes access return intact (decision 13).
+
+**The lock** is `featureLock(id, access)`, which answers `release`, `plan`, or
+nothing for one feature, from the community's plan and availability:
+
+| Availability | Not released | Released, not on the plan | Released, on the plan |
+| --- | --- | --- | --- |
+| Follow plan | Coming soon | Not included in your plan | available |
+| Available | available | available | available |
+| Not available | Coming soon | Not included in your plan | Not included in your plan |
+
+`effectiveFeatures` leaves out a locked feature and everything beneath it, so
+`community.features`, `hasFeature`, `requireFeature`, and `featureEnabled`
+treat locked exactly as off: hidden everywhere and 404, with data kept. No
+feature needs its own check. `communityFeatures(row)` reads the plan and both
+text columns from the row the membership check already loaded.
+
+**For the shared test suite and new features:** a feature must be tested as
+off by its owner and as locked by staff, and both must give 404 and no
+contributions. A feature never reads the plan or availability itself; it asks
+`requireFeature`, `featureEnabled`, or `hasFeature`. Its obligations in
+decision 31 hold while it is locked.
+
+**Owner endpoints.** `GET /api/communities/:id/features` adds `locked` to a
+locked feature and still returns the owner's own choice. `PATCH
+/api/communities/:id/features/:featureId` answers
+`COMMUNITY_SETTINGS_CONFLICT` for a locked feature, whatever it asks for, so
+an owner who had the page open when access changed is told to reload. The
+stored choice is not changed.
+
+**Staff endpoints**, in `apps/api/src/staff`, for accounts that pass the staff
+check Staff Reports uses. Everyone else, including the community's owner, gets
+404. Staff need no membership.
+
+- `GET /api/staff/communities` lists every community: id, name, address, plan,
+  and how many features have an availability other than Follow plan. The list
+  is not paged; add paging when the number of communities needs it.
+- `GET /api/staff/communities/:id` adds each feature's availability and lock,
+  and the 50 most recent changes.
+- `PATCH /api/staff/communities/:id/access` takes the plan, the availability
+  of each feature, and the `expected` values the page was showing. A request
+  for the current state succeeds and records nothing, which makes a retry
+  safe. A stale `expected` answers `COMMUNITY_SETTINGS_CONFLICT`. The write is
+  conditional on the stored text it read.
+- These endpoints return nothing else about a community: no members, no
+  owner, no content, and not the owner's feature choices.
+
+**The record of changes** is the table `staff_community_change`: who (the
+staff account), which community, what (`plan` or `availability`, and the
+feature), the value before and after, and when. Each row is written in the
+same transaction as the change. Reading the pages is not recorded; they show
+no member content.
+
+**Screens.**
+
+- **Features** (owner): a locked feature's row is not a link. It shows
+  "Locked" and its reason underneath, "Coming soon" or "Not included in your
+  plan". A sub-feature under a locked parent says it is hidden while the
+  parent is unavailable. Opening a locked feature's page by its address shows
+  the reason and no form.
+- **Staff Communities** (`/staff/communities`), reached from the account menu
+  beside Staff Reports: the list of communities with each one's plan.
+- **A community's page** (`/staff/communities/:id`): one form with the plan,
+  a Follow plan, Available, or Not available choice for each feature, and
+  Save changes, using the conflict message and saved toast the settings forms
+  use. Below it, Recent Changes lists each change with who made it.
 
 ### Slice 7: Discussions
 

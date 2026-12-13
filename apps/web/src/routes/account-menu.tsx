@@ -49,6 +49,7 @@ export function AccountMenu({ email }: { email: string }) {
           <Link to="/account/usual-times">Usual Times</Link>
           <Link to="/account/notifications">Notifications</Link>
           {staff?.email === email && staff.staff && <Link to="/staff/reports">Staff Reports</Link>}
+          {staff?.email === email && staff.staff && <Link to="/staff/communities">Staff Communities</Link>}
           {debug.shown && <>
             <hr />
             <DebugLinks hasDemo={debug.hasDemo} onSelect={() => setOpen(false)} />
