@@ -30,6 +30,7 @@ is authorized. No per-slice detail.>
 ### Slice 1: <Short name>
 
 - **Status:** proposed
+- **Merge:** <on green or after testing, set when the slice is authorized>
 - **Depends on:** <Slice N, a linked slice in another plan, or an external
   condition>
 - **Gates:** <mockup review, a decision, or separate authorization>
@@ -38,7 +39,12 @@ is authorized. No per-slice detail.>
 Reference: <commit-pinned Virtue Crew link, or what was checked when there is
 no equivalent>.
 
+Mockup: <docs/plans/mockups/<plan>/<slice-id>.html, when the user approved one>.
+
 **Outcome** <The user-visible result of this one PR.>
+
+**Changes for members** <Only when something members already see changes:
+what they will notice. The PR states this at the top.>
 
 - <Scope and behavior. Cite decisions by number instead of restating them.>
 

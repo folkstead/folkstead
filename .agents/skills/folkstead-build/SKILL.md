@@ -5,9 +5,11 @@ description: Use when the user runs folkstead-build, with or without a plan name
 
 # Build Folkstead plan slices
 
-This thread is the **coordinator**. It launches one implementation thread per
-slice, then monitors, unblocks, and sequences them. It never implements slice
-code itself. Use `waypoint:using-waypoint` throughout.
+This thread is the **coordinator**. It runs each slice in its own
+implementation thread or, for small slices only contributors see, as a subagent
+(step 5), then monitors, unblocks, and sequences them. It never implements slice
+code itself. Its own docs PRs (the status PR and the Finish PR) use the branch
+`dh/build-<plan>`, or `dh/build-batch` across several plans. Use `waypoint:using-waypoint` throughout.
 
 Name the coordinator thread with `t3_thread_update` (`action: "rename"`), using
 the plan's `#` heading as written. Skip this when the T3 thread tools are
@@ -41,9 +43,8 @@ share hotspots. Number every slice you list and show its reference
 beside it, such as `1. chat-follow-ups/3: Profile photos`. Stop and wait for the
 user to pick, by number or by reference. Repeat the references you understood
 before launching anything ("Building `chat-follow-ups/3` and
-`chat-follow-ups/2`"). Their pick is the authorization for those slices; record
-it in the thread by reference. No separate docs PR is
-needed, since each slice PR sets its own line to `merged in #N`.
+`chat-follow-ups/2`"). Their pick is the authorization for those slices, with
+no separate authorization PR; the status PR in step 2 records it.
 
 **With a plan name**, do the same for that plan only.
 
@@ -66,20 +67,22 @@ down the following in the thread:
   approves these slices or their `- **Status:**` items say `authorized on <date>`.
   Proposed plans, open decisions, and a bare invocation are not authorization.
   If authorization is missing, stop and ask.
-- **Merge:** the repository default is that merging needs the user's hands-on
-  testing and explicit approval of the tested revision. Pass **merge on green**
-  to slice threads only when the user grants it for these slices in this request
-  or in the slice's existing thread. Never infer it from green CI. Deployment
-  stays unauthorized unless the user says otherwise.
+- **Merge:** each slice's policy is `on green` or `after testing`. Use a
+  slice's existing `- **Merge:**` item, or the policy the user grants for it in
+  this request; otherwise it is `after testing`, the repository default, where
+  merging needs the user's hands-on testing and explicit approval of the tested
+  revision. Never infer `on green` from green CI. Deployment stays unauthorized
+  unless the user says otherwise.
 - **Open details:** settle any the plan leaves to the implementation plan in the
   slice thread, and record them there. Escalate only product, security, or
   privacy decisions the plan does not cover.
 
 **Mark the slices in progress.** Before launching any slice thread, open one
 docs-only PR that sets each chosen slice's `- **Status:**` item to
-`in progress`, records the user's pick in the paragraph after its field list
-(for example "Authorized by the user on Dec 13, 2026, in a `/folkstead-build`
-run"), and changes nothing else. Then `plans:status` on `master` shows every
+`in progress`, adds or updates its `- **Merge:**` item with the policy from
+above, records the user's pick in the paragraph after its field list (for
+example "Authorized by the user on Dec 13, 2026, at build start"), and changes
+nothing else. Then `plans:status` on `master` shows every
 thread what is being built. The user's pick approves merging this PR: add it to
 the merge queue (`gh pr merge --squash --auto`) once its checks pass. Launch the
 slice threads only after it merges, so each slice branch starts from the
@@ -134,9 +137,24 @@ resolving `schema.ts`, run `pnpm db:renumber` (see the
 reruns the local checks and the affected features' journeys and pushes; CI runs
 the full journey suite.
 
-## 5. Launch each slice thread
+## 5. Launch each slice
 
-Use `t3_thread_launch` with `title` `<plan title> · <slice heading>`, both as
+Choose how each slice runs:
+
+- **A thread** for a slice members will see, or one that needs a preview, the
+  user's testing, or a back-and-forth with the user.
+- **A subagent** for a small slice only contributors see, such as a refactor, a
+  style move, a docs or tooling change, or a test fix, whose policy is
+  `on green`. Start it with the Agent tool, `isolation: "worktree"`, and the
+  same prompt as a thread; it must create its branch `dh/<plan>-<id>` from a
+  freshly fetched `origin/master`. Subagents get no PR events, so the
+  coordinator watches the PR and queues it once its checks pass.
+
+Without the T3 thread tools, run every slice as a subagent, or one after
+another in this session when subagents are unavailable too, and tell the user
+which.
+
+For a thread, use `t3_thread_launch` with `title` `<plan title> · <slice heading>`, both as
 written in the plan (for example `Meetup follow-ups · Slice 3: Decline reason`),
 and `workspaceStrategy` `{type: "worktree", baseRef: "origin/master",
 startFromOrigin: true, branch: "dh/<plan>-<id>"}`, such as
@@ -144,8 +162,10 @@ startFromOrigin: true, branch: "dh/<plan>-<id>"}`, such as
 without this conversation. Open it with the slice's reference and ask for a
 `Slice: <ref>` line in the PR body. Include:
 
-1. The authority from step 2, stated exactly, with the merge and deployment
-   limits.
+1. The authority from step 2, stated exactly, with the slice's `Merge` policy
+   and the deployment limit. When the slice has a "Changes for members"
+   paragraph, the PR states it at the top and the merge report repeats it.
+   Approved mockups are in `docs/plans/mockups/<plan>/`, linked from the slice.
 2. Instructions to use `waypoint:using-waypoint` and the Waypoint workflow, with
    shared workers under the model-routing policy and TDD.
 3. The documents to read and the slice's confirmed decisions, quoted or
@@ -245,7 +265,9 @@ Then report:
 
 - each slice's thread link, PR URL, and merge SHA, or its current state;
 - the plan decisions made along the way and where they are recorded;
+- each merged slice's "Changes for members", if it had any;
 - any follow-ups, kept as proposed unless the user approved them.
 
-If T3 thread tools are unavailable, say so and ask how to proceed. Don't fall
-back to implementing slices in the coordinator thread.
+If the user named a thread to notify when the run finishes, `t3_thread_send` it
+the same report. The receiver checks the merges on `master` before acting on
+it. Don't poll for, or launch, a next run unless the user authorized it.

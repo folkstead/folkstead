@@ -91,6 +91,7 @@ function textLine(row: SliceRow): string {
   return [
     slice.ref,
     stateText(slice),
+    ...(slice.merge === null ? [] : [`merge: ${slice.merge}`]),
     ...(slice.gates === null ? [] : [`gates: ${slice.gates}`]),
     ...(waits.length === 0 ? [] : [`waits on: ${waits.join(", ")}`]),
   ].join("  ");
@@ -112,6 +113,7 @@ function jsonRow(row: SliceRow, withReadiness: boolean): Record<string, unknown>
     dependsOn: row.dependsOn,
     gates: slice.gates,
     parity: slice.parity,
+    merge: slice.merge,
     ...(withReadiness ? { ready: row.ready, reasons: row.reasons } : {}),
   };
 }

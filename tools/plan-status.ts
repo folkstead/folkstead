@@ -3,7 +3,7 @@
 
 const MONTHS = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec";
 const EXPECTED =
-  "Expected a field list directly under the heading: - **Status:** <proposed | authorized on Mon D, YYYY | in progress | merged in #N | not kept | superseded by …>, then optional - **Depends on:** …, - **Gates:** …, and - **Parity:** … items, one per line.";
+  "Expected a field list directly under the heading: - **Status:** <proposed | authorized on Mon D, YYYY | in progress | merged in #N | not kept | superseded by …>, then optional - **Merge:** <on green | after testing>, - **Depends on:** …, - **Gates:** …, and - **Parity:** … items, one per line.";
 const PLAN_EXPECTED = "Expected a line **Status:** <proposed | active | complete | superseded>.";
 const PLAN_STATUS = /^\*\*Status:\*\* (proposed|active|complete|superseded)$/;
 const STATE = new RegExp(
@@ -11,7 +11,8 @@ const STATE = new RegExp(
 );
 const FIELD = /^- \*\*([^*:]+):\*\* ?(.*)$/;
 const LIST_ITEM = /^(?:[-*+]|\d+\.)\s/;
-const FIELD_NAMES: ReadonlySet<string> = new Set(["Depends on", "Gates", "Parity"]);
+const FIELD_NAMES: ReadonlySet<string> = new Set(["Merge", "Depends on", "Gates", "Parity"])
+const MERGE_POLICIES: ReadonlySet<string> = new Set(["on green", "after testing"]);
 const LINK = /\[[^\]]*\]\(([^)]*)\)/g;
 const MASK = "";
 
@@ -51,6 +52,8 @@ export interface SliceInfo {
   dependsOn: string[];
   gates: string | null;
   parity: string[];
+  /** The merge policy recorded at authorization: `on green` or `after testing`, or null when none is set. */
+  merge: string | null;
 }
 
 export interface PlanInfo {
@@ -117,7 +120,7 @@ function splitList(value: string): string[] {
     .filter((item) => item !== "");
 }
 
-type StatusFields = Pick<SliceInfo, "state" | "authorizedOn" | "prs" | "dependsOn" | "gates" | "parity">;
+type StatusFields = Pick<SliceInfo, "state" | "authorizedOn" | "prs" | "dependsOn" | "gates" | "parity" | "merge">;
 type Parsed = ({ ok: true } & StatusFields) | { ok: false; reason: string };
 
 function stateOf(text: string): Pick<SliceInfo, "state" | "authorizedOn" | "prs"> {
@@ -137,7 +140,7 @@ function parseSliceStatus(block: string[]): Parsed {
       const last = items[items.length - 1];
       if (last !== undefined) last.value = `${last.value} ${line.trim()}`.trim();
     } else if (line.startsWith("- ")) {
-      return { ok: false, reason: `"${line.trim()}" is not a field; fields are Status, Depends on, Gates, and Parity, written as - **Name:** value` };
+      return { ok: false, reason: `"${line.trim()}" is not a field; fields are Status, Merge, Depends on, Gates, and Parity, written as - **Name:** value` };
     } else {
       return { ok: false, reason: `"${line.trim()}" directly follows the field list; leave a blank line after the list` };
     }
@@ -159,20 +162,25 @@ function parseSliceStatus(block: string[]): Parsed {
   let dependsOn: string[] = [];
   let gates: string | null = null;
   let parity: string[] = [];
+  let merge: string | null = null;
   for (const { name, value } of items.slice(1)) {
-    if (!FIELD_NAMES.has(name)) return { ok: false, reason: `${name} is not a field; fields are Status, Depends on, Gates, and Parity` };
+    if (!FIELD_NAMES.has(name)) return { ok: false, reason: `${name} is not a field; fields are Status, Merge, Depends on, Gates, and Parity` };
     if (seen.has(name)) return { ok: false, reason: `${name} is given more than once` };
     seen.add(name);
     if (value === "") return { ok: false, reason: `${name} is empty` };
     if (name === "Depends on") dependsOn = splitList(value);
     if (name === "Gates") gates = value;
+    if (name === "Merge") {
+      if (!MERGE_POLICIES.has(value)) return { ok: false, reason: `Merge must be "on green" or "after testing", not "${value}"` };
+      merge = value;
+    }
     if (name === "Parity") {
       parity = splitList(value);
       const bad = parity.filter((item) => !/^[A-Z]{1,2}\d+$/.test(item));
       if (bad.length > 0) return { ok: false, reason: `Parity items must be row ids such as M12, not ${bad.join(", ")}` };
     }
   }
-  return { ok: true, ...info, dependsOn, gates, parity };
+  return { ok: true, ...info, dependsOn, gates, parity, merge };
 }
 
 function dependencyProblems(path: string, slice: Slice, ids: ReadonlySet<string>, planNames: ReadonlySet<string>): string[] {
@@ -286,6 +294,7 @@ function inspectPlan(path: string, text: string, planNames: ReadonlySet<string>)
         dependsOn: parsed.dependsOn,
         gates: parsed.gates,
         parity: parsed.parity,
+        merge: parsed.merge,
       });
     } else {
       slices.push({ id, line: start + 1, dependsOn: [] });

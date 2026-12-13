@@ -49,7 +49,9 @@ Free prose goes here, as its own paragraph.
 - **States:** `proposed`, `authorized on <date>`, `in progress`,
   `merged in #N`, `not kept`, and `superseded by <link>`. Explanation goes in
   its own paragraph after the list.
-- **Optional fields:** `Depends on` (slices in this plan, linked slices in
+- **Optional fields:** `Merge` (`on green` or `after testing`: the merge
+  policy the user gave when authorizing the slice; without it, merging waits
+  for the user's testing), `Depends on` (slices in this plan, linked slices in
   another, or references such as `chat-follow-ups/3`), `Gates` (steps that must pass before implementation, such as a
   mockup review or a decision), and `Parity` (row ids in the
   [Virtue Crew parity plan](virtue-crew-parity.md)). Each appears at most once.
@@ -68,7 +70,9 @@ Free prose goes here, as its own paragraph.
   describes. Nothing is edited after merge, so status can go stale only when a
   PR is abandoned.
 - **Authorization** is the `authorized` state, set through a reviewed PR like
-  any decision. The prose list of approved plans in `AGENTS.md` is replaced by
+  any decision, or the user's pick in a `/folkstead-build` run, which its
+  status PR records as `in progress` with the date and each slice's `Merge`
+  policy. The prose list of approved plans in `AGENTS.md` is replaced by
   a pointer to these items.
 
 - **Every slice has an id and a reference.** A slice heading starts with
@@ -297,6 +301,36 @@ PR therefore summarizes its own slice:
 - Later slices in the same run read summaries written by the threads that built
   the slices ahead of them, not full specs or a coordinator's reconstruction.
 - Slices merged before this rule are summarized as Slice 5 describes.
+
+### Slice 8: Merge policy, member callouts, and mockups
+
+- **Status:** merged in #248
+- **Depends on:** Slice 7
+
+Authorized by the user on Dec 13, 2026, when settling the Waypoint 2.0
+workflow after the Community features run, where merge on green lived only in
+a conversation, a slice hid content members could see, and approved mockups had
+no place in the repository. The slice covers:
+
+- **A `Merge` field**, `on green` or `after testing`, set when a slice is
+  authorized, so one plan can mix policies and the policy survives handoffs.
+  `plans:check` validates it, and `plans:status` and `plans:ready` show it.
+- **Authorization by pick.** Picking slices in `/folkstead-build` authorizes
+  them; its status PR records the date and `Merge` policy. Authorizing ahead of
+  a build stays a reviewed PR.
+- **"Changes for members".** A slice that changes something members already
+  see says so in a paragraph of that name. Its PR states it at the top, and the
+  merge report repeats it, even under merge on green.
+- **Mockups** the user approves live in
+  `docs/plans/mockups/<plan>/<slice-id>.html`, linked from the slice. The
+  slice's summary drops the link and its PR deletes the file; git history keeps
+  it.
+- **No combined "As built" section.** Rules stay in each slice's summary;
+  rules flagged "Promote" move to Decisions, and recipes such as how to add a
+  feature move to the [engineering principles](../engineering-principles.md)
+  or another lasting doc.
+- **How slices run.** `/folkstead-build` gives a slice members will see its
+  own thread, and runs a small slice only contributors see as a subagent.
 
 ## Considered and set aside
 
