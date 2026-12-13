@@ -42,6 +42,7 @@ implemented, or merged. Record a change of status there, not here.
 | [Loading states](plans/loading-states.md) | Showing loading or pending state, or reviewing spinners, skeletons, and layout stability |
 | [Visual foundation](plans/visual-foundation.md) | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
 | [React reuse cleanup](plans/react-reuse-cleanup.md) | Planning or reviewing import aliases, shared client loading, inline errors, date formats, or the Chat thread and Profile Fields settings splits |
+| [Plan status format](plans/plan-status-format.md) | Writing or changing a plan's Status lines or slice tables, or planning how slice status is checked |
 | [CI conflicts and monorepo structure](plans/ci-and-monorepo-structure.md) | Reducing merge conflicts between slices, changing CI, splitting shared files or Nx projects, or adding a remote cache |
 | [Virtue Crew parity](plans/virtue-crew-parity.md) | Checking what Virtue Crew can do that Folkstead cannot yet, choosing the next slice, or updating a row after a slice merges |
 | [Notifications](plans/notifications.md) | Planning push notifications, notification privacy, quiet hours, or Android push |
