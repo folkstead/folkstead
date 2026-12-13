@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, HttpException, Inject, Injectab
 import { and, eq } from "drizzle-orm";
 import { chatPhotoMaxBytes, chatPhotoMaxSide } from "#chat/contracts";
 import type { ChatPhotoUpload } from "#contracts/chat";
+import { isPhotosOff } from "#messaging/api";
 import type { PhotoPlace } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { chatPhoto } from "./schema.js";
@@ -22,12 +23,13 @@ function encode(data: Buffer) {
   return encodePhoto(data, { kind: "fit", maxSide: chatPhotoMaxSide }, invalidPhoto);
 }
 
-// A refusal while checking who may add a photo looks like a missing photo, as it does when reading one.
+// A refusal while checking who may add a photo looks like a missing photo, as it does when reading one. The one exception is
+// the place telling an active member its photo switch is off, which it does only after every other check has passed.
 function hidden<T>(check: () => T): T {
   try {
     return check();
   } catch (error) {
-    if (error instanceof NotFoundException) throw photoNotFound();
+    if (error instanceof NotFoundException && !isPhotosOff(error)) throw photoNotFound();
     throw error;
   }
 }
@@ -44,8 +46,8 @@ export class ChatPhotosService {
   ) {}
 
   // Stores one photo for the member to attach to a message in the place. `authorize` is the place's own access rule, its
-  // photo switch included: it returns the uploading member, or throws, and a 404 from it reads as a missing photo. The operation
-  // key makes a retry return the same photo.
+  // photo switch included: it returns the uploading member, or throws. A 404 from it reads as a missing photo, except the one
+  // that says photos are off. The operation key makes a retry return the same photo.
   async upload(
     communityId: string, place: PhotoPlace, operationKey: string, data: unknown, access: (db: ReadDatabase) => { id: string },
   ): Promise<ChatPhotoUpload> {

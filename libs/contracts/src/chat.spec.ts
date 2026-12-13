@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { chatMeetupCardSchema, chatMessageSchema } from "./chat.js";
+import { chatMeetupCardSchema, chatMessageSchema, chatPhotosOffCode } from "./chat.js";
+
+describe("chatPhotosOffCode", () => {
+  it("is the name clients already match on, so it cannot drift unnoticed", () => {
+    expect(chatPhotosOffCode).toBe("CHAT_PHOTOS_DISABLED");
+  });
+});
 
 describe("chatMeetupCardSchema", () => {
   it("accepts an unavailable card with no other fields", () => {

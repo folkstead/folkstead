@@ -7,7 +7,7 @@ it.each([
   ["direct", "Photos are turned off in direct messages."],
   ["discussion", "Photos are turned off in Discussions."],
 ] as const)("names %s when photos are turned off there", (place, message) => {
-  expect(photoRefusal(new ApiError(403, "CHAT_PHOTOS_DISABLED"), place)).toBe(message);
+  expect(photoRefusal(new ApiError(404, "CHAT_PHOTOS_DISABLED"), place)).toBe(message);
 });
 
 it("explains each other refusal the same way in every place, and ignores failures that are not about the photo", () => {

@@ -639,10 +639,10 @@ describe("photos in a conversation", () => {
     expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
   });
 
-  it("keeps a message with a photo to retry when the send is refused with 404 because photos were just turned off", async () => {
+  it("keeps a message with a photo to retry when the send is refused with a 404 that is not about photos", async () => {
     mockApi(withPhotos([], {
       ["POST " + conversationBase + "/photos"]: () => Response.json({ id: photoId, width: 400, height: 300 }, { status: 201 }),
-      ["POST " + conversationBase + "/messages"]: () => Response.json({ code: "NOT_FOUND" }, { status: 404 }),
+      ["POST " + conversationBase + "/messages"]: () => Response.json({ code: "COMMUNITY_NOT_FOUND" }, { status: 404 }),
     }));
     await visit("/c/sunday-table/chat/messages/" + conversationId);
     await interact(() => requiredButton("Chat actions").click());
@@ -653,6 +653,32 @@ describe("photos in a conversation", () => {
     expect(container.querySelector(".chat-outbound")?.textContent).toContain("Failed to send");
     expect(container.querySelector(".chat-outbound")?.textContent).toContain("Look");
     expect(button("Retry")).toBeDefined();
+    expect(text()).not.toContain("Photos are turned off");
+  });
+
+  it.each([
+    ["upload", 0, { ["POST " + conversationBase + "/photos"]: () => Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 404 }) }],
+    ["send", 1, {
+      ["POST " + conversationBase + "/photos"]: () => Response.json({ id: photoId, width: 400, height: 300 }, { status: 201 }),
+      ["POST " + conversationBase + "/messages"]: () => Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 404 }),
+    }],
+  ] as const)("returns the text and photo to the composer and stops offering Add a photo when photos are turned off before the %s", async (_step, sends, routes) => {
+    const { calls } = mockApi(withPhotos([], routes));
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    await interact(() => requiredButton("Chat actions").click());
+    await interact(() => requiredButton("Add a photo").click());
+    await choose(new File([new Uint8Array(8)], "IMG_0001.jpg", { type: "image/jpeg" }));
+    await interact(() => write("textarea", "Look"));
+    await interact(() => requiredButton("Send").click());
+    expect(alerts()).toContain("Photos are turned off in direct messages.");
+    expect(text()).not.toContain("Failed to send");
+    expect(container.querySelector(".chat-outbound")).toBeNull();
+    expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Look");
+    expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
+    expect(calls.filter((call) => call.path === conversationBase + "/messages" && call.method === "POST").length).toBe(sends);
+    await interact(() => requiredButton("Remove photo").click());
+    expect(button("Chat actions")).toBeUndefined();
+    expect(container.querySelector("input[type=file]")).toBeNull();
   });
 
   it("shows a photo that Photos off hides as a plain line, and the text alone when there is text", async () => {

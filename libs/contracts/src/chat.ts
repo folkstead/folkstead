@@ -72,6 +72,8 @@ export type ChatNotice = z.infer<typeof chatNoticeSchema>;
 // A photo upload may be at most this large, and each member may upload this many photos per community in any rolling hour.
 export const chatPhotoMaxBytes = 8 * 1024 * 1024;
 export const chatPhotoHourlyLimit = 30;
+/** The code of the 404 an active member gets when adding or sending a photo while the place's photo switch is off. */
+export const chatPhotosOffCode = "CHAT_PHOTOS_DISABLED";
 // What a quote of a photo-only message reads.
 export const chatPhotoQuote = "Photo";
 export const chatPhotoSchema = z.strictObject({ width: z.number().int().positive(), height: z.number().int().positive() });

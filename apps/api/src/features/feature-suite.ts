@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import sharp from "sharp";
+import { chatPhotosOffCode } from "#contracts/chat";
 import type { FeatureId } from "#contracts/features";
 import { chatFeedHead, chatMessage, chatPhoto } from "#chat/api";
 import { directConversation, directMessage } from "#direct-messages/api";
@@ -44,6 +45,11 @@ export interface FeatureSuiteEntry {
     status?: number;
     /** The code of the 404 when off, for an endpoint whose route hides every refusal behind its own answer, as the photo routes do. */
     offCode?: string;
+    /**
+     * The code of the 404 when the feature itself is off or locked, for an endpoint that tells an active member so, as a photo
+     * upload does. While a feature above it or one it requires is off, `offCode` applies: the member is not told which switch it is.
+     */
+    ownOffCode?: string;
   }[];
   /** For endpoints that need rows to exist: makes them by direct database setup, so it runs whether the feature is on or off. `author` is the member who calls the endpoints. */
   records?: (world: SuiteWorld, author: SuiteMember) => Promise<Record<string, string>>;
@@ -417,7 +423,7 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
     id: "direct-message-photos",
     records: directRecords,
     endpoints: [
-      { method: "POST", path: (world) => conversationPath(world) + "/photos", status: 201, offCode: photoNotFound, upload: jpeg },
+      { method: "POST", path: (world) => conversationPath(world) + "/photos", status: 201, offCode: photoNotFound, ownOffCode: chatPhotosOffCode, upload: jpeg },
       { method: "GET", path: (world) => conversationPath(world) + "/messages/" + world.records["directId"] + "/photo", offCode: photoNotFound },
     ],
   },
@@ -425,7 +431,7 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
     id: "chat-photos",
     records: feedRecords,
     endpoints: [
-      { method: "POST", path: (world) => feedPath(world) + "/photos", status: 201, offCode: photoNotFound, upload: jpeg },
+      { method: "POST", path: (world) => feedPath(world) + "/photos", status: 201, offCode: photoNotFound, ownOffCode: chatPhotosOffCode, upload: jpeg },
       { method: "GET", path: (world) => feedPath(world) + "/messages/" + world.records["theirs"] + "/photo", offCode: photoNotFound },
     ],
   },
@@ -452,7 +458,7 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
 
 function photoRoutes(): FeatureSuiteEntry["endpoints"] {
   return [
-    { method: "POST", path: (world) => threads(world) + "/photos", status: 201, offCode: photoNotFound, upload: jpeg },
+    { method: "POST", path: (world) => threads(world) + "/photos", status: 201, offCode: photoNotFound, ownOffCode: chatPhotosOffCode, upload: jpeg },
     { method: "GET", path: (world) => threads(world) + "/" + world.records["threadId"] + "/photo", offCode: photoNotFound },
     { method: "GET", path: (world) => threads(world) + "/" + world.records["threadId"] + "/replies/" + world.records["replyId"] + "/photo", offCode: photoNotFound },
   ];

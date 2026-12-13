@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
 import { chatPhotoHourlyLimit, chatPhotoMaxBytes, chatSearchPageSchema } from "#chat/contracts";
-import { chatMessageSchema, chatPageSchema, chatPhotoUploadSchema } from "../../../../libs/contracts/src/chat.js";
+import { chatMessageSchema, chatPageSchema, chatPhotosOffCode, chatPhotoUploadSchema } from "../../../../libs/contracts/src/chat.js";
 import { chatReportDetailSchema, chatReportReceiptSchema } from "#chat/contracts";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { chatMessageReport, chatPhoto, chatReadPosition } from "../db/schema.js";
@@ -198,9 +198,9 @@ it("hides photos already sent while the owner has photos off, refuses new ones, 
   expect((await app.request(feature, { cookie: owner, method: "PATCH", json: { mode: "off", expectedMode: "on" } })).status).toBe(200);
   try {
     const refused = await upload(bytes(await jpeg(8, 8)));
-    expect([refused.status, await code(refused)]).toEqual([404, "CHAT_PHOTO_NOT_FOUND"]);
+    expect([refused.status, await code(refused)]).toEqual([404, chatPhotosOffCode]);
     const late = await send({ body: "late", photoId: staged.id });
-    expect([late.status, await code(late)]).toEqual([404, "COMMUNITY_NOT_FOUND"]);
+    expect([late.status, await code(late)]).toEqual([404, chatPhotosOffCode]);
     expect((await send({ body: "plain text still works" })).status).toBe(201);
     for (const id of [captioned.id, alone.id]) {
       const image = await app.request(photoPath(id), { cookie: watcher });

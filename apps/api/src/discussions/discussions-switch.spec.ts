@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communityTabs } from "../../../../libs/contracts/src/areas.js";
-import { chatMessageSchema, chatPageSchema, chatPhotoUploadSchema } from "../../../../libs/contracts/src/chat.js";
+import { chatMessageSchema, chatPageSchema, chatPhotosOffCode, chatPhotoUploadSchema } from "../../../../libs/contracts/src/chat.js";
 import { communityHomeSchema } from "#communities/contracts";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { replyPageSchema, replySchema, threadDetailSchema, threadPageSchema, threadSchema } from "#discussions/contracts";
@@ -153,11 +153,16 @@ it.each([
     const list = threadPageSchema.parse(await (await photoCall(threadsOf(a))).json());
     expect(list.photosEnabled).toBe(false);
     expect(list.items.find(({ id }) => id === topic.id)?.photo).toBeNull();
-    // A photo staged earlier cannot be claimed, and posts without a photo still work.
+    // A photo staged earlier cannot be claimed, a new one cannot be added, both with the code that says photos are off, and posts without a photo still work.
     const stale = await call("alice", { path: threadsOf(a), json: { title: "With a photo", body: "x", photoId: randomUUID() } });
-    expect([stale.status, await stale.json()]).toEqual([403, expect.objectContaining({ code: "CHAT_PHOTOS_DISABLED" })]);
+    expect([stale.status, await stale.json()]).toEqual([404, expect.objectContaining({ code: chatPhotosOffCode })]);
     const staleReply = await call("alice", { path: `${threadsOf(a)}/${topic.id}/replies`, json: { body: "x", photoId: randomUUID() } });
-    expect(staleReply.status).toBe(403);
+    expect([staleReply.status, await staleReply.json()]).toEqual([404, expect.objectContaining({ code: chatPhotosOffCode })]);
+    const upload = await call("alice", { path: threadsOf(a) + "/photos", body: new Uint8Array(await jpeg()) });
+    expect([upload.status, await upload.json()]).toEqual([404, expect.objectContaining({ code: chatPhotosOffCode })]);
+    // Reading keeps the plain answer.
+    const read = await photoCall(`${threadsOf(a)}/${topic.id}/photo`);
+    expect([read.status, await read.json()]).toEqual([404, expect.objectContaining({ code: "CHAT_PHOTO_NOT_FOUND" })]);
     const plain = await call("alice", { path: threadsOf(a), json: { title: "No photo", body: "Still fine" } });
     expect(plain.status).toBe(201);
     expect(threadSchema.parse(await plain.json()).photo).toBeNull();

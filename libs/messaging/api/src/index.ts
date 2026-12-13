@@ -4,7 +4,7 @@ export type { ChatArrival } from "./chat-arrivals.js";
 export { CHAT_SHAREABLES, chatShareable, chatShareablesFrom, quietChatShareables } from "./chat-shareables.js";
 export type { AnyChatShareable, ChatShareable, ChatShareKind, ChatShareKinds, ChatShareViewer } from "./chat-shareables.js";
 export { fingerprint } from "./fingerprint.js";
-export { MESSAGE_PHOTOS, quietMessagePhotos } from "./message-photos.js";
+export { isPhotosOff, MESSAGE_PHOTOS, photosOff, quietMessagePhotos, requirePhotos } from "./message-photos.js";
 export type { MessagePhotos, PhotoPlace } from "./message-photos.js";
 export { mentionSuggestions, noMentions, readableMentions, resolveMentions } from "./mentions.js";
 export type { MentionAlias, MentionPlace, MentionSpan, ReadMentions } from "./mentions.js";

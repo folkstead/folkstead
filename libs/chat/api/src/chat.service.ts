@@ -18,7 +18,7 @@ import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { claimPhoto, livePhoto, releasePhoto } from "./chat-photo-records.js";
 import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
 import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMentions } from "./mentions.js";
-import { CHAT_SHAREABLES, chatShareable, ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, resolveMentions } from "#messaging/api";
+import { CHAT_SHAREABLES, chatShareable, ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, requirePhotos, resolveMentions } from "#messaging/api";
 import type { AnyChatShareable } from "#messaging/api";
 import { activeCommunityMember, DATABASE, featureEnabled, photoVersion, requireFeature } from "#platform/api";
 import { community, communityLogo, memberPhoto, membership, user } from "#platform/api/schema";
@@ -746,8 +746,8 @@ export class ChatService {
     if (!this.canPost(member, feed)) throw new NotFoundException({ code: "COMMUNITY_NOT_FOUND" });
   }
 
-  // Photos in Community Chat off answers as a missing community does.
+  // Photos in Community Chat off tells an active member so; Announcements have no photo switch.
   requirePhotos(member: Member, feed: ChatFeed) {
-    if (feed === "community") requireFeature(member.community, "chat-photos");
+    if (feed === "community") requirePhotos(member.community, "chat-photos");
   }
 }
