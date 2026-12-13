@@ -605,6 +605,94 @@ in Admin (decision 10).
 browser journey at 320px with keyboard only: an owner reorders the tabs and a
 member sees the new order.
 
+#### Implementation
+
+Settled while building this slice. Slices that add a switchable area build on
+these.
+
+**The stored order** is one text column on the community row,
+`community.tab_order`, holding a JSON array of area ids, such as
+`["chat","meetups","profile"]`. It sits beside `feature_switches` on the row the
+membership check already loads, so reading it adds no query (decision 21).
+
+- The default is `[]`, which means the order of `areaRecords`. Existing
+  communities therefore keep today's order, and the migration only adds the
+  column.
+- The column is plain text read and written whole by the application. No query
+  uses a JSON function, so it moves to PostgreSQL unchanged (decision 30).
+- It is read as `unknown` and tolerantly: text that is not a JSON array gives no
+  order, and an entry that is not a known, movable area id, or that repeats, is
+  dropped. Removing an area later therefore cannot break a community.
+- An area that is on but missing from the stored order joins after the stored
+  ones, in `areaRecords` order. This covers an area added to the product later
+  and an area that was off when the owner last saved, because a save stores
+  only the tabs the owner arranged. **A slice that adds an area needs no
+  migration and no change here:** it adds the area to `areaRecords` before
+  Admin, and the area joins at the end of every community's order.
+- Home and Admin are pinned by the records, not by the editor: `areaRecords`
+  marks Home `pin: "first"` and Admin `pin: "last"`. A pinned id is never
+  stored, the write rejects one, and reading ignores one, so no stored value
+  can move them.
+
+**The community payload** carries `tabOrder`, the stored ids after that
+tolerant read. It is optional and typed as strings, like `features`, so a
+browser on an older build still reads it. `communityTabs(community)` applies
+it: pinned-first areas, then the stored order, then the rest in record order,
+then pinned-last areas, keeping only areas that are on for the member. Both tab
+bars come from that one function, and the frame still gives the first three to
+the phone bar and the rest to More. Home cards, unread watchers, and
+background work keep record order.
+
+**The endpoint** is `PATCH /api/communities/:id/settings/navigation`,
+owner-only, taking `order` and `expectedOrder`: the movable tabs the owner
+arranged and the ones the owner was shown. It answers with the community
+payload, as Appearance does.
+
+- Both lists are validated as unique, known, movable area ids.
+- A request whose `order` is already what the owner sees succeeds without a
+  write, which makes a retry safe. Otherwise an `expectedOrder` that differs
+  from what the owner sees now answers `COMMUNITY_SETTINGS_CONFLICT`. That
+  includes an area switched on or off since the page loaded.
+- The write is conditional on the stored text it read, as the Features write
+  is, so it does not rely on one writer at a time.
+- There is no separate read: the page takes the order, the switches, and the
+  role from the community payload it already has.
+
+**The screen** is Navigation (`/c/:slug/admin/navigation`), in
+`libs/community-admin/web/src/navigation.tsx`, listed in Admin after Features.
+
+- One ordered list. Home is shown first and Admin last, each marked as fixed
+  and without controls. Every other tab that is on has a drag handle, its
+  name, where it sits ("Phone bar" or "Under More"), and Move up and Move down
+  buttons named for the tab, such as "Move Chat up".
+- The buttons alone make the page complete. Dragging uses `@dnd-kit/react`,
+  already in the repository for Profile Fields, with the pointer sensor only
+  and a handle hidden from assistive technology, as there.
+- After a move, focus stays on the moved tab: on the same button, or on the
+  other one when the tab reaches an end and that button is disabled. Each
+  move is announced in a status region, such as "Chat moved up. Position 1 of
+  5. On the phone bar."
+- A preview draws the phone bar members will see: Home, the next two tabs, and
+  More, followed by the names under More. It notes that Admin is shown to
+  owners only.
+- Save changes uses `useSettingsSave` and `SettingsSave`, with the conflict
+  message, the reload, and the saved toast. Nothing is saved until then.
+- Profile gains a phone icon, because it can now reach the phone bar.
+
+Reference: Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee).
+
+| Behaviour | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| One fixed list of destinations, written in the client, drawn in the same order for everyone | [`client/src/main.tsx#L45-L52`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L45-L52), [`#L432-L447`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L432-L447) | One order for every member, Home first, the admin entry last, and that fixed order as the default | Each community's owner can change the order (decision 10), because Folkstead hosts many communities with different priorities. Virtue Crew has one community and no setting |
+| No screen to arrange navigation; `client/src/admin.tsx` manages users and activity only | [`client/src/admin.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/admin.tsx) | Nothing to carry forward | The Navigation page follows Folkstead's own Admin settings pages, and the Move up and Move down controls and announcements of Profile Fields |
+
+Verify with the contract spec for the order (stored values that are damaged,
+unknown, repeated, or pinned; a missing area joining at the end), the API spec
+(owner-only, stale, retried, two communities, an area turned on later), the
+component specs for the page and the tab bars, and the browser journey at
+320px by keyboard and at desktop width.
+
 ### Slice 5: Load each area on demand
 
 - **Status:** in progress
