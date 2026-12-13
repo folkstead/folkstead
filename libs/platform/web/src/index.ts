@@ -17,8 +17,8 @@ export { chatSearch, chatSearchQuery, idSearch, requireCommunityOwner, routeReso
 export { accessDenied, formText, NoticeContext, useAction, useCreateOperation, useLoad, useNotice, useOlderPages, useRefreshedResource } from "./state";
 export type { ActionStatus, LoadState } from "./state";
 export { MemberBadges } from "./member-badges";
-export { memberSetting, onDemandMemberSetting } from "./member-settings";
-export type { MemberSetting } from "./member-settings";
+export { onDemandMemberSetting } from "./member-settings";
+export type { MemberSetting, MemberSettingPart } from "./member-settings";
 export { CommunityMark, CommunityPreview, communityLogo, memberPhoto } from "./community-mark";
 export type { CommunityAdminParent, CommunityParent, OwnRouter, ParentRoute, SecureParent } from "./routing";
 export type { HomeCardProps, HomeLoad } from "./home-card";

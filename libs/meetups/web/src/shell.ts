@@ -12,9 +12,9 @@ export { MeetupStatus, MeetupTime } from "./meetup-time";
 /** Meetups' cards on Home. */
 export const meetupsHome = onDemand(() => import("./meetups-home").then(({ home }) => home));
 
-/** The member's attendance Privacy setting on Edit Profile, there while Attendee Names is on. Its code downloads when the profile page loads it. */
+/** The member's attendance Privacy setting on Edit Profile, composed into the profile page by the app so Profile never imports Meetups. Neither loaded nor shown while Attendee Names is off. Its code downloads when the profile page loads it. */
 export const attendancePrivacy = onDemandMemberSetting({
   id: "attendance-privacy",
   feature: "attendee-names",
-  part: onDemand(() => import("./attendance-privacy").then((module) => module.attendancePrivacy)),
+  part: onDemand(() => import("./attendance-privacy").then((module) => module.attendancePrivacyPart)),
 });

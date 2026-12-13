@@ -12,34 +12,25 @@ export interface MemberSetting {
   load(community: Community, signal: AbortSignal): Promise<(props: { onAccessDenied(): void | Promise<void> }) => ReactNode>;
 }
 
-/** Declares a setting from its loader and panel; the data type stays inside. */
-export function memberSetting<T>(setting: {
-  id: string;
-  feature: FeatureId | null;
+/** What a setting's downloaded file provides: how to load its data and the panel that shows it. */
+export interface MemberSettingPart<T> {
   load(communityId: string, signal: AbortSignal): Promise<T>;
   Panel: ComponentType<{ community: Community; initial: T; onAccessDenied(): void | Promise<void> }>;
-}): MemberSetting {
-  const { Panel } = setting;
-  return {
-    id: setting.id,
-    feature: setting.feature,
-    async load(community, signal) {
-      const data = await setting.load(community.id, signal);
-      return (props) => <Panel community={community} initial={data} {...props} />;
-    },
-  };
 }
 
 /**
- * A setting whose code downloads only when the profile page loads it. The page skips a setting whose feature is off
- * before calling `load`, so an off feature downloads nothing. `id` and `feature` repeat what the downloaded setting declares.
+ * Declares a setting whose code downloads only when the profile page loads it. The page skips a setting whose feature
+ * is off before calling `load`, so an off feature downloads nothing. The data type stays inside.
  */
-export function onDemandMemberSetting({ id, feature, part }: { id: string; feature: FeatureId | null; part: OnDemand<MemberSetting> }): MemberSetting {
+export function onDemandMemberSetting<T>({ id, feature, part }: { id: string; feature: FeatureId | null; part: OnDemand<MemberSettingPart<T>> }): MemberSetting {
   return {
     id,
     feature,
     async load(community, signal) {
-      return (await part.load()).load(community, signal);
+      const setting = await part.load();
+      const { Panel } = setting;
+      const data = await setting.load(community.id, signal);
+      return (props) => <Panel community={community} initial={data} {...props} />;
     },
   };
 }
