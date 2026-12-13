@@ -7,7 +7,7 @@ import { attendancePrivacy, AttendancePrivacySetting } from "./attendance-privac
 import { attendancePrivacy as declared } from "./shell";
 
 const community: Community = {
-  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names"],
+  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"],
   membership: { displayName: "North", role: "member" },
 };
 const path = "/api/communities/" + community.id + "/attendance-sharing/me";
@@ -30,12 +30,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function show(shown: boolean, respond: () => Response) {
+async function show(shown: boolean, respond: () => Response, shownIn: Community = community) {
   fetcher = vi.fn<typeof fetch>(() => Promise.resolve(respond()));
   vi.stubGlobal("fetch", fetcher);
   await act(async () => {
     root.render(<NoticeContext.Provider value={notice}>
-      <AttendancePrivacySetting community={community} initial={{ shown }} onAccessDenied={onAccessDenied} />
+      <AttendancePrivacySetting community={shownIn} initial={{ shown }} onAccessDenied={onAccessDenied} />
     </NoticeContext.Provider>);
     await Promise.resolve();
   });
@@ -63,6 +63,12 @@ describe("Privacy section", () => {
     expect(checkbox().checked).toBe(true);
     expect(text()).toContain("Members of Sunday Table see your name on Meetups you’ve said Yes or Maybe to, and in Chat attendance notices.");
     expect(text()).toContain("Other communities aren’t affected.");
+  });
+
+  it("does not mention Chat attendance notices while Chat is off", async () => {
+    await show(true, () => Response.json({ shown: true }), { ...community, features: community.features.filter((id) => id !== "chat") });
+    expect(text()).toContain("Members of Sunday Table see your name on Meetups you’ve said Yes or Maybe to. Other communities aren’t affected.");
+    expect(text()).not.toContain("Chat");
   });
 
   it("saves on change with the value it expects to replace, and confirms", async () => {

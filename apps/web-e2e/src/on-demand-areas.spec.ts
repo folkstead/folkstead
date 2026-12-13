@@ -135,3 +135,59 @@ test("a community with Meetups off downloads no Meetups file, not even for an ol
     await memberContext.close();
   }
 });
+
+test("a community with Chat off downloads no Chat page, frame, or Home card file, and Chat's files come back with the switch", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const ownerContext = await browser.newContext();
+  const memberContext = await browser.newContext();
+  try {
+    const owner = await ownerContext.newPage();
+    const member = await memberContext.newPage();
+    await signUp(owner, "on-demand-chat-owner@example.test");
+    await signUp(member, "on-demand-chat-member@example.test");
+    const community = await createCommunityWithApi(owner, "On Demand Chat Off", "Olive Owner");
+    await joinWithApi(member, await inviteWithApi(owner, community.id, "on-demand-chat-member@example.test"), "Pat Member");
+    const slug = community.slug;
+    const origin = new URL(owner.url()).origin;
+    const setChat = async (mode: "on" | "off", expectedMode: "on" | "off") => {
+      const response = await owner.request.patch(`/api/communities/${community.id}/features/chat`, { headers: { origin }, data: { mode, expectedMode } });
+      expect(response.ok(), `turn chat ${mode}`).toBe(true);
+    };
+    await setChat("off", "on");
+
+    const urls: string[] = [];
+    member.on("request", (request) => urls.push(request.url()));
+    // The pages, the frame's unread count and arrival sound, Home's card, and the Message action on a profile.
+    const chatModules = /\/libs\/chat\/web\/src\/(chat-pages|chat-frame|chat-home|direct-messages\.tsx)/;
+    const chatDownloads = (module: string) => urls.filter((url) => url.includes("/libs/chat/web/src/" + module));
+
+    // Home, the directory, a member's profile, and every old Chat link download none of Chat's files.
+    await member.goto(`/c/${slug}/home`);
+    await expect(member.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(tab(member, "Chat")).toHaveCount(0);
+    await tab(member, "Members").click();
+    await expect(member.getByRole("heading", { name: "Members", exact: true })).toBeVisible();
+    await member.getByRole("link", { name: /Olive Owner/ }).click();
+    await expect(member.getByRole("heading", { name: "Olive Owner", level: 1 })).toBeVisible();
+    await expect(member.getByRole("button", { name: "Message", exact: true })).toHaveCount(0);
+    for (const path of ["chat", "chat/announcements", "chat/messages", "chat/messages/new", "chat/search?q=garden"]) {
+      await member.goto(`/c/${slug}/${path}`);
+      await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    }
+    expect(urls.filter((url) => chatModules.test(url))).toEqual([]);
+
+    // With Chat on again, its frame and Home card download with the community, and opening Chat downloads its pages once.
+    await setChat("on", "off");
+    await member.goto(`/c/${slug}/home`);
+    await expect(member.getByRole("heading", { name: "Announcements & Chat", exact: true })).toBeVisible();
+    expect(chatDownloads("chat-frame").length).toBeGreaterThan(0);
+    expect(chatDownloads("chat-home").length).toBeGreaterThan(0);
+    expect(chatDownloads("chat-pages")).toEqual([]);
+    await tab(member, "Chat").click();
+    await expect(member.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
+    expect(chatDownloads("chat-pages")).toHaveLength(1);
+  } finally {
+    await ownerContext.close();
+    await memberContext.close();
+  }
+});

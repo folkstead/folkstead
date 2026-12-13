@@ -7,7 +7,7 @@ import type { ChatArrival } from "../../../../libs/contracts/src/chat.js";
 import type { ChatMessage } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { celebrationSettingsSchema, profileDateSettingsSchema, selfProfileDatesSchema } from "#profile-dates/contracts";
-import { chatCelebration, chatMessage, profileDateEntry } from "../db/schema.js";
+import { chatCelebration, chatMessage, profileDateCelebration, profileDateEntry } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import { community, membership, user } from "#platform/api/schema";
 
@@ -222,6 +222,37 @@ it("posts nothing while celebrations are off, including when turned off just bef
     await setSwitch(communityId, "on", sober.id);
     expect(app.publishDueScheduledPosts(at("2041-03-11T08:30:00Z"))).toBe(1);
     expect(await cards(communityId)).toHaveLength(1);
+  } finally {
+    await app.close();
+  }
+});
+
+it("settles a celebration that comes due while Chat is off, so it never posts then or after", heavy, async () => {
+  const { app, celebrating, consent, cards, cookie } = await openScenario();
+  const setChat = async (communityId: string, mode: "on" | "off") => {
+    const response = await app.request(`/api/communities/${communityId}/features/chat`, {
+      method: "PATCH", cookie: cookie("owner"), json: { mode, expectedMode: mode === "on" ? "off" : "on" },
+    });
+    expect(response.status).toBe(200);
+  };
+  const posted = (communityId: string) => app.db.select().from(chatCelebration).where(eq(chatCelebration.communityId, communityId)).all();
+  try {
+    const { communityId, aliceId, sober } = await celebrating("Chat off");
+    const other = await celebrating("Chat on");
+    await consent(communityId, "alice", sober.id, true);
+    await consent(other.communityId, "alice", other.sober.id, true);
+    await setChat(communityId, "off");
+    // Only the community with Chat on posts.
+    expect(app.publishDueScheduledPosts(noon)).toBe(1);
+    expect(posted(communityId)).toEqual([]);
+    expect(await cards(other.communityId)).toHaveLength(1);
+    expect(app.db.select().from(profileDateCelebration).where(eq(profileDateCelebration.communityId, communityId)).all())
+      .toEqual([{ communityId, membershipId: aliceId, fieldId: sober.id, startDate: weekAgo, day: "2041-03-10", unit: "week", count: 1 }]);
+    await setChat(communityId, "on");
+    expect(app.publishDueScheduledPosts(noon)).toBe(0);
+    expect(app.publishDueScheduledPosts(at("2041-03-11T08:30:00Z"))).toBe(0);
+    expect(await cards(communityId)).toEqual([]);
+    expect(posted(communityId)).toEqual([]);
   } finally {
     await app.close();
   }

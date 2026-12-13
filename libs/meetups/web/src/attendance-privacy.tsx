@@ -1,5 +1,6 @@
 import { useContext, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import { attendanceSharingSchema } from "#meetups/contracts";
 import type { AttendanceSharing, UpdateAttendanceSharing } from "#meetups/contracts";
 import { Button, InlineError } from "@folkstead/ui/controls";
@@ -73,7 +74,7 @@ export function AttendancePrivacySetting({ community, initial, onAccessDenied }:
         Show my name on Meetups I’m attending
       </label>
       <p className="hint">
-        Members of {community.name} see your name on Meetups you’ve said Yes or Maybe to, and in Chat attendance notices.
+        Members of {community.name} see your name on Meetups you’ve said Yes or Maybe to{hasFeature(community, "chat") ? ", and in Chat attendance notices" : ""}.
         Other communities aren’t affected.
       </p>
       <InlineError>{action.status.message}</InlineError>

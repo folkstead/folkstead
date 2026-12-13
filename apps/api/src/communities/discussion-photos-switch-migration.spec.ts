@@ -66,8 +66,8 @@ it("keeps photos in Discussions off where the owner had turned them off, and dro
       // Photos on is the default, so nothing is stored and the feature is effective.
       expect(read("on-empty").featureSwitches).toBe("{}");
       expect(read("on-other").featureSwitches).toBe('{"members-directory":"off"}');
-      expect(communityFeatures(read("on-empty"))).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
-      expect(communityFeatures(read("on-other"))).toEqual(["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
+      expect(communityFeatures(read("on-empty"))).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"]);
+      expect(communityFeatures(read("on-other"))).toEqual(["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"]);
     } finally {
       upgraded.close();
     }

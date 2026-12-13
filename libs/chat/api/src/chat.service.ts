@@ -20,7 +20,7 @@ import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-chang
 import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMentions } from "./mentions.js";
 import { CHAT_SHAREABLES, chatShareable, ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, resolveMentions } from "#messaging/api";
 import type { AnyChatShareable } from "#messaging/api";
-import { activeCommunityAccount, activeCommunityMember, communitiesWithArea, DATABASE, featureEnabled, photoVersion } from "#platform/api";
+import { activeCommunityAccount, activeCommunityMember, communitiesWithArea, DATABASE, featureEnabled, photoVersion, requireFeature } from "#platform/api";
 import { community, communityLogo, memberPhoto, membership, user } from "#platform/api/schema";
 
 type ReadDatabase = Pick<Database, "select">;
@@ -54,7 +54,8 @@ function unreadMessages(
   );
 }
 
-function requireMember(db: ReadDatabase, accountId: string, communityId: string): Member {
+// The active member, whatever Chat's switch says. Only the owner's report pages use it alone, so open reports stay reachable while Chat is off.
+function activeMember(db: ReadDatabase, accountId: string, communityId: string): Member {
   const row = db.select({ membership, community }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
     .innerJoin(community, eq(community.id, membership.communityId)).where(and(
       eq(membership.communityId, communityId),
@@ -63,6 +64,13 @@ function requireMember(db: ReadDatabase, accountId: string, communityId: string)
     )).get();
   if (!row) throw new NotFoundException({ code: "COMMUNITY_NOT_FOUND" });
   return { ...row.membership, community: row.community };
+}
+
+// The one access check for Chat: an active member, in a community with Chat on. Off answers as a missing community does (decision 22).
+function requireMember(db: ReadDatabase, accountId: string, communityId: string): Member {
+  const member = activeMember(db, accountId, communityId);
+  requireFeature(member.community, "chat");
+  return member;
 }
 
 type FeedFloors = Record<ChatFeed, number>;
@@ -128,6 +136,11 @@ export class ChatService {
 
   access(accountId: string, communityId: string, db: ReadDatabase = this.db) {
     return requireMember(db, accountId, communityId);
+  }
+
+  // The active member whether or not Chat is on: for reviewing reports already made, which stay reachable while Chat is off.
+  member(accountId: string, communityId: string, db: ReadDatabase = this.db) {
+    return activeMember(db, accountId, communityId);
   }
 
   // The message as this member would read it in the timeline, or null when it is missing, in another
@@ -401,8 +414,9 @@ export class ChatService {
   }
 
   // Up to eight active members of this community for the composer's "@" list; the viewer is never offered.
+  // Chat only hosts this: the Discussions composer asks it too, so it needs an active member and not Chat.
   mentionSuggestions(accountId: string, communityId: string, query: MentionSuggestionsQuery) {
-    const member = requireMember(this.db, accountId, communityId);
+    const member = activeMember(this.db, accountId, communityId);
     return mentionSuggestions(this.db, communityId, member.id, query);
   }
 

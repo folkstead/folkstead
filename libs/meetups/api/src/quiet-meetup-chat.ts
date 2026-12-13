@@ -3,12 +3,9 @@ import { MEETUP_CHAT } from "./meetup-chat.js";
 import type { MeetupChat } from "./meetup-chat.js";
 
 const quiet: MeetupChat = {
-  settle: () => ({ changed: false, pending: false }),
-  withdrawAll: () => false,
   meetupChanged: () => false,
   attendanceSharingChanged: () => false,
   wake: () => undefined,
-  arm: () => undefined,
 };
 
 class QuietMeetupChat {}

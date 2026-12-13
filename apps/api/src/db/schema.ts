@@ -18,6 +18,6 @@ export {
   meetupFeedback, meetupMutation, meetupRsvp,
 } from "#meetups/api";
 export {
-  profileCelebrationConsent, profileCelebrationSettings, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldChoice, profileFieldOption,
-  profileRequiredDismissal,
+  profileCelebrationConsent, profileCelebrationSettings, profileDateCelebration, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings,
+  profileFieldChoice, profileFieldOption, profileRequiredDismissal,
 } from "#profile-dates/api";

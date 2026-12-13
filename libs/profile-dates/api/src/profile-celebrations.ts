@@ -1,7 +1,7 @@
 import { Injectable, Module } from "@nestjs/common";
 import { and, asc, eq } from "drizzle-orm";
 import type { CelebrationMode, CelebrationSettings, ProfileDateSettings } from "#profile-dates/contracts";
-import type { Database } from "#platform/api";
+import type { Database, FeatureRow } from "#platform/api";
 import { activeCommunityMember } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { profileCelebrationConsent, profileCelebrationSettings, profileDateEntry, profileDateField } from "./schema.js";
@@ -10,8 +10,8 @@ import type { Transaction } from "./profile-date-grants.js";
 type ReadDatabase = Pick<Database, "select">;
 
 /**
- * Profile Dates cannot import Chat, so a change that could make a celebration due is announced here after it commits: the owner's
- * settings, a member's consent, any date entry, or the layout. Chat's celebration source listens and re-arms its timer.
+ * A change that could make a celebration due is announced here after it commits: the owner's settings, a member's consent, any
+ * date entry, or the layout. The celebration source (`CelebrationPosts`) listens and re-arms its timer.
  */
 @Injectable()
 export class ProfileCelebrationChanges {
@@ -34,7 +34,7 @@ export class ProfileCelebrationChanges {
   }
 }
 
-/** One shared instance for Profile Dates and Chat: import this module in both. */
+/** One shared instance for the service that saves and the source that listens: import this module in both. */
 @Module({ providers: [ProfileCelebrationChanges], exports: [ProfileCelebrationChanges] })
 export class ProfileCelebrationChangesModule {}
 
@@ -86,6 +86,8 @@ export function hasCelebrationConsent(db: ReadDatabase, communityId: string, mem
 
 export interface CelebrationCandidate {
   communityId: string;
+  /** The community's switch columns, so the post can check Chat's switch at no cost. */
+  features: FeatureRow;
   timeZone: string;
   membershipId: string;
   fieldId: string;
@@ -96,13 +98,14 @@ export interface CelebrationCandidate {
 
 /**
  * The one eligibility rule for celebrating: active members with a verified, active account who consented, in a community with
- * celebrations on and a chosen field that is still an active full-date Date field, and who have a value in it. Chat calls it
- * both to find the next due time and inside its posting transaction, so the switch, field, consent, and membership are read
+ * celebrations on and a chosen field that is still an active full-date Date field, and who have a value in it. `CelebrationPosts`
+ * calls it both to find the next due time and inside its posting transaction, so the switch, field, consent, and membership are read
  * again at the moment of posting. Sharing a date is not consent, so the entry's audience is never read.
  */
 export function celebrationCandidates(db: ReadDatabase): CelebrationCandidate[] {
   const rows = db.select({
     communityId: community.id, timeZone: community.timeZone, membershipId: membership.id,
+    features: { featureSwitches: community.featureSwitches, plan: community.plan, featureAvailability: community.featureAvailability },
     fieldId: profileDateField.id, fieldName: profileDateField.name, value: profileDateEntry.value,
   }).from(profileCelebrationSettings)
     .innerJoin(community, eq(community.id, profileCelebrationSettings.communityId))

@@ -39,7 +39,7 @@ it("puts a community created before plans on the standard plan with every featur
       const row = upgraded.db.select().from(community).get();
       // Later migrations may write choices of their own (Available to call keeps existing communities on); plans and availability are untouched.
       expect(row).toMatchObject({ plan: "standard", featureAvailability: "{}" });
-      expect(row ? communityFeatures(row) : []).toEqual(["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
+      expect(row ? communityFeatures(row) : []).toEqual(["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"]);
     } finally {
       upgraded.close();
     }

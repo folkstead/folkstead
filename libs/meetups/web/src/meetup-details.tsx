@@ -22,6 +22,8 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
   const path = meetupPath(community.id, initial.id);
   const namesOn = hasFeature(community, "attendee-names");
   const feedbackOn = hasFeature(community, "meetup-feedback");
+  // Sharing leads into Chat, so it goes with Chat.
+  const chatOn = hasFeature(community, "chat");
   const { data: meetup, unavailable, refresh, refreshing, refreshError, denyAccess } = useMeetupResource(initial, path, meetupDetailSchema);
   const [cancelling, setCancelling] = useState<{ version: number }>();
   const [attempt, setAttempt] = useState<{ transition: Transition; version: number }>();
@@ -118,10 +120,10 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
           </dl>}
           <div className="stack-tight">
             <div className="row">
-              <Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {
+              {chatOn && <Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {
                 stageChatMeetup(community.id, sharedMeetupSchema.parse(meetup));
                 void router.navigate({ to: "/c/$slug/chat", params: { slug: community.slug } });
-              }}>Share in Community Chat</Button>
+              }}>Share in Community Chat</Button>}
               {meetupCompleted(meetup) && <Button asChild variant="secondary"><Link to="/c/$slug/meetups/new" params={{ slug: community.slug }}
                 search={{ from: meetup.id }}>Meet again</Link></Button>}
               {showCalendar && <Button type="button" variant="secondary" aria-describedby={calendarHint} disabled={calendarBlocked}

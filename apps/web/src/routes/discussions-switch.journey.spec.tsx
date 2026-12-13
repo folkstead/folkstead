@@ -14,7 +14,7 @@ const requestedThreads = (fetcher: ReturnType<typeof mockCommunity>) => fetcher.
 const homeAction = () => Array.from(container.querySelectorAll("a")).filter((link) => link.textContent === "Go to Discussions");
 
 it("shows the Discussions tab, in both navs, and the Home action while Discussions is on", async () => {
-  mockCommunity(["meetups", "discussions"]);
+  mockCommunity(["meetups", "chat", "discussions"]);
   await visit("/c/sunday-table/home");
   expect(homeAction()).toHaveLength(1);
   const onBar = discussionsLinks().length;
@@ -23,7 +23,7 @@ it("shows the Discussions tab, in both navs, and the Home action while Discussio
 });
 
 it("removes the Discussions tab from both navs and the Home action while Discussions is off", async () => {
-  const fetcher = mockCommunity(["meetups"]);
+  const fetcher = mockCommunity(["meetups", "chat"]);
   await visit("/c/sunday-table/home");
   expect(discussionsLinks()).toHaveLength(0);
   expect(homeAction()).toHaveLength(0);
@@ -34,7 +34,7 @@ it("removes the Discussions tab from both navs and the Home action while Discuss
 });
 
 it.each(["/c/sunday-table/conversations", "/c/sunday-table/conversations/" + threadId])("shows the unavailable page for %s and makes no request for topics while Discussions is off", async (path) => {
-  const fetcher = mockCommunity(["meetups"]);
+  const fetcher = mockCommunity(["meetups", "chat"]);
   await visit(path);
   expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");
   expect(requestedThreads(fetcher)).toBe(false);

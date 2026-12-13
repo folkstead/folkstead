@@ -1249,7 +1249,7 @@ desktop width.
 
 ### Slice 9: Chat
 
-- **Status:** in progress
+- **Status:** merged in #242
 - **Depends on:** Slice 8
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
@@ -1269,6 +1269,156 @@ merge on green.
 
 **Verify** The shared suite. API tests that a Meetup saves and a member joins
 with Chat off, and that nothing is posted. A browser journey with Chat off.
+
+#### Implementation
+
+Settled while building this slice. Slices 10 and 11 build on these.
+
+**The feature.** `chat` is a main area, on by default. It takes the Chat tab,
+the unread card on Home, and the unread count from the area record. Every Chat
+endpoint calls `requireFeature` after the membership check, and its pages
+check that the area is on before they load, so an old link shows "This page is
+unavailable." without a request. No existing community sees a change.
+
+**Automatic posts in Chat** is `AutomaticPosts` in
+`libs/platform/api/src/automatic-posts.ts`, bound to `AUTOMATIC_POSTS`. Core
+owns it because its three users (decision 29) are Invitations, Meetups, and
+Profile Dates, and none of them may import Chat.
+
+- `post(tx, community, post, now)` runs inside the caller's transaction and
+  only writes (decision 30). `post` is one of `member-joined`,
+  `meetup-attendance`, or `celebration`. `community` is the id and the
+  feature columns the caller already loaded, so Chat checks its own switch at
+  no cost (decision 18). Asking twice posts once: Chat keeps its rules of one
+  join notice per membership, one live attendance notice per member and
+  Meetup, and one celebration per milestone and per day.
+- `withdraw(tx, communityId, which, now)` removes one member's attendance
+  notice for a Meetup, or everyone's. It does not read the switch, so a notice
+  withdrawn while Chat is off does not return with it (decision 31).
+- `wake(communityId)` tells live clients after the commit.
+- `quietAutomaticPosts()` is the do-nothing default. `ChatAutomaticPosts`
+  is the one implementer, and `ChatPostsModule` provides it.
+- With Chat off or locked, `post` writes nothing and returns false, and the
+  caller's save goes on. What was asked is not kept for later.
+
+**What moved out of Chat.** The rule for each kind of post now lives with the
+feature that knows when it is due. Chat keeps only how a post is written and
+shown.
+
+| Post | Now decided by | Asks the point |
+| --- | --- | --- |
+| Join notice | `InvitationsService`, when the owner's join notices setting is on | `post` inside the accept transaction, then `wake` |
+| Attendance notice | `AttendanceNotices` in `libs/meetups/api`: the delay, the due time on the RSVP row, and the owner's setting | `post` when a notice comes due; `withdraw` when an answer leaves Yes or the Meetup is rescheduled or cancelled |
+| Celebration | `CelebrationPosts` and the milestone rule in `libs/profile-dates/api` | `post` for each celebration that comes due |
+
+- **`ScheduledPosts`**, the one timer behind delayed posts, moved to
+  `libs/platform/api/src/scheduled-posts.ts`, since its two sources now live
+  in Meetups and Profile Dates. It wakes feeds through the point.
+- **`MEETUP_CHAT`** keeps what is not an automatic post: `meetupChanged`
+  and `attendanceSharingChanged`, which update cards and notices that
+  already exist, and `wake`. `settle`, `withdrawAll`, and `arm` are gone;
+  `MeetupsService` calls `AttendanceNotices` directly.
+- **A member's place in the feeds.** Invitations used to write Chat's read
+  positions and history floor for a new member. Member lifecycle (decision 16)
+  gains `joined`, called inside the accept transaction, and Chat's
+  `chatLifecycle` writes them. It runs whether or not Chat is on, so the
+  floor is right when Chat returns.
+
+**Delayed work (decision 19).**
+
+- An attendance notice that comes due while Chat is off is settled as Slice 8
+  settles one for Meetups: the due time is cleared whatever the point answers,
+  so it never posts later.
+- A celebration needed a record of its own. Before, "already posted" was read
+  from Chat's `chat_celebration`, so with Chat off a celebration would have
+  stayed due and posted when Chat returned. Profile Dates now records each
+  celebration that comes due in `profile_date_celebration`, with the same two
+  uniqueness rules, in the transaction that asks the point. Migration
+  `0045_celebrations_settled` copies what Chat had already celebrated with a
+  plain `INSERT ... SELECT` (decision 30). `chat_celebration` stays as the
+  card's content.
+
+**Direct Messages** nests under Chat (decision 5). In this slice it is hidden
+only because its parent is off: every Direct Messages endpoint also requires
+`chat`, checked beside its membership check, and its pages are Chat's pages.
+No `direct-messages` record is declared, and the existing Direct Messages
+setting and its read-only off state are unchanged. Slice 10 adds the record.
+
+**Reports.** Making a report, previewing one, and "my reports" need Chat on.
+The owner's review endpoints and the staff endpoints do not read the switch,
+so open reports stay reachable. On Admin, the report pages stay and "View
+message in Chat" leaves while Chat is off.
+
+**What Chat hosts for other features** keeps working while Chat is off: the
+photo routes for Discussions follow only the Discussions switches, and mention
+suggestions, which the Discussions composer also uses, need only an active
+member.
+
+**What follows the switch elsewhere.**
+
+- **Home, unread totals, and the switcher** read Chat through its area source,
+  which core calls only while the area is on. The Communities Dashboard takes
+  Chat entries only from communities with Chat on.
+- **Live streams.** The arrival stream and each feed's stream answer 404, and
+  one opened earlier closes at its next check. So a community with Chat off
+  rings no sound.
+- **Other areas' ways into Chat** read the effective list: "Share in
+  Community Chat" on a Meetup and on a Discussion, the Message action on a
+  profile, and the wording under "Show my name on Meetups I’m attending".
+- **Invitations.** The preview leaves out the Chat history rule while Chat is
+  off, so the join page says nothing about messages.
+- **Settings.** Chat history, the photo settings, Automatic Posts, and
+  Celebrations stay on their Admin pages and keep answering while Chat is off.
+  Slice 10 moves them.
+
+**Obligations (decision 31).** Withdrawals and the new member's read positions
+run while Chat is off. Chat removes nothing else when a member is suspended;
+their messages are read through the active-member rule. Folkstead has no flow
+yet for leaving or deleting an account.
+
+**Left for Slice 10.** The Chat sub-feature records and their settings. Today
+each lives on the community row: Direct Messages (`directMessages`), photos
+in Community Chat and in direct messages (`chatPhotos`,
+`directMessagePhotos`), join and attendance notices (`joinNotices`,
+`attendanceNotices`), and Celebrations (the Profile Dates celebration
+settings). The callers read the two notice settings before they ask the point.
+
+**Left for Slice 11.** The lint map lost `invitations → chat`. Chat's entry
+is unchanged. What still crosses:
+
+- Chat's API imports Meetups for the `meetup` table (the notice title and the
+  foreign key from `chat_message_meetup`) and the `MEETUP_CHAT` types;
+  Profile Dates for `profileDateField` (the celebration card's field name);
+  Discussions for the `thread` foreign key and `ConversationsService` (the
+  photo routes); Direct Messages for `DirectMessagesService`, `directMute`,
+  and `directMessageReport`; and Communities for the area source and
+  dashboard types.
+- `chat-test-modules.ts` still assembles Meetups, Discussions, and Direct
+  Messages.
+- On the web, Chat imports `MeetupTime` and `MeetupStatus` from the full
+  Meetups entry, and Members and Profile Dates pieces for the sender card.
+- Community Admin imports Chat's report contracts and the full `#chat/web`
+  entry for the report views, so opening Admin downloads Chat's pages even
+  with Chat off.
+
+Reference: Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee)
+has no feature switches and its chat cannot be turned off. How it makes its
+automatic posts was checked instead.
+
+| Behaviour | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| A join notice is written in the save that completes a member's setup | [`server/src/members.ts#L516-L519`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L516-L519) | The notice is written in the transaction that makes the membership | Invitations asks the point, so it does not write Chat's table and Chat can be off |
+| A delayed attendance notice is published by the chat service, which reads the RSVP rows and clears every due time | [`server/src/chat.ts#L328-L348`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L328-L348) | Whatever came due is settled, posted or not | Meetups owns the due time and the rule; Chat only takes the post, and takes none while off |
+| Celebrations are found by the milestone rule and written straight into chat messages, once per day | [`server/src/sobriety.ts#L33-L63`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/sobriety.ts#L33-L63) | Eligibility is read again inside the write, and a day posts once | Profile Dates records what was celebrated, so a celebration due while Chat is off is not posted later |
+| One process-wide timer per kind of post | [`server/src/chat.ts#L288-L296`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L288-L296) | Posts are published by a timer, and on start | One timer in core serves every source and waits for the earliest due time |
+
+Verify with the shared suite, where `chat` has an entry covering Chat's and
+Direct Messages' endpoints; the API specs for a Meetup, an RSVP, and an
+accepted invitation with Chat off, a notice and a celebration that come due
+while off, a withdrawal while off, reports, two communities with one off, and
+the celebrations migration; the component tests for the other areas' ways
+into Chat; and the browser journey at 320px and desktop width.
 
 ### Slice 10: Chat sub-features
 

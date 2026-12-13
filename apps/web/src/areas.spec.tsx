@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { communityAreas } from "@folkstead/contracts/areas";
-import { areaSignInReturns, areaWeb } from "./areas";
+import { areaSignInReturns, areaWeb, homeDownloads, homeParts } from "./areas";
 
 it.each(communityAreas.map(({ id }) => id))("has a registry entry for %s with the route of its tab", (id) => {
   const area = communityAreas.find((candidate) => candidate.id === id);
@@ -26,4 +26,11 @@ it("reads Home's response only for the areas whose cards need data", () => {
 it("lists the pages sign-in may return to from the areas", () => {
   expect(areaSignInReturns.some((page) => page.accepts("/c/sunday-table/meetups/new"))).toBe(true);
   expect(areaSignInReturns.some((page) => page.accepts("/communities"))).toBe(false);
+});
+
+it("takes Chat's Home card and downloads from a community that has Chat off, and gives them back with the switch", () => {
+  expect(homeParts({ features: ["meetups"], membership: { role: "member" } }).map(({ id }) => id)).toEqual(["meetups"]);
+  expect(homeParts({ features: ["meetups", "chat"], membership: { role: "member" } }).map(({ id }) => id)).toEqual(["meetups", "chat"]);
+  expect(homeDownloads({ features: [], membership: { role: "member" } }).map(({ key }) => key)).toEqual(["required-profile"]);
+  expect(homeDownloads({ features: ["chat"], membership: { role: "member" } }).map(({ key }) => key)).toEqual(["required-profile", "chat"]);
 });

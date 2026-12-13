@@ -1,11 +1,13 @@
-// Profile Dates on the API: the community's profile fields, each member's entries, who they are shared with, and required fields.
+// Profile Dates on the API: the community's profile fields, each member's entries, who they are shared with, required fields, and
+// milestone celebrations (posted through core's AUTOMATIC_POSTS).
 export { ProfileDatesModule } from "./profile-dates.module.js";
+export { CelebrationPosts } from "./celebration-posts.js";
 export {
   celebrationCandidates, celebrationCommunities, ProfileCelebrationChanges, ProfileCelebrationChangesModule,
 } from "./profile-celebrations.js";
 export type { CelebrationCandidate } from "./profile-celebrations.js";
 export { revokeReceivedGrants } from "./profile-date-grants.js";
 export {
-  profileCelebrationConsent, profileCelebrationSettings, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldChoice, profileFieldOption,
-  profileRequiredDismissal,
+  profileCelebrationConsent, profileCelebrationSettings, profileDateCelebration, profileDateEntry, profileDateField, profileDateGrant, profileDateSection,
+  profileDateSettings, profileFieldChoice, profileFieldOption, profileRequiredDismissal,
 } from "./schema.js";

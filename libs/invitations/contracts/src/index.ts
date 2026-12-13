@@ -30,7 +30,8 @@ export const invitationPreviewSchema = z.object({
   name: z.string(),
   purpose: z.string(),
   guidelines: z.string(),
-  chatHistory: chatHistoryAccessSchema,
+  // Absent while Chat is off or locked, so the join page says nothing about Chat.
+  chatHistory: chatHistoryAccessSchema.optional(),
 });
 
 export type Invitation = z.infer<typeof invitationSchema>;

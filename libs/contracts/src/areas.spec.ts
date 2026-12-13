@@ -7,9 +7,9 @@ import type { AreaRecordOf } from "./areas.js";
 import { effectiveFeatures, featureRecords } from "./features.js";
 import type { FeatureRecordOf } from "./features.js";
 
-const owner = { features: ["members-directory", "discussions", "meetups"], membership: { role: "owner" as const } };
-const member = { features: ["members-directory", "discussions", "meetups"], membership: { role: "member" as const } };
-const memberNoDirectory = { features: ["discussions", "meetups"], membership: { role: "member" as const } };
+const owner = { features: ["members-directory", "discussions", "meetups", "chat"], membership: { role: "owner" as const } };
+const member = { features: ["members-directory", "discussions", "meetups", "chat"], membership: { role: "member" as const } };
+const memberNoDirectory = { features: ["discussions", "meetups", "chat"], membership: { role: "member" as const } };
 
 describe("areas", () => {
   it("list every area id once, in tab order, with unique tab paths", () => {
@@ -44,11 +44,11 @@ describe("communityTabs", () => {
 
   it("has no Members tab when the directory is off", () => {
     expect(communityTabs(memberNoDirectory).map(({ area }) => area)).not.toContain("members");
-    expect(communityTabs({ ...owner, features: ["discussions", "meetups"] }).map(({ area }) => area)).toEqual(["home", "meetups", "chat", "discussions", "profile", "admin"]);
+    expect(communityTabs({ ...owner, features: ["discussions", "meetups", "chat"] }).map(({ area }) => area)).toEqual(["home", "meetups", "chat", "discussions", "profile", "admin"]);
   });
 
   it("has no Discussions tab or Home action when Discussions is off", () => {
-    const off = { ...member, features: ["members-directory", "meetups"] };
+    const off = { ...member, features: ["members-directory", "meetups", "chat"] };
     expect(communityTabs(off).map(({ area }) => area)).toEqual(["home", "meetups", "chat", "members", "profile"]);
     expect(homeCards(off, "aside")).toEqual([]);
     expect(areaOn(off.features, "discussions")).toBe(false);
@@ -58,7 +58,7 @@ describe("communityTabs", () => {
 describe("staff access", () => {
   it("gives no Members tab or area when staff lock the directory, even with its switch on", () => {
     const features = effectiveFeatures({ "members-directory": "on" }, featureRecords, { plan: "standard", availability: { "members-directory": "unavailable" } });
-    expect(features).toEqual(["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
+    expect(features).toEqual(["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"]);
     expect(areaOn(features, "members")).toBe(false);
     expect(communityTabs({ ...owner, features }).map(({ area }) => area)).not.toContain("members");
     const open = effectiveFeatures({ "members-directory": "on" }, featureRecords, { plan: "standard", availability: { "members-directory": "available" } });
@@ -87,6 +87,25 @@ describe("the Meetups area", () => {
   });
 });
 
+describe("the Chat area", () => {
+  it("takes its tab, Home card, and unread totals from the chat feature record", () => {
+    const record = featureRecords.find(({ id }) => id === "chat");
+    const area = communityAreas.find(({ id }) => id === "chat");
+    expect(areaRecords.find(({ id }) => id === "chat")).toEqual({ id: "chat", feature: "chat" });
+    expect(area?.contributes).toEqual(record?.contributes);
+    expect(area?.contributes).toEqual({ tab: { label: "Chat", path: "chat" }, homeCards: [{ id: "unread-feeds", slot: "grouped" }], unread: true });
+  });
+
+  it("disappears with its tab, Home card, and unread totals when Chat is off", () => {
+    const off = { ...member, features: ["members-directory", "discussions", "meetups"] };
+    expect(communityTabs(off).map(({ area }) => area)).toEqual(["home", "meetups", "discussions", "members", "profile"]);
+    expect(homeCards(off, "grouped")).toEqual([{ area: "meetups", id: "needs-your-reply" }]);
+    expect(enabledAreas(off).filter(({ contributes }) => contributes.unread)).toEqual([]);
+    expect(areaOn(off.features, "chat")).toBe(false);
+    expect(areaOn(["chat"], "chat")).toBe(true);
+  });
+});
+
 describe("areaOn", () => {
   it("follows the feature for a switchable area and ignores role", () => {
     expect(areaOn(["members-directory"], "members")).toBe(true);
@@ -97,7 +116,7 @@ describe("areaOn", () => {
   });
 
   it("is true for an always-on area and false for an unknown one", () => {
-    expect(areaOn([], "chat")).toBe(true);
+    expect(areaOn([], "profile")).toBe(true);
     expect(areaOn([], "nope")).toBe(false);
   });
 });
@@ -212,17 +231,17 @@ describe("tab order", () => {
   });
 
   it("ignores unknown ids and gives an off area no tab", () => {
-    expect(areaOf({ ...owner, features: ["discussions"] }, ["members", "retired", "profile"])).toEqual(["home", "profile", "chat", "discussions", "admin"]);
+    expect(areaOf({ ...owner, features: ["discussions", "chat"] }, ["members", "retired", "profile"])).toEqual(["home", "profile", "chat", "discussions", "admin"]);
   });
 
   it("keeps a named area's place when it is turned on again, and puts an unnamed one at the end", () => {
     const stored = ["members", "profile", "chat"];
     // Meetups, Members and Discussions are off when the order was saved, so only Profile and Chat were arranged.
-    expect(areaOf({ ...owner, features: [] }, ["profile", "chat"])).toEqual(["home", "profile", "chat", "admin"]);
+    expect(areaOf({ ...owner, features: ["chat"] }, ["profile", "chat"])).toEqual(["home", "profile", "chat", "admin"]);
     // Members, named in the order, returns to its place; Discussions, which is not named, joins after the named ones.
     expect(areaOf(owner, stored)).toEqual(["home", "members", "profile", "chat", "meetups", "discussions", "admin"]);
-    expect(areaOf({ ...owner, features: ["members-directory"] }, stored)).toEqual(["home", "members", "profile", "chat", "admin"]);
-    expect(areaOf({ ...owner, features: ["discussions"] }, ["profile", "chat"])).toEqual(["home", "profile", "chat", "discussions", "admin"]);
+    expect(areaOf({ ...owner, features: ["members-directory", "chat"] }, stored)).toEqual(["home", "members", "profile", "chat", "admin"]);
+    expect(areaOf({ ...owner, features: ["discussions", "chat"] }, ["profile", "chat"])).toEqual(["home", "profile", "chat", "discussions", "admin"]);
   });
 
   it("orders a member's tabs without Admin", () => {

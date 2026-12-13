@@ -24,6 +24,7 @@ let failSuspension = false;
 
 const lifecycle: MemberLifecycleSource = {
   feature: "available-to-call",
+  joined: () => undefined,
   suspended: (_tx, { membershipId }) => {
     if (failSuspension) throw new Error("A lifecycle source failed.");
     suspensions.push(membershipId);

@@ -217,3 +217,14 @@ it("tells the invitee which Chat history they will be able to read", async () =>
     await interact(() => root.render(<></>));
   }
 });
+
+it("says nothing about Chat history when the community has Chat off", async () => {
+  mockApi((path) => path === "/api/invitations/abc"
+    ? Response.json({ name: "Sunday Table", purpose: "Share food.", guidelines: "Make room for everyone." })
+    : Response.json([]));
+  await visit("/invitations/abc");
+  const form = container.querySelector("form")?.textContent ?? "";
+  expect(form).toContain("Make room for everyone.");
+  expect(form).not.toContain("messages sent");
+  await interact(() => root.render(<></>));
+});

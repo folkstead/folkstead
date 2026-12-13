@@ -1,29 +1,38 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, eq, isNotNull, isNull, lte } from "drizzle-orm";
-import type { AttendanceChange } from "#meetups/api";
-import type { Database } from "#platform/api";
-import { chatMessage } from "./schema.js";
-import { meetup, meetupAttendanceSharing, meetupRsvp } from "#meetups/api";
-import { liveAttendanceNotice, recordAttendance, removeAttendance } from "./chat-notices.js";
-import { activeCommunityMember, featureEnabled } from "#platform/api";
+import { and, asc, eq, isNotNull, lte } from "drizzle-orm";
+import type { AutomaticPosts, Database } from "#platform/api";
+import { activeCommunityMember, AUTOMATIC_POSTS, featureEnabled, ScheduledPosts } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
-import { ScheduledPosts } from "./scheduled-posts.js";
+import { meetup, meetupAttendanceSharing, meetupRsvp } from "./schema.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export const ATTENDANCE_NOTICE_DELAY_MS = Symbol("attendance-notice-delay-ms");
-/** A Yes becomes a chat notice after this long, so a quick change of mind posts nothing. */
+/** A Yes becomes an attendance notice after this long, so a quick change of mind posts nothing. */
 export const defaultAttendanceNoticeDelayMs = 10_000;
 
+/** One member's saved answer to a Meetup, as needed to settle that member's attendance notice. */
+export interface AttendanceChange {
+  communityId: string;
+  meetupId: string;
+  memberId: string;
+  proposalRevision: number;
+  /** The answer this member had saved for this proposal before the save being settled, or null for none. */
+  previousAnswer: "yes" | "maybe" | "no" | null;
+  answer: "yes" | "maybe" | "no" | null;
+}
+
 /**
- * Turns Yes answers into Community Chat attendance notices after a short delay. The RSVP transaction records a due
- * time on the RSVP row (or withdraws a published notice); this is a scheduled-post source that publishes what has come due,
- * unless the community has turned attendance notices or Meetups off, in which case it only settles the due time.
+ * Turns Yes answers into attendance notices after a short delay. The RSVP transaction records a due time on the RSVP row (or
+ * withdraws a published notice); this is a scheduled-post source that asks `AUTOMATIC_POSTS` to post what has come due, unless
+ * the community has turned attendance notices or Meetups off. Whether a notice is taken (Chat being on) is the implementer's
+ * call; either way the due time is settled, so a notice that comes due while it is not taken never posts later.
  */
 @Injectable()
 export class AttendanceNotices {
   constructor(
     @Inject(ScheduledPosts) private readonly scheduled: ScheduledPosts,
+    @Inject(AUTOMATIC_POSTS) private readonly posts: AutomaticPosts,
     @Inject(ATTENDANCE_NOTICE_DELAY_MS) private readonly delayMs: number,
   ) {
     this.scheduled.register({
@@ -34,10 +43,10 @@ export class AttendanceNotices {
   }
 
   /**
-   * Called in the RSVP's own transaction. Leaving Yes cancels a pending notice and withdraws a published one;
-   * a move into Yes records when it is due; a Yes that was already saved (a mode change, or a Yes from before
-   * notices existed) never posts one. Whether a name shows comes from the member's setting, not from the reply.
-   * `changed` means a published notice changed (wake live clients); `pending` means a due time is waiting (arm the timer).
+   * Called in the RSVP's own transaction. Leaving Yes cancels a pending notice and withdraws a published one; a move into Yes
+   * records when it is due; a Yes that was already saved (a mode change, or a Yes from before notices existed) never posts one.
+   * Whether a name shows comes from the member's setting, not from the reply. `changed` means a published notice changed (wake
+   * live clients); `pending` means a due time is waiting (arm the timer).
    */
   settle(tx: Transaction, rsvp: AttendanceChange, now = new Date()) {
     const { communityId, meetupId, memberId, proposalRevision, previousAnswer, answer } = rsvp;
@@ -45,15 +54,9 @@ export class AttendanceNotices {
       eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, meetupId),
       eq(meetupRsvp.proposalRevision, proposalRevision), eq(meetupRsvp.memberId, memberId),
     );
-    const live = liveAttendanceNotice(tx, communityId, memberId, meetupId);
     if (answer !== "yes") {
       tx.update(meetupRsvp).set({ chatNoticeDueAt: null }).where(row).run();
-      if (live) removeAttendance(tx, live, now);
-      return { changed: live !== undefined, pending: false };
-    }
-    if (live) {
-      tx.update(meetupRsvp).set({ chatNoticeDueAt: null }).where(row).run();
-      return { changed: false, pending: false };
+      return { changed: this.posts.withdraw(tx, communityId, { kind: "meetup-attendance", meetupId, memberId }, now), pending: false };
     }
     if (previousAnswer === "yes") return { changed: false, pending: false };
     // Repeated Yes answers inside the window keep the first due time rather than postponing it.
@@ -63,19 +66,15 @@ export class AttendanceNotices {
   }
 
   /**
-   * The Meetup was rescheduled or cancelled, so nobody's earlier Yes still stands: removes every published attendance
-   * notice and cancels every pending one. Runs in the caller's transaction; true when a published notice was removed.
+   * The Meetup was rescheduled or cancelled, so nobody's earlier Yes still stands: withdraws every published attendance notice
+   * and cancels every pending one. Runs in the caller's transaction; true when a published notice was removed.
    */
   withdrawAll(tx: Transaction, communityId: string, meetupId: string, now = new Date()) {
-    const live = tx.select().from(chatMessage).where(and(
-      eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"),
-      eq(chatMessage.noticeKind, "meetup-attendance"), eq(chatMessage.noticeMeetupId, meetupId), isNull(chatMessage.removedAt),
-    )).all();
-    for (const notice of live) removeAttendance(tx, notice, now);
+    const withdrawn = this.posts.withdraw(tx, communityId, { kind: "meetup-attendance", meetupId }, now);
     tx.update(meetupRsvp).set({ chatNoticeDueAt: null }).where(and(
       eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, meetupId), isNotNull(meetupRsvp.chatNoticeDueAt),
     )).run();
-    return live.length > 0;
+    return withdrawn;
   }
 
   /** Publishes every notice due at `now` through the scheduled-post publisher, which then re-arms. Returns how many communities it posted to. */
@@ -112,12 +111,13 @@ export class AttendanceNotices {
       // Meetups is checked now, as the notice comes due, and read in the application so no SQL depends on the switches.
       .filter(({ features }) => featureEnabled(features, "meetups"));
     const communities = new Set<string>();
-    for (const { rsvp, shown } of due) {
+    for (const { rsvp, shown, features } of due) {
       // A member with no saved setting shows their name.
-      if (recordAttendance(tx, rsvp.communityId, rsvp.memberId, rsvp.meetupId, shown ?? true, now)) communities.add(rsvp.communityId);
+      const post = { kind: "meetup-attendance", memberId: rsvp.memberId, meetupId: rsvp.meetupId, shared: shown ?? true } as const;
+      if (this.posts.post(tx, { id: rsvp.communityId, ...features }, post, now)) communities.add(rsvp.communityId);
     }
-    // Whatever came due is settled, including answers that changed, were rescheduled away, lost access, or whose
-    // community turned attendance notices or Meetups off.
+    // Whatever came due is settled, including answers that changed, were rescheduled away, lost access, or whose community turned
+    // attendance notices, Meetups, or Chat off.
     tx.update(meetupRsvp).set({ chatNoticeDueAt: null }).where(lte(meetupRsvp.chatNoticeDueAt, now)).run();
     return communities;
   }

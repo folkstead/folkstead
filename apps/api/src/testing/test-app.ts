@@ -7,8 +7,9 @@ import { expect } from "vitest";
 import { createApp } from "../app.module.js";
 import { AREA_SOURCES } from "#communities/api";
 import type { AreaSource } from "#communities/api";
-import { AttendanceNotices, CelebrationPosts, ScheduledPosts } from "#chat/api";
-import { MemberLifecycle } from "#platform/api";
+import { AttendanceNotices } from "#meetups/api";
+import { MemberLifecycle, ScheduledPosts } from "#platform/api";
+import { CelebrationPosts } from "#profile-dates/api";
 import { user } from "#platform/api/schema";
 import { createMailService, openLocalInbox } from "../mail/mail.service.js";
 

@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import sharp from "sharp";
 import type { FeatureId } from "#contracts/features";
-import { chatPhoto } from "#chat/api";
+import { chatFeedHead, chatMessage, chatPhoto } from "#chat/api";
+import { directConversation, directMessage } from "#direct-messages/api";
 import { reply, thread } from "#discussions/api";
 import { meetup, meetupBallot, meetupBallotOption, meetupRsvp } from "#meetups/api";
 import { membership } from "#platform/api/schema";
@@ -58,27 +59,87 @@ export interface FeatureSuiteEntry {
 const photoNotFound = "CHAT_PHOTO_NOT_FOUND";
 const threads = ({ communityId }: EndpointWorld) => "/api/communities/" + communityId + "/threads";
 
-/** A topic and a reply, each with a stored photo, written directly so they exist whatever the switches say. */
-async function discussionRecords({ app, communityId }: SuiteWorld, author: SuiteMember) {
-  const now = new Date();
+/** Stores a small photo file and its row, attached to the message, as an upload that a message claimed would be. */
+async function storedPhoto({ app, communityId }: SuiteWorld, uploaderId: string, place: "community" | "direct" | "discussion", messageId: string) {
   const webp = await sharp({ create: { width: 8, height: 8, channels: 3, background: { r: 30, g: 120, b: 200 } } }).webp().toBuffer();
-  const photo = (messageId: string) => {
-    const storageKey = randomUUID();
-    mkdirSync(join(app.directory, "chat-photos", communityId), { recursive: true });
-    writeFileSync(join(app.directory, "chat-photos", communityId, storageKey + ".webp"), webp);
-    app.db.insert(chatPhoto).values({
-      id: randomUUID(), communityId, uploaderId: author.membershipId, operationKey: randomUUID(), fingerprint: randomUUID(), storageKey, width: 8, height: 8,
-      place: "discussion", messageId, createdAt: now,
-    }).run();
-  };
+  const storageKey = randomUUID();
+  mkdirSync(join(app.directory, "chat-photos", communityId), { recursive: true });
+  writeFileSync(join(app.directory, "chat-photos", communityId, storageKey + ".webp"), webp);
+  app.db.insert(chatPhoto).values({
+    id: randomUUID(), communityId, uploaderId, operationKey: randomUUID(), fingerprint: randomUUID(), storageKey, width: 8, height: 8,
+    place, messageId, createdAt: new Date(),
+  }).run();
+}
+
+/** A topic and a reply, each with a stored photo, written directly so they exist whatever the switches say. */
+async function discussionRecords(world: SuiteWorld, author: SuiteMember) {
+  const { app, communityId } = world;
+  const now = new Date();
   const threadId = randomUUID();
   const replyId = randomUUID();
   app.db.insert(thread).values({ id: threadId, communityId, authorId: author.membershipId, title: "Suite topic", body: "Body", createdAt: now }).run();
   app.db.insert(reply).values({ id: replyId, communityId, threadId, authorId: author.membershipId, body: "Suite reply", createdAt: now }).run();
-  photo(threadId);
-  photo(replyId);
+  await storedPhoto(world, author.membershipId, "discussion", threadId);
+  await storedPhoto(world, author.membershipId, "discussion", replyId);
   return { threadId, replyId };
 }
+
+function ownerOf({ app, communityId }: SuiteWorld) {
+  const owner = app.db.select({ id: membership.id }).from(membership).where(and(eq(membership.communityId, communityId), eq(membership.role, "owner"))).get();
+  if (!owner) throw new Error("The community has no owner.");
+  return owner.id;
+}
+
+/** A Community Chat message, written directly at the feed's next sequence. */
+function feedMessage({ app, communityId }: SuiteWorld, authorId: string, body: string) {
+  return app.db.transaction((tx) => {
+    tx.insert(chatFeedHead).values({ communityId, feed: "community" }).onConflictDoNothing().run();
+    const head = tx.update(chatFeedHead).set({ messageHead: sql`${chatFeedHead.messageHead} + 1` })
+      .where(and(eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, "community"))).returning({ sequence: chatFeedHead.messageHead }).get();
+    if (!head) throw new Error("Missing chat feed head");
+    const id = randomUUID();
+    const now = new Date();
+    tx.insert(chatMessage).values({
+      id, communityId, feed: "community", authorId, createOperationKey: randomUUID(), createFingerprint: "suite", sequence: head.sequence, body, createdAt: now, updatedAt: now,
+    }).run();
+    return id;
+  });
+}
+
+/**
+ * For Chat and Direct Messages: a Community Chat message from the owner with a photo, one from the member, and a conversation between
+ * the two holding a message with a photo from the owner. Written directly, so they exist whatever the switches say.
+ */
+async function chatRecords(world: SuiteWorld, author: SuiteMember) {
+  const { app, communityId } = world;
+  const ownerId = ownerOf(world);
+  const theirs = feedMessage(world, ownerId, "Suite message from the owner");
+  const own = feedMessage(world, author.membershipId, "Suite message");
+  await storedPhoto(world, ownerId, "community", theirs);
+  const now = new Date();
+  const conversationId = randomUUID();
+  const [lowMemberId, highMemberId] = [ownerId, author.membershipId].sort();
+  app.db.insert(directConversation).values({
+    id: conversationId, communityId, lowMemberId: lowMemberId ?? ownerId, highMemberId: highMemberId ?? author.membershipId, createdById: ownerId,
+    createOperationKey: randomUUID(), createFingerprint: "suite", messageHead: 1, createdAt: now, lastActivityAt: now,
+  }).run();
+  const directId = randomUUID();
+  app.db.insert(directMessage).values({
+    id: directId, communityId, conversationId, authorId: ownerId, createOperationKey: randomUUID(), createFingerprint: "suite", sequence: 1,
+    body: "Suite direct message", createdAt: now, updatedAt: now,
+  }).run();
+  await storedPhoto(world, ownerId, "direct", directId);
+  return { theirs, own, ownerId, conversationId, directId };
+}
+
+const community = ({ communityId }: EndpointWorld) => "/api/communities/" + communityId;
+const feedPath = (world: EndpointWorld) => community(world) + "/chat/community";
+const directPath = (world: EndpointWorld) => community(world) + "/direct-messages";
+const conversationPath = (world: EndpointWorld) => directPath(world) + "/" + world.records["conversationId"];
+const jpeg = { contentType: "image/jpeg", bytes: async () => new Uint8Array(await sharp({ create: { width: 8, height: 8, channels: 3, background: { r: 30, g: 120, b: 200 } } }).jpeg().toBuffer()) };
+// Fixed for the run, so repeating a write in one community replays it.
+const reactionKey = randomUUID();
+const editKey = randomUUID();
 
 const meetupsPath = ({ communityId }: EndpointWorld) => "/api/communities/" + communityId + "/meetups";
 const ballotsPath = ({ communityId }: EndpointWorld) => "/api/communities/" + communityId + "/meetup-ballots";
@@ -218,14 +279,44 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
       { method: "PUT", path: sharingPath, json: { shown: false, expectedShown: true } },
     ],
   },
+  {
+    // Chat, Announcements, and Direct Messages, which nests under Chat (decision 5). The photo routes answer every refusal with the
+    // photo-not-found code. The event streams never end, so chat-switch.spec.ts covers them; reports stay reachable to owners and staff.
+    id: "chat",
+    records: chatRecords,
+    endpoints: [
+      { method: "GET", path: (world) => feedPath(world) + "/messages" },
+      { method: "POST", path: (world) => feedPath(world) + "/messages", json: { body: "Suite new message" }, status: 201 },
+      { method: "GET", path: (world) => community(world) + "/chat/announcements/messages" },
+      { method: "GET", path: (world) => feedPath(world) + "/changes?after=0" },
+      { method: "GET", path: (world) => feedPath(world) + "/pins" },
+      { method: "GET", path: (world) => feedPath(world) + "/read" },
+      { method: "PUT", path: (world) => feedPath(world) + "/read", json: { sequence: 1 } },
+      { method: "PUT", path: (world) => feedPath(world) + "/messages/" + world.records["theirs"] + "/reactions", json: { emoji: "like", active: true, operationKey: reactionKey } },
+      { method: "PATCH", path: (world) => feedPath(world) + "/messages/" + world.records["own"], json: { body: "Suite message, edited", expectedVersion: 1, operationKey: editKey } },
+      { method: "GET", path: (world) => feedPath(world) + "/messages/" + world.records["theirs"] + "/report-preview" },
+      { method: "GET", path: (world) => community(world) + "/chat/reports/mine" },
+      { method: "GET", path: (world) => community(world) + "/chat/search?q=Suite" },
+      { method: "GET", path: (world) => community(world) + "/chat/unread" },
+      { method: "POST", path: (world) => feedPath(world) + "/photos", status: 201, offCode: photoNotFound, upload: jpeg },
+      { method: "GET", path: (world) => feedPath(world) + "/messages/" + world.records["theirs"] + "/photo", offCode: photoNotFound },
+      { method: "GET", path: directPath },
+      { method: "POST", path: directPath, jsonFrom: (world) => ({ memberId: world.records["ownerId"] }) },
+      { method: "GET", path: (world) => directPath(world) + "/summary" },
+      { method: "GET", path: conversationPath },
+      { method: "GET", path: (world) => conversationPath(world) + "/messages" },
+      { method: "POST", path: (world) => conversationPath(world) + "/messages", json: { body: "Suite new direct message" }, status: 201 },
+      { method: "GET", path: (world) => conversationPath(world) + "/read" },
+      { method: "GET", path: (world) => conversationPath(world) + "/messages/" + world.records["directId"] + "/report-preview" },
+      { method: "POST", path: (world) => conversationPath(world) + "/photos", status: 201, offCode: photoNotFound, upload: jpeg },
+      { method: "GET", path: (world) => conversationPath(world) + "/messages/" + world.records["directId"] + "/photo", offCode: photoNotFound },
+    ],
+  },
 ];
 
 function photoRoutes(): FeatureSuiteEntry["endpoints"] {
   return [
-    {
-      method: "POST", path: (world) => threads(world) + "/photos", status: 201, offCode: photoNotFound,
-      upload: { contentType: "image/jpeg", bytes: async () => new Uint8Array(await sharp({ create: { width: 8, height: 8, channels: 3, background: { r: 30, g: 120, b: 200 } } }).jpeg().toBuffer()) },
-    },
+    { method: "POST", path: (world) => threads(world) + "/photos", status: 201, offCode: photoNotFound, upload: jpeg },
     { method: "GET", path: (world) => threads(world) + "/" + world.records["threadId"] + "/photo", offCode: photoNotFound },
     { method: "GET", path: (world) => threads(world) + "/" + world.records["threadId"] + "/replies/" + world.records["replyId"] + "/photo", offCode: photoNotFound },
   ];

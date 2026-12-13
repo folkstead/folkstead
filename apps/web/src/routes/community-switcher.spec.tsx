@@ -34,7 +34,7 @@ const sunday: Community = {
   purpose: "Share food.",
   guidelines: "Make room for everyone.",
   theme: "clay",
-  timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups"],
+  timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups", "chat"],
   membership: { displayName: "North at the table", role: "owner" },
 };
 const grove: Community = {
@@ -112,7 +112,7 @@ function standard(totals: unknown = [], extra?: (path: string) => Response | und
 }
 
 describe("switchDestination", () => {
-  const features = ["members-directory", "discussions", "meetups"];
+  const features = ["members-directory", "discussions", "meetups", "chat"];
   const owner = { slug: "quiet-hollow", features, membership: { displayName: "N", role: "owner" } } as const;
   const member = { slug: "morning-grove", features, membership: { displayName: "N", role: "member" } } as const;
   const cases: Array<[string, string]> = [
@@ -144,7 +144,7 @@ describe("switchDestination", () => {
   });
 
   it("opens Home from Members when the other community has switched the directory off", () => {
-    const off = { ...member, features: ["meetups"] };
+    const off = { ...member, features: ["meetups", "chat"] };
     expect(switchDestination("/c/sunday-table/members", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
     expect(switchDestination("/c/sunday-table/members/5f2d1c9e-0000-4000-8000-000000000001", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
     expect(switchDestination("/c/sunday-table/meetups", off)).toEqual({ to: "/c/$slug/meetups", params: { slug: "morning-grove" } });
@@ -154,6 +154,15 @@ describe("switchDestination", () => {
     const off = { ...member, features: [] };
     expect(switchDestination("/c/sunday-table/meetups", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
     expect(switchDestination("/c/sunday-table/meetups/new", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
+  });
+
+  it.each([
+    "/c/sunday-table/chat", "/c/sunday-table/chat/announcements", "/c/sunday-table/chat/messages",
+    "/c/sunday-table/chat/messages/5f2d1c9e-0000-4000-8000-000000000001", "/c/sunday-table/chat/search", "/c/sunday-table/chat/reports/mine",
+  ])("opens Home from %s when the other community has switched Chat off", (pathname) => {
+    const off = { ...member, features: ["meetups"] };
+    expect(switchDestination(pathname, off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
+    expect(switchDestination("/c/sunday-table/meetups", off)).toEqual({ to: "/c/$slug/meetups", params: { slug: "morning-grove" } });
   });
 
   it("opens Home from Discussions when the other community has switched them off", () => {
@@ -238,6 +247,14 @@ describe("community switcher", () => {
       expect(init?.cache).toBe("no-store");
       expect(init?.signal).toBeInstanceOf(AbortSignal);
     }
+  });
+
+  it("shows no count for a community the server leaves out of the totals, as it does while Chat is off there", async () => {
+    mockApi(standard([{ communitySlug: "quiet-hollow", unread: 4 }]));
+    await visit("/c/sunday-table/members");
+    await open();
+    expect(rows().map((row) => row.querySelector(".unread-count")?.textContent ?? null)).toEqual([null, null, "4"]);
+    expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual([null, null, "Quiet Hollow, 4 unread"]);
   });
 
   it("keeps the unread count and marks the current community when it has unread messages", async () => {

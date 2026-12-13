@@ -2,36 +2,23 @@ import { Inject, Injectable, Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { MEETUP_CHAT } from "#meetups/api";
-import type { AttendanceChange, MeetupChat } from "#meetups/api";
+import type { MeetupChat } from "#meetups/api";
 import type { Database } from "#platform/api";
-import { ProfileCelebrationChangesModule } from "#profile-dates/api";
+import { AUTOMATIC_POSTS } from "#platform/api";
 import { chatMessage, chatMessageMeetup } from "./schema.js";
 import { updateAttendanceSharing } from "./chat-notices.js";
-import { ATTENDANCE_NOTICE_DELAY_MS, AttendanceNotices, defaultAttendanceNoticeDelayMs } from "./attendance-notices.js";
-import { CelebrationPosts } from "./celebrations.js";
+import { ChatAutomaticPosts } from "./automatic-posts.js";
 import { ChatFeedWakeups, ChatFeedWakeupsModule, recordChatChange } from "./feed-changes.js";
-import { ScheduledPostsModule } from "./scheduled-posts.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /**
- * What Community Chat does when a Meetup changes: settles attendance notices, updates the cards and notices that show the
- * Meetup, and wakes live clients. Meetups calls it through `MEETUP_CHAT`, inside its own transaction.
+ * What Community Chat does when a Meetup changes, besides posting: updates the cards and notices that show the Meetup, and
+ * wakes live clients. Meetups calls it through `MEETUP_CHAT`, inside its own transaction.
  */
 @Injectable()
 export class ChatMeetupLink implements MeetupChat {
-  constructor(
-    @Inject(AttendanceNotices) private readonly attendance: AttendanceNotices,
-    @Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups,
-  ) {}
-
-  settle(tx: Transaction, change: AttendanceChange, now: Date) {
-    return this.attendance.settle(tx, change, now);
-  }
-
-  withdrawAll(tx: Transaction, communityId: string, meetupId: string, now: Date) {
-    return this.attendance.withdrawAll(tx, communityId, meetupId, now);
-  }
+  constructor(@Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups) {}
 
   meetupChanged(tx: Transaction, communityId: string, meetupId: string) {
     const messages = tx.select({ messageId: chatMessage.id, messageVersion: chatMessage.version })
@@ -62,27 +49,22 @@ export class ChatMeetupLink implements MeetupChat {
   wake(communityId: string) {
     this.wakeups.notify(communityId, "community");
   }
-
-  arm() {
-    this.attendance.arm();
-  }
 }
 
 /**
- * Provides `MEETUP_CHAT`, the one `AttendanceNotices`, and the `CelebrationPosts` source (with the scheduled posts behind them).
- * Register it once; Meetups imports it. Celebrations listen to the one change signal Profile Dates also imports.
+ * Chat's posts in other features' transactions: `AUTOMATIC_POSTS` (join notices, attendance notices, celebrations) and
+ * `MEETUP_CHAT`. It needs no database, since every call brings the caller's transaction. Nest builds it once however often it
+ * is imported, so the app can pass it to the scheduled posts, Meetups, and Invitations alike.
  */
 @Module({
-  imports: [ChatFeedWakeupsModule, ProfileCelebrationChangesModule],
-  providers: [AttendanceNotices, CelebrationPosts, ChatMeetupLink, { provide: MEETUP_CHAT, useExisting: ChatMeetupLink }],
-  exports: [MEETUP_CHAT, AttendanceNotices],
+  imports: [ChatFeedWakeupsModule],
+  providers: [
+    ChatMeetupLink, ChatAutomaticPosts, { provide: MEETUP_CHAT, useExisting: ChatMeetupLink }, { provide: AUTOMATIC_POSTS, useExisting: ChatAutomaticPosts },
+  ],
+  exports: [MEETUP_CHAT, AUTOMATIC_POSTS],
 })
-export class MeetupChatModule {
-  static register(db: Database, attendanceNoticeDelayMs = defaultAttendanceNoticeDelayMs): DynamicModule {
-    return {
-      module: MeetupChatModule,
-      imports: [ScheduledPostsModule.register(db)],
-      providers: [{ provide: ATTENDANCE_NOTICE_DELAY_MS, useValue: attendanceNoticeDelayMs }],
-    };
+export class ChatPostsModule {
+  static register(): DynamicModule {
+    return { module: ChatPostsModule };
   }
 }
