@@ -3,7 +3,7 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { ZodType } from "zod";
-import { chatHistoryAccessSchema, chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosModeSchema, chatPhotosSettingSchema, communityDetailsSchema, communitySchema, directMessagePhotosSettingSchema, directMessagesModeSchema, directMessagesSettingSchema, discussionPhotosSettingSchema, noCommunityLogoVersion, noticeModeSchema } from "@folkstead/contracts/community";
+import { chatHistoryAccessSchema, chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosModeSchema, chatPhotosSettingSchema, communityDetailsSchema, communitySchema, directMessagePhotosSettingSchema, directMessagesModeSchema, directMessagesSettingSchema, noCommunityLogoVersion, noticeModeSchema } from "@folkstead/contracts/community";
 import type { ChatHistoryAccess, ChatNoticesSetting, ChatPhotosMode, Community, CommunityDetails, DirectMessagesMode, NoticeMode } from "@folkstead/contracts/community";
 import { celebrationModeSchema, celebrationSettingsSchema } from "#profile-dates/contracts";
 import type { CelebrationMode, CelebrationSettings } from "#profile-dates/contracts";
@@ -122,11 +122,6 @@ const photoSwitches = {
     title: "Photos in Direct Messages", headingId: "direct-message-photos-heading", route: "direct-message-photos", field: "directMessagePhotos",
     expected: "expectedDirectMessagePhotos", schema: directMessagePhotosSettingSchema,
     hint: "When off, members can’t send new photos in direct messages. Photos already sent stay visible, and removing a message removes its photo.",
-  },
-  discussion: {
-    title: "Photos in Discussions", headingId: "discussion-photos-heading", route: "discussion-photos", field: "discussionPhotos",
-    expected: "expectedDiscussionPhotos", schema: discussionPhotosSettingSchema,
-    hint: "When off, members can’t add new photos to Discussions. Photos already posted stay visible.",
   },
 } as const;
 

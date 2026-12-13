@@ -8,6 +8,7 @@
     "typecheck": {
       "command": "tsc -p libs/messaging/api && node tools/check-library-declarations.ts libs/messaging/api",
       "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
-    }
+    },
+    "test": { "command": "vitest run --config libs/messaging/api/vitest.config.ts" }
   }
 }

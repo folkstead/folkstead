@@ -3,8 +3,8 @@ import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type {
   ChatHistorySetting, ChatNoticesSetting, ChatPhotosMode, ChatPhotosSetting, Community, CommunityDetails, CreateCommunity, DirectMessagePhotosSetting, DirectMessagesSetting,
-  DiscussionPhotosSetting, UpdateChatHistory, UpdateChatNotices, UpdateChatPhotos, UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone,
-  UpdateDirectMessagePhotos, UpdateDirectMessages, UpdateDiscussionPhotos,
+  UpdateChatHistory, UpdateChatNotices, UpdateChatPhotos, UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone,
+  UpdateDirectMessagePhotos, UpdateDirectMessages,
 } from "#contracts/community";
 import type { Database } from "#platform/api";
 import { featureChoice, featureIds, featureIdSchema, featureLock } from "#contracts/features";
@@ -161,17 +161,8 @@ export class CommunitiesService {
     return { directMessagePhotos: this.switchPhotos(accountId, id, "directMessagePhotos", directMessagePhotos, expectedDirectMessagePhotos) };
   }
 
-  discussionPhotos(accountId: string, id: string): DiscussionPhotosSetting {
-    return { discussionPhotos: this.memberships.require(accountId, id, "owner").community.discussionPhotos };
-  }
-
-  // Off stops new photos on topics and replies; photos already posted stay visible.
-  updateDiscussionPhotos(accountId: string, id: string, { discussionPhotos, expectedDiscussionPhotos }: UpdateDiscussionPhotos): DiscussionPhotosSetting {
-    return { discussionPhotos: this.switchPhotos(accountId, id, "discussionPhotos", discussionPhotos, expectedDiscussionPhotos) };
-  }
-
   // The owner's On or Off for new photos in one place, changed only from the value the owner was looking at.
-  private switchPhotos(accountId: string, id: string, column: "chatPhotos" | "directMessagePhotos" | "discussionPhotos", mode: ChatPhotosMode, expected: ChatPhotosMode) {
+  private switchPhotos(accountId: string, id: string, column: "chatPhotos" | "directMessagePhotos", mode: ChatPhotosMode, expected: ChatPhotosMode) {
     return this.db.transaction((tx) => {
       const current = this.memberships.require(accountId, id, "owner").community[column];
       if (current === mode) return mode;

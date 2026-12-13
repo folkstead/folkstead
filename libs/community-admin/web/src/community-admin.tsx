@@ -77,7 +77,6 @@ export function PrivacyAndAccessPage({ community, chatHistory, photos, directMes
       <ChatHistoryForm community={community} chatHistory={chatHistory} />
       <PhotosForm community={community} place="chat" photos={photos.chat} />
       <PhotosForm community={community} place="direct" photos={photos.direct} />
-      <PhotosForm community={community} place="discussion" photos={photos.discussion} />
       <DirectMessagesForm community={community} directMessages={directMessages} />
       <section className="panel admin-prose">
         <PanelHeading icon="calendar"><h2>Profile Fields</h2></PanelHeading>

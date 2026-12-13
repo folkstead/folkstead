@@ -117,7 +117,7 @@ export const first = {
   purpose: "Share food.",
   guidelines: "Make room for everyone.",
   theme: "clay",
-  timeZone: "UTC", hasLogo: false, features: ["members-directory"],
+  timeZone: "UTC", hasLogo: false, features: ["members-directory", "discussions"],
   membership: { displayName: "North at the table", role: "owner" },
 };
 

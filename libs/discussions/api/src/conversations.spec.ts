@@ -7,11 +7,11 @@ import { MESSAGE_PHOTOS } from "#messaging/api";
 import type { MessagePhotos } from "#messaging/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
-import { communityLogo, membership } from "#platform/api/schema";
+import { community, communityLogo, membership } from "#platform/api/schema";
 import { ConversationsModule } from "./conversations.module.js";
 import { reply, thread, threadOutcome } from "./schema.js";
 
-// These specs cannot import Chat, so photos are stood in for by a store that has none: photos are off and no upload exists.
+// These specs cannot import Chat, so photos are stood in for by a store that has none: no upload exists and no photo is ever found.
 // Photos in this feature are tested with Chat's real store in apps/api/src/chat/photos-everywhere.spec.ts.
 const noPhotos: MessagePhotos = {
   claim() { throw new NotFoundException({ code: "CHAT_PHOTO_NOT_FOUND" }); },
@@ -74,7 +74,7 @@ it("persists plain-text topics and replies under the local membership", async ()
   const answer = replySchema.parse(await replyResponse.json());
   expect(answer).toMatchObject({ body: "A careful reply", authorDisplayName: "First profile" });
   const loaded = await app.request(path(first) + "/" + topic.id, { cookie });
-  expect(threadDetailSchema.parse(await loaded.json())).toEqual({ ...topic, canSetOutcome: true, outcome: null, photosEnabled: false });
+  expect(threadDetailSchema.parse(await loaded.json())).toEqual({ ...topic, canSetOutcome: true, outcome: null, photosEnabled: true });
   const replies = await app.request(path(first) + "/" + topic.id + "/replies", { cookie });
   expect(replyPageSchema.parse(await replies.json()).items).toEqual([answer]);
 });
@@ -287,8 +287,8 @@ it("lets the topic author mark, replace, and clear the outcome", async () => {
   const other = await postReply(first, topic.id, "Meet on Saturday");
   const set = await setOutcome(first, topic.id, { replyId: answer.id });
   expect(set.status).toBe(200);
-  expect(threadDetailSchema.parse(await set.json())).toEqual({ ...topic, canSetOutcome: true, outcome: answer, photosEnabled: false });
-  expect(await detail(first, topic.id, member)).toEqual({ ...topic, canSetOutcome: false, outcome: answer, photosEnabled: false });
+  expect(threadDetailSchema.parse(await set.json())).toEqual({ ...topic, canSetOutcome: true, outcome: answer, photosEnabled: true });
+  expect(await detail(first, topic.id, member)).toEqual({ ...topic, canSetOutcome: false, outcome: answer, photosEnabled: true });
   expect((await setOutcome(first, topic.id, { replyId: answer.id })).status).toBe(200);
   expect(outcomeRows(topic.id)).toHaveLength(1);
   const replaced = await setOutcome(first, topic.id, { replyId: other.id });
@@ -393,4 +393,52 @@ it("does not let an author set outcomes across their own communities", async () 
   expect(await foreignReply.json()).toMatchObject({ code: "REPLY_NOT_FOUND" });
   expect(outcomeRows(topicB.id)).toHaveLength(0);
   expect((await setOutcome(second, topicB.id, { replyId: replyB.id })).status).toBe(200);
+});
+
+const switches = (communityId: string, value: object) =>
+  app.db.update(community).set({ featureSwitches: JSON.stringify(value) }).where(eq(community.id, communityId)).run();
+
+it("answers 404 like a missing community on every endpoint while Discussions is off, and returns the topic when it is on again", async () => {
+  const topic = await createThread(fifth, "Kept while off");
+  const answer = await postReply(fifth, topic.id, "Kept reply");
+  const attempts = (id: string) => [
+    app.request(path(id), { cookie }),
+    app.request(path(id), { cookie, headers: { "idempotency-key": randomUUID() }, json: { title: "Nope", body: "Nope" } }),
+    app.request(path(id) + "/" + topic.id, { cookie }),
+    app.request(path(id) + "/" + topic.id + "/outcome", { cookie, method: "PUT", json: { replyId: answer.id } }),
+    app.request(path(id) + "/" + topic.id + "/replies", { cookie }),
+    app.request(path(id) + "/" + topic.id + "/replies", { cookie, headers: { "idempotency-key": randomUUID() }, json: { body: "Nope" } }),
+  ];
+  switches(fifth, { discussions: "off" });
+  try {
+    const missing = await app.request(path(randomUUID()), { cookie });
+    for (const response of await Promise.all(attempts(fifth))) {
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual(await missing.clone().json());
+    }
+  } finally {
+    switches(fifth, {});
+  }
+  expect((await detail(fifth, topic.id)).title).toBe("Kept while off");
+  expect(replyPageSchema.parse(await (await app.request(path(fifth) + "/" + topic.id + "/replies", { cookie })).json()).items).toEqual([answer]);
+});
+
+it("hides photos and refuses new ones while Photos in Discussions is off, and says so", async () => {
+  const topic = await createThread(fourth, "Photo switch");
+  const refused = async () => app.request(path(fourth), { cookie, headers: { "idempotency-key": randomUUID() }, json: { title: "With photo", body: "Text", photoId: randomUUID() } });
+  expect((await detail(fourth, topic.id)).photosEnabled).toBe(true);
+  expect((await refused()).status).toBe(404);
+  switches(fourth, { "discussion-photos": "off" });
+  try {
+    expect((await detail(fourth, topic.id)).photosEnabled).toBe(false);
+    expect(threadPageSchema.parse(await (await app.request(path(fourth), { cookie })).json()).photosEnabled).toBe(false);
+    const response = await refused();
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "CHAT_PHOTOS_DISABLED" });
+    const reply = await app.request(path(fourth) + "/" + topic.id + "/replies", { cookie, headers: { "idempotency-key": randomUUID() }, json: { body: "Text", photoId: randomUUID() } });
+    expect(reply.status).toBe(403);
+    expect((await createThread(fourth, "Still works without a photo")).photo).toBeNull();
+  } finally {
+    switches(fourth, {});
+  }
 });

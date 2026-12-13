@@ -14,7 +14,7 @@ const community: Community = {
   guidelines: "Make room for everyone.",
   theme: "clay",
   timeZone: "UTC",
-  hasLogo: false, features: ["members-directory"],
+  hasLogo: false, features: ["members-directory", "discussions"],
   membership: { displayName: "North", role: "member" },
 };
 const base = "/api/communities/" + community.id + "/chat/community";

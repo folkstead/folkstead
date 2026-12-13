@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateChatHistorySchema, updateChatNoticesSchema, updateChatPhotosSchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateCommunityTimeZoneSchema, updateDirectMessagePhotosSchema, updateDirectMessagesSchema, updateDiscussionPhotosSchema } from "#contracts/community";
+import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateChatHistorySchema, updateChatNoticesSchema, updateChatPhotosSchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateCommunityTimeZoneSchema, updateDirectMessagePhotosSchema, updateDirectMessagesSchema } from "#contracts/community";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import { updateFeatureSchema } from "#contracts/features";
 import { LogoService } from "./logo.service.js";
@@ -104,16 +104,6 @@ export class CommunitiesController {
   @Patch("communities/:id/settings/direct-message-photos")
   updateDirectMessagePhotos(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
     return this.communities.updateDirectMessagePhotos(platformAccount(request).id, id, validation(updateDirectMessagePhotosSchema, body));
-  }
-
-  @Get("communities/:id/settings/discussion-photos")
-  discussionPhotos(@Req() request: Request, @Param("id") id: string) {
-    return this.communities.discussionPhotos(platformAccount(request).id, id);
-  }
-
-  @Patch("communities/:id/settings/discussion-photos")
-  updateDiscussionPhotos(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
-    return this.communities.updateDiscussionPhotos(platformAccount(request).id, id, validation(updateDiscussionPhotosSchema, body));
   }
 
   @Get("communities/:id/settings/direct-messages")

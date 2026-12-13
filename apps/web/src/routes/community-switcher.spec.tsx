@@ -112,7 +112,7 @@ function standard(totals: unknown = [], extra?: (path: string) => Response | und
 }
 
 describe("switchDestination", () => {
-  const features = ["members-directory"];
+  const features = ["members-directory", "discussions"];
   const owner = { slug: "quiet-hollow", features, membership: { displayName: "N", role: "owner" } } as const;
   const member = { slug: "morning-grove", features, membership: { displayName: "N", role: "member" } } as const;
   const cases: Array<[string, string]> = [
@@ -148,6 +148,12 @@ describe("switchDestination", () => {
     expect(switchDestination("/c/sunday-table/members", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
     expect(switchDestination("/c/sunday-table/members/5f2d1c9e-0000-4000-8000-000000000001", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
     expect(switchDestination("/c/sunday-table/meetups", off)).toEqual({ to: "/c/$slug/meetups", params: { slug: "morning-grove" } });
+  });
+
+  it("opens Home from Discussions when the other community has switched them off", () => {
+    const off = { ...member, features: [] };
+    expect(switchDestination("/c/sunday-table/conversations", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
+    expect(switchDestination("/c/sunday-table/conversations/5f2d1c9e-0000-4000-8000-000000000001", off)).toEqual({ to: "/c/$slug/home", params: { slug: "morning-grove" } });
   });
 
   it("opens Admin only in a community the member owns, and Home otherwise", () => {

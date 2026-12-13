@@ -66,9 +66,10 @@ async function expectHidden(response: Response) {
   expect(await code(response)).toBe("CHAT_PHOTO_NOT_FOUND");
 }
 async function setSwitch(name: "direct-message-photos" | "discussion-photos", value: "on" | "off", expected: "on" | "off") {
-  const key = name === "direct-message-photos" ? "directMessagePhotos" : "discussionPhotos";
-  const expectedKey = name === "direct-message-photos" ? "expectedDirectMessagePhotos" : "expectedDiscussionPhotos";
-  const response = await f.app.request(settings(name), { cookie: f.cookies.owner, method: "PATCH", json: { [key]: value, [expectedKey]: expected } });
+  // Photos in Discussions is a feature switch; the direct-message one is still a setting.
+  const response = name === "discussion-photos"
+    ? await f.app.request(`/api/communities/${f.communityId}/features/discussion-photos`, { cookie: f.cookies.owner, method: "PATCH", json: { mode: value, expectedMode: expected } })
+    : await f.app.request(settings(name), { cookie: f.cookies.owner, method: "PATCH", json: { directMessagePhotos: value, expectedDirectMessagePhotos: expected } });
   expect(response.status).toBe(200);
 }
 const idOf = async (response: Response) => z.object({ id: z.uuid() }).parse(await response.json()).id;
@@ -293,16 +294,17 @@ it("never lets a photo staged for one place be attached in another", async () =>
   expect((await sendFeed("community", "alice", { body: "x", photoId: forChat.id })).status).toBe(201);
 });
 
-it("lets only the owner turn direct-message and Discussion photos off, and keeps old photos visible", async () => {
+it("lets only the owner turn direct-message photos off, and Discussion photos off and hidden", async () => {
   const id = await f.between("bob", "carol");
   const sent = await f.message(await f.send("bob", id, "", { photoId: (await stage(directUpload(id), "bob")).id }));
   const topic = await idOf(await postThread("bob", { title: "Keep", body: "", photoId: (await stage(threads + "/photos", "bob")).id }));
   expect(await (await get("owner", settings("direct-message-photos"))).json()).toEqual({ directMessagePhotos: "on" });
-  expect(await (await get("owner", settings("discussion-photos"))).json()).toEqual({ discussionPhotos: "on" });
-  for (const [name, value, expected] of [["direct-message-photos", "directMessagePhotos", "expectedDirectMessagePhotos"], ["discussion-photos", "discussionPhotos", "expectedDiscussionPhotos"]] as const) {
-    expect((await get("alice", settings(name))).status).toBe(404);
-    expect((await f.app.request(settings(name), { cookie: f.cookies.alice, method: "PATCH", json: { [value]: "off", [expected]: "on" } })).status).toBe(404);
-  }
+  expect((await get("alice", settings("direct-message-photos"))).status).toBe(404);
+  expect((await f.app.request(settings("direct-message-photos"), { cookie: f.cookies.alice, method: "PATCH", json: { directMessagePhotos: "off", expectedDirectMessagePhotos: "on" } })).status).toBe(404);
+  const featurePath = `/api/communities/${f.communityId}/features/discussion-photos`;
+  expect((await f.app.request(featurePath, { cookie: f.cookies.alice, method: "PATCH", json: { mode: "off", expectedMode: "on" } })).status).toBe(404);
+  // The old setting is gone.
+  expect((await get("owner", settings("discussion-photos"))).status).toBe(404);
   const stagedDirect = await stage(directUpload(id), "bob");
   const stagedDiscussion = await stage(threads + "/photos", "bob");
   await setSwitch("direct-message-photos", "off", "on");
@@ -319,18 +321,21 @@ it("lets only the owner turn direct-message and Discussion photos off, and keeps
   // Discussions and Chat are unaffected until their own switches change.
   expect((await uploadTo(threads + "/photos", "bob", bytes(await jpeg(8, 8)))).status).toBe(201);
   await setSwitch("discussion-photos", "off", "on");
-  const refusedTopic = await uploadTo(threads + "/photos", "bob", bytes(await jpeg(8, 8)));
-  expect([refusedTopic.status, await code(refusedTopic)]).toEqual([403, "CHAT_PHOTOS_DISABLED"]);
+  // Off now hides what was posted: the routes answer 404, and the topic comes back without its photo.
+  await expectHidden(await uploadTo(threads + "/photos", "bob", bytes(await jpeg(8, 8))));
   expect((await postThread("bob", { title: "Late", body: "x", photoId: stagedDiscussion.id })).status).toBe(403);
   expect((await postReply("bob", topic, { body: "late", photoId: stagedDiscussion.id })).status).toBe(403);
-  expect((await postReply("bob", topic, { body: "text reply" })).status).toBe(201);
-  await expectImage(await get("carol", topicPhoto(topic)));
-  expect(threadPageSchema.parse(await (await get("bob", threads)).json()).photosEnabled).toBe(false);
-  expect(threadDetailSchema.parse(await (await get("bob", `${threads}/${topic}`)).json()).photosEnabled).toBe(false);
+  const textReply = await postReply("bob", topic, { body: "text reply" });
+  expect(textReply.status).toBe(201);
+  await expectHidden(await get("carol", topicPhoto(topic)));
+  expect(threadPageSchema.parse(await (await get("bob", threads)).json())).toMatchObject({ photosEnabled: false });
+  expect(threadPageSchema.parse(await (await get("bob", threads)).json()).items.find(({ id }) => id === topic)?.photo).toBeNull();
+  expect(threadDetailSchema.parse(await (await get("bob", `${threads}/${topic}`)).json())).toMatchObject({ photosEnabled: false, photo: null });
   await setSwitch("direct-message-photos", "on", "off");
   await setSwitch("discussion-photos", "on", "off");
   expect(directMessagePageSchema.parse(await (await get("bob", f.base() + `/${id}/messages`)).json()).photosEnabled).toBe(true);
   expect(threadPageSchema.parse(await (await get("bob", threads)).json()).photosEnabled).toBe(true);
+  await expectImage(await get("carol", topicPhoto(topic)));
   // Announcements have no switch: turning off Community Chat photos leaves the owner's Announcement photos alone.
   await f.app.request(settings("chat-photos"), { cookie: f.cookies.owner, method: "PATCH", json: { chatPhotos: "off", expectedChatPhotos: "on" } });
   expect((await uploadTo(chat("announcements") + "/photos", "owner", bytes(await jpeg(8, 8)))).status).toBe(201);

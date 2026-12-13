@@ -33,10 +33,7 @@ function ChatMeetupCard({ meetup, slug, navigate, id }: ChatCardProps & { meetup
 
 function ChatThreadCard({ thread, slug, navigate, id }: ChatCardProps & { thread: SharedThread }) {
   if (!thread.available) {
-    return <div className="chat-card" id={id} data-unavailable>
-      <span className="chat-card-kind">Discussion</span>
-      <p>This discussion is unavailable.</p>
-    </div>;
+    return <p className="chat-gone" id={id}>This discussion is no longer available.</p>;
   }
   return <div className="chat-card" id={id}>
     <span className="chat-card-kind">Discussion</span>

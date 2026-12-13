@@ -1,0 +1,3 @@
+-- Photos in Discussions became a switch (on by default). Communities that had it off keep that: write the explicit choice, plain string functions only.
+UPDATE `community` SET `feature_switches` = CASE WHEN substr(trim(`feature_switches`), 1, 1) = '{' AND trim(substr(trim(`feature_switches`), 2)) <> '}' THEN '{"discussion-photos":"off",' || substr(trim(`feature_switches`), 2) ELSE '{"discussion-photos":"off"}' END WHERE `discussion_photos` = 'off';--> statement-breakpoint
+ALTER TABLE `community` DROP COLUMN `discussion_photos`;

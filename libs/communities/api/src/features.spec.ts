@@ -24,6 +24,8 @@ const change = (json: object, id = communityId, cookie = owner, feature = "membe
   app.request(path(id, feature), { method: "PATCH", cookie, json });
 const directory = { id: "members-directory" };
 const availableToCall = { id: "available-to-call", mode: "off" };
+const discussions = [{ id: "discussions", mode: "on" }, { id: "discussion-photos", mode: "on" }];
+const all = ["members-directory", "discussions", "discussion-photos"];
 const stored = () => app.db.select({ value: community.featureSwitches }).from(community).where(eq(community.id, communityId)).get()?.value;
 
 beforeAll(async () => {
@@ -43,13 +45,13 @@ afterAll(async () => app?.close());
 
 it("lists the Members Directory in the community payload by default, from both reads", async () => {
   const list = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: owner })).json());
-  expect(list.find(({ id }) => id === communityId)?.features).toEqual(["members-directory"]);
+  expect(list.find(({ id }) => id === communityId)?.features).toEqual(all);
   const summary = communitySchema.parse(await (await app.request("/api/communities/" + slug, { cookie: member })).json());
-  expect(summary.features).toEqual(["members-directory"]);
+  expect(summary.features).toEqual(all);
 });
 
 it("lets only the owner read and change feature settings", async () => {
-  expect(await (await read()).json()).toEqual({ features: [{ ...directory, mode: "on" }, availableToCall] });
+  expect(await (await read()).json()).toEqual({ features: [{ ...directory, mode: "on" }, availableToCall, ...discussions] });
   expect(featureSettingsSchema.safeParse(await (await read()).json()).success).toBe(true);
   const body = { mode: "off", expectedMode: "on" };
   for (const cookie of [member, outsider]) {
@@ -68,13 +70,13 @@ it("switches the directory off and on, and the payload follows", async () => {
   expect(off.status).toBe(200);
   expect(featureSettingSchema.parse(await off.json())).toEqual({ ...directory, mode: "off" });
   expect(stored()).toBe('{"members-directory":"off"}');
-  expect(await (await read()).json()).toEqual({ features: [{ ...directory, mode: "off" }, availableToCall] });
+  expect(await (await read()).json()).toEqual({ features: [{ ...directory, mode: "off" }, availableToCall, ...discussions] });
   for (const cookie of [owner, member]) {
-    expect(communitySchema.parse(await (await app.request("/api/communities/" + slug, { cookie })).json()).features).toEqual([]);
+    expect(communitySchema.parse(await (await app.request("/api/communities/" + slug, { cookie })).json()).features).toEqual(["discussions", "discussion-photos"]);
   }
   const on = await change({ mode: "on", expectedMode: "off" });
   expect(await on.json()).toEqual({ ...directory, mode: "on" });
-  expect(communitySchema.parse(await (await app.request("/api/communities/" + slug, { cookie: member })).json()).features).toEqual(["members-directory"]);
+  expect(communitySchema.parse(await (await app.request("/api/communities/" + slug, { cookie: member })).json()).features).toEqual(all);
 });
 
 it("rejects a stale write and accepts a retried one", async () => {
@@ -111,20 +113,21 @@ it("keeps each community's switches to itself, including for an account in both"
   expect((await change(body, communityId, secondOwner)).status).toBe(404);
   const features = async (id: string, cookie = owner) =>
     communitySchema.parse(await (await app.request("/api/communities/community-" + id, { cookie })).json()).features;
-  expect(await features(otherId)).toEqual([]);
-  expect(await features(communityId)).toEqual(["members-directory"]);
-  expect(await features(third)).toEqual(["members-directory"]);
+  const rest = ["discussions", "discussion-photos"];
+  expect(await features(otherId)).toEqual(rest);
+  expect(await features(communityId)).toEqual(all);
+  expect(await features(third)).toEqual(all);
   expect((await change(body, third, secondOwner)).status).toBe(200);
-  expect(await features(third, secondOwner)).toEqual([]);
-  expect(await features(otherId)).toEqual([]);
-  expect(await features(communityId)).toEqual(["members-directory"]);
+  expect(await features(third, secondOwner)).toEqual(rest);
+  expect(await features(otherId)).toEqual(rest);
+  expect(await features(communityId)).toEqual(all);
 });
 
 it("treats damaged stored switches as the defaults", async () => {
   app.db.update(community).set({ featureSwitches: "not json" }).where(eq(community.id, communityId)).run();
-  expect(communitySchema.parse(await (await app.request("/api/communities/" + slug, { cookie: owner })).json()).features).toEqual(["members-directory"]);
+  expect(communitySchema.parse(await (await app.request("/api/communities/" + slug, { cookie: owner })).json()).features).toEqual(all);
   app.db.update(community).set({ featureSwitches: '{"retired":"off","members-directory":"off"}' }).where(eq(community.id, communityId)).run();
-  expect(communitySchema.parse(await (await app.request("/api/communities/" + slug, { cookie: owner })).json()).features).toEqual([]);
-  expect(await (await read()).json()).toEqual({ features: [{ ...directory, mode: "off" }, availableToCall] });
+  expect(communitySchema.parse(await (await app.request("/api/communities/" + slug, { cookie: owner })).json()).features).toEqual(["discussions", "discussion-photos"]);
+  expect(await (await read()).json()).toEqual({ features: [{ ...directory, mode: "off" }, availableToCall, ...discussions] });
   app.db.update(community).set({ featureSwitches: "{}" }).where(eq(community.id, communityId)).run();
 });

@@ -16,7 +16,7 @@ const community: Community = {
   purpose: "Share food.",
   guidelines: "Make room for everyone.",
   theme: "clay",
-  timeZone: "UTC", hasLogo: false, features: ["members-directory"],
+  timeZone: "UTC", hasLogo: false, features: ["members-directory", "discussions"],
   membership: { displayName: "North", role: "owner" },
 };
 
@@ -684,7 +684,7 @@ it("does not ask when the same discussion arrives twice", async () => {
   expect(document.activeElement).toBe(container.querySelector("textarea"));
 });
 
-it("renders shared discussions in the feed, an unavailable placeholder, and no card on a removed message", async () => {
+it("renders shared discussions in the feed, a plain no-longer-available line, and no card on a removed message", async () => {
   vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
   const unavailable: ChatMessage = { ...sharedMessage, id: "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a", sequence: 6, thread: { available: false } };
   const removed: ChatMessage = { ...sharedMessage, id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", sequence: 7, body: null, thread: null, removed: true };
@@ -693,8 +693,9 @@ it("renders shared discussions in the feed, an unavailable placeholder, and no c
   const link = rows[0]?.querySelector(".chat-card a");
   expect(rows[0]?.querySelector(".chat-card-kind")?.textContent).toBe("Discussion");
   expect(link?.getAttribute("href")).toBe("/c/sunday-table/conversations/" + topic.id);
-  expect(rows[1]?.querySelector(".chat-card")?.textContent).toBe("DiscussionThis discussion is unavailable.");
-  expect(rows[1]?.querySelector(".chat-card a")).toBeNull();
+  expect(rows[1]?.querySelector(".chat-gone")?.textContent).toBe("This discussion is no longer available.");
+  expect(rows[1]?.querySelector(".chat-card, .chat-card-kind, a")).toBeNull();
+  expect(rows[1]?.textContent).not.toContain("Discussion" + "This");
   expect(rows[1]?.textContent).not.toContain(topic.id);
   expect(rows[2]?.textContent).toContain("Message removed");
   expect(rows[2]?.querySelector(".chat-card")).toBeNull();
@@ -843,6 +844,15 @@ it("opens a Chat actions menu with share links and closes it with Escape", async
   await interact(() => { links[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   expect(container.querySelector(".chat-composer-menu")).toBeNull();
   expect(document.activeElement).toBe(actions);
+});
+
+it("leaves Share a Discussion out of Chat actions while Discussions is off, and keeps Share a Meetup", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView community={{ ...community, features: ["members-directory"] }} feed="community" initial={{ ...initial, items: [] }} contextMessageId={undefined} />,
+  )));
+  await interact(() => button("Chat actions").click());
+  expect([...container.querySelectorAll(".chat-composer-menu a")].map((link) => link.textContent)).toEqual(["Share a Meetup"]);
 });
 
 it("omits Chat actions on the announcements feed", async () => {

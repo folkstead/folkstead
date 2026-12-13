@@ -66,9 +66,16 @@ describe("featureChoice", () => {
 
 describe("effectiveFeatures", () => {
   it("lists on features in record order", () => {
-    expect(effectiveFeatures({})).toEqual(["members-directory"]);
-    expect(effectiveFeatures({ "members-directory": "off" })).toEqual([]);
+    expect(effectiveFeatures({})).toEqual(["members-directory", "discussions", "discussion-photos"]);
+    expect(effectiveFeatures({ "members-directory": "off" })).toEqual(["discussions", "discussion-photos"]);
     expect(effectiveFeatures({}, tree)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("nests Photos in Discussions under Discussions, both on by default", () => {
+    expect(effectiveFeatures({})).toEqual(["members-directory", "discussions", "discussion-photos"]);
+    expect(effectiveFeatures({ discussions: "off" })).toEqual(["members-directory"]);
+    expect(effectiveFeatures({ "discussion-photos": "off" })).toEqual(["members-directory", "discussions"]);
+    expect(subFeatures("discussions").map(({ id }) => id)).toEqual(["discussion-photos"]);
   });
 
   it("hides everything beneath an off parent, to any depth, and keeps each choice", () => {
@@ -185,8 +192,8 @@ describe("effectiveFeatures with access", () => {
 
   it("applies the plan, and works with the built-in records", () => {
     expect(effectiveFeatures({}, gated, { plan: "plus", availability: { a: "available" } })).toEqual(["a", "b", "c", "d"]);
-    expect(effectiveFeatures({}, featureRecords, { plan: "standard", availability: { "members-directory": "unavailable" } })).toEqual([]);
-    expect(effectiveFeatures({}, featureRecords, standard)).toEqual(["members-directory"]);
+    expect(effectiveFeatures({}, featureRecords, { plan: "standard", availability: { "members-directory": "unavailable" } })).toEqual(["discussions", "discussion-photos"]);
+    expect(effectiveFeatures({}, featureRecords, standard)).toEqual(["members-directory", "discussions", "discussion-photos"]);
   });
 });
 
