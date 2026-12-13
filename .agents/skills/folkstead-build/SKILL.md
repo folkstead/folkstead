@@ -138,9 +138,16 @@ decisions. Stop and ask the user only for one of these blockers:
 
 ## 7. Finish
 
-Once every slice has merged, or reached its authorized stopping point, update
-the plan's own `**Status:**` line if the plan as a whole changed state (for example to
-`complete`), in one docs-only PR. Then report:
+Once every slice has merged, or reached its authorized stopping point, open one
+docs-only PR per plan touched, once no other open PR touches that plan:
+
+- summarize the run's merged slices as the
+  [plan status format](../../../docs/plans/plan-status-format.md#slice-5-summarize-merged-slices)
+  describes, moving lasting decisions to the plan's decisions section first;
+- update the plan's own `**Status:**` line if the plan as a whole changed state
+  (for example to `complete`).
+
+Then report:
 
 - each slice's thread link, PR URL, and merge SHA, or its current state;
 - the plan decisions made along the way and where they are recorded;
