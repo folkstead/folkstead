@@ -595,3 +595,81 @@ it("loads Meetups again after leaving the page, changing community, or signing o
   expect(container.textContent).toContain("Soon supper");
   expect(listCalls(fetcher, "upcoming")).toBe(3);
 });
+
+const answerStatus = () => container.querySelector(".meetup-rsvp-status")?.textContent;
+const checkedBadges = () => Array.from(container.querySelectorAll(".theme-option-check"), (badge) => badge.closest("label")?.querySelector("input")?.value);
+
+function mockRsvpDetail(over: Partial<MeetupDetail> = {}) {
+  let detail: MeetupDetail = { ...meetupFixture, canRsvp: true, canEdit: false, canReschedule: false, awaitingReplyCount: null, ...over };
+  mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === meetupApi) return Response.json(detail);
+    if (url === meetupApi + "/rsvp" && options?.method === "PUT") return Response.json({ id: meetupId });
+    return new Response(null, { status: 404 });
+  });
+  return (next: MeetupDetail) => { detail = next; };
+}
+
+it("renders Yes, Maybe, and No as one native radio group with exact accessible names", async () => {
+  mockRsvpDetail();
+  await visit(meetupUrl);
+  const group = element("fieldset", HTMLFieldSetElement);
+  const radios = Array.from(group.querySelectorAll("input[type=radio]"), (radio) => radio instanceof HTMLInputElement ? radio : undefined);
+  expect(radios.map((radio) => radio?.name)).toEqual(["answer", "answer", "answer"]);
+  expect(radios.map((radio) => radio?.value)).toEqual(["yes", "maybe", "no"]);
+  expect(radios.map((radio) => radio?.closest("label")?.textContent)).toEqual(["Yes", "Maybe", "No"]);
+  expect(group.querySelectorAll(".theme-list--prominent label svg[aria-hidden=true]")).toHaveLength(3);
+  radios[2]?.focus();
+  expect(document.activeElement).toBe(radios[2]);
+});
+
+it("marks only the selected answer with a check badge", async () => {
+  mockRsvpDetail();
+  await visit(meetupUrl);
+  expect(checkedBadges()).toEqual([]);
+  await interact(() => element("[name=answer][value=maybe]", HTMLInputElement).click());
+  expect(element("[name=answer][value=maybe]", HTMLInputElement).checked).toBe(true);
+  expect(checkedBadges()).toEqual(["maybe"]);
+  await interact(() => element("[name=answer][value=no]", HTMLInputElement).click());
+  expect(checkedBadges()).toEqual(["no"]);
+});
+
+it("describes the saved reply, never the draft", async () => {
+  const setDetail = mockRsvpDetail();
+  await visit(meetupUrl);
+  expect(answerStatus()).toBe("Awaiting your reply");
+  expect(element("fieldset", HTMLFieldSetElement).getAttribute("aria-describedby")).toBe(container.querySelector(".meetup-rsvp-status")?.id);
+  await interact(() => element("[name=answer][value=yes]", HTMLInputElement).click());
+  await interact(() => select("participationMode", "in-person"));
+  expect(answerStatus()).toBe("Awaiting your reply");
+  setDetail({ ...meetupFixture, canRsvp: true, canEdit: false, canReschedule: false, awaitingReplyCount: null,
+    ownRsvp: { answer: "yes", participationMode: "in-person", shareAttendance: false, declineReason: null, version: 1 } });
+  await interact(submit);
+  expect(answerStatus()).toBe("Your reply: Yes · In person");
+  await interact(() => element("[name=answer][value=maybe]", HTMLInputElement).click());
+  expect(element("[name=answer][value=maybe]", HTMLInputElement).checked).toBe(true);
+  expect(answerStatus()).toBe("Your reply: Yes · In person");
+});
+
+it("shows the saved answer alone when it carries no participation mode", async () => {
+  mockRsvpDetail({ ownRsvp: { answer: "no", participationMode: null, shareAttendance: false, declineReason: null, version: 1 } });
+  await visit(meetupUrl);
+  expect(answerStatus()).toBe("Your reply: No");
+  expect(element("[name=answer][value=no]", HTMLInputElement).checked).toBe(true);
+});
+
+it("disables every answer while a reply is saving", async () => {
+  const save = Promise.withResolvers<Response>();
+  mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === meetupApi) return Response.json({ ...meetupFixture, mode: "online", canRsvp: true, canEdit: false, canReschedule: false });
+    if (url === meetupApi + "/rsvp" && options?.method === "PUT") return save.promise;
+    return new Response(null, { status: 404 });
+  });
+  await visit(meetupUrl);
+  await interact(() => element("[name=answer][value=yes]", HTMLInputElement).click());
+  await interact(submit);
+  const radios = Array.from(container.querySelectorAll("[name=answer]"), (radio) => radio.matches(":disabled"));
+  expect(radios).toEqual([true, true, true]);
+  await interact(() => save.resolve(Response.json({ id: meetupId })));
+});

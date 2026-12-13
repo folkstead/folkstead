@@ -71,12 +71,46 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await homeReplies.getByRole("link", { name: /^Hybrid garden planning/ }).click();
     await expect(page).toHaveURL(new RegExp(detailPath + "$"));
     await expect(page.getByRole("button", { name: "Confirm meetup", exact: true })).toHaveCount(0);
-    await page.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Yes", { exact: true }).click();
+    await expect(page.getByText("Awaiting your reply", { exact: true })).toBeVisible();
+    await page.getByRole("radio", { name: "Yes", exact: true }).check();
     await page.getByLabel("How will you join?", { exact: true }).selectOption("online");
     await expect(page.getByRole("checkbox", { name: "Share my attendance with this community", exact: true })).not.toBeChecked();
     await page.getByRole("checkbox", { name: "Share my attendance with this community", exact: true }).check();
     await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
     await expect(page.getByText("RSVP saved.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Your reply: Yes · Online", { exact: true })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Yes", exact: true })).toBeChecked();
+    for (const name of ["Maybe", "No"]) {
+      await page.getByRole("radio", { name, exact: true }).check();
+      await expect(page.getByRole("radio", { name: "Yes", exact: true })).not.toBeChecked();
+      await expect(page.getByText("Your reply: Yes · Online", { exact: true })).toBeVisible();
+    }
+    await page.getByRole("radio", { name: "Yes", exact: true }).check();
+
+    const answers = ["Yes", "Maybe", "No"].map((name) => page.getByRole("radio", { name, exact: true }).locator("xpath=following-sibling::span[1]"));
+    async function expectOneRowOfAnswers() {
+      const boxes = await Promise.all(answers.map((answer) => answer.boundingBox()));
+      const [yes, maybe, no] = boxes;
+      if (!yes || !maybe || !no) throw new Error("An RSVP answer tile is not visible.");
+      expect(maybe.y).toBe(yes.y);
+      expect(no.y).toBe(yes.y);
+      expect(maybe.width).toBeCloseTo(yes.width, 0);
+      expect(no.width).toBeCloseTo(yes.width, 0);
+      expect(yes.height).toBeGreaterThanOrEqual(64);
+      const oneLine = await Promise.all(answers.map((answer) => answer.evaluate((tile) => {
+        const range = document.createRange();
+        const label = Array.from(tile.childNodes).find((node) => node.nodeType === Node.TEXT_NODE);
+        if (!label) return false;
+        range.selectNodeContents(label);
+        return range.getClientRects().length === 1;
+      })));
+      expect(oneLine).toEqual([true, true, true]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+    await page.setViewportSize({ width: 320, height: 720 });
+    await expectOneRowOfAnswers();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expectOneRowOfAnswers();
 
     await page.getByRole("link", { name: "Home", exact: true }).click();
     await expect(homeReplies.getByText("No proposals need your reply.")).toBeVisible();
@@ -92,7 +126,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(page.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: "Hybrid garden planning", exact: true })).toBeVisible();
     await expect(page.getByText("Your reply: Yes", { exact: true })).toHaveCount(0);
     await page.getByRole("link", { name: "Hybrid garden planning", exact: true }).click();
-    await page.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Yes", { exact: true }).click();
+    await page.getByRole("radio", { name: "Yes", exact: true }).check();
     await page.getByLabel("How will you join?", { exact: true }).selectOption("online");
     await page.getByRole("checkbox", { name: "Share my attendance with this community", exact: true }).check();
     await page.getByRole("button", { name: "Save RSVP", exact: true }).click();

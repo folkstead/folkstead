@@ -1,12 +1,15 @@
-import { useContext, useState } from "react";
+import { useContext, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { meetupAnswerSchema, meetupDeclineReasonSchema, meetupParticipationModeSchema, meetupRsvpSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupRsvp } from "@folkstead/contracts/meetup";
 import { Button, Field, InlineError } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
+import type { IconName } from "@folkstead/ui/icons";
 import { NoticeContext } from "#platform/web";
 import { answerLabels, declineReasonLabels, modeLabels } from "./meetup-time";
 import { useMeetupWrite } from "./resource";
+
+const answerIcons: Record<NonNullable<MeetupRsvp["answer"]>, IconName> = { yes: "check", maybe: "help", no: "x" };
 
 function rsvpDraft(meetup: MeetupDetail): MeetupRsvp {
   const { answer, participationMode, shareAttendance, declineReason, version } = meetup.ownRsvp;
@@ -26,6 +29,7 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
   const [draft, setDraft] = useState<MeetupRsvp>();
   const action = useMeetupWrite(denyAccess, refresh);
   const notice = useContext(NoticeContext);
+  const statusId = useId();
   const latest = rsvpDraft(meetup);
   const current = draft ?? latest;
   const stale = current.proposalRevision !== latest.proposalRevision || current.expectedRsvpVersion !== latest.expectedRsvpVersion;
@@ -74,16 +78,23 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
   if (!meetup.canRsvp && !draft) return null;
   return (
     <form className="form-stack meetup-section" onSubmit={submit} aria-busy={action.pending} data-release-editing={!!draft || action.pending || undefined} noValidate>
-      <fieldset className="theme-field" disabled={disabled}>
+      <fieldset className="theme-field" disabled={disabled} aria-describedby={statusId}>
         <legend>Can you make it?</legend>
-        <div className="theme-list meetup-rsvp-options">
+        <div className="theme-list theme-list--prominent">
           {meetupAnswerSchema.options.map((answer) => (
             <label key={answer}>
               <input type="radio" name="answer" value={answer} checked={current.answer === answer} onChange={() => setAnswer(answer)} />
-              <span>{answerLabels[answer]}</span>
+              <span className="theme-option">
+                <Icon name={answerIcons[answer]} size={24} />
+                {answerLabels[answer]}
+                {current.answer === answer && <span className="theme-option-check"><Icon name="check" size={14} /></span>}
+              </span>
             </label>
           ))}
         </div>
+        <p id={statusId} className="meetup-rsvp-status">{latest.answer === null ? "Awaiting your reply" : <>
+          Your reply: <strong>{answerLabels[latest.answer]}</strong>{latest.participationMode && " · " + modeLabels[latest.participationMode]}
+        </>}</p>
       </fieldset>
       {declining && <fieldset className="decline-reasons" disabled={disabled}>
         <legend>What’s in the way? <span className="optional">(optional)</span></legend>

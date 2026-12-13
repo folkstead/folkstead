@@ -727,10 +727,12 @@ do not use `.theme-option`, so nothing draws a button.
 
 ## 16. Prominent RSVP answers
 
-- **Status:** proposed
+- **Status:** merged in #222
 - **Depends on:** shipped Meetups
 - **Gates:** none; the user reviewed the mockup on Dec 12, 2026
 - **Parity:** M1
+
+Authorized by the user on Dec 12, 2026, in a `/folkstead-build` run, with merge on green.
 
 **Outcome** On a Meetup's page, **Can you make it?** shows Yes, Maybe, and No
 as three large, equal buttons that read as the main action of the section, and
@@ -756,6 +758,23 @@ after saving, and an unsaved change. The Meetups journey selects each answer by
 role and checks the status line. Phone-width preview: all three tiles fit on
 one row without wrapping text, the selected tile is obvious in light and dark
 modes, and keyboard focus is visible.
+
+**Implementation notes** The answers reuse the shared `.theme-list` radio tiles
+with a `.theme-list--prominent` modifier in `apps/web/src/styles.css`: a column
+layout at least 64px tall, a hover state on unselected tiles, and, when chosen,
+a `--primary` fill with `--primary-foreground` text, an inner ring, and a check
+badge. The radios stay native inputs inside their labels, so arrow keys, the
+accessible names "Yes", "Maybe", and "No", and the shared focus ring are
+unchanged. The status line under the tiles reads the saved reply, not the
+draft, and the answer group points at it with `aria-describedby`. The icons are
+`check`, `help`, and `x` from `libs/ui/src/icons.tsx`.
+
+Carried forward from Virtue Crew's `RsvpControls`: large equal answer buttons
+with a check, question mark, and cross, and the "Your reply" or "Awaiting your
+reply" line. Intentional differences: Folkstead keeps a radio group instead of
+`aria-pressed` buttons because the reply is a draft until **Save RSVP**; the
+status line adds the saved participation mode; and selection is also marked by
+a check badge, not only by colour.
 
 ## 17. Attendance sharing from privacy settings
 
