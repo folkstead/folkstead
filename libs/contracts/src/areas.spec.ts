@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import {
+  areaForPath, areaIds, areaOn, areaRecords, communityAreas, communityTabs, enabledAreas, homeCards, phoneBarTabs, resolveAreas,
+} from "./areas.js";
+import type { AreaRecordOf } from "./areas.js";
+import type { FeatureRecordOf } from "./features.js";
+
+const owner = { features: ["members-directory"], membership: { role: "owner" as const } };
+const member = { features: ["members-directory"], membership: { role: "member" as const } };
+const memberNoDirectory = { features: [], membership: { role: "member" as const } };
+
+describe("areas", () => {
+  it("list every area id once, in tab order, with unique tab paths", () => {
+    expect(communityAreas.map(({ id }) => id)).toEqual([...areaIds]);
+    expect(areaRecords.map(({ id }) => id)).toEqual([...areaIds]);
+    const paths = communityAreas.flatMap(({ contributes }) => (contributes.tab ? [contributes.tab.path] : []));
+    expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it("fills the phone bar with the first three tabs", () => {
+    expect(phoneBarTabs).toBe(3);
+    expect(communityTabs(member).slice(0, phoneBarTabs).map(({ area }) => area)).toEqual(["home", "meetups", "chat"]);
+  });
+});
+
+describe("communityTabs", () => {
+  it("gives an owner every tab in order", () => {
+    expect(communityTabs(owner)).toEqual([
+      { area: "home", label: "Home", path: "home" },
+      { area: "meetups", label: "Meetups", path: "meetups" },
+      { area: "chat", label: "Chat", path: "chat" },
+      { area: "discussions", label: "Discussions", path: "conversations" },
+      { area: "members", label: "Members", path: "members" },
+      { area: "profile", label: "Profile", path: "profile" },
+      { area: "admin", label: "Admin", path: "admin" },
+    ]);
+  });
+
+  it("gives a member no Admin tab", () => {
+    expect(communityTabs(member).map(({ label }) => label)).toEqual(["Home", "Meetups", "Chat", "Discussions", "Members", "Profile"]);
+  });
+
+  it("has no Members tab when the directory is off", () => {
+    expect(communityTabs(memberNoDirectory).map(({ area }) => area)).not.toContain("members");
+    expect(communityTabs({ ...owner, features: [] }).map(({ area }) => area)).toEqual(["home", "meetups", "chat", "discussions", "profile", "admin"]);
+  });
+});
+
+describe("areaOn", () => {
+  it("follows the feature for a switchable area and ignores role", () => {
+    expect(areaOn(["members-directory"], "members")).toBe(true);
+    expect(areaOn([], "members")).toBe(false);
+    expect(areaOn([], "admin")).toBe(true);
+  });
+
+  it("is true for an always-on area and false for an unknown one", () => {
+    expect(areaOn([], "chat")).toBe(true);
+    expect(areaOn([], "nope")).toBe(false);
+  });
+});
+
+describe("enabledAreas", () => {
+  it("keeps list order and hides owner-only areas from members", () => {
+    expect(enabledAreas(owner).map(({ id }) => id)).toEqual([...areaIds]);
+    expect(enabledAreas(member).map(({ id }) => id)).not.toContain("admin");
+  });
+});
+
+describe("homeCards", () => {
+  it("lists each slot's cards in area order, then card order", () => {
+    expect(homeCards(member, "main")).toEqual([{ area: "meetups", id: "next-meetup" }, { area: "meetups", id: "meetup-updates" }]);
+    expect(homeCards(member, "grouped")).toEqual([{ area: "meetups", id: "needs-your-reply" }, { area: "chat", id: "unread-feeds" }]);
+    expect(homeCards(member, "aside")).toEqual([{ area: "discussions", id: "discussions-link" }]);
+  });
+});
+
+describe("areaForPath", () => {
+  it("finds the area a URL section belongs to", () => {
+    expect(areaForPath("conversations")?.id).toBe("discussions");
+    expect(areaForPath("members")?.id).toBe("members");
+    expect(areaForPath("discussions")).toBeUndefined();
+    expect(areaForPath("unknown")).toBeUndefined();
+  });
+});
+
+type TestArea = "core" | "alpha" | "beta" | "gamma";
+type TestFeature = "alpha-feature" | "beta-feature" | "gamma-feature";
+const featureRecord = (id: TestFeature, contributes: FeatureRecordOf<TestFeature>["contributes"]): FeatureRecordOf<TestFeature> => ({
+  id, parent: null, group: "main", default: "on", plans: "all", requires: [], contributes, title: id, summary: "", whenOff: "",
+});
+const testFeatures = [
+  featureRecord("alpha-feature", { tab: { label: "Alpha", path: "alpha" }, homeCards: [{ id: "alpha-card", slot: "main" }], unread: true }),
+  featureRecord("beta-feature", { tab: { label: "Beta", path: "beta" }, homeCards: [{ id: "beta-card", slot: "grouped" }] }),
+  featureRecord("gamma-feature", { tab: { label: "Gamma", path: "gamma" }, homeCards: [{ id: "gamma-card", slot: "aside" }] }),
+];
+const testRecords: readonly AreaRecordOf<TestArea, TestFeature>[] = [
+  { id: "core", feature: null, contributes: { tab: { label: "Core", path: "core" }, homeCards: [{ id: "core-card", slot: "main" }] } },
+  { id: "alpha", feature: "alpha-feature" },
+  { id: "beta", feature: "beta-feature" },
+  { id: "gamma", feature: "gamma-feature" },
+];
+const testAreas = resolveAreas(testRecords, testFeatures);
+const everyFeature = ["alpha-feature", "beta-feature", "gamma-feature"];
+const testCommunity = (features: readonly string[]) => ({ features, membership: { role: "member" as const } });
+
+describe("resolveAreas", () => {
+  it("takes contributions from the named feature and keeps order", () => {
+    expect(testAreas.map(({ id }) => id)).toEqual(["core", "alpha", "beta", "gamma"]);
+    expect(testAreas[1]?.contributes.tab?.label).toBe("Alpha");
+    expect(testAreas[0]).toMatchObject({ feature: null, ownerOnly: false });
+  });
+
+  it("turns each area off without touching the others", () => {
+    expect(communityTabs(testCommunity(everyFeature), testAreas).map(({ area }) => area)).toEqual(["core", "alpha", "beta", "gamma"]);
+    for (const off of everyFeature) {
+      const features = everyFeature.filter((id) => id !== off);
+      const area = off.replace("-feature", "");
+      const community = testCommunity(features);
+      expect(communityTabs(community, testAreas).map((tab) => tab.area)).not.toContain(area);
+      expect(communityTabs(community, testAreas)).toHaveLength(3);
+      for (const slot of ["main", "grouped", "aside"] as const) {
+        expect(homeCards(community, slot, testAreas).map((card) => card.area)).not.toContain(area);
+      }
+      expect(enabledAreas(community, testAreas).filter(({ contributes }) => contributes.unread).map(({ id }) => id)).toEqual(area === "alpha" ? [] : ["alpha"]);
+      expect(areaOn(features, "core", testAreas)).toBe(true);
+      expect(areaForPath(area, testAreas)?.id).toBe(area);
+    }
+    expect(homeCards(testCommunity([]), "main", testAreas)).toEqual([{ area: "core", id: "core-card" }]);
+  });
+
+  it("throws for an unknown feature", () => {
+    expect(() => resolveAreas([{ id: "x", feature: "missing" }], testFeatures)).toThrow(/missing/);
+  });
+
+  it("throws when an area has both or neither source of contributions", () => {
+    expect(() => resolveAreas([{ id: "x", feature: "alpha-feature", contributes: {} }], testFeatures)).toThrow(/x/);
+    expect(() => resolveAreas([{ id: "x", feature: null }], testFeatures)).toThrow(/x/);
+  });
+});

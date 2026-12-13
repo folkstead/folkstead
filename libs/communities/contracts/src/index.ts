@@ -1,4 +1,4 @@
-// Communities contracts: the Communities Dashboard and the unread totals the community switcher shows.
+// Communities contracts: the Communities Dashboard, the unread totals the community switcher shows, and a community's Home.
 import { z } from "zod";
 import { communityLogoVersionSchema, communityThemeSchema } from "#contracts/community";
 import { meetupSummarySchema } from "#contracts/meetup";
@@ -30,6 +30,10 @@ export const communityUnreadTotalsSchema = z.array(z.strictObject({
   unread: z.number().int().positive(),
 }));
 
+/** Home for one community: one entry of data for each enabled area that contributes. The web reads each entry with that area's own schema. */
+export const communityHomeSchema = z.strictObject({ areas: z.array(z.strictObject({ id: z.string(), data: z.unknown() })) });
+
+export type CommunityHome = z.infer<typeof communityHomeSchema>;
 export type CommunityUnreadTotals = z.infer<typeof communityUnreadTotalsSchema>;
 export type CommunitiesDashboard = z.infer<typeof communitiesDashboardSchema>;
 export type DashboardMeetup = z.infer<typeof dashboardMeetupSchema>;
