@@ -6,7 +6,6 @@ import type { Community } from "@folkstead/contracts/community";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { Button, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { accessDenied, api, communityPath, formatPostedAt, openEventStream, rememberCount, skeletonCount } from "#platform/web";
-import "./chat.css";
 
 function link(event: MouseEvent<HTMLAnchorElement>, navigate: (url: string) => void) {
   if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

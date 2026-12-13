@@ -6,7 +6,7 @@ import type { MeetupDetail } from "@folkstead/contracts/meetup";
 import { BackLink, Button, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { isNative, NoticeContext, urls } from "#platform/web";
-import { stageChatMeetup } from "#messaging/web";
+import { stageChatMeetup } from "#messaging/web/shell";
 import { formatMeetupCalendar } from "./meetup-calendar";
 import { answerLabels, declineReasonLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
 import { useDeviceCalendar } from "./device-calendar/use-device-calendar";

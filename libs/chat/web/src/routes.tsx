@@ -1,15 +1,9 @@
 import { createRoute, notFound, useRouter, useRouterState } from "@tanstack/react-router";
-import { chatPageSchema } from "@folkstead/contracts/chat";
-import { chatReportMineSchema } from "#chat/contracts";
-import { directConversationSchema, directMessagePageSchema } from "#direct-messages/contracts";
-import { memberDirectorySchema } from "#members/contracts";
-import { api, communityPath, chatSearch, chatSearchQuery, idSearch, routeResourceError } from "#platform/web";
+import { areaPages, chatSearch, chatSearchQuery, idSearch, onDemand } from "#platform/web";
 import type { CommunityParent, OwnRouter } from "#platform/web";
-import { ChatPageView, chatPath } from "./chat";
-import { MyReportsPage } from "./chat-reports";
-import { ChatSearchPage } from "./chat-search";
-import { useLiveDirectInbox } from "./direct-inbox";
-import { DirectConversationPage, DirectMessagesPage, NewMessagePage, directMessagesPath, directPage } from "./direct-messages";
+
+/** Chat's pages, downloaded when a member first opens Chat. A community with Chat off never downloads them. */
+export const chatPages = onDemand(() => import("./chat-pages"));
 
 export function chatRoutes(community: CommunityParent) {
   const chat = createRoute({
@@ -17,11 +11,11 @@ export function chatRoutes(community: CommunityParent) {
     path: "/chat",
     validateSearch: chatSearch,
     loaderDeps: ({ search }) => ({ message: search.message }),
-    loader: ({ context, deps, abortController }) => api(
-      chatPath(context.community.id, "community") + "/messages" + (deps.message ? "?around=" + encodeURIComponent(deps.message) : ""),
-      chatPageSchema, { signal: abortController.signal },
-    ).catch(routeResourceError),
+    loader: async ({ context, deps, abortController }) =>
+      (await areaPages(context.community, "chat", chatPages)).loadFeed(context.community.id, "community", deps.message, abortController.signal),
     component: function Chat() {
+      // The pages arrived before the loader finished, so these are the same on every render.
+      const { ChatPageView, useLiveDirectInbox } = chatPages.loaded();
       const appRouter = useRouter<OwnRouter<typeof chat>>();
       const current = chat.useRouteContext<OwnRouter<typeof chat>>().community;
       const message = chat.useSearch<OwnRouter<typeof chat>>().message;
@@ -36,11 +30,10 @@ export function chatRoutes(community: CommunityParent) {
     path: "/chat/announcements",
     validateSearch: chatSearch,
     loaderDeps: ({ search }) => ({ message: search.message }),
-    loader: ({ context, deps, abortController }) => api(
-      chatPath(context.community.id, "announcements") + "/messages" + (deps.message ? "?around=" + encodeURIComponent(deps.message) : ""),
-      chatPageSchema, { signal: abortController.signal },
-    ).catch(routeResourceError),
+    loader: async ({ context, deps, abortController }) =>
+      (await areaPages(context.community, "chat", chatPages)).loadFeed(context.community.id, "announcements", deps.message, abortController.signal),
     component: function Announcements() {
+      const { ChatPageView, useLiveDirectInbox } = chatPages.loaded();
       const appRouter = useRouter<OwnRouter<typeof announcements>>();
       const current = announcements.useRouteContext<OwnRouter<typeof announcements>>().community;
       const message = announcements.useSearch<OwnRouter<typeof announcements>>().message;
@@ -53,7 +46,11 @@ export function chatRoutes(community: CommunityParent) {
   const directMessages = createRoute({
     getParentRoute: () => community,
     path: "/chat/messages",
+    loader: async ({ context }) => {
+      await areaPages(context.community, "chat", chatPages);
+    },
     component: function DirectMessages() {
+      const { DirectMessagesPage } = chatPages.loaded();
       const appRouter = useRouter<OwnRouter<typeof directMessages>>();
       return <DirectMessagesPage community={directMessages.useRouteContext<OwnRouter<typeof directMessages>>().community} navigate={(url) => appRouter.history.push(url)} />;
     },
@@ -62,10 +59,10 @@ export function chatRoutes(community: CommunityParent) {
   const newDirectMessage = createRoute({
     getParentRoute: () => community,
     path: "/chat/messages/new",
-    loader: ({ context, abortController }) => api(
-      communityPath(context.community.id) + "/members/choices", memberDirectorySchema, { signal: abortController.signal, cache: "no-store" },
-    ).catch(routeResourceError),
+    loader: async ({ context, abortController }) =>
+      (await areaPages(context.community, "chat", chatPages)).loadMessageChoices(context.community.id, abortController.signal),
     component: function NewDirectMessage() {
+      const { NewMessagePage } = chatPages.loaded();
       const appRouter = useRouter<OwnRouter<typeof newDirectMessage>>();
       return <NewMessagePage community={newDirectMessage.useRouteContext<OwnRouter<typeof newDirectMessage>>().community} directory={newDirectMessage.useLoaderData<OwnRouter<typeof newDirectMessage>>()} navigate={(url) => appRouter.history.push(url)} />;
     },
@@ -78,14 +75,11 @@ export function chatRoutes(community: CommunityParent) {
     loaderDeps: ({ search }) => ({ message: search.message }),
     loader: async ({ context, deps, params, abortController }) => {
       if (!idSearch(params.conversationId)) notFound({ throw: true });
-      const base = directMessagesPath(context.community.id) + "/" + encodeURIComponent(params.conversationId);
-      const [conversation, page] = await Promise.all([
-        api(base, directConversationSchema, { signal: abortController.signal, cache: "no-store" }),
-        api(base + "/messages" + (deps.message ? "?around=" + encodeURIComponent(deps.message) : ""), directMessagePageSchema, { signal: abortController.signal, cache: "no-store" }),
-      ]).catch(routeResourceError);
-      return { conversation, page: directPage(page, context.community, conversation) };
+      const pages = await areaPages(context.community, "chat", chatPages);
+      return pages.loadConversation(context.community, params.conversationId, deps.message, abortController.signal);
     },
     component: function DirectConversation() {
+      const { DirectConversationPage } = chatPages.loaded();
       const appRouter = useRouter<OwnRouter<typeof directConversation>>();
       const current = directConversation.useRouteContext<OwnRouter<typeof directConversation>>().community;
       const message = directConversation.useSearch<OwnRouter<typeof directConversation>>().message;
@@ -99,7 +93,11 @@ export function chatRoutes(community: CommunityParent) {
     getParentRoute: () => community,
     path: "/chat/search",
     validateSearch: chatSearchQuery,
+    loader: async ({ context }) => {
+      await areaPages(context.community, "chat", chatPages);
+    },
     component: function SearchMessages() {
+      const { ChatSearchPage } = chatPages.loaded();
       const appRouter = useRouter<OwnRouter<typeof searchMessages>>();
       const current = searchMessages.useRouteContext<OwnRouter<typeof searchMessages>>().community;
       const raw = useRouterState({ select: (state) => state.location.searchStr });
@@ -112,10 +110,10 @@ export function chatRoutes(community: CommunityParent) {
   const myReports = createRoute({
     getParentRoute: () => community,
     path: "/chat/reports/mine",
-    loader: ({ context, abortController }) => api(
-      communityPath(context.community.id) + "/chat/reports/mine", chatReportMineSchema, { signal: abortController.signal, cache: "no-store" },
-    ).catch(routeResourceError),
+    loader: async ({ context, abortController }) =>
+      (await areaPages(context.community, "chat", chatPages)).loadMyReports(context.community.id, abortController.signal),
     component: function MyChatReports() {
+      const { MyReportsPage } = chatPages.loaded();
       const appRouter = useRouter<OwnRouter<typeof myReports>>();
       return <MyReportsPage community={myReports.useRouteContext<OwnRouter<typeof myReports>>().community} initial={myReports.useLoaderData<OwnRouter<typeof myReports>>()} navigate={(url) => appRouter.history.push(url)} />;
     },

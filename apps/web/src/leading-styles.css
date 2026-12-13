@@ -1,0 +1,7 @@
+/*
+ * Usual Times' and Chat's shared rules, which come before styles.css in the built stylesheet. Components imported them
+ * until areas' pages began to download on demand; this file keeps them in the place in the cascade they had then. It
+ * is a file of its own because Tailwind moves its own first rules to the top of the file that imports it.
+ */
+@import "../../../libs/usual-times/web/src/usual-times.css";
+@import "../../../libs/chat/web/src/chat.css";

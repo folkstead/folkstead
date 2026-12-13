@@ -2,10 +2,24 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { featureAvailabilityLabels, featureAvailabilitySchema, featureLockReasons, featureRecords, planRecords } from "@folkstead/contracts/features";
 import type { FeatureAvailability } from "@folkstead/contracts/features";
-import { staffCommunityDetailSchema } from "@folkstead/contracts/staff-communities";
+import { staffCommunityDetailSchema, staffCommunityListSchema } from "@folkstead/contracts/staff-communities";
 import type { StaffCommunityChange, StaffCommunityDetail, StaffCommunityList } from "@folkstead/contracts/staff-communities";
 import { BackLink, Field, PageHeader } from "@folkstead/ui/controls";
 import { SettingsSave, useSettingsSave } from "#community-admin/web";
+import { api, routeResourceError } from "#platform/web";
+
+/*
+ * The staff communities pages and what their routes load. The router downloads this module when staff first open one
+ * of these pages, so members never download it.
+ */
+
+export function loadStaffCommunities(signal: AbortSignal) {
+  return api("/api/staff/communities", staffCommunityListSchema, { signal, cache: "no-store" }).catch(routeResourceError);
+}
+
+export function loadStaffCommunity(communityId: string, signal: AbortSignal) {
+  return api("/api/staff/communities/" + encodeURIComponent(communityId), staffCommunityDetailSchema, { signal, cache: "no-store" }).catch(routeResourceError);
+}
 
 const staffNote = "Staff set each community’s plan and which features it can use. Each change is recorded. Staff see nothing else in the community.";
 

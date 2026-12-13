@@ -8,7 +8,8 @@
  * Shell and shared rules live here; a single feature's rules live beside it and are imported below at the place they
  * hold in the cascade. Tailwind inlines each import where it stands, so the built stylesheet keeps one rule order and a
  * later rule still overrides an earlier one. Import a feature's styles here, not from its components: a component
- * import would emit them before this file and change which rule wins.
+ * import would emit them apart from this file, or with the area's code when it downloads, and change which rule wins.
+ * Usual Times' and Chat's shared rules come before this file, from leading-styles.css.
  */
 
 .shell { margin-inline: auto; max-width: 960px; padding: 8px max(20px, env(safe-area-inset-right)) 40px max(20px, env(safe-area-inset-left)); }

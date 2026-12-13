@@ -8,6 +8,9 @@
     "node": "24.19.0"
   },
   "imports": {
+    "#*/web/shell": {
+      "folkstead-source": "./libs/*/web/src/shell.ts"
+    },
     "#*": {
       "folkstead-source": "./libs/*/src/index.ts",
       "default": "./dist/api/libs/*/src/index.js"

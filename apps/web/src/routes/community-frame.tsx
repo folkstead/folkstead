@@ -6,7 +6,8 @@ import type { AreaId, CommunityTab, ResolvedArea } from "@folkstead/contracts/ar
 import type { Community } from "@folkstead/contracts/community";
 import { UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { enterChatCommunity } from "#messaging/web";
+import { useOnDemand } from "#platform/web";
+import { enterChatCommunity } from "#messaging/web/shell";
 import { areaWeb } from "../areas";
 
 const countLimit = 99;
@@ -14,16 +15,17 @@ const shownCount = (count: number) => count > countLimit ? countLimit + "+" : St
 
 type UnreadCounts = Partial<Record<AreaId, number>>;
 
-/** Runs an area's unread watcher, which reports into the frame's counts. Mounted only while the area is on. */
+/** Runs an area's unread watcher, which reports into the frame's counts. Mounted, and so downloaded, only while the area is on. */
 function UnreadWatcher({ area, communityId, pathname, onCount }: { area: AreaId; communityId: string; pathname: string; onCount: (area: AreaId, count: number) => void }) {
-  const Unread = areaWeb[area].Unread;
+  // A failed download is tried again on the next page.
+  const Unread = useOnDemand(areaWeb[area].frame, pathname)?.Unread;
   const report = useCallback((count: number) => onCount(area, count), [area, onCount]);
   return Unread === undefined ? null : <Unread communityId={communityId} pathname={pathname} onCount={report} />;
 }
 
-/** Runs an area's work for the open community. Mounted only while the area is on. */
-function AreaWork({ area, community }: { area: AreaId; community: Community }) {
-  const Work = areaWeb[area].Work;
+/** Runs an area's work for the open community. Mounted, and so downloaded, only while the area is on. */
+function AreaWork({ area, community, pathname }: { area: AreaId; community: Community; pathname: string }) {
+  const Work = useOnDemand(areaWeb[area].frame, pathname)?.Work;
   return Work === undefined ? null : <Work community={community} />;
 }
 
@@ -103,7 +105,7 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
       <Outlet key={community.id} />
       {/* After the page, so the page's own requests and streams start first, as they did when this work was in the frame itself. */}
       {enabled.map(({ id }) => <UnreadWatcher key={id} area={id} communityId={community.id} pathname={pathname} onCount={onCount} />)}
-      {enabled.map(({ id }) => <AreaWork key={id} area={id} community={community} />)}
+      {enabled.map(({ id }) => <AreaWork key={id} area={id} community={community} pathname={pathname} />)}
     </div>
   );
 }
@@ -116,6 +118,8 @@ function TabLink({ tab, params, describedBy, onClick, children }: {
   onClick?: () => void;
   children: ReactNode;
 }) {
-  const { to, exact } = areaWeb[tab.area].tab;
-  return <Link to={to} params={params} aria-describedby={describedBy} {...(exact ? { activeOptions: { exact: true } } : {})} {...(onClick ? { onClick } : {})}>{children}</Link>;
+  const { tab: { to, exact }, preload } = areaWeb[tab.area];
+  // Pointing at a tab starts downloading its area's code, never its data, so the page opens sooner.
+  return <Link to={to} params={params} aria-describedby={describedBy} {...(exact ? { activeOptions: { exact: true } } : {})} {...(onClick ? { onClick } : {})}
+    {...(preload ? { onPointerEnter: preload, onFocus: preload, onTouchStart: preload } : {})}>{children}</Link>;
 }

@@ -1,0 +1,17 @@
+// What the app loads at start from Meetups: its routes, the account's calendar sync (which downloads its code only in
+// the native app), Home's cards for a community with Meetups on, and Edit Profile's Privacy setting, each downloaded
+// when first needed. Everything else downloads when a member first opens Meetups. `#meetups/web` is the full entry, for other areas' pages and on-demand modules.
+import { onDemand, onDemandMemberSetting } from "#platform/web";
+
+export { meetupRoutes, meetupsPages } from "./routes";
+export { MeetupsAccountWork } from "./calendar-sync-work";
+
+/** Meetups' cards on Home. */
+export const meetupsHome = onDemand(() => import("./meetups-home").then(({ home }) => home));
+
+/** The member's attendance Privacy setting on Edit Profile. Always there: it has no feature switch. Its code downloads when the profile page loads it. */
+export const attendancePrivacy = onDemandMemberSetting({
+  id: "attendance-privacy",
+  feature: null,
+  part: onDemand(() => import("./attendance-privacy").then((module) => module.attendancePrivacy)),
+});

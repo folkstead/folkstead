@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { startDisplayMode, startNative } from "#platform/web";
 import { router } from "./router";
+import "./leading-styles.css";
 import "./styles.css";
 
 startDisplayMode();

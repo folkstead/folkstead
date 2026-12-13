@@ -3,7 +3,6 @@ import { suggestedTimesSchema, usualDays, usualPartDefaultStart } from "#usual-t
 import type { SuggestedTimes as SuggestedTimesData, UsualDay, UsualPart } from "#usual-times/contracts";
 import { Button } from "@folkstead/ui/controls";
 import { api, communityPath } from "#platform/web";
-import "./usual-times.css";
 
 const dayNames: Record<UsualDay, string> = {
   mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday",

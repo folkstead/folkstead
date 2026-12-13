@@ -1,24 +1,56 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import { communityAreas, enabledAreas, homeCards } from "@folkstead/contracts/areas";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { communityAreas, homeCards } from "@folkstead/contracts/areas";
 import type { ResolvedArea } from "@folkstead/contracts/areas";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { communityHomeSchema } from "#communities/contracts";
 import { accessDenied, api, communityLogo, communityPath, CommunityMark } from "#platform/web";
-import type { HomeLoad } from "#platform/web";
-import { RequiredProfileCard } from "#profile-dates/web";
-import { areaWeb } from "../areas";
-import type { HomeEntry } from "../areas";
+import type { HomeEntry, HomeLoad } from "#platform/web";
+import { requiredProfileCard } from "#profile-dates/web/shell";
+import { areaWeb, homeDownloads, homeParts } from "../areas";
 
 type HomeRead = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; entries: readonly HomeEntry[] };
 
+/**
+ * Home's own card and the card components of the enabled areas. The route's loader has usually downloaded them already;
+ * when it has not, such as after a failed download, Home downloads them itself. `failed` is true when one could not download.
+ */
+function useHomeParts(community: Community, areas: readonly ResolvedArea[]) {
+  const missing = homeDownloads(community, areas).filter(({ part }) => part.peek() === undefined);
+  // The same parts give the same key, so a render does not start the downloads again.
+  const missingKey = missing.map(({ key }) => key).join();
+  const [attempt, retry] = useReducer((count: number) => count + 1, 0);
+  const [failed, setFailed] = useState(false);
+  const [, arrived] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    if (missing.length === 0) return;
+    let current = true;
+    void Promise.allSettled(missing.map(({ part }) => part.load())).then((results) => {
+      if (!current) return;
+      setFailed(results.some(({ status }) => status === "rejected"));
+      arrived();
+    });
+    return () => {
+      current = false;
+    };
+    // `missing` is read when its key changes or a retry asks.
+  }, [missingKey, attempt]);
+  return {
+    failed: failed && missing.length > 0,
+    retry: () => {
+      setFailed(false);
+      retry();
+    },
+  };
+}
+
 export function CommunityHomePage({ community, email, areas = communityAreas }: { community: Community; email: string; areas?: readonly ResolvedArea[] }) {
   const router = useRouter();
-  const enabled = enabledAreas(community, areas);
   // Home reads its one response only when an enabled area draws a card from it.
-  const needsData = enabled.some(({ id, contributes }) => (contributes.homeCards?.length ?? 0) > 0 && areaWeb[id].home?.data === true);
+  const needsData = homeParts(community, areas).some(({ data }) => data);
+  const parts = useHomeParts(community, areas);
   const [load, setLoad] = useState<HomeRead>(needsData ? { status: "loading" } : { status: "ready", entries: [] });
   const [retry, setRetry] = useState<{ recheckAccess: boolean }>();
   const nextHeading = useRef<HTMLHeadingElement>(null);
@@ -116,7 +148,8 @@ export function CommunityHomePage({ community, email, areas = communityAreas }: 
   const cardLoad: HomeLoad<readonly HomeEntry[]> = load.status === "ready" ? { status: "ready", data: load.entries }
     : load.status === "loading" ? { status: "loading" } : { status: "error", retrying: load.status === "retrying" };
   const cards = (slot: "main" | "grouped" | "aside") => homeCards(community, slot, areas).map(({ area, id: card }) => {
-    const home = areaWeb[area].home;
+    // Nothing stands in for an area's cards while they download.
+    const home = areaWeb[area].home?.cards.peek();
     if (home === undefined) return null;
     return <home.Card key={area + "/" + card} area={area} id={card} community={community} load={cardLoad} focusFallback={nextHeading}
       onRetry={() => {
@@ -129,6 +162,7 @@ export function CommunityHomePage({ community, email, areas = communityAreas }: 
   const grouped = cards("grouped");
   const aside = cards("aside");
   const owner = role === "owner";
+  const RequiredProfileCard = requiredProfileCard.peek();
 
   return (
     <>
@@ -145,7 +179,11 @@ export function CommunityHomePage({ community, email, areas = communityAreas }: 
               setRetry({ recheckAccess: false });
             }}>Try again</Button>
           </div>}
-          <RequiredProfileCard community={community} />
+          {parts.failed && <div className="row">
+            <InlineError>We couldn’t load part of Home.</InlineError>
+            <Button variant="quiet" onClick={parts.retry}>Try again</Button>
+          </div>}
+          {RequiredProfileCard && <RequiredProfileCard community={community} />}
           {main}
           {grouped.length > 0 && <div className="panel stack panel-groups">{grouped}</div>}
         </div>

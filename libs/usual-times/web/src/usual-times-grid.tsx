@@ -1,6 +1,5 @@
 import { usualDays, usualParts } from "#usual-times/contracts";
 import type { UsualDay, UsualPart, UsualTimeSlot } from "#usual-times/contracts";
-import "./usual-times.css";
 
 const dayNames: Record<UsualDay, { short: string; full: string }> = {
   mon: { short: "Mon", full: "Monday" }, tue: { short: "Tue", full: "Tuesday" }, wed: { short: "Wed", full: "Wednesday" },
