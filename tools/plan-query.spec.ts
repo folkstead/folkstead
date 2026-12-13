@@ -28,7 +28,7 @@ describe("parsePlans", () => {
       doc(
         "a.md",
         slice("Slice 1: One", "proposed"),
-        slice("Slice 2: Two", "authorized on Dec 11, 2026", "Depends on: Slice 1, [Other](b.md#slice-1-x)", "Gates: mockup review", "Parity: M12, K3"),
+        slice("Slice 2: Two", "authorized on Dec 11, 2026", "Depends on: Slice 1, [Other](b.md#slice-1-x)", "Gates: mockup review", "Parity: M12, K3", "Merge: on green"),
         slice("Slice 3: Three", "in progress"),
         slice("Slice 4: Four", "merged in #159 and #164"),
         slice("Slice 5: Five", "not kept"),
@@ -38,13 +38,14 @@ describe("parsePlans", () => {
     expect(info?.name).toBe("a.md");
     expect(info?.state).toBe("active");
     const [one, two, three, four, five, six] = info?.slices ?? [];
-    expect(one).toMatchObject({ id: "1", ref: "a/1", heading: "Slice 1: One", anchor: "slice-1-one", state: "proposed", authorizedOn: null, prs: [], dependsOn: [], gates: null, parity: [] });
+    expect(one).toMatchObject({ id: "1", ref: "a/1", heading: "Slice 1: One", anchor: "slice-1-one", state: "proposed", authorizedOn: null, prs: [], dependsOn: [], gates: null, parity: [], merge: null });
     expect(two).toMatchObject({
       state: "authorized",
       authorizedOn: "Dec 11, 2026",
       dependsOn: ["Slice 1", "[Other](b.md#slice-1-x)"],
       gates: "mockup review",
       parity: ["M12", "K3"],
+      merge: "on green",
     });
     expect(three?.state).toBe("in progress");
     expect(four).toMatchObject({ state: "merged", prs: [159, 164] });
@@ -189,6 +190,7 @@ describe("runQuery", () => {
         ],
         gates: "review",
         parity: [],
+        merge: null,
         ready: false,
         reasons: ["gates: review", "waits on: call the vendor"],
       },

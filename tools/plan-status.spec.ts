@@ -101,6 +101,14 @@ describe("slice field lists", () => {
     expect(problems(wrapped.replace("other.md#b", "gone.md#b"))).toEqual([expect.stringContaining("gone.md")]);
   });
 
+  it("accepts a Merge policy of on green or after testing, and nothing else", () => {
+    expect(problems(section("Slice 1: One", "Status: authorized on Dec 13, 2026", "Merge: on green"))).toEqual([]);
+    expect(problems(section("Slice 1: One", "Status: proposed", "Merge: after testing", "Depends on: Slice 1"))).toEqual([]);
+    const found = problems(section("Slice 1: One", "Status: proposed", "Merge: when ready"));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('Merge must be "on green" or "after testing"');
+  });
+
   it("rejects a field given twice", () => {
     const found = problems(section("Slice 1: One", "Status: proposed", "Gates: a", "Gates: b"));
     expect(found).toHaveLength(1);
