@@ -262,7 +262,7 @@ Source: `server/src/members.ts`, `client/src/profile.tsx`, `client/src/crew-prof
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | D1 | A directory and a profile page for each member | Same | Done | |
-| D2 | Profile photo and bio | Owner-defined Text fields, such as a multiline About Me, plus Link and Choice fields | Partial | Text fields shipped in [profile fields](profile-fields.md#additional-widgets) PR 1. A photo is [Chat follow-ups](chat-follow-ups.md) Slice 3 |
+| D2 | Profile photo and bio | A profile photo for each community membership, cropped to a square, plus owner-defined Text fields such as a multiline About Me, and Link and Choice fields | Done | Text fields shipped in [profile fields](profile-fields.md#additional-widgets) PR 1. Photos are [Chat follow-ups](chat-follow-ups.md#slice-3--profile-photos) Slice 3 |
 | D3 | Optional phone and email, shared with the crew or with chosen members | Phone and Email profile fields with member-chosen audiences, including Selected Members ([Slice B](profile-fields.md#slice-b--phone-and-email)) | Done | *Check* that an owner has added the fields |
 | D4 | Preferred Meetup areas | Choice fields | Partial | Likely configuration, once confirmed |
 | D5 | A sobriety date with separate choices for showing it and celebrating it | Profile Dates with per-field sharing | Partial | [Chat follow-ups](chat-follow-ups.md) Slice 12 (decision 7) |
