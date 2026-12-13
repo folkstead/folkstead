@@ -70,6 +70,28 @@ dependency names a slice that does not exist. It runs in the Hygiene job,
 because docs-only pull requests skip the application jobs. Nothing is
 generated or committed.
 
+The same check covers [the planning index](../plans.md): every plan file in
+`docs/plans/` has exactly one row, and every row links a file that exists. A
+plan missing from the index is invisible to agents, who start there.
+
+### The planning index stays, for routing only
+
+[The planning index](../plans.md) remains the one entry point agents read
+first. It changes only when a plan is added, renamed, or removed, since
+status left it in PR #148. Two changes keep it lean:
+
+- **Routing only.** Its introduction shrinks to one line pointing to
+  `AGENTS.md`. Rules about slicing and status live there, not in the index,
+  so they are not written twice.
+- **Rows grouped by area**, such as Meetups, Chat, members and profiles,
+  community admin, accounts, and platform and CI. Agents find the right plan
+  among more than 30 sooner, and two PRs that each add a plan conflict only
+  when both add to the same group.
+
+A decentralized index, with a "Read when" line in each plan gathered by a
+command, was considered. It removes the shared file, but agents would have to
+assemble the index before using it, and the file now changes rarely.
+
 ### Query commands, if needed
 
 If agents struggle to find status or load too much plan text, the same tool
@@ -96,7 +118,8 @@ touches them.
 ## What does not change
 
 - Plans stay in `docs/plans/` and change only through reviewed pull requests.
-- [The planning index](../plans.md) stays a table of contents with no status.
+- [The planning index](../plans.md) stays the entry point, a table of
+  contents with no status.
 - Slices keep their outcome, reference findings, decisions, and verification.
 
 ## Slices
@@ -107,7 +130,8 @@ Status: proposed. Depends on: the CI and React reuse runs finishing.
 
 The tool's format check lands in the Hygiene job. Every plan's slice sections
 get a valid status line, slice tables are removed, the stale lines above are
-corrected, and `AGENTS.md`, the
+corrected, and the planning index is cut to routing and grouped by area.
+`AGENTS.md`, the
 [slice coordination skill](../../.agents/skills/folkstead-implement-plan-slices/SKILL.md),
 and a slice template describe the rules. One PR, run when no other plan PR is
 open, because it touches every plan.
@@ -137,8 +161,11 @@ Status: proposed. Depends on: Slice 1. Gates: a demonstrated need.
 ## Verification
 
 - Tool tests cover each state, each field, a missing or malformed line, a
-  merged slice with no PR, and an unknown dependency.
+  merged slice with no PR, an unknown dependency, an unindexed plan, and an
+  index row with no file.
 - After Slice 1, the check passes on `master`, no plan has a slice table, and
   no status line contradicts git history.
 - A PR with a malformed status line fails the Hygiene job with a message that
   names the plan, the slice, and the expected format.
+- A PR that adds a plan without an index row, or leaves a row pointing to a
+  missing file, fails the Hygiene job.
