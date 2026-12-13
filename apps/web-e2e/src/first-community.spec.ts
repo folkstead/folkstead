@@ -102,13 +102,12 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(member.locator("li.community-card").filter({ hasText: community }).getByText("Owner", { exact: true })).toHaveCount(0);
     await member.goBack();
     await expect(member).toHaveURL(/\/home$/);
-    const debug = member.getByRole("button", { name: "Debug", exact: true });
-    await expect(debug).toBeVisible();
+    await expect(member.getByRole("button", { name: "Debug", exact: true })).toHaveCount(0);
     const topbarButtons = await header.locator(".topbar-actions").evaluate(element => {
       const buttons = [...element.querySelectorAll("button")].map(button => button.getAttribute("aria-label") ?? button.textContent?.trim());
       return buttons;
     });
-    expect(topbarButtons).toEqual(["Debug", expect.stringMatching(/^Switch to (light|dark) mode$/), "Account menu"]);
+    expect(topbarButtons).toEqual([expect.stringMatching(/^Switch to (light|dark) mode$/), "Account menu"]);
 
     // Desktop has the same switcher in the header, so the account menu does not repeat its links.
     const desktopHeader = page.getByRole("banner");
@@ -117,11 +116,9 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await desktopHeader.getByRole("button", { name: "Account menu", exact: true }).click();
     await expect(page.locator("#account-menu").getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
     await expect(page.locator("#account-menu").getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveCount(0);
+    // The debug links live in the account menu while signed in.
+    await expect(page.locator("#account-menu").getByRole("link", { name: "Local Test Inbox", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(member.getByRole("link", { name: "Local Test Inbox", exact: true })).toHaveCount(0);
-    await debug.click();
-    await expect(member.getByRole("link", { name: "Local Test Inbox", exact: true })).toBeVisible();
-    await member.keyboard.press("Escape");
     await expect(member.getByRole("link", { name: "Local Test Inbox", exact: true })).toHaveCount(0);
     const communityNav = member.getByRole("navigation", { name: "Community mobile" });
     const more = communityNav.getByRole("button", { name: "More" });
