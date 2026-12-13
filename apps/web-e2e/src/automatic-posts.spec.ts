@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { communitiesSchema } from "../../../libs/contracts/src/community.js";
+import { communitiesSchema, currentTimeZoneName } from "../../../libs/contracts/src/community.js";
 import { createCommunity, invite, join, setFeature, signUp } from "./fixtures.js";
 
 const fitsWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
@@ -32,7 +32,7 @@ test("an owner sets the community time zone and turns join notices off on the Fe
     const zoneForm = page.getByRole("form", { name: "Time Zone" });
     const zone = zoneForm.getByLabel("Community time zone", { exact: true });
     await expect(zoneForm.getByRole("heading", { name: "Time Zone", exact: true })).toBeVisible();
-    await expect(zone).toHaveValue(community.timeZone);
+    await expect(zone).toHaveValue(currentTimeZoneName(community.timeZone));
     await expect(zoneForm.getByText("Decides when a day starts for Chat’s scheduled posts, and is the starting zone for new Meetups.")).toBeVisible();
     await expect(zoneForm.getByRole("button", { name: "Save changes", exact: true })).toBeDisabled();
     expect(await fitsWidth(page)).toBe(true);

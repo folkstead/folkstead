@@ -185,57 +185,26 @@ the page makes one dashboard request.
 
 ### Slice 3: Current time zone names
 
-- **Status:** in progress
+- **Status:** merged in #253
 - **Merge:** on green
 
-Authorized by the user on Dec 13, 2026, at build start.
+The Community time zone select lists each zone once, under its current IANA
+name, whichever spelling the browser gives (decision 2). A community stored
+under an old name, such as `Asia/Calcutta`, shows the current name selected
+with Save unavailable.
 
-Reference: Virtue Crew builds its list the same way, from
-`Intl.supportedValuesOf('timeZone')` plus UTC, the device zone, and the saved
-value
-([`client/src/time.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/time.ts#L1-L7)),
-so it has the same old names. Folkstead keeps that source and differs only in
-showing current names.
+Rules:
 
-**Outcome** An owner finds `Asia/Kolkata`, `Europe/Kyiv`, and every other
-renamed zone under its current name in Community Details, in any browser
-(decision 2).
-
-**Changes for members** An owner whose community is stored under an old name,
-such as `Asia/Calcutta`, sees it selected under the current name,
-`Asia/Kolkata`. The old names leave the list. Times do not change.
-
-Checked in Node 24.19, which shares its zone data with Chrome-family browsers:
-the list has the old name and not the current one for `Asia/Calcutta`
-(Kolkata), `Asia/Saigon` (Ho_Chi_Minh), `Europe/Kiev` (Kyiv), `Asia/Katmandu`
-(Kathmandu), `Asia/Rangoon` (Yangon), `America/Buenos_Aires`
-(Argentina/Buenos_Aires), `America/Godthab` (Nuuk), `Atlantic/Faeroe` (Faroe),
-and `Pacific/Enderbury` (Kanton). The slice starts by listing every such pair.
-Firefox and Safari were not checked.
-
-What is stored: the name as given, either spelling. The contract accepts both,
-and a new community takes the device zone, which a Chrome-family browser
-reports under the old name. So old names are already stored and stay valid.
-
-The slice covers:
-
-- A fixed table of old and current names in the shared contracts. The select
-  maps the browser's list through it and removes duplicates, so it is right
-  whichever spelling a browser gives.
-- A stored old name selects its current name and does not count as a change.
-  Saving writes the current name. No migration.
-- The server keeps accepting both spellings.
-- `apps/web-e2e/src/chat-celebrations.spec.ts` returns to `Asia/Kolkata`.
-
-Files: `libs/contracts/src/community.ts`; `zoneChoices` and `TimeZoneForm` in
-`libs/community-admin/web/src/community-settings.tsx`;
-`apps/web-e2e/src/chat-celebrations.spec.ts`; and their specs.
-
-**Verify** Unit specs with a browser list of old names, of current names, and
-of both: each zone appears once under its current name. A stored
-`Asia/Calcutta` shows `Asia/Kolkata` selected with Save unavailable. The
-contract spec keeps both spellings valid. The `chat-celebrations` and
-`community-admin` browser journeys pass.
+- `renamedTimeZones` in `libs/contracts/src/community.ts` holds the 19 old
+  and current names, taken from the `iana` attribute in CLDR's
+  `timezone.xml`. `currentTimeZoneName` maps either spelling to the current
+  one. Use it wherever zone names are listed or compared.
+- The server accepts both spellings and stores the name as given. Nothing is
+  migrated; a stored old name is replaced only when its owner saves.
+- A save sends the current name, with the stored spelling as
+  `expectedTimeZone`, because the server compares that with what is stored.
+- A new community still takes the device zone as the browser reports it, so
+  old names can still be stored.
 
 ### Slice 4: Report list rules in the shared stylesheet
 
