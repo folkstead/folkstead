@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { ZodType } from "zod";
-import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPhotoUploadSchema } from "@folkstead/contracts/chat";
+import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPhotosOffCode, chatPhotoUploadSchema } from "@folkstead/contracts/chat";
 import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, EmptyState, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
@@ -143,6 +143,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
     }
     if (chatAttachment(key)) releaseAttachment(photo);
     else composer.attach(restored);
+    if (code === chatPhotosOffCode) composer.turnPhotosOff();
     composer.setPhotoError(reason);
     composer.setAnnouncement(reason);
   }

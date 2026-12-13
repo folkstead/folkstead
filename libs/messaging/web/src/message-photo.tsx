@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ClipboardEvent, MouseEvent, PointerEvent } from "react";
 import { chatPhotoHourlyLimit, chatPhotoMaxBytes } from "@folkstead/contracts/chat";
-import { chatPhotoUploadSchema } from "@folkstead/contracts/chat";
+import { chatPhotosOffCode, chatPhotoUploadSchema } from "@folkstead/contracts/chat";
 import type { ChatPhoto as StoredPhoto, ChatPhotoUpload } from "@folkstead/contracts/chat";
 import { Button, InlineError } from "@folkstead/ui/controls";
 import { api, ApiError, formatPostedAt, urls } from "#platform/web";
@@ -32,7 +32,7 @@ export function photoRefusal(error: unknown, place: PhotoPlace) {
   if (error.status === 413 || error.code === "CHAT_PHOTO_TOO_LARGE") return photoTooLarge;
   if (error.status === 429) return `You can send ${chatPhotoHourlyLimit} photos an hour. Try again later.`;
   if (error.code === "INVALID_CHAT_PHOTO") return "We couldn’t use this photo. Choose a JPEG, PNG, or WebP image.";
-  if (error.code === "CHAT_PHOTOS_DISABLED") return `Photos are turned off in ${placeNames[place]}.`;
+  if (error.code === chatPhotosOffCode) return `Photos are turned off in ${placeNames[place]}.`;
   if (error.code === "CHAT_PHOTO_NOT_FOUND") return "We couldn’t send this photo. Add it again.";
   return undefined;
 }
@@ -192,7 +192,7 @@ export function useFormPhoto({ place, enabled, busy }: { place: PhotoPlace; enab
     if (!reason) return false;
     const code = failure instanceof ApiError ? failure.code : undefined;
     if (code === "CHAT_PHOTO_NOT_FOUND") setPhotoState((current) => current && { file: current.file, previewUrl: current.previewUrl, uploadKey: crypto.randomUUID() });
-    if (code === "CHAT_PHOTOS_DISABLED") setOff(true);
+    if (code === chatPhotosOffCode) setOff(true);
     setError(reason);
     return true;
   }

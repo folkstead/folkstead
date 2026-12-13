@@ -130,7 +130,8 @@ function atContributionTime(entry: FeatureSuiteEntry) {
   if (entry.contribution?.at) vi.useFakeTimers({ toFake: ["Date"], now: entry.contribution.at });
 }
 
-async function expectOff(world: World, entry: FeatureSuiteEntry) {
+/** `itself` when the entry's own switch is off or locked, and `above` when a feature above it or one it requires is. */
+async function expectOff(world: World, entry: FeatureSuiteEntry, cause: "itself" | "above" = "itself") {
   atContributionTime(entry);
   const { viewer, subject } = world.members;
   if (entry.effect) expect(await entry.effect(world, world.members.owner), entry.id + " does nothing").toBe(false);
@@ -142,7 +143,7 @@ async function expectOff(world: World, entry: FeatureSuiteEntry) {
   for (const endpoint of entry.endpoints) {
     const { response, path } = await callEndpoint(world, entry, endpoint);
     expect(response.status, entry.id + " " + endpoint.method + " " + path).toBe(404);
-    expect(await response.json()).toMatchObject({ code: endpoint.offCode ?? "COMMUNITY_NOT_FOUND" });
+    expect(await response.json()).toMatchObject({ code: (cause === "itself" ? endpoint.ownOffCode : undefined) ?? endpoint.offCode ?? "COMMUNITY_NOT_FOUND" });
   }
 }
 
@@ -180,12 +181,12 @@ describe.each(featureRecords.flatMap(({ id, requires }) => requires.map((require
     const world = await openCommunity(allOn);
     await expectOn(world, entry);
     await setOwnerChoice(world, required, "off");
-    await expectOff(world, entry);
+    await expectOff(world, entry, "above");
     expect(await ownerSetting(world, id)).toMatchObject({ mode: "on" });
     await setOwnerChoice(world, required, "on");
     await expectOn(world, entry);
     await setLocked(world, required, true);
-    await expectOff(world, entry);
+    await expectOff(world, entry, "above");
     expect(await ownerSetting(world, id)).toMatchObject({ mode: "on" });
     await setLocked(world, required, false);
     await expectOn(world, entry);
@@ -198,7 +199,7 @@ describe.each(featureSuite.flatMap((entry) => ancestors(entry.id).map((ancestor)
     const entry = entryOf(id);
     const world = await openCommunity(allOn);
     await setOwnerChoice(world, ancestor, "off");
-    await expectOff(world, entry);
+    await expectOff(world, entry, "above");
     for (const between of ancestors(id).filter((above) => above !== ancestor && !ancestors(ancestor).includes(above))) {
       expect(await ownerSetting(world, between)).toMatchObject({ mode: "on" });
     }

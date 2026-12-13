@@ -72,7 +72,9 @@ export function useComposerDraft(key: string, options: { communityId: string; sh
     setAnnouncement(attachment?.kind === "photo" ? "Photo removed." : "Attachment removed.");
     document.getElementById(composerId)?.focus();
   }
-  const photosAllowed = options.photosEnabled;
+  // The owner can turn photos off while the member writes; a refusal that says so hides Add a photo until the page reloads.
+  const [photosOff, setPhotosOff] = useState(false);
+  const photosAllowed = options.photosEnabled && !photosOff;
   function addPhoto(file: File | undefined) {
     if (!file || !photosAllowed || options.busy) return;
     const problem = photoFileProblem(file);
@@ -121,7 +123,7 @@ export function useComposerDraft(key: string, options: { communityId: string; sh
   }, [incoming]);
   return {
     draft, setDraft, reply, setReply, setReplyState, attachment, attach, incoming, decide, removeAttachment, addPhoto,
-    photosAllowed, photoError, setPhotoError, announcement, setAnnouncement, composerId, choice, fileInput,
+    photosAllowed, turnPhotosOff: () => setPhotosOff(true), photoError, setPhotoError, announcement, setAnnouncement, composerId, choice, fileInput,
     menuOpen, setMenuOpen, actionsWrap, actionsButton, menuId,
   };
 }

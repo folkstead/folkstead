@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
 import { chatPhotoHourlyLimit, chatReportDetailSchema, chatReportReceiptSchema } from "#chat/contracts";
-import { chatMessageSchema, chatPageSchema, chatPhotoUploadSchema } from "../../../../libs/contracts/src/chat.js";
+import { chatMessageSchema, chatPageSchema, chatPhotosOffCode, chatPhotoUploadSchema } from "../../../../libs/contracts/src/chat.js";
 import { replySchema, threadDetailSchema, threadPageSchema } from "#discussions/contracts";
 import { directMessagePageSchema } from "#direct-messages/contracts";
 import { chatMessageReport, chatPhoto, chatReadPosition, directMessageReport } from "../db/schema.js";
@@ -64,6 +64,9 @@ async function expectImage(response: Response) {
 async function expectHidden(response: Response) {
   expect(response.status).toBe(404);
   expect(await code(response)).toBe("CHAT_PHOTO_NOT_FOUND");
+}
+async function expectPhotosOff(response: Response) {
+  expect([response.status, await code(response)]).toEqual([404, chatPhotosOffCode]);
 }
 const featurePath = (name: string) => `/api/communities/${f.communityId}/features/${name}`;
 async function setSwitch(name: "chat-photos" | "direct-message-photos" | "discussion-photos", value: "on" | "off", expected: "on" | "off") {
@@ -312,9 +315,8 @@ it("lets only the owner switch photos in direct messages and in Discussions, hid
   const stagedDiscussion = await stage(threads + "/photos", "bob");
   await setSwitch("direct-message-photos", "off", "on");
   expect((await f.app.request(featurePath("direct-message-photos"), { cookie: f.cookies.owner, method: "PATCH", json: { mode: "on", expectedMode: "on" } })).status).toBe(409);
-  await expectHidden(await uploadTo(directUpload(id), "bob", bytes(await jpeg(8, 8))));
-  const late = await f.send("bob", id, "late", { photoId: stagedDirect.id });
-  expect([late.status, await code(late)]).toEqual([404, "COMMUNITY_NOT_FOUND"]);
+  await expectPhotosOff(await uploadTo(directUpload(id), "bob", bytes(await jpeg(8, 8))));
+  await expectPhotosOff(await f.send("bob", id, "late", { photoId: stagedDirect.id }));
   expect((await f.send("bob", id, "text still works")).status).toBe(201);
   await expectHidden(await get("carol", directPhoto(id, sent.id)));
   const hiddenPage = directMessagePageSchema.parse(await (await get("bob", f.base() + `/${id}/messages`)).json());
@@ -328,9 +330,9 @@ it("lets only the owner switch photos in direct messages and in Discussions, hid
   expect((await uploadTo(threads + "/photos", "bob", bytes(await jpeg(8, 8)))).status).toBe(201);
   await setSwitch("discussion-photos", "off", "on");
   // Off now hides what was posted: the routes answer 404, and the topic comes back without its photo.
-  await expectHidden(await uploadTo(threads + "/photos", "bob", bytes(await jpeg(8, 8))));
-  expect((await postThread("bob", { title: "Late", body: "x", photoId: stagedDiscussion.id })).status).toBe(403);
-  expect((await postReply("bob", topic, { body: "late", photoId: stagedDiscussion.id })).status).toBe(403);
+  await expectPhotosOff(await uploadTo(threads + "/photos", "bob", bytes(await jpeg(8, 8))));
+  await expectPhotosOff(await postThread("bob", { title: "Late", body: "x", photoId: stagedDiscussion.id }));
+  await expectPhotosOff(await postReply("bob", topic, { body: "late", photoId: stagedDiscussion.id }));
   const textReply = await postReply("bob", topic, { body: "text reply" });
   expect(textReply.status).toBe(201);
   await expectHidden(await get("carol", topicPhoto(topic)));
@@ -350,7 +352,7 @@ it("lets only the owner switch photos in direct messages and in Discussions, hid
   await setSwitch("chat-photos", "off", "on");
   try {
     expect((await uploadTo(chat("announcements") + "/photos", "owner", bytes(await jpeg(8, 8)))).status).toBe(201);
-    await expectHidden(await uploadTo(chat("community") + "/photos", "bob", bytes(await jpeg(8, 8))));
+    await expectPhotosOff(await uploadTo(chat("community") + "/photos", "bob", bytes(await jpeg(8, 8))));
   } finally {
     await setSwitch("chat-photos", "on", "off");
   }

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, lt, lte, or, sql } from "drizzle-orm";
 import type { CreateReply, CreateThread, Reply, SetOutcome, Thread, ThreadDetail } from "#discussions/contracts";
-import { MESSAGE_PHOTOS, resolveMentions } from "#messaging/api";
+import { MESSAGE_PHOTOS, photosOff, requirePhotos, resolveMentions } from "#messaging/api";
 import type { MessagePhotos } from "#messaging/api";
 import { readReplyMentions, readThreadMentions, saveReplyMentions, saveThreadMentions } from "./mentions.js";
 import type { Database } from "#platform/api";
@@ -90,11 +90,12 @@ export class ConversationsService {
     return this.photos.claimedPhotoId(db, communityId, messageId) !== (photoId ?? null);
   }
 
-  // Any active member may add a photo to a topic or a reply they are posting, while Photos in Discussions is on.
+  // Any active member may add a photo to a topic or a reply they are posting, while Photos in Discussions is on. With it off, an
+  // active member of a community where Discussions is on is told so; everyone else gets a missing community.
   uploadPhoto(accountId: string, communityId: string, operationKey: string, data: unknown) {
     return this.photos.upload(communityId, "discussion", operationKey, data, () => {
-      const access = this.memberships.require(accountId, communityId);
-      requireFeature(access.community, "discussion-photos");
+      const access = this.access(accountId, communityId);
+      requirePhotos(access.community, "discussion-photos");
       return access.membership;
     });
   }
@@ -251,7 +252,7 @@ export class ConversationsService {
   }
 
   private claimPhoto(tx: Transaction, photos: Photos, communityId: string, memberId: string, photoId: string, messageId: string) {
-    if (!photos.on) throw new ForbiddenException({ code: "CHAT_PHOTOS_DISABLED" });
+    if (!photos.on) throw photosOff();
     photos.store.claim(tx, "discussion", communityId, memberId, photoId, messageId);
   }
 

@@ -173,7 +173,7 @@ describe("a new discussion with a photo", () => {
   });
 
   it("hides Add a photo and says why when the owner turns photos off, keeping the text", async () => {
-    serve({ listPhotos: true, upload: () => Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 403 }) });
+    serve({ listPhotos: true, upload: () => Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 404 }) });
     await visit("/c/sunday-table/conversations");
     await interact(() => write("[name=title]", "Garden day"));
     await interact(() => write("[name=body]", "Come along"));
@@ -185,6 +185,21 @@ describe("a new discussion with a photo", () => {
     expect(button("Add a photo")).toBeUndefined();
     expect(container.querySelector("input[type=file]")).toBeNull();
     expect(textarea().value).toBe("Come along");
+  });
+
+  it("hides Add a photo and says why when the owner turns photos off before the topic is posted, keeping the text", async () => {
+    serve({ listPhotos: true, create: () => Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 404 }) });
+    await visit("/c/sunday-table/conversations");
+    await interact(() => write("[name=title]", "Garden day"));
+    await interact(() => write("[name=body]", "Come along"));
+    await choose(photoFile());
+    await submitForm();
+    expect(alerts()).toContain("Photos are turned off in Discussions.");
+    expect(textarea().value).toBe("Come along");
+    expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
+    await interact(() => button("Remove photo")?.click());
+    expect(button("Add a photo")).toBeUndefined();
+    expect(container.querySelector("input[type=file]")).toBeNull();
   });
 
   it("asks for a message or a photo when neither is given", async () => {
@@ -269,13 +284,26 @@ describe("a reply with a photo", () => {
   });
 
   it("hides Add a photo and says why when photos were turned off, keeping the reply text", async () => {
-    serve({ listPhotos: true, upload: () => Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 403 }) });
+    serve({ listPhotos: true, upload: () => Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 404 }) });
     await visit("/c/sunday-table/conversations/" + sharedTopic.id);
     await interact(() => write("[name=body]", "Nice"));
     await choose(photoFile());
     await submitForm("form.reply-form");
     expect(alerts()).toContain("Photos are turned off in Discussions.");
     expect(textarea().value).toBe("Nice");
+    await interact(() => button("Remove photo")?.click());
+    expect(button("Add a photo")).toBeUndefined();
+  });
+
+  it("hides Add a photo and says why when photos were turned off before the reply is posted, keeping the reply text", async () => {
+    serve({ listPhotos: true, create: () => Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 404 }) });
+    await visit("/c/sunday-table/conversations/" + sharedTopic.id);
+    await interact(() => write("[name=body]", "Nice"));
+    await choose(photoFile());
+    await submitForm("form.reply-form");
+    expect(alerts()).toContain("Photos are turned off in Discussions.");
+    expect(textarea().value).toBe("Nice");
+    expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
     await interact(() => button("Remove photo")?.click());
     expect(button("Add a photo")).toBeUndefined();
   });

@@ -1,7 +1,10 @@
 import { Module, NotFoundException } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
+import { chatPhotosOffCode } from "#contracts/chat";
 import type { ChatPhoto, ChatPhotoUpload } from "#contracts/chat";
-import type { Database } from "#platform/api";
+import type { FeatureId } from "#contracts/features";
+import { featureEnabled } from "#platform/api";
+import type { Database, FeatureRow } from "#platform/api";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type ReadDatabase = Pick<Database, "select">;
@@ -16,8 +19,8 @@ export type PhotoPlace = "community" | "announcements" | "direct" | "discussion"
 export interface MessagePhotos {
   /**
    * Stores one photo for a member to attach to a message in the place. `authorize` is the place's own access rule, its photo
-   * switch included: it returns the uploading member, or throws, and a 404 from it is answered as a missing photo. The
-   * operation key makes a retry return the same photo.
+   * switch included: it returns the uploading member, or throws. A 404 from it is answered as a missing photo, except the
+   * one {@link photosOff} throws, which passes through. The operation key makes a retry return the same photo.
    */
   upload(communityId: string, place: PhotoPlace, operationKey: string, data: unknown, authorize: (db: ReadDatabase) => { id: string }): Promise<ChatPhotoUpload>;
   /**
@@ -38,6 +41,27 @@ export interface MessagePhotos {
 }
 
 const noPhoto = () => new NotFoundException({ code: "CHAT_PHOTO_NOT_FOUND" });
+
+/** What an active member of a place that is on is told when adding or sending a photo while the place's photo switch is off. */
+export function photosOff() {
+  return new NotFoundException({ code: chatPhotosOffCode });
+}
+
+/**
+ * Throws {@link photosOff} unless the photo switch is on. Call it only once the membership and the place itself are checked,
+ * so that no one else learns the switch is off: a non-member, a suspended or former member, and a place that is off all get
+ * the answer for a missing community.
+ */
+export function requirePhotos(row: FeatureRow, photos: FeatureId) {
+  if (!featureEnabled(row, photos)) throw photosOff();
+}
+
+/** Whether an exception is the one {@link photosOff} throws. */
+export function isPhotosOff(error: unknown) {
+  if (!(error instanceof NotFoundException)) return false;
+  const response = error.getResponse();
+  return typeof response === "object" && "code" in response && response.code === chatPhotosOffCode;
+}
 
 const quiet: MessagePhotos = {
   upload: () => Promise.reject(noPhoto()),

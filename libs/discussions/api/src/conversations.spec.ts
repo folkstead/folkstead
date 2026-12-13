@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { chatPhotosOffCode } from "#contracts/chat";
 import { replyPageSchema, replySchema, threadDetailSchema, threadListItemSchema, threadPageSchema, threadSchema } from "#discussions/contracts";
 import { quietMessagePhotos } from "#messaging/api";
 import { openFeatureTestApp } from "#platform/api-testing";
@@ -420,10 +421,11 @@ it("hides photos and refuses new ones while Photos in Discussions is off, and sa
     expect((await detail(fourth, topic.id)).photosEnabled).toBe(false);
     expect(threadPageSchema.parse(await (await app.request(path(fourth), { cookie })).json()).photosEnabled).toBe(false);
     const response = await refused();
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({ code: "CHAT_PHOTOS_DISABLED" });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: chatPhotosOffCode });
     const reply = await app.request(path(fourth) + "/" + topic.id + "/replies", { cookie, headers: { "idempotency-key": randomUUID() }, json: { body: "Text", photoId: randomUUID() } });
-    expect(reply.status).toBe(403);
+    expect(reply.status).toBe(404);
+    expect(await reply.json()).toMatchObject({ code: chatPhotosOffCode });
     expect((await createThread(fourth, "Still works without a photo")).photo).toBeNull();
   } finally {
     switches(fourth, {});

@@ -278,7 +278,7 @@ it.each([
   [429, "CHAT_PHOTO_RATE_LIMITED", "You can send 30 photos an hour. Try again later."],
   [400, "INVALID_CHAT_PHOTO", "We couldn’t use this photo. Choose a JPEG, PNG, or WebP image."],
   [413, "CHAT_PHOTO_TOO_LARGE", "This photo is too large. Choose one under 8 MB."],
-  [403, "CHAT_PHOTOS_DISABLED", "Photos are turned off in Community Chat."],
+  [404, "CHAT_PHOTOS_DISABLED", "Photos are turned off in Community Chat."],
 ])("returns the caption and photo to the composer with a reason when the upload is refused (%s)", async (status, code, message) => {
   stubFetch(() => Promise.resolve(Response.json({ code }, { status })));
   await render();
@@ -290,6 +290,86 @@ it.each([
   expect(container.querySelector(".chat-composer [role=alert]")?.textContent).toBe(message);
   expect(textarea().value).toBe("My caption");
   expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
+});
+
+/** What the member can still choose from Chat actions, and whether a pasted photo would still attach. */
+async function offeredAfterRefusal() {
+  await interact(() => button("Chat actions").click());
+  const entries = [...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent);
+  const paste = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(paste, "clipboardData", { value: { files: [photoFile("image/png")] } });
+  await interact(() => { textarea().dispatchEvent(paste); });
+  return { entries, pasteTaken: paste.defaultPrevented, fileInput: container.querySelector("input[type=file]") };
+}
+
+it("stops offering Add a photo and keeps the caption and photo when photos were turned off before the upload", async () => {
+  const calls = stubFetch(() => Promise.resolve(Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 404 })));
+  await render();
+  await choose(photoFile());
+  await interact(() => write("My caption"));
+  await interact(() => button("Send").click());
+  await settle();
+  expect(calls.map((call) => call.url)).toEqual([base + "/photos"]);
+  expect(container.querySelector(".chat-outbound")).toBeNull();
+  expect(container.querySelector(".chat-composer [role=alert]")?.textContent).toBe("Photos are turned off in Community Chat.");
+  expect(composerStatus()).toBe("Photos are turned off in Community Chat.");
+  expect(textarea().value).toBe("My caption");
+  expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
+  await interact(() => button("Remove photo").click());
+  const offered = await offeredAfterRefusal();
+  expect(offered.entries).toEqual(["Share a Meetup", "Share a Discussion"]);
+  expect(offered.fileInput).toBeNull();
+  expect(offered.pasteTaken).toBe(false);
+  expect(container.querySelector(".chat-photo-draft")).toBeNull();
+});
+
+it("stops offering Add a photo and keeps the caption and photo when photos were turned off before the send", async () => {
+  const calls = stubFetch((url) => Promise.resolve(url.endsWith("/photos")
+    ? Response.json(uploaded, { status: 201 })
+    : Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 404 })));
+  await render();
+  await choose(photoFile());
+  await interact(() => write("My caption"));
+  await interact(() => button("Send").click());
+  await settle();
+  expect(calls.map((call) => call.url)).toEqual([base + "/photos", base + "/messages"]);
+  expect(container.querySelector(".chat-outbound")).toBeNull();
+  expect(container.textContent).not.toContain("Failed to send");
+  expect(container.querySelector(".chat-composer [role=alert]")?.textContent).toBe("Photos are turned off in Community Chat.");
+  expect(textarea().value).toBe("My caption");
+  expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
+  await interact(() => button("Remove photo").click());
+  const offered = await offeredAfterRefusal();
+  expect(offered.entries).toEqual(["Share a Meetup", "Share a Discussion"]);
+  expect(offered.pasteTaken).toBe(false);
+});
+
+it("keeps Failed to send with Retry and Add a photo when the send fails for a reason a retry can fix", async () => {
+  stubFetch((url) => Promise.resolve(url.endsWith("/photos")
+    ? Response.json(uploaded, { status: 201 })
+    : Response.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
+  await render();
+  await choose(photoFile());
+  await interact(() => button("Send").click());
+  await settle();
+  expect(container.querySelector(".chat-outbound")?.textContent).toContain("Failed to send");
+  expect(button("Retry")).toBeDefined();
+  expect(container.textContent).not.toContain("Photos are turned off");
+  expect(container.querySelector("input[type=file]")).not.toBeNull();
+});
+
+it("treats a send refused with COMMUNITY_NOT_FOUND as a failed send, not as photos turned off", async () => {
+  stubFetch((url) => Promise.resolve(url.endsWith("/photos")
+    ? Response.json(uploaded, { status: 201 })
+    : Response.json({ code: "COMMUNITY_NOT_FOUND" }, { status: 404 })));
+  await render();
+  await choose(photoFile());
+  await interact(() => button("Send").click());
+  await settle();
+  expect(container.querySelector(".chat-outbound")?.textContent).toContain("Failed to send");
+  expect(button("Retry")).toBeDefined();
+  expect(container.textContent).not.toContain("Photos are turned off");
+  expect(container.querySelector("input[type=file]")).not.toBeNull();
 });
 
 it("asks which attachment to keep when a photo is added to a Meetup, with Keep photo", async () => {

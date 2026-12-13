@@ -108,9 +108,30 @@ for (const { name, viewport } of widths) {
     await viewFullSize(page, page.getByRole("button", { name: "Photo from Garden member: Here is the bed. Open full size" }), "Garden member", "Here is the bed");
 
     // The owner turns Photos in Direct Messages (under Direct Messages) and Photos in Discussions off on the Features page.
-    // Photos already sent or posted are hidden in both, their text stays, and Add a photo goes away.
+    // A member whose page was already open writes a post with a photo: they read why it cannot go, keep the text and photo,
+    // are not offered Add a photo again, and the post does not show Failed to send.
+    await member.goto(conversationUrl);
+    await expect(member.getByRole("button", { name: "Chat actions", exact: true })).toBeVisible();
     await setFeature(page, slug, "Photos in Direct Messages", "Off");
+    await attach(member, "late.jpg");
+    await member.getByLabel("Message (optional)").fill("Soup again");
+    await member.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(member.getByText("Photos are turned off in direct messages.", { exact: true }).first()).toBeVisible();
+    await expect(member.getByText("Failed to send", { exact: true })).toHaveCount(0);
+    await expect(member.locator("textarea[name=message]")).toHaveValue("Soup again");
+    await expect(member.locator(".chat-photo-draft")).toBeVisible();
+    await expect(member.getByRole("button", { name: "Chat actions", exact: true })).toHaveCount(0);
+
+    await member.goto(topicUrl);
+    await expect(member.getByRole("button", { name: "Add a photo", exact: true })).toBeVisible();
     await setFeature(page, slug, "Photos in Discussions", "Off");
+    await attach(member, "late.jpg");
+    await member.getByLabel(/^Reply to this discussion/).fill("One more bed");
+    await member.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(member.getByText("Photos are turned off in Discussions.", { exact: true }).first()).toBeVisible();
+    await expect(member.getByLabel(/^Reply to this discussion/)).toHaveValue("One more bed");
+    await member.getByRole("button", { name: "Remove photo", exact: true }).click();
+    await expect(member.getByRole("button", { name: "Add a photo", exact: true })).toHaveCount(0);
 
     await member.goto(conversationUrl);
     await expect(member.getByLabel("Message", { exact: true })).toBeVisible();

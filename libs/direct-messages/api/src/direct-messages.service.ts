@@ -10,7 +10,7 @@ import type {
   CreateDirectMessage, DirectChanges, DirectConversation, DirectConversationList, DirectConversationsQuery, DirectMessage, DirectMessagePage,
   DirectSendBlockedReason, DirectUnreadSummary, OpenDirectConversation, RemoveDirectMessage,
 } from "#direct-messages/contracts";
-import { ChatArrivals, encodePageCursor, fingerprint, MESSAGE_PHOTOS, pageCursor } from "#messaging/api";
+import { ChatArrivals, encodePageCursor, fingerprint, MESSAGE_PHOTOS, pageCursor, requirePhotos } from "#messaging/api";
 import type { MessagePhotos } from "#messaging/api";
 import type { Database, FeatureRow } from "#platform/api";
 import { activeCommunityMember, missingCommunity, DATABASE, featureEnabled, requireFeature } from "#platform/api";
@@ -172,11 +172,11 @@ export class DirectMessagesService {
     return directMessageFor(db, participant, messageId);
   }
 
-  // A participant who can send a photo in the conversation now stores one for a message. Photos off answers as a missing community does.
+  // A participant who can send a photo in the conversation now stores one for a message. With photos off, the participant is told so.
   uploadPhoto(accountId: string, communityId: string, conversationId: string, operationKey: string, data: unknown) {
     return this.photos.upload(communityId, "direct", operationKey, data, (db) => {
       const participant = this.participant(db, accountId, communityId, conversationId);
-      requireFeature(participant.member.community, "direct-message-photos");
+      requirePhotos(participant.member.community, "direct-message-photos");
       this.requireSending(db, participant);
       return participant.member;
     });
@@ -334,7 +334,7 @@ export class DirectMessagesService {
         if (original.createFingerprint !== requestFingerprint) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
         return { message: this.project(tx, member, original), participant: undefined };
       }
-      if (input.photoId) requireFeature(member.community, "direct-message-photos");
+      if (input.photoId) requirePhotos(member.community, "direct-message-photos");
       this.requireSending(tx, participant);
       if (input.quoteMessageId) {
         const quote = this.message(tx, participant, input.quoteMessageId);
