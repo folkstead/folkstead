@@ -104,7 +104,7 @@ const composerStatus = () => container.querySelector(".chat-composer [role=statu
 const uploaded = { id: photoId, width: 400, height: 300 };
 const own = (body: string | null): ChatMessage => ({ ...river, id: "a60f3249-b8c5-4c0b-a239-b1c87352fd29", sequence: 5, body, isOwn: true, author: { id: "c622cd3a-0ef1-46fa-afae-10ca8f16b79a", displayName: "North" } });
 
-it("offers Add a photo first in Chat actions, only in Community Chat and only while the owner allows photos", async () => {
+it("offers Add a photo first in Chat actions, only while the viewer may add a photo", async () => {
   stubFetch(() => Promise.resolve(Response.json({})));
   await render();
   await interact(() => button("Chat actions").click());
@@ -119,8 +119,34 @@ it("offers Add a photo first in Chat actions, only in Community Chat and only wh
   expect(container.querySelector("input[type=file]")).toBeNull();
   act(() => root.unmount());
   root = createRoot(container);
+});
+
+it("offers Add a photo alone in Announcements for the owner, uploads it there, and shows it in the timeline", async () => {
+  const announcements = "/api/communities/" + community.id + "/chat/announcements";
+  const calls = stubFetch((url) => Promise.resolve(url.endsWith("/photos")
+    ? Response.json(uploaded, { status: 201 })
+    : Response.json({ ...own("Dinner is on"), feed: "announcements" })));
   await render({}, "announcements", "owner");
+  await interact(() => button("Chat actions").click());
+  expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Add a photo"]);
+  await interact(() => button("Add a photo").click());
+  await choose(photoFile());
+  await interact(() => write("Dinner is on"));
+  await interact(() => button("Send").click());
+  await settle();
+  expect(calls.map((call) => call.url)).toEqual([announcements + "/photos", announcements + "/messages"]);
+  expect(container.querySelector("button.chat-photo img")?.getAttribute("src")).toBe(announcements + "/messages/" + own("").id + "/photo");
+});
+
+it("shows no photo action in Announcements when photos are not allowed there, and no composer for a member", async () => {
+  stubFetch(() => Promise.resolve(Response.json({})));
+  await render({ photosEnabled: false }, "announcements", "owner");
   expect(container.querySelector("input[type=file]")).toBeNull();
+  expect(container.querySelector("button[aria-label='Chat actions']")).toBeNull();
+  act(() => root.unmount());
+  root = createRoot(container);
+  await render({}, "announcements", "member");
+  expect(container.querySelector("textarea[name=message]")).toBeNull();
 });
 
 it("previews a chosen photo where a Meetup would sit, allows sending without text, and removes it", async () => {
@@ -252,7 +278,7 @@ it.each([
   [429, "CHAT_PHOTO_RATE_LIMITED", "You can send 30 photos an hour. Try again later."],
   [400, "INVALID_CHAT_PHOTO", "We couldn’t use this photo. Choose a JPEG, PNG, or WebP image."],
   [413, "CHAT_PHOTO_TOO_LARGE", "This photo is too large. Choose one under 8 MB."],
-  [403, "CHAT_PHOTOS_DISABLED", "Photos are turned off in this community."],
+  [403, "CHAT_PHOTOS_DISABLED", "Photos are turned off in Community Chat."],
 ])("returns the caption and photo to the composer with a reason when the upload is refused (%s)", async (status, code, message) => {
   stubFetch(() => Promise.resolve(Response.json({ code }, { status })));
   await render();

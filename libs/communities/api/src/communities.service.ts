@@ -2,8 +2,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type {
-  ChatHistorySetting, ChatNoticesSetting, ChatPhotosSetting, Community, CommunityDetails, CreateCommunity, DirectMessagesSetting, UpdateChatHistory, UpdateChatNotices, UpdateChatPhotos,
-  UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone, UpdateDirectMessages,
+  ChatHistorySetting, ChatNoticesSetting, ChatPhotosMode, ChatPhotosSetting, Community, CommunityDetails, CreateCommunity, DirectMessagePhotosSetting, DirectMessagesSetting,
+  DiscussionPhotosSetting, UpdateChatHistory, UpdateChatNotices, UpdateChatPhotos, UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone,
+  UpdateDirectMessagePhotos, UpdateDirectMessages, UpdateDiscussionPhotos,
 } from "#contracts/community";
 import type { Database } from "#platform/api";
 import { communityLogoVersion } from "./logo.service.js";
@@ -146,11 +147,34 @@ export class CommunitiesService {
 
   // Off stops new photos in Community Chat; photos already sent stay visible.
   updateChatPhotos(accountId: string, id: string, { chatPhotos, expectedChatPhotos }: UpdateChatPhotos): ChatPhotosSetting {
+    return { chatPhotos: this.switchPhotos(accountId, id, "chatPhotos", chatPhotos, expectedChatPhotos) };
+  }
+
+  directMessagePhotos(accountId: string, id: string): DirectMessagePhotosSetting {
+    return { directMessagePhotos: this.memberships.require(accountId, id, "owner").community.directMessagePhotos };
+  }
+
+  // Off stops new photos in direct messages; photos already sent stay visible.
+  updateDirectMessagePhotos(accountId: string, id: string, { directMessagePhotos, expectedDirectMessagePhotos }: UpdateDirectMessagePhotos): DirectMessagePhotosSetting {
+    return { directMessagePhotos: this.switchPhotos(accountId, id, "directMessagePhotos", directMessagePhotos, expectedDirectMessagePhotos) };
+  }
+
+  discussionPhotos(accountId: string, id: string): DiscussionPhotosSetting {
+    return { discussionPhotos: this.memberships.require(accountId, id, "owner").community.discussionPhotos };
+  }
+
+  // Off stops new photos on topics and replies; photos already posted stay visible.
+  updateDiscussionPhotos(accountId: string, id: string, { discussionPhotos, expectedDiscussionPhotos }: UpdateDiscussionPhotos): DiscussionPhotosSetting {
+    return { discussionPhotos: this.switchPhotos(accountId, id, "discussionPhotos", discussionPhotos, expectedDiscussionPhotos) };
+  }
+
+  // The owner's On or Off for new photos in one place, changed only from the value the owner was looking at.
+  private switchPhotos(accountId: string, id: string, column: "chatPhotos" | "directMessagePhotos" | "discussionPhotos", mode: ChatPhotosMode, expected: ChatPhotosMode) {
     return this.db.transaction((tx) => {
-      const current = this.memberships.require(accountId, id, "owner").community.chatPhotos;
-      if (current === chatPhotos) return { chatPhotos };
-      if (current !== expectedChatPhotos) throw settingsConflict();
-      return { chatPhotos: tx.update(community).set({ chatPhotos }).where(eq(community.id, id)).returning().get().chatPhotos };
+      const current = this.memberships.require(accountId, id, "owner").community[column];
+      if (current === mode) return mode;
+      if (current !== expected) throw settingsConflict();
+      return tx.update(community).set({ [column]: mode }).where(eq(community.id, id)).returning().get()[column];
     }, { behavior: "immediate" });
   }
 

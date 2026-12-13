@@ -56,7 +56,8 @@ export const chatMessage = sqliteTable("chat_message", {
     .where(sql`${table.noticeKind} = 'meetup-attendance' and ${table.removedAt} is null`),
 ]);
 
-// A photo uploaded for Community Chat. It is staged until a message claims it, and follows that message afterwards.
+// A photo uploaded for a message in Community Chat, Announcements, a direct message, or Discussions. It is staged
+// until a message claims it, and follows that message afterwards.
 // The row outlives the file: it keeps the hourly upload count honest and lets a report refer to its evidence.
 export const chatPhoto = sqliteTable("chat_photo", {
   id: text("id").primaryKey(),
@@ -67,6 +68,8 @@ export const chatPhoto = sqliteTable("chat_photo", {
   storageKey: text("storage_key").notNull().unique(),
   width: integer("width").notNull(),
   height: integer("height").notNull(),
+  // Where the photo was uploaded for: a message claims only a photo staged for its own place.
+  place: text("place", { enum: ["community", "announcements", "direct", "discussion"] }).notNull().default("community"),
   messageId: text("message_id"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   // The file goes once the photo is discarded (its message removed, or never sent) and no report needs it any longer.

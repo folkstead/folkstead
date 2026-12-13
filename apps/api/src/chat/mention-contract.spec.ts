@@ -23,10 +23,10 @@ it("accepts a member mention and an everyone mention, and rejects an empty or ne
 });
 
 it("requires mentions and mentionsYou on messages, replies, and Discussions", () => {
-  const reply = { id, body: "hi @Ana", authorDisplayName: "Bo", createdAt: "2026-01-01T00:00:00.000Z" };
+  const reply = { id, body: "hi @Ana", authorDisplayName: "Bo", createdAt: "2026-01-01T00:00:00.000Z", photo: null };
   expect(replySchema.safeParse(reply).success).toBe(false);
   expect(replySchema.parse({ ...reply, mentions: [mention], mentionsYou: true }).mentionsYou).toBe(true);
-  const topic = { ...reply, title: "Topic", canSetOutcome: false, mentions: [], mentionsYou: false, outcome: null };
+  const topic = { ...reply, title: "Topic", canSetOutcome: false, mentions: [], mentionsYou: false, photo: null, photosEnabled: false, outcome: null };
   expect(threadDetailSchema.parse(topic).outcome).toBeNull();
   expect(threadDetailSchema.safeParse({ ...topic, outcome: reply }).success).toBe(false);
   expect(threadDetailSchema.parse({ ...topic, outcome: { ...reply, mentions: [], mentionsYou: false } }).outcome?.mentions).toEqual([]);

@@ -1,6 +1,6 @@
 import { Link, createRoute, notFound, redirect } from "@tanstack/react-router";
 import { Suspense, useContext } from "react";
-import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSchema, directMessagesSettingSchema } from "@folkstead/contracts/community";
+import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSchema, directMessagePhotosSettingSchema, directMessagesSettingSchema, discussionPhotosSettingSchema } from "@folkstead/contracts/community";
 import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "#chat/contracts";
 import { profileDateSettingsSchema } from "#profile-dates/contracts";
 import { Button, PageHeader, Spinner } from "@folkstead/ui/controls";
@@ -80,17 +80,22 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     getParentRoute: () => communityAdmin,
     path: "/privacy-and-access",
     loader: async ({ context, abortController }) => {
-      const [history, photos, direct] = await Promise.all([
+      const [history, photos, directPhotos, discussionPhotos, direct] = await Promise.all([
         api(communityPath(context.community.id) + "/settings/chat-history", chatHistorySettingSchema, { signal: abortController.signal, cache: "no-store" }),
         api(communityPath(context.community.id) + "/settings/chat-photos", chatPhotosSettingSchema, { signal: abortController.signal, cache: "no-store" }),
+        api(communityPath(context.community.id) + "/settings/direct-message-photos", directMessagePhotosSettingSchema, { signal: abortController.signal, cache: "no-store" }),
+        api(communityPath(context.community.id) + "/settings/discussion-photos", discussionPhotosSettingSchema, { signal: abortController.signal, cache: "no-store" }),
         api(communityPath(context.community.id) + "/settings/direct-messages", directMessagesSettingSchema, { signal: abortController.signal, cache: "no-store" }),
       ]).catch(routeResourceError);
-      return { chatHistory: history.chatHistory, chatPhotos: photos.chatPhotos, directMessages: direct.directMessages };
+      return {
+        chatHistory: history.chatHistory, directMessages: direct.directMessages,
+        photos: { chat: photos.chatPhotos, direct: directPhotos.directMessagePhotos, discussion: discussionPhotos.discussionPhotos },
+      };
     },
     component: function Privacy() {
       const current = privacyAndAccess.useRouteContext<OwnRouter<typeof privacyAndAccess>>().community;
-      const { chatHistory, chatPhotos, directMessages } = privacyAndAccess.useLoaderData<OwnRouter<typeof privacyAndAccess>>();
-      return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} chatHistory={chatHistory} chatPhotos={chatPhotos} directMessages={directMessages} /></AdminSection>;
+      const { chatHistory, photos, directMessages } = privacyAndAccess.useLoaderData<OwnRouter<typeof privacyAndAccess>>();
+      return <AdminSection slug={current.slug}><PrivacyAndAccessPage community={current} chatHistory={chatHistory} photos={photos} directMessages={directMessages} /></AdminSection>;
     },
   });
 

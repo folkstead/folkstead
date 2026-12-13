@@ -14,10 +14,19 @@ import {
 } from "#discussions/contracts";
 import type { Reply, ThreadDetail } from "#discussions/contracts";
 import { Avatar, BackLink, Button, Chip, EmptyState, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { chatPhotoQuote } from "@folkstead/contracts/chat";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { api, formatPostedAt, NoticeContext, useAction, useCreateOperation, useOlderPages, useRefreshedResource } from "#platform/web";
-import { MessageText, stageChatThread, useMentionSuggestions } from "#messaging/web";
+import { ChatPhoto, MessageText, PhotoPicker, stageChatThread, useFormPhoto, useMentionSuggestions } from "#messaging/web";
 import { threadPath, threadsPath } from "./resource";
+
+/** A post's text and, below it, its photo, which opens full size from `postPath`. */
+function PostBody({ post, postPath }: { post: Reply; postPath: string }) {
+  return <>
+    {post.body && <MessageText body={post.body} mentions={post.mentions} />}
+    {post.photo && <ChatPhoto message={post} photo={post.photo} messagePath={postPath} name={post.authorDisplayName} />}
+  </>;
+}
 
 function Author({ post, nameId }: { post: Reply; nameId?: string }) {
   return (
@@ -60,6 +69,7 @@ export function ConversationsPage({ community, initial }: {
   const page = useOlderPages(latest);
   const operation = useCreateOperation();
   const { pending, status, setStatus, run } = useAction();
+  const photo = useFormPhoto({ place: "discussion", enabled: latest.photosEnabled, busy: pending });
   const more = useAction();
   const notice = useContext(NoticeContext);
 
@@ -85,14 +95,22 @@ export function ConversationsPage({ community, initial }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = createThreadSchema.safeParse({ title, body });
+    // A chosen photo stands in for its id until it is uploaded, so the text may be empty.
+    const result = createThreadSchema.safeParse({ title, body, ...(photo.photo ? { photoId: photo.photo.uploadKey } : {}) });
     if (!result.success) {
       setStatus({ message: "Complete the highlighted fields.", fields: z.flattenError(result.error).fieldErrors });
       return;
     }
     void run(async () => {
-      await api(path, threadSchema, operation.request(result.data));
+      try {
+        const photoId = await photo.upload(path + "/photos");
+        await api(path, threadSchema, operation.request({ ...result.data, ...(photoId ? { photoId } : {}) }));
+      } catch (error) {
+        if (photo.refused(error)) return;
+        throw error;
+      }
       operation.complete();
+      photo.clear();
       setTitle("");
       setBody("");
       notice("Discussion posted.");
@@ -104,6 +122,7 @@ export function ConversationsPage({ community, initial }: {
   const titleError = status.fields.title?.[0];
   const bodyError = status.fields.body?.[0];
   const hasTopics = page.items.length > 0;
+  const excerpt = (thread: Reply) => messagePlainText(thread.body) || thread.body || (thread.photo ? chatPhotoQuote : "");
   return (
     <>
       <PageHeader eyebrow={community.name} title="Discussions" barAction="plus" actions={hasTopics
@@ -127,7 +146,7 @@ export function ConversationsPage({ community, initial }: {
                   <Avatar name={thread.authorDisplayName} />
                   <h3><Link to="/c/$slug/conversations/$threadId" params={{ slug: community.slug, threadId: thread.id }} data-thread-id={thread.id}>{thread.title}</Link></h3>
                   <p className="meta"><span className="author">{thread.authorDisplayName}</span> · <span className="nowrap">{thread.replyCount === 0 ? "No replies yet" : thread.replyCount === 1 ? "1 reply" : thread.replyCount + " replies"}</span> · <span className="nowrap">{thread.replyCount === 0 ? "Started" : "Last reply"} <time dateTime={thread.lastActivityAt}>{formatPostedAt(thread.lastActivityAt)}</time></span></p>
-                  <p className="discussion-excerpt">{messagePlainText(thread.body) || thread.body}</p>
+                  <p className="discussion-excerpt">{excerpt(thread)}</p>
                 </article>
               </li>
             ))}
@@ -150,12 +169,13 @@ export function ConversationsPage({ community, initial }: {
             <h2 className="anchor-target" id="start-discussion" tabIndex={-1}>Start a Discussion</h2>
             {hasTopics && <a href="#recent-discussions">Browse discussions</a>}
           </div>
-          <form className="form-stack" data-release-editing={Boolean(title || body) || pending || undefined} onSubmit={submit}>
+          <form className="form-stack" data-release-editing={Boolean(title || body || photo.photo) || pending || undefined} onSubmit={submit}>
             <Field label="Topic" error={titleError} controlProps={{ name: "title", value: title, onChange: (event) => setTitle(event.target.value), maxLength: 120, required: true, disabled: pending }} />
             <div className="mention-field">
-              <Field as="textarea" label="Your message" error={bodyError} controlProps={{ name: "body", value: body, ...mention.inputProps, maxLength: 3_000, required: true, disabled: pending }} />
+              <Field as="textarea" label={photo.photo ? "Your message (optional)" : "Your message"} error={bodyError} controlProps={{ name: "body", value: body, ...mention.inputProps, onPaste: photo.onPaste, maxLength: 3_000, required: !photo.photo, disabled: pending }} />
               {mention.list}
             </div>
+            <PhotoPicker field={photo} disabled={pending} />
             <div className="row spread">
               <p className="hint">Posting as {community.membership.displayName}</p>
               <Button type="submit" pending={pending}>Post discussion</Button>
@@ -199,6 +219,7 @@ export function ThreadPage({ community, thread, initial }: {
   const path = threadPath(community.id, thread.id) + "/replies";
   const detail = saved?.source === thread ? saved.value : thread;
   const { outcome, canSetOutcome } = detail;
+  const photo = useFormPhoto({ place: "discussion", enabled: detail.photosEnabled, busy: pending });
 
   useEffect(() => {
     if (!replied || pending) return;
@@ -231,14 +252,22 @@ export function ThreadPage({ community, thread, initial }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = createReplySchema.safeParse({ body });
+    // A chosen photo stands in for its id until it is uploaded, so the text may be empty.
+    const result = createReplySchema.safeParse({ body, ...(photo.photo ? { photoId: photo.photo.uploadKey } : {}) });
     if (!result.success) {
       setStatus({ message: "Enter a reply before posting.", fields: z.flattenError(result.error).fieldErrors });
       return;
     }
     void run(async () => {
-      await api(path, replySchema, operation.request(result.data));
+      try {
+        const photoId = await photo.upload(threadsPath(community.id) + "/photos");
+        await api(path, replySchema, operation.request({ ...result.data, ...(photoId ? { photoId } : {}) }));
+      } catch (error) {
+        if (photo.refused(error)) return;
+        throw error;
+      }
       operation.complete();
+      photo.clear();
       setBody("");
       notice("Reply posted.");
       await router.invalidate();
@@ -293,7 +322,7 @@ export function ThreadPage({ community, thread, initial }: {
       <PageHeader eyebrow={community.name} title={thread.title} />
       <article className="panel post" data-mentions-you={thread.mentionsYou || undefined}>
         <Author post={thread} />
-        <MessageText body={thread.body} mentions={thread.mentions} />
+        <PostBody post={thread} postPath={threadPath(community.id, thread.id)} />
         <div className="post-actions">
           <Button type="button" variant="secondary" onClick={() => {
             stageChatThread(community.id, { id: thread.id, title: thread.title });
@@ -304,7 +333,7 @@ export function ThreadPage({ community, thread, initial }: {
       {outcome && <section className="panel post" aria-labelledby="outcome-heading" data-mentions-you={outcome.mentionsYou || undefined}>
         <h2 id="outcome-heading">Outcome</h2>
         <Author post={outcome} />
-        <MessageText body={outcome.body} mentions={outcome.mentions} />
+        <PostBody post={outcome} postPath={path + "/" + encodeURIComponent(outcome.id)} />
         <div className="post-actions outcome-actions">
           <Button type="button" variant="secondary" disabled={loadingLocked} onClick={() => jumpToOutcome(outcome.id)}>View in replies</Button>
           {canSetOutcome && <Button type="button" variant="quiet" id={outcomeControlId("clear")} disabled={savingLocked} onClick={() => saveOutcome("clear", null)}>Clear outcome</Button>}
@@ -324,7 +353,7 @@ export function ThreadPage({ community, thread, initial }: {
                   <Author post={reply} nameId={nameId} />
                   {isOutcome && <Chip>Outcome</Chip>}
                 </div>
-                <MessageText body={reply.body} mentions={reply.mentions} />
+                <PostBody post={reply} postPath={path + "/" + encodeURIComponent(reply.id)} />
                 {canSetOutcome && !isOutcome && <div>
                   <Button type="button" variant="quiet" id={outcomeControlId(reply.id)} aria-describedby={nameId} disabled={savingLocked} onClick={() => saveOutcome(reply.id, reply.id)}>{outcome ? "Make this the outcome" : "Mark as outcome"}</Button>
                 </div>}
@@ -339,11 +368,12 @@ export function ThreadPage({ community, thread, initial }: {
           const next = await api(path + "?cursor=" + page.nextCursor, replyPageSchema);
           page.append(next);
         })}>Load more replies</Button></div>}
-        <form className="form-stack reply-form" data-release-editing={body !== "" || pending || undefined} onSubmit={submit}>
+        <form className="form-stack reply-form" data-release-editing={body !== "" || !!photo.photo || pending || undefined} onSubmit={submit}>
           <div className="mention-field">
-            <Field as="textarea" label="Reply to this discussion" error={bodyError} controlProps={{ id: replyId, name: "body", value: body, ...mention.inputProps, maxLength: 1_000, required: true, disabled: pending }} />
+            <Field as="textarea" label={photo.photo ? "Reply to this discussion (optional)" : "Reply to this discussion"} error={bodyError} controlProps={{ id: replyId, name: "body", value: body, ...mention.inputProps, onPaste: photo.onPaste, maxLength: 1_000, required: !photo.photo, disabled: pending }} />
             {mention.list}
           </div>
+          <PhotoPicker field={photo} disabled={pending} />
           <div className="row spread">
             <p className="hint">Posting as {community.membership.displayName}</p>
             <Button type="submit" pending={pending}>Reply</Button>

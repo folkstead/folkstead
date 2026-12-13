@@ -8,14 +8,14 @@ import { Button, EmptyState, InlineError, PageHeader, Spinner } from "@folkstead
 import { api, ApiError, communityPath, openEventStream } from "#platform/web";
 import { ChatActionsHint } from "./chat-message";
 import { clientLink, feedUrl } from "./chat-links";
-import { chatAttachment, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, MessageText, releaseAttachment, saveChatAttachment, saveChatDraft, saveChatOutbound, subscribeChatAttempt } from "#messaging/web";
+import { chatAttachment, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, MessageText, photoRefusal, releaseAttachment, saveChatAttachment, saveChatDraft, saveChatOutbound, subscribeChatAttempt } from "#messaging/web";
 import { ChatRail, NewMessageLink } from "./chat-rail";
 import type { RailSelection } from "./chat-rail";
 import { useChatScroll } from "./chat-scroll";
 import type { ChatDraftPhoto, ChatSendAttempt } from "#messaging/web";
 import { ChatAttachmentCard, ChatMessageRow, ChatNotice } from "./chat-message-row";
 import { PinnedMessages } from "./chat-pins";
-import { ChatComposer, photoRefusal, useComposerDraft } from "./chat-composer";
+import { ChatComposer, useComposerDraft } from "./chat-composer";
 import { dayDivider, groupsWithPrevious, useToday } from "./thread-messages";
 import { useThreadSync } from "./use-thread-sync";
 import type { ThreadSyncLinks } from "./use-thread-sync";
@@ -50,7 +50,7 @@ export type ThreadSource = {
   pins: boolean;
   /** Sharing a Meetup or Discussion into the composer. */
   sharing: boolean;
-  /** Sending photos: Community Chat only, and only while the owner allows it. */
+  /** Photos can be sent here at all. Whether this viewer may add one now (an owner switch, the role) comes from the page's `photosEnabled`. */
   photos: boolean;
   /** Owners can remove other members' messages. */
   ownerRemoval: boolean;
@@ -149,6 +149,13 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
     composer.setAnnouncement(reason);
   }
 
+  /** Puts a photo that was not sent back in the composer, or frees it when the composer already holds another attachment. */
+  function restorePhoto(photo: ChatDraftPhoto) {
+    if (chatAttachment(key)) releaseAttachment(photo);
+    else if (mounted.current) composer.attach(photo);
+    else saveChatAttachment(key, photo);
+  }
+
   async function sendRequest(first: ChatSendAttempt) {
     if (sending.current) return;
     sending.current = true;
@@ -177,17 +184,18 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
       setOutboundState(undefined);
     } catch (caught) {
       const refused = caught instanceof ApiError ? caught.code : undefined;
-      const photoReason = request.attachment?.kind === "photo" ? photoRefusal(caught) : undefined;
+      const photoReason = request.attachment?.kind === "photo" ? photoRefusal(caught, source.kind === "direct" ? "direct" : "chat") : undefined;
       if (request.attachment?.kind === "photo" && photoReason) {
         if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) returnPhoto(request, request.attachment, photoReason, refused);
       } else if (source.onSendRefused && (refused === "DIRECT_CONVERSATION_UNAVAILABLE" || refused === "DIRECT_MESSAGES_DISABLED")) {
-        // Retrying cannot help, so the words go back to the draft and the conversation says why it is closed.
+        // Retrying cannot help, so the words and any photo go back to the draft and the conversation says why it is closed.
         saveChatOutbound(key, undefined);
         if (mounted.current) {
           setOutboundState(undefined);
           composer.setDraft((current) => current ? request.body + "\n" + current : request.body);
           if (request.quoteMessageId) composer.setReplyState(chatReply(key));
         }
+        if (request.attachment?.kind === "photo") restorePhoto(request.attachment);
         source.onSendRefused(refused);
       } else if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) setOutbound({ ...request, status: "failed" });
     } finally {
@@ -288,7 +296,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     canReact: true,
     pins: true,
     sharing: feed === "community",
-    photos: feed === "community",
+    photos: true,
     ownerRemoval: true,
     placeholder: "Message as " + community.membership.displayName,
     header: ({ pinRefresh }) => <>

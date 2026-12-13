@@ -7,7 +7,7 @@ import { chatChangesQuerySchema, chatFeedSchema, chatMessagesQuerySchema, chatPi
 import type { ChatFeed } from "#contracts/chat";
 import { mentionSuggestionsQuerySchema } from "#contracts/mention";
 import type { Database, SessionAuth } from "#platform/api";
-import { ChatPhotosService } from "./chat-photos.service.js";
+import { ChatPhotoPlaces } from "./chat-photo-places.js";
 import { ChatService } from "./chat.service.js";
 import { AUTH, platformAccount, SessionGuard, DATABASE, validation } from "#platform/api";
 import { streamWakeups } from "#messaging/api";
@@ -27,7 +27,7 @@ export class ChatController implements OnModuleDestroy {
 
   constructor(
     @Inject(ChatService) private readonly chat: ChatService,
-    @Inject(ChatPhotosService) private readonly photos: ChatPhotosService,
+    @Inject(ChatPhotoPlaces) private readonly photos: ChatPhotoPlaces,
     @Inject(AUTH) private readonly auth: SessionAuth,
     @Inject(DATABASE) private readonly db: Database,
   ) {}
@@ -44,14 +44,14 @@ export class ChatController implements OnModuleDestroy {
 
   @Post("photos")
   uploadPhoto(@Req() request: Request, @Param("id") id: string, @Param("feed") value: string, @Body() data: unknown) {
-    return this.photos.upload(platformAccount(request).id, id, feed(value), operationKey(request), data);
+    return this.photos.uploadToFeed(platformAccount(request).id, id, feed(value), operationKey(request), data);
   }
 
   // Private: only the reader's own browser may keep it. Access is checked on every request.
   @Get("messages/:messageId/photo")
   @Header("Cache-Control", "private, max-age=300")
   async photo(@Req() request: Request, @Param("id") id: string, @Param("feed") value: string, @Param("messageId") messageId: string) {
-    return new StreamableFile(await this.photos.read(platformAccount(request).id, id, feed(value), messageId), { type: "image/webp" });
+    return new StreamableFile(await this.photos.readFromFeed(platformAccount(request).id, id, feed(value), messageId), { type: "image/webp" });
   }
 
   @Patch("messages/:messageId")

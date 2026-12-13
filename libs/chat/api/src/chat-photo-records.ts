@@ -1,6 +1,7 @@
 import { ForbiddenException, HttpException, HttpStatus } from "@nestjs/common";
 import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { chatPhotoHourlyLimit } from "#chat/contracts";
+import type { PhotoPlace } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { chatPhoto } from "./schema.js";
 import { community } from "#platform/api/schema";
@@ -9,13 +10,16 @@ import { photoNotFound } from "./chat-photo-files.js";
 type ReadDatabase = Pick<Database, "select">;
 type WriteDatabase = Pick<Database, "select" | "update">;
 
-export function photosOn(db: ReadDatabase, communityId: string) {
-  return db.select({ mode: community.chatPhotos }).from(community).where(eq(community.id, communityId)).get()?.mode === "on";
+// The owner's switch for the place. Announcements have none: only the owner posts there, and that is the rule.
+export function photosOn(db: ReadDatabase, communityId: string, place: PhotoPlace) {
+  if (place === "announcements") return true;
+  const mode = place === "community" ? community.chatPhotos : place === "direct" ? community.directMessagePhotos : community.discussionPhotos;
+  return db.select({ mode }).from(community).where(eq(community.id, communityId)).get()?.mode === "on";
 }
 
 // Off stops new photos only; photos already sent stay visible.
-export function requirePhotosOn(db: ReadDatabase, communityId: string) {
-  if (!photosOn(db, communityId)) throw new ForbiddenException({ code: "CHAT_PHOTOS_DISABLED" });
+export function requirePhotosOn(db: ReadDatabase, communityId: string, place: PhotoPlace) {
+  if (!photosOn(db, communityId, place)) throw new ForbiddenException({ code: "CHAT_PHOTOS_DISABLED" });
 }
 
 export function requireUploadCapacity(db: ReadDatabase, communityId: string, memberId: string, now: Date) {
@@ -25,10 +29,10 @@ export function requireUploadCapacity(db: ReadDatabase, communityId: string, mem
   if (recent >= chatPhotoHourlyLimit) throw new HttpException({ code: "CHAT_PHOTO_RATE_LIMITED" }, HttpStatus.TOO_MANY_REQUESTS);
 }
 
-// A message takes the uploader's own staged photo, once.
-export function claimPhoto(tx: WriteDatabase, communityId: string, memberId: string, photoId: string, messageId: string) {
+// A message takes the uploader's own staged photo, once, and only one staged for the message's own place.
+export function claimPhoto(tx: WriteDatabase, place: PhotoPlace, communityId: string, memberId: string, photoId: string, messageId: string) {
   const staged = tx.select({ id: chatPhoto.id }).from(chatPhoto).where(and(
-    eq(chatPhoto.communityId, communityId), eq(chatPhoto.uploaderId, memberId), eq(chatPhoto.id, photoId),
+    eq(chatPhoto.communityId, communityId), eq(chatPhoto.uploaderId, memberId), eq(chatPhoto.id, photoId), eq(chatPhoto.place, place),
     isNull(chatPhoto.messageId), isNull(chatPhoto.discardedAt),
   )).get();
   if (!staged) throw photoNotFound();
@@ -47,6 +51,11 @@ export function livePhoto(db: ReadDatabase, communityId: string, messageId: stri
   return db.select().from(chatPhoto).where(and(
     eq(chatPhoto.communityId, communityId), eq(chatPhoto.messageId, messageId), isNull(chatPhoto.discardedAt),
   )).get();
+}
+
+// The photo a message claimed, even once it is discarded.
+export function claimedPhoto(db: ReadDatabase, communityId: string, messageId: string) {
+  return db.select({ id: chatPhoto.id }).from(chatPhoto).where(and(eq(chatPhoto.communityId, communityId), eq(chatPhoto.messageId, messageId))).get();
 }
 
 // Keeps the file of a photo for a report's evidence window, even if its message is removed meanwhile.

@@ -2,6 +2,8 @@
 export { ChatArrivals, ChatArrivalsModule } from "./chat-arrivals.js";
 export type { ChatArrival } from "./chat-arrivals.js";
 export { fingerprint } from "./fingerprint.js";
+export { MESSAGE_PHOTOS } from "./message-photos.js";
+export type { MessagePhotos, PhotoPlace } from "./message-photos.js";
 export { mentionSuggestions, noMentions, readableMentions, resolveMentions } from "./mentions.js";
 export type { MentionAlias, MentionPlace, MentionSpan, ReadMentions } from "./mentions.js";
 export { encodePageCursor, pageCursor } from "./page-cursor.js";

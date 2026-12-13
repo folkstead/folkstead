@@ -212,6 +212,7 @@ main { padding-top: 16px; }
 @import "../../../libs/meetups/web/src/meetups.css";
 
 @import "../../../libs/chat/web/src/chat-page.css";
+@import "../../../libs/messaging/web/src/message-photo.css";
 @import "../../../libs/chat/web/src/direct-messages.css";
 
 @import "../../../libs/profile-dates/web/src/profile-date-settings.css";

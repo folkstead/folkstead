@@ -5,7 +5,7 @@ import { Avatar } from "@folkstead/ui/controls";
 import { memberPhoto, urls } from "#platform/web";
 import { MeetupStatus, MeetupTime } from "#meetups/web";
 import { MessageBubble } from "./chat-message";
-import { ChatPhoto } from "./chat-photo";
+import { ChatPhoto } from "#messaging/web";
 import { ReportMessageForm } from "./chat-reports";
 import { SenderCard } from "./sender-card";
 import { clientLink } from "./chat-links";

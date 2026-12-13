@@ -3,6 +3,7 @@
 // Chat through `MEETUP_CHAT` (`MeetupChatModule`), which the app wires.
 export { ChatModule } from "./chat.module.js";
 export { MeetupChatModule } from "./meetup-chat.js";
+export { MessagePhotosModule } from "./message-photos.js";
 export { ChatFeedWakeups, ChatFeedWakeupsModule, recordChatChange } from "./feed-changes.js";
 export { recordAttendance, recordMemberJoined } from "./chat-notices.js";
 export { ChatPhotoFiles, photoNotFound } from "./chat-photo-files.js";

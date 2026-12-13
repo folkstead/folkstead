@@ -145,6 +145,9 @@ export const directMessageReport = sqliteTable("direct_message_report", {
   operationKey: text("operation_key").notNull(),
   fingerprint: text("fingerprint").notNull(),
   evidenceText: text("evidence_text"),
+  // The reported photo, a `chat_photo` id. No foreign key: Direct Messages cannot reach Chat's table. Chat sets and
+  // reads it, and clears it when the evidence expires.
+  evidencePhotoId: text("evidence_photo_id"),
   reason: text("reason"),
   submittedAt: integer("submitted_at", { mode: "timestamp_ms" }).notNull(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),

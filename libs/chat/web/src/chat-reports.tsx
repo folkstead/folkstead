@@ -1,13 +1,13 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
 import type { ZodType } from "zod";
-import { chatMeetupQuote, chatThreadQuote } from "#chat/contracts";
 import type { ChatFeed, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import { chatReportPreviewSchema, chatReportReasonMaxLength, chatReportReceiptSchema } from "#chat/contracts";
 import type { ChatReportFeed, ChatReportMine, ChatReportPreview } from "#chat/contracts";
 import type { Community } from "@folkstead/contracts/community";
 import { BackLink, Button, Chip, EmptyState, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { api, ApiError, NoticeContext, useCreateOperation } from "#platform/web";
+import { attachmentQuote } from "./thread-messages";
 import "./chat.css";
 
 type Load =
@@ -147,7 +147,7 @@ export function ReportMessageForm({ community, thread, message, onChanged, onClo
   const ready = load.status === "ready" ? load.preview : undefined;
   const canSend = ready !== undefined && ready.messageVersion === message.version && ready.audience !== "unavailable" && !ready.hasOpenReport;
   const reviewers = ready?.audience === "staff" ? "Staff" : "Owners";
-  const text = message.body ?? (message.thread ? chatThreadQuote : chatMeetupQuote);
+  const text = message.body ?? attachmentQuote(message);
   const mineLink = <a href={myReportsUrl(community.slug)} onClick={onLink}>My Reports</a>;
   const closeOnly = (note: string) => <>
     <p>{note}</p>

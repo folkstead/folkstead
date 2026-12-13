@@ -5,7 +5,7 @@ import { chatReportNoteMaxLength } from "#chat/contracts";
 import type { ChatReportItem, ChatReportOutcome } from "#chat/contracts";
 import { Button, Chip, EmptyState, Field, InlineError } from "@folkstead/ui/controls";
 import { api, ApiError, NoticeContext, useCreateOperation, useOlderPages } from "#platform/web";
-import { chatPhotoUrl } from "./chat-photo";
+import { chatPhotoUrl } from "#messaging/web";
 import { reportDate, reportFeedLabel } from "./chat-reports";
 import "./chat.css";
 

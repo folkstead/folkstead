@@ -7,7 +7,9 @@ import { ChatUnreadTotalsController } from "./chat-unread-totals.controller.js";
 import { ChatArrivalsModule } from "#messaging/api";
 import { ChatFeedWakeupsModule } from "./feed-changes.js";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
+import { ChatPhotoPlaces } from "./chat-photo-places.js";
 import { ChatPhotosService } from "./chat-photos.service.js";
+import { DirectMessagePhotosController, DiscussionPhotosController } from "./message-photos.controller.js";
 import { ChatReportsController } from "./chat-reports.controller.js";
 import { ChatReportsService } from "./chat-reports.service.js";
 import { DirectMessageReportsController } from "./direct-message-reports.controller.js";
@@ -25,8 +27,8 @@ interface ChatConfig {
   imports: [ChatFeedWakeupsModule, ChatArrivalsModule],
   // The reports controller comes first so its fixed paths (reports/mine, reports/summary) win over the :feed routes.
   controllers: [ChatReportsController, ChatArrivalsController, ChatController, ChatSearchController, ChatUnreadController, ChatDashboardController, ChatUnreadTotalsController, ChatMentionSuggestionsController,
-    DirectMessageReportsController],
-  providers: [SessionGuard, ChatService, ChatReportsService, ChatPhotoFiles, ChatPhotosService, DirectMessageReportsService],
+    DirectMessageReportsController, DirectMessagePhotosController, DiscussionPhotosController],
+  providers: [SessionGuard, ChatService, ChatReportsService, ChatPhotoFiles, ChatPhotosService, ChatPhotoPlaces, DirectMessageReportsService],
 })
 export class ChatModule {
   static register(
