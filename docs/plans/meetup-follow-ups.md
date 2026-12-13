@@ -732,6 +732,8 @@ do not use `.theme-option`, so nothing draws a button.
 - **Gates:** none; the user reviewed the mockup on Dec 12, 2026
 - **Parity:** M1
 
+Authorized by the user on Dec 12, 2026, in a `/folkstead-build` run, with merge on green.
+
 **Outcome** On a Meetup's page, **Can you make it?** shows Yes, Maybe, and No
 as three large, equal buttons that read as the main action of the section, and
 the chosen answer is unmistakable before and after saving.
