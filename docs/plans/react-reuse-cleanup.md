@@ -1,6 +1,7 @@
 # React reuse cleanup
 
-Status: Proposed on Dec 12, 2026, from an audit of `apps/web`, `libs/ui`, and
+Status: Implemented; all eight slices merged by Dec 13, 2026. Proposed on
+Dec 12, 2026, from an audit of `apps/web`, `libs/ui`, and
 `libs/contracts` at `163e4fc`. The four open questions were decided the same
 day (see [Decisions](#decisions)). On Dec 12, 2026, the user authorized all
 eight slices, one PR per slice, run in order. After Slice 1 merged, the user
@@ -11,8 +12,12 @@ without a separate testing pause.
 | --- | --- |
 | 1. Import aliases | Implemented |
 | 2. Access checks and `useLoad` | Implemented |
-| 3. `InlineError` | Implemented |
-| 4–8 | Authorized |
+| 3. `InlineError` | Merged in [#146](https://github.com/folkstead/folkstead/pull/146) |
+| 4. Date formats | Merged in [#155](https://github.com/folkstead/folkstead/pull/155) |
+| 5. Chat thread parts | Merged in [#163](https://github.com/folkstead/folkstead/pull/163) |
+| 6. Chat thread hooks | Merged in [#167](https://github.com/folkstead/folkstead/pull/167) |
+| 7. Profile Fields settings | Merged in [#158](https://github.com/folkstead/folkstead/pull/158) |
+| 8. Discussions folder | Merged in [#166](https://github.com/folkstead/folkstead/pull/166) |
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
 
@@ -222,6 +227,8 @@ recovers. The switcher preloads its list and refreshes it on each open. Pins pag
 shared.
 
 ## Slice 3: `InlineError`
+
+Status: implemented in [#146](https://github.com/folkstead/folkstead/pull/146).
 
 **Add** to `libs/ui/src/controls.tsx`:
 

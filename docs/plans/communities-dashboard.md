@@ -1,7 +1,7 @@
 # Communities Dashboard
 
 Status: Slice 1 merged in PR #24. Slice 2 merged in PR #27. Slice 3 merged in PR #31.
-Slice 4 implemented in this PR, pending merge.
+Slice 4 merged in PR #141.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [First community journey](first-community-journey.md) ·
@@ -144,7 +144,7 @@ has cleared.
 
 ## Slice 4 — Agenda layout and community marks
 
-Status: implemented in this PR, pending merge. Approved as the "C · Agenda"
+Status: merged in PR #141. Approved as the "C · Agenda"
 design of a three-variant mockup review.
 
 Redesign the page so the week reads like an agenda and each row says which
