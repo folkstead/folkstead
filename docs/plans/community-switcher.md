@@ -1,6 +1,8 @@
 # Community switcher
 
-Status: complete. Approved on Dec 11, 2026; shipped in #90.
+**Status:** complete
+
+Approved on Dec 11, 2026; shipped in #90.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [Communities Dashboard](communities-dashboard.md) · [Visual foundation](visual-foundation.md) ·

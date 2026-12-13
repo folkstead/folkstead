@@ -8,8 +8,10 @@ format is defined in [plan status format](plans/plan-status-format.md);
 ```markdown
 # <Plan title>
 
-Status: proposed. <One or two sentences about the plan as a whole: where it
-came from and what is authorized. No per-slice detail.>
+**Status:** proposed
+
+<One or two sentences about the plan as a whole: where it came from and what
+is authorized. No per-slice detail.>
 
 [Planning index](../plans.md) · <links to the plans this one depends on>
 
@@ -27,9 +29,11 @@ came from and what is authorized. No per-slice detail.>
 
 ### Slice 1: <Short name>
 
-Status: proposed. Depends on: <Slice N, a linked slice in another plan, or an
-external condition>. Gates: <mockup review, a decision, or separate
-authorization>. Parity: <parity row ids>.
+- **Status:** proposed
+- **Depends on:** <Slice N, a linked slice in another plan, or an external
+  condition>
+- **Gates:** <mockup review, a decision, or separate authorization>
+- **Parity:** <parity row ids>
 
 Reference: <commit-pinned Virtue Crew link, or what was checked when there is
 no equivalent>.
@@ -42,6 +46,9 @@ no equivalent>.
 that prove the outcome, and the browser journey that covers it.>
 ```
 
-Leave out fields a slice does not need. When a slice's PR opens, set its line
-to `Status: merged in #N.` with that PR's number, so it is true once the PR
-merges and needs no later edit.
+Leave out fields a slice does not need, and keep `Status` first. A long value
+may wrap onto indented continuation lines. Put any explanation in its own
+paragraph after the list; if a bullet list follows the fields, put a lead-in
+sentence between them. When a slice's PR opens, set its `Status` item to
+`merged in #N` with that PR's number, so it is true once the PR merges and
+needs no later edit.

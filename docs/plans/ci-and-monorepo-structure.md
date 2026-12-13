@@ -1,12 +1,13 @@
 # CI conflicts and monorepo structure
 
-Status: complete. Proposed on Dec 12, 2026, from a review of `master` at
-`ccebf01`; the user settled the open questions the same day (see
-[Decisions](#decisions)) and authorized every slice, one PR per slice,
-coordinated with the [React reuse cleanup](react-reuse-cleanup.md) slices.
-The user reviewed the Slice 10 record and chose "prep first, then Slice 11";
-Slice 13's hosting was authorized separately; Slice 12 started before Slice 11
-finished (see Slice 12).
+**Status:** complete
+
+Proposed on Dec 12, 2026, from a review of `master` at `ccebf01`; the user
+settled the open questions the same day (see [Decisions](#decisions)) and
+authorized every slice, one PR per slice, coordinated with the [React reuse
+cleanup](react-reuse-cleanup.md) slices. The user reviewed the Slice 10 record
+and chose "prep first, then Slice 11"; Slice 13's hosting was authorized
+separately; Slice 12 started before Slice 11 finished (see Slice 12).
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) · [Architecture](architecture.md) · [Deployment](deployment.md)
 
@@ -77,7 +78,7 @@ was still changing; see [Order](#order).
 
 ### 1. Planning index without status
 
-Status: merged in #148.
+- **Status:** merged in #148
 
 Contributors stop editing `docs/plans.md` when a slice merges.
 
@@ -91,7 +92,7 @@ Contributors stop editing `docs/plans.md` when a slice merges.
 
 ### 2. Migration journal
 
-Status: merged in #151.
+- **Status:** merged in #151
 
 Two PRs that each add a migration merge without a journal conflict.
 
@@ -168,7 +169,7 @@ resolving it into one command and makes a wrong resolution fail CI.
 
 ### 3. Schema by feature
 
-Status: merged in #150.
+- **Status:** merged in #150
 
 A slice that adds a Chat table no longer edits the file a Meetup slice edits.
 
@@ -193,8 +194,9 @@ A slice that adds a Chat table no longer edits the file a Meetup slice edits.
 
 ### 4. Routes by feature
 
-Status: merged in #170. Depends on: [React reuse
-cleanup](react-reuse-cleanup.md#slice-8-discussions-folder).
+- **Status:** merged in #170
+- **Depends on:** [React reuse
+  cleanup](react-reuse-cleanup.md#slice-8-discussions-folder)
 
 A new screen is registered in its feature's folder.
 
@@ -237,7 +239,7 @@ A new screen is registered in its feature's folder.
 
 ### 5. Styles by feature
 
-Status: merged in #154.
+- **Status:** merged in #154
 
 A feature's styles live beside its components.
 
@@ -274,8 +276,11 @@ imports stay in `styles.css`.
 
 ### 6. Journey spec and demo seed by feature
 
-Status: merged in #160. Depends on: [React reuse
-cleanup](react-reuse-cleanup.md#slice-3-inlineerror).
+- **Status:** merged in #160
+- **Depends on:** [React reuse
+  cleanup](react-reuse-cleanup.md#slice-3-inlineerror)
+
+The slice covers:
 
 - Split `journey.spec.tsx` into one spec per feature beside that feature, with
   shared setup in one helper. The count of tests stays the same.
@@ -315,7 +320,7 @@ and after.
 
 ### 7. Browser journeys on parallel runners
 
-Status: merged in #149.
+- **Status:** merged in #149
 
 The longest step drops from about 7.5 minutes to about 2.5.
 
@@ -349,8 +354,9 @@ As implemented ([#149](https://github.com/folkstead/folkstead/pull/149)):
 
 ### 8. `contracts` and `ui` as Nx projects
 
-Status: merged in #156. Depends on: [React reuse
-cleanup](react-reuse-cleanup.md#slice-3-inlineerror).
+- **Status:** merged in #156
+- **Depends on:** [React reuse
+  cleanup](react-reuse-cleanup.md#slice-3-inlineerror)
 
 A change to `libs/ui` no longer reruns API tasks.
 
@@ -383,7 +389,8 @@ As implemented:
 
 ### 9. Module boundary lint
 
-Status: merged in #162. Depends on: Slice 8.
+- **Status:** merged in #162
+- **Depends on:** Slice 8
 
 The dependency rules are enforced before features are moved.
 
@@ -425,7 +432,8 @@ The dependency rules are enforced before features are moved.
 
 ### 10. Feature library pilot
 
-Status: merged in #171. Depends on: Slice 9.
+- **Status:** merged in #171
+- **Depends on:** Slice 9
 
 One feature moves end to end, and the result decides Slice 11.
 
@@ -585,10 +593,16 @@ were dropped. Browser journeys: 71 passed locally. Smoke: Usual Times at 390px a
 
 ### 11. Remaining feature libraries
 
-Status: merged in #172, #173, #174, #175, #176, #177, #178, #192, #196, #197,
-#198, #200, #201 and #202. Depends on: Slice 10, the user's review of the Slice
-10 record, Slice 3, Slice 4, Slice 5, Slice 6, [React reuse cleanup](react-reuse-cleanup.md#slice-5-chat-thread-parts), [React reuse cleanup](react-reuse-cleanup.md#slice-6-chat-thread-hooks), [React reuse cleanup](react-reuse-cleanup.md#slice-7-profile-fields-settings), [React reuse cleanup](react-reuse-cleanup.md#slice-8-discussions-folder). Prep
-was #172, #173 and #174; the features and platform libraries followed.
+- **Status:** merged in #172, #173, #174, #175, #176, #177, #178, #192, #196, #197, #198, #200, #201
+  and #202
+- **Depends on:** Slice 10, the user's review of the Slice 10 record, Slice 3,
+  Slice 4, Slice 5, Slice 6, [React reuse
+  cleanup](react-reuse-cleanup.md#slice-5-chat-thread-parts), [React reuse
+  cleanup](react-reuse-cleanup.md#slice-6-chat-thread-hooks), [React reuse
+  cleanup](react-reuse-cleanup.md#slice-7-profile-fields-settings), [React reuse
+  cleanup](react-reuse-cleanup.md#slice-8-discussions-folder)
+
+Prep was #172, #173 and #174; the features and platform libraries followed.
 
 One PR per feature: Chat, Meetups, Profile Dates, Community Admin,
 Discussions, Direct Messages, Members, Invitations, Communities.
@@ -1053,8 +1067,9 @@ Feature moves:
 
 ### 12. Browser journeys scoped by feature
 
-Status: merged in #189. Depends on: Slice 7, Slice 9, the features already
-moved by Slice 11 (see the order change below).
+- **Status:** merged in #189
+- **Depends on:** Slice 7, Slice 9, the features already moved by Slice 11 (see
+  the order change below)
 
 A PR that changes one feature runs that feature's journeys and the
 cross-feature ones.
@@ -1166,9 +1181,11 @@ resources to follow in their own slice (see [Decision](#decision) and
 
 ### 13. Remote cache
 
-Status: merged in #153, #159, #161, #164 and #168. Depends on: Slice 7 for the
-spike, and hosting authorization for the bucket. The spike was #153, Option B
-#159 (fix #161), and Option A #164 (fix #168).
+- **Status:** merged in #153, #159, #161, #164 and #168
+- **Depends on:** Slice 7 for the spike, and hosting authorization for the
+  bucket
+
+The spike was #153, Option B #159 (fix #161), and Option A #164 (fix #168).
 
 The `master` run after a merge reuses the queue's results for the same commit
 instead of repeating them.

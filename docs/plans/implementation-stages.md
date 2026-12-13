@@ -1,7 +1,9 @@
 # Implementation stages
 
-Status: active. The [first community journey](first-community-journey.md) is
-implemented; the broader release outline is proposed.
+**Status:** active
+
+The [first community journey](first-community-journey.md) is implemented; the
+broader release outline is proposed.
 
 [Planning index](../plans.md)
 

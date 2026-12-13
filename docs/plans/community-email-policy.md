@@ -1,12 +1,14 @@
 # Community email requirements
 
-Status: active. The user confirmed that a community can let someone join without giving
+**Status:** active
+
+The user confirmed that a community can let someone join without giving
 Folkstead any email address. The isolated Chromium spike verified the basic
 passkey account and backup flow. The migrated SQLite probe verified interrupted
-signup, single-use admission, and one initial credential per staged registration.
-Both were re-verified against current `master` on Dec 11, 2026; one finding
-changed and new gaps were found (see below). Production integration remains
-proposed, awaiting authorization.
+signup, single-use admission, and one initial credential per staged
+registration. Both were re-verified against current `master` on Dec 11, 2026;
+one finding changed and new gaps were found (see below). Production integration
+remains proposed, awaiting authorization.
 
 On Dec 12, 2026 the user chose a username and password as the way to sign in
 without an email, with a passkey as an option, and confirmed usernames, Google
@@ -325,9 +327,13 @@ Each slice is its own PR. They come after the
 
 ### Slice 1 · Username and password without an email
 
-Status: proposed. Depends on: implementation steps 1 and 2. Gates: a repeat of
-the spike. Parity: A1. It is what the [migration](virtue-crew-migration.md)
-needs for members who have no email.
+- **Status:** proposed
+- **Depends on:** implementation steps 1 and 2
+- **Gates:** a repeat of the spike
+- **Parity:** A1
+
+It is what the [migration](virtue-crew-migration.md) needs for members who have
+no email.
 
 **Outcome** In a community whose owner allows joining without an email, a new
 person picks a username and a password and never gives Folkstead an address.
@@ -353,8 +359,9 @@ call sites listed under [Call sites to change](#call-sites-to-change).
 
 ### Slice 2 · Reset link from an owner or admin
 
-Status: proposed. Depends on: Slice 1, [admin
-role](community-admin.md#slice-10--admin-role). Parity: A3.
+- **Status:** proposed
+- **Depends on:** Slice 1, [admin role](community-admin.md#slice-10--admin-role)
+- **Parity:** A3
 
 **Outcome** A member with no email who forgets their password can ask their
 community's owner or an admin for a link to set a new one.
@@ -382,8 +389,11 @@ community refused.
 
 ### Slice 3 · Sign in with Google
 
-Status: proposed. Gates: separate authorization for the Google project and the
-network rule. Parity: A2, X3. Closes only part of X3.
+- **Status:** proposed
+- **Gates:** separate authorization for the Google project and the network rule
+- **Parity:** A2, X3
+
+Closes only part of X3.
 
 **Outcome** A person can sign in with Google, join from an invitation with
 Google, or connect Google to the account they already have.
@@ -405,7 +415,10 @@ and the Android flow on a device.
 
 ### Slice 4 · A stale tab cannot act as someone else
 
-Status: merged in #130. Parity: A8. Authorized on Dec 12, 2026.
+- **Status:** merged in #130
+- **Parity:** A8
+
+Authorized on Dec 12, 2026.
 
 **Outcome** If a person signs out and another signs in on the same browser, a
 tab left open from the first session cannot read or write as the second.

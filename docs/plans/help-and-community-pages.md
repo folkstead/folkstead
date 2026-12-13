@@ -1,7 +1,8 @@
 # Help and community pages
 
-Status: proposed. Proposed on Dec 12, 2026. None of these slices is authorized
-for implementation.
+**Status:** proposed
+
+Proposed on Dec 12, 2026. None of these slices is authorized for implementation.
 
 [Planning index](../plans.md) · [Virtue Crew parity](virtue-crew-parity.md#content-help-and-legal) ·
 [Community Admin](community-admin.md)
@@ -47,7 +48,10 @@ Each slice is one PR with a user-visible outcome.
 
 ### Slice 1 · Help
 
-Status: proposed. Gates: the user's review of the drafted wording. Parity: L1.
+- **Status:** proposed
+- **Gates:** the user's review of the drafted wording
+- **Parity:** L1
+
 Closes most of L1.
 
 - A Help page with topics and questions, the same for every community, with a
@@ -61,7 +65,11 @@ user approves it.
 
 ### Slice 2 · Questions from the owner
 
-Status: proposed. Depends on: Slice 1. Parity: L1.
+- **Status:** proposed
+- **Depends on:** Slice 1
+- **Parity:** L1
+
+The slice covers:
 
 - Under Admin, the owner writes questions and answers for their community.
   Admins can too, unless the owner has turned off editing community settings
@@ -74,7 +82,11 @@ Status: proposed. Depends on: Slice 1. Parity: L1.
 
 ### Slice 3 · Community pages
 
-Status: proposed. Gates: mockup review of the About section. Parity: J4, L3.
+- **Status:** proposed
+- **Gates:** mockup review of the About section
+- **Parity:** J4, L3
+
+The slice covers:
 
 - Under Admin, the owner adds titled text pages, such as a code of conduct or
   how the community's money is spent, and sets their order.

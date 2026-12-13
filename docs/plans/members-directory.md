@@ -1,7 +1,9 @@
 # Members directory
 
-Status: complete. The initial slice shipped in #9; owner labels and unique
-display names shipped in #66.
+**Status:** complete
+
+The initial slice shipped in #9; owner labels and unique display names shipped
+in #66.
 
 **Members** in community navigation lists active members alphabetically by their
 display names in that community. The list includes a count and labels the viewer

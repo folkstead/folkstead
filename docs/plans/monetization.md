@@ -1,7 +1,9 @@
 # Monetization
 
-Status: proposed. The pilot and test price were approved on Dec 11, 2026.
-Billing and later revenue options remain proposed.
+**Status:** proposed
+
+The pilot and test price were approved on Dec 11, 2026. Billing and later
+revenue options remain proposed.
 
 [Planning index](../plans.md) · [Product scope](product-scope.md) ·
 [Accounts and owner access](accounts-and-owner-access.md)

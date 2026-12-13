@@ -1,7 +1,8 @@
 # Native app and phone calendar
 
-Status: active. Approved. Slices 3–4 are proposed, each needing its own
-implementation thread.
+**Status:** active
+
+Approved. Slices 3–4 are proposed, each needing its own implementation thread.
 
 [Planning index](../plans.md)
 
@@ -69,8 +70,9 @@ separate decision and is not part of these slices.
 
 ## Slice 1 — Android app foundation
 
-Status: merged in #65. An installable Android debug app that signs in and works
-like the website.
+- **Status:** merged in #65
+
+An installable Android debug app that signs in and works like the website.
 
 ### Server
 
@@ -148,8 +150,11 @@ splash branding, offline use, iOS.
 
 ## Slice 2 — Add to phone calendar
 
-Status: merged in #73. Depends on: Slice 1. A member adds a Meetup to their phone
-calendar and Folkstead keeps that event current.
+- **Status:** merged in #73
+- **Depends on:** Slice 1
+
+A member adds a Meetup to their phone calendar and Folkstead keeps that event
+current.
 
 In the app, an upcoming confirmed Meetup offers **Add to phone calendar**
 instead of the file download. Folkstead creates the event, remembers it, and
@@ -238,8 +243,10 @@ answer as unavailable, and both remove the event.
 
 ## Slice 3 — Automatic calendar sync
 
-Status: proposed. Depends on: Slice 2. Meetups a member is going to appear in
-their calendar without a tap.
+- **Status:** proposed
+- **Depends on:** Slice 2
+
+Meetups a member is going to appear in their calendar without a tap.
 
 An opt-in setting per community: Meetups the member answered Yes to appear in
 their phone calendar automatically and leave when they change their answer.
@@ -249,8 +256,10 @@ the existing lists.
 
 ## Slice 4 — iOS
 
-Status: proposed. Depends on: Slice 1, Slice 2. The same app and calendar
-behavior on iPhone.
+- **Status:** proposed
+- **Depends on:** Slice 1, Slice 2
+
+The same app and calendar behavior on iPhone.
 
 - **Sessions need their own decision.** An iOS WebView cannot load bundled
   assets from an `https` origin, so the app origin is cross-site to the API and
