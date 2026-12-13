@@ -4,7 +4,7 @@ import { chatArrivalSchema, chatMessageSchema } from "../../../../libs/contracts
 import type { ChatArrival } from "../../../../libs/contracts/src/chat.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
-import { recordMemberJoined } from "./chat-notices.js";
+import { recordMemberJoined } from "#chat/api";
 
 let f: DirectFixture;
 

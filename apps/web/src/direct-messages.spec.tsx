@@ -2,7 +2,7 @@ import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/rea
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cannotSendNotice } from "./features/chat/direct-messages";
+import { cannotSendNotice } from "#chat/web";
 import { chatDraft, clearChatDrafts } from "#messaging/web";
 import { router } from "./router";
 

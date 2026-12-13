@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { chatMessageSchema, createChatMessageSchema } from "../../../../libs/contracts/src/chat.js";
+import { createChatMessageSchema } from "#chat/contracts";
+import { chatMessageSchema } from "../../../../libs/contracts/src/chat.js";
 
 const id = "6f1c2f3e-3a4b-4d5e-8f60-0123456789ab";
 const other = "7a1c2f3e-3a4b-4d5e-8f60-0123456789ab";

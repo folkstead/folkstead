@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { chatChangesSchema, chatPageSchema, chatPinsPageSchema, chatSearchPageSchema, chatUnreadSummarySchema } from "../../../../libs/contracts/src/chat.js";
+import { chatPinsPageSchema, chatSearchPageSchema, chatUnreadSummarySchema } from "#chat/contracts";
+import { chatChangesSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { generatedInvitationSchema } from "../../../../libs/contracts/src/invitation.js";
@@ -9,7 +10,7 @@ import { meetupDetailSchema, meetupWriteResultSchema } from "../../../../libs/co
 import { chatMessage, meetupRsvp } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import { membership, user } from "#platform/api/schema";
-import { recordAttendance, recordMemberJoined } from "./chat-notices.js";
+import { recordAttendance, recordMemberJoined } from "#chat/api";
 
 const people = ["owner", "alice", "bob", "carol", "dave", "erin", "newcomer", "outsider"] as const;
 type Person = (typeof people)[number];

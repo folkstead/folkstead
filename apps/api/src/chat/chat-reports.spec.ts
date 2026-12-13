@@ -2,12 +2,10 @@ import { randomUUID } from "node:crypto";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
-import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatSearchPageSchema } from "../../../../libs/contracts/src/chat.js";
+import { chatPinsPageSchema, chatSearchPageSchema } from "#chat/contracts";
+import { chatChangesSchema, chatMessageSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
 import type { ChatMessage } from "../../../../libs/contracts/src/chat.js";
-import {
-  chatReportDailyLimit, chatReportDetailSchema, chatReportListSchema, chatReportMineSchema, chatReportPreviewSchema,
-  chatReportReceiptSchema, chatReportSummarySchema,
-} from "../../../../libs/contracts/src/chat-report.js";
+import { chatReportDailyLimit, chatReportDetailSchema, chatReportListSchema, chatReportMineSchema, chatReportPreviewSchema, chatReportReceiptSchema, chatReportSummarySchema } from "#chat/contracts";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { chatChange, chatFeedHead, chatMessageReport } from "../db/schema.js";

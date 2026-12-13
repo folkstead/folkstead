@@ -2,7 +2,8 @@ import { z } from "zod";
 import { sharedMeetupSchema } from "./meetup.js";
 import { messageMentionSchema } from "./mention.js";
 
-// A Discussions topic shared into Chat: the shared contracts keep it while Chat is in the app (see P2a in docs/plans/ci-and-monorepo-structure.md).
+// A Discussions topic shared into Chat. It stays here with the message model, which Direct Messages and Messaging also read
+// (see P4 in docs/plans/ci-and-monorepo-structure.md).
 export const sharedThreadSchema = z.discriminatedUnion("available", [
   z.object({ available: z.literal(true), id: z.uuid(), title: z.string() }),
   z.object({ available: z.literal(false) }),
@@ -12,17 +13,9 @@ export type SharedThread = z.infer<typeof sharedThreadSchema>;
 export const chatFeedSchema = z.enum(["community", "announcements"]);
 export type ChatFeed = z.infer<typeof chatFeedSchema>;
 
-const sequenceSchema = z.number().int().nonnegative();
+export const sequenceSchema = z.number().int().nonnegative();
 export const messageTextSchema = z.string().trim().min(1).max(2_000);
 export const chatQuoteExcerptLength = 280;
-export const chatMeetupQuote = "Shared a Meetup";
-export const chatThreadQuote = "Shared a discussion";
-export const chatPhotoQuote = "Photo";
-// A photo is stored as WebP, longest side at most chatPhotoMaxSide, from an upload of at most chatPhotoMaxBytes.
-export const chatPhotoMaxBytes = 8 * 1024 * 1024;
-export const chatPhotoMaxSide = 1600;
-// Each member may upload this many photos per community in any rolling hour.
-export const chatPhotoHourlyLimit = 30;
 /** In the order reactions are listed everywhere: the action sheet, the picker, and the pills under a message. */
 export const chatEmojis = ["like", "love", "laugh", "celebrate", "surprised", "folded-hands"] as const;
 export const chatEmojiSchema = z.enum(chatEmojis);
@@ -34,9 +27,6 @@ export const setChatReactionSchema = z.object({
   operationKey: z.uuid(),
 }).strict();
 export type SetChatReaction = z.infer<typeof setChatReactionSchema>;
-
-export const setChatPinSchema = z.object({ pinned: z.boolean(), operationKey: z.uuid() }).strict();
-export type SetChatPin = z.infer<typeof setChatPinSchema>;
 
 export const chatQuoteSchema = z.object({
   messageId: z.uuid(),
@@ -127,35 +117,9 @@ export const chatPageSchema = z.object({
 });
 export type ChatPage = z.infer<typeof chatPageSchema>;
 
-const pageLimitSchema = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(50)).default(20);
-export const chatSearchQuerySchema = z.object({
-  q: z.string().trim().min(1).max(200),
-  cursor: z.string().min(1).max(2_000).optional(),
-  limit: pageLimitSchema,
-}).strict();
-export type ChatSearchQuery = z.infer<typeof chatSearchQuerySchema>;
+export const pageLimitSchema = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(50)).default(20);
 export const chatPinsQuerySchema = z.object({ cursor: z.string().min(1).max(2_000).optional(), limit: pageLimitSchema }).strict();
 export type ChatPinsQuery = z.infer<typeof chatPinsQuerySchema>;
-export const chatSearchPageSchema = z.object({
-  items: z.array(chatMessageSchema), nextCursor: z.string().nullable(),
-  changeCursors: z.object({ community: sequenceSchema, announcements: sequenceSchema }),
-});
-export const chatPinsPageSchema = z.object({
-  items: z.array(chatMessageSchema), nextCursor: z.string().nullable(), changeCursor: sequenceSchema,
-});
-
-export const createChatMessageSchema = z.object({
-  body: z.string().trim().max(2_000).default(""),
-  quoteMessageId: z.uuid().optional(),
-  meetupId: z.uuid().optional(),
-  threadId: z.uuid().optional(),
-  photoId: z.uuid().optional(),
-}).refine(({ meetupId, threadId, photoId }) => [meetupId, threadId, photoId].filter((id) => id !== undefined).length <= 1, {
-  path: ["threadId"], message: "A message can have one attachment.",
-}).refine(({ body, meetupId, threadId, photoId }) => body.length > 0 || meetupId !== undefined || threadId !== undefined || photoId !== undefined, {
-  path: ["body"], message: "Enter a message or attach a photo or Meetup.",
-});
-export type CreateChatMessage = z.infer<typeof createChatMessageSchema>;
 
 export const editChatMessageSchema = z.object({
   body: messageTextSchema,
@@ -195,10 +159,3 @@ export type ChatChanges = z.infer<typeof chatChangesSchema>;
 
 export const chatReadPositionSchema = z.object({ sequence: sequenceSchema });
 export type ChatReadPosition = z.infer<typeof chatReadPositionSchema>;
-
-const unreadCountSchema = z.number().int().nonnegative();
-export const chatUnreadSummarySchema = z.strictObject({
-  announcements: unreadCountSchema,
-  community: unreadCountSchema,
-});
-export type ChatUnreadSummary = z.infer<typeof chatUnreadSummarySchema>;

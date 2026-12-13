@@ -2,8 +2,11 @@
 // openDatabase combines both. drizzle-kit reads the ./schema folder.
 export * from "./schema/auth.js";
 export * from "./schema/invitations.js";
-export * from "./schema/chat.js";
 export * from "./schema/staff.js";
+export {
+  chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction, chatMutation,
+  chatPhoto, chatReaction, chatReadPosition,
+} from "#chat/api";
 export { accountUsualTimes } from "#usual-times/api";
 export { reply, replyMention, thread, threadMention, threadOutcome } from "#discussions/api";
 export {

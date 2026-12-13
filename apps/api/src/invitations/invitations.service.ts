@@ -2,11 +2,10 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { BadGatewayException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
 import type { AcceptInvitation, Invitation } from "../../../../libs/contracts/src/invitation.js";
-import { recordMemberJoined } from "../chat/chat-notices.js";
-import { ChatFeedWakeups } from "../chat/feed-changes.js";
+import { ChatFeedWakeups, chatFeedHead, chatReadPosition, recordMemberJoined } from "#chat/api";
 import { assertDisplayNameAvailable, CommunitiesService } from "#communities/api";
 import type { Database, MailService } from "#platform/api";
-import { chatFeedHead, chatReadPosition, invitation } from "../db/schema.js";
+import { invitation } from "../db/schema.js";
 import { APP_CONFIG, MAIL, MembershipGuard, DATABASE } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 

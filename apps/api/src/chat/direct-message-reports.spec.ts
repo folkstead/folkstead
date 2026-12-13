@@ -2,10 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chatMessageSchema } from "../../../../libs/contracts/src/chat.js";
-import {
-  chatReportDailyLimit, chatReportDetailSchema, chatReportListSchema, chatReportMineSchema, chatReportPreviewSchema, chatReportReceiptSchema,
-  chatReportSummarySchema, staffChatReportItemSchema, staffChatReportListSchema,
-} from "../../../../libs/contracts/src/chat-report.js";
+import { chatReportDailyLimit, chatReportDetailSchema, chatReportListSchema, chatReportMineSchema, chatReportPreviewSchema, chatReportReceiptSchema, chatReportSummarySchema, staffChatReportItemSchema, staffChatReportListSchema } from "#chat/contracts";
 import { directMessageReport } from "#direct-messages/api";
 import { staffAccessLog } from "../db/schema.js";
 import { openDirectFixture } from "../testing/direct-messages.js";

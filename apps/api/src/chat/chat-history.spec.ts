@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsPageSchema, chatSearchPageSchema, chatUnreadSummarySchema } from "../../../../libs/contracts/src/chat.js";
+import { chatPinsPageSchema, chatSearchPageSchema, chatUnreadSummarySchema } from "#chat/contracts";
+import { chatChangesSchema, chatMessageSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
 import type { ChatMessage } from "../../../../libs/contracts/src/chat.js";
 import { dashboardUnreadCommunitiesSchema } from "#communities/contracts";
 import { chatHistorySettingSchema, communitySchema } from "../../../../libs/contracts/src/community.js";

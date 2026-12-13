@@ -3,9 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { shownCount } from "../features/chat/chat-rail";
-import { useChatNavUnread } from "../features/chat/chat-nav-unread";
-import { useChatSounds } from "../features/chat/chat-sounds";
+import { shownCount, useChatNavUnread, useChatSounds } from "#chat/web";
 import { enterChatCommunity } from "#messaging/web";
 
 export function CommunityFrame({ community }: { community: Community }) {

@@ -1,7 +1,7 @@
 import { Link, createRoute, notFound, redirect } from "@tanstack/react-router";
 import { Suspense, useContext } from "react";
 import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSchema, directMessagesSettingSchema } from "@folkstead/contracts/community";
-import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "@folkstead/contracts/chat-report";
+import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "#chat/contracts";
 import { profileDateSettingsSchema } from "#profile-dates/contracts";
 import { Button, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { api, communityPath, NoticeContext, idSearch, requireCommunityOwner, routeResourceError } from "#platform/web";

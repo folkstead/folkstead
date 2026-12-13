@@ -1,5 +1,5 @@
 import { sqliteTable, integer, text, index } from "drizzle-orm/sqlite-core";
-import { chatMessageReport } from "./chat.js";
+import { chatMessageReport } from "#chat/api/schema";
 import { user } from "#platform/api/schema";
 import { directMessageReport } from "#direct-messages/api/schema";
 
