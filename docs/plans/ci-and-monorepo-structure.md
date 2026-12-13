@@ -893,6 +893,43 @@ Feature moves:
     Route hooks use `OwnRouter`.
   - **Journey scope.** `meetups: []`: every journey opens Your Communities,
     whose dashboard reads the Meetups API, and joining lands on Home.
+- **P4 Chat: implemented in #N.** `libs/chat/{contracts,web,api}`
+  (`feature:chat`, reaching Communities, Direct Messages, Discussions, Meetups,
+  Members, Messaging, and Profile Dates; only the apps import it). The API is
+  `ChatModule.register(...)` as before, with the reports (including
+  `DirectMessageReportsController`), photo files, scheduled posts, attendance
+  notices, and `MeetupChatModule`, which the app still passes to Meetups. Staff,
+  the demo, Invitations, and the test app import `#chat/api`. Notable:
+  - **Contracts split.** `chat-report.ts` and the Chat-only parts of `chat.ts`
+    (photo limits, quotes, sending, search, pins, unread summary) moved to
+    `#chat/contracts`. The message model stays in `@folkstead/contracts/chat`:
+    Direct Messages, Messaging, and Discussions read it. So
+    `sharedThreadSchema` cannot return to Discussions after all:
+    `chatMessageSchema` reads it, and a shared library may not reach a feature.
+  - **Tables-only alias** `#chat/api/schema`, for the app's staff schema, as in
+    P2b. `db:generate` reports no changes.
+  - **The member profile route moved to Members.** `membersRoutes(community,
+    { MessageAction })` takes Chat's Message action as a component, so Members
+    does not import Chat. Staff routes, `nextSearch`, and the sign-in redirect
+    stay in `router.tsx`: they belong to Staff and the shell.
+  - **`useRouter()` is `any` in a library**, like the route hooks. Use
+    `useRouter<OwnRouter<typeof route>>()`.
+  - **Export order sets CSS order.** `#chat/web` made Community Admin load all of
+    Chat (and Meetups through it) before `chat.css`, which moved the Usual Times
+    rules in the built CSS. The entry exports the report review first, so the
+    built CSS is byte-identical to `master`.
+  - **Specs.** `chat-unread`, `chat-unread-totals`, `chat-mentions`, and
+    `chat-thread-share` (42 tests) run in `chat-api` on `openFeatureTestApp`.
+    Their `Cache-Control: no-store` checks need the app's `/api` middleware, so
+    they became `apps/api/src/chat/chat-unread-caching.spec.ts`. The other Chat
+    specs stay whole-app specs in `apps/api/src/chat`: they need invitations,
+    sign-out, the inbox, restarts, the upload limit and data directory (photos),
+    logos, staff, or Meetups composed with Chat. Web: all but the journey spec
+    moved to `chat-web`, with its own setup for jsdom's missing `showModal`.
+    Tests: API 325 and `chat-api` 42 (366 before, plus 1); web 328 and
+    `chat-web` 157 (485 before).
+  - **Journey scope.** `chat: []`: every community page's frame reads Chat's
+    unread summary, and the community switcher reads its unread totals.
 
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.
