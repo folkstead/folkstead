@@ -9,6 +9,11 @@ This thread is the **coordinator**. It launches one implementation thread per
 slice, then monitors, unblocks, and sequences them. It never implements slice
 code itself. Use `waypoint:using-waypoint` throughout.
 
+Name the coordinator thread first: rename it with `t3_thread_update`
+(`action: "rename"`) to `Build: <plan title>`, or `Build: batch` when the run
+spans several plans. Use the plan's `#` heading as written. Skip this when the
+T3 thread tools are unavailable.
+
 ## 1. Choose the slices
 
 Read `AGENTS.md` and `docs/plans.md`. Run `pnpm plans:ready --all` and
@@ -80,8 +85,10 @@ the full journey suite.
 
 ## 5. Launch each slice thread
 
-Use `t3_thread_launch` with `workspaceStrategy` `{type: "worktree", baseRef:
-"origin/master", startFromOrigin: true, branch: "dh/<slice-name>"}`. Each prompt
+Use `t3_thread_launch` with `title` `<plan title> · <slice heading>`, both as
+written in the plan (for example `Meetup follow-ups · Slice 3: Decline reason`),
+and `workspaceStrategy` `{type: "worktree", baseRef: "origin/master",
+startFromOrigin: true, branch: "dh/<slice-name>"}`. Each prompt
 must stand alone, because the thread starts without this conversation. Include:
 
 1. The authority from step 2, stated exactly, with the merge and deployment
