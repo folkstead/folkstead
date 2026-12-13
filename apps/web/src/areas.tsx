@@ -189,7 +189,7 @@ const pages = (...paths: readonly string[]): readonly SignInReturn[] => [{ accep
 
 const adminReturn: readonly SignInReturn[] = [
   ...pages(
-    "admin(?:/(?:community-details|appearance|features(?:/[\\w-]+)?|automatic-posts|privacy-and-access|members-and-invitations|profile-fields))?",
+    "admin(?:/(?:community-details|appearance|features(?:/[\\w-]+)?|navigation|automatic-posts|privacy-and-access|members-and-invitations|profile-fields))?",
     "admin/reports",
   ),
   { accepts: (destination) => {
@@ -220,7 +220,7 @@ export const areaWeb: Readonly<Record<AreaId, AreaWeb>> = {
     signIn: pages("conversations(?:/[\\w-]+)?"),
   },
   members: { tab: { to: "/c/$slug/members", icon: "users" }, signIn: pages("members(?:/[\\w-]+)?") },
-  profile: { tab: { to: "/c/$slug/profile" }, signIn: pages("profile", "settings/profile-dates") },
+  profile: { tab: { to: "/c/$slug/profile", icon: "user" }, signIn: pages("profile", "settings/profile-dates") },
   admin: { tab: { to: "/c/$slug/admin", icon: "shield" }, signIn: adminReturn },
 };
 

@@ -49,7 +49,6 @@
 .date-field-name .hint { font-weight: 400; font-size: .8125rem; }
 .date-field-name[aria-disabled="true"], .date-group-name[aria-disabled="true"] { cursor: default; }
 .date-field-name[aria-disabled="true"] > :first-child { color: var(--muted-foreground); }
-.date-move-controls { display: flex; }
 .choice-options { min-width: 0; display: grid; gap: var(--space-2); border: 0; padding: 0; margin: 0; }
 .choice-options legend { font-weight: 600; font-size: .9rem; padding: 0; margin-bottom: 4px; }
 .choice-list { list-style: none; margin: 0; padding: 0; }

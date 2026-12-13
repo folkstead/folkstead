@@ -8,15 +8,17 @@ import type {
 } from "#contracts/community";
 import type { Database } from "#platform/api";
 import { featureChoice, featureIds, featureIdSchema, featureLock } from "#contracts/features";
+import { communityTabs, movableAreaIds } from "#contracts/areas";
+import type { UpdateNavigation } from "#contracts/areas";
 import type { FeatureSetting, FeatureSettings, UpdateFeature } from "#contracts/features";
 import { communityLogoVersion } from "./logo.service.js";
-import { communityFeatureAccess, communityFeatures, DATABASE, MembershipGuard, missingCommunity, storedFeatureSwitches } from "#platform/api";
+import { communityFeatureAccess, communityFeatures, DATABASE, MembershipGuard, missingCommunity, storedFeatureSwitches, storedTabOrder } from "#platform/api";
 import { community, membership } from "#platform/api/schema";
 
 function project(row: { community: typeof community.$inferSelect; membership: typeof membership.$inferSelect; logo?: { storageKey: string } | null }): Community {
   const { id, slug, name, purpose, guidelines, theme, timeZone } = row.community;
   const logoVersion = row.logo ? communityLogoVersion(row.logo.storageKey) : undefined;
-  return { id, slug, name, purpose, guidelines, theme, timeZone, hasLogo: Boolean(row.logo), logoVersion, features: communityFeatures(row.community), membership: { displayName: row.membership.displayName, role: row.membership.role } };
+  return { id, slug, name, purpose, guidelines, theme, timeZone, hasLogo: Boolean(row.logo), logoVersion, features: communityFeatures(row.community), tabOrder: storedTabOrder(row.community), membership: { displayName: row.membership.displayName, role: row.membership.role } };
 }
 
 function sameDetails(left: CommunityDetails, right: CommunityDetails) {
@@ -202,6 +204,27 @@ export class CommunitiesService {
         .where(and(eq(community.id, id), eq(community.featureSwitches, current.featureSwitches))).returning({ id: community.id }).get();
       if (!updated) throw settingsConflict();
       return { id: feature.data, mode };
+    }, { behavior: "immediate" });
+  }
+
+  // The tabs the owner sees now, minus the pinned ones: what Navigation arranges.
+  private shownOrder(current: typeof community.$inferSelect): string[] {
+    const tabs = communityTabs({ features: communityFeatures(current), tabOrder: storedTabOrder(current), membership: { role: "owner" } });
+    return tabs.map(({ area }) => area).filter((area) => movableAreaIds.includes(area));
+  }
+
+  updateNavigation(accountId: string, id: string, { order, expectedOrder }: UpdateNavigation): Community {
+    return this.db.transaction((tx) => {
+      const access = this.memberships.require(accountId, id, "owner");
+      const shown = this.shownOrder(access.community);
+      const same = (left: readonly string[], right: readonly string[]) => left.length === right.length && left.every((area, index) => area === right[index]);
+      if (same(order, shown)) return project(access);
+      if (!same(expectedOrder, shown)) throw settingsConflict();
+      // Conditional on the text just read, so a competing write is caught without relying on one writer at a time.
+      const updated = tx.update(community).set({ tabOrder: JSON.stringify(order) })
+        .where(and(eq(community.id, id), eq(community.tabOrder, access.community.tabOrder))).returning().get();
+      if (!updated) throw settingsConflict();
+      return project({ ...access, community: updated });
     }, { behavior: "immediate" });
   }
 

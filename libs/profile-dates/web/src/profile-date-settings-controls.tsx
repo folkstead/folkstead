@@ -1,13 +1,9 @@
 import { useId, useState } from "react";
-import { Button, Field } from "@folkstead/ui/controls";
+import { Button, Field, GlyphIcon } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { profileSectionIcons, profileTextLimits } from "#profile-dates/contracts";
 import type { ProfileChoiceSelection, ProfileDateFormat, ProfileSectionIcon, ProfileTextFormat } from "#profile-dates/contracts";
 import type { DateField, DateLayout, SettingsField } from "./profile-date-layout";
-
-function GlyphIcon({ path }: { path: string }) {
-  return <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
-}
 
 export function PlusIcon() {
   return <GlyphIcon path="M8 3v10M3 8h10" />;
@@ -86,19 +82,6 @@ export function SectionIconPicker({ value, onChange }: { value: ProfileSectionIc
         }}><Icon name={icon} /></button>)}
     </div>
     <span className="hint" id={hintId}>Shown beside the section name on member profiles.</span>
-  </div>;
-}
-
-export function MoveControls({ name, index, count, disabled, onMove }: {
-  name: string; index: number; count: number; disabled: boolean; onMove: (offset: -1 | 1) => void;
-}) {
-  const up = `Move ${name} up`;
-  const down = `Move ${name} down`;
-  return <div className="date-move-controls">
-    <button type="button" className="date-icon-button" title={up} aria-label={up}
-      disabled={disabled || index === 0} onClick={() => onMove(-1)}><GlyphIcon path="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></button>
-    <button type="button" className="date-icon-button" title={down} aria-label={down}
-      disabled={disabled || index === count - 1} onClick={() => onMove(1)}><GlyphIcon path="M8 3v10M3.5 8.5 8 13l4.5-4.5" /></button>
   </div>;
 }
 

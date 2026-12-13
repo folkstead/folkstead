@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { areaOn } from "#contracts/areas";
+import { areaOn, parseTabOrder } from "#contracts/areas";
 import type { AreaId } from "#contracts/areas";
 import { effectiveFeatures, featureRecords, parseFeatureAvailability, parseFeatureSwitches } from "#contracts/features";
 import type { FeatureAccess, FeatureAvailabilities, FeatureId, FeatureSwitches } from "#contracts/features";
@@ -16,6 +16,16 @@ export function storedFeatureSwitches({ featureSwitches }: FeatureRow): FeatureS
     return parseFeatureSwitches(JSON.parse(featureSwitches));
   } catch (error) {
     if (error instanceof SyntaxError) return {};
+    throw error;
+  }
+}
+
+/** The owner's stored tab order. Bad text gives none, like the switches. */
+export function storedTabOrder({ tabOrder }: { tabOrder: string }): string[] {
+  try {
+    return parseTabOrder(JSON.parse(tabOrder));
+  } catch (error) {
+    if (error instanceof SyntaxError) return [];
     throw error;
   }
 }

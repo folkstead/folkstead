@@ -7,7 +7,7 @@ const fitsWidth = (page: Page) => page.evaluate(() => document.documentElement.s
 
 /** Zones spread across the day, so one of them is always inside the window below. */
 const candidateZones = [
-  "Pacific/Auckland", "Australia/Sydney", "Asia/Tokyo", "Asia/Kolkata", "Asia/Dubai", "Europe/Berlin",
+  "Pacific/Auckland", "Australia/Sydney", "Asia/Tokyo", "Asia/Calcutta", "Asia/Dubai", "Europe/Berlin",
   "Europe/London", "America/Sao_Paulo", "America/New_York", "America/Chicago", "America/Los_Angeles", "Pacific/Honolulu",
 ];
 

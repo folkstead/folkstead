@@ -66,6 +66,41 @@ describe("the tab bars", () => {
     expect(moreTabs()).toEqual(labels.slice(3, -1));
   });
 
+  describe("with the owner's order", () => {
+    const tabOrder = ["profile", "members", "chat"];
+    const arranged = ["Home", "Profile", "Members", "Chat", "Meetups", "Discussions", "Admin"];
+
+    it("follow it in both bars, with Home first and Admin last", async () => {
+      mockCommunity();
+      await visitAreas(communityAreas, "/c/sunday-table/home", { tabOrder });
+      expect(desktopTabs()).toEqual(arranged);
+      expect(phoneTabs()).toEqual(["Home", "Profile", "Members"]);
+      await interact(() => button("More")?.click());
+      expect(moreTabs()).toEqual(["Chat", "Meetups", "Discussions", "Admin"]);
+    });
+
+    it("show a member the same order with no Admin", async () => {
+      mockCommunity();
+      await visitAreas(communityAreas, "/c/sunday-table/home", { ...member, tabOrder });
+      expect(desktopTabs()).toEqual(arranged.slice(0, -1));
+      await interact(() => button("More")?.click());
+      expect(moreTabs()).toEqual(["Chat", "Meetups", "Discussions"]);
+    });
+
+    it("keep Home first and Admin last even when the order names them", async () => {
+      mockCommunity();
+      await visitAreas(communityAreas, "/c/sunday-table/home", { tabOrder: ["admin", "chat", "home"] });
+      expect(desktopTabs()).toEqual(["Home", "Chat", "Meetups", "Discussions", "Members", "Profile", "Admin"]);
+    });
+
+    it("show the Profile icon on the phone bar", async () => {
+      mockCommunity();
+      await visitAreas(communityAreas, "/c/sunday-table/home", { tabOrder });
+      const profile = Array.from(container.querySelectorAll('nav[aria-label="Community mobile"] > a')).find((tab) => tab.textContent?.trim() === "Profile");
+      expect(profile?.querySelector("svg")).not.toBeNull();
+    });
+  });
+
   it("leave out More when every tab fits in the phone bar", async () => {
     mockCommunity();
     await visitAreas(without("discussions", "members", "profile", "admin"), "/c/sunday-table/home");

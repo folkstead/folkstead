@@ -1,8 +1,9 @@
 import { Fragment } from "react";
+import { MoveControls } from "@folkstead/ui/controls";
 import type { DateSection, DateSubsection, NewField, SettingsField } from "./profile-date-layout";
 import { DateAddMenu, DateEndTarget, DateWidget } from "./profile-date-drag";
 import type { DatePlacement, WidgetKind } from "./profile-date-drag";
-import { fieldDetail, MoveControls } from "./profile-date-settings-controls";
+import { fieldDetail } from "./profile-date-settings-controls";
 
 export type Selection = { kind: "field" | "group"; id: string };
 export type PendingField = { field: NewField; placement: DatePlacement; launcher: string };

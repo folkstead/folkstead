@@ -12,6 +12,7 @@ import { ProfileDateSettingsPage } from "#profile-dates/web";
 import { InvitationsPage, requestInvitations } from "#invitations/web";
 import { CommunityReportPage, CommunityReportsPage } from "./chat-reports-admin";
 import { AdminSection, AutomaticPostsPage, CommunityAdminPage, PrivacyAndAccessPage } from "./community-admin";
+import { NavigationPage } from "./navigation";
 import { FeaturePage, FeaturesPage, hiddenReason } from "./features";
 import { AppearancePage, CommunityDetailsPage } from "./community-settings";
 import { MemberAccess, requestMemberAccess } from "./member-access";
@@ -120,6 +121,15 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
         <BackLink><Link to="/c/$slug/admin/features" params={{ slug: current.slug }}>Back to Features</Link></BackLink>
         <FeaturePage key={record.id} community={current} record={record} mode={mode} {...(ancestorOff ? { ancestorOff } : {})} {...(ancestorLocked ? { ancestorLocked } : {})} {...(locked ? { locked } : {})} />
       </>;
+    },
+  });
+
+  const navigation = createRoute({
+    getParentRoute: () => communityAdmin,
+    path: "/navigation",
+    component: function Navigation() {
+      const current = navigation.useRouteContext<OwnRouter<typeof navigation>>().community;
+      return <AdminSection slug={current.slug}><NavigationPage community={current} /></AdminSection>;
     },
   });
 
@@ -234,5 +244,5 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     },
   });
 
-  return [communityAdminHome, communityDetails, communityAppearance, features, feature, automaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport] as const;
+  return [communityAdminHome, communityDetails, communityAppearance, features, feature, navigation, automaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport] as const;
 }

@@ -324,3 +324,22 @@ export function Segmented<Value extends string>({ label, value, options, onChang
     </div>
   );
 }
+
+/** A small stroked glyph on a 16px grid, for compact controls. */
+export function GlyphIcon({ path }: { path: string }) {
+  return <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
+}
+
+/** Move up and Move down buttons for one row of an ordered list, named for the row. */
+export function MoveControls({ name, index, count, disabled, onMove }: {
+  name: string; index: number; count: number; disabled: boolean; onMove: (offset: -1 | 1) => void;
+}) {
+  const up = `Move ${name} up`;
+  const down = `Move ${name} down`;
+  return <div className="move-controls">
+    <button type="button" className="icon-button" title={up} aria-label={up}
+      disabled={disabled || index === 0} onClick={() => onMove(-1)}><GlyphIcon path="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></button>
+    <button type="button" className="icon-button" title={down} aria-label={down}
+      disabled={disabled || index === count - 1} onClick={() => onMove(1)}><GlyphIcon path="M8 3v10M3.5 8.5 8 13l4.5-4.5" /></button>
+  </div>;
+}
