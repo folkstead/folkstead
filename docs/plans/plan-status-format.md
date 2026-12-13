@@ -304,7 +304,7 @@ PR therefore summarizes its own slice:
 
 ### Slice 8: Merge policy, member callouts, and mockups
 
-- **Status:** merged in #NNN
+- **Status:** merged in #248
 - **Depends on:** Slice 7
 
 Authorized by the user on Dec 13, 2026, when settling the Waypoint 2.0
