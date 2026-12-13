@@ -771,7 +771,7 @@ Feature moves:
   6. Community Admin (web only).
 
   Authentication and mail stay in the app.
-- **P1 Messaging: implemented in #N.** `libs/messaging/{api,web}`
+- **P1 Messaging: implemented in [#192](https://github.com/folkstead/folkstead/pull/192).** `libs/messaging/{api,web}`
   (`feature:messaging`, reaching only shared libraries; the apps import it).
   API: `fingerprint`, the page cursor, `streamWakeups`, `ChatArrivals`, and
   mention resolution and suggestions. Web: the draft store, `MessageText`, and
