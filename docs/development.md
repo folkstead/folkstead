@@ -121,6 +121,10 @@ npx --yes pnpm@12.26.0 exec playwright install chromium
 npx --yes pnpm@12.26.0 e2e
 ```
 
+Before pushing, run lint, type checks, unit tests, the build, and the browser journeys for the features your change touches; name their spec files, which Playwright matches by path, for example `npx --yes pnpm@12.26.0 e2e chat-mentions`. CI runs the full suite as the source of truth. Run every journey locally only to debug a CI failure or when CI is unavailable.
+
+In CI, a pull request that changes only feature libraries skips the journeys that never reach those features; any change to an app, a shared library, or the browser suite runs all of them. The merge queue always runs every journey. See Slice 12 in [CI conflicts and monorepo structure](plans/ci-and-monorepo-structure.md).
+
 The browser suite starts and stops a test API and Vite server, and deletes its temporary SQLite and logo data on exit. Locally it picks free web and API ports and prints them, so several runs can share a machine; set `FOLKSTEAD_E2E_WEB_PORT` and `FOLKSTEAD_E2E_API_PORT` to choose them. CI uses ports 5273 and 3273. Failed test traces in `test-results/` can contain test account or invitation data.
 
 The build places browser assets in `dist/web` and the API entry point in `dist/api/apps/api/src/main.js`. Run that entry point from the repository root so it can find the committed migrations and browser build. Production mode requires an HTTPS origin, an explicit auth secret, and TLS SMTP settings supplied through the environment. The [deployment plan](plans/deployment.md) and [VM runbook](../deploy/gce/README.md) cover the hosted release.
