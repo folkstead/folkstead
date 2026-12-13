@@ -857,6 +857,42 @@ Feature moves:
     read through the shared `project` list, after every library, so each
     library's program was built first. Apps now read their files through their
     own `tsconfig.json`, as libraries do since #177; the rules are unchanged.
+- **P3 Meetups: implemented in [#198](https://github.com/folkstead/folkstead/pull/198).** `libs/meetups/{contracts,web,api}`
+  (`feature:meetups`, reaching Communities, Direct Messages, Usual Times, and
+  Messaging). Notable:
+  - **Chat sits behind `MEETUP_CHAT`.** Meetups declares the token and a
+    `MeetupChat` interface: `settle`, `withdrawAll`, and `meetupChanged` run
+    inside the Meetup change's transaction, and `wake` and `arm` run after it
+    commits. The calls happen in the same places and order as before.
+    `meetupChanged` is the old block that records `meetup-updated` changes for
+    shared cards and attendance notices, now in Chat. Chat implements the
+    interface in `apps/api/src/chat/meetup-chat.ts` (`ChatMeetupLink`), and
+    `MeetupChatModule.register(db, delay)` provides it with the one
+    `AttendanceNotices` and its scheduled posts. The app wires
+    `MeetupsModule.register(db, auth, MeetupChatModule.register(...))`, so
+    `ChatModule` can keep importing Meetups for `MeetupsService.shared`.
+    Meetups API imports nothing from Chat. Merging the two was not needed.
+  - **Atomicity tests first.** `apps/api/src/chat/meetup-chat.spec.ts` (6
+    whole-app tests, green before and after the move) checks the order of
+    Chat changes on a reschedule, and that a failure late in the transaction
+    (triggers on `meetup_mutation` or `chat_change`) leaves notices, cards,
+    RSVPs, the Meetup, and the feed unchanged.
+  - **Contracts.** Only `meetup-ballot.ts` moved (`#meetups/contracts`).
+    `meetup.ts` stays shared: the shared Chat contract and
+    `#communities/contracts` import it.
+  - **Tables-only alias** `#meetups/api/schema`, like Direct Messages', for
+    the app's chat schema. `db:generate` reports no changes.
+  - **Specs.** `meetups`, `meetup-ballots`, and `meetup-feedback` run in
+    `meetups-api` on `openFeatureTestApp` with a quiet `MEETUP_CHAT`
+    (`quiet-meetup-chat.ts`, not exported). The dashboard, Home notices, and
+    priorities specs stay in `apps/api`: they need Communities' logos or the
+    app's middleware. Web: everything but the two journey specs moved to
+    `meetups-web`. API 366 in the app and 45 in `meetups-api`, 411 (405 + 6
+    new); web 485 and 103, 588. The built CSS is byte-identical.
+  - **Web.** Chat's message row, Home, and the router import `#meetups/web`.
+    Route hooks use `OwnRouter`.
+  - **Journey scope.** `meetups: []`: every journey opens Your Communities,
+    whose dashboard reads the Meetups API, and joining lands on Home.
 
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.
