@@ -290,30 +290,28 @@ code joined the first bundle. The `available-to-call` browser journey passes.
 
 ### Slice 6: Steady journeys for the header and the community logo
 
-- **Status:** in progress
+- **Status:** merged in #255
 - **Merge:** on green
 
-Authorized by the user on Dec 13, 2026, at build start.
+Authorized by the user on Dec 13, 2026, at build start. Both journeys were
+reproduced and fixed at their cause (decision 3). `sticky-header.spec.ts:51`
+read the bar's resting height while the bar was still growing back, and now
+waits for it. `community-admin.spec.ts:5` exposed a product fault: a save
+confirmation raised as the one before it expired was cleared by the older
+one's timer. `useNotice` in `libs/platform/web/src/state.ts` now cancels
+that timer when the next confirmation is raised, and
+`libs/platform/web/src/notice.spec.tsx` covers it.
 
-**Outcome** Contributors stop rerunning CI for two journeys that fail without
-a change behind them (decision 3).
+Rules:
 
-- `sticky-header.spec.ts:51` is reported to measure the header while it is
-  still resizing. #240 and #243 each saw it fail on unmodified `master`.
-- `community-admin.spec.ts:5` is reported to fail while waiting for
-  "Community logo saved.".
-- The slice first reproduces each failure and records its cause. A cause in
-  the product, such as a confirmation that can leave before it is seen, is
-  fixed in the product.
-
-Files: `apps/web-e2e/src/sticky-header.spec.ts` and
-`apps/web-e2e/src/community-admin.spec.ts`. A product cause adds the shell
-header's files or the logo form in
-`libs/community-admin/web/src/community-settings.tsx`.
-
-**Verify** Each journey passes 30 times in a row locally with
-`--repeat-each=30`, and with four workers as CI runs them. The PR records the
-cause found for each.
+- Every save confirmation stays for its full four seconds, including one that
+  replaces or repeats the confirmation before it.
+- A journey measures an animated element only after waiting for the size it
+  should settle at; the end of the state that started the animation is not
+  the end of the animation.
+- A journey that reads its community's link gives each repeat its own account
+  and community, from `test.info().repeatEachIndex`, so it can be verified
+  with `--repeat-each` and with several workers.
 
 ### Slice 7: Migration specs under load
 

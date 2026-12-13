@@ -50,7 +50,9 @@ async function scrollPadding(page: Page) {
 
 test("on a desktop the bar shrinks to 44px, stays at the top, and docks the community tabs under it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
-  await signUp(page, "sticky-desktop@example.test");
+  // Each repeat of this journey (--repeat-each) gets its own account, so repeats can run side by side.
+  const repeat = test.info().repeatEachIndex;
+  await signUp(page, "sticky-desktop" + (repeat === 0 ? "" : "-" + String(repeat + 1)) + "@example.test");
   await createCommunity(page, "Sticky Desktop", "Sticky owner");
   const tabs = page.getByRole("navigation", { name: "Community", exact: true });
   await tabs.getByRole("link", { name: "Meetups", exact: true }).click();
