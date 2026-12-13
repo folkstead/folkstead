@@ -189,7 +189,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | M4 | A private video room per Meetup that opens 15 minutes early | Organizer pastes a meeting link | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 14 (decisions 2, 25, and 41) |
 | M5 | Optional description and a location name and address | Description and location | Done | |
 | M6 | Attendee names shown only with consent | Opt-in per reply | Done | |
-| M7 | Suggested times from saved free time, nearby days, and a fit for each invitee | Usual times saved; suggestions authorized | Partial | [Meeting slot discovery](meeting-slot-discovery.md) Slices 2–3. Suggestions use usual times, not exact hours (decision 3) |
+| M7 | Suggested times from saved free time, nearby days, and a fit for each invitee | Usual times, suggested times with counts, and decline reasons with totals for the organizer | Partial | [Meeting slot discovery](meeting-slot-discovery.md) Slices 2–3. Suggestions use usual times, not exact hours (decision 3) |
 | M8 | Propose another time and keep the Yes replies that still fit | Edit with change notices | Partial | *Check* how replies carry over a time change |
 | M9 | Weekly and daily series with this-date or future changes | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 15; design not started (decision 17) |
 | M10 | Add to Google Calendar or download a calendar file | Calendar download and phone calendar | Done | *Check* the Google Calendar link |
@@ -368,7 +368,7 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 
 | Step | Slice | Waits on | Rows |
 | --- | --- | --- | --- |
-| 17 | [Meeting slot discovery](meeting-slot-discovery.md) 3, decline reasons | Mockup review | M7 |
+| 17 | [Meeting slot discovery](meeting-slot-discovery.md) 3, decline reasons | Nothing | M7 |
 | 18 | [Meetup follow-ups](meetup-follow-ups.md) 8, arrival note | Nothing | M12 |
 | 19 | [Meetup follow-ups](meetup-follow-ups.md) 9, welcome buddies | Step 18 | M12 |
 | 20 | [Meetup follow-ups](meetup-follow-ups.md) 10, private feedback | Nothing | M13 |
