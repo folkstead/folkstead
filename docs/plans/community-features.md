@@ -1100,7 +1100,7 @@ and the browser journey at 320px and desktop width.
 
 ### Slice 8: Meetups
 
-- **Status:** in progress
+- **Status:** merged in #241
 - **Depends on:** Slice 7
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
