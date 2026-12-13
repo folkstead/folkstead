@@ -29,6 +29,12 @@ Contributors add a feature without editing the others.
 - **Every community pays for every feature.** The community frame checks Chat
   unread counts and loads Chat sounds for all communities, the shell runs Meetup
   calendar sync for everyone, and the web app is one bundle.
+- **The pattern keeps growing.** Available to call
+  ([#215](https://github.com/folkstead/folkstead/pull/215)) adds three entries
+  to that map: Members and Profile Dates import Usual Times for the badge, and
+  Usual Times imports Direct Messages to look up blocks. The directory entry
+  gains a field named for one feature, `availableToCall`. Celebrations (#221)
+  and Attendance sharing (#227) were built in the same run, before this plan.
 - **The right pattern exists once.** Meetups posts to Chat through `MEETUP_CHAT`,
   an interface Meetups owns, Chat implements, and the app wires, with a
   do-nothing `QuietMeetupChat`. Members receives its Message button from the
@@ -116,10 +122,13 @@ All confirmed by the user on Dec 13, 2026.
 
 ### Delivery
 
-26. **Foundation first** (Slices 1 to 3), then the conversion slices run
+26. **Nothing starts until the build run of Dec 13, 2026 is complete**,
+    including Available to call (#215), Celebrations (#221), and Attendance
+    sharing (#227). This plan converts what that run built.
+27. **Foundation first** (Slices 1 to 3), then the conversion slices run
     alongside parity work where files do not overlap. New parity features are
     built switchable from the start.
-27. **Mockups for the Features page, the switch-off confirmation, Navigation,
+28. **Mockups for the Features page, the switch-off confirmation, Navigation,
     and the staff page were approved in the planning thread.** They were not
     committed; each slice below describes its screen.
 
@@ -128,6 +137,10 @@ All confirmed by the user on Dec 13, 2026.
 ### Slice 1: Feature switches and the Features page
 
 - **Status:** proposed
+- **Depends on:** meeting-slot-discovery/4, chat-follow-ups/12,
+  meetup-follow-ups/17
+
+The dependencies are the unfinished slices of the build run in decision 26.
 
 Reference: Virtue Crew has no equivalent. Its tree at
 [`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee)
@@ -161,23 +174,34 @@ old link shows the unavailable page.
 ### Slice 2: Member badges, profile sections, and member settings
 
 - **Status:** proposed
-- **Depends on:** Slice 1
+- **Depends on:** Slice 1, meeting-slot-discovery/4
 
-**Outcome** An extra can add a badge to a Members row, a section to a profile,
-and a setting for the member, without Members or profiles importing it.
-[Available to call](meeting-slot-discovery.md#slice-4-available-to-call) is the
-first to use it. Build the two together if that slice is ready; otherwise this
-slice ships with a test feature only and members see no change.
+**Outcome** An owner can turn Available to call off for the community. An extra
+can add a badge to a Members row, a section to a profile, and a setting for the
+member, without Members or profiles importing it.
+
+[Available to call](meeting-slot-discovery.md#slice-4-available-to-call) was
+built in #215 before this plan, with direct imports. This slice converts it as
+the first extra:
 
 - The three extension points, composed on the server in one batch (20), with a
-  badge as data.
-- The visibility question and the lifecycle interface (23).
-- The lint rule in decision 17 for libraries tagged as extras.
+  badge as data. `availableToCall` leaves the directory entry and the shared
+  profile. The lookup from #215 already takes a batch of members.
+- The `settings` slot that #215 added to the profile editor becomes the member
+  settings extension point.
+- The visibility question and the lifecycle interface (23). The block lookup
+  moves from Direct Messages to core, so Usual Times no longer imports it.
+- Available to call becomes an extra with an owner switch. Existing communities
+  keep it on and new ones start with it off (8). A member's own opt-in is
+  unchanged.
+- The lint rule in decision 17 for libraries tagged as extras, which removes the
+  three map entries #215 added.
 - The shared test suite (25).
 
-**Verify** The suite against the test feature. API tests that an off feature
-adds nothing and runs no query, and that a batch of 50 members costs one query
-for each contributing feature.
+**Verify** The suite against Available to call, and its existing tests and
+journey unchanged in what they assert. API tests that with the feature off the
+directory adds nothing and runs no query for it, and that a batch of 50 members
+costs one query for each contributing feature.
 
 ### Slice 3: Tabs, Home, and background work from the feature records
 
@@ -262,6 +286,7 @@ intact, and that the record of changes is kept.
   contributes to, replacing Chat's import of Discussions. A message that carries
   a link to a Discussion shows a plain "no longer available" line when
   Discussions is off.
+- The existing setting for photos in Discussions becomes a sub-feature.
 
 **Verify** The shared suite, and a browser journey that turns Discussions off
 and opens an old Chat message that linked to one.
@@ -274,7 +299,7 @@ and opens an old Chat message that linked to one.
 **Outcome** An owner can turn Meetups off.
 
 - Meetups becomes a main area. Its sub-features are listed and decided in this
-  slice.
+  slice, including Attendance sharing (#227).
 - Meetup cards in Chat use the extension point from Slice 7.
 - Phone calendar sync, Home priorities, and dashboard entries follow the switch.
   Delayed attendance notices check it when they run (19).
@@ -302,12 +327,17 @@ with Chat off, and that nothing is posted. A browser journey with Chat off.
 - **Status:** proposed
 - **Depends on:** Slice 9
 
-**Outcome** Announcements, Direct Messages, Photos, and automatic posts are
-switches nested under Chat.
+**Outcome** Announcements, Direct Messages, Photos, automatic posts, and
+Celebrations (#221) are switches nested under Chat.
 
-- The existing Photos, Direct Messages, and automatic post settings move from
-  Privacy & Access and Automatic Posts to the Features page, keeping each
-  community's current choice.
+- The existing Direct Messages and automatic post settings, and the separate
+  photo settings for Community Chat and for direct messages, move from Privacy &
+  Access and Automatic Posts to the Features page, keeping each community's
+  current choice.
+- Photos in direct messages nests under Direct Messages, which nests under
+  Chat, so nesting goes three levels deep here.
+- The photo settings change meaning under decision 4: off hides photos already
+  sent, where today they stay visible. The PR names this change.
 - Direct Messages off now hides conversations (5). A community that has it off
   today sees old conversations disappear, so the PR names this change.
 

@@ -238,12 +238,10 @@ declines with a reason and the organizer sees the totals and the prompt.
 
 - **Status:** proposed
 - **Depends on:** Slice 1, [Phone and
-  Email](profile-fields.md#slice-b--phone-and-email), community-features/2
+  Email](profile-fields.md#slice-b--phone-and-email)
 - **Parity:** P5
 
-Proposed on Dec 12, 2026; not authorized. It is the first extra built on
-[community features](community-features.md): an owner turns it on for the
-community, off by default, before any member can opt in.
+Proposed on Dec 12, 2026; not authorized.
 
 Reference: the `available-to-call` topic in Virtue Crew's
 [`help-content.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx)
