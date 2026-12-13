@@ -8,7 +8,7 @@ import { chatReportDailyLimit } from "../../../../libs/contracts/src/chat-report
 import type {
   ChatReportItem, ChatReportListQuery, ChatReportPreview, ChatReportReceipt, ResolveChatReport, ResolveStaffChatReport,
 } from "../../../../libs/contracts/src/chat-report.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { chatMessageReport, chatPhoto, directMessageReport } from "../db/schema.js";
 import { activeCommunityMember } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
@@ -17,7 +17,7 @@ import { fingerprint } from "./chat.service.js";
 // Everything the reporting and review flows share. Reports about shared-feed messages and about direct messages
 // are stored in two tables and read only through these helpers, together, so reviewers see one list and the
 // limits hold across both. Report rows can never reach a timeline, changes, search, pins, or live events.
-export type ReportDatabase = Pick<AppDatabase, "select" | "insert" | "update">;
+export type ReportDatabase = Pick<Database, "select" | "insert" | "update">;
 type ReadDatabase = Pick<ReportDatabase, "select">;
 
 const day = 86_400_000;

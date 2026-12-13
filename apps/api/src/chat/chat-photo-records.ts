@@ -1,13 +1,13 @@
 import { ForbiddenException, HttpException, HttpStatus } from "@nestjs/common";
 import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { chatPhotoHourlyLimit } from "../../../../libs/contracts/src/chat.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { chatPhoto } from "../db/schema.js";
 import { community } from "#platform/api/schema";
 import { photoNotFound } from "./chat-photo-files.js";
 
-type ReadDatabase = Pick<AppDatabase, "select">;
-type WriteDatabase = Pick<AppDatabase, "select" | "update">;
+type ReadDatabase = Pick<Database, "select">;
+type WriteDatabase = Pick<Database, "select" | "update">;
 
 export function photosOn(db: ReadDatabase, communityId: string) {
   return db.select({ mode: community.chatPhotos }).from(community).where(eq(community.id, communityId)).get()?.mode === "on";

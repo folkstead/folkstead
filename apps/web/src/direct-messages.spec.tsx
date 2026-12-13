@@ -6,7 +6,7 @@ import { cannotSendNotice } from "./features/chat/direct-messages";
 import { chatDraft, clearChatDrafts } from "./features/chat/draft-store";
 import { router } from "./router";
 
-vi.mock("./auth-client", () => ({ auth: { signUp: { email: vi.fn() }, sendVerificationEmail: vi.fn(), signOut: vi.fn() } }));
+vi.mock("better-auth/client", () => ({ createAuthClient: () => ({ signUp: { email: vi.fn() }, sendVerificationEmail: vi.fn(), signOut: vi.fn() }) }));
 vi.mock("virtual:folkstead-changelog", () => ({ default: [] }));
 
 const container = document.createElement("div");

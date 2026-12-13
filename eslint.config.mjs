@@ -71,6 +71,28 @@ const libraryProjects = globSync("libs/*/*/tsconfig.json", { cwd: import.meta.di
     languageOptions: { parserOptions: { project: ["./" + library + "/tsconfig.json"] } }
   }));
 
+// Loading is shown with a spinner or skeleton, never with words. See docs/ui-style-guide.md, Feedback and States.
+const feedbackSyntax = [...["JSXText[value", "Literal[value", "TemplateElement[value.raw"].map((node) => ({
+  selector: node + loadingText + "]",
+  message: "Do not show loading text such as \"Loading…\". Use Spinner, Skeleton, or Button pending, and give it an accessible label (docs/ui-style-guide.md, Feedback and States)."
+})), {
+  selector: "JSXOpeningElement[name.name=\"p\"] > JSXAttribute[name.name=\"className\"] > Literal[value=/^error( |$)/]",
+  message: "Use InlineError from @folkstead/ui/controls for inline errors (docs/ui-style-guide.md, Feedback and States)."
+}];
+
+/**
+ * Route hooks resolve against the router the app registers, which a library cannot see, so in a library they return
+ * `any` unless they are given the route's own router type (`OwnRouter` in #platform/web).
+ */
+const routeHooks = "/^use(LoaderData|LoaderDeps|RouteContext|Params|Search|Match)$/";
+const routeHookSyntax = [
+  "CallExpression[callee.type=\"MemberExpression\"][callee.property.name=" + routeHooks + "]:not([typeArguments])",
+  "CallExpression[callee.type=\"Identifier\"][callee.name=" + routeHooks + "]:not([typeArguments])"
+].map((selector) => ({
+  selector,
+  message: "Give library route hooks the route's own router type, for example route.useLoaderData<OwnRouter<typeof route>>() (OwnRouter from #platform/web)."
+}));
+
 const noApps = { regex: "^(\\.\\./)+apps/", message: "Libraries must not import from apps." };
 const specsOnly = { name: "#platform/api-testing", message: "Only specs may import #platform/api-testing." };
 
@@ -96,18 +118,14 @@ export default tseslint.config(
   // The web build reads the release history kept with the tools; app source does not import tools.
   { files: ["apps/web/vite.config.ts"], rules: boundaries(String.raw`^\.\./\.\./tools/app-version-history\.ts$`) },
   {
-    // Loading is shown with a spinner or skeleton, never with words. See docs/ui-style-guide.md, Feedback and States.
     files: ["apps/web/src/**/*.tsx", "libs/ui/src/**/*.tsx", "libs/*/web/src/**/*.tsx"],
     ignores: ["**/*.spec.tsx"],
-    rules: {
-      "no-restricted-syntax": ["error", ...["JSXText[value", "Literal[value", "TemplateElement[value.raw"].map((node) => ({
-        selector: node + loadingText + "]",
-        message: "Do not show loading text such as \"Loading…\". Use Spinner, Skeleton, or Button pending, and give it an accessible label (docs/ui-style-guide.md, Feedback and States)."
-      })), {
-        selector: "JSXOpeningElement[name.name=\"p\"] > JSXAttribute[name.name=\"className\"] > Literal[value=/^error( |$)/]",
-        message: "Use InlineError from @folkstead/ui/controls for inline errors (docs/ui-style-guide.md, Feedback and States)."
-      }]
-    }
+    rules: { "no-restricted-syntax": ["error", ...feedbackSyntax] }
+  },
+  {
+    files: ["libs/*/web/src/**/*.ts", "libs/*/web/src/**/*.tsx"],
+    ignores: ["**/*.spec.ts", "**/*.spec.tsx"],
+    rules: { "no-restricted-syntax": ["error", ...feedbackSyntax, ...routeHookSyntax] }
   },
   {
     // The web app reaches shared libraries through their aliases, not by relative path.

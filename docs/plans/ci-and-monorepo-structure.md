@@ -725,6 +725,52 @@ Feature moves:
     CSS is byte-identical to `master`.
   - The Members page imports `Community` from the shared
     `@folkstead/contracts/community`, which stays shared after #176.
+- **Platform prep.** Before the remaining features move, the app code they
+  share moved to the platform libraries:
+  - `libs/platform/web`: posting times (`formatPostedAt`), the display mode,
+    the sign-in client, the last opened community, and `SignOut` and
+    `useSignOut` (from the Sign in route). Specs that replaced the sign-in
+    client now mock `better-auth/client`; the web test setup loads the library
+    in a hook, after a spec's mocks are registered.
+  - `libs/platform/api`: the `MAIL` token with the `MailService` and
+    `Message` interfaces (sending, the local inbox, and test capture stay in
+    the app), and the `APP_CONFIG` token. A library declares an interface of
+    only the configuration fields it reads, which the app's `AppConfig`
+    satisfies (for example Chat's photo files read `databasePath`).
+  - Chat, Conversations, Direct Messages, Invitations, Meetups, and Staff take
+    `SessionAuth` and `Database` instead of the app's `PlatformAuth` and
+    `AppDatabase`, which they used only as types.
+- **Typed route hooks in libraries.** A route hook (`useLoaderData`,
+  `useRouteContext`, `useParams`, `useSearch`, `useLoaderDeps`, `useMatch`)
+  resolves against the router the app registers, so in a library it returns
+  `any`. Pass the route's own router type instead:
+  `route.useLoaderData<OwnRouter<typeof route>>()` (`OwnRouter` from
+  `#platform/web`). It types the route's loader data, params, and search, and
+  the context it inherits from the parent route it was given (`SecureParent`,
+  `CommunityParent`). An explicit type argument stops `select` from being
+  inferred, so read fields from the result:
+  `route.useRouteContext<OwnRouter<typeof route>>().community`. Lint rejects a
+  route hook without a type argument anywhere in `libs/*/web`. Usual Times,
+  Communities, Members, and Profile Dates use it; Usual Times now takes
+  `SecureParent`, and the Communities Dashboard reads the account from the
+  route context instead of passing it through its loader.
+- **Remaining order** (from an import analysis at `a9bd3e9`, rechecked after
+  the prep):
+  1. `libs/messaging/{api,web}`: fingerprint, page cursor, wakeup stream,
+     Chat arrivals as one app-wide module, and mention resolution; on the web,
+     the draft store, message text, and mention suggestions.
+  2. Discussions (owns its thread and reply mention tables) and Direct
+     Messages (contracts and API only; the Direct Message report service and
+     its two routes move into Chat first, at the same paths), in parallel.
+  3. Meetups. Its calls into Chat go through a `MEETUP_CHAT` token and
+     interface (settle, withdraw all, arm, and meetup changed within the
+     caller's transaction), which Chat implements and the app wires.
+  4. Chat, including the Direct Message web pages, both report flows, photo
+     files, and scheduled posts. The staff schema stays in the app.
+  5. Invitations, including the join page.
+  6. Community Admin (web only).
+
+  Authentication and mail stay in the app.
 
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.

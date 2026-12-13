@@ -1,5 +1,6 @@
 import { notFound } from "@tanstack/react-router";
 import type { AnyRoute } from "@tanstack/react-router";
+import type { RouterCore } from "@tanstack/router-core";
 import type { Community } from "@folkstead/contracts/community";
 import { ApiError } from "./api";
 
@@ -55,3 +56,13 @@ export function chatSearchQuery(search: Record<string, unknown>): { q?: string; 
 
 /** The signed-in route that holds account pages and the community list. It has no path of its own. */
 export type SecureParent = ParentRoute<"/secure", "/", { email: string }, Record<never, never>>;
+
+/**
+ * Types a library route's hooks. They resolve against the app's registered router, which a library cannot see, so
+ * without this they return `any`. A router of the route alone resolves them against the route's own loader, context,
+ * params, and search, which it inherits from the parent route it was given:
+ * `route.useLoaderData<OwnRouter<typeof route>>()`. An explicit type argument stops `select` from being inferred, so
+ * read fields from the result: `route.useRouteContext<OwnRouter<typeof route>>().community`. Lint requires the type
+ * argument on route hooks in libraries.
+ */
+export type OwnRouter<TRoute extends AnyRoute> = RouterCore<TRoute, "never", boolean>;

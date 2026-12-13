@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { chatMessage } from "../db/schema.js";
 import { recordChatChange, reserveSequence } from "./feed-changes.js";
 
-type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export type NoticeRow = typeof chatMessage.$inferSelect;
 
 // Activity notices are chat_message rows with a notice kind. They take a feed sequence and change cursor like any
@@ -35,7 +35,7 @@ export function recordMemberJoined(tx: Transaction, communityId: string, memberI
   return insertNotice(tx, communityId, memberId, now, { noticeKind: "member-joined", noticeMeetupId: null, noticeShared: null });
 }
 
-export function liveAttendanceNotice(tx: Pick<AppDatabase, "select">, communityId: string, memberId: string, meetupId: string) {
+export function liveAttendanceNotice(tx: Pick<Database, "select">, communityId: string, memberId: string, meetupId: string) {
   return tx.select().from(chatMessage).where(and(
     eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"), eq(chatMessage.authorId, memberId),
     eq(chatMessage.noticeKind, "meetup-attendance"), eq(chatMessage.noticeMeetupId, meetupId), isNull(chatMessage.removedAt),

@@ -9,7 +9,10 @@ HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
 };
 
 // Remembered skeleton row counts are app memory; every test starts as a first visit.
-import { beforeEach } from "vitest";
-import { clearListMemory } from "#platform/web";
-
-beforeEach(clearListMemory);
+import { beforeEach, vi } from "vitest";
+import type * as Platform from "#platform/web";
+// The platform library loads inside the hook, after the spec has registered its mocks of the library's own modules.
+beforeEach(async () => {
+  const { clearListMemory } = await vi.importActual<typeof Platform>("#platform/web");
+  clearListMemory();
+});

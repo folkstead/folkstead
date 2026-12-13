@@ -3,19 +3,7 @@ import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import { SMTPServer } from "smtp-server";
 import type { AppConfig } from "../config.js";
-
-export const MAIL = Symbol("mail");
-
-export interface Message {
-  to: string;
-  subject: string;
-  text: string;
-}
-
-export interface MailService {
-  send(message: Message): Promise<void>;
-  close(): void;
-}
+import type { MailService, Message } from "#platform/api";
 
 export function createMailService(smtpUrl: string, from: string): MailService {
   const url = new URL(smtpUrl);

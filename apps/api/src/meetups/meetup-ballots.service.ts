@@ -7,7 +7,7 @@ import type {
   MeetupBallotTransition, MeetupBallotVote, MeetupBallotWriteResult,
 } from "../../../../libs/contracts/src/meetup-ballot.js";
 import { meetupJoinDetailsSchema } from "../../../../libs/contracts/src/meetup.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection } from "../db/schema.js";
 import { fingerprint, inputError, MeetupsService, timeChoice } from "./meetups.service.js";
 import { activeCommunityMember, MembershipGuard, DATABASE, validation } from "#platform/api";
@@ -63,7 +63,7 @@ const organizerName = sql<string | null>`case when ${activeCommunityMember()} th
 @Injectable()
 export class MeetupBallotsService {
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(MeetupsService) private readonly meetups: MeetupsService,
   ) {}
@@ -249,13 +249,13 @@ export class MeetupBallotsService {
     }
   }
 
-  private options(tx: Pick<AppDatabase, "select">, communityId: string, ballotId: string) {
+  private options(tx: Pick<Database, "select">, communityId: string, ballotId: string) {
     return tx.select().from(meetupBallotOption)
       .where(and(eq(meetupBallotOption.communityId, communityId), eq(meetupBallotOption.ballotId, ballotId)))
       .orderBy(asc(meetupBallotOption.startAt), asc(meetupBallotOption.id)).all();
   }
 
-  private find(tx: Pick<AppDatabase, "select">, communityId: string, id: string) {
+  private find(tx: Pick<Database, "select">, communityId: string, id: string) {
     const row = tx.select().from(meetupBallot).where(and(eq(meetupBallot.communityId, communityId), eq(meetupBallot.id, id))).get();
     if (!row) throw new NotFoundException({ code: "MEETUP_BALLOT_NOT_FOUND" });
     return row;

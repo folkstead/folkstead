@@ -12,7 +12,7 @@ import type {
 import { AttendanceNotices } from "../chat/attendance-notices.js";
 import { ChatFeedWakeups, recordChatChange } from "../chat/feed-changes.js";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
 import { activeCommunityAccount, activeCommunityMember, MembershipGuard, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
@@ -23,7 +23,7 @@ const minute = 60_000;
 const noticeLifetime = 30 * 24 * 60 * minute;
 type MeetupRow = typeof meetup.$inferSelect;
 type MeetupMember = typeof membership.$inferSelect;
-export type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type ViewerMembership = string | typeof membership.id;
 
 function currentReply(viewer: ViewerMembership) {
@@ -146,7 +146,7 @@ function summary(row: MeetupRow, organizerDisplayName: string | null): MeetupSum
 @Injectable()
 export class MeetupsService {
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(ChatFeedWakeups) private readonly chatWakeups: ChatFeedWakeups,
     @Inject(AttendanceNotices) private readonly attendance: AttendanceNotices,
@@ -327,7 +327,7 @@ export class MeetupsService {
     });
   }
 
-  shared(db: Pick<AppDatabase, "select">, accountId: string, communityId: string, id: string): SharedMeetup {
+  shared(db: Pick<Database, "select">, accountId: string, communityId: string, id: string): SharedMeetup {
     this.memberships.require(accountId, communityId);
     const row = this.find(db, communityId, id);
     return {
@@ -539,7 +539,7 @@ export class MeetupsService {
     else tx.insert(meetupRsvp).values({ ...scope, ...values }).run();
   }
 
-  private find(tx: Pick<AppDatabase, "select">, communityId: string, id: string) {
+  private find(tx: Pick<Database, "select">, communityId: string, id: string) {
     const row = tx.select().from(meetup).where(and(eq(meetup.communityId, communityId), eq(meetup.id, id))).get();
     if (!row) throw new NotFoundException({ code: "MEETUP_NOT_FOUND" });
     return row;

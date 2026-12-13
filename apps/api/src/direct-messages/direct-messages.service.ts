@@ -13,13 +13,13 @@ import type {
 import { fingerprint } from "../chat/chat.service.js";
 import { ChatArrivals } from "../chat/feed-changes.js";
 import { encodePageCursor, pageCursor } from "../chat/page-cursor.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { activeCommunityMember, missingCommunity, DATABASE } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMutation, directMute, directReadPosition } from "../db/schema.js";
 
-type ReadDatabase = Pick<AppDatabase, "select">;
-type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type ReadDatabase = Pick<Database, "select">;
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Member = typeof membership.$inferSelect;
 type ConversationRow = typeof directConversation.$inferSelect;
 type MessageRow = typeof directMessage.$inferSelect;
@@ -114,7 +114,7 @@ export class DirectMessageWakeups {
 @Injectable()
 export class DirectMessagesService {
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(DATABASE) private readonly db: Database,
     @Inject(DirectMessageWakeups) private readonly wakeups: DirectMessageWakeups,
     @Inject(ChatArrivals) private readonly arrivals: ChatArrivals,
   ) {}

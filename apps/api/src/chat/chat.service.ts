@@ -8,7 +8,7 @@ import type {
 import type { MentionSuggestionsQuery } from "../../../../libs/contracts/src/mention.js";
 import type { CommunityUnreadTotals, DashboardUnreadCommunities } from "#communities/contracts";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { messageExcerpt } from "../../../../libs/contracts/src/message-markdown.js";
 import { chatMeetupQuote, chatPhotoQuote, chatQuoteExcerptLength, chatThreadQuote } from "../../../../libs/contracts/src/chat.js";
 import { chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition, meetup } from "../db/schema.js";
@@ -22,8 +22,8 @@ import { activeCommunityAccount, activeCommunityMember, DATABASE } from "#platfo
 import { community, communityLogo, membership, user } from "#platform/api/schema";
 import { encodePageCursor, pageCursor } from "./page-cursor.js";
 
-type ReadDatabase = Pick<AppDatabase, "select">;
-type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type ReadDatabase = Pick<Database, "select">;
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Member = typeof membership.$inferSelect;
 
 export function fingerprint(value: object) {
@@ -100,7 +100,7 @@ function unreadCounts(db: ReadDatabase, member: Member): ChatUnreadSummary {
 @Injectable()
 export class ChatService {
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(DATABASE) private readonly db: Database,
     @Inject(MeetupsService) private readonly meetups: MeetupsService,
     @Inject(ConversationsService) private readonly conversations: ConversationsService,
     @Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups,

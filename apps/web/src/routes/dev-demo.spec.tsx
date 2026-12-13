@@ -63,7 +63,7 @@ it("saves the native session to disk before leaving the page when entering as a 
     return Promise.resolve(Response.json({ seeded: true }));
   });
   vi.stubGlobal("fetch", fetcher);
-  vi.stubGlobal("location", { assign: (url: string) => order.push("assign " + url) });
+  vi.stubGlobal("location", { origin: "http://localhost", assign: (url: string) => order.push("assign " + url) });
   vi.resetModules();
   vi.doMock("#platform/web", async (importOriginal) => {
     const original = await importOriginal<typeof Platform>();

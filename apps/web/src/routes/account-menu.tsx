@@ -2,10 +2,9 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { staffSessionSchema } from "@folkstead/contracts/chat-report";
-import { api } from "#platform/web";
+import { api, useSignOut } from "#platform/web";
 import { useChangelogDialog } from "../changelog";
 import { useDisclosure } from "../menu";
-import { useSignOut } from "./auth";
 import { InlineError } from "@folkstead/ui/controls";
 
 /** Who is signed in, and the account actions that do not belong in the page header. Communities live in the switcher. */

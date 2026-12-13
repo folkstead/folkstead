@@ -8,24 +8,26 @@ import {
 } from "../chat/chat-report-records.js";
 import type { ReportDatabase } from "../chat/chat-report-records.js";
 import { fingerprint } from "../chat/chat.service.js";
-import { APP_CONFIG } from "../config.js";
-import type { AppConfig } from "../config.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { directMessageReport } from "../db/schema.js";
 import { DirectMessagesService, missingDirectMessage } from "./direct-messages.service.js";
-import { DATABASE } from "#platform/api";
+import { APP_CONFIG, DATABASE } from "#platform/api";
 import type { Participant } from "./direct-messages.service.js";
 
 const day = 86_400_000;
 
 // Reporting a direct message follows the shared-feed reporting rules. The evidence is that one message's text,
 // and the report keeps no link to the rest of the conversation for reviewers.
+interface ReportConfig {
+  staffEmails: readonly string[];
+}
+
 @Injectable()
 export class DirectMessageReportsService {
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(DATABASE) private readonly db: Database,
     @Inject(DirectMessagesService) private readonly directMessages: DirectMessagesService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(APP_CONFIG) private readonly config: ReportConfig,
   ) {}
 
   preview(accountId: string, communityId: string, conversationId: string, messageId: string): ChatReportPreview {

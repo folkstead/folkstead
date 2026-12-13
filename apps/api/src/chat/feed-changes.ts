@@ -2,10 +2,10 @@ import { EventEmitter } from "node:events";
 import { Injectable, Module } from "@nestjs/common";
 import { and, eq, sql } from "drizzle-orm";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { chatChange, chatFeedHead } from "../db/schema.js";
 
-type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export function recordChatChange(
   tx: Transaction,

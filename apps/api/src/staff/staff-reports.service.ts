@@ -6,11 +6,10 @@ import type {
 } from "../../../../libs/contracts/src/chat-report.js";
 import { findReport, isExpired, missingReport, projectReport, purgeExpiredChatReports, reportPage, resolveReport, staffReports } from "../chat/chat-report-records.js";
 import type { JoinedReport, ReportDatabase, ReportRecord } from "../chat/chat-report-records.js";
-import { APP_CONFIG } from "../config.js";
 import type { AppConfig } from "../config.js";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { chatPhoto, staffAccessLog } from "../db/schema.js";
-import { DATABASE } from "#platform/api";
+import { APP_CONFIG, DATABASE } from "#platform/api";
 import { user } from "#platform/api/schema";
 import { ChatPhotoFiles, photoNotFound } from "../chat/chat-photo-files.js";
 
@@ -23,7 +22,7 @@ function project(row: JoinedReport, now: Date): StaffChatReportItem {
 @Injectable()
 export class StaffReportsService {
   constructor(
-    @Inject(DATABASE) private readonly db: AppDatabase,
+    @Inject(DATABASE) private readonly db: Database,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(ChatPhotoFiles) private readonly photoFiles: ChatPhotoFiles,
   ) {}
