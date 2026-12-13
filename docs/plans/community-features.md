@@ -312,7 +312,7 @@ Direct Messages, and the in-place confirmation used to suspend a member.
 
 ### Slice 2: Member badges and member settings
 
-- **Status:** in progress
+- **Status:** merged in #235
 - **Depends on:** Slice 1, meeting-slot-discovery/4
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
