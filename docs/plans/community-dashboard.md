@@ -1,6 +1,6 @@
 # Community Dashboard
 
-Status: Slice 1 merged in PR #34. Slice 2 merged in PR #48. Slice 3 merged in PR #49. Slice 4 remains proposed.
+Status: active. Slices 1 to 3 have shipped. Slice 4 remains proposed.
 
 [Planning index](../plans.md) · [Communities Dashboard](communities-dashboard.md) ·
 [First community journey](first-community-journey.md) ·
@@ -16,13 +16,6 @@ overview for active memberships. Community Home uses the selected community and
 the member's identity in that community.
 
 ## Slices
-
-| Slice | Member outcome | Prerequisites |
-| --- | --- | --- |
-| [1. Home and Meetup Priorities](#slice-1--home-and-meetup-priorities) | Open a community, get oriented, see its next Meetup and proposals awaiting a reply, and jump to the full view | Existing Welcome, community shell, and Upcoming Meetup priorities |
-| [2. Unread Announcements and Chat](#slice-2--unread-announcements-and-chat) | See which feeds have unread activity and resume the right feed | Slice 1 and the existing Announcements and Chat read positions |
-| [3. Updates to Your Meetups](#slice-3--updates-to-your-meetups) | See relevant schedule changes and cancellations when opening Home | Slice 1 and [Meetup change notices](meetup-follow-ups.md#3-meetup-change-notices) |
-| [4. Recent Community Activity](#slice-4--recent-community-activity) | Catch up on a short list of community updates with links back to the source | Slices 1–2 and a decision that the feed adds value beyond those summaries |
 
 Start with Slice 1 and use a separate implementation thread for each slice.
 Slices 2 and 3 can ship independently after Slice 1. Review Home in use before
@@ -54,6 +47,9 @@ choosing whether to build Slice 4.
   [Activity selection](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/home.ts#L24-L88)
 
 ## Slice 1 — Home and Meetup Priorities
+
+Status: merged in #34. Depends on: existing Welcome, community shell, and
+Upcoming Meetup priorities.
 
 **Approved entry behavior.** Evolve Welcome into Home at `/c/:slug/home`.
 Use Home in the existing desktop and phone navigation slot and open it from
@@ -118,6 +114,9 @@ the bottom navigation.
   browser journey and isolation suite for implementation.
 
 ## Slice 2 — Unread Announcements and Chat
+
+Status: merged in #48. Depends on: Slice 1, the existing Announcements and Chat
+read positions.
 
 Home shows **Announcements & Chat** under Needs Your Reply: one row for
 Announcements and one for Community Chat. Each row links to its feed in the
@@ -185,6 +184,9 @@ and the refresh on focus. It differs on purpose:
   navigation. Review light and dark, and each community palette.
 
 ## Slice 3 — Updates to Your Meetups
+
+Status: merged in #49. Depends on: Slice 1, [Meetup change
+notices](meetup-follow-ups.md#3-meetup-change-notices).
 
 Home shows **Updates to Your Meetups** under Next Meetup when the member has
 [Meetup change notices](meetup-follow-ups.md#3-meetup-change-notices). Each
@@ -277,6 +279,9 @@ patterns above. It differs on purpose:
   the bottom navigation. Review light and dark, and each community palette.
 
 ## Slice 4 — Recent Community Activity
+
+Status: proposed. Depends on: Slice 1, Slice 2. Gates: a decision that the feed
+adds value beyond those summaries. Parity: H4.
 
 Consider a bounded, newest-first list of recent Announcements and Meetup
 posts, with each entry linking to an authorized source. Decide the event

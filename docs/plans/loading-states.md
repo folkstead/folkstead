@@ -1,6 +1,6 @@
 # Loading States
 
-Status: Implemented (app-wide audit and shared controls).
+Status: complete. App-wide audit and shared controls are implemented.
 
 ## Decisions
 

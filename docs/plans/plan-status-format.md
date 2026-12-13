@@ -1,9 +1,9 @@
 # Plan status format
 
-Status: Proposed on Dec 12, 2026. Not authorized. Implementation waits until
-the [CI conflicts and monorepo structure](ci-and-monorepo-structure.md) and
-[React reuse cleanup](react-reuse-cleanup.md) runs finish, because Slice 1
-changes CI, adds a tool to the Nx workspace, and touches both plans.
+Status: active. Proposed on Dec 12, 2026. Slice 1 started after the
+[CI conflicts and monorepo structure](ci-and-monorepo-structure.md) and
+[React reuse cleanup](react-reuse-cleanup.md) runs finished, because it changes
+CI, adds a tool to the Nx workspace, and touches both plans.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md)
 
@@ -28,7 +28,7 @@ Three problems remain:
 
 ## Proposal
 
-### Slice status lives only in its section
+### Each slice section holds its status
 
 Each slice section starts with one status line from a fixed set of words:
 
@@ -126,7 +126,7 @@ touches them.
 
 ### Slice 1: Status rules and check
 
-Status: proposed. Depends on: the CI and React reuse runs finishing.
+Status: in progress.
 
 The tool's format check lands in the Hygiene job. Every plan's slice sections
 get a valid status line, slice tables are removed, the stale lines above are

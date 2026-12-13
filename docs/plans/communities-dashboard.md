@@ -1,7 +1,6 @@
 # Communities Dashboard
 
-Status: Slice 1 merged in PR #24. Slice 2 merged in PR #27. Slice 3 merged in PR #31.
-Slice 4 merged in PR #141.
+Status: complete. All four slices have shipped.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) ·
 [First community journey](first-community-journey.md) ·
@@ -21,19 +20,15 @@ Use the caller's active memberships as the initial meaning of “subscribed.”
 Include communities where the caller is a member or owner under the same
 eligibility rules. The first slice needs no additional follow settings.
 
-## Slice order
-
-| Slice | Member outcome | Prerequisites |
-| --- | --- | --- |
-| [1. Meetup overview](#slice-1--meetup-overview) | See upcoming Meetups and proposals that need a reply across communities | Existing community memberships and Meetup priorities |
-| [2. Unread Announcements](#slice-2--unread-announcements) | See which communities have new Announcements and open the relevant feed | Dashboard Slice 1 and Community Chat Slice 1 |
-| [3. Unread Community Chat](#slice-3--unread-community-chat) | See which communities have unread Chat activity and pick up where you left off | Dashboard Slice 2 and Community Chat Slice 1 |
-| [4. Agenda layout and community marks](#slice-4--agenda-layout-and-community-marks) | Read the week as a day-by-day agenda and tell communities apart by their mark | Dashboard Slice 3 |
+## Delivery order
 
 Deliver and review one slice at a time. Meetups shipped first, followed by
 Announcements. Slice 3 was approved for implementation after Slice 2 merged.
 
 ## Slice 1 — Meetup overview
+
+Status: merged in #24. Depends on: existing community memberships and Meetup
+priorities.
 
 **Upcoming Meetups** shows the next five confirmed Meetups across eligible
 communities, ordered by soonest start, regardless of the member's RSVP.
@@ -96,6 +91,9 @@ route, states, and source links.
 
 ## Slice 2 — Unread Announcements
 
+Status: merged in #27. Depends on: Slice 1, [Community Chat Slice
+1](community-chat.md#slice-1--community-chat-and-announcements).
+
 Add **Unread Announcements** to the dashboard after
 [Community Chat Slice 1](community-chat.md#slice-1--community-chat-and-announcements)
 ships. List communities with unread Announcements and link each one to its
@@ -119,6 +117,9 @@ memberships, showing only community names and feed links so the dashboard stays
 scannable and message content remains in the authorized feed.
 
 ## Slice 3 — Unread Community Chat
+
+Status: merged in #31. Depends on: Slice 2, [Community Chat Slice
+1](community-chat.md#slice-1--community-chat-and-announcements).
 
 Add **Unread Community Chat** as a separate section after reviewing the
 Announcements slice. List communities with unread Community Chat and link
@@ -144,7 +145,7 @@ has cleared.
 
 ## Slice 4 — Agenda layout and community marks
 
-Status: merged in PR #141. Approved as the "C · Agenda"
+Status: merged in #141. Depends on: Slice 3. Approved as the "C · Agenda"
 design of a three-variant mockup review.
 
 Redesign the page so the week reads like an agenda and each row says which

@@ -1,6 +1,6 @@
 # Virtue Crew migration
 
-Status: Proposed design. Product decisions confirmed on Dec 11, 2026 are listed
+Status: proposed. Product decisions confirmed on Dec 11, 2026 are listed
 below. No import tool, rehearsal, data copy, or cutover is authorized, and
 Virtue Crew's data must not be read or copied under this plan until one is.
 

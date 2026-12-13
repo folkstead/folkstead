@@ -1,28 +1,12 @@
 # CI conflicts and monorepo structure
 
-Status: Implemented. Proposed on Dec 12, 2026, from a review of `master` at
+Status: complete. Proposed on Dec 12, 2026, from a review of `master` at
 `ccebf01`; the user settled the open questions the same day (see
 [Decisions](#decisions)) and authorized every slice, one PR per slice,
 coordinated with the [React reuse cleanup](react-reuse-cleanup.md) slices.
-All 13 slices merged by Dec 13, 2026. The user reviewed the Slice 10 record
-and chose "prep first, then Slice 11"; Slice 13's hosting was authorized
-separately; Slice 12 started before Slice 11 finished (see Slice 12).
-
-| Slice | Status |
-| --- | --- |
-| 1. Planning index without status | Merged in [#148](https://github.com/folkstead/folkstead/pull/148) |
-| 2. Migration journal | Merged in [#151](https://github.com/folkstead/folkstead/pull/151) |
-| 3. Schema by feature | Merged in [#150](https://github.com/folkstead/folkstead/pull/150) |
-| 4. Routes by feature | Merged in [#170](https://github.com/folkstead/folkstead/pull/170) |
-| 5. Styles by feature | Merged in [#154](https://github.com/folkstead/folkstead/pull/154) |
-| 6. Journey spec and demo seed by feature | Merged in [#160](https://github.com/folkstead/folkstead/pull/160) |
-| 7. Browser journeys on parallel runners | Merged in [#149](https://github.com/folkstead/folkstead/pull/149) |
-| 8. `contracts` and `ui` as Nx projects | Merged in [#156](https://github.com/folkstead/folkstead/pull/156) |
-| 9. Module boundary lint | Merged in [#162](https://github.com/folkstead/folkstead/pull/162) |
-| 10. Feature library pilot | Merged in [#171](https://github.com/folkstead/folkstead/pull/171) |
-| 11. Remaining feature libraries | Merged: prep [#172](https://github.com/folkstead/folkstead/pull/172), [#173](https://github.com/folkstead/folkstead/pull/173), [#174](https://github.com/folkstead/folkstead/pull/174); features [#175](https://github.com/folkstead/folkstead/pull/175)–[#178](https://github.com/folkstead/folkstead/pull/178), [#192](https://github.com/folkstead/folkstead/pull/192), [#196](https://github.com/folkstead/folkstead/pull/196)–[#198](https://github.com/folkstead/folkstead/pull/198), [#200](https://github.com/folkstead/folkstead/pull/200)–[#202](https://github.com/folkstead/folkstead/pull/202) |
-| 12. Browser journeys scoped by feature | Merged in [#189](https://github.com/folkstead/folkstead/pull/189) |
-| 13. Remote cache | Merged: spike [#153](https://github.com/folkstead/folkstead/pull/153), Option B [#159](https://github.com/folkstead/folkstead/pull/159) (fix [#161](https://github.com/folkstead/folkstead/pull/161)), Option A [#164](https://github.com/folkstead/folkstead/pull/164) (fix [#168](https://github.com/folkstead/folkstead/pull/168)) |
+The user reviewed the Slice 10 record and chose "prep first, then Slice 11";
+Slice 13's hosting was authorized separately; Slice 12 started before Slice 11
+finished (see Slice 12).
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) · [Architecture](architecture.md) · [Deployment](deployment.md)
 
@@ -87,14 +71,15 @@ Step times from a successful `master` run at `ccebf01`:
 
 One PR per slice, each from fresh `master`. Slices 1–7 are independent of each
 other. Slices 3–6 touch files the [React reuse cleanup](react-reuse-cleanup.md)
-is still changing; see [Order](#order).
+was still changing; see [Order](#order).
 
 ### Conflicts
 
-**1. Planning index without status.** Contributors stop editing
-`docs/plans.md` when a slice merges.
+### 1. Planning index without status
 
-Status: implemented in [#148](https://github.com/folkstead/folkstead/pull/148).
+Status: merged in #148.
+
+Contributors stop editing `docs/plans.md` when a slice merges.
 
 - Reduce the index table to Document and Read when. Each plan already carries
   its own Status line; that becomes the only place status lives.
@@ -104,8 +89,11 @@ Status: implemented in [#148](https://github.com/folkstead/folkstead/pull/148).
 - Verify: the index has no status text, every plan it links has a Status line,
   and all links resolve.
 
-**2. Migration journal.** Two PRs that each add a migration merge without a
-journal conflict.
+### 2. Migration journal
+
+Status: merged in #151.
+
+Two PRs that each add a migration merge without a journal conflict.
 
 - Spike first, with a written result in this plan. If Drizzle v1 is stable
   for SQLite, move to it; if it is still in beta, use the script below and
@@ -122,8 +110,6 @@ journal conflict.
 - This touches how the deployed database is migrated. The PR must show the
   release smoke test and the backup and restore test passing, and a migration
   run against a copy of a database created by the current release.
-
-Status: implemented in #151.
 
 **Spike result (Dec 12, 2026).** v1 is not stable, so the slice keeps 0.x
 and adds the renumber script. Revisit v1 when it is released as stable.
@@ -180,10 +166,11 @@ required `CI` gate reruns it whenever a migration changes. It fails on:
 A rebase still reports a text conflict in the journal. The script turns
 resolving it into one command and makes a wrong resolution fail CI.
 
-**3. Schema by feature.** A slice that adds a Chat table no longer edits the
-file a Meetup slice edits.
+### 3. Schema by feature
 
-Status: implemented in [#150](https://github.com/folkstead/folkstead/pull/150).
+Status: merged in #150.
+
+A slice that adds a Chat table no longer edits the file a Meetup slice edits.
 
 - Move tables into `apps/api/src/db/schema/<feature>.ts` with an index file
   that re-exports them; point `drizzle.config.ts` at the folder.
@@ -204,7 +191,12 @@ Status: implemented in [#150](https://github.com/folkstead/folkstead/pull/150).
   `drizzle-kit generate` reports no changes. A new table goes in its feature's
   file, or a new file added to the index.
 
-**4. Routes by feature.** A new screen is registered in its feature's folder.
+### 4. Routes by feature
+
+Status: merged in #170. Depends on: [React reuse
+cleanup](react-reuse-cleanup.md#slice-8-discussions-folder).
+
+A new screen is registered in its feature's folder.
 
 - Each feature exports its route definitions; `router.tsx` keeps the root, the
   shell, and the composition.
@@ -215,8 +207,6 @@ Status: implemented in [#150](https://github.com/folkstead/folkstead/pull/150).
   parent route and returns its routes, so features never import the router.
 - Verify: every existing path still resolves, and unit tests and browser
   journeys pass unchanged.
-
-Status: implemented in #170.
 
 - Each feature folder has a `routes.tsx`: `discussionRoutes`, `meetupRoutes`,
   `chatRoutes`, and `profileRoutes` take the community route; Community Admin
@@ -245,14 +235,16 @@ Status: implemented in #170.
   and after the move with the same 50 routes, so each still has the same
   parent and address.
 
-**5. Styles by feature.** A feature's styles live beside its components.
+### 5. Styles by feature
+
+Status: merged in #154.
+
+A feature's styles live beside its components.
 
 - Split `styles.css` into per-feature files imported by each feature's entry,
   keeping shell and shared rules where they are. `libs/ui` is unchanged.
 - The cascade order must not change. Verify with the browser journeys, plus a
   manual pass of each screen at desktop and phone width in light and dark.
-
-Status: implemented in #154.
 
 As implemented, each single-feature block of `styles.css` moved to a file
 beside its feature: `changelog.css`; `routes/communities-dashboard.css`,
@@ -280,7 +272,10 @@ imports stay in `styles.css`.
   their own `@media` block in `chat-phone.css`, and the minifier merges it with
   its neighbour, so the output there is unchanged.
 
-**6. Journey spec and demo seed by feature.**
+### 6. Journey spec and demo seed by feature
+
+Status: merged in #160. Depends on: [React reuse
+cleanup](react-reuse-cleanup.md#slice-3-inlineerror).
 
 - Split `journey.spec.tsx` into one spec per feature beside that feature, with
   shared setup in one helper. The count of tests stays the same.
@@ -289,7 +284,7 @@ imports stay in `styles.css`.
 - Verify: same test names and count before and after; demo data is identical
   (`demo.spec.ts` passes unchanged).
 
-Status: implemented in [#160](https://github.com/folkstead/folkstead/pull/160). As implemented: the journey specs are named
+As implemented: the journey specs are named
 `<area>.journey.spec.tsx` and sit beside the code they cover:
 `features/meetups/meetups` and `ballots`, `features/community-admin/community-admin`,
 `features/chat/chat-reports`, `features/usual-times/suggested-times`, and, for
@@ -318,10 +313,11 @@ and after.
 
 ### CI time
 
-**7. Browser journeys on parallel runners.** The longest step drops from about
-7.5 minutes to about 2.5.
+### 7. Browser journeys on parallel runners
 
-Status: implemented in [#149](https://github.com/folkstead/folkstead/pull/149).
+Status: merged in #149.
+
+The longest step drops from about 7.5 minutes to about 2.5.
 
 - Run the journeys as a matrix of four jobs using Playwright's `--shard`, each
   through the Nx target so each shard is cached on its own inputs.
@@ -351,8 +347,12 @@ As implemented ([#149](https://github.com/folkstead/folkstead/pull/149)):
 
 ### Granular projects
 
-**8. `contracts` and `ui` as Nx projects.** A change to `libs/ui` no longer
-reruns API tasks.
+### 8. `contracts` and `ui` as Nx projects
+
+Status: merged in #156. Depends on: [React reuse
+cleanup](react-reuse-cleanup.md#slice-3-inlineerror).
+
+A change to `libs/ui` no longer reruns API tasks.
 
 - Give each a `project.json` with its own lint and type check targets, and
   move its specs to a test target of its own.
@@ -362,7 +362,7 @@ reruns API tasks.
   change to `libs/ui` leaves `api` tasks cached; a change to `libs/contracts`
   reruns both apps.
 
-As implemented: Status: implemented in [#156](https://github.com/folkstead/folkstead/pull/156).
+As implemented:
 
 - `libs/contracts` and `libs/ui` each have a `project.json` with lint and type
   check targets and a `tsconfig.json` of their own: contracts are checked as
@@ -381,15 +381,16 @@ As implemented: Status: implemented in [#156](https://github.com/folkstead/folks
   for either through `web`. Unit tests unchanged: web 787, API 595, tools 27,
   deploy 11.
 
-**9. Module boundary lint.** The dependency rules are enforced before
-features are moved.
+### 9. Module boundary lint
+
+Status: merged in #162. Depends on: Slice 8.
+
+The dependency rules are enforced before features are moved.
 
 - Add `@nx/eslint-plugin`'s module boundary rule with tags for layer
   (`web`, `api`, `contracts`, `ui`) and feature. No circular dependencies; a
   feature reaches another feature only through that feature's entry point.
 - Verify: a deliberate cross-layer import fails lint.
-
-Status: implemented in [#162](https://github.com/folkstead/folkstead/pull/162).
 
 - Every project has a layer tag: `layer:web`, `api`, `e2e`, `native`, `ui`,
   `contracts`, `tools`, `deploy`. `eslint.config.mjs` turns on
@@ -422,8 +423,11 @@ Status: implemented in [#162](https://github.com/folkstead/folkstead/pull/162).
   and `apps/web` source from `apps/web-e2e` each failed with the rule's
   message, and were removed. Existing lint rules unchanged.
 
-**10. Feature library pilot.** One feature moves end to end, and the result
-decides Slice 11.
+### 10. Feature library pilot
+
+Status: merged in #171. Depends on: Slice 9.
+
+One feature moves end to end, and the result decides Slice 11.
 
 - Move Usual Times, the smallest feature with web, API, and contract parts,
   into `libs/usual-times/{web,api,contracts}`. Apps keep the shell, routing
@@ -435,8 +439,6 @@ decides Slice 11.
   feature and a change outside it.
 - Verify: a change inside the feature reruns only its projects and the apps;
   a change to another feature leaves its tasks cached.
-
-Status: implemented in [#171](https://github.com/folkstead/folkstead/pull/171).
 
 As implemented:
 
@@ -581,9 +583,15 @@ the 11 API Usual Times tests, 10 moved and 1 became the app privacy test; none
 were dropped. Browser journeys: 71 passed locally. Smoke: Usual Times at 390px and
 1280px with demo data, saving a cell and reloading.
 
-**11. Remaining feature libraries.** One PR per feature: Chat, Meetups,
-Profile Dates, Community Admin, Discussions, Direct Messages, Members,
-Invitations, Communities.
+### 11. Remaining feature libraries
+
+Status: merged in #172, #173, #174, #175, #176, #177, #178, #192, #196, #197,
+#198, #200, #201 and #202. Depends on: Slice 10, the user's review of the Slice
+10 record, Slice 3, Slice 4, Slice 5, Slice 6, [React reuse cleanup](react-reuse-cleanup.md#slice-5-chat-thread-parts), [React reuse cleanup](react-reuse-cleanup.md#slice-6-chat-thread-hooks), [React reuse cleanup](react-reuse-cleanup.md#slice-7-profile-fields-settings), [React reuse cleanup](react-reuse-cleanup.md#slice-8-discussions-folder). Prep
+was #172, #173 and #174; the features and platform libraries followed.
+
+One PR per feature: Chat, Meetups, Profile Dates, Community Admin,
+Discussions, Direct Messages, Members, Invitations, Communities.
 
 - Proceed only if the Slice 10 record supports it. Each move rewrites many
   import paths, so schedule each feature when no slice for it is in flight.
@@ -1043,10 +1051,13 @@ Feature moves:
   - Since Slice 12, a PR inside a feature also skips the browser journeys
     listed for that feature.
 
-**12. Browser journeys scoped by feature.** A PR that changes one feature
-runs that feature's journeys and the cross-feature ones.
+### 12. Browser journeys scoped by feature
 
-Status: implemented in [#189](https://github.com/folkstead/folkstead/pull/189).
+Status: merged in #189. Depends on: Slice 7, Slice 9, the features already
+moved by Slice 11 (see the order change below).
+
+A PR that changes one feature runs that feature's journeys and the
+cross-feature ones.
 
 - Group the specs into per-feature targets whose inputs are that feature's
   libraries plus the shell and shared libraries. Isolation, first community,
@@ -1145,16 +1156,22 @@ As implemented:
 
 ### Remote cache
 
-Status: Option B implemented in [#159](https://github.com/folkstead/folkstead/pull/159);
-Option A implemented in [#164](https://github.com/folkstead/folkstead/pull/164)
+Option B is implemented in [#159](https://github.com/folkstead/folkstead/pull/159);
+Option A is implemented in [#164](https://github.com/folkstead/folkstead/pull/164)
 (see [Option A as implemented](#option-a-as-implemented)).
 The spike is in [#153](https://github.com/folkstead/folkstead/pull/153). On
 Dec 12, 2026 the user chose B now, then A, and authorized A's hosting
 resources to follow in their own slice (see [Decision](#decision) and
 [Option B as implemented](#option-b-as-implemented)).
 
-**13. Remote cache.** The `master` run after a merge reuses the queue's
-results for the same commit instead of repeating them.
+### 13. Remote cache
+
+Status: merged in #153, #159, #161, #164 and #168. Depends on: Slice 7 for the
+spike, and hosting authorization for the bucket. The spike was #153, Option B
+#159 (fix #161), and Option A #164 (fix #168).
+
+The `master` run after a merge reuses the queue's results for the same commit
+instead of repeating them.
 
 - Spike first. Findings so far:
   - Nx's bucket plugins (`@nx/s3-cache`, `@nx/gcs-cache`) are free with an
@@ -1456,7 +1473,7 @@ commit instead of repeating the checks job and the journey shards.
 
 #### Option A as implemented
 
-Status: Option A implemented in [#164](https://github.com/folkstead/folkstead/pull/164).
+Option A is implemented in [#164](https://github.com/folkstead/folkstead/pull/164).
 PR, merge queue, and `master` runs of the checks job and the journey shards
 share task results through an Nx remote cache server on Cloud Run. B's
 queue-verdict skip and #161's release and deploy conditions are unchanged.
@@ -1529,32 +1546,17 @@ queue-verdict skip and #161's release and deploy conditions are unchanged.
 
 ## Order
 
-These slices run together with React reuse cleanup Slices 3–8 (R3–R8 below),
-at most four slice threads at a time. A slice starts when everything in its
-"After" column has merged. When more slices are ready than there are free
-threads, take them in table order.
-
-| Slice | After | Shares files with |
-| --- | --- | --- |
-| 1. Planning index | Nothing | Every open PR, through `docs/plans.md` |
-| 7. Parallel runners | Nothing | Other workflow changes |
-| R3. `InlineError` | Nothing (in progress) | 34 web files, `eslint.config.mjs`, `libs/ui` |
-| 2. Migration journal | Nothing | Any PR that adds a migration |
-| 3. Schema by feature | Nothing | Any PR that adds a table |
-| 5. Styles by feature | Nothing | Any PR that adds styles |
-| R4. Date formats | R3 | `chat.tsx`, `conversations.tsx` |
-| 8. Libs as Nx projects | R3 | `nx.json`, `eslint.config.mjs`, `libs/ui` |
-| R5. Chat thread parts | R4 | `chat.tsx` |
-| R7. Profile Fields settings | R3 | `profile-date-settings.tsx` |
-| R8. Discussions folder | R4 | `conversations.tsx`, `router.tsx` |
-| 6. Journey spec and demo seed | R3 | Any PR that adds a web test or demo data |
-| R6. Chat thread hooks | R5 | `chat.tsx` |
-| 9. Module boundary lint | 8 | `eslint.config.mjs` |
-| 4. Routes by feature | R8 | `router.tsx` |
-| 10. Feature library pilot | 9 | Usual Times files |
-| 11. Remaining feature libraries | 10 and the user's review; 3–6; R5–R8 | One feature at a time |
-| 12. Journeys scoped by feature | 7, 9, and the features already moved by 11 (order change, Dec 13, 2026: it starts before 11 finishes; each later 11 PR adds its feature's entry; see Slice 12) | Workflow, browser test config |
-| 13. Remote cache | 7 for the spike; hosting authorization for the bucket | Workflow |
+These slices ran together with the
+[React reuse cleanup](react-reuse-cleanup.md) Slices 3–8, at most four slice
+threads at a time. A slice started when everything in its `Depends on:` field
+had merged. When more slices were ready than there were free threads, the
+coordinator took them in plan order. Slices that shared files with others: Slice 1 with
+every open PR through `docs/plans.md`; Slice 2 with any PR that adds a
+migration; Slice 3 with any PR that adds a table; Slice 5 with any PR that adds
+styles; Slice 6 with any PR that adds a web test or demo data; Slice 8 and
+Slice 9 with `nx.json` and `eslint.config.mjs`; Slice 10 with the Usual Times
+files; Slice 11 with one feature at a time; Slices 7, 12 and 13 with the
+workflow files.
 
 After Slice 1 merges, no slice edits `docs/plans.md` for status. An open PR
 that still does drops that edit when it rebases.

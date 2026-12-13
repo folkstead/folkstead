@@ -17,8 +17,8 @@ dependencies. Then write down the following in the thread:
 - **Slices:** for each, the user-visible outcome, its confirmed decisions, and its
   prerequisites. Use the user's slicing if they gave one; otherwise use the plan's
   delivery order. Keep each slice to one independently reviewable PR.
-- **Authority:** implementation is authorized only when the user's message or
-  `AGENTS.md` approves these slices. Proposed plans, open decisions, and a bare
+- **Authority:** implementation is authorized only when the user's message
+  approves these slices or their Status lines say `authorized on <date>`. Proposed plans, open decisions, and a bare
   invocation are not authorization. If authorization is missing, stop and ask.
 - **Merge:** the repository default is that merging needs the user's hands-on
   testing and explicit approval of the tested revision. Pass **merge on green**
@@ -65,10 +65,10 @@ must stand alone, because the thread starts without this conversation. Include:
    precisely referenced, plus explicit out-of-scope items, including the other
    slices.
 4. Instructions to write the slice's implementation plan into the relevant plan
-   with Virtue Crew reference findings per `AGENTS.md`, to record the slice's
-   status only in its own slice section (never the plan's Status line or slice
-   table, which the coordinator updates in one docs-only PR once the slices
-   merge), and to update any affected Virtue Crew parity row.
+   with Virtue Crew reference findings per `AGENTS.md`, to set only its own
+   slice's Status line to `merged in #N` with its own PR number (never the
+   plan's Status line), to run `pnpm plans:check`, and to update any affected
+   Virtue Crew parity row.
    `docs/plans.md` carries no status; a slice edits it only to add a plan.
 5. Engineering constraints: community scoping, strict TypeScript with no `any`,
    casts, non-null assertions, or suppressions, and reuse of existing patterns.
@@ -111,9 +111,9 @@ decisions. Stop and ask the user only for one of these blockers:
 
 ## 6. Finish
 
-Once every slice has merged, or reached its authorized stopping point, open
-one docs-only PR that brings the plan's Status line and slice table up to date
-from the slice sections. Then report:
+Once every slice has merged, or reached its authorized stopping point, update
+the plan's own Status line if the plan as a whole changed state (for example to
+`complete`), in one docs-only PR. Then report:
 
 - each slice's thread link, PR URL, and merge SHA, or its current state;
 - the plan decisions made along the way and where they are recorded;

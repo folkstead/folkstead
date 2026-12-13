@@ -1,9 +1,8 @@
 # Discussions
 
-Status — Product direction agreed. Slice 1 merged in PR #32. Slice 2 merged in PR #50.
-On Dec 11, 2026, the user waived the pilot evidence gate for Slices 3–4 and
-authorized implementing them, each in its own PR. Slice 3 is implemented in PR #77.
-Slice 4 is implemented in PR #72.
+Status: complete. Product direction agreed. On Dec 11, 2026, the user waived
+the pilot evidence gate for Slices 3–4 and authorized implementing them, each
+in its own PR.
 
 [Planning index](../plans.md) · [Community Chat](community-chat.md) ·
 [First community journey](first-community-journey.md) ·
@@ -30,7 +29,8 @@ the same topic across views. Follow the [UI style guide](../ui-style-guide.md).
 
 ## Slice 1 — Give Discussions a clear home
 
-**Prerequisite** — The first community journey's topic and reply flow.
+Status: merged in #32. Depends on: [first community
+journey](first-community-journey.md) topic and reply flow.
 
 Update the desktop navigation, mobile More menu, Welcome link, and topic and
 reply flow copy. Make **Discussions** the list page heading, with the community
@@ -53,7 +53,9 @@ Run the existing journey and isolation coverage with the new labels.
 
 ## Slice 2 — Share a discussion in Community Chat
 
-**Prerequisites** — Slice 1 and the Meetup sharing flow in Chat, merged in PR #25.
+Status: merged in #50. Depends on: Slice 1, [Community Chat Slice
+2](community-chat.md#slice-2--meetup-links-and-reactions) (the Meetup sharing
+flow, merged in #25).
 
 From an open topic, **Share in Community Chat** takes an active member to the
 composer with that discussion attached. The member can review the title, add an
@@ -120,7 +122,7 @@ whether they work in practice.
 
 ### Slice 3 — Find active discussions again
 
-**Prerequisite** — Originally gated on the pilot showing that ongoing topics
+Status: merged in #77. Originally gated on the pilot showing that ongoing topics
 are hard to find from the Discussions list. The user waived this gate and
 authorized the slice on Dec 11, 2026.
 
@@ -168,12 +170,10 @@ tests, the web journey tests, and the discussion activity browser journey.
 
 ### Slice 4 — Make decisions easy to find in a topic
 
-**Status** — Implemented in PR #72.
-
-**Prerequisite** — Originally gated on the pilot showing that members can find
-a topic but have trouble finding the result among its replies. The user waived
-this gate and authorized the slice on Dec 11, 2026. It does not depend on
-Slice 3.
+Status: merged in #72. Originally gated on the pilot showing that members can
+find a topic but have trouble finding the result among its replies. The user
+waived this gate and authorized the slice on Dec 11, 2026. It does not depend
+on Slice 3.
 
 Propose letting the topic author mark one reply as the outcome. Show it in a
 labeled section near the top with the reply author's name and a way to reach the

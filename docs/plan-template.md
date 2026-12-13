@@ -1,0 +1,47 @@
+# Plan template
+
+Copy this into `docs/plans/<descriptive-name>.md`, add one row for it to
+[the planning index](plans.md), and delete these instructions. The status
+format is defined in [plan status format](plans/plan-status-format.md);
+`pnpm plans:check` checks it.
+
+```markdown
+# <Plan title>
+
+Status: proposed. <One or two sentences about the plan as a whole: where it
+came from and what is authorized. No per-slice detail.>
+
+[Planning index](../plans.md) · <links to the plans this one depends on>
+
+**Goal** <What members or contributors can do when this plan is complete.>
+
+## Why
+
+<The problem, with evidence: reference findings, measurements, or user requests.>
+
+## Decisions
+
+1. <A confirmed decision, with its date. Slices cite decisions by number.>
+
+## Slices
+
+### Slice 1: <Short name>
+
+Status: proposed. Depends on: <Slice N, a linked slice in another plan, or an
+external condition>. Gates: <mockup review, a decision, or separate
+authorization>. Parity: <parity row ids>.
+
+Reference: <commit-pinned Virtue Crew link, or what was checked when there is
+no equivalent>.
+
+**Outcome** <The user-visible result of this one PR.>
+
+- <Scope and behavior. Cite decisions by number instead of restating them.>
+
+**Verify** <The behavior, authorization, isolation, and concurrency checks
+that prove the outcome, and the browser journey that covers it.>
+```
+
+Leave out fields a slice does not need. When a slice's PR opens, set its line
+to `Status: merged in #N.` with that PR's number, so it is true once the PR
+merges and needs no later edit.

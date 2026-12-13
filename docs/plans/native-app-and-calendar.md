@@ -1,7 +1,7 @@
 # Native app and phone calendar
 
-Status: Approved. Slices 1 and 2 merged in PRs #65 and #73; Slices 3–4
-proposed, each needing its own implementation thread.
+Status: active. Approved. Slices 3–4 are proposed, each needing its own
+implementation thread.
 
 [Planning index](../plans.md)
 
@@ -64,19 +64,13 @@ plugin sources.
 
 ## Slices
 
-| # | Slice | Outcome | Needs |
-| --- | --- | --- | --- |
-| 1 | [Android app foundation](#slice-1--android-app-foundation) | An installable Android debug app that signs in and works like the website | Nothing |
-| 2 | [Add to phone calendar](#slice-2--add-to-phone-calendar) | A member adds a Meetup to their phone calendar and Folkstead keeps that event current | Slice 1 |
-| 3 | [Automatic calendar sync](#slice-3--automatic-calendar-sync) | Meetups a member is going to appear in their calendar without a tap | Slice 2 |
-| 4 | [iOS](#slice-4--ios) | The same app and calendar behavior on iPhone | Slices 1–2 |
-
 Store submission (signing, listing, review, App Links, branding assets) is a
 separate decision and is not part of these slices.
 
 ## Slice 1 — Android app foundation
 
-Status: Merged in PR #65 at `1e2d1af`.
+Status: merged in #65. An installable Android debug app that signs in and works
+like the website.
 
 ### Server
 
@@ -154,7 +148,8 @@ splash branding, offline use, iOS.
 
 ## Slice 2 — Add to phone calendar
 
-Status: Merged in PR #73 at `c2596c0`.
+Status: merged in #73. Depends on: Slice 1. A member adds a Meetup to their phone
+calendar and Folkstead keeps that event current.
 
 In the app, an upcoming confirmed Meetup offers **Add to phone calendar**
 instead of the file download. Folkstead creates the event, remembers it, and
@@ -243,7 +238,8 @@ answer as unavailable, and both remove the event.
 
 ## Slice 3 — Automatic calendar sync
 
-Status: Proposed.
+Status: proposed. Depends on: Slice 2. Meetups a member is going to appear in
+their calendar without a tap.
 
 An opt-in setting per community: Meetups the member answered Yes to appear in
 their phone calendar automatically and leave when they change their answer.
@@ -253,7 +249,8 @@ the existing lists.
 
 ## Slice 4 — iOS
 
-Status: Proposed.
+Status: proposed. Depends on: Slice 1, Slice 2. The same app and calendar
+behavior on iPhone.
 
 - **Sessions need their own decision.** An iOS WebView cannot load bundled
   assets from an `https` origin, so the app origin is cross-site to the API and

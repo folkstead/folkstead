@@ -1,6 +1,6 @@
 # Open your last community on launch
 
-Status: Approved on Dec 11, 2026; implemented.
+Status: complete. Approved on Dec 11, 2026; shipped in #99.
 
 [Planning index](../plans.md) · [Community switcher](community-switcher.md) ·
 [Communities Dashboard](communities-dashboard.md) ·

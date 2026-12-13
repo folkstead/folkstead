@@ -71,6 +71,13 @@ jobs:
 
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Check plan status lines
+        run: node tools/check-plan-status.ts
+
       - name: Check Conventional Commit subjects
         shell: bash
         env:

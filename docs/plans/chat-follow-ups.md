@@ -1,14 +1,7 @@
 # Chat follow-up slices
 
-Status: Slice 1 (photos in Community Chat) is implemented. It was authorized on
-Dec 12, 2026 and its mockup approved the same day. Slice 4 (formatting) is implemented ([PR #132](https://github.com/folkstead/folkstead/pull/132)).
-Slice 5 (mentions) is implemented, with **@everyone** for the owner only
-until the admin role exists.
-Slice 9 (community time zone and notice switches) is implemented in PR #131.
-Slice 7 (Chat sounds) is implemented in PR #134, except its push part. Slice
-13 (sender profile card) is implemented. Slice 8's three reactions are
-implemented in PR #136; its photo double tap follows Slice 1. Slices 2, 3, 6,
-and 10 to 12 are proposed. Product decisions are listed below.
+Status: active. Slices were authorized on Dec 12, 2026; the remaining slices
+are proposed. Product decisions are listed below.
 
 This is the one plan for Chat slices still to build. It combines the earlier
 Chat content plan with the earlier list of Chat follow-ups, so photos, polls,
@@ -169,6 +162,9 @@ Each slice is one PR with a user-visible outcome.
 
 ### Slice 1 · Photos in Community Chat
 
+Status: merged in #126. Parity: C8. Authorized on Dec 12, 2026, with the
+mockup approved the same day.
+
 - The protected upload path, storage, and access checks.
 - A photo with an optional caption, or a photo alone.
 - A full-size view that opens from the message and closes back to it.
@@ -200,13 +196,15 @@ As built:
 
 ### Slice 2 · Photos in direct messages, Announcements, and Discussions
 
+Status: proposed. Depends on: Slice 1. Parity: C8.
+
 - The same composer and viewer in the three other places, with the owner's
   switches for direct messages and Discussions.
 - Direct-message reports include the photo, shared only with reviewers.
 
-Depends on Slice 1.
-
 ### Slice 3 · Profile photos
+
+Status: proposed. Depends on: Slice 1. Parity: D2.
 
 - A member adds, replaces, or removes a photo on their community profile, with
   a crop to a square.
@@ -222,16 +220,12 @@ Depends on Slice 1.
   and stored through the same protected upload path as member photos, so they
   pass the same access checks. Only the demo seed adds them.
 
-Depends on Slice 1 ([PR #126](https://github.com/folkstead/folkstead/pull/126)).
-
 ### Slice 4 · Formatting
 
-Status: implemented in [PR #132](https://github.com/folkstead/folkstead/pull/132), authorized Dec 12, 2026.
+Status: merged in #132. Parity: C11. Authorized on Dec 12, 2026.
 
 - Markdown rendering in Chat, direct messages, Announcements, and Discussions.
 - Plain-text previews everywhere a message is summarized.
-
-Depends on nothing.
 
 #### Implementation plan
 
@@ -315,18 +309,17 @@ sees a plain-text quote and search result.
 
 ### Slice 5 · Mentions
 
+Status: merged in #138. Depends on: Slice 4. Parity: C9. Authorized on
+Dec 12, 2026. Mentions are found by the same parser as Slice 4. **@everyone** is the
+owner's only, as the user restricted it, until the [admin role](community-admin.md)
+exists; admins gain it with that role. The Mentions notification category
+starts when [notifications](notifications.md#categories) exist: there are no
+notifications yet, so nothing is sent today.
+
 - Suggestions, saved mentions, highlighting, and **@everyone** for the owner
   and admins.
 - The Mentions notification category, where notifications exist.
 
-Depends on Slice 4, because mentions are found by the same parser. The admin
-part of **@everyone** follows the admin role; until then it is the owner only.
-
-Status: implemented, authorized Dec 12, 2026. **@everyone** is the owner's
-only, as the user restricted it, until the [admin role](community-admin.md)
-exists; admins gain it with that role. The Mentions notification category
-starts when [notifications](notifications.md#categories) exist: there are no
-notifications yet, so nothing is sent today.
 
 #### Implementation plan
 
@@ -448,21 +441,19 @@ offered it. At phone width the list fits without horizontal scrolling.
 
 ### Slice 6 · Polls
 
+Status: proposed. Gates: mockup review of the poll card. Parity: C10.
+
 - Create, vote, change a vote, and close.
 - Live totals for members who have the conversation open.
 
-Depends on nothing. Needs a mockup review of the poll card.
-
 ### Slice 7 · Chat sounds
 
+Status: merged in #134. Parity: C16. Authorized on Dec 12, 2026. Shipped
+without the push part: the rule that a push notification and the open page make
+one sound, not two, remains and ships with [notifications](notifications.md)
+Slice 2, which brings Chat pushes. Parity row C16 is Partial until then.
+
 - The tone, the per-device switch, and the one-sound rule across tabs and push.
-
-Depends on nothing; the push part follows the notifications plan.
-
-Status: implemented without the push part, authorized Dec 12, 2026. The rule
-that a push notification and the open page make one sound, not two, remains
-and ships with [notifications](notifications.md) Slice 2, which brings Chat
-pushes. Parity row C16 is Partial until then.
 
 **Implementation details settled for this slice**
 
@@ -538,15 +529,13 @@ without horizontal scrolling.
 
 ### Slice 8 · Three more reactions
 
+Status: merged in #136. Parity: C6. Authorized on Dec 12, 2026. The three
+reactions shipped. The double tap on a photo remains, and is built after Slice
+1 (photos) lands. It is not part of parity row C6, which is Done.
+
 - Laugh, surprised, and folded hands join like, love, and celebrate in Chat
   and direct messages.
 - A double tap on a photo adds a heart, as in Virtue Crew.
-
-Depends on nothing; the double tap follows Slice 1.
-
-Status: the three reactions are implemented in PR #136, authorized Dec 12, 2026. The
-double tap on a photo remains, and is built after Slice 1 (photos) lands. It
-is not part of parity row C6, which is Done.
 
 **Implementation details settled for this slice**
 
@@ -606,15 +595,13 @@ when Slice 9 starts, and not before.
 
 ### Slice 9 · Community time zone and notice switches
 
+Status: merged in #131. Parity: J5. Authorized on Dec 12, 2026.
+
 - The owner sets the community time zone under Admin.
 - The owner can turn join notices and attendance notices off or on. Both exist
   today (PR #91) and stay on by default. Attendance notices already name only
   members who chose to share their attendance.
 - The scheduled-post publisher, with no new post type yet.
-
-Depends on nothing. Closes parity row J5.
-
-Status: implemented, authorized Dec 12, 2026.
 
 **Implementation details settled for this slice**
 
@@ -689,6 +676,8 @@ radios fit without horizontal scrolling.
 
 ### Slice 10 · Daily roundup
 
+Status: proposed. Depends on: Slice 9. Gates: mockup review of the card. Parity: C15.
+
 - A morning card in Community Chat lists the day's confirmed and proposed
   Meetups with times and places and links to each. On a day with none it
   offers a prompt to plan something.
@@ -699,9 +688,10 @@ radios fit without horizontal scrolling.
 - Quick invites and activity ideas join the card when those features exist
   ([Meetup follow-ups](meetup-follow-ups.md) Slices 11 and 12).
 
-Depends on Slice 9. Needs a mockup review of the card.
-
 ### Slice 11 · Daily tip
+
+Status: proposed. Depends on: Slice 9. Gates: user review of the tip wording.
+Parity: C15.
 
 - Once a day, Community Chat shows a tip card with a **Show all** link to the
   full list.
@@ -710,9 +700,9 @@ Depends on Slice 9. Needs a mockup review of the card.
   tips, which replace the library when present.
 - Off by default; the owner turns it on.
 
-Depends on Slice 9. The tip wording needs the user's review before it ships.
-
 ### Slice 12 · Profile Date celebrations
+
+Status: proposed. Depends on: Slice 9. Parity: C15, D5.
 
 - On a member's milestone, Community Chat posts a celebration that members can
   react to and reply to.
@@ -725,19 +715,16 @@ Depends on Slice 9. The tip wording needs the user's review before it ships.
 - Withdrawing consent, leaving, or suspension stops future celebrations.
   Posts already made stay, as other messages do.
 
-Depends on Slice 9. Closes parity row D5.
-
 ### Slice 13 · Sender profile card
+
+Status: merged in #137. Authorized on Dec 12, 2026. It was built before Slice
+3, so the card shows the initial avatar Chat already uses. The photo follows
+Slice 3.
 
 - Selecting a sender's name or picture opens a small card with their community
   profile summary and a link to the full profile in the
   [Members directory](members-directory.md).
 - It shows only fields shared with the viewer.
-
-Depends on nothing. Better after Slice 3, so the card has a photo.
-
-Status: implemented, authorized Dec 12, 2026. It was built before Slice 3, so
-the card shows the initial avatar Chat already uses. The photo follows Slice 3.
 
 **Implementation details settled for this slice**
 

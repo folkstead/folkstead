@@ -1,6 +1,6 @@
 # Community email requirements
 
-Status: The user confirmed that a community can let someone join without giving
+Status: active. The user confirmed that a community can let someone join without giving
 Folkstead any email address. The isolated Chromium spike verified the basic
 passkey account and backup flow. The migrated SQLite probe verified interrupted
 signup, single-use admission, and one initial credential per staged registration.
@@ -306,8 +306,8 @@ Unchanged: demo seeding (`demo/demo.ts`) creates verified email accounts.
 
 ## Sign-in options
 
-Status: proposed on Dec 12, 2026. Slice 4 was authorized and implemented on
-Dec 12, 2026; Slices 1 to 3 are not authorized.
+Proposed on Dec 12, 2026. Slice 4 was authorized and implemented on Dec 12,
+2026; Slices 1 to 3 are not authorized.
 
 The user confirmed these in the
 [parity decisions](virtue-crew-parity.md#confirmed-decisions) 6, 13, 42, and
@@ -323,7 +323,11 @@ reset link.
 Each slice is its own PR. They come after the
 [implementation sequence](#implementation-sequence) steps they name.
 
-### Sign-in Slice 1 · Username and password without an email
+### Slice 1 · Username and password without an email
+
+Status: proposed. Depends on: implementation steps 1 and 2. Gates: a repeat of
+the spike. Parity: A1. It is what the [migration](virtue-crew-migration.md)
+needs for members who have no email.
 
 **Outcome** In a community whose owner allows joining without an email, a new
 person picks a username and a password and never gives Folkstead an address.
@@ -347,10 +351,10 @@ every mail path with the placeholder.
 response or mail; username uniqueness under competition; rate limits; and the
 call sites listed under [Call sites to change](#call-sites-to-change).
 
-Follows implementation steps 1 and 2. Closes parity row A1 and is what the
-[migration](virtue-crew-migration.md) needs for members who have no email.
+### Slice 2 · Reset link from an owner or admin
 
-### Sign-in Slice 2 · Reset link from an owner or admin
+Status: proposed. Depends on: Slice 1, [admin
+role](community-admin.md#slice-10--admin-role). Parity: A3.
 
 **Outcome** A member with no email who forgets their password can ask their
 community's owner or an admin for a link to set a new one.
@@ -375,10 +379,11 @@ community's owner or an admin for a link to set a new one.
 expiry; sessions ended; the second-community gate; and an admin of another
 community refused.
 
-Follows Slice 1 and the [admin role](community-admin.md#slice-10--admin-role).
-Closes parity row A3.
 
-### Sign-in Slice 3 · Sign in with Google
+### Slice 3 · Sign in with Google
+
+Status: proposed. Gates: separate authorization for the Google project and the
+network rule. Parity: A2, X3. Closes only part of X3.
 
 **Outcome** A person can sign in with Google, join from an invitation with
 Google, or connect Google to the account they already have.
@@ -398,12 +403,9 @@ Google, or connect Google to the account they already have.
 Google account already used by another account; no linking by matching email;
 and the Android flow on a device.
 
-Needs separate authorization for the Google project and the network rule.
-Closes parity row A2 and part of X3.
+### Slice 4 · A stale tab cannot act as someone else
 
-### Sign-in Slice 4 · A stale tab cannot act as someone else
-
-Status: implemented on Dec 12, 2026.
+Status: merged in #130. Parity: A8. Authorized on Dec 12, 2026.
 
 **Outcome** If a person signs out and another signs in on the same browser, a
 tab left open from the first session cannot read or write as the second.
@@ -411,8 +413,6 @@ tab left open from the first session cannot read or write as the second.
 Folkstead's pages already compare the signed-in identity and reload on a
 change. This slice confirms that for every write, keyed on the account ID,
 and adds a browser test.
-
-Closes parity row A8.
 
 **Reference** Virtue Crew [`client/src/api.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/api.ts)
 writes a `virtue-crew:session-change` key to `localStorage` after every
