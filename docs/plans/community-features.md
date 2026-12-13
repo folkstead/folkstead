@@ -91,8 +91,8 @@ All confirmed by the user on Dec 13, 2026.
 16. **Core owns a fixed set of extension points:** tabs, Home cards, unread
     totals, member row badges, profile sections, member settings, admin pages,
     things shareable into Chat, automatic posts in Chat, and member lifecycle
-    (joined, left, suspended, blocked). A new point is added only for a
-    demonstrated need.
+    (joined, left, suspended, blocked). A new point is added only under
+    decision 29.
 17. **Extras depend only on core.** A link between features is either a declared
     `requires`, which the Features page enforces, or goes through an extension
     point. Lint rejects anything else.
@@ -132,6 +132,28 @@ All confirmed by the user on Dec 13, 2026.
 28. **Mockups for the Features page, the switch-off confirmation, Navigation,
     and the staff page were approved in the planning thread.** They were not
     committed; each slice below describes its screen.
+
+### Robustness
+
+Confirmed by the user on Dec 13, 2026, after a review of the design's weak
+points.
+
+29. **A new extension point needs two features that use it**, and is designed
+    from those two. Until a second feature arrives, the first keeps a declared
+    `requires` or a point it owns itself, as `MEETUP_CHAT` does. This keeps core
+    from collecting one-off points.
+30. **Work inside a caller's transaction is all or nothing and stays small.** An
+    implementer receives the caller's transaction and does only quick database
+    writes through it: no network, no files, no waiting. If it fails, the whole
+    save fails. Anything slow, external, or allowed to fail goes on the queue.
+    The rule must hold on PostgreSQL as well as SQLite, since Folkstead is
+    expected to move there: implementers rely on no SQLite behaviour, such as
+    one writer at a time, and an error inside a PostgreSQL transaction ends that
+    transaction, so there is no partial success to design around.
+31. **A hidden feature keeps its obligations.** While a feature is off or
+    unavailable, its data is still removed when a member leaves or deletes their
+    account, still withdrawn on a block or suspension, and still included in any
+    export. Decision 23 applies whether or not the feature is on.
 
 ## Slices
 
