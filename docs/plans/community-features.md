@@ -1249,7 +1249,7 @@ desktop width.
 
 ### Slice 9: Chat
 
-- **Status:** in progress
+- **Status:** merged in #242
 - **Depends on:** Slice 8
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
