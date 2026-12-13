@@ -1,9 +1,10 @@
 # Meeting slot discovery
 
-**Status:** active
+**Status:** complete
 
-Authorized on Dec 11, 2026 as three slices, each in its own PR from fresh
-`master`. Learning from RSVP and attendance history is not authorized.
+All four slices have merged, in #95, #109, #219, and #215. Learning from RSVP
+and attendance history, and the other ideas under [To do later](#to-do-later),
+are not authorized.
 
 **Goal** Help organizers pick Meetup times that suit more members, without
 asking members to maintain a detailed schedule.
@@ -177,62 +178,10 @@ community's separate totals, and a community where nobody has shared.
 - **Status:** merged in #219
 - **Parity:** M7
 
-A member who answers No can give a reason with one press; the organizer sees
-totals.
-
-On Dec 12, 2026 the user approved option A of the mockup: totals in the
-Attendance panel, and a prompt to change the time when that is the leading
-reason.
-
-- **Member.** When a member answers No, the RSVP form shows "What's in the
-  way? (optional)" with the line "The organizer sees how many chose each
-  reason, never who." The reasons are full-width toggle buttons of at least
-  44px, each with a check mark when chosen: "The time doesn't work", "The
-  place doesn't work", and "Not for me this time". One press chooses a
-  reason, a second press clears it, and choosing another replaces it. The
-  place reason is hidden for online Meetups.
-- **Saving.** The reason saves with the existing **Save RSVP** action and its
-  retry protection. Changing the answer away from No clears it, in the form
-  and on the server.
-- **Organizer.** Under the Yes, Maybe, and No counts, the Attendance panel
-  shows "Why people said No": a total for each reason that applies to the
-  Meetup, a "No reason given" total, and "Totals only. Nobody's reason is
-  shown." The organizer and community owners see it once someone has said
-  No. Other members see only the three counts.
-- **Prompt.** When "The time doesn't work" has more than each other reason,
-  the organizer also sees "Most who said No say the time doesn't work." with
-  **Change the time**, which opens the existing edit form, where suggested
-  times help pick a new one. Owners see the totals without the prompt.
-- **Storage.** A nullable `decline_reason` on `meetup_rsvp`, so a reason
-  belongs to one membership's reply to one proposal revision. A reschedule
-  starts a new revision, so earlier reasons stop counting with earlier
-  replies.
-- **API.** `PUT .../rsvp` accepts `declineReason`, one of `time`, `place`,
-  and `not-this-time`, or null. The contract rejects a reason with any answer
-  but No, and the server rejects `place` for an online Meetup. The Meetup
-  detail response carries `declineReasons` totals for the organizer and
-  owners and null for everyone else. Totals count active members' current
-  replies only and never include names or member ids.
-
-Reference: Virtue Crew at `129cfe19776d396367aba4bea42b42416d7152ee` has no
-decline reasons. Checked:
-[the RSVP write](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L740-L780),
-which stores only the answer, and
-[the organizer's Replies panel](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L1405-L1420),
-which shows Can make it, Maybe, Can't make it, and Awaiting reply only to
-the organizer, beside the way to propose a replacement time. Carried
-forward: organizer-only totals beside the way to change the time.
-Intentional differences: the reason itself, and owners seeing the totals
-too, as the plan's boundaries require. Verify with the browser journey
-below.
-
-Verification: contract tests for reason values and a reason with Yes or
-Maybe. API tests for the place reason on an online Meetup, totals for the
-organizer and owners, null totals for other members, no member ids,
-isolation between communities, the reason cleared when the answer leaves
-No, and a retried save. Component tests for both views. A browser journey
-at 320px with no horizontal scrolling and at desktop width: a member
-declines with a reason and the organizer sees the totals and the prompt.
+A member who answers No can choose one optional reason. The organizer and
+owners see totals in the Attendance panel, and the organizer is offered
+**Change the time** when the time is the leading reason. See
+[Boundaries to keep](#boundaries-to-keep).
 
 ## Slice 4: Available to call
 
@@ -241,91 +190,9 @@ declines with a reason and the organizer sees the totals and the prompt.
   Email](profile-fields.md#slice-b--phone-and-email)
 - **Parity:** P5
 
-Authorized on Dec 12, 2026.
-
-**Outcome** A member can choose to show an **Available to call** badge on
-their community profile and in the directory during their usual times.
-
-- Off by default. The member turns it on for each community separately
-  ([parity decision](virtue-crew-parity.md#confirmed-decisions) 4).
-- The badge follows usual times by day part, in the member's own time zone.
-  It never shows the usual times themselves.
-- The badge says nothing about a phone number. Who sees the number is the
-  member's choice on the Phone field in [profile fields](profile-fields.md#additional-widgets).
-- A block between two members hides the badge from both.
-- A suspended member, a former member, and anyone outside the community see
-  nothing.
-
-Decided on Dec 12, 2026 while planning the slice:
-
-- **Time zone.** The device's zone is recorded on the account when usual
-  times are saved, and when the switch is turned on if no zone is recorded
-  yet (grids saved before this slice). A device zone that is not a valid
-  IANA zone is left out, so saving usual times never fails on it. The zone is
-  never returned by any route, including to the member.
-- **Switch.** An **Available to Call** panel on Edit Profile, after the
-  profile fields, with the checkbox "Show when I'm available to call". It
-  saves on change, with the pending state in the control, an inline error,
-  and a shared success notice. It is loaded with Edit Profile, so it has no
-  loading state of its own.
-- **Usual times first.** Turning it on needs a saved grid; the API refuses
-  otherwise, and the switch is disabled with a link to set usual times. A
-  member who is on and later clears the grid can still turn it off, and the
-  badge stays hidden until times return. Without this, an early opt-in
-  would start showing a badge later from a page that promises organizers
-  see only totals.
-- **Computed per request.** The server works out the current day and day
-  part in the member's zone when the directory or a profile is read, and
-  returns only `availableToCall: true` or `false`. No grid, zone, or day
-  part is in any response. Day parts match Slice 1: before noon, noon to 5,
-  and after 5.
-- **Who sees it.** Active members of the community. The member sees their
-  own badge, the only sign the setting works. A block in either direction
-  hides it from both members; other members still see it.
-- **Ownership.** Usual Times owns the opt-in table and the rule; Direct
-  Messages owns the block lookup; Members and Profile Dates ask Usual Times
-  for the badge.
-
-Storage: a nullable `time_zone` on `account_usual_times`, and an
-`available_to_call` row per community membership that is on.
-
-API: `GET` and `PUT /api/communities/:id/available-to-call/me` read and set
-the caller's own switch, `{ on, hasUsualTimes }`. Only an active member of
-that community can use them; anyone else gets the same not-found response
-as other community routes. `PUT /api/account/usual-times` accepts an
-optional `timeZone`. The directory entry and the shared profile gain
-`availableToCall`.
-
-Reference: Virtue Crew at `129cfe19776d396367aba4bea42b42416d7152ee`:
-the [`available-to-call` help topic](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx#L122-L125),
-the [setting](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/profile.tsx#L486-L489),
-the [per-request check](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L243-L276),
-the [badge](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/crew-profile.tsx#L36-L58),
-and the [block topic](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx#L139-L143).
-Carried forward: an opt-in setting titled "Show when I'm available to
-call", off by default; a badge reading "Available to call" in the directory
-and on the profile; a check on the server for each request against the
-member's saved free time in their own zone; exact hours kept private; the
-phone number's audience kept separate; and a block hiding the badge both
-ways. Intentional differences: the badge follows Slice 1's day parts, not
-exact windows; it is turned on per community, since profiles are separate
-in each; the zone comes from the device when usual times are saved, in
-place of a time zone field on the profile, because Folkstead has no member
-zone setting yet (parity row P2); and turning it on needs saved usual times.
-How to verify: the browser journey below, and comparing the copy with the
-help topic.
-
-Verification: contract tests reject extra keys and invalid zones. API tests
-cover each day-part boundary (11:59, 12:00, 16:59, 17:00, and midnight),
-one instant that is a different day in two zones, a clock change, the
-opt-in in each community, the grid requirement, a block in either
-direction, suspended and former members and other communities, and that no
-response includes usual times or the zone. Web component tests cover the
-badge and each state of the switch. A browser journey with a fixed browser
-zone sets a full grid, turns the badge on, and checks that another member
-sees it in the directory and on the profile at phone and desktop widths,
-that the second community shows none, and that turning it off removes it.
-Demo people in one community have the badge on.
+A member can show an **Available to call** badge in one community's directory
+and on their profile during their usual times, without revealing those times.
+See [Boundaries to keep](#boundaries-to-keep).
 
 ## To do later
 
@@ -365,6 +232,19 @@ date, not only a day of the week, for a clash to mean anything.
   totals. That is accepted for now, with no minimum group size.
 - Everything is optional. A member who shares nothing can still be invited and
   reply as today.
+- **Decline reasons** are a nullable `decline_reason` on `meetup_rsvp`: `time`,
+  `place`, or `not-this-time`. The place reason isn't offered for online
+  Meetups. The reason is cleared when the answer leaves No, and it belongs to
+  one proposal revision. Only the organizer and owners receive
+  `declineReasons` totals, from active members' current replies. Only the
+  organizer sees the **Change the time** prompt.
+- **Available to call** is opt-in per membership and needs saved usual
+  times. The server computes it on each request from the grid and the
+  device zone recorded on the account. Responses carry only
+  `availableToCall`, never the grid, zone, or day part. A block in either
+  direction hides it from both members. Usual Times owns the rule, and
+  Members and Profile Dates ask it. Its switch fills the `settings` slot on
+  Edit Profile.
 
 ## Open questions
 
