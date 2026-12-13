@@ -778,7 +778,7 @@ a check badge, not only by colour.
 
 ## 17. Attendance sharing from privacy settings
 
-- **Status:** in progress
+- **Status:** merged in #227
 - **Depends on:** Slice 16, which edits the same RSVP form
 - **Gates:** none
 - **Parity:** M6, C15
