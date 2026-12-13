@@ -205,6 +205,111 @@ two communities with different switches. A browser journey at 320px and desktop
 width: an owner turns the directory off, a member sees no Members tab, and an
 old link shows the unavailable page.
 
+#### Implementation
+
+Settled while building this slice. Later slices build on these.
+
+**The feature record** lives in `libs/contracts/src/features.ts`, which every
+layer of every feature can already import.
+
+- `featureRecords` is one list for the whole product, and `FeatureId` is the
+  union of its ids, so a misspelt id fails type checking. A central list was
+  chosen over a record in each feature's own library because the shared
+  libraries that read it (the community payload, the server check) cannot import
+  a feature, and Folkstead is one hosted service with no outside features.
+- A record holds `id`, `parent`, `group` (`main` or `extra`), `default`,
+  `plans`, `requires`, and `contributes`, plus the words the Features page
+  shows: `title`, `summary`, and `whenOff`.
+- `plans` is `"all"` everywhere and `requires` is empty; Slice 6 and the
+  conversion slices give them behaviour. `contributes` declares the tab only.
+  Slices 2 and 3 add Home cards, unread totals, and badges to it. Anything that
+  needs code, such as a route or a badge lookup, is attached by feature id in
+  the web or API layer, not stored in the record.
+- **To add a feature:** add its id to `featureIds` and its record to
+  `featureRecords`, call `requireFeature` in its services, and check
+  `hasFeature` where the web shows it. The Features page, the payload, and the
+  endpoints need no change. A spec checks that every `parent` and `requires`
+  names a real feature and that nothing nests in a circle.
+
+**Stored switches** are one text column on the community row,
+`community.feature_switches`, holding a JSON object of the owner's choices, such
+as `{"members-directory":"off"}`.
+
+- A missing key means the record's default, so a new feature needs no
+  migration and a new community stores nothing. A sub-feature's key is kept
+  while its parent is off (decision 3).
+- Existing communities keep what they have (decision 8) by this rule: a slice
+  that converts an existing feature whose default is off, or that changes a
+  default, writes the explicit choice for existing communities in its
+  migration. Members Directory defaults to on, so this slice only adds the
+  column.
+- The column is plain text read and written whole by the application. No query
+  uses a JSON function, so it moves to PostgreSQL unchanged (decision 30).
+  Unknown keys are ignored when read, so retiring a feature cannot break a
+  community.
+- A column for each feature was set aside: it needs a migration and a core
+  schema edit for every feature.
+
+**The effective list** is `community.features` in the community payload: the
+ids that are on with every ancestor on. `effectiveFeatures` computes it from the
+row the membership check already loaded, so it adds no query. The payload types
+it as strings, not the id union, so a browser on an older build still reads a
+payload that names a newer feature. The web asks `hasFeature(community, id)`.
+Slice 6 adds plan and availability to `effectiveFeatures`, and nothing else
+needs to change for a locked feature to answer 404.
+
+**The server check** is in `libs/platform/api/src/features.ts`:
+`requireFeature(access.community, id)` throws the same 404 as a missing
+community, and `featureEnabled` answers yes or no for an implementer or queued
+work that checks its own switch (decisions 18 and 19).
+
+**Endpoints**, both owner-only, in the Communities API:
+
+- `GET /api/communities/:id/features` returns each feature's own choice, which
+  can differ from the effective list for a sub-feature under a parent that is
+  off.
+- `PATCH /api/communities/:id/features/:featureId` takes `mode` and
+  `expectedMode`. A request that asks for the current value succeeds, which is
+  what makes a retry safe. Otherwise a stale `expectedMode` answers
+  `COMMUNITY_SETTINGS_CONFLICT`. The write is conditional on the stored text it
+  read, so it does not depend on SQLite allowing one writer at a time. An
+  unknown feature answers 404.
+
+**Members Directory.** `GET /api/communities/:id/members` answers 404 when the
+directory is off. The same list also fills the New Message page and the
+Selected Members picker, which belong to Direct Messages and Profile Fields and
+keep working (decision 7), so they now read `GET
+/api/communities/:id/members/choices`, which returns the same list without the
+check. On the web, a direct `hasFeature` check hides the Members tab in both
+tab bars, the "View member directory" button in Admin, and "Back to Members" on
+a profile; shows the unavailable page at `/c/:slug/members` without a request;
+and sends the community switcher to Home when the community it switches to has
+the directory off.
+
+**Screens**, in `libs/community-admin/web/src/features.tsx`:
+
+- **Features** (`/c/:slug/admin/features`) lists top-level features under
+  **Main Areas** and **Extras**, leaving out a group with nothing in it. Each
+  row links to the feature's page and shows On or Off. A feature with
+  sub-features has a button under its row, such as "Sub-features, 3 of 5 on",
+  that expands the same kind of list one level down, to any depth. A
+  sub-feature under a parent that is off keeps its own On or Off and says it is
+  hidden while the parent is off.
+- **A feature's page** (`/c/:slug/admin/features/:featureId`) has On, Off, and
+  Save changes, sharing `useSettingsSave` and `SettingsSave` with the other
+  settings forms, including the conflict message and the saved toast.
+- **The confirmation** appears in place when the owner saves Off for a main
+  area (a top-level feature in the `main` group). It names the feature, says
+  what members lose from the record's `whenOff`, and says that nothing is
+  deleted, that turning it on again restores it, and that members are not
+  notified. It offers "Turn off" and "Cancel". Turning a feature on, or
+  turning off an extra or a sub-feature, saves without it.
+
+Reference: Virtue Crew has no equivalent, as recorded above at `129cfe1`, so
+there is no behaviour to carry forward. The screens follow Folkstead's existing
+Admin pages: the settings list on the Admin page, the On and Off form used for
+Direct Messages, and the in-place confirmation used to suspend a member.
+
 ### Slice 2: Member badges and member settings
 
 - **Status:** in progress
