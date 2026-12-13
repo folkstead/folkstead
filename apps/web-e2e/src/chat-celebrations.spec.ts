@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { createCommunity, fillDate, invite, join, openMessageActions, saveSettings, signUp } from "./fixtures.js";
+import { createCommunity, fillDate, invite, join, openMessageActions, saveSettings, setFeature, signUp } from "./fixtures.js";
 
 const fitsWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
@@ -74,20 +74,21 @@ test("an owner turns on milestone celebrations, and a member's consent posts a c
     await fillDate(page, field, "full-date");
     await saveSettings(page);
 
-    // The owner turns celebrations on and picks the field, at phone width.
+    // The owner turns the Celebrations feature on from Features, then picks the date on its Admin page, at phone width.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/c/${community.slug}/admin/automatic-posts`);
+    await page.goto(`/c/${community.slug}/admin`);
+    await expect(page.getByRole("link", { name: /^Celebrations/ })).toHaveCount(0);
+    await setFeature(page, community.slug, "Celebrations", "On");
+    await page.goto(`/c/${community.slug}/admin`);
+    await page.getByRole("link", { name: /^Celebrations/ }).click();
+    await expect(page.getByRole("heading", { name: "Celebrations", exact: true, level: 1 })).toBeVisible();
     const celebrations = page.getByRole("form", { name: "Milestone Celebrations", exact: true });
-    const mode = celebrations.getByRole("group", { name: "Milestone celebrations", exact: true });
-    await expect(mode.getByRole("radio", { name: "Off", exact: true })).toBeChecked();
     await expect(celebrations.getByRole("button", { name: "Save changes", exact: true })).toBeDisabled();
-    await mode.getByRole("radio", { name: "On", exact: true }).check();
     await celebrations.getByLabel("Celebrated date", { exact: true }).selectOption({ label: field });
     expect(await fitsWidth(page)).toBe(true);
     await celebrations.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(page.getByText("Milestone celebrations saved.", { exact: true })).toBeVisible();
     await page.reload();
-    await expect(mode.getByRole("radio", { name: "On", exact: true })).toBeChecked();
     await expect(celebrations.getByLabel("Celebrated date", { exact: true })).toHaveValue(/.+/);
     expect(await fitsWidth(page)).toBe(true);
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -166,6 +167,21 @@ test("an owner turns on milestone celebrations, and a member's consent posts a c
     for (const current of [page, member]) {
       await current.goto(`/c/${community.slug}/chat`);
       await expect(current.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
+      await expect(congratulations(current)).toHaveCount(1);
+    }
+
+    // Turning the feature off hides the card already posted, and the page leaves Admin; turning it on brings the card back.
+    await setFeature(page, community.slug, "Celebrations", "Off");
+    for (const current of [page, member]) {
+      await current.goto(`/c/${community.slug}/chat`);
+      await expect(current.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
+      await expect(congratulations(current)).toHaveCount(0);
+    }
+    await page.goto(`/c/${community.slug}/admin`);
+    await expect(page.getByRole("link", { name: /^Celebrations/ })).toHaveCount(0);
+    await setFeature(page, community.slug, "Celebrations", "On");
+    for (const current of [page, member]) {
+      await current.goto(`/c/${community.slug}/chat`);
       await expect(congratulations(current)).toHaveCount(1);
     }
     expect(errors).toEqual([]);

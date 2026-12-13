@@ -1528,7 +1528,8 @@ state is gone.
   conversation, so nobody can add or lift one while Direct Messages is off.
   Reports about direct messages already made stay reachable to the owner and
   staff, with the reported text and photo, as Slice 9 arranged for Chat; new
-  ones need the switch on. Folkstead has no flow yet for leaving or deleting
+  ones need the switch on. A report keeps a photo as evidence only when the
+  reporter could see it. Folkstead has no flow yet for leaving or deleting
   an account.
 
 **Photos off hides photos already sent (decision 4).**
@@ -1592,10 +1593,20 @@ Privacy & Access, which keeps Chat history and gains one line pointing to
 Features. The Automatic Posts forms and the five settings endpoints are
 removed. `/admin/automatic-posts` redirects to Features.
 
-**The shared suite** has an entry for each of the seven. It gained a case for
-each `requires` pair, and checks that a child keeps its choice while a parent
-is off and returns with it, three levels deep for Photos in Direct Messages.
-`setFeature` in the journeys reaches a nested feature.
+**The shared suite** has an entry for each of the seven, and each endpoint
+moved to the entry of the feature that owns it. It gained an optional
+`effect`, for a feature with no endpoint of its own: Join Notices and
+Attendance Notices use it to show that a notice is posted while on and none
+while off. It also gained a case for each `requires` pair, and checks that a
+child keeps its choice while a parent is off and returns with it, three
+levels deep for Photos in Direct Messages. `setFeature` in the journeys
+reaches a nested feature at any depth.
+
+**Core changes this needed.** `AreaMember` carries the community's switch
+columns, which core already had at hand, so Chat's unread count leaves
+Announcements out at no cost. `communitiesWithFeature` answers for the
+Communities Dashboard as `communitiesWithArea` does. Home's unread card is
+headed "Community Chat" while Announcements is off.
 
 **Left for Slice 11.** No lint map entry is added or removed here. Chat still
 imports Direct Messages for `DirectMessagesService`, `directMute`, and

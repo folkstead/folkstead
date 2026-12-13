@@ -1,8 +1,7 @@
 import { expect, test as base } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import sharp from "sharp";
-import { z } from "zod";
-import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
+import { createCommunityWithApi, inviteWithApi, joinWithApi, setFeature, signUp } from "./fixtures.js";
 
 const widths = [
   { name: "phone", viewport: { width: 375, height: 812 } },
@@ -48,30 +47,7 @@ for (const { name, viewport } of widths) {
     await expect(page.getByRole("button", { name: "Remove photo", exact: true })).toBeVisible();
   }
 
-  async function turnOff(page: Page, communityId: string, slug: string, title: string, route: string, field: string) {
-    await page.goto(`/c/${slug}/admin/privacy-and-access`);
-    const form = page.getByRole("form", { name: title, exact: true });
-    await form.getByRole("radio", { name: "Off", exact: true }).check();
-    await form.getByRole("button", { name: "Save changes" }).click();
-    await expect.poll(async () => {
-      const response = await page.request.get(`/api/communities/${communityId}/settings/${route}`);
-      return z.record(z.string(), z.string()).parse(await response.json())[field];
-    }).toBe("off");
-  }
-
-  /** Photos in Discussions is a sub-feature of Discussions on the Features page. */
-  async function turnOffDiscussionPhotos(page: Page, slug: string) {
-    await page.goto(`/c/${slug}/admin/features`);
-    // Every main area with sub-features has its own button, so take the one inside the Discussions row.
-    const row = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: /^Discussions/ }) });
-    await row.getByRole("button", { name: /^Sub-features/ }).click();
-    await page.getByRole("link", { name: /^Photos in Discussions/ }).click();
-    await page.getByRole("radio", { name: "Off", exact: true }).check();
-    await page.getByRole("button", { name: "Save changes", exact: true }).click();
-    await expect(page.getByText("Photos in Discussions turned off.", { exact: true })).toBeVisible();
-  }
-
-  test(`members post photos in a direct message, an Announcement, and a Discussion, then the owner turns two places off, and off hides Discussion photos (${name})`, async ({ page, member }) => {
+  test(`members post photos in a direct message, an Announcement, and a Discussion, then the owner turns two places off, which hides the photos already sent, and on brings them back (${name})`, async ({ page, member }) => {
     test.setTimeout(240_000);
     const memberEmail = `photos-everywhere-member-${name}@example.test`;
     await signUp(page, `photos-everywhere-owner-${name}@example.test`);
@@ -131,14 +107,15 @@ for (const { name, viewport } of widths) {
     await page.reload();
     await viewFullSize(page, page.getByRole("button", { name: "Photo from Garden member: Here is the bed. Open full size" }), "Garden member", "Here is the bed");
 
-    // The owner turns direct-message photos off on Privacy & Access and Discussion photos off on the Features page.
-    // Direct-message photos already sent stay; Discussion photos already posted are hidden. Add a photo goes away in both.
-    await turnOff(page, community.id, slug, "Photos in Direct Messages", "direct-message-photos", "directMessagePhotos");
-    await turnOffDiscussionPhotos(page, slug);
+    // The owner turns Photos in Direct Messages (under Direct Messages) and Photos in Discussions off on the Features page.
+    // Photos already sent or posted are hidden in both, their text stays, and Add a photo goes away.
+    await setFeature(page, slug, "Photos in Direct Messages", "Off");
+    await setFeature(page, slug, "Photos in Discussions", "Off");
 
     await member.goto(conversationUrl);
-    await expect(sentDirect).toBeVisible();
     await expect(member.getByLabel("Message", { exact: true })).toBeVisible();
+    await expect(member.getByText("Soup for the potluck", { exact: true })).toBeVisible();
+    await expect(sentDirect).toHaveCount(0);
     await expect(member.getByRole("button", { name: "Chat actions", exact: true })).toHaveCount(0);
     await expect(member.locator("input[type=file]")).toHaveCount(0);
 
@@ -155,5 +132,13 @@ for (const { name, viewport } of widths) {
     await member.goto(`/c/${slug}/chat`);
     await member.getByRole("button", { name: "Chat actions", exact: true }).click();
     await expect(member.getByRole("button", { name: "Add a photo", exact: true })).toBeVisible();
+
+    // Turned back on, the photos already sent return, with their captions.
+    await setFeature(page, slug, "Photos in Direct Messages", "On");
+    await setFeature(page, slug, "Photos in Discussions", "On");
+    await member.goto(conversationUrl);
+    await expect(sentDirect).toBeVisible();
+    await member.goto(topicUrl);
+    await expect(member.getByRole("button", { name: "Photo from Garden member: Here is the bed. Open full size" })).toBeVisible();
   });
 }
