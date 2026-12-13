@@ -192,7 +192,7 @@ stay the primary readers; the query output is unchanged.
 
 ### Slice 5: Summarize merged slices
 
-- **Status:** in progress
+- **Status:** merged in #210
 - **Depends on:** Slice 4
 
 Authorized by the user on Dec 12, 2026. About half of all plan text describes slices that have already merged (5,297 of
