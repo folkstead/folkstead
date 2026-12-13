@@ -803,7 +803,7 @@ Feature moves:
     Invitations imports Chat's notices and feed wakeups; Staff imports Chat's
     report records and photo files; Community Admin web imports Chat's report
     review.
-- **P2b Direct Messages: implemented in #N.** `libs/direct-messages/{contracts,api}`
+- **P2b Direct Messages: implemented in [#196](https://github.com/folkstead/folkstead/pull/196).** `libs/direct-messages/{contracts,api}`
   (`feature:direct-messages`, reaching `messaging`); there is no web library,
   so the Direct Message pages stay in Chat's web folder. Notable:
   - **Reports moved into Chat first.** `DirectMessageReportsService` and a new
