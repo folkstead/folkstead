@@ -1,9 +1,9 @@
 # Meeting slot discovery
 
 Status: Authorized on Dec 11, 2026 as three slices, each in its own PR from
-fresh `master`. Slice 1 (usual times, with the reminder after an RSVP) merged
-in PR #95. Slice 2 (suggested times) is implemented. Slice 3 follows. Learning
-from RSVP and attendance history is not authorized.
+fresh `master`. Slices 1 and 2 have shipped (PRs #95 and #109). Open slices are
+tracked as GitHub issues labeled `area:meetups`. Learning from RSVP and
+attendance history is not authorized.
 
 **Goal** Help organizers pick Meetup times that suit more members, without
 asking members to maintain a detailed schedule.
@@ -34,11 +34,11 @@ The preferred direction below was authorized for implementation on Dec 11,
 merges. Reconfirmation was first planned as its own slice and is now part of
 Slice 1.
 
-| Slice | Outcome | Depends on | Status |
+| Slice | Outcome | Depends on | Delivered or tracked in |
 | --- | --- | --- | --- |
-| 1. Usual times | A member marks when they are usually free, once for every community, and a line after an RSVP keeps it current | | Merged in PR #95 |
-| 2. Suggested times | **Find a time** and the proposal form suggest times with a count of members each suits | 1 | Implemented |
-| 3. Decline reason | A member who answers No can give a reason with one press; the organizer sees totals | | Authorized; organizer view needs a mockup review |
+| 1. Usual times | A member marks when they are usually free, once for every community, and a line after an RSVP keeps it current | | PR #95 |
+| 2. Suggested times | **Find a time** and the proposal form suggest times with a count of members each suits | 1 | PR #109 |
+| 3. Decline reason | A member who answers No can give a reason with one press; the organizer sees totals | | #ISSUE-07 |
 
 ## Preferred direction
 
@@ -68,7 +68,7 @@ addresses the organizer effort noted above.
 
 ## Slice 1: Usual times
 
-Status: Merged in PR #95.
+Shipped in PR #95.
 
 The first version of this slice kept a grid per community membership and
 showed it in a panel after a member's first RSVP. Before it merged, the user
@@ -122,7 +122,7 @@ reminder, row and column fills, 44px targets, no horizontal scrolling at
 
 ## Slice 2: Suggested times
 
-Status: Implemented. Depends on Slice 1.
+Shipped in PR #109. Depends on Slice 1.
 
 - **Suggestion.** A day plus a time of day, since that is all the grid
   captures, shown as "Thursday evening" with a count such as "Suits 6 of 9".
@@ -173,8 +173,8 @@ community's separate totals, and a community where nobody has shared.
 
 ## Slice 3: Decline reason
 
-Status: Authorized. Where the organizer sees the totals needs a mockup review
-before implementation.
+Authorized. Where the organizer sees the totals needs a mockup review before
+implementation. Tracked in #ISSUE-07.
 
 - When a member answers No, show the reasons as buttons under the question
   "What's in the way?", marked optional, with the line "The organizer sees
@@ -187,7 +187,7 @@ before implementation.
 
 ## Slice 4: Available to call
 
-Status: Proposed on Dec 12, 2026. Not authorized.
+Proposed on Dec 12, 2026. Tracked in #ISSUE-08.
 
 Reference: the `available-to-call` topic in Virtue Crew's
 [`help-content.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx)
