@@ -272,7 +272,7 @@ that message. Every slice gets the `<plan>/<id>` reference described above:
 
 ### Slice 7: Slices summarize themselves
 
-- **Status:** merged in #NNN
+- **Status:** merged in #247
 - **Depends on:** Slice 5
 
 Authorized by the user on Dec 13, 2026, after three `/folkstead-build` runs
