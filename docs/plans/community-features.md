@@ -711,6 +711,128 @@ for an area that is off.
 **Verify** Bundle sizes before and after, recorded in the PR. A browser journey
 confirming that a community with Meetups off requests no Meetups chunk.
 
+#### Implementation
+
+Settled while building this slice. Slices 7 to 10 build on these.
+
+**Two entry points for each web library.** The browser journeys run against
+development servers, which remove nothing unused: importing a library's
+`index.ts` requests every module it exports. So the split is in the files, not
+left to the bundler.
+
+- `#<feature>/web/shell` is `libs/<feature>/web/src/shell.ts`: what the app
+  loads at the start. It holds the route declarations and the few small things
+  the shell, the frame, or sign-in need before an area opens.
+- `#<feature>/web` stays the full entry, for the pages of other libraries.
+- A test follows the imports from `apps/web/src/main.tsx` and fails when the
+  first bundle reaches an area's full entry or one of its on-demand modules.
+
+**What stays in the first bundle:** the shell and the community frame, Home,
+each area's tab (route, label, and icon), the route declarations (paths, search
+validation, and gates), the sign-in return lists, Your Communities, the
+invitation page, and the shared controls. Two pieces of account-wide work stay
+too, because they do not belong to one community: the device's Chat sound
+switch with its unlock, which must hear the member's first tap, and the check
+that starts the phone calendar sync, which downloads the sync itself only in
+the native app.
+
+**What moves into each area's files,** each downloaded the first time it is
+needed:
+
+| Area | Pages | Frame work | Home cards |
+| --- | --- | --- | --- |
+| Meetups | `meetups-pages` | none | `meetups-home` |
+| Chat | `chat-pages` | `chat-frame` (unread count, arrival sounds) | `chat-home` |
+| Discussions | `discussions-pages` | none | `discussions-home` |
+| Members | `members-pages` (the directory), `member-profile-pages` (a member's profile) | none | none |
+| Profile | `profile-pages` | none | none |
+| Admin | `admin-pages` | none | none |
+
+- A pages file holds the page components and the requests their routes make,
+  so an area's contract schemas travel with it.
+- Members has two files because the directory can be off while a member's
+  profile still opens from Chat and Meetups (decision 7).
+- The staff pages load the same way. The Profile Fields settings page keeps
+  its own file, as before.
+- Code that several areas share, such as the message renderer, goes into files
+  of its own that the bundler names, and loads with the first area that needs
+  it.
+- Styles stay in the one stylesheet. `styles.css` sets the order in which
+  rules win, and a stylesheet that arrived later would change it. The two
+  files that components imported, for Chat and Usual Times, are now listed
+  there too, in the place they held, and the built stylesheet is unchanged.
+
+**How it loads.** `onDemand` in the platform library wraps a download: one
+request however many callers ask, and a failed download is forgotten so the
+next call tries again.
+
+- Every route of an area asks for its pages in its loader, through
+  `areaPages(community, area, pages)`. The download is part of the pending
+  navigation, so the member keeps the page they were on and sees the existing
+  progress line. Nothing shows loading words, and no page is replaced by a
+  spinner.
+- `areaPages` checks `areaOn` first. For an area that is off, or locked by
+  staff, the route answers "This page is unavailable." and requests nothing.
+  This is the one place the rule is kept, so an area that becomes switchable
+  needs no change here.
+- The route's request now starts after the pages arrive, not beside them. That
+  costs one extra step the first time an area opens in a release, and nothing
+  afterwards. Pointing at a tab, moving focus to it, or touching it starts the
+  download of that area's pages, so they are usually there by the click. Only
+  code is fetched this way, never data. An area that is off has no tab, so it
+  is never fetched.
+- What one area's page showed from another is fetched only where that other
+  area is on: the Message action on a member's profile (Chat) and the
+  attendance sharing panel on a member's own profile (Meetups). Today both
+  areas are always on, so nothing changes; when Slices 8 and 9 add the
+  switches, the action and the panel go with their area (decision 4).
+
+**The frame and Home.** `areaWeb` keeps its shape with three mechanical
+changes: `Unread` and `Work` move behind `frame`, the Home card components
+move behind `home.cards`, and `preload` starts the pages download. The frame
+mounts a watcher only for an area that is on, as before, and the watcher's
+code is requested at that point.
+
+- As soon as a community is known, the downloads for its enabled areas' frame
+  work and Home cards start, beside the rest of the navigation.
+- Home waits for its cards' code before it first draws, so no card appears
+  late and moves the page. The files are small, started early, and kept by
+  the browser afterwards. Drawing Home first and adding cards after was set
+  aside because the page would shift under the reader.
+- A tab's unread count has always arrived after the page, so the watcher's
+  code does not hold anything up.
+
+**When a download fails,** offline or because a new release removed the file:
+
+- A page shows "We couldn’t load this page." with Try again, inside the
+  frame, never a blank page. Try again downloads once more. If the same
+  download fails again while the browser is online, Try again reloads the
+  app, since only a reload can fetch the current release. Offline, it keeps
+  retrying in place.
+- Home shows "We couldn’t load part of Home." with Try again, and the rest of
+  Home stays.
+- A watcher that could not be downloaded is retried on the next navigation.
+
+**To make an area switchable** (Slices 7 to 9), the steps in Slice 3 still
+hold. Its routes already go through `areaPages`, so they answer as
+unavailable and request nothing once the area names a feature.
+
+Reference: Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee).
+It does not split its bundle. `client/src/main.tsx` imports every page
+directly
+([`#L8-L43`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L8-L43)),
+no file under `client/src` has a dynamic import, and
+[`client/vite.config.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/vite.config.ts)
+sets no chunking. There is no behaviour to carry forward. The difference is
+intentional: Virtue Crew is one community with every area always on, while a
+Folkstead community can turn areas off and should not pay for them.
+
+Verify with the unit tests for `onDemand` and `areaPages`, the import test
+for the first bundle, the component tests (an off area's downloads are never
+started, a failed download shows a retry, a pending navigation shows the
+progress line), the browser journey, and the bundle sizes in the PR.
+
 ### Slice 6: Plans, availability, and the staff page
 
 - **Status:** merged in #237
