@@ -703,7 +703,7 @@ Feature moves:
     `native.ts` lost its `env.d.ts` declaration. The declaration now lives in
     `native.ts`. Later moves can hit the same problem; `projectService` would
     avoid it.
-- **Members: implemented in #PR.** `libs/members/{contracts,web,api}`
+- **Members: implemented in [#177](https://github.com/folkstead/folkstead/pull/177).** `libs/members/{contracts,web,api}`
   (`feature:members`; Members and Profile Dates may reach each other, since
   Members revokes shared dates on suspension and the recipient picker reads the
   directory). The API is `MembersModule.register(db, auth)`; the directory route
@@ -711,15 +711,11 @@ Feature moves:
   journeys, and app specs import `#members/contracts`. Notable:
   - **The member profile route stays in `router.tsx`.** It shows Chat's
     Message action, and Chat is still in the app.
-  - **Type-aware lint read shared files through a feature.** typescript-eslint
-    reads a file through the first listed project that contains it, and a
-    project contains the library source it imports. `libs/members/*` sorts
-    before `libs/platform/*`, so `platform/web/src/native.ts` was read without
-    `platform/web/src/env.d.ts` and failed `no-unsafe-argument`. Each
-    library's files are now read through its own `tsconfig.json`
-    (`libraryProjects` in `eslint.config.mjs`). This affects any feature that
-    sorts before `platform` (for example Communities, Chat, Discussions,
-    Invitations).
+  - **Lint read library files through another library's program** (the
+    problem #176 met). #176 moved `native.ts`'s declaration; this change fixes
+    the cause instead: each library's files are now read through its own
+    `tsconfig.json` (`libraryProjects` in `eslint.config.mjs`), so later moves
+    cannot hit it.
   - Specs: the 3 Members and 3 profile date access specs run on
     `openFeatureTestApp` in `members-api`. Two whole-app checks, that
     suspension blocks Discussions and a new invitation, moved to
