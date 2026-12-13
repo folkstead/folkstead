@@ -62,10 +62,12 @@ test("on a desktop the bar shrinks to 44px, stays at the top, and docks the comm
   const shell = page.locator(".shell");
   const slot = page.locator(".topbar-slot");
   await expect(shell).not.toHaveAttribute("data-scrolled");
-  const restingBar = await box(header);
   const restingSlot = await box(slot);
+  // The bar may have shrunk on the way here: the creation form is scrolled when it is submitted, and Playwright can
+  // scroll the Meetups tab into view to click it. It takes 160ms to grow back after the scrolled state has gone.
+  await expect.poll(async () => (await box(header)).height).toBe(restingSlot.height);
+  const restingBar = await box(header);
   const restingTitle = await documentTop(title);
-  expect(restingBar.height).toBe(restingSlot.height);
   expect(await scrollPadding(page)).toBeGreaterThanOrEqual(88);
 
   await scrollTo(page, 400);
