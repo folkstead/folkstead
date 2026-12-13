@@ -783,6 +783,93 @@ runs that feature's journeys and the cross-feature ones.
 - Depends on Slices 9 and 11: scoping is only safe when lint guarantees the
   declared dependencies are the real ones.
 
+**Order change (Dec 13, 2026).** Slice 12 started before Slice 11 finished,
+for the features already in libraries: Usual Times, Profile Dates,
+Communities, and Members. The coordinator made this change under the user's
+instruction to reorder the plan when that is neither high-risk nor
+conflict-heavy. It is neither:
+
+- **Low risk.** A journey is skipped only when its feature is already a
+  library and the change provably cannot reach it. Every other journey is
+  cross-feature and runs on every pull request until its feature moves. The
+  merge queue and `master` still run every journey.
+- **Few conflicts.** Slice 12 touches only the workflow, `apps/web-e2e`, and
+  this plan. The Slice 11 threads edit libraries, `eslint.config.mjs`,
+  `tsconfig`, `router.tsx`, `app.module.ts`, and `drizzle.config.ts`.
+- **Cheap to extend.** Each later Slice 11 PR adds its own feature with one
+  entry (see "Adding a feature" below).
+
+As implemented:
+
+- **Pull request runs only.** Each journey shard runs a step for
+  `pull_request` events only. It writes the Nx project graph
+  (`nx graph --file`) and runs `apps/web-e2e/scope-journeys.ts` on the PR's
+  diff against its base. Markdown and images under `docs/` are ignored, as in
+  the docs-only check. The step prints either the features the change reaches
+  or `all`. The shard then runs
+  `nx run web-e2e:e2e --shard=N/4 --changed-features=<features>`. `run.ts`
+  turns the features into Playwright's `testIgnore`.
+- **Decided from the project graph.** `scopeJourneys` in
+  `apps/web-e2e/journey-scope.ts` makes the decision. Each changed file
+  belongs to the project with the deepest `root` that contains it. The scope
+  is `all` in any of these cases:
+  - a changed file belongs to no project;
+  - a changed file is in a project without a `feature:<name>` tag (an app, the
+    shell, `platform`, `ui`, `contracts`, `web-e2e`, or a root or workflow
+    file);
+  - a changed feature has no entry;
+  - a library of a feature without an entry depends on the change, directly
+    or not.
+
+  Otherwise the features reached are the changed libraries' features plus the
+  features of every library that depends on them, which is what Nx's
+  `affected` computes. Slice 9's boundary lint guarantees that these edges are
+  the real imports.
+- **What is skipped.** `journeysOutsideFeature` has one entry per scoped
+  feature. Each entry lists the journeys that never reach that feature's code:
+  none of its pages, components, or API routes, directly or through another
+  screen. A run skips only the journeys listed under every reached feature.
+  `isolation.spec.ts` and `first-community.spec.ts` are never skipped, even if
+  listed.
+
+  Today only Usual Times skips anything. The other three entries are empty:
+  - every journey signs up into Your Communities and creates its community
+    through the Communities API;
+  - creating a community lands on Admin's Members & Invitations, which reads
+    member access;
+  - joining lands on Home, whose required-profile card calls the Profile Dates
+    API.
+
+  Usual Times is reached only through Meetups and the account page. A Usual
+  Times PR skips the 10 Profile Dates, Members, and Communities journey files
+  that never open them: 13 of 73 journeys. A spec checks that those files
+  never mention Meetups, Usual Times, or suggested times. Boot-time breakage
+  (a library that crashes the router or the Nest module) is still caught,
+  because the reached feature's own journeys and the cross-feature journeys
+  always run.
+- **Every shard still runs.** A scoped PR spreads the remaining journeys over
+  the same four shards. No job is ever skipped by scope, so the `CI` gate's
+  logic is unchanged: Hygiene must succeed, and the checks job and all four
+  shards must succeed. The docs-only skip and #159's queue-verdict skip on
+  `master` are unchanged too. `merge_group` and `push` runs never run the
+  scope step. The shard command adds `--changed-features` only when the event
+  is `pull_request` and the value is a well-formed feature list, and
+  `scopeJourneys` returns `all` for any other event (tested). If the graph or
+  the script fails, the shard warns and runs every journey.
+- **Remote cache.** Nx hashes `--changed-features` with the task. A scoped run
+  is cached apart from a full one, and the merge queue's full run never
+  reuses a scoped result. Option A's remote cache is otherwise unchanged.
+- **Adding a feature** (each later Slice 11 PR). Add one entry to
+  `journeysOutsideFeature` in `apps/web-e2e/journey-scope.ts`:
+  `"<feature>": [...]`, keyed by the library's `feature:<name>` tag. List the
+  journey files, among those whose own feature is already a library, that
+  never reach the new feature's pages, components, or API routes. Use `[]` if
+  every journey reaches it. Without the entry, a change to the feature runs
+  every journey, which is safe but unscoped. The same PR may also add its own
+  journeys to existing entries that they never reach, for example
+  `direct-messages.spec.ts` under `"usual-times"`. This is optional: an
+  unlisted journey always runs.
+
 ### Remote cache
 
 Status: Option B implemented in [#159](https://github.com/folkstead/folkstead/pull/159);
@@ -1193,7 +1280,7 @@ threads, take them in table order.
 | 4. Routes by feature | R8 | `router.tsx` |
 | 10. Feature library pilot | 9 | Usual Times files |
 | 11. Remaining feature libraries | 10 and the user's review; 3–6; R5–R8 | One feature at a time |
-| 12. Journeys scoped by feature | 7, 9, 11 | Workflow, browser test config |
+| 12. Journeys scoped by feature | 7, 9, and the features already moved by 11 (order change, Dec 13, 2026: it starts before 11 finishes; each later 11 PR adds its feature's entry; see Slice 12) | Workflow, browser test config |
 | 13. Remote cache | 7 for the spike; hosting authorization for the bucket | Workflow |
 
 After Slice 1 merges, no slice edits `docs/plans.md` for status. An open PR

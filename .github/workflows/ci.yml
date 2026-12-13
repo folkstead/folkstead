@@ -280,11 +280,39 @@ jobs:
           id_token_audience: ${{ vars.FOLKSTEAD_NX_CACHE_URL }}
           create_credentials_file: false
           export_environment_variables: false
-      - name: Browser journeys and community isolation
-        run: npx --yes pnpm@12.26.0 exec nx run web-e2e:e2e --shard=${{ matrix.shard }}/4
+      # A pull request whose changes stay inside scoped feature libraries skips the journeys that cannot reach them;
+      # every shard still runs and must pass. Merge queue and master runs never reach this step, so they always run
+      # every journey. Anything unexpected here runs every journey too. See apps/web-e2e/journey-scope.ts.
+      - name: Scope the journeys to the pull request's changes
+        id: scope
+        if: github.event_name == 'pull_request'
+        shell: bash
         env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -uo pipefail
+          features=all
+          if npx --yes pnpm@12.26.0 exec nx graph --file="$RUNNER_TEMP/project-graph.json" >/dev/null &&
+            result=$(node apps/web-e2e/scope-journeys.ts "$GITHUB_EVENT_NAME" "$BASE_SHA" "$RUNNER_TEMP/project-graph.json"); then
+            features=$result
+          else
+            echo "::warning::Could not scope the browser journeys; running every journey."
+          fi
+          echo "features=$features" >> "$GITHUB_OUTPUT"
+      - name: Browser journeys and community isolation
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+          FEATURES: ${{ steps.scope.outputs.features }}
           NX_SELF_HOSTED_REMOTE_CACHE_SERVER: ${{ steps.nx-cache.outputs.id_token && vars.FOLKSTEAD_NX_CACHE_URL || '' }}
           NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN: ${{ steps.nx-cache.outputs.id_token }}
+        run: |
+          set -euo pipefail
+          scope=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$FEATURES" != all && "$FEATURES" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]]; then
+            scope=("--changed-features=$FEATURES")
+          fi
+          npx --yes pnpm@12.26.0 exec nx run web-e2e:e2e "--shard=$SHARD/4" "${scope[@]}"
       # Playwright keeps a trace and error context for each failing browser test
       # (fixture accounts only; the e2e data directory lives outside test-results).
       # Open a trace with `npx playwright show-trace trace.zip` or trace.playwright.dev.
@@ -298,7 +326,8 @@ jobs:
           retention-days: 7
 
   # The required check. It passes only when hygiene passed and the checks job and
-  # every journey shard succeeded; a docs-only pull request or merge group, which
+  # every journey shard succeeded (a pull request's shards may skip journeys outside
+  # its changes, but every shard still runs); a docs-only pull request or merge group, which
   # skips both, passes on hygiene alone, and so does a master push whose commit
   # the merge queue's CI job already passed. Any other skipped, cancelled, or
   # failed job fails it.

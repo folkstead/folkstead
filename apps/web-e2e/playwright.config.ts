@@ -20,8 +20,12 @@ const env = {
   FOLKSTEAD_STAFF_EMAILS: "chat-reports-staff@example.test",
 };
 
+// Journey files a scoped pull request run skips; run.ts sets this from --changed-features (see journey-scope.ts).
+const skipped = (process.env.FOLKSTEAD_E2E_SKIP ?? "").split(",").filter((file) => file !== "");
+
 export default defineConfig({
   testDir: "./src",
+  testIgnore: skipped.map((file) => "**/" + file),
   outputDir: "../../test-results",
   fullyParallel: false,
   workers: process.env.CI ? 4 : 1,
