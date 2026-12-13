@@ -15,7 +15,7 @@ vi.mock("#platform/web", async (importOriginal) => {
 import { MeetupDetails } from "./meetup-details";
 
 const community: Community = {
-  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names"],
+  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"],
   membership: { displayName: "North", role: "member" },
 };
 const meetup: MeetupDetail = {
@@ -258,7 +258,7 @@ describe("attendee list line", () => {
   });
 
   it("leaves out the line, and its link to Privacy settings, while Attendee Names is off", async () => {
-    await show({}, { ...community, features: ["members-directory", "meetups"] });
+    await show({}, { ...community, features: ["members-directory", "meetups", "chat"] });
     await answer("yes");
     expect(text()).not.toContain(visible);
     expect(text()).not.toContain(hidden);

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { communityAreas } from "@folkstead/contracts/areas";
 import type { AreaId } from "@folkstead/contracts/areas";
 import type { OnDemand } from "#platform/web";
+import { chatPages, messageMemberAction } from "#chat/web/shell";
 import { discussionsPages } from "#discussions/web/shell";
 import { meetupsPages } from "#meetups/web/shell";
 import { requiredProfileCard } from "#profile-dates/web/shell";
@@ -62,6 +63,21 @@ describe("an area that is off", () => {
     expect(container.querySelector("h1")?.textContent).toBe("Home");
     expect(load).not.toHaveBeenCalled();
     expect(peek).not.toHaveBeenCalled();
+  });
+
+  it("downloads none of Chat's frame parts, Home cards, or pages, and asks Chat for nothing, while Chat's own switch is off", async () => {
+    const parts = [present(areaWeb.chat.frame), present(areaWeb.chat.home).cards, chatPages, messageMemberAction];
+    const loads = parts.map((part) => vi.spyOn(part, "load"));
+    const peeks = parts.map((part) => vi.spyOn(part, "peek"));
+    const fetcher = mockApi((path) => {
+      if (path === "/api/communities/" + first.slug) return Response.json({ ...first, features: first.features.filter((id) => id !== "chat") });
+      return path === homePath ? Response.json({ areas: [{ id: "meetups", data: home().areas[0]?.data }] }) : Response.json({});
+    });
+    await visit("/c/sunday-table/home");
+    expect(container.querySelector("h1")?.textContent).toBe("Home");
+    for (const load of loads) expect(load).not.toHaveBeenCalled();
+    for (const peek of peeks) expect(peek).not.toHaveBeenCalled();
+    expect(fetcher.mock.calls.some(([path]) => /\/chat|direct-messages/.test(String(path)))).toBe(false);
   });
 
   it("is unlike an area that is on, whose frame parts the frame asks for", async () => {

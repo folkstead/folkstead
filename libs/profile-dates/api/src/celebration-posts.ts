@@ -2,13 +2,12 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { OnModuleDestroy } from "@nestjs/common";
 import { and, eq, or } from "drizzle-orm";
 import type { CelebrationMilestone } from "#contracts/chat";
-import type { Database } from "#platform/api";
-import { celebrationCandidates, celebrationCommunities, ProfileCelebrationChanges } from "#profile-dates/api";
-import type { CelebrationCandidate } from "#profile-dates/api";
+import type { AutomaticPosts, Database } from "#platform/api";
+import { AUTOMATIC_POSTS, ScheduledPosts } from "#platform/api";
 import { celebrationDay, milestone, nextCelebrationAt } from "./celebration-milestones.js";
-import { recordCelebration } from "./chat-notices.js";
-import { chatCelebration } from "./schema.js";
-import { ScheduledPosts } from "./scheduled-posts.js";
+import { celebrationCandidates, celebrationCommunities, ProfileCelebrationChanges } from "./profile-celebrations.js";
+import type { CelebrationCandidate } from "./profile-celebrations.js";
+import { profileDateCelebration } from "./schema.js";
 
 type ReadDatabase = Pick<Database, "select">;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -22,11 +21,12 @@ interface DueCelebration {
 const hourMs = 3_600_000;
 
 /**
- * Posts a celebration card in Community Chat when a consenting member reaches a milestone of the date field the owner chose.
- * It is a scheduled-post source. Profile Dates owns who is eligible (`celebrationCandidates`); this applies the milestone rule
- * for the celebration day in each community's zone, which runs from 09:00 to 09:00 the next morning, so something that
- * becomes due later in the day, or while the API was down, still posts until the next morning. Eligibility is read again
- * inside the posting transaction. A community whose zone cannot be read is skipped.
+ * Celebrates a consenting member who reaches a milestone of the date field the owner chose, by asking `AUTOMATIC_POSTS` for a card
+ * in Community Chat. It is a scheduled-post source. `celebrationCandidates` decides who is eligible; this applies the milestone rule
+ * for the celebration day in each community's zone, which runs from 09:00 to 09:00 the next morning, so something that becomes due
+ * later in the day, or while the API was down, still posts until the next morning. Eligibility is read again inside the posting
+ * transaction. A community whose zone cannot be read is skipped. Each celebration that comes due is recorded here whether or not
+ * the card is taken, so one that comes due while Chat is off is settled and never posts later.
  */
 @Injectable()
 export class CelebrationPosts implements OnModuleDestroy {
@@ -34,6 +34,7 @@ export class CelebrationPosts implements OnModuleDestroy {
 
   constructor(
     @Inject(ScheduledPosts) private readonly scheduled: ScheduledPosts,
+    @Inject(AUTOMATIC_POSTS) private readonly posts: AutomaticPosts,
     @Inject(ProfileCelebrationChanges) changes: ProfileCelebrationChanges,
   ) {
     this.scheduled.register({
@@ -67,16 +68,19 @@ export class CelebrationPosts implements OnModuleDestroy {
   private publishDueIn(tx: Transaction, now: Date) {
     const communities = new Set<string>();
     for (const { candidate, day, milestone: reached } of this.due(tx, now)) {
-      recordCelebration(tx, {
-        communityId: candidate.communityId, memberId: candidate.membershipId, fieldId: candidate.fieldId,
-        startDate: candidate.value, day, milestone: reached,
+      tx.insert(profileDateCelebration).values({
+        communityId: candidate.communityId, membershipId: candidate.membershipId, fieldId: candidate.fieldId, startDate: candidate.value, day,
+        unit: reached.unit, count: reached.count,
+      }).run();
+      const posted = this.posts.post(tx, { id: candidate.communityId, ...candidate.features }, {
+        kind: "celebration", memberId: candidate.membershipId, fieldId: candidate.fieldId, startDate: candidate.value, day, milestone: reached,
       }, now);
-      communities.add(candidate.communityId);
+      if (posted) communities.add(candidate.communityId);
     }
     return communities;
   }
 
-  /** The celebrations that have a milestone today and no card yet, for this milestone or for this day. */
+  /** The celebrations that have a milestone today and were not yet settled, for this milestone or for this day. */
   private due(db: ReadDatabase, now: Date): DueCelebration[] {
     const days = new Map<string, string | undefined>();
     const due: DueCelebration[] = [];
@@ -85,15 +89,15 @@ export class CelebrationPosts implements OnModuleDestroy {
       const day = days.get(candidate.timeZone);
       const reached = day === undefined ? undefined : milestone(candidate.value, day);
       if (day === undefined || !reached) continue;
-      const posted = db.select({ messageId: chatCelebration.messageId }).from(chatCelebration).where(and(
-        eq(chatCelebration.communityId, candidate.communityId), eq(chatCelebration.memberId, candidate.membershipId),
-        eq(chatCelebration.fieldId, candidate.fieldId),
+      const settled = db.select({ day: profileDateCelebration.day }).from(profileDateCelebration).where(and(
+        eq(profileDateCelebration.communityId, candidate.communityId), eq(profileDateCelebration.membershipId, candidate.membershipId),
+        eq(profileDateCelebration.fieldId, candidate.fieldId),
         or(
-          and(eq(chatCelebration.startDate, candidate.value), eq(chatCelebration.unit, reached.unit), eq(chatCelebration.count, reached.count)),
-          eq(chatCelebration.day, day),
+          and(eq(profileDateCelebration.startDate, candidate.value), eq(profileDateCelebration.unit, reached.unit), eq(profileDateCelebration.count, reached.count)),
+          eq(profileDateCelebration.day, day),
         ),
       )).get();
-      if (!posted) due.push({ candidate, day, milestone: reached });
+      if (!settled) due.push({ candidate, day, milestone: reached });
     }
     return due;
   }

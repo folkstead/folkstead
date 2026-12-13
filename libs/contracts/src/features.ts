@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"] as const;
+export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"] as const;
 export type FeatureId = (typeof featureIds)[number];
 export const featureIdSchema = z.enum(featureIds);
 export const featureModeSchema = z.enum(["on", "off"]);
@@ -141,6 +141,17 @@ export const featureRecords: readonly FeatureRecord[] = [{
   title: "Attendee Names",
   summary: "A meetup lists who is coming, for members who choose to show their name.",
   whenOff: "Meetups and attendance notices in Chat show how many are coming but name nobody. Each member’s choice is kept.",
+}, {
+  id: "chat",
+  parent: null,
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: { tab: { label: "Chat", path: "chat" }, homeCards: [{ id: "unread-feeds", slot: "grouped" }], unread: true },
+  title: "Chat",
+  summary: "Community Chat, Announcements, and direct messages between members.",
+  whenOff: "Members no longer see the Chat tab, Community Chat, Announcements, or direct messages, and get no unread counts, sounds, or notifications from them. Join notices, attendance notices, and celebrations are not posted.",
 }];
 
 /** The owner's stored choices; a feature with none uses its record's default. */

@@ -25,8 +25,8 @@ const change = (json: object, id = communityId, cookie = owner, feature = "membe
 const directory = { id: "members-directory" };
 const availableToCall = { id: "available-to-call", mode: "off" };
 const meetupIds = ["meetups", "find-a-time", "meetup-feedback", "attendee-names"];
-const discussions = [{ id: "discussions", mode: "on" }, { id: "discussion-photos", mode: "on" }, ...meetupIds.map((id) => ({ id, mode: "on" }))];
-const rest = ["discussions", "discussion-photos", ...meetupIds];
+const discussions = [{ id: "discussions", mode: "on" }, { id: "discussion-photos", mode: "on" }, ...meetupIds.map((id) => ({ id, mode: "on" })), { id: "chat", mode: "on" }];
+const rest = ["discussions", "discussion-photos", ...meetupIds, "chat"];
 const all = ["members-directory", ...rest];
 const stored = () => app.db.select({ value: community.featureSwitches }).from(community).where(eq(community.id, communityId)).get()?.value;
 

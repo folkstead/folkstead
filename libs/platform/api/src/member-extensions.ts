@@ -49,7 +49,8 @@ export const MEMBER_LIFECYCLE = Symbol("member-lifecycle");
 
 export interface MemberLifecycleSource {
   feature: FeatureId;
-  /** Runs inside the caller's transaction (decision 30), whether or not the feature is on (decision 31). */
+  /** Each runs inside the caller's transaction (decision 30), whether or not the feature is on (decision 31). `joined` runs as the membership is made. */
+  joined(tx: Transaction, member: { communityId: string; membershipId: string }): void;
   suspended(tx: Transaction, member: { communityId: string; membershipId: string }): void;
   left(tx: Transaction, member: { communityId: string; membershipId: string }): void;
   accountDeleted(tx: Transaction, accountId: string): void;
@@ -113,6 +114,10 @@ export class MemberBadges {
 @Injectable()
 export class MemberLifecycle {
   constructor(@Inject(MEMBER_LIFECYCLE) private readonly sources: readonly MemberLifecycleSource[]) {}
+
+  joined(tx: Transaction, member: { communityId: string; membershipId: string }): void {
+    for (const source of this.sources) source.joined(tx, member);
+  }
 
   suspended(tx: Transaction, member: { communityId: string; membershipId: string }): void {
     for (const source of this.sources) source.suspended(tx, member);

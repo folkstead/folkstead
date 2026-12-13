@@ -48,12 +48,13 @@ export const availableToCallBadge: MemberBadgeSource = {
 };
 
 /**
- * What Available to call does when a member's access changes (decisions 23 and 31). A suspended member keeps their choice;
+ * What Available to call does when a member's access changes (decisions 23 and 31). Joining adds nothing. A suspended member keeps their choice;
  * the visibility question hides the badge until access returns. Leaving removes the choice for that community, and deleting
  * the account removes it for every community. These run whether or not the feature is on.
  */
 export const availableToCallLifecycle: MemberLifecycleSource = {
   feature: "available-to-call",
+  joined: () => undefined,
   suspended: () => undefined,
   left(tx, { communityId, membershipId }) {
     tx.delete(availableToCall).where(and(eq(availableToCall.communityId, communityId), eq(availableToCall.membershipId, membershipId))).run();

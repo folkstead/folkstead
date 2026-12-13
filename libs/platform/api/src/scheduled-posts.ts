@@ -1,22 +1,24 @@
 import { Inject, Injectable, Module } from "@nestjs/common";
 import type { DynamicModule, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
-import type { Database } from "#platform/api";
-import { DATABASE } from "#platform/api";
-import { ChatFeedWakeups, ChatFeedWakeupsModule } from "./feed-changes.js";
+import { AUTOMATIC_POSTS, quietAutomaticPosts } from "./automatic-posts.js";
+import type { AutomaticPosts } from "./automatic-posts.js";
+import { DATABASE } from "./database.js";
+import type { Database } from "./database.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const retryDelayMs = 5_000;
 const maxTimerMs = 2 ** 31 - 1;
 
-/** A kind of Community Chat post that comes due later. Each kind keeps a unique index so one period posts once. */
+/** A kind of automatic post that comes due later, such as an attendance notice or a celebration. Each kind keeps its own record so one period posts once. */
 export interface ScheduledPostSource {
   readonly name: string;
   /** The earliest time something is waiting to post, or undefined when nothing is. */
   nextDueAt(db: Pick<Database, "select">): Date | undefined;
   /**
-   * Posts what is due at `now`, inside an immediate transaction. Re-read the community's switch here, at the moment of
-   * posting. Settle what came due even when nothing posts. Returns the communities it posted to, so their feeds wake.
+   * Posts what is due at `now`, inside an immediate transaction, through `AUTOMATIC_POSTS`. Re-read the community's switches
+   * here, at the moment of posting (decision 19). Settle what came due even when nothing posts. Returns the communities it
+   * posted to, so their feeds wake.
    */
   publishDue(tx: Transaction, now: Date): Iterable<string>;
 }
@@ -33,7 +35,7 @@ export class ScheduledPosts implements OnApplicationBootstrap, OnModuleDestroy {
 
   constructor(
     @Inject(DATABASE) private readonly db: Database,
-    @Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups,
+    @Inject(AUTOMATIC_POSTS) private readonly posts: AutomaticPosts,
   ) {}
 
   register(source: ScheduledPostSource) {
@@ -63,7 +65,7 @@ export class ScheduledPosts implements OnApplicationBootstrap, OnModuleDestroy {
         const communities = [...this.db.transaction((tx) => [...source.publishDue(tx, now)], { behavior: "immediate" })];
         for (const communityId of communities) {
           posted.add(communityId);
-          this.wakeups.notify(communityId, "community");
+          this.posts.wake(communityId);
         }
       } catch (error) {
         failures.push(error);
@@ -113,12 +115,16 @@ export class ScheduledPosts implements OnApplicationBootstrap, OnModuleDestroy {
 
 @Module({})
 export class ScheduledPostsModule {
-  static register(db: Database): DynamicModule {
+  /**
+   * The one `ScheduledPosts` for the app: register it once and pass the same module to every feature with a source. `posts`
+   * provides `AUTOMATIC_POSTS` and is exported with it, so a source's module gets both from this import; by default nothing posts.
+   */
+  static register(db: Database, posts: DynamicModule = quietAutomaticPosts()): DynamicModule {
     return {
       module: ScheduledPostsModule,
-      imports: [ChatFeedWakeupsModule],
+      imports: [posts],
       providers: [{ provide: DATABASE, useValue: db }, ScheduledPosts],
-      exports: [ScheduledPosts],
+      exports: [ScheduledPosts, posts],
     };
   }
 }

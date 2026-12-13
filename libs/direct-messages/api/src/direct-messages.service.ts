@@ -13,7 +13,7 @@ import type {
 import { ChatArrivals, encodePageCursor, fingerprint, MESSAGE_PHOTOS, pageCursor } from "#messaging/api";
 import type { MessagePhotos } from "#messaging/api";
 import type { Database } from "#platform/api";
-import { activeCommunityMember, missingCommunity, DATABASE } from "#platform/api";
+import { activeCommunityMember, missingCommunity, DATABASE, requireFeature } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMutation, directMute, directReadPosition } from "./schema.js";
 
@@ -38,10 +38,15 @@ export function missingDirectMessage() {
   return new NotFoundException({ code: "DIRECT_MESSAGE_NOT_FOUND" });
 }
 
+// Direct Messages nests under Chat (decision 5): while Chat is off, every endpoint answers as for a missing community.
 function activeMember(db: ReadDatabase, accountId: string, communityId: string): Member | undefined {
-  return db.select({ membership }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(and(
+  const row = db.select({
+    membership, features: { featureSwitches: community.featureSwitches, plan: community.plan, featureAvailability: community.featureAvailability },
+  }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).innerJoin(community, eq(community.id, membership.communityId)).where(and(
     eq(membership.communityId, communityId), eq(membership.accountId, accountId), activeCommunityMember(),
-  )).get()?.membership;
+  )).get();
+  if (row) requireFeature(row.features, "chat");
+  return row?.membership;
 }
 
 function requireMember(db: ReadDatabase, accountId: string, communityId: string) {

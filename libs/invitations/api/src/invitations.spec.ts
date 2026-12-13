@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "#contracts/community";
 import { CommunitiesModule } from "#communities/api";
 import { generatedInvitationSchema, invitationPreviewSchema, invitationSchema, invitationsSchema } from "#invitations/contracts";
-import { membership, user } from "#platform/api/schema";
+import { community as communityTable, membership, user } from "#platform/api/schema";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import type { MailService, Message } from "#platform/api";
@@ -254,6 +254,27 @@ it("does not retry an expired invitation once the recipient joined using its rep
   expect(messages).toHaveLength(mailBeforeRetry);
   const original = app.db.select().from(invitation).where(eq(invitation.id, first.id)).get();
   expect(original?.revokedAt).toBeNull();
+});
+
+it.each([
+  ["off by the owner", { featureSwitches: '{"chat":"off"}' }],
+  ["locked by staff", { featureAvailability: '{"chat":"unavailable"}' }],
+] as const)("leaves Chat out of the preview while Chat is %s, and describes its history when it is on", async (_name, off) => {
+  const created = await community("Quiet preview " + _name);
+  expect((await issue(created.id)).status).toBe(201);
+  const token = lastToken();
+  const shown = async () => {
+    const response = await preview(token);
+    expect(response.status).toBe(200);
+    return invitationPreviewSchema.parse(await response.json());
+  };
+  expect(await shown()).toEqual({ name: created.name, purpose: created.purpose, guidelines: created.guidelines, chatHistory: "all" });
+  app.db.update(communityTable).set(off).where(eq(communityTable.id, created.id)).run();
+  const quiet = await shown();
+  expect(quiet).toEqual({ name: created.name, purpose: created.purpose, guidelines: created.guidelines });
+  expect("chatHistory" in quiet).toBe(false);
+  app.db.update(communityTable).set({ featureSwitches: "{}", featureAvailability: "{}", chatHistory: "after-join" }).where(eq(communityTable.id, created.id)).run();
+  expect((await shown()).chatHistory).toBe("after-join");
 });
 
 it("reveals no other membership of the recipient in a preview or an acceptance", async () => {

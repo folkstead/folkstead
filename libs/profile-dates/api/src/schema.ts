@@ -97,6 +97,27 @@ export const profileCelebrationConsent = sqliteTable("profile_celebration_consen
   index("profile_celebration_consent_field").on(table.communityId, table.fieldId),
 ]);
 
+/**
+ * A milestone that came due and was settled: one row per member, field, starting date, and milestone, and one per member, field,
+ * and day. Written when the celebration comes due, whether or not Chat took the post, so a celebration that comes due while Chat
+ * is off is never posted late. Chat keeps the card itself in `chat_celebration`.
+ */
+export const profileDateCelebration = sqliteTable("profile_date_celebration", {
+  communityId: text("community_id").notNull(),
+  membershipId: text("membership_id").notNull(),
+  fieldId: text("field_id").notNull(),
+  startDate: text("start_date").notNull(),
+  day: text("day").notNull(),
+  unit: text("unit", { enum: ["week", "month", "year"] }).notNull(),
+  count: integer("count").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.membershipId, table.fieldId, table.startDate, table.unit, table.count] }),
+  check("profile_date_celebration_count", sql`${table.count} > 0`),
+  foreignKey({ columns: [table.communityId, table.membershipId], foreignColumns: [membership.communityId, membership.id] })
+    .onDelete("cascade"),
+  unique("profile_date_celebration_day").on(table.communityId, table.membershipId, table.fieldId, table.day),
+]);
+
 export const profileDateGrant = sqliteTable("profile_date_grant", {
   communityId: text("community_id").notNull(),
   membershipId: text("membership_id").notNull(),

@@ -259,6 +259,22 @@ describe("Feature page form", () => {
     expect(text()).not.toContain("Turn off Feature A?");
   });
 
+  it("asks before turning Chat off, naming what members lose and that nothing is deleted", async () => {
+    const chat = featureRecords.find(({ id }) => id === "chat");
+    if (!chat) throw new Error("Missing the Chat record");
+    expect(chat.group).toBe("main");
+    await show(<FeaturePage community={community} record={chat} mode="on" />, () => Response.json({ id: "chat", mode: "off" }));
+    await choose("off");
+    await click("Save changes");
+    expect(patches()).toEqual([]);
+    expect(text()).toContain("Turn off Chat?");
+    expect(text()).toContain("Members no longer see the Chat tab, Community Chat, Announcements, or direct messages");
+    expect(text()).toContain("Nothing is deleted, and turning it on again brings everything back. Members are not notified.");
+    await click("Turn off Chat");
+    expect(patches()).toEqual([{ path: path("chat"), body: { mode: "off", expectedMode: "on" } }]);
+    expect(notice).toHaveBeenCalledWith("Chat turned off.");
+  });
+
   it.each(["x", "b"])("turns %s off without asking, because it is an extra or a sub-feature", async (id) => {
     await show(page(id, "on"), () => Response.json({ id, mode: "off" }));
     await choose("off");

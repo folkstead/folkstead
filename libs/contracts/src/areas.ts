@@ -10,9 +10,6 @@ export type AreaId = (typeof areaIds)[number];
 /**
  * One record per area. `feature` names the feature record that switches the area and supplies its contributions; `null` means always on
  * (core, or not switchable yet), and then the area carries its own `contributes`.
- *
- * Slice 9 makes Chat switchable like Discussions and Meetups: add a feature record, move the area's `contributes` into it, and name the
- * feature here. Tabs, Home, unread totals, and the switcher then follow the switch with no other change.
  */
 export interface AreaRecordOf<Id extends string, Feature extends string> {
   id: Id;
@@ -27,11 +24,7 @@ export interface AreaRecordOf<Id extends string, Feature extends string> {
 export const areaRecords: readonly AreaRecordOf<AreaId, FeatureId>[] = [
   { id: "home", feature: null, pin: "first", contributes: { tab: { label: "Home", path: "home" } } },
   { id: "meetups", feature: "meetups" },
-  {
-    id: "chat",
-    feature: null,
-    contributes: { tab: { label: "Chat", path: "chat" }, homeCards: [{ id: "unread-feeds", slot: "grouped" }], unread: true },
-  },
+  { id: "chat", feature: "chat" },
   { id: "discussions", feature: "discussions" },
   { id: "members", feature: "members-directory" },
   { id: "profile", feature: null, contributes: { tab: { label: "Profile", path: "profile" } } },

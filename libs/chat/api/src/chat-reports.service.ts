@@ -157,9 +157,10 @@ export class ChatReportsService {
     };
   }
 
-  // Only a current owner may review, and the same not-found answer hides the endpoints from everyone else.
+  // Only a current owner may review, and the same not-found answer hides the endpoints from everyone else. Chat's switch is not
+  // read: open reports stay reachable while Chat is off, though no new one can be made.
   private reviewer(tx: ReportDatabase, accountId: string, communityId: string) {
-    const member = this.chat.access(accountId, communityId, tx);
+    const member = this.chat.member(accountId, communityId, tx);
     if (member.role !== "owner") throw missingCommunity();
     return member;
   }

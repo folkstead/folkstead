@@ -1,12 +1,11 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { BadGatewayException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
-import type { AcceptInvitation, Invitation } from "#invitations/contracts";
-import { ChatFeedWakeups, chatFeedHead, chatReadPosition, recordMemberJoined } from "#chat/api";
+import type { AcceptInvitation, Invitation, InvitationPreview } from "#invitations/contracts";
 import { assertDisplayNameAvailable, CommunitiesService } from "#communities/api";
-import type { Database, MailService } from "#platform/api";
+import type { AutomaticPosts, Database, MailService } from "#platform/api";
 import { invitation } from "./schema.js";
-import { APP_CONFIG, MAIL, MembershipGuard, DATABASE } from "#platform/api";
+import { APP_CONFIG, AUTOMATIC_POSTS, featureEnabled, MAIL, MemberLifecycle, MembershipGuard, DATABASE } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1_000;
@@ -53,6 +52,7 @@ function validInvitation(db: Pick<Database, "select">, token: string, email: str
     guidelines: community.guidelines,
     chatHistory: community.chatHistory,
     joinNotices: community.joinNotices,
+    features: { featureSwitches: community.featureSwitches, plan: community.plan, featureAvailability: community.featureAvailability },
   }).from(invitation).innerJoin(community, eq(invitation.communityId, community.id))
     .where(and(
       eq(invitation.tokenHash, hash(token)),
@@ -102,7 +102,8 @@ export class InvitationsService {
     @Inject(MAIL) private readonly mail: MailService,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(CommunitiesService) private readonly communities: CommunitiesService,
-    @Inject(ChatFeedWakeups) private readonly chatWakeups: ChatFeedWakeups,
+    @Inject(MemberLifecycle) private readonly lifecycle: MemberLifecycle,
+    @Inject(AUTOMATIC_POSTS) private readonly posts: AutomaticPosts,
   ) {}
 
   list(accountId: string, communityId: string): Invitation[] {
@@ -152,9 +153,10 @@ export class InvitationsService {
     return this.deliver(created, token);
   }
 
-  preview(email: string, token: string) {
-    const { name, purpose, guidelines, chatHistory } = validInvitation(this.db, token, email);
-    return { name, purpose, guidelines, chatHistory };
+  // With Chat off or locked the preview says nothing about Chat, so the join page does not describe it.
+  preview(email: string, token: string): InvitationPreview {
+    const { name, purpose, guidelines, chatHistory, features } = validInvitation(this.db, token, email);
+    return featureEnabled(features, "chat") ? { name, purpose, guidelines, chatHistory } : { name, purpose, guidelines };
   }
 
   accept(accountId: string, email: string, token: string, { displayName, guidelines }: AcceptInvitation) {
@@ -176,23 +178,17 @@ export class InvitationsService {
         role: "member",
         createdAt: now,
       }).run();
-      for (const feed of ["community", "announcements"] as const) {
-        const sequence = tx.select({ sequence: chatFeedHead.messageHead }).from(chatFeedHead).where(and(
-          eq(chatFeedHead.communityId, link.communityId), eq(chatFeedHead.feed, feed),
-        )).get()?.sequence ?? 0;
-        // The rule in force now is recorded for good: a floor at the current tail hides everything sent earlier.
-        tx.insert(chatReadPosition).values({
-          communityId: link.communityId, feed, memberId: membershipId, sequence,
-          historyFloor: link.chatHistory === "after-join" ? sequence : null, updatedAt: now,
-        }).run();
+      // Each feature records what it keeps for a new member, such as Chat's read positions and history floor, whether or not it is on.
+      this.lifecycle.joined(tx, { communityId: link.communityId, membershipId });
+      // After the lifecycle, so the newcomer sees their own join notice. The owner's setting is read in this same transaction, so a
+      // notice is never posted after it is turned off; whether Chat takes it is Chat's call.
+      if (link.joinNotices === "on") {
+        this.posts.post(tx, { id: link.communityId, ...link.features }, { kind: "member-joined", memberId: membershipId }, now);
       }
-      // After the read position and history floor, so the newcomer sees their own join notice. The owner's switch is read in this
-      // same transaction, so a notice is never posted after it is turned off.
-      if (link.joinNotices === "on") recordMemberJoined(tx, link.communityId, membershipId, now);
       tx.update(invitation).set({ acceptedAt: now }).where(eq(invitation.id, link.id)).run();
       return { slug: link.slug, communityId: link.communityId };
     }, { behavior: "immediate" });
-    this.chatWakeups.notify(communityId, "community");
+    this.posts.wake(communityId);
     return this.communities.summary(accountId, slug);
   }
 

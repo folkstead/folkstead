@@ -119,16 +119,18 @@ it("calls every lifecycle source whether or not its feature is on", () => {
   const events: string[] = [];
   const record = (feature: MemberLifecycleSource["feature"], tag: string): MemberLifecycleSource => ({
     feature,
+    joined: (_tx, member) => { events.push(tag + " joined " + member.membershipId); },
     suspended: (_tx, member) => { events.push(tag + " suspended " + member.membershipId); },
     left: (_tx, member) => { events.push(tag + " left " + member.membershipId); },
     accountDeleted: (_tx, accountId) => { events.push(tag + " deleted " + accountId); },
   });
   const lifecycle = new MemberLifecycle([record("available-to-call", "a"), record("members-directory", "b")]);
   app.db.transaction((tx) => {
+    lifecycle.joined(tx, { communityId, membershipId: "m0" });
     lifecycle.suspended(tx, { communityId, membershipId: "m1" });
     lifecycle.left(tx, { communityId, membershipId: "m2" });
     lifecycle.accountDeleted(tx, "acct");
   });
-  expect(events).toEqual(["a suspended m1", "b suspended m1", "a left m2", "b left m2", "a deleted acct", "b deleted acct"]);
+  expect(events).toEqual(["a joined m0", "b joined m0", "a suspended m1", "b suspended m1", "a left m2", "b left m2", "a deleted acct", "b deleted acct"]);
   vi.restoreAllMocks();
 });

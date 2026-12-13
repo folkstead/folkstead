@@ -36,7 +36,7 @@ import { createLinkStore } from "./device-calendar/link-store";
 import { MeetupDetails } from "./meetup-details";
 
 const community: Community = {
-  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names"],
+  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"],
   membership: { displayName: "North", role: "member" },
 };
 const meetup: MeetupDetail = {
@@ -137,7 +137,7 @@ describe("with sub-features off", () => {
   const counted: MeetupDetail = { ...meetup, counts: { yes: 1, maybe: 0, no: 0 }, attendees: people };
 
   it("leaves out the Private feedback panel while Private Feedback is off", async () => {
-    await show({ ...meetup, feedback: { role: "organizer", notes: [] } }, { ...community, features: ["members-directory", "meetups"] });
+    await show({ ...meetup, feedback: { role: "organizer", notes: [] } }, { ...community, features: ["members-directory", "meetups", "chat"] });
     expect(container.querySelector('[aria-label="Private feedback"]')).toBeNull();
   });
 
@@ -147,9 +147,22 @@ describe("with sub-features off", () => {
   });
 
   it("shows the counts and no names while Attendee Names is off", async () => {
-    await show(counted, { ...community, features: ["members-directory", "meetups"] });
+    await show(counted, { ...community, features: ["members-directory", "meetups", "chat"] });
     expect(container.querySelector(".meetup-counts")?.textContent).toContain("1");
     expect(container.querySelector(".meetup-attendees")).toBeNull();
+  });
+});
+
+describe("sharing into Chat", () => {
+  it("offers Share in Community Chat while Chat is on", async () => {
+    await show();
+    expect(button("Share in Community Chat")).toBeDefined();
+  });
+
+  it("leaves Share in Community Chat out while Chat is off, and keeps the rest of the actions", async () => {
+    await show(meetup, { ...community, features: community.features.filter((id) => id !== "chat") });
+    expect(button("Share in Community Chat")).toBeUndefined();
+    expect(button("Download calendar file")).toBeDefined();
   });
 });
 

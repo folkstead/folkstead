@@ -3,6 +3,7 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import {
   createReplySchema,
   createThreadSchema,
@@ -323,12 +324,13 @@ export function ThreadPage({ community, thread, initial }: {
       <article className="panel post" data-mentions-you={thread.mentionsYou || undefined}>
         <Author post={thread} />
         <PostBody post={thread} postPath={threadPath(community.id, thread.id)} />
-        <div className="post-actions">
+        {/* Sharing leads into Chat, so it goes with Chat. */}
+        {hasFeature(community, "chat") && <div className="post-actions">
           <Button type="button" variant="secondary" onClick={() => {
             stageChatThread(community.id, { id: thread.id, title: thread.title });
             void router.navigate({ to: "/c/$slug/chat", params: { slug: community.slug } });
           }}>Share in Community Chat</Button>
-        </div>
+        </div>}
       </article>
       {outcome && <section className="panel post" aria-labelledby="outcome-heading" data-mentions-you={outcome.mentionsYou || undefined}>
         <h2 id="outcome-heading">Outcome</h2>

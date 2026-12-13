@@ -16,6 +16,7 @@ import { activeCommunityAccount, activeCommunityMember, communitiesWithArea, fea
 import { community, communityLogo, membership, user } from "#platform/api/schema";
 import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "./schema.js";
 import { attendanceShown } from "./attendance-sharing.js";
+import { AttendanceNotices } from "./attendance-notices.js";
 import { MEETUP_CHAT } from "./meetup-chat.js";
 import type { MeetupChat } from "./meetup-chat.js";
 
@@ -151,6 +152,7 @@ export class MeetupsService {
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
     @Inject(MemberVisibility) private readonly visibility: MemberVisibility,
+    @Inject(AttendanceNotices) private readonly attendance: AttendanceNotices,
   ) {}
 
   // The active member and the community's row, once Meetups (or the sub-feature named, which a Meetups switch also covers) is on there.
@@ -404,8 +406,8 @@ export class MeetupsService {
           eq(meetupRsvp.proposalRevision, change.input.proposalRevision), eq(meetupRsvp.memberId, actor.id),
         )).get();
         this.recordRsvp(tx, row, actor.id, change.input);
-        // A Yes becomes a Community Chat notice after a short delay; leaving Yes withdraws it. Same transaction as the RSVP.
-        notice = this.chat.settle(tx, {
+        // A Yes becomes an attendance notice after a short delay; leaving Yes withdraws it. Same transaction as the RSVP.
+        notice = this.attendance.settle(tx, {
           communityId, meetupId: id, memberId: actor.id, proposalRevision: change.input.proposalRevision,
           previousAnswer: previous?.answer ?? null, answer: change.input.answer,
         }, now);
@@ -428,7 +430,7 @@ export class MeetupsService {
             this.recordNotices(tx, row, update, version);
           }
           if (needsFreshReplies) {
-            withdrawn = this.chat.withdrawAll(tx, communityId, id, now);
+            withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
             tx.update(meetup).set({ ...details, ...version, proposalRevision: row.proposalRevision + 1, status: "proposed" }).where(rowScope).run();
           } else if (update) {
             tx.update(meetup).set({ title: details.title, description: details.description, arrivalNote: details.arrivalNote, ...version }).where(rowScope).run();
@@ -440,7 +442,7 @@ export class MeetupsService {
           if (!canAct) throw unavailable();
           if (change.action === "cancel") {
             this.recordNotices(tx, row, { kind: "cancelled" }, version);
-            withdrawn = this.chat.withdrawAll(tx, communityId, id, now);
+            withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
           }
           tx.update(meetup).set({ ...version, status: change.action === "confirm" ? "confirmed" : "cancelled" }).where(rowScope).run();
         }
@@ -449,7 +451,7 @@ export class MeetupsService {
       return change.action === "rsvp" ? notice : { changed: this.chat.meetupChanged(tx, communityId, id) || withdrawn, pending: false };
     }, { behavior: "immediate" });
     if (result.changed) this.chat.wake(communityId);
-    if (result.pending) this.chat.arm();
+    if (result.pending) this.attendance.arm();
     return { id };
   }
 

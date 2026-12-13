@@ -21,8 +21,8 @@ const atcSetting = { id: "available-to-call", mode: "off" } as const;
 const follow: StaffCommunityAccess = { plan: "standard", availability: {} };
 const unavailable: StaffCommunityAccess = { plan: "standard", availability: { "members-directory": "unavailable" } };
 const available: StaffCommunityAccess = { plan: "standard", availability: { "members-directory": "available" } };
-// The Discussions and Meetups features, which these specs leave as they are.
-const otherIds = ["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"];
+// The Discussions, Meetups, and Chat features, which these specs leave as they are.
+const otherIds = ["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat"];
 const discussionSettings = otherIds.map((id) => ({ id, mode: "on" }));
 const discussionAccess = otherIds.map((id) => ({ id, availability: "follow" }));
 
