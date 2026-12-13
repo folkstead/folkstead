@@ -34,6 +34,9 @@ export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>>
     "selected-members.spec.ts",
     "volunteer-interests.spec.ts",
   ],
+  // Every journey either adds members through an invitation (the join page) or creates a community, which lands on Admin's
+  // Members & Invitations, and that page reads the invitations API.
+  invitations: [],
   // Creating a community lands on Admin's Members & Invitations, which lists each member's access.
   members: [],
   // Every journey signs up into Your Communities, whose dashboard reads the Meetups dashboard API, and joining lands on Home, which reads Meetups.

@@ -7,7 +7,7 @@ import { Button, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { api, communityPath, NoticeContext, idSearch, requireCommunityOwner, routeResourceError } from "#platform/web";
 import type { CommunityAdminParent, CommunityParent } from "#platform/web";
 import { ProfileDateSettingsPage } from "#profile-dates/web";
-import { InvitationsPage, requestInvitations } from "../../routes/invitations";
+import { InvitationsPage, requestInvitations } from "#invitations/web";
 import { CommunityReportPage, CommunityReportsPage } from "./chat-reports-admin";
 import { AdminSection, AutomaticPostsPage, CommunityAdminPage, PrivacyAndAccessPage } from "./community-admin";
 import { AppearancePage, CommunityDetailsPage } from "./community-settings";

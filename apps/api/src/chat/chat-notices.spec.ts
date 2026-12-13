@@ -5,7 +5,7 @@ import { chatPinsPageSchema, chatSearchPageSchema, chatUnreadSummarySchema } fro
 import { chatChangesSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { generatedInvitationSchema } from "../../../../libs/contracts/src/invitation.js";
+import { generatedInvitationSchema } from "#invitations/contracts";
 import { meetupDetailSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { chatMessage, meetupRsvp } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";

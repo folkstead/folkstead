@@ -40,6 +40,7 @@ const features = {
   messaging: [],
   "direct-messages": ["messaging"],
   meetups: ["communities", "direct-messages", "usual-times", "messaging"],
+  invitations: ["chat", "communities"],
   chat: ["communities", "direct-messages", "discussions", "meetups", "members", "messaging", "profile-dates"]
 };
 

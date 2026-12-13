@@ -1,25 +1,46 @@
 import { createHash, randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { generatedInvitationSchema, invitationPreviewSchema, invitationSchema, invitationsSchema } from "../../../../libs/contracts/src/invitation.js";
-import { invitation } from "../db/schema.js";
-import { openTestApp } from "../testing/test-app.js";
+import { communitySchema } from "#contracts/community";
+import { CommunitiesModule } from "#communities/api";
+import { generatedInvitationSchema, invitationPreviewSchema, invitationSchema, invitationsSchema } from "#invitations/contracts";
 import { membership, user } from "#platform/api/schema";
-import type { TestApp } from "../testing/test-app.js";
+import { openFeatureTestApp } from "#platform/api-testing";
+import type { FeatureTestApp } from "#platform/api-testing";
+import type { MailService, Message } from "#platform/api";
+import { InvitationsModule } from "./invitations.module.js";
+import { invitation } from "./schema.js";
+
+// Invitations with Communities, which creates the community and shows the one a member joins. The Cache-Control header and
+// the app's origin check come from the app's middleware, so they are tested with the whole app in apps/api/src/invitations.
 
 const ownerEmail = "owner@example.test";
 const recipientEmail = "recipient@example.test";
 const unrelatedEmail = "unrelated@example.test";
-let app: TestApp;
+const messages: Message[] = [];
+let mailUnavailable = false;
+const mail: MailService = {
+  send(message) {
+    if (mailUnavailable) return Promise.reject(new Error("Local test transport unavailable"));
+    messages.push(message);
+    return Promise.resolve();
+  },
+  close() {},
+};
+let app: FeatureTestApp;
 let owner: string;
 let recipient: string;
 let unrelated: string;
 
 beforeAll(async () => {
-  app = await openTestApp();
-  for (const email of [ownerEmail, recipientEmail, unrelatedEmail]) await app.register(email);
-  [owner, recipient, unrelated] = await Promise.all([app.signIn(ownerEmail), app.signIn(recipientEmail), app.signIn(unrelatedEmail)]);
+  app = await openFeatureTestApp((db, auth) => {
+    const communities = CommunitiesModule.register(db, auth, join(tmpdir(), "folkstead-logos-" + randomUUID()));
+    return [communities, InvitationsModule.register(db, auth, { origin: "http://127.0.0.1:5173" }, mail, communities)];
+  });
+  for (const email of [ownerEmail, recipientEmail, unrelatedEmail]) app.register(email);
+  [owner, recipient, unrelated] = [app.signIn(ownerEmail), app.signIn(recipientEmail), app.signIn(unrelatedEmail)];
 });
 
 afterAll(async () => app?.close());
@@ -46,12 +67,11 @@ const accept = (token: string, displayName = "Local profile", guidelinesAccepted
 it("generates a copyable invitation without sending mail and keeps the link out of history", async () => {
   const created = await community("Copyable invitation");
   const other = await community("Other invitation owner", unrelated);
-  const before = app.inbox.messages.length;
+  const before = messages.length;
   expect((await generate(created.id, recipientEmail, unrelated)).status).toBe(404);
   expect((await generate(created.id, "invalid address")).status).toBe(400);
   const response = await generate(created.id, recipientEmail.toUpperCase());
   expect(response.status).toBe(201);
-  expect(response.headers.get("cache-control")).toBe("no-store");
   const body = generatedInvitationSchema.parse(await response.json());
   expect(body.invitation).toMatchObject({ email: recipientEmail, deliveryStatus: "not_requested", status: "pending" });
   const pathname = new URL(body.url).pathname;
@@ -63,7 +83,7 @@ it("generates a copyable invitation without sending mail and keeps the link out 
   expect((await preview(token, unrelated)).status).toBe(404);
   expect((await revoke(other.id, body.invitation.id, unrelated)).status).toBe(404);
   expect((await retry(created.id, body.invitation.id)).status).toBe(409);
-  expect(app.inbox.messages).toHaveLength(before);
+  expect(messages).toHaveLength(before);
   const history: unknown = await (await app.request(path(created.id), { cookie: owner })).json();
   expect(history).toEqual([body.invitation]);
   expect((await preview(token)).status).toBe(200);
@@ -71,17 +91,17 @@ it("generates a copyable invitation without sending mail and keeps the link out 
 
 it("leaves one pending invitation when manual generation and email delivery compete", async () => {
   const created = await community("Competing invitation sends");
-  const before = app.inbox.messages.length;
+  const before = messages.length;
   const [manual, delivered] = await Promise.all([generate(created.id), issue(created.id)]);
   expect([manual.status, delivered.status].sort()).toEqual([201, 409]);
   const rows = invitationsSchema.parse(await (await app.request(path(created.id), { cookie: owner })).json());
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({ status: "pending", deliveryStatus: manual.ok ? "not_requested" : "sent" });
-  expect(app.inbox.messages).toHaveLength(before + (delivered.ok ? 1 : 0));
+  expect(messages).toHaveLength(before + (delivered.ok ? 1 : 0));
 });
 
 function lastToken(email = recipientEmail) {
-  const message = app.inbox.messages.findLast((item) => item.to === email && item.subject === "Your Folkstead invitation");
+  const message = messages.findLast((item) => item.to === email && item.subject === "Your Folkstead invitation");
   if (!message) throw new Error("Expected local invitation mail");
   const address = new URL(message.text.trim());
   const token = address.pathname.split("/").at(-1);
@@ -191,13 +211,13 @@ it("rejects expired and revoked links and resolves revoke versus acceptance atom
 
 it("shows failed delivery and rotates tokens on retry, including against acceptance", async () => {
   const created = await community("Mail recovery");
-  app.setMailUnavailable(true);
+  mailUnavailable = true;
   try {
     const failed = await issue(created.id);
     expect(failed.status).toBe(502);
     expect(await failed.json()).toHaveProperty("code", "INVITATION_DELIVERY_FAILED");
   } finally {
-    app.setMailUnavailable(false);
+    mailUnavailable = false;
   }
   const rows = invitationsSchema.parse(await (await app.request(path(created.id), { cookie: owner })).json());
   const failed = rows.find((row) => row.deliveryStatus === "failed");
@@ -227,11 +247,46 @@ it("does not retry an expired invitation once the recipient joined using its rep
   app.db.update(invitation).set({ expiresAt: new Date(0) }).where(eq(invitation.id, first.id)).run();
   expect((await issue(created.id)).status).toBe(201);
   expect((await accept(lastToken())).status).toBe(201);
-  const mailBeforeRetry = app.inbox.messages.length;
+  const mailBeforeRetry = messages.length;
   const rejected = await retry(created.id, first.id);
   expect(rejected.status).toBe(409);
   expect(await rejected.json()).toHaveProperty("code", "ALREADY_MEMBER");
-  expect(app.inbox.messages).toHaveLength(mailBeforeRetry);
+  expect(messages).toHaveLength(mailBeforeRetry);
   const original = app.db.select().from(invitation).where(eq(invitation.id, first.id)).get();
   expect(original?.revokedAt).toBeNull();
+});
+
+it("reveals no other membership of the recipient in a preview or an acceptance", async () => {
+  const own = await community("Recipient's own community", recipient);
+  const created = await community("Private join");
+  expect((await issue(created.id)).status).toBe(201);
+  const token = lastToken();
+  const shown = await preview(token);
+  expect(shown.status).toBe(200);
+  const body = await shown.text();
+  expect(Object.keys(invitationPreviewSchema.parse(JSON.parse(body))).sort()).toEqual(["chatHistory", "guidelines", "name", "purpose"]);
+  const joined = await accept(token, "Joined name");
+  expect(joined.status).toBe(201);
+  const summary = communitySchema.parse(await joined.json());
+  expect(summary.id).toBe(created.id);
+  for (const text of [body, JSON.stringify(summary)]) {
+    expect(text).not.toContain(own.id);
+    expect(text).not.toContain(own.slug);
+    expect(text).not.toContain(own.name);
+    expect(text).not.toContain(own.membership.displayName);
+  }
+});
+
+it("keeps an invitation to one community out of reach of another community's path, even for its owner", async () => {
+  const first = await community("Path scope first");
+  const second = await community("Path scope second");
+  const sent = invitationSchema.parse(await (await issue(first.id)).json());
+  const token = lastToken();
+  expect((await revoke(second.id, sent.id)).status).toBe(404);
+  expect((await retry(second.id, sent.id)).status).toBe(404);
+  expect(invitationsSchema.parse(await (await app.request(path(second.id), { cookie: owner })).json())).toEqual([]);
+  const stored = app.db.select().from(invitation).where(eq(invitation.id, sent.id)).get();
+  expect(stored).toMatchObject({ communityId: first.id, revokedAt: null, acceptedAt: null });
+  const joined = communitySchema.parse(await (await accept(token)).json());
+  expect(joined.id).toBe(first.id);
 });

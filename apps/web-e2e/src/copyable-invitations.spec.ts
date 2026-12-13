@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { generatedInvitationSchema } from "../../../libs/contracts/src/invitation.js";
+import { generatedInvitationSchema } from "#invitations/contracts";
 import { createCommunity, join, signUp } from "./fixtures.js";
 
 test("owner generates, recovers, rotates and copies a scoped invitation", async ({ page, browser }) => {

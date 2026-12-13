@@ -3,8 +3,8 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import { communitySchema } from "@folkstead/contracts/community";
-import { acceptInvitationSchema, invitationPreviewSchema } from "@folkstead/contracts/invitation";
-import type { InvitationPreview } from "@folkstead/contracts/invitation";
+import { acceptInvitationSchema, invitationPreviewSchema } from "#invitations/contracts";
+import type { InvitationPreview } from "#invitations/contracts";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { api, ApiError, CommunityPreview, jsonPost, SignOut, useAction } from "#platform/web";
 

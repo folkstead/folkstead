@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { acceptInvitationSchema, issueInvitationSchema } from "../../../../libs/contracts/src/invitation.js";
+import { acceptInvitationSchema, issueInvitationSchema } from "#invitations/contracts";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { InvitationsService } from "./invitations.service.js";
 

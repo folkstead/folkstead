@@ -1,12 +1,12 @@
 // The app's tables, one file per feature in ./schema. The shared tables are imported from "#platform/api/schema";
 // openDatabase combines both. drizzle-kit reads the ./schema folder.
 export * from "./schema/auth.js";
-export * from "./schema/invitations.js";
 export * from "./schema/staff.js";
 export {
   chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction, chatMutation,
   chatPhoto, chatReaction, chatReadPosition,
 } from "#chat/api";
+export { invitation } from "#invitations/api";
 export { accountUsualTimes } from "#usual-times/api";
 export { reply, replyMention, thread, threadMention, threadOutcome } from "#discussions/api";
 export {
