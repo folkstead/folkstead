@@ -52,8 +52,10 @@ All confirmed by the user on Dec 13, 2026.
 2. **Core is always on:** membership, a member's own profile, profile fields,
    Home, Admin, invitations, notifications, and usual times, which belong to the
    account and cover all of a member's communities.
-3. **Sub-features nest under a parent.** Turning the parent off hides them. Each
-   keeps its own choice, which returns with the parent.
+3. **Sub-features nest under a parent**, to any depth: photos in direct messages
+   sit under Direct Messages, which sits under Chat. Turning a parent off hides
+   everything beneath it. Each keeps its own choice, which returns with the
+   parent.
 4. **Off means hidden everywhere, with data kept.** Turning a feature on again
    restores it. A feature that needs a read-only state offers it as its own
    setting.
@@ -89,9 +91,9 @@ All confirmed by the user on Dec 13, 2026.
 ### Architecture
 
 16. **Core owns a fixed set of extension points:** tabs, Home cards, unread
-    totals, member row badges, profile sections, member settings, admin pages,
-    things shareable into Chat, automatic posts in Chat, and member lifecycle
-    (joined, left, suspended, blocked). A new point is added only under
+    totals, member badges (on a directory row and on a profile), member
+    settings, admin pages, things shareable into Chat, automatic posts in Chat,
+    and member lifecycle (joined, left, suspended, blocked). A new point is added only under
     decision 29.
 17. **Extras depend only on core.** A link between features is either a declared
     `requires`, which the Features page enforces, or goes through an extension
@@ -131,7 +133,8 @@ All confirmed by the user on Dec 13, 2026.
     built switchable from the start.
 28. **Mockups for the Features page, the switch-off confirmation, Navigation,
     and the staff page were approved in the planning thread.** They were not
-    committed; each slice below describes its screen.
+    committed; each slice below describes its screen. The Features mockup
+    showed Celebrations under Extras; it nests under Chat (Slice 10).
 
 ### Robustness
 
@@ -141,7 +144,10 @@ points.
 29. **A new extension point needs two features that use it**, and is designed
     from those two. Until a second feature arrives, the first keeps a declared
     `requires` or a point it owns itself, as `MEETUP_CHAT` does. This keeps core
-    from collecting one-off points.
+    from collecting one-off points. The points in decision 16 are the starting
+    set. Member badges are the one exception with a single user, Available to
+    call: accepted because the alternative is a field named for one feature in
+    the directory, which is what this plan removes.
 30. **Work inside a caller's transaction is all or nothing and stays small.** An
     implementer receives the caller's transaction and does only quick database
     writes through it: no network, no files, no waiting. If it fails, the whole
@@ -149,7 +155,9 @@ points.
     The rule must hold on PostgreSQL as well as SQLite, since Folkstead is
     expected to move there: implementers rely on no SQLite behaviour, such as
     one writer at a time, and an error inside a PostgreSQL transaction ends that
-    transaction, so there is no partial success to design around.
+    transaction, so there is no partial success to design around. Database
+    calls become awaited on PostgreSQL, so the interfaces change from plain
+    calls to awaited ones; that mechanical change belongs to the migration.
 31. **A hidden feature keeps its obligations.** While a feature is off or
     unavailable, its data is still removed when a member leaves or deletes their
     account, still withdrawn on a block or suspension, and still included in any
@@ -186,7 +194,7 @@ on again.
 - Members Directory as the first switch (7). Its tab is hidden by a direct
   check until Slice 3.
 - The [engineering principles](../engineering-principles.md) gain the rules in
-  decisions 16 to 19, since they apply beyond this plan.
+  decisions 16 to 19 and 29 to 31, since they apply beyond this plan.
 
 **Verify** API tests for owner-only writes, a stale write, a retried write, 404
 from the directory when off, a profile that still opens, and isolation between
@@ -194,21 +202,21 @@ two communities with different switches. A browser journey at 320px and desktop
 width: an owner turns the directory off, a member sees no Members tab, and an
 old link shows the unavailable page.
 
-### Slice 2: Member badges, profile sections, and member settings
+### Slice 2: Member badges and member settings
 
 - **Status:** proposed
 - **Depends on:** Slice 1, meeting-slot-discovery/4
 
 **Outcome** An owner can turn Available to call off for the community. An extra
-can add a badge to a Members row, a section to a profile, and a setting for the
+can add a badge to a Members row and to a profile, and a setting for the
 member, without Members or profiles importing it.
 
 [Available to call](meeting-slot-discovery.md#slice-4-available-to-call) was
 built in #215 before this plan, with direct imports. This slice converts it as
 the first extra:
 
-- The three extension points, composed on the server in one batch (20), with a
-  badge as data. `availableToCall` leaves the directory entry and the shared
+- The two extension points. Badges are composed on the server in one batch
+  (20), as data. `availableToCall` leaves the directory entry and the shared
   profile. The lookup from #215 already takes a batch of members.
 - The `settings` slot that #215 added to the profile editor becomes the member
   settings extension point.
@@ -409,6 +417,10 @@ Direct Messages.
   requests.
 - **A separate table of enabled features.** It adds a query to every community
   request.
+- **Logging and skipping a failed implementer.** PostgreSQL ends the whole
+  transaction on an error; see decision 30.
+- **A profile sections extension point.** No feature needs one yet; see
+  decision 29.
 - **Off as read-only.** The feature's tab, code, and queries would still load.
 - **Switches only for main areas.** Not chosen; see decision 1.
 - **Announcements as always-on core.** Not chosen; see decision 6.
