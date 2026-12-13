@@ -13,7 +13,7 @@ import { messageExcerpt } from "../../../../libs/contracts/src/message-markdown.
 import { chatMeetupQuote, chatPhotoQuote, chatQuoteExcerptLength, chatThreadQuote } from "../../../../libs/contracts/src/chat.js";
 import { chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition, meetup } from "../db/schema.js";
 import { ConversationsService } from "#discussions/api";
-import { MeetupsService } from "../meetups/meetups.service.js";
+import { MeetupsService } from "#meetups/api";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "./chat-photo-records.js";
 import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";

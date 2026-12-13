@@ -27,6 +27,8 @@
     { "path": "../../libs/direct-messages/api" },
     { "path": "../../libs/direct-messages/contracts" },
     { "path": "../../libs/discussions/api" },
-    { "path": "../../libs/discussions/contracts" }
+    { "path": "../../libs/discussions/contracts" },
+    { "path": "../../libs/meetups/api" },
+    { "path": "../../libs/meetups/contracts" }
   ]
 }

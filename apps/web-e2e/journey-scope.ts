@@ -34,6 +34,8 @@ export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>>
   ],
   // Creating a community lands on Admin's Members & Invitations, which lists each member's access.
   members: [],
+  // Every journey signs up into Your Communities, whose dashboard reads the Meetups dashboard API, and joining lands on Home, which reads Meetups.
+  meetups: [],
   // Joining a community lands on Home, whose required-profile card calls the Profile Dates API.
   "profile-dates": [],
   // Reached only from Meetups (the meetup and ballot forms, meetup details) and the account's Usual Times page.

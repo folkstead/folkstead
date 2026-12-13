@@ -1,0 +1,17 @@
+{
+  "name": "meetups-api",
+  "projectType": "library",
+  "tags": ["layer:api", "feature:meetups"],
+  "sourceRoot": "libs/meetups/api/src",
+  "targets": {
+    "lint": { "command": "eslint libs/meetups/api" },
+    "typecheck": {
+      "command": "tsc -p libs/meetups/api && node tools/check-library-declarations.ts libs/meetups/api",
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
+    },
+    "test": {
+      "command": "vitest run --config libs/meetups/api/vitest.config.ts",
+      "inputs": ["default", "^default", "{workspaceRoot}/apps/api/migrations/**/*"]
+    }
+  }
+}

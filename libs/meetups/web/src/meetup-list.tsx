@@ -4,7 +4,7 @@ import type { ReactNode, RefObject } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { meetupPageSchema } from "@folkstead/contracts/meetup";
 import type { MeetupListSummary } from "@folkstead/contracts/meetup";
-import type { MeetupBallotList } from "@folkstead/contracts/meetup-ballot";
+import type { MeetupBallotList } from "#meetups/contracts";
 import { Button, Chip, EmptyState, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { accessDenied, api, useAction, useOlderPages } from "#platform/web";
 import { BallotSection, useBallotList } from "./ballot-section";

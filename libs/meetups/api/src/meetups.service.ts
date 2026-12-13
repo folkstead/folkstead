@@ -4,19 +4,19 @@ import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, 
 import type { SQL } from "drizzle-orm";
 import { dashboardMeetupLimit } from "#communities/contracts";
 import type { CommunitiesDashboard } from "#communities/contracts";
-import { meetupNoticeChangeSchema, meetupTimeOptions } from "../../../../libs/contracts/src/meetup.js";
+import { meetupNoticeChangeSchema, meetupTimeOptions } from "#contracts/meetup";
 import type {
   CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange, MeetupUpdateChange,
   MeetupRsvp, MeetupSummary, MeetupTransition, SaveMeetupFeedback, SharedMeetup, UpdateMeetup,
-} from "../../../../libs/contracts/src/meetup.js";
-import { AttendanceNotices } from "../chat/attendance-notices.js";
-import { ChatFeedWakeups, recordChatChange } from "../chat/feed-changes.js";
+} from "#contracts/meetup";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
 import type { Database } from "#platform/api";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
 import { activeCommunityAccount, activeCommunityMember, MembershipGuard, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
-import { chatMessage, chatMessageMeetup, meetup, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "../db/schema.js";
+import { meetup, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "./schema.js";
+import { MEETUP_CHAT } from "./meetup-chat.js";
+import type { MeetupChat } from "./meetup-chat.js";
 
 const pageSize = 20;
 const minute = 60_000;
@@ -148,8 +148,7 @@ export class MeetupsService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
-    @Inject(ChatFeedWakeups) private readonly chatWakeups: ChatFeedWakeups,
-    @Inject(AttendanceNotices) private readonly attendance: AttendanceNotices,
+    @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
   ) {}
 
   list(accountId: string, communityId: string, { view, cursor }: MeetupListQuery) {
@@ -395,7 +394,7 @@ export class MeetupsService {
         )).get();
         this.recordRsvp(tx, row, actor.id, change.input);
         // A Yes becomes a Community Chat notice after a short delay; leaving Yes withdraws it. Same transaction as the RSVP.
-        notice = this.attendance.settle(tx, {
+        notice = this.chat.settle(tx, {
           communityId, meetupId: id, memberId: actor.id, proposalRevision: change.input.proposalRevision,
           previousAnswer: previous?.answer ?? null, answer: change.input.answer, shareAttendance: change.input.shareAttendance,
         }, now);
@@ -418,7 +417,7 @@ export class MeetupsService {
             this.recordNotices(tx, row, update, version);
           }
           if (needsFreshReplies) {
-            withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
+            withdrawn = this.chat.withdrawAll(tx, communityId, id, now);
             tx.update(meetup).set({ ...details, ...version, proposalRevision: row.proposalRevision + 1, status: "proposed" }).where(rowScope).run();
           } else if (update) {
             tx.update(meetup).set({ title: details.title, description: details.description, arrivalNote: details.arrivalNote, ...version }).where(rowScope).run();
@@ -430,16 +429,16 @@ export class MeetupsService {
           if (!canAct) throw unavailable();
           if (change.action === "cancel") {
             this.recordNotices(tx, row, { kind: "cancelled" }, version);
-            withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
+            withdrawn = this.chat.withdrawAll(tx, communityId, id, now);
           }
           tx.update(meetup).set({ ...version, status: change.action === "confirm" ? "confirmed" : "cancelled" }).where(rowScope).run();
         }
       }
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
-      return change.action === "rsvp" ? notice : { changed: this.recordShareChanges(tx, communityId, id) || withdrawn, pending: false };
+      return change.action === "rsvp" ? notice : { changed: this.chat.meetupChanged(tx, communityId, id) || withdrawn, pending: false };
     }, { behavior: "immediate" });
-    if (result.changed) this.chatWakeups.notify(communityId, "community");
-    if (result.pending) this.attendance.arm();
+    if (result.changed) this.chat.wake(communityId);
+    if (result.pending) this.chat.arm();
     return { id };
   }
 
@@ -473,23 +472,6 @@ export class MeetupsService {
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
     }, { behavior: "immediate" });
     return { id };
-  }
-
-  private recordShareChanges(tx: Transaction, communityId: string, meetupId: string) {
-    const messages = tx.select({ messageId: chatMessage.id, messageVersion: chatMessage.version })
-      .from(chatMessageMeetup)
-      .innerJoin(chatMessage, and(eq(chatMessage.communityId, chatMessageMeetup.communityId),
-        eq(chatMessage.feed, chatMessageMeetup.feed), eq(chatMessage.id, chatMessageMeetup.messageId)))
-      .where(and(eq(chatMessageMeetup.communityId, communityId), eq(chatMessageMeetup.meetupId, meetupId), isNull(chatMessage.removedAt))).all();
-    // Attendance notices show the Meetup's title, so they follow its edits like a shared card does.
-    const notices = tx.select({ messageId: chatMessage.id, messageVersion: chatMessage.version }).from(chatMessage).where(and(
-      eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"), eq(chatMessage.noticeKind, "meetup-attendance"),
-      eq(chatMessage.noticeMeetupId, meetupId), isNull(chatMessage.removedAt),
-    )).all();
-    for (const message of [...messages, ...notices]) {
-      recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...message });
-    }
-    return messages.length + notices.length > 0;
   }
 
   private recordNotices(tx: Transaction, row: MeetupRow, change: MeetupNoticeChange, { version, updatedAt }: Pick<MeetupRow, "version" | "updatedAt">) {

@@ -205,7 +205,7 @@ main { padding-top: 16px; }
   .route-progress { animation: route-progress 1.2s var(--ease-standard) infinite; }
   @keyframes route-progress { from { transform: translateX(-60%) scaleX(.6); } to { transform: translateX(100%) scaleX(.6); } }
 }
-@import "./features/meetups/meetups.css";
+@import "../../../libs/meetups/web/src/meetups.css";
 
 @import "./features/chat/chat-page.css";
 @import "./features/chat/direct-messages.css";

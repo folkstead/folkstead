@@ -18,6 +18,7 @@
       // Tables only, without the library's Nest code, for the app's schema folder, which drizzle-kit loads without decorators.
       "#direct-messages/api/schema": ["./libs/direct-messages/api/src/schema.ts"],
       "#discussions/api/schema": ["./libs/discussions/api/src/schema.ts"],
+      "#meetups/api/schema": ["./libs/meetups/api/src/schema.ts"],
       "@folkstead/contracts/*": ["./libs/contracts/src/*"],
       "@folkstead/ui/*": ["./libs/ui/src/*"]
     }

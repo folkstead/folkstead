@@ -1,24 +1,26 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import {
   meetupDetailSchema, meetupFeedbackMaxLength, meetupWriteResultSchema, saveMeetupFeedbackSchema,
-} from "../../../../libs/contracts/src/meetup.js";
+} from "#contracts/meetup";
 import { directBlock, directConversation } from "#direct-messages/api";
-import { meetup, meetupFeedback, meetupMutation, meetupRsvp } from "../db/schema.js";
-import { openTestApp } from "../testing/test-app.js";
-import { membership, user } from "#platform/api/schema";
-import type { TestApp } from "../testing/test-app.js";
+import { openFeatureTestApp } from "#platform/api-testing";
+import type { FeatureTestApp } from "#platform/api-testing";
+import { membership } from "#platform/api/schema";
+import { MeetupsModule } from "./meetups.module.js";
+import { quietMeetupChat } from "./quiet-meetup-chat.js";
+import { meetup, meetupFeedback, meetupMutation, meetupRsvp } from "./schema.js";
 
 const people = ["owner", "host", "alice", "bob", "carol", "dave", "outsider"] as const;
 type Person = typeof people[number];
 
-let app: TestApp;
+let app: FeatureTestApp;
 let communityId: string;
 let otherId: string;
 const cookies = new Map<Person, string>();
 const members = new Map<Person, string>();
+const accounts = new Map<Person, string>();
 
 const cookie = (person: Person) => cookies.get(person) ?? "";
 const path = (id = communityId) => "/api/communities/" + id + "/meetups";
@@ -31,30 +33,27 @@ function member(person: Person) {
   return members.get(person) ?? "";
 }
 
-async function createCommunity(name: string) {
-  const response = await app.request("/api/communities", {
-    cookie: cookie("owner"), headers: { "idempotency-key": randomUUID() },
-    json: { name, purpose: "Make plans", guidelines: "Be kind", displayName: "Owner", theme: "grove" },
-  });
-  expect(response.status).toBe(201);
-  return communitySchema.parse(await response.json()).id;
+function createCommunity(name: string) {
+  const owner = accounts.get("owner");
+  if (!owner) throw new Error("Missing fixture account");
+  return app.createCommunity(owner, name);
 }
 
 beforeAll(async () => {
-  app = await openTestApp();
+  app = await openFeatureTestApp((db, auth) => [MeetupsModule.register(db, auth, quietMeetupChat())]);
   for (const person of people) {
     const email = `feedback-${person}@example.test`;
-    await app.register(email);
-    cookies.set(person, await app.signIn(email));
+    accounts.set(person, app.register(email));
+    cookies.set(person, app.signIn(email));
   }
-  communityId = await createCommunity("Feedback community");
-  otherId = await createCommunity("Other feedback community");
+  communityId = createCommunity("Feedback community");
+  otherId = createCommunity("Other feedback community");
   for (const person of ["host", "alice", "bob", "carol", "dave"] as const) {
-    const account = app.db.select({ id: user.id }).from(user).where(eq(user.email, `feedback-${person}@example.test`)).get();
-    if (!account) throw new Error("Missing fixture account");
+    const accountId = accounts.get(person);
+    if (!accountId) throw new Error("Missing fixture account");
     members.set(person, randomUUID());
     app.db.insert(membership).values({
-      id: member(person), communityId, accountId: account.id, displayName: person, role: "member", createdAt: new Date(),
+      id: member(person), communityId, accountId, displayName: person, role: "member", createdAt: new Date(),
     }).run();
   }
 });

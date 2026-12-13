@@ -20,12 +20,13 @@ import { chatPhotoMaxBytes } from "../../../libs/contracts/src/chat.js";
 import { openDatabase } from "./db/database.js";
 import { InvitationsController } from "./invitations/invitations.controller.js";
 import { InvitationsService } from "./invitations/invitations.service.js";
-import { MeetupsModule } from "./meetups/meetups.module.js";
+import { MeetupsModule } from "#meetups/api";
 import { ProfileDatesModule } from "#profile-dates/api";
 import { UsualTimesModule } from "#usual-times/api";
 import { MembersModule } from "#members/api";
 import type { TestInbox } from "./mail/mail.service.js";
 import { ChatModule } from "./chat/chat.module.js";
+import { MeetupChatModule } from "./chat/meetup-chat.js";
 import { ChatFeedWakeupsModule } from "./chat/feed-changes.js";
 import { ChatPhotoFiles } from "./chat/chat-photo-files.js";
 import { purgeExpiredChatReports } from "./chat/chat-report-records.js";
@@ -57,7 +58,7 @@ class AppModule {
     mail: MailService,
     auth: PlatformAuth,
   ): DynamicModule {
-    const meetups = MeetupsModule.register(database.db, auth, config.attendanceNoticeDelayMs);
+    const meetups = MeetupsModule.register(database.db, auth, MeetupChatModule.register(database.db, config.attendanceNoticeDelayMs));
     const conversations = ConversationsModule.register(database.db, auth);
     const directMessages = DirectMessagesModule.register(database.db, auth);
     return {
