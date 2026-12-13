@@ -255,6 +255,12 @@ that message. Every slice gets the `<plan>/<id>` reference described above:
 - `/folkstead-build` lists references beside its numbered menu, confirms the
   references it understood, and uses them in slice-thread titles, prompts,
   branches, and PR bodies.
+- When batched slices share code beyond migrations, `/folkstead-build` also
+  sets a merge order: foundations first, then the smallest. Later slices rebase
+  onto earlier ones and reuse their work, and slices that would rewrite the same
+  component wait. The first run had five slices sharing the directory card, the
+  Chat timeline, and the demo seed, with only "whichever merges second rebases"
+  to go on.
 
 ## Considered and set aside
 

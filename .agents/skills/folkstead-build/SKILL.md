@@ -36,7 +36,8 @@ plus the candidates worth doing next, chosen so their files do not overlap
 (slices in different feature areas rarely do) and preferring slices that
 unblock others or close [parity](../../../docs/plans/virtue-crew-parity.md)
 rows. Show the three groups briefly, then the recommended batch with each
-slice's outcome and why. Number every slice you list and show its reference
+slice's outcome and why, and the merge order from step 4 when the slices
+share hotspots. Number every slice you list and show its reference
 beside it, such as `1. chat-follow-ups/3: Profile photos`. Stop and wait for the
 user to pick, by number or by reference. Repeat the references you understood
 before launching anything ("Building `chat-follow-ups/3` and
@@ -88,8 +89,28 @@ slice only after its prerequisites have merged and the merge SHA is on a freshly
 fetched `origin/master`.
 
 Name the conflict hotspots that parallel slices share, such as contract unions,
-shared editors, and Drizzle migrations. Tell each thread that **whichever merges
-second** must rebase onto the new `origin/master` and resolve conflicts by keeping
+shared editors, components, the demo seed, and Drizzle migrations. Migrations
+always collide but are mechanical; the shared code is where behavior gets lost.
+
+When slices in the batch share hotspots beyond migrations, set a **merge order**
+and enforce it:
+
+1. **Foundations first.** A slice whose components or data others build on
+   merges first, so later slices reuse it instead of each making their own.
+2. **Then the smallest or least shared**, so each rebase stays small.
+3. **Hold back heavy overlap.** If two slices would rewrite the same component,
+   rather than both add to it, start the later one, or pause that part of it,
+   only after the earlier one merges.
+4. **Slices without shared hotspots** merge whenever they are ready.
+
+Show the order with its reasons when you recommend the batch, and tell each
+thread its place: which slices it waits for, and what it must reuse from them.
+Ask the user to test and approve slices in this order. If a later slice is
+green first, report that it is waiting instead of asking for testing early.
+The user may override the order.
+
+Each later slice must rebase onto the new `origin/master` once the slices ahead
+of it merge, before its own CI and testing, and resolve conflicts by keeping
 both sides' behavior. It must regenerate its migration with drizzle-kit so the
 numbering and snapshot are correct, and never hand-edit a snapshot: after
 resolving `schema.ts`, run `pnpm db:renumber` (see the
@@ -147,7 +168,8 @@ report as evidence to check, not proof.
 After each merge:
 
 1. Fetch `origin/master` and confirm the merge SHA is on it.
-2. Tell any still-open parallel slice to rebase under the step 4 rule.
+2. Tell the next slices in the merge order to rebase under the step 4 rule,
+   then bring the next green slice to the user for testing.
 3. Launch any slice whose prerequisites have now all merged, based on that fresh
    `origin/master`.
 
