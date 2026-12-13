@@ -58,6 +58,7 @@
 - Use the repo-local [folkstead-stop skill](.agents/skills/folkstead-stop/SKILL.md) for `/folkstead-stop` and explicit requests to stop that preview.
 - Use shared transient save-success confirmations; keep errors, retries, and persistent instructions inline.
 - Keep pending indicators inside existing controls or fixed slots. Preserve labels, dimensions, and content; disable actions that depend on fresh data.
+- Before pushing, run lint, type checks, unit tests, the build, and the browser journeys for the features the change touches. Then push and let CI run the full journey suite as its source of truth; run the full suite locally only to debug a CI failure or when CI is unavailable. This overrides any plan verification section that asks for the full `pnpm e2e` before opening a PR.
 - For approved UI/runtime work, prepare and verify a local preview before PR/CI, keep it running during CI and user testing, and provide its actual lifetime, clickable URL, and a short test checklist.
 - Documentation-only changes need a file walkthrough, not a runtime preview.
 - If providing a local development/test account password, use `test`; do not weaken production password policy to accommodate a fixture.
