@@ -1,29 +1,28 @@
 # CI conflicts and monorepo structure
 
-Status: Proposed on Dec 12, 2026, from a review of `master` at `ccebf01`. The
-user settled the open questions the same day (see [Decisions](#decisions)) and
-then authorized every slice, one PR per slice, coordinated together with the
-remaining [React reuse cleanup](react-reuse-cleanup.md) slices and with at
-most four slice threads running at once. Each PR merges when local checks, a
-smoke check, and CI pass, without a separate testing pause. Two limits remain:
-Slice 11 proceeds only after the user has seen the Slice 10 record, and
-creating the Slice 13 bucket needs separate hosting authorization.
+Status: Implemented. Proposed on Dec 12, 2026, from a review of `master` at
+`ccebf01`; the user settled the open questions the same day (see
+[Decisions](#decisions)) and authorized every slice, one PR per slice,
+coordinated with the [React reuse cleanup](react-reuse-cleanup.md) slices.
+All 13 slices merged by Dec 13, 2026. The user reviewed the Slice 10 record
+and chose "prep first, then Slice 11"; Slice 13's hosting was authorized
+separately; Slice 12 started before Slice 11 finished (see Slice 12).
 
 | Slice | Status |
 | --- | --- |
-| 1. Planning index without status | Implemented |
-| 2. Migration journal | Authorized (spike first) |
-| 3. Schema by feature | Implemented |
-| 4. Routes by feature | Authorized |
-| 5. Styles by feature | Authorized |
-| 6. Journey spec and demo seed by feature | Authorized |
-| 7. Browser journeys on parallel runners | Implemented ([#149](https://github.com/folkstead/folkstead/pull/149)) |
-| 8. `contracts` and `ui` as Nx projects | Authorized |
-| 9. Module boundary lint | Authorized |
-| 10. Feature library pilot | Authorized |
-| 11. Remaining feature libraries | Authorized; waits for the user's review of the Slice 10 record |
-| 12. Browser journeys scoped by feature | Authorized |
-| 13. Remote cache | Spike authorized; the bucket needs hosting authorization |
+| 1. Planning index without status | Merged in [#148](https://github.com/folkstead/folkstead/pull/148) |
+| 2. Migration journal | Merged in [#151](https://github.com/folkstead/folkstead/pull/151) |
+| 3. Schema by feature | Merged in [#150](https://github.com/folkstead/folkstead/pull/150) |
+| 4. Routes by feature | Merged in [#170](https://github.com/folkstead/folkstead/pull/170) |
+| 5. Styles by feature | Merged in [#154](https://github.com/folkstead/folkstead/pull/154) |
+| 6. Journey spec and demo seed by feature | Merged in [#160](https://github.com/folkstead/folkstead/pull/160) |
+| 7. Browser journeys on parallel runners | Merged in [#149](https://github.com/folkstead/folkstead/pull/149) |
+| 8. `contracts` and `ui` as Nx projects | Merged in [#156](https://github.com/folkstead/folkstead/pull/156) |
+| 9. Module boundary lint | Merged in [#162](https://github.com/folkstead/folkstead/pull/162) |
+| 10. Feature library pilot | Merged in [#171](https://github.com/folkstead/folkstead/pull/171) |
+| 11. Remaining feature libraries | Merged: prep [#172](https://github.com/folkstead/folkstead/pull/172), [#173](https://github.com/folkstead/folkstead/pull/173), [#174](https://github.com/folkstead/folkstead/pull/174); features [#175](https://github.com/folkstead/folkstead/pull/175)–[#178](https://github.com/folkstead/folkstead/pull/178), [#192](https://github.com/folkstead/folkstead/pull/192), [#196](https://github.com/folkstead/folkstead/pull/196)–[#198](https://github.com/folkstead/folkstead/pull/198), [#200](https://github.com/folkstead/folkstead/pull/200)–[#202](https://github.com/folkstead/folkstead/pull/202) |
+| 12. Browser journeys scoped by feature | Merged in [#189](https://github.com/folkstead/folkstead/pull/189) |
+| 13. Remote cache | Merged: spike [#153](https://github.com/folkstead/folkstead/pull/153), Option B [#159](https://github.com/folkstead/folkstead/pull/159) (fix [#161](https://github.com/folkstead/folkstead/pull/161)), Option A [#164](https://github.com/folkstead/folkstead/pull/164) (fix [#168](https://github.com/folkstead/folkstead/pull/168)) |
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) · [Architecture](architecture.md) · [Deployment](deployment.md)
 
@@ -94,6 +93,8 @@ is still changing; see [Order](#order).
 
 **1. Planning index without status.** Contributors stop editing
 `docs/plans.md` when a slice merges.
+
+Status: implemented in [#148](https://github.com/folkstead/folkstead/pull/148).
 
 - Reduce the index table to Document and Read when. Each plan already carries
   its own Status line; that becomes the only place status lives.
@@ -181,6 +182,8 @@ resolving it into one command and makes a wrong resolution fail CI.
 
 **3. Schema by feature.** A slice that adds a Chat table no longer edits the
 file a Meetup slice edits.
+
+Status: implemented in [#150](https://github.com/folkstead/folkstead/pull/150).
 
 - Move tables into `apps/api/src/db/schema/<feature>.ts` with an index file
   that re-exports them; point `drizzle.config.ts` at the folder.
@@ -317,6 +320,8 @@ and after.
 
 **7. Browser journeys on parallel runners.** The longest step drops from about
 7.5 minutes to about 2.5.
+
+Status: implemented in [#149](https://github.com/folkstead/folkstead/pull/149).
 
 - Run the journeys as a matrix of four jobs using Playwright's `--shard`, each
   through the Nx target so each shard is cached on its own inputs.
@@ -1040,6 +1045,8 @@ Feature moves:
 
 **12. Browser journeys scoped by feature.** A PR that changes one feature
 runs that feature's journeys and the cross-feature ones.
+
+Status: implemented in [#189](https://github.com/folkstead/folkstead/pull/189).
 
 - Group the specs into per-feature targets whose inputs are that feature's
   libraries plus the shell and shared libraries. Isolation, first community,
