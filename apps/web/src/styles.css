@@ -293,5 +293,9 @@ main { padding-top: 16px; }
 
 @import "../../../libs/profile-dates/web/src/profile.css";
 
-@import "../../../libs/chat/web/src/reports.css";
+/* Report lists, used by Chat's "Your reports" and Community Admin's review list: the status chip sits under the row text rather than stretching across it. */
+.report-rows > li { padding-inline: var(--space-4); }
+.report-rows .chip { justify-self: start; margin-top: var(--space-1); }
+.report-rows .report-row { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--space-2) var(--space-3); padding-block: var(--space-3); overflow-wrap: anywhere; }
+.report-rows .report-row a { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; }
 .item-title .unread-count { margin-inline-start: var(--space-2); vertical-align: middle; }
