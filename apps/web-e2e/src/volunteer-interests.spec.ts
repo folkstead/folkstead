@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, fillChoice, fillDate, invite, join, saveSettings, signUp } from "./fixtures.js";
+import { createCommunity, fillChoice, fillDate, invite, join, saveInspector, saveSettings, signUp } from "./fixtures.js";
 
 const field = "Volunteer interests";
 const confirmation = "Show these choices on my profile for members of Volunteer Circle";
@@ -35,7 +35,7 @@ test("owners add a Choice field and members publish their choices only after con
     // 1. The owner adds the field. Community Visible is fixed text for a Choice field and never offered for a date.
     await page.goto(settingsPath);
     const toolbox = page.getByRole("region", { name: "Widget Toolbox" });
-    const inspector = page.getByRole("region", { name: "Property Inspector", exact: true });
+    const inspector = page.getByRole("dialog");
     await expect(toolbox.getByRole("button", { name: /^Add (date|text|link|choice)$/ })).toHaveText([/Date/, /Text/, /Link/, /Choice/]);
     await toolbox.getByRole("button", { name: "Add choice", exact: true }).press("Enter");
     await expect(inspector.getByRole("heading", { name: "Add Choice Field", exact: true })).toBeVisible();
@@ -50,7 +50,6 @@ test("owners add a Choice field and members publish their choices only after con
     await expect(inspector.getByText("Community Visible", { exact: true })).toHaveCount(0);
     await fillDate(page, "Birthday", "month-day");
     await expect(page.getByRole("button", { name: "Edit " + field, exact: true })).toContainText("Choice · Community Visible");
-    await saveSettings(page);
 
     await signUp(member, "vol-member@example.test", new URL(memberInvitation).pathname);
     await join(member, "Volunteer Circle", "Mia Member");
@@ -115,11 +114,12 @@ test("owners add a Choice field and members publish their choices only after con
     await inspector.getByRole("button", { name: "Remove Can drive", exact: true }).click();
     await expect(inspector.getByText("Saving removes “Can drive” from members’ profiles.", { exact: true })).toBeVisible();
     await inspector.getByLabel("Option 2", { exact: true }).fill("Can help set up");
-    await saveSettings(page);
+    await saveInspector(page);
     await viewer.reload();
     await expect(shownChoices(viewer)).toHaveText(["Can host", "Can help set up"]);
 
     // 6. Archiving hides the value, the member can still see it privately, and restoring brings back a draft.
+    await page.getByRole("button", { name: "Edit " + field, exact: true }).click();
     await page.getByRole("button", { name: "Archive " + field, exact: true }).click();
     await saveSettings(page);
     await viewer.reload();

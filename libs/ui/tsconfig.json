@@ -5,12 +5,12 @@
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": [],
+    "types": ["node", "vite/client"],
     "allowImportingTsExtensions": true,
     // Emits declarations for the projects that import this one (see "Before Slice 11" in docs/plans/ci-and-monorepo-structure.md).
     "composite": true,
     "emitDeclarationOnly": true,
     "outDir": "../../dist/out-tsc/libs/ui"
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"]
 }

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { createCommunity, fillDate, invite, join, openMessageActions, saveSettings, setFeature, signUp } from "./fixtures.js";
+import { createCommunity, fillDate, invite, join, openMessageActions, setFeature, signUp } from "./fixtures.js";
 
 const fitsWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
@@ -72,7 +72,6 @@ test("an owner turns on milestone celebrations, and a member's consent posts a c
     await page.goto(`/c/${community.slug}/admin/profile-fields`);
     await page.getByRole("region", { name: "Widget Toolbox" }).getByRole("button", { name: "Add date", exact: true }).press("Enter");
     await fillDate(page, field, "full-date");
-    await saveSettings(page);
 
     // The owner turns the Celebrations feature on from Features, then picks the date on its Admin page, at phone width.
     await page.setViewportSize({ width: 390, height: 844 });

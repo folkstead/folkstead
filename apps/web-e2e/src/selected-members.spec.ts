@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, fillDate, invite, join, saveSettings, signUp } from "./fixtures.js";
+import { createCommunity, fillDate, invite, join, saveInspector, signUp } from "./fixtures.js";
 
 const field = "Sober Date";
 const noScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -40,9 +40,10 @@ test("members share a date with selected members and the owner's policy controls
     await page.goto("/c/circle-dates/admin/profile-fields");
     await page.getByRole("region", { name: "Widget Toolbox" }).getByRole("button", { name: "Add date", exact: true }).press("Enter");
     await fillDate(page, field, "full-date");
-    const inspector = page.getByRole("region", { name: "Property Inspector", exact: true });
+    const inspector = page.getByRole("dialog");
+    await page.getByRole("button", { name: "Edit " + field, exact: true }).click();
     await inspector.getByLabel("Sharing options", { exact: true }).selectOption({ label: "Only Me or Selected Members" });
-    await saveSettings(page);
+    await saveInspector(page);
 
     await signUp(sharer, "circle-sharer@example.test", new URL(sharerInvitation).pathname);
     await join(sharer, "Circle Dates", "Sam Sharer");
@@ -128,7 +129,7 @@ test("members share a date with selected members and the owner's policy controls
     const sharing = inspector.getByLabel("Sharing options", { exact: true });
     await sharing.selectOption({ label: "Only Me" });
     await expect(sharing).toHaveAccessibleDescription("Saving Only Me clears existing sharing choices for this field.");
-    await saveSettings(page);
+    await saveInspector(page);
     await recipient.goto(link);
     await expect(recipient.getByRole("heading", { name: "Nothing shared with you yet", exact: true })).toBeVisible();
     await sharer.setViewportSize({ width: 1280, height: 1000 });

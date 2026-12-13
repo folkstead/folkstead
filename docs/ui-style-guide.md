@@ -310,6 +310,23 @@ need the same thing.
   control that had focus is gone, move focus to the page title. When a menu
   closes with Escape, return focus to its control.
 
+## Saving Changes
+
+- A form that edits persisted settings, where a member may make several
+  changes before saving, uses the shared `SaveBar` from
+  `@folkstead/ui/unsaved-changes`. It appears only while there are unsaved
+  changes, sticks to the bottom of the screen, and offers Discard and the
+  primary save action. Label that action "Save changes" unless a more
+  specific verb fits. It keeps save errors and conflicts inline in the bar,
+  so they stay visible, and the save toast still confirms success.
+- Leaving a page with unsaved changes asks first. `UnsavedChangesGuard`
+  shows "Discard unsaved changes?" with Keep editing, which has the initial
+  focus and is what Escape does, and Discard changes. Closing or reloading
+  the tab uses the browser's own prompt. Switching views of the same page is
+  not leaving.
+- A short form with one action, such as composing a message or a form in a
+  dialog, keeps its inline submit button and has no save bar.
+
 ## Visual Hierarchy and Layout
 
 - Name the page for its destination. Put the community name in the eyebrow.

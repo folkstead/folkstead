@@ -1,29 +1,33 @@
 /* Imported from styles.css at this block's place in the cascade; see the comment there. */
-.date-settings-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 16px; }
-.date-sidebar { min-width: 0; display: grid; gap: 16px; }
-.date-structure, .date-preview, .date-inspector { min-width: 0; overflow-wrap: anywhere; }
+.date-settings-layout[hidden], .date-preview-pane[hidden] { display: none; }
+.date-stack { min-width: 0; display: grid; gap: 16px; }
+.date-stack > .panel { overflow-wrap: anywhere; }
 .date-structure-header { gap: 6px 12px; }
-.date-structure-header h2, .date-preview h2, .date-inspector h2 { margin: 0; }
-.date-inspector h3, .date-toolbox h3 { font-size: .875rem; font-weight: 600; }
-.date-inspector { gap: 12px; }
+.date-structure-header h2 { margin: 0; }
+.confirm-dialog h3, .date-toolbox h3 { font-size: .875rem; font-weight: 600; }
 .field-label { font-size: .875rem; font-weight: 600; }
 .icon-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
 .icon-picker button { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--card); color: var(--foreground); cursor: pointer; }
 .icon-picker button:hover { background: var(--muted); }
 .icon-picker button[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary); color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.date-toolbox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; background: var(--secondary); border-radius: var(--radius-md); margin-top: 8px; }
-.date-toolbox-widget, .date-drag-preview { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); color: var(--primary); font-size: .875rem; font-weight: 600; }
+.date-toolbox { display: grid; gap: 8px; padding: 14px; background: var(--secondary); border-radius: var(--radius-lg); }
+.date-toolbox-widgets { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.date-toolbox-tip { margin: 0; text-align: center; text-wrap: balance; font-size: .75rem; color: var(--muted-foreground); }
+.date-toolbox-tip svg { display: inline; vertical-align: -2px; margin-inline-end: 6px; }
+.date-toolbox-widget { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 60px; padding: 8px 4px 6px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); color: var(--primary); font-size: .75rem; font-weight: 600; }
+.date-toolbox-widget:not(:disabled):hover { border-color: var(--primary); }
+.date-drag-preview { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); color: var(--primary); font-size: .875rem; font-weight: 600; }
+.date-drag-preview > span { display: inline-flex; align-items: center; gap: 6px; }
 .date-toolbox-widget:not(:disabled), .date-drag-handle { cursor: grab; touch-action: none; }
 .date-toolbox-widget:disabled { opacity: .55; }
 .date-drag-preview { pointer-events: none; }
 .date-drag-preview:empty { display: none; }
 .date-toolbox-widget[data-dragging], .date-widget-source[data-dragging] { opacity: .45; }
-.date-group, .date-archive { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
 .date-group h3, .date-group h4 { font-size: 1rem; font-weight: 600; }
 .date-group-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
 .date-group-name { width: 100%; min-height: 44px; padding: 6px 8px; border-radius: var(--radius-md); text-align: start; cursor: pointer; }
 .date-group-name:not([aria-disabled="true"]):hover { background: var(--muted); }
-.date-group-name[aria-pressed="true"] { background: var(--secondary); color: var(--primary); }
+.date-group-name[data-selected] { background: var(--secondary); color: var(--primary); }
 .date-subgroup { border-inline-start: 1px solid var(--border); margin: 10px 0 0 8px; padding-inline-start: 8px; }
 .date-list { list-style: none; padding: 0; margin: 4px 0 0; }
 .date-list > li + li { border-top: 1px solid var(--border); }
@@ -39,16 +43,18 @@
 .date-list > li[data-drop-target]::before, .date-end-target[data-drop-target]::before { opacity: 1; transform: scaleX(1); }
 .date-end-target { display: grid; place-items: center; min-height: 28px; border: 1px dashed transparent; border-radius: var(--radius-sm); }
 .date-end-target span { opacity: 0; color: var(--muted-foreground); font-size: .75rem; }
-.date-structure:has([data-dragging]) .date-end-target { border-color: var(--border); }
-.date-structure:has([data-dragging]) .date-end-target span { opacity: 1; }
+.date-stack:has([data-dragging]) .date-end-target { border-color: var(--border); }
+.date-stack:has([data-dragging]) .date-end-target span { opacity: 1; }
 .date-end-target[data-drop-target] { background: var(--secondary); }
 .date-add-menu { position: relative; }
 .date-add-menu-popup { position: absolute; z-index: 2; inset-inline-end: 0; min-width: 7rem; padding: 4px; border: 1px solid var(--border); background: var(--popover); border-radius: 12px; box-shadow: var(--elevation-3); }
-.date-add-menu-popup button { width: 100%; text-align: start; }
-.date-field-name { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; text-align: start; font-weight: 600; min-height: 44px; padding: 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
+.date-add-menu-popup button { display: inline-flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; text-align: start; }
+.date-field-name { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-content: center; text-align: start; font-weight: 600; min-height: 44px; padding: 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
 .date-field-name .hint { font-weight: 400; font-size: .8125rem; }
 .date-field-name[aria-disabled="true"], .date-group-name[aria-disabled="true"] { cursor: default; }
-.date-field-name[aria-disabled="true"] > :first-child { color: var(--muted-foreground); }
+.date-field-name[aria-disabled="true"] > span:nth-child(2) { color: var(--muted-foreground); }
+.date-field-type { grid-row: 1 / span 2; align-self: center; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--secondary); color: var(--primary); }
+.date-field-name > :not(.date-field-type) { grid-column: 2; }
 .choice-options { min-width: 0; display: grid; gap: var(--space-2); border: 0; padding: 0; margin: 0; }
 .choice-options legend { font-weight: 600; font-size: .9rem; padding: 0; margin-bottom: 4px; }
 .choice-list { list-style: none; margin: 0; padding: 0; }
@@ -66,13 +72,6 @@
 .date-move-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .date-archive summary { min-height: 44px; padding: 11px 8px; font-size: .875rem; font-weight: 600; cursor: pointer; }
 .date-archive p, .date-archived-row { padding-inline: 8px; }
-.date-preview > p { margin-top: 6px; }
-.date-preview-list { display: grid; gap: 10px; margin-top: 12px; }
-.date-preview dt { font-size: .875rem; font-weight: 600; }
-.date-preview section { display: flow-root; margin-top: 14px; }
-.date-preview > section { border-top: 1px solid var(--border); padding-top: 12px; }
-.date-preview section section { border-inline-start: 1px solid var(--border); padding-inline-start: 12px; }
-.date-preview h3, .date-preview h4 { font-size: 1rem; font-weight: 600; }
 
 @media (prefers-reduced-motion: no-preference) {
   .date-list > li[data-date-drop-row]::before, .date-end-target::before, .date-end-target span { transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
@@ -85,10 +84,26 @@
   to { opacity: 1; transform: translateY(0); background: transparent; }
 }
 
-@media (max-width: 760px) {
-  .date-settings-layout { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 560px) {
+  .date-toolbox-widgets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 440px) {
-  .date-structure, .date-preview, .date-inspector { padding: 14px; }
+  .date-stack > .panel { padding: 14px; }
+}
+
+/* Inspector dialog heading: the widget's type tile beside its title and section. */
+.date-inspector-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
+.date-inspector-heading .date-field-type { grid-row: 1 / span 2; width: 36px; height: 36px; border-radius: var(--radius-md); }
+.date-inspector-heading h3 { margin: 0; font-size: 1.125rem; }
+.date-inspector-heading .hint { margin: 0; }
+
+/* The member preview: the real profile and Edit Profile form in a frame, at the width members get. */
+.date-preview { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); background: var(--background); }
+.date-preview-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.date-preview-bar .hint { margin: 0; }
+.date-sample { display: grid; gap: var(--space-4); min-width: 0; margin: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+.date-sample :disabled { opacity: .85; cursor: default; }
+@media (max-width: 440px) {
+  .date-preview { padding: 10px; }
 }
