@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { chatMeetupQuote, chatPhotoQuote, chatThreadQuote } from "#chat/contracts";
-import { chatQuoteExcerptLength } from "@folkstead/contracts/chat";
+import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "@folkstead/contracts/chat";
 import type { ChatMessage } from "@folkstead/contracts/chat";
 import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 
-export function attachmentQuote(message: Pick<ChatMessage, "thread" | "photo">) {
+export function attachmentQuote(message: Pick<ChatMessage, "thread" | "photo" | "notice" | "author">) {
+  if (message.notice?.kind === "celebration") {
+    return "Celebrating " + (message.author?.displayName ?? "Former member") + ": " + celebrationMilestoneLabel(message.notice.milestone);
+  }
   return message.photo ? chatPhotoQuote : message.thread ? chatThreadQuote : chatMeetupQuote;
 }
 

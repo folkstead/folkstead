@@ -22,7 +22,7 @@ const groupedLayout = {
 };
 const selfProfile = {
   revision: 1, membershipId, displayName: "Rae", photoVersion: null, fields: [birthdayField],
-  layout: groupedLayout, inactiveEntries: [],
+  layout: groupedLayout, inactiveEntries: [], celebration: null,
 };
 
 let container: HTMLDivElement;

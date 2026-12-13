@@ -4,6 +4,8 @@ import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import { Avatar } from "@folkstead/ui/controls";
 import { memberPhoto, urls } from "#platform/web";
 import { MeetupStatus, MeetupTime } from "#meetups/web";
+import { celebrationMilestoneLabel } from "@folkstead/contracts/chat";
+import { Icon } from "@folkstead/ui/icons";
 import { MessageBubble } from "./chat-message";
 import { ChatPhoto } from "#messaging/web";
 import { ReportMessageForm } from "./chat-reports";
@@ -57,7 +59,7 @@ export function ChatAttachmentCard({ attachment, ...props }: ChatCardProps & { a
 /** An activity notice: a small centered pill in the feed's order, with no actions, reactions, or read tracking. */
 export function ChatNotice({ message, slug, navigate }: { message: ChatMessage; slug: string; navigate: ((url: string) => void) | undefined }) {
   const { notice } = message;
-  if (!notice) return null;
+  if (!notice || notice.kind === "celebration") return null;
   const name = message.author?.displayName ?? "A member";
   return <p className="chat-join-notice" id={"message-" + message.id} data-notice={notice.kind}>
     {notice.kind === "member-joined"
@@ -76,6 +78,9 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
   onReply: () => void;
   onChanged: (message: ChatMessage) => void;
 }) {
+  if (message.notice?.kind === "celebration") {
+    return <ChatCelebrationRow message={message} source={source} navigate={navigate} highlighted={highlighted} onReply={onReply} onChanged={onChanged} />;
+  }
   const name = message.author?.displayName ?? "Former member";
   const markers = <>{message.edited && !message.removed && <span className="meta"> · Edited</span>}{message.pinned && !message.removed && <span className="meta"> · Pinned</span>}</>;
   const owner = community.membership.role === "owner";
@@ -109,5 +114,36 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
     {message.removed ? <p className="reading-text">Message removed</p> : message.body && <MessageText body={message.body} mentions={message.mentions} />}
     {!message.removed && message.meetup && <ChatMeetupCard meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
+  </MessageBubble>;
+}
+
+/**
+ * A celebration: a notice from the member celebrated that members can react to and reply to. It is never edited,
+ * removed, pinned, reported, or grouped, and it shows no sender card, only the milestone, never the date.
+ */
+export function ChatCelebrationRow({ message, source, navigate, highlighted, onReply, onChanged }: {
+  message: ChatMessage;
+  source: ThreadSource;
+  navigate: ((url: string) => void) | undefined;
+  highlighted: boolean;
+  onReply: () => void;
+  onChanged: (message: ChatMessage) => void;
+}) {
+  const { notice } = message;
+  if (notice?.kind !== "celebration") return null;
+  const name = message.author?.displayName ?? "Former member";
+  return <MessageBubble message={message} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)}
+    parseMessage={source.parse.message} shareLink={urls.share(source.messageUrl(message.id))} fallbackText={attachmentQuote(message)}
+    canPost={source.canPost} canReact={source.canReact} canPin={false} canRemove={false} report={undefined} mentions={undefined}
+    highlighted={highlighted} grouped={false} onReply={onReply} onChanged={onChanged}>
+    {message.quote && <blockquote className="chat-quote"><a href={source.messageUrl(message.quote.messageId)} onClick={clientLink(navigate)}>
+      <p>{message.quote.unavailable ? "Original message unavailable" : message.quote.body}</p>
+    </a></blockquote>}
+    <p className="chat-message-meta"><span className="avatar" aria-hidden="true"><Icon name="sparkles" size={16} /></span><span className="author">Celebration</span></p>
+    <div className="chat-card chat-celebration">
+      <span className="chat-card-kind">Celebration</span>
+      <p className="font-semibold">Congratulations, {name}!</p>
+      <p>{celebrationMilestoneLabel(notice.milestone)} since their {notice.fieldName}</p>
+    </div>
   </MessageBubble>;
 }

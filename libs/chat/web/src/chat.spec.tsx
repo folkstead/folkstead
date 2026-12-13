@@ -1615,6 +1615,81 @@ describe("activity notices", () => {
   });
 });
 
+describe("celebration cards", () => {
+  const dana: NonNullable<ChatMessage["author"]> = { id: "6b0b8f66-2c2e-4a9e-8d3e-7a1e5c0d9f21", displayName: "Dana" };
+  const celebration = (sequence: number, overrides: Partial<ChatMessage> = {}, milestone: { unit: "week" | "month" | "year"; count: number } = { unit: "year", count: 1 }): ChatMessage => ({
+    ...firstMessage, id: `00000000-0000-4000-8000-00000000020${sequence}`, sequence, body: null, author: dana,
+    notice: { kind: "celebration", milestone, fieldName: "Sober Date" },
+    createdAt: "2026-12-10T18:0" + sequence + ":00.000Z", updatedAt: "2026-12-10T18:0" + sequence + ":00.000Z", ...overrides,
+  });
+  const cards = () => [...container.querySelectorAll(".chat-celebration")].map((body) => body.closest("article"));
+  const card = () => cards()[0] ?? null;
+  const toolbar = () => [...(card()?.querySelectorAll(".chat-message-toolbar button") ?? [])].map((item) => item.getAttribute("aria-label"));
+
+  beforeEach(() => { vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({}))))); });
+
+  it("reads as a Chat card with the kind label, the milestone, and no date", async () => {
+    await renderChat([celebration(5)]);
+    expect(card()?.querySelector(".chat-message-meta")?.textContent).toContain("Celebration");
+    expect(card()?.querySelector(".chat-message-meta svg")).not.toBeNull();
+    const body = card()?.querySelector(".chat-celebration");
+    expect(body?.querySelector(".chat-card-kind")?.textContent).toBe("Celebration");
+    expect(body?.textContent).toContain("Congratulations, Dana!");
+    expect(body?.textContent).toContain("1 year since their Sober Date");
+    expect(body?.textContent).not.toMatch(/\d{4}/);
+    expect(container.querySelector(".chat-join-notice")).toBeNull();
+    expect(container.textContent).not.toContain("No messages yet");
+  });
+
+  it("names a member who has left as Former member, and pluralizes the milestone", async () => {
+    await renderChat([celebration(5, { author: null }, { unit: "week", count: 3 })]);
+    expect(card()?.textContent).toContain("Congratulations, Former member!");
+    expect(card()?.textContent).toContain("3 weeks since their Sober Date");
+  });
+
+  it("offers reacting and replying, but never editing, removing, pinning, or reporting, even to its own member", async () => {
+    await renderChat([celebration(5), celebration(6, { isOwn: true })]);
+    expect(cards()).toHaveLength(2);
+    for (const row of cards()) {
+      expect([...(row?.querySelectorAll(".chat-message-toolbar button") ?? [])].map((item) => item.getAttribute("aria-label")))
+        .toEqual(["Add reaction", "Reply", "Message actions"]);
+    }
+    await interact(() => card()?.querySelector<HTMLButtonElement>(".chat-message-toolbar button[aria-label='Message actions']")?.click());
+    const tiles = [...container.querySelectorAll(".chat-action-tiles button")].map((item) => item.textContent);
+    expect(tiles).toEqual(["Reply", "Copy link"]);
+  });
+
+  it("is never grouped with its neighbours, and does not group the next message", async () => {
+    const before = { ...firstMessage, author: dana, sequence: 4, createdAt: "2026-12-10T18:00:00.000Z" };
+    const after = { ...firstMessage, id: "9d3a0a53-6f42-4a64-93a3-0c1f6a1f6a11", author: dana, sequence: 6, body: "Thanks", createdAt: "2026-12-10T18:02:00.000Z" };
+    await renderChat([before, celebration(5, { createdAt: "2026-12-10T18:01:00.000Z" }), after]);
+    expect([...container.querySelectorAll("article.chat-message")].map((row) => row.hasAttribute("data-grouped"))).toEqual([false, false, false]);
+  });
+
+  it("shows reactions on the card", async () => {
+    await renderChat([celebration(5, { reactions: [{ emoji: "love", count: 2, isOwn: false }] })]);
+    expect(card()?.querySelector(".chat-reactions")?.textContent).toContain("2");
+  });
+
+  it("is not counted as unread", async () => {
+    await renderChat([firstMessage, celebration(5)], { firstUnreadSequence: null });
+    expect(container.querySelector(".chat-unread-badge")).toBeNull();
+  });
+
+  it("previews a reply to it as Celebrating, with the member and the milestone", async () => {
+    await renderChat([celebration(5)]);
+    await interact(() => card()?.querySelector<HTMLButtonElement>("button[aria-label='Reply']")?.click());
+    expect(container.querySelector(".chat-replying")?.textContent).toContain("Replying to Dana: Celebrating Dana: 1 year");
+    expect(toolbar()).toEqual(["Add reaction", "Reply", "Message actions"]);
+  });
+
+  it("renders nothing for a celebration outside the community feed", async () => {
+    await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="announcements"
+      initial={{ ...initial, items: [celebration(5)], firstUnreadSequence: null }} contextMessageId={undefined} />)));
+    expect(card()).toBeNull();
+  });
+});
+
 describe("following the latest message", () => {
   const second: ChatMessage = { ...firstMessage, id: "7d9d9cb4-6a37-42ab-b2ba-5d7ae8e6bd0e", sequence: 5, body: "A second hello", createdAt: "2026-12-10T18:01:00.000Z" };
   const state = { top: 0, extra: 0 };

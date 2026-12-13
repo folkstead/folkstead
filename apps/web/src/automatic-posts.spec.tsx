@@ -30,6 +30,10 @@ const owner = {
   theme: "clay", timeZone: "Pacific/Auckland", hasLogo: false, membership: { displayName: "North", role: "owner" },
 };
 const settings = "/api/communities/" + communityId + "/settings/";
+const celebrationsPath = "/api/communities/" + communityId + "/profile-dates/celebrations";
+const soberDate = "10000000-0000-4000-8000-0000000000a1";
+const startDate = "10000000-0000-4000-8000-0000000000a2";
+const noCelebrations = { celebrations: "off", fieldId: null, fields: [{ id: soberDate, name: "Sober Date" }, { id: startDate, name: "Start Date" }] };
 
 type Call = { method: string; path: string; body: unknown };
 type Reply = Response | object | (() => Response);
@@ -128,6 +132,7 @@ describe("the Automatic Posts page", () => {
   it("shows On and Off for each notice with its hint, and saves both with the expected values and a toast", async () => {
     const calls = mockApi({
       ["GET " + path]: { joinNotices: "on", attendanceNotices: "on" }, ["PATCH " + path]: { joinNotices: "off", attendanceNotices: "on" },
+      ["GET " + celebrationsPath]: noCelebrations,
     });
     await visit("/c/sunday-table/admin/automatic-posts");
     expect(container.querySelector("h1")?.textContent).toBe("Automatic Posts");
@@ -152,7 +157,7 @@ describe("the Automatic Posts page", () => {
 
   it("starts from the saved choices, and keeps the draft with a reload offer when they changed first", async () => {
     mockApi({
-      ["GET " + path]: { joinNotices: "off", attendanceNotices: "on" },
+      ["GET " + path]: { joinNotices: "off", attendanceNotices: "on" }, ["GET " + celebrationsPath]: noCelebrations,
       ["PATCH " + path]: () => Response.json({ code: "COMMUNITY_SETTINGS_CONFLICT" }, { status: 409 }),
     });
     await visit("/c/sunday-table/admin/automatic-posts");
@@ -164,9 +169,104 @@ describe("the Automatic Posts page", () => {
   });
 
   it("is not available to a member who is not an owner", async () => {
-    mockApi({ "GET /api/communities/sunday-table": { ...owner, membership: { displayName: "North", role: "member" } }, ["GET " + path]: { joinNotices: "on", attendanceNotices: "on" } });
+    mockApi({ "GET /api/communities/sunday-table": { ...owner, membership: { displayName: "North", role: "member" } }, ["GET " + path]: { joinNotices: "on", attendanceNotices: "on" }, ["GET " + celebrationsPath]: noCelebrations });
     await visit("/c/sunday-table/admin/automatic-posts");
     expect(container.querySelector(form)).toBeNull();
+    expect(container.querySelector("form[aria-label='Milestone Celebrations']")).toBeNull();
+  });
+});
+
+describe("the Milestone Celebrations panel on Automatic Posts", () => {
+  const form = "form[aria-label='Milestone Celebrations']";
+  const noticesPath = settings + "chat-notices";
+  const notices = { joinNotices: "on", attendanceNotices: "on" };
+  const select = () => container.querySelector<HTMLSelectElement>(form + " select");
+  const radio = (value: string) => container.querySelector<HTMLInputElement>(`${form} input[name=celebrations][value=${value}]`);
+  const conflict = () => Response.json({ code: "COMMUNITY_SETTINGS_CONFLICT" }, { status: 409 });
+
+  it("sits below the notices with On and Off, a Celebrated date select, and its hints", async () => {
+    mockApi({ ["GET " + noticesPath]: notices, ["GET " + celebrationsPath]: noCelebrations });
+    await visit("/c/sunday-table/admin/automatic-posts");
+    const forms = [...container.querySelectorAll("main form")].map((item) => item.getAttribute("aria-label"));
+    expect(forms).toEqual(["Automatic Posts", "Milestone Celebrations"]);
+    expect(container.querySelector(form + " legend")?.textContent).toBe("Milestone celebrations");
+    expect([...container.querySelectorAll(form + " fieldset label")].map((label) => label.textContent?.trim())).toEqual(["On", "Off"]);
+    expect(radio("off")?.checked).toBe(true);
+    expect(container.querySelector(form + " label[for]")?.textContent).toBe("Celebrated date");
+    expect([...(select()?.options ?? [])].map((option) => option.textContent)).toEqual(["Choose a date", "Sober Date", "Start Date"]);
+    expect(select()?.value).toBe("");
+    const hints = [...container.querySelectorAll(form + " .hint")].map((hint) => hint.textContent);
+    expect(hints).toContain("Posts a celebration in Community Chat on a member’s milestones in this date: weeks one to four, each month, and each year. Only members who turn it on for themselves are celebrated.");
+    expect(hints).toContain("Changing the date clears members’ choices for the old one.");
+    expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
+  });
+
+  it("saves On with the chosen date and the expected values, then confirms", async () => {
+    const saved = { ...noCelebrations, celebrations: "on", fieldId: soberDate };
+    const calls = mockApi({ ["GET " + noticesPath]: notices, ["GET " + celebrationsPath]: noCelebrations, ["PUT " + celebrationsPath]: saved });
+    await visit("/c/sunday-table/admin/automatic-posts");
+    await interact(() => radio("on")?.click());
+    await interact(() => choose(select(), soberDate));
+    await interact(() => submit(form));
+    expect(calls.find((call) => call.method === "PUT")?.body).toEqual({
+      celebrations: "on", fieldId: soberDate, expected: { celebrations: "off", fieldId: null },
+    });
+    expect(container.querySelector(".toast")?.textContent).toBe("Milestone celebrations saved.");
+  });
+
+  it("starts from the saved choice and saves Off while keeping the date", async () => {
+    const saved = { celebrations: "on", fieldId: startDate, fields: noCelebrations.fields };
+    const calls = mockApi({ ["GET " + noticesPath]: notices, ["GET " + celebrationsPath]: saved, ["PUT " + celebrationsPath]: { ...saved, celebrations: "off" } });
+    await visit("/c/sunday-table/admin/automatic-posts");
+    expect(radio("on")?.checked).toBe(true);
+    expect(select()?.value).toBe(startDate);
+    expect([...(select()?.options ?? [])].map((option) => option.textContent)).toEqual(["Sober Date", "Start Date"]);
+    await interact(() => radio("off")?.click());
+    await interact(() => submit(form));
+    expect(calls.find((call) => call.method === "PUT")?.body).toEqual({
+      celebrations: "off", fieldId: startDate, expected: { celebrations: "on", fieldId: startDate },
+    });
+  });
+
+  it("asks for a date before turning On, without sending anything", async () => {
+    const calls = mockApi({ ["GET " + noticesPath]: notices, ["GET " + celebrationsPath]: noCelebrations });
+    await visit("/c/sunday-table/admin/automatic-posts");
+    await interact(() => radio("on")?.click());
+    await interact(() => submit(form));
+    expect(calls.some((call) => call.method === "PUT")).toBe(false);
+    expect(alerts()).toContain("Choose a date to celebrate.");
+    expect(select()?.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("with no eligible date, says how to add one and keeps On unavailable", async () => {
+    mockApi({ ["GET " + noticesPath]: notices, ["GET " + celebrationsPath]: { celebrations: "off", fieldId: null, fields: [] } });
+    await visit("/c/sunday-table/admin/automatic-posts");
+    expect(container.querySelector(form)?.textContent).toContain("Add a full date under Profile Fields to celebrate it.");
+    expect(radio("on")?.disabled).toBe(true);
+    expect(radio("off")?.disabled).toBe(false);
+    expect(select()?.disabled).toBe(true);
+  });
+
+  it("keeps the draft with a reload offer when the settings changed first", async () => {
+    mockApi({ ["GET " + noticesPath]: notices, ["GET " + celebrationsPath]: noCelebrations, ["PUT " + celebrationsPath]: conflict });
+    await visit("/c/sunday-table/admin/automatic-posts");
+    await interact(() => radio("on")?.click());
+    await interact(() => choose(select(), startDate));
+    await interact(() => submit(form));
+    expect(alerts().join()).toContain("These settings changed while you were editing.");
+    expect(select()?.value).toBe(startDate);
+  });
+
+  it("shows the server's date error inline", async () => {
+    mockApi({
+      ["GET " + noticesPath]: notices, ["GET " + celebrationsPath]: noCelebrations,
+      ["PUT " + celebrationsPath]: () => Response.json({ code: "INVALID_INPUT", fieldErrors: { fieldId: ["Choose which date to celebrate."] } }, { status: 400 }),
+    });
+    await visit("/c/sunday-table/admin/automatic-posts");
+    await interact(() => radio("on")?.click());
+    await interact(() => choose(select(), startDate));
+    await interact(() => submit(form));
+    expect(alerts()).toContain("Choose which date to celebrate.");
   });
 });
 
