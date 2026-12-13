@@ -1195,7 +1195,15 @@ no longer knows `MeetupsService`.
   nothing.
 - **Member settings.** The attendance setting is registered with
   `attendee-names`, so it is neither loaded nor shown while that or Meetups is
-  off.
+  off. It is declared in the shell and in its own file (Slice 5), and a test
+  checks the two agree.
+- **On-demand loading (Slice 5).** `areaPages` already answers "This page is
+  unavailable." for the Meetups pages while the area is off. The poll form and
+  a poll's page are their own part, `poll-pages.tsx`, behind `find-a-time`, so
+  a community without it never downloads them. The on-demand journey now
+  proves a community with Meetups off requests no Meetups page or Home card
+  file. Chat's pages still import the full Meetups entry for the card's time
+  and status, so those small pieces download with Chat until Slice 11.
 
 **Visibility and obligations (decisions 23 and 31).** Private feedback asks
 `MemberVisibility.visibleIds` in place of reading Direct Messages' block rows,

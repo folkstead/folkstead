@@ -1,12 +1,22 @@
 import { createRoute, notFound, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { hasFeature } from "@folkstead/contracts/features";
 import { areaPages, idSearch, onDemand, RouteFailure } from "#platform/web";
 import type { CommunityParent, OwnRouter } from "#platform/web";
 import type { MeetupView } from "./resource";
 
 /** Meetups' pages, downloaded when a member first opens Meetups. A community with Meetups off never downloads them. */
 export const meetupsPages = onDemand(() => import("./meetups-pages"));
+
+/** The time polls' pages, downloaded when a member first opens a poll. A community with Find a Time off never downloads them. */
+const pollPages = onDemand(() => import("./poll-pages"));
+
+/** A poll's pages: Meetups on, and Find a Time too. Off is an unavailable page before anything downloads or is requested. */
+async function openPolls(community: { features: readonly string[] }) {
+  if (!hasFeature(community, "find-a-time")) notFound({ throw: true });
+  return areaPages(community, "meetups", pollPages);
+}
 
 const meetupViewStaleMs = 30_000;
 const meetupViewCacheMs = 5 * 60_000;
@@ -25,7 +35,7 @@ export function meetupRoutes(community: CommunityParent) {
     gcTime: meetupViewCacheMs,
     preloadGcTime: meetupViewCacheMs,
     loader: async ({ context, deps, abortController }) =>
-      (await areaPages(context.community, "meetups", meetupsPages)).loadMeetups(context.community.id, deps.view, abortController.signal),
+      (await areaPages(context.community, "meetups", meetupsPages)).loadMeetups(context.community.id, deps.view, abortController.signal, hasFeature(context.community, "find-a-time")),
     component: function Meetups() {
       const { MeetupList } = meetupsPages.loaded();
       const router = useRouter();
@@ -66,10 +76,10 @@ export function meetupRoutes(community: CommunityParent) {
     getParentRoute: () => community,
     path: "/meetups/find-a-time",
     loader: async ({ context }) => {
-      await areaPages(context.community, "meetups", meetupsPages);
+      await openPolls(context.community);
     },
     component: function FindATime() {
-      const { BallotForm } = meetupsPages.loaded();
+      const { BallotForm } = pollPages.loaded();
       return <BallotForm community={findATime.useRouteContext<OwnRouter<typeof findATime>>().community} />;
     },
   });
@@ -79,10 +89,10 @@ export function meetupRoutes(community: CommunityParent) {
     path: "/meetups/ballots/$ballotId",
     loader: async ({ context, params, abortController }) => {
       if (!idSearch(params.ballotId)) notFound({ throw: true });
-      return (await areaPages(context.community, "meetups", meetupsPages)).loadBallot(context.community.id, params.ballotId, abortController.signal);
+      return (await openPolls(context.community)).loadBallot(context.community.id, params.ballotId, abortController.signal);
     },
     component: function Ballot() {
-      const { BallotDetails } = meetupsPages.loaded();
+      const { BallotDetails } = pollPages.loaded();
       const initial = ballot.useLoaderData<OwnRouter<typeof ballot>>();
       return <BallotDetails key={initial.id} community={ballot.useRouteContext<OwnRouter<typeof ballot>>().community} initial={initial} />;
     },

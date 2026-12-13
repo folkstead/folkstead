@@ -9,9 +9,9 @@ export { MeetupsAccountWork } from "./calendar-sync-work";
 /** Meetups' cards on Home. */
 export const meetupsHome = onDemand(() => import("./meetups-home").then(({ home }) => home));
 
-/** The member's attendance Privacy setting on Edit Profile. Always there: it has no feature switch. Its code downloads when the profile page loads it. */
+/** The member's attendance Privacy setting on Edit Profile, there while Attendee Names is on. Its code downloads when the profile page loads it. */
 export const attendancePrivacy = onDemandMemberSetting({
   id: "attendance-privacy",
-  feature: null,
+  feature: "attendee-names",
   part: onDemand(() => import("./attendance-privacy").then((module) => module.attendancePrivacy)),
 });
