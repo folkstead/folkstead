@@ -8,6 +8,7 @@ import {
 import type { SelfProfileDates } from "#profile-dates/contracts";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { accessDenied, api, apiAction, ApiError, communityPath, jsonPost, NoticeContext, urls, useAction } from "#platform/web";
+import { ProfilePhotoEditor } from "./profile-photo-editor";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { ProfileChoiceField, sameChoices, savedChoice } from "./profile-choice-field";
 import type { ChoiceDraft, ChoiceEntry } from "./profile-choice-field";
@@ -22,6 +23,8 @@ type ProfileDateEditorProps = {
   community: Community;
   initial: SelfProfileDates;
   onAccessDenied?: () => void | Promise<void>;
+  /** Runs after the photo changes, so the pages that show it can reload. */
+  onPhotoChanged?: () => void | Promise<void>;
 };
 
 type ActiveField = Extract<SelfProfileDates["fields"][number], { type: "date" | "phone" | "email" }>;
@@ -55,7 +58,7 @@ export function ProfileDateEditor(props: ProfileDateEditorProps) {
   return <MemberDateEditor key={props.community.id + "/" + props.initial.membershipId} {...props} />;
 }
 
-function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEditorProps) {
+function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged }: ProfileDateEditorProps) {
   const path = communityPath(community.id) + "/profile-dates/me";
   const [snapshot, setSnapshot] = useState<{ base: SelfProfileDates; data: SelfProfileDates }>();
   const profile = snapshot?.base === initial ? snapshot.data : initial;
@@ -391,6 +394,8 @@ function MemberDateEditor({ community, initial, onAccessDenied }: ProfileDateEdi
         }}>Refresh</Button>
     </>}>Your name here is {profile.displayName}. Nothing is shown until you choose to share it.</PageHeader>
     <div className="stack">
+      <ProfilePhotoEditor communityId={community.id} membershipId={profile.membershipId} displayName={profile.displayName}
+        photoVersion={profile.photoVersion} onChanged={onPhotoChanged} onAccessDenied={() => void loseAccess()} />
       <RequiredPrompt names={missingRequired(profile).map(({ name }) => name)} />
       <p className="hint">Other members of {community.name} can open your profile link. They see only what you share with them.</p>
       {copyFallback && <div className="stack-tight">

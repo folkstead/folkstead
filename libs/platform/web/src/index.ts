@@ -15,6 +15,6 @@ export { isNativeOrigin, nativeBackAction, nativeUrls, publicWebsite } from "./n
 export { chatSearch, chatSearchQuery, idSearch, requireCommunityOwner, routeResourceError } from "./routing";
 export { accessDenied, formText, NoticeContext, useAction, useCreateOperation, useLoad, useNotice, useOlderPages, useRefreshedResource } from "./state";
 export type { ActionStatus, LoadState } from "./state";
-export { CommunityMark, CommunityPreview, communityLogo } from "./community-mark";
+export { CommunityMark, CommunityPreview, communityLogo, memberPhoto } from "./community-mark";
 export type { CommunityAdminParent, CommunityParent, OwnRouter, ParentRoute, SecureParent } from "./routing";
 export { localZone } from "./time-zone";

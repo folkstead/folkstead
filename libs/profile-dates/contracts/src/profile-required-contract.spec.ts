@@ -35,7 +35,7 @@ describe("required field definitions", () => {
 
   it("appear in self-edit fields but not in shared fields or inactive entries", () => {
     const self = selfProfileDatesSchema.safeParse({
-      revision: 1, membershipId: randomUUID(), displayName: "Sam", layout,
+      revision: 1, membershipId: randomUUID(), displayName: "Sam", photoVersion: null, layout,
       fields: [{
         id: base.id, name: "Birthday", helpText: "", type: "date", format: "month-day", sharing: "member-chooses", required: true,
         value: null, shared: false, recipients: [], version: 0,
@@ -44,12 +44,12 @@ describe("required field definitions", () => {
     });
     expect(self.success).toBe(true);
     const inactive = selfProfileDatesSchema.safeParse({
-      revision: 1, membershipId: randomUUID(), displayName: "Sam", layout, fields: [],
+      revision: 1, membershipId: randomUUID(), displayName: "Sam", photoVersion: null, layout, fields: [],
       inactiveEntries: [{ id: base.id, name: "Birthday", helpText: "", type: "date", format: "month-day", required: true, value: "05-17", version: 1 }],
     });
     expect(inactive.success).toBe(false);
     const shared = sharedMemberProfileSchema.safeParse({
-      displayName: "Sam", isViewer: false, layout, fields: [{
+      displayName: "Sam", photoVersion: null, isViewer: false, layout, fields: [{
         id: base.id, name: "Birthday", type: "date", format: "month-day", required: true, value: "05-17", audience: "community-members",
       }],
     });

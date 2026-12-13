@@ -20,10 +20,19 @@ import { claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "
 import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
 import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMentions } from "./mentions.js";
 import { ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, resolveMentions } from "#messaging/api";
-import { activeCommunityAccount, activeCommunityMember, DATABASE } from "#platform/api";
-import { community, communityLogo, membership, user } from "#platform/api/schema";
+import { activeCommunityAccount, activeCommunityMember, DATABASE, photoVersion } from "#platform/api";
+import { community, communityLogo, memberPhoto, membership, user } from "#platform/api/schema";
 
 type ReadDatabase = Pick<Database, "select">;
+
+// A message's author: the member's name and, when they have one, the version of their profile photo.
+function messageAuthor(db: ReadDatabase, row: { communityId: string; authorId: string }) {
+  const author = db.select({ id: membership.id, displayName: membership.displayName, storageKey: memberPhoto.storageKey }).from(membership)
+    .leftJoin(memberPhoto, eq(memberPhoto.membershipId, membership.id)).where(and(
+      eq(membership.communityId, row.communityId), eq(membership.id, row.authorId),
+    )).get();
+  return author ? { id: author.id, displayName: author.displayName, photoVersion: author.storageKey === null ? null : photoVersion(author.storageKey) } : null;
+}
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Member = typeof membership.$inferSelect;
 
@@ -520,9 +529,7 @@ export class ChatService {
 
   private project(db: ReadDatabase, member: Member, floors: FeedFloors, row: typeof chatMessage.$inferSelect): ChatMessage {
     if (row.noticeKind) return this.projectNotice(db, row);
-    const author = db.select({ id: membership.id, displayName: membership.displayName }).from(membership).where(and(
-      eq(membership.communityId, row.communityId), eq(membership.id, row.authorId),
-    )).get() ?? null;
+    const author = messageAuthor(db, row);
     const quoteRow = !row.removedAt && row.quoteMessageId ? db.select().from(chatMessage).where(and(
       eq(chatMessage.communityId, row.communityId), eq(chatMessage.feed, row.feed), eq(chatMessage.id, row.quoteMessageId), visible(floors),
     )).get() : undefined;
@@ -589,9 +596,7 @@ export class ChatService {
       body: null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
-      author: named ? db.select({ id: membership.id, displayName: membership.displayName }).from(membership).where(and(
-        eq(membership.communityId, row.communityId), eq(membership.id, row.authorId),
-      )).get() ?? null : null,
+      author: named ? messageAuthor(db, row) : null,
       isOwn: false,
       edited: false,
       removed: row.removedAt !== null,

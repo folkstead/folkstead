@@ -15,7 +15,7 @@ export function profileRoutes(community: CommunityParent) {
       const router = useRouter();
       const current = profile.useRouteContext<OwnRouter<typeof profile>>().community;
       return <ProfileDateEditor community={current} initial={profile.useLoaderData<OwnRouter<typeof profile>>()}
-        onAccessDenied={() => router.invalidate()} />;
+        onAccessDenied={() => router.invalidate()} onPhotoChanged={() => router.invalidate()} />;
     },
   });
 

@@ -1,11 +1,14 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readConfig } from "../config.js";
 import { openMail } from "../mail/mail.service.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
+
+// Seeding stores 20 face photos in every community, so a seed or reset takes longer on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const production = {
   NODE_ENV: "production",

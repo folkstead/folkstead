@@ -4,7 +4,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { z } from "zod";
 import * as schema from "../db/schema.js";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { and, eq, is, sql } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { communitiesSchema, communitySchema, communityThemeSchema } from "../../../../libs/contracts/src/community.js";
@@ -16,6 +16,9 @@ import { demoResetTables } from "./demo.js";
 import { community, user } from "#platform/api/schema";
 import * as platformSchema from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
+
+// Seeding stores 20 face photos in every community, so a seed or reset takes longer on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 let app: TestApp;
 beforeAll(async () => { app = await openTestApp({ demo: true }); });

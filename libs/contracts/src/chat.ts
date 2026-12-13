@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { sharedMeetupSchema } from "./meetup.js";
 import { messageMentionSchema } from "./mention.js";
+import { photoVersionSchema } from "./profile-photo.js";
 
 // A Discussions topic shared into Chat. It stays here with the message model, which Direct Messages and Messaging also read
 // (see P4 in docs/plans/ci-and-monorepo-structure.md).
@@ -66,7 +67,7 @@ export const chatMessageSchema = z.object({
   body: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
-  author: z.object({ id: z.uuid(), displayName: z.string() }).nullable(),
+  author: z.object({ id: z.uuid(), displayName: z.string(), photoVersion: photoVersionSchema.nullable().optional() }).nullable(),
   isOwn: z.boolean(),
   edited: z.boolean(),
   removed: z.boolean(),

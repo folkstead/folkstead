@@ -170,7 +170,7 @@ const rail = () => container.querySelector("nav[aria-label='Chat feeds']");
 const railLinks = () => [...(rail()?.querySelectorAll("a") ?? [])];
 const alerts = () => [...container.querySelectorAll("[role=alert]")].map((alert) => alert.textContent);
 
-const peer = (id: string, displayName: string) => ({ membershipId: id, displayName, owner: false });
+const peer = (id: string, displayName: string) => ({ membershipId: id, displayName, photoVersion: null, owner: false });
 const directory = { viewerMembershipId: viewerId, members: [peer(viewerId, "North"), peer(riverId, "River"), peer(sageId, "Sage")] };
 
 function conversationRoutes(header: Record<string, unknown>, items: unknown[], extra: Routes = {}): Routes {
@@ -323,7 +323,7 @@ describe("starting a conversation", () => {
   });
 
   it("offers Message on another member's profile and opens the conversation", async () => {
-    const profile = { displayName: "River", isViewer: false, owner: false, fields: [], layout: { sections: [] } };
+    const profile = { displayName: "River", photoVersion: null, isViewer: false, owner: false, fields: [], layout: { sections: [] } };
     const { calls } = mockApi({
       ["GET /api/communities/" + communityId + "/members/" + riverId + "/profile"]: profile,
       ["POST " + base]: conversation(),
@@ -336,7 +336,7 @@ describe("starting a conversation", () => {
   });
 
   it("hides Message on your own profile and when direct messages are off", async () => {
-    const profile = { displayName: "River", isViewer: false, owner: false, fields: [], layout: { sections: [] } };
+    const profile = { displayName: "River", photoVersion: null, isViewer: false, owner: false, fields: [], layout: { sections: [] } };
     mockApi({
       ["GET /api/communities/" + communityId + "/members/" + riverId + "/profile"]: { ...profile, isViewer: true },
     });

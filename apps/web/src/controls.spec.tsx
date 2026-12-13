@@ -15,6 +15,7 @@ function render(element: ReactElement) {
   act(() => root.render(element));
   return {
     container,
+    rerender(next: ReactElement) { act(() => root.render(next)); },
     cleanup() {
       act(() => root.unmount());
       container.remove();
@@ -184,6 +185,25 @@ it("disables every Segmented button when the switch is disabled", () => {
   const view = render(<Segmented label="Views" value="a" options={options} onChange={() => undefined} disabled />);
   try {
     expect(Array.from(view.container.querySelectorAll("button")).every((button) => button.disabled)).toBe(true);
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("shows an Avatar photo as a decorative image and falls back to the initial when it fails", () => {
+  const view = render(<Avatar name="Rae" photo="/photo.webp?v=1" />);
+  try {
+    const avatar = view.container.querySelector("span.avatar");
+    const image = avatar?.querySelector("img");
+    expect(image?.getAttribute("src")).toBe("/photo.webp?v=1");
+    expect(image?.getAttribute("alt")).toBe("");
+    expect(avatar?.getAttribute("aria-hidden")).toBe("true");
+    expect(avatar?.textContent).toBe("");
+    act(() => { image?.dispatchEvent(new Event("error")); });
+    expect(avatar?.querySelector("img")).toBeNull();
+    expect(avatar?.textContent).toBe("R");
+    view.rerender(<Avatar name="Rae" photo="/photo.webp?v=2" />);
+    expect(avatar?.querySelector("img")?.getAttribute("src")).toBe("/photo.webp?v=2");
   } finally {
     view.cleanup();
   }

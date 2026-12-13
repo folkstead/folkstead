@@ -141,7 +141,7 @@ it("marks only current owners in the directory and exposes nothing else new", as
   const response = await app.request(`/api/communities/${created.id}/members`, { cookie });
   const directory = memberDirectorySchema.parse(await response.json());
   expect(directory.members.map(({ displayName, owner: isOwner }) => [displayName, isOwner])).toEqual([["Organizer", true], ["Plain member", false]]);
-  for (const entry of directory.members) expect(Object.keys(entry).sort()).toEqual(["displayName", "membershipId", "owner"]);
+  for (const entry of directory.members) expect(Object.keys(entry).sort()).toEqual(["displayName", "membershipId", "owner", "photoVersion"]);
   const ownerAccount = app.db.select({ id: membership.id }).from(membership).where(and(eq(membership.communityId, created.id), eq(membership.role, "owner"))).get();
   if (!ownerAccount) throw new Error("Missing owner");
   app.db.update(membership).set({ role: "member" }).where(eq(membership.id, ownerAccount.id)).run();

@@ -8,6 +8,7 @@
     "typecheck": {
       "command": "tsc -p libs/contracts && node tools/check-library-declarations.ts libs/contracts",
       "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"]
-    }
+    },
+    "test": { "command": "vitest run --config libs/contracts/vitest.config.ts" }
   }
 }

@@ -40,7 +40,7 @@ export function membersRoutes(community: CommunityParent, { MessageAction }: { M
       const profile = memberProfile.useLoaderData<OwnRouter<typeof memberProfile>>();
       return <><BackLink><Link to="/c/$slug/members" params={{ slug: current.slug }}>Back to Members</Link></BackLink>
         <OwnProfileRequiredPrompt community={current} isViewer={profile.isViewer} />
-        <SharedProfile profile={profile} communityName={current.name} actions={profile.isViewer
+        <SharedProfile profile={profile} communityId={current.id} membershipId={membershipId} communityName={current.name} actions={profile.isViewer
           ? <Button asChild variant="secondary"><Link to="/c/$slug/profile" params={{ slug: current.slug }}>Edit Profile</Link></Button>
           : <MessageAction community={current} membershipId={membershipId} navigate={(url) => appRouter.history.push(url)} />} /></>;
     },

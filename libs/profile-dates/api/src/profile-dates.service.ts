@@ -15,8 +15,8 @@ import type { Transaction } from "./profile-date-grants.js";
 import { readChoices, readOptions, replaceChoices, requireFieldOptions, saveOptions } from "./profile-field-choices.js";
 import type { ChoiceOption } from "./profile-field-choices.js";
 import { completions, readRequired, requiredFields } from "./profile-required.js";
-import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE, validation } from "#platform/api";
-import { membership, user } from "#platform/api/schema";
+import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE, photoVersion, validation } from "#platform/api";
+import { memberPhoto, membership, user } from "#platform/api/schema";
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: "base" });
 type Layout = ProfileDateSettings["layout"];
@@ -37,6 +37,11 @@ function visibleLayout(layout: Layout, fieldIds: Set<string>): Layout {
       })).filter((subsection) => subsection.fieldIds.length > 0),
     })).filter((section) => section.fieldIds.length > 0 || section.subsections.length > 0),
   };
+}
+
+function photoVersionOf(db: Pick<Database, "select">, membershipId: string) {
+  const photo = db.select({ storageKey: memberPhoto.storageKey }).from(memberPhoto).where(eq(memberPhoto.membershipId, membershipId)).get();
+  return photo ? photoVersion(photo.storageKey) : null;
 }
 
 function unreachable(value: never): never {
@@ -365,7 +370,7 @@ export class ProfileDatesService {
         }
       }
       return {
-        revision, membershipId: actor.id, displayName: actor.displayName,
+        revision, membershipId: actor.id, displayName: actor.displayName, photoVersion: photoVersionOf(tx, actor.id),
         fields: activeFields, layout: activeFields.length ? layout : emptyLayout, inactiveEntries,
       };
     });
@@ -411,7 +416,8 @@ export class ProfileDatesService {
   shared(accountId: string, communityId: string, membershipId: string): SharedMemberProfile {
     return this.db.transaction((tx) => {
       const { membership: viewer } = this.memberships.require(accountId, communityId);
-      const subject = tx.select({ displayName: membership.displayName, role: membership.role }).from(membership)
+      const subject = tx.select({ displayName: membership.displayName, role: membership.role, storageKey: memberPhoto.storageKey }).from(membership)
+        .leftJoin(memberPhoto, eq(memberPhoto.membershipId, membership.id))
         .innerJoin(user, eq(user.id, membership.accountId)).where(and(
           eq(membership.communityId, communityId), eq(membership.id, membershipId), activeCommunityMember(),
         )).get();
@@ -471,7 +477,7 @@ export class ProfileDatesService {
         }
       }
       return {
-        displayName: subject.displayName, owner: subject.role === "owner", isViewer: viewer.id === membershipId, fields,
+        displayName: subject.displayName, photoVersion: subject.storageKey === null ? null : photoVersion(subject.storageKey), owner: subject.role === "owner", isViewer: viewer.id === membershipId, fields,
         layout: visibleLayout(layout, new Set(fields.map(({ id }) => id))),
       };
     });

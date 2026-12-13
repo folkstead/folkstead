@@ -1,9 +1,9 @@
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
 import type { MemberAccessEntry, MemberAccessList, MemberDirectory, UpdateMemberAccess } from "#members/contracts";
-import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE } from "#platform/api";
+import { activeCommunityMember, MembershipGuard, missingCommunity, DATABASE, photoVersion } from "#platform/api";
 import type { Database } from "#platform/api";
-import { membership, user } from "#platform/api/schema";
+import { memberPhoto, membership, user } from "#platform/api/schema";
 import { revokeReceivedGrants } from "#profile-dates/api";
 
 @Injectable()
@@ -15,14 +15,15 @@ export class MembersService {
 
   list(accountId: string, communityId: string): MemberDirectory {
     const viewer = this.memberships.require(accountId, communityId);
-    const rows = this.db.select({ membershipId: membership.id, displayName: membership.displayName, role: membership.role })
+    const rows = this.db.select({ membershipId: membership.id, displayName: membership.displayName, role: membership.role, storageKey: memberPhoto.storageKey })
       .from(membership)
       .innerJoin(user, eq(user.id, membership.accountId))
+      .leftJoin(memberPhoto, eq(memberPhoto.membershipId, membership.id))
       .where(and(eq(membership.communityId, communityId), activeCommunityMember())).all();
     const collator = new Intl.Collator(undefined, { sensitivity: "base" });
     return {
       viewerMembershipId: viewer.membership.id,
-      members: rows.map(({ role, ...entry }) => ({ ...entry, owner: role === "owner" }))
+      members: rows.map(({ role, storageKey, ...entry }) => ({ ...entry, owner: role === "owner", photoVersion: storageKey === null ? null : photoVersion(storageKey) }))
         .sort((left, right) => collator.compare(left.displayName, right.displayName) || left.membershipId.localeCompare(right.membershipId)),
     };
   }

@@ -16,8 +16,8 @@ const id = (n: number) => "20000000-0000-4000-8000-" + String(n).padStart(12, "0
 const names = ["Ana", "Ben", "Cy", "Dee", "Eli", "Fay", "Gus", "Hal", "Ivy", "Jo", "Jo", "Kit"];
 const directory = {
   viewerMembershipId: viewerId,
-  members: [{ membershipId: viewerId, displayName: "Rae", owner: false },
-    ...names.map((displayName, index) => ({ membershipId: id(index + 1), displayName, owner: false }))],
+  members: [{ membershipId: viewerId, displayName: "Rae", photoVersion: null, owner: false },
+    ...names.map((displayName, index) => ({ membershipId: id(index + 1), displayName, photoVersion: null, owner: false }))],
 };
 const emptyField: Extract<SelfProfileDates["fields"][number], { type: "date" }> = {
   id: fieldId, name: "Birthday", helpText: "", required: false, type: "date", format: "month-day", value: null, version: 0, shared: false,
@@ -28,7 +28,7 @@ const savedField: Extract<SelfProfileDates["fields"][number], { type: "date" }> 
     { membershipId: id(1), displayName: "Ana" }, { membershipId: id(2), displayName: "Ben" }],
 };
 const base: SelfProfileDates = {
-  revision: 1, membershipId: viewerId, displayName: "Rae", fields: [emptyField],
+  revision: 1, membershipId: viewerId, displayName: "Rae", photoVersion: null, fields: [emptyField],
   layout: { sections: [{ id: id(9), name: "Dates", icon: null, fieldIds: [fieldId], subsections: [] }] }, inactiveEntries: [],
 };
 const saved: SelfProfileDates = { ...base, fields: [savedField] };

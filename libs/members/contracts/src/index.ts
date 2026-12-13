@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { photoVersionSchema } from "#contracts/profile-photo";
 
 export const memberDirectoryEntrySchema = z.strictObject({
   membershipId: z.uuid(),
   displayName: z.string().min(1),
   owner: z.boolean(),
+  photoVersion: photoVersionSchema.nullable(),
 });
 
 export const memberDirectorySchema = z.strictObject({

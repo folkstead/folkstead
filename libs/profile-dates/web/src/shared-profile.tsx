@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { profileLinkDomain, profileLinkSchema } from "#profile-dates/contracts";
 import type { SharedMemberProfile } from "#profile-dates/contracts";
+import { memberPhoto } from "#platform/web";
 import { Avatar, Chip, EmptyState, PageHeader } from "@folkstead/ui/controls";
 import { ProfileContactValue, ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 
@@ -24,8 +25,10 @@ export function ProfileFieldValue({ field }: { field: SharedMemberProfile["field
         </>;
 }
 
-export function SharedProfile({ profile, communityName, actions }: {
+export function SharedProfile({ profile, communityId, membershipId, communityName, actions }: {
   profile: SharedMemberProfile;
+  communityId: string;
+  membershipId: string;
   communityName?: string;
   actions?: ReactNode;
 }) {
@@ -33,7 +36,7 @@ export function SharedProfile({ profile, communityName, actions }: {
   const selective = profile.fields.some(({ audience }) => audience === "selected-members");
   return <>
     <div className="profile-header">
-      <Avatar name={profile.displayName} size="lg" />
+      <Avatar name={profile.displayName} size="lg" photo={memberPhoto(communityId, membershipId, profile.photoVersion)} />
       <div className="profile-header-body">
         <PageHeader eyebrow={communityName} title={profile.displayName}
           actions={profile.fields.length > 0 || !profile.isViewer ? actions : undefined}>{profile.isViewer && profile.fields.length > 0

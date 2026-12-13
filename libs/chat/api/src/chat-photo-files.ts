@@ -1,11 +1,7 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import { randomUUID } from "node:crypto";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, eq, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
-import { z } from "zod";
 import type { Database } from "#platform/api";
-import { APP_CONFIG, DATABASE } from "#platform/api";
+import { APP_CONFIG, CommunityPhotoFiles, DATABASE } from "#platform/api";
 import { chatPhoto } from "./schema.js";
 
 // A photo that no message claims within this long is discarded, and its file removed.
@@ -23,39 +19,25 @@ interface PhotoConfig {
 
 @Injectable()
 export class ChatPhotoFiles {
-  private readonly directory: string;
+  private readonly files: CommunityPhotoFiles;
 
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(APP_CONFIG) config: PhotoConfig,
   ) {
-    this.directory = resolve(dirname(config.databasePath), "chat-photos");
+    this.files = new CommunityPhotoFiles(config.databasePath, "chat-photos", photoNotFound);
   }
 
-  private path(communityId: string, storageKey: string) {
-    if (!z.uuid().safeParse(communityId).success || !z.uuid().safeParse(storageKey).success) throw photoNotFound();
-    return resolve(this.directory, communityId, storageKey + ".webp");
+  store(communityId: string, data: Buffer) {
+    return this.files.store(communityId, data);
   }
 
-  async store(communityId: string, data: Buffer) {
-    const storageKey = randomUUID();
-    const file = this.path(communityId, storageKey);
-    await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, data, { flag: "wx" });
-    return storageKey;
+  read(communityId: string, storageKey: string) {
+    return this.files.read(communityId, storageKey);
   }
 
-  async read(communityId: string, storageKey: string) {
-    try {
-      return await readFile(this.path(communityId, storageKey));
-    } catch (error) {
-      if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") throw photoNotFound();
-      throw error;
-    }
-  }
-
-  async discard(communityId: string, storageKey: string) {
-    await rm(this.path(communityId, storageKey), { force: true });
+  discard(communityId: string, storageKey: string) {
+    return this.files.discard(communityId, storageKey);
   }
 
   // Discards photos that were never sent, then removes the file of every discarded photo that no report keeps.

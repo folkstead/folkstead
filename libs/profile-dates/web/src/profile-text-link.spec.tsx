@@ -27,7 +27,7 @@ const linkField = (extra: Partial<LinkEntry> = {}): LinkEntry => ({
   id: linkId, type: "link", name: "Website", helpText: "", required: false, sharing: "community-visible", value: null, shared: false, version: 0, ...extra,
 });
 const profile = (fields: Entry[], revision = 1, inactiveEntries: SelfProfileDates["inactiveEntries"] = []): SelfProfileDates => ({
-  revision, membershipId: "10000000-0000-4000-8000-000000000002", displayName: "Rae", fields,
+  revision, membershipId: "10000000-0000-4000-8000-000000000002", displayName: "Rae", photoVersion: null, fields,
   layout: { sections: [{ id: "10000000-0000-4000-8000-000000000009", name: "About", icon: null, fieldIds: fields.map(({ id }) => id), subsections: [] }] },
   inactiveEntries,
 });

@@ -1,5 +1,5 @@
 import { Slot, Slottable } from "@radix-ui/react-slot";
-import { forwardRef, useContext, useEffect, useId, useRef } from "react";
+import { forwardRef, useContext, useEffect, useId, useRef, useState } from "react";
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
 import { PageTitleContext, compactBarHeight } from "./page-title";
 import type { PageTitleHandoff } from "./page-title";
@@ -277,9 +277,14 @@ export function Chip({ tone, className = "", ...props }: ChipProps) {
   return <span className={`chip ${className}`.trim()} data-tone={tone} {...props} />;
 }
 
-/** Decorative initial for a member. The name is always shown beside it. */
-export function Avatar({ name, size }: { name: string; size?: "lg" }) {
-  return <span className={size === "lg" ? "avatar avatar--lg" : "avatar"} aria-hidden="true">{Array.from(name.trim())[0] ?? "?"}</span>;
+/** Decorative photo or initial for a member. The name is always shown beside it. A photo that fails to load shows the initial. */
+export function Avatar({ name, size, photo }: { name: string; size?: "lg"; photo?: string | undefined }) {
+  const [failed, setFailed] = useState<string>();
+  return <span className={size === "lg" ? "avatar avatar--lg" : "avatar"} aria-hidden="true">
+    {photo && failed !== photo
+      ? <img src={photo} alt="" draggable={false} onError={() => setFailed(photo)} />
+      : Array.from(name.trim())[0] ?? "?"}
+  </span>;
 }
 
 interface NoticeProps extends ComponentProps<"div"> {
