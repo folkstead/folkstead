@@ -1,25 +1,51 @@
 ---
-name: folkstead-implement-plan-slices
-description: Use when the user runs folkstead-implement-plan-slices or asks to coordinate delivery of several slices of a Folkstead plan through separate implementation threads.
+name: folkstead-build
+description: Use when the user runs folkstead-build, with or without a plan name, or asks to find planned Folkstead slices to build or to coordinate delivery of several slices through separate implementation threads.
 ---
 
-# Implement Folkstead plan slices
+# Build Folkstead plan slices
 
 This thread is the **coordinator**. It launches one implementation thread per
 slice, then monitors, unblocks, and sequences them. It never implements slice
 code itself. Use `waypoint:using-waypoint` throughout.
 
-## 1. Establish scope and authority
+## 1. Choose the slices
 
-Read `AGENTS.md`, `docs/plans.md`, the named plan section, and only its explicit
-dependencies. Then write down the following in the thread:
+Read `AGENTS.md` and `docs/plans.md`. Run `pnpm plans:ready --all` and
+`pnpm plans:status --json` (with a plan name, `pnpm plans:status <plan> --json`).
+Sort the open slices into three groups:
+
+- **Ready:** authorized, no gates, every dependency merged.
+- **Waiting on the user:** authorized but held by a gate the user can clear,
+  such as a mockup review or a decision.
+- **Candidates:** proposed, with every `Slice` and linked dependency merged and
+  no gates, so only the user's approval is missing. A free-text dependency is
+  unresolved until the user confirms it.
+
+**Without a plan name**, cover every plan. Recommend one batch: the ready slices
+plus the candidates worth doing next, chosen so their files do not overlap
+(slices in different feature areas rarely do) and preferring slices that
+unblock others or close [parity](../../../docs/plans/virtue-crew-parity.md)
+rows. Show the three groups briefly, then the recommended batch with each
+slice's outcome and why. Stop and wait for the user to pick. Their pick is the
+authorization for those slices; record it in the thread. No separate docs PR is
+needed, since each slice PR sets its own line to `merged in #N`.
+
+**With a plan name**, do the same for that plan only. If the user already named
+the slices to build, skip the recommendation.
+
+## 2. Establish scope and authority
+
+Read each chosen slice's section and only its explicit dependencies. Then write
+down the following in the thread:
 
 - **Slices:** for each, the user-visible outcome, its confirmed decisions, and its
   prerequisites. Use the user's slicing if they gave one; otherwise use the plan's
   delivery order. Keep each slice to one independently reviewable PR.
 - **Authority:** implementation is authorized only when the user's message
-  approves these slices or their Status lines say `authorized on <date>`. Proposed plans, open decisions, and a bare
-  invocation are not authorization. If authorization is missing, stop and ask.
+  approves these slices or their Status lines say `authorized on <date>`.
+  Proposed plans, open decisions, and a bare invocation are not authorization.
+  If authorization is missing, stop and ask.
 - **Merge:** the repository default is that merging needs the user's hands-on
   testing and explicit approval of the tested revision. Pass **merge on green**
   to slice threads only when the user grants it for these slices in this request
@@ -29,14 +55,14 @@ dependencies. Then write down the following in the thread:
   slice thread, and record them there. Escalate only product, security, or
   privacy decisions the plan does not cover.
 
-## 2. Find existing work
+## 3. Find existing work
 
 Before launching anything, check for threads, branches, and PRs already working
 on a slice (`t3_thread_list`, `gh pr list`, `git branch -r`). Read the existing
 thread and take it over by sending it any missing instructions. Never start a
 duplicate.
 
-## 3. Plan the order
+## 4. Plan the order
 
 Start slices with no unmerged prerequisites in parallel. Start a dependent
 slice only after its prerequisites have merged and the merge SHA is on a freshly
@@ -49,15 +75,16 @@ both sides' behavior. It must regenerate its migration with drizzle-kit so the
 numbering and snapshot are correct, and never hand-edit a snapshot: after
 resolving `schema.ts`, run `pnpm db:renumber` (see the
 [CI plan](../../../docs/plans/ci-and-monorepo-structure.md), Slice 2). Then it
-reruns the full checks and pushes.
+reruns the local checks and the affected features' journeys and pushes; CI runs
+the full journey suite.
 
-## 4. Launch each slice thread
+## 5. Launch each slice thread
 
 Use `t3_thread_launch` with `workspaceStrategy` `{type: "worktree", baseRef:
 "origin/master", startFromOrigin: true, branch: "dh/<slice-name>"}`. Each prompt
 must stand alone, because the thread starts without this conversation. Include:
 
-1. The authority from step 1, stated exactly, with the merge and deployment
+1. The authority from step 2, stated exactly, with the merge and deployment
    limits.
 2. Instructions to use `waypoint:using-waypoint` and the Waypoint workflow, with
    shared workers under the model-routing policy and TDD.
@@ -78,7 +105,7 @@ must stand alone, because the thread starts without this conversation. Include:
 7. Instructions to run lint, typecheck, unit tests, builds, and the full e2e suite
    locally before pushing, and to use Conventional Commits with no AI
    attribution.
-8. The merge-coordination rule from step 3, and an instruction to repair ordinary
+8. The merge-coordination rule from step 4, and an instruction to repair ordinary
    CI failures without asking.
 9. The ending: with merge on green, queue with `gh pr merge --squash --auto`,
    watch until merged, and end with `MERGED <PR URL> <merge SHA>`. Without merge
@@ -88,7 +115,7 @@ must stand alone, because the thread starts without this conversation. Include:
     an instruction to `t3_thread_send` it the PR URL when the PR opens and a
     message on merge, a blocker, or a handoff for testing.
 
-## 5. Monitor and sequence
+## 6. Monitor and sequence
 
 Slices take hours, so rely on the slice threads' messages and on PR watches.
 Don't use sleep loops or repeated short `t3_thread_wait` calls. Treat a thread's
@@ -97,7 +124,7 @@ report as evidence to check, not proof.
 After each merge:
 
 1. Fetch `origin/master` and confirm the merge SHA is on it.
-2. Tell any still-open parallel slice to rebase under the step 3 rule.
+2. Tell any still-open parallel slice to rebase under the step 4 rule.
 3. Launch any slice whose prerequisites have now all merged, based on that fresh
    `origin/master`.
 
@@ -109,7 +136,7 @@ decisions. Stop and ask the user only for one of these blockers:
 - CI failing for reasons outside the slice
 - missing authority
 
-## 6. Finish
+## 7. Finish
 
 Once every slice has merged, or reached its authorized stopping point, update
 the plan's own Status line if the plan as a whole changed state (for example to

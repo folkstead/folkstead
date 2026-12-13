@@ -47,7 +47,9 @@
     "e2e": "tsx apps/web-e2e/run.ts",
     "db:generate": "node --conditions=folkstead-source node_modules/drizzle-kit/bin.cjs generate --config apps/api/drizzle.config.ts",
     "db:renumber": "node tools/migration-journal.ts renumber",
-    "plans:check": "node tools/check-plan-status.ts"
+    "plans:check": "node tools/check-plan-status.ts",
+    "plans:status": "node tools/plan-query.ts status",
+    "plans:ready": "node tools/plan-query.ts ready"
   },
   "dependencies": {
     "@capacitor/android": "9.1.1",
