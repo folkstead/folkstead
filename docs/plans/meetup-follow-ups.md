@@ -833,6 +833,39 @@ turn the setting off on the profile page and see the name gone from the
 Meetup; turn it on again. Phone-width preview of the RSVP form and the Privacy
 section.
 
+**Implementation notes** Meetups stores the setting in
+`meetup_attendance_sharing`, one row per membership, written only when the
+member saves it; a missing row means on. The migration drops
+`meetup_rsvp.share_attendance` without copying it, as decision 2 allows.
+`GET` and `PUT /api/communities/:id/attendance-sharing/me` read and save it for
+the caller's own active membership. The save carries `expectedShown` and is
+refused as stale when the saved value has moved, following the community
+settings' expected-value pattern. The Meetup detail reports the viewer's own
+setting so the RSVP form can say whether their name appears.
+
+Community Chat reads the setting when an attendance notice publishes, and
+`MeetupChat.attendanceSharingChanged` updates the member's live notices in the
+same transaction as the save, then wakes the community's Chat. An RSVP no
+longer changes a notice's sharing.
+
+The profile route takes the Privacy section as a composed panel with its own
+loader (`profileRoutes(community, { privacy })`), the way `membersRoutes`
+takes Chat's Message action, so the Profile feature never imports Meetups. The
+app passes the Meetups panel. The RSVP line links to `#privacy` on the profile
+page.
+
+Virtue Crew reference, checked at `129cfe1`:
+[`RsvpControls`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L1483-L1583)
+has no sharing choice, and the
+[Meetup detail](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L1314-L1349)
+names every Yes, Maybe, and No respondent to all members. Chat attendance
+notices are a per-viewer display choice (`includesAttendance` in
+[`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L132-L134)),
+not the attendee's choice. There's no member privacy setting to carry forward.
+The intentional difference is that Folkstead still asks for each member's
+consent, per community. It keeps No replies unlisted, and now defaults the
+consent on from one setting.
+
 ## Later candidates and boundaries
 
 Slices 8 to 15 above supersede the parts of this section about activity ideas,

@@ -188,7 +188,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | M3 | In person or virtual | In person, online, or hybrid | Done | |
 | M4 | A private video room per Meetup that opens 15 minutes early | Organizer pastes a meeting link | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 14 (decisions 2, 25, and 41) |
 | M5 | Optional description and a location name and address | Description and location | Done | |
-| M6 | Attendee names shown only with consent | Opt-in per reply | Done | |
+| M6 | Attendee names shown only with consent | One per-community privacy setting, on by default, applied to every reply ([Meetup follow-ups](meetup-follow-ups.md#17-attendance-sharing-from-privacy-settings) Slice 17) | Done | |
 | M7 | Suggested times from saved free time, nearby days, and a fit for each invitee | Usual times, suggested times with counts, and decline reasons with totals for the organizer | Partial | [Meeting slot discovery](meeting-slot-discovery.md) Slices 2–3. Suggestions use usual times, not exact hours (decision 3) |
 | M8 | Propose another time and keep the Yes replies that still fit | Edit with change notices | Partial | *Check* how replies carry over a time change |
 | M9 | Weekly and daily series with this-date or future changes | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 15; design not started (decision 17) |
