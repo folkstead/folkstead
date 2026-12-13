@@ -3,10 +3,15 @@ import sharp from "sharp";
 import { backLink, createCommunity, goToYourCommunities, signIn, signOut, signUp } from "./fixtures.js";
 
 test("owners manage community settings without publishing drafts or changing community links", async ({ page }) => {
-  const email = "community-admin@example.test";
+  // Each repeat of this journey (--repeat-each) gets its own account and community, so the community link is known.
+  const repeat = test.info().repeatEachIndex;
+  const tag = repeat === 0 ? "" : " " + String(repeat + 1);
+  const name = "Neighborhood Table" + tag;
+  const slug = "neighborhood-table" + tag.replace(" ", "-");
+  const email = "community-admin" + tag.replace(" ", "-") + "@example.test";
   await signUp(page, email);
-  await createCommunity(page, "Neighborhood Table", "Organizer", { logo: true });
-  const community = "/c/neighborhood-table";
+  await createCommunity(page, name, "Organizer", { logo: true });
+  const community = "/c/" + slug;
   const admin = community + "/admin";
   await page.getByRole("link", { name: "Admin", exact: true }).click();
   const main = page.getByRole("main");
@@ -55,7 +60,7 @@ test("owners manage community settings without publishing drafts or changing com
 
   await (await backLink(page, "Back to Admin")).click();
   await main.getByRole("link", { name: "Community Details", exact: true }).click();
-  await page.getByLabel("Community name", { exact: true }).fill("New Neighborhood Table");
+  await page.getByLabel("Community name", { exact: true }).fill("New " + name);
   await page.getByLabel("Community purpose", { exact: true }).fill("Share meals and learn from each other.");
   await page.getByLabel("Community guidelines", { exact: true }).fill("Ask before sharing someone’s story.");
   const logo = await sharp({ create: { width: 24, height: 24, channels: 3, background: "blue" } }).png().toBuffer();
@@ -86,13 +91,13 @@ test("owners manage community settings without publishing drafts or changing com
   await saveLogo.click();
   await expect(page.getByText("Community logo saved.", { exact: true })).toBeVisible();
   await expect.poll(() => currentLogo.evaluate((image) => image instanceof HTMLImageElement ? image.naturalWidth : 0)).toBe(24);
-  await expect(page.getByLabel("Community name", { exact: true })).toHaveValue("New Neighborhood Table");
-  const summary = await page.request.get("/api/communities/neighborhood-table");
-  expect(await summary.json()).toHaveProperty("name", "Neighborhood Table");
+  await expect(page.getByLabel("Community name", { exact: true })).toHaveValue("New " + name);
+  const summary = await page.request.get("/api/communities/" + slug);
+  expect(await summary.json()).toHaveProperty("name", name);
   await page.getByRole("form", { name: "Community Details" }).getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByText("Community details saved.", { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Community name", { exact: true })).toHaveValue("New Neighborhood Table");
+  await expect(page.getByLabel("Community name", { exact: true })).toHaveValue("New " + name);
   await expect(page.getByLabel("Community purpose", { exact: true })).toHaveValue("Share meals and learn from each other.");
   await expect(page.getByLabel("Community guidelines", { exact: true })).toHaveValue("Ask before sharing someone’s story.");
   await expect(page).toHaveURL(new RegExp(admin + "/community-details$"));
@@ -108,7 +113,7 @@ test("owners manage community settings without publishing drafts or changing com
   await main.getByRole("link", { name: "Members & Invitations", exact: true }).click();
   await page.getByLabel("Member’s email address", { exact: true }).fill("new-neighbor@example.test");
   await page.getByRole("button", { name: "Generate invite", exact: true }).click();
-  await expect(page.getByLabel("Invitation message", { exact: true })).toHaveValue(/join New Neighborhood Table/);
+  await expect(page.getByLabel("Invitation message", { exact: true })).toHaveValue(new RegExp("join New " + name));
   await page.goto(community + "/invitations");
   await expect(page).toHaveURL(new RegExp(admin + "/members-and-invitations$"));
   await expect(main.getByText("new-neighbor@example.test", { exact: true })).toBeVisible();
@@ -122,7 +127,7 @@ test("owners manage community settings without publishing drafts or changing com
   await expect(roster.getByRole("listitem")).toHaveCount(1);
 
   await goToYourCommunities(page);
-  const card = main.getByRole("listitem").filter({ hasText: "New Neighborhood Table" });
+  const card = main.getByRole("listitem").filter({ hasText: "New " + name });
   await expect(card).toHaveAttribute("data-theme", "ink");
   await expect(card).toContainText("Share meals and learn from each other.");
   await createCommunity(page, "Other Table", "Other organizer");

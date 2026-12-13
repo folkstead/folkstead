@@ -58,14 +58,18 @@ export function useAction() {
   return { pending, status, setStatus, run };
 }
 
+/** The shell's save confirmation, which leaves after four seconds. An empty notice clears it at once. */
 export function useNotice() {
-  const [notice, setNotice] = useState("");
-  useEffect(() => {
-    if (notice) {
-      const timer = window.setTimeout(() => setNotice(""), 4_000);
-      return () => window.clearTimeout(timer);
-    }
-  }, [notice]);
+  const [notice, setShown] = useState("");
+  const timer = useRef(0);
+  const setNotice = useCallback((next: string) => {
+    // The confirmation before this one gives up its time here, not in an effect. An effect runs after the next
+    // render, and a timer that came due before then would clear the confirmation that had just replaced it.
+    window.clearTimeout(timer.current);
+    setShown(next);
+    if (next) timer.current = window.setTimeout(() => setShown(""), 4_000);
+  }, []);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   return { notice, setNotice };
 }
 
