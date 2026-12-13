@@ -236,3 +236,55 @@ test("a chat page keeps today's header: it scrolls away and hands nothing over",
   await expect(header.getByRole("button", { name: "Propose a meetup", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "folkstead", exact: true })).toBeVisible();
 });
+
+test("on a phone, keyboard focus on the bar's action keeps the page where it is and the action in the bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await signUp(page, "sticky-focus@example.test");
+  await createCommunity(page, "Sticky Focus", "Focus owner");
+  await page.goto("/communities");
+  await expect(page.getByRole("heading", { name: "Your Communities", exact: true })).toBeVisible();
+  await makeTall(page);
+  await scrollTo(page, 600);
+  const header = page.getByRole("banner");
+  const action = header.getByRole("button", { name: "Create a community", exact: true });
+  await expect(action).toHaveCount(1);
+  await expect.poll(async () => (await box(header)).height).toBe(44);
+
+  // Tab through the bar to the action, as a keyboard user would. The bar is always in view, so no step scrolls.
+  await header.getByRole("link", { name: "folkstead", exact: true }).focus();
+  expect(await page.evaluate(() => window.scrollY)).toBe(600);
+  for (let step = 0; step < 3 && !(await action.evaluate((element) => element === document.activeElement)); step += 1) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => window.scrollY)).toBe(600);
+  }
+  await expect(action).toBeFocused();
+  // A screen reader moving focus programmatically scrolls nothing either.
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await action.evaluate((element) => {
+    if (element instanceof HTMLElement) element.focus();
+  });
+  expect(await page.evaluate(() => window.scrollY)).toBe(600);
+  await expect(action).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/communities\/new$/);
+});
+
+test("on a desktop, keyboard focus on the bar and the docked tabs keeps the page where it is", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await signUp(page, "sticky-desktop-focus@example.test");
+  await createCommunity(page, "Sticky Desktop Focus", "Desktop focus owner");
+  const tabs = page.getByRole("navigation", { name: "Community", exact: true });
+  await tabs.getByRole("link", { name: "Meetups", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
+  await makeTall(page);
+  await scrollTo(page, 600);
+  await expect.poll(async () => (await box(page.getByRole("banner"))).height).toBe(44);
+  for (const control of [page.getByRole("banner").getByRole("link", { name: "folkstead", exact: true }), tabs.getByRole("link", { name: "Discussions", exact: true })]) {
+    await control.focus();
+    await expect(control).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(600);
+  }
+});
