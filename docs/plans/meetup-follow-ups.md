@@ -1,11 +1,10 @@
 # Meetup Follow-ups Implementation Plan
 
-Status: Open slices are tracked as GitHub issues labeled `area:meetups`; each
-issue carries its status and links back to its section here. Shipped: Upcoming
-Meetup priorities (PR #15), calendar download (#19), change notices (#23), Meet
-again, the time ballot (#67), instant Upcoming and Past switching (#76), the
-arrival note (#128), and private feedback (#133). The cross-fade was tried in
-#80 and not kept.
+Status: Slice 8, the arrival note, is implemented (PR #128). Slice 10, private
+feedback, is implemented (PR #133). Slices 9 and 11 to 15,
+carried from Virtue Crew, were proposed on Dec 12, 2026 and are not authorized. Upcoming Meetup priorities and calendar download merged in PRs #15 and
+#19. Meetup change notices merged in PR #23. Meet again and the time ballot are implemented. Instant Upcoming and Past
+switching merged in PR #76. The optional cross-fade was tried and not kept.
 
 > **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
@@ -27,23 +26,23 @@ PR. Hands-on testing and explicit merge approval apply separately to each PR.
 
 ## Thread order
 
-| Thread | Scope | Dependencies | Delivered or tracked in |
-| --- | --- | --- | --- |
-| 1 | [Upcoming Meetup priorities](#1-upcoming-meetup-priorities) | Shipped Meetups | PR #15 |
-| 2 | [Calendar download](#2-calendar-download) | Shipped Meetups. Can run alongside 1 | PR #19 |
-| 3 | [Meetup change notices](#3-meetup-change-notices) | 1 for placement in Upcoming | PR #23 |
-| 4 | [Meet again](#4-meet-again) | Shipped Meetups. Coordinate details-page edits with 2 | Shipped |
-| 5 | [Time ballot](#5-time-ballot) | 1 for the Upcoming page. Coordinate proposal-form changes with 4 | PR #67 |
-| 6 | [Instant Upcoming and Past switching](#6-instant-upcoming-and-past-switching) | 1 and 5 for the Upcoming page | PR #76 |
-| 7 | [Upcoming and Past cross-fade](#7-upcoming-and-past-cross-fade) | 6. Optional | Not kept (PR #80) |
-| 8 | [Arrival note](#8-arrival-note) | Shipped Meetups | PR #128 |
-| 9 | [Welcome buddies](#9-welcome-buddies) | 8 | #180 |
-| 10 | [Private feedback](#10-private-feedback) | Shipped Meetups | PR #133 |
-| 11 | [Quick invites](#11-quick-invites) | Shipped Meetups | #181 |
-| 12 | [Activity ideas](#12-activity-ideas) | Shipped Meetups | #182 |
-| 13 | [Shared Meetup photos](#13-shared-meetup-photos) | Protected uploads from [Chat follow-ups](chat-follow-ups.md) Slice 1 | #183 |
-| 14 | [Video rooms](#14-video-rooms) | A cost decision in [monetization](monetization.md) | #184 |
-| 15 | [Recurring Meetups](#15-recurring-meetups) | Design not started | #185 |
+| Thread | Scope | Dependencies |
+| --- | --- | --- |
+| 1 | [Upcoming Meetup priorities](#1-upcoming-meetup-priorities) | Shipped Meetups |
+| 2 | [Calendar download](#2-calendar-download) | Shipped Meetups. Can run alongside 1 |
+| 3 | [Meetup change notices](#3-meetup-change-notices) | 1 for placement in Upcoming |
+| 4 | [Meet again](#4-meet-again) | Shipped Meetups. Coordinate details-page edits with 2 |
+| 5 | [Time ballot](#5-time-ballot) | 1 for the Upcoming page. Coordinate proposal-form changes with 4 |
+| 6 | [Instant Upcoming and Past switching](#6-instant-upcoming-and-past-switching) | 1 and 5 for the Upcoming page. Merged in PR #76 |
+| 7 | [Upcoming and Past cross-fade](#7-upcoming-and-past-cross-fade) | 6. Optional. Tried in PR #80, then removed |
+| 8 | [Arrival note](#8-arrival-note) | Shipped Meetups. Implemented in PR #128 |
+| 9 | [Welcome buddies](#9-welcome-buddies) | 8. Proposed |
+| 10 | [Private feedback](#10-private-feedback) | Shipped Meetups. Proposed |
+| 11 | [Quick invites](#11-quick-invites) | Shipped Meetups. Proposed |
+| 12 | [Activity ideas](#12-activity-ideas) | Shipped Meetups. Proposed |
+| 13 | [Shared Meetup photos](#13-shared-meetup-photos) | Protected uploads from [Chat follow-ups](chat-follow-ups.md) Slice 1. Proposed |
+| 14 | [Video rooms](#14-video-rooms) | A cost decision in [monetization](monetization.md). Proposed |
+| 15 | [Recurring Meetups](#15-recurring-meetups) | Design not started |
 
 The order is a priority recommendation. Avoid concurrent editing of the same
 Meetup files. Each section below defines a complete user outcome and the tests
@@ -341,9 +340,8 @@ better than Slice 6 alone.
 
 ## Slices 8 to 15: carried from Virtue Crew
 
-Proposed on Dec 12, 2026. Slices 8 and 10 were authorized the same day and
-have shipped. Each remaining slice's authorization and status live in its
-issue.
+Status: proposed on Dec 12, 2026. Slices 8 and 10 were authorized on Dec 12,
+2026 and are implemented. The others are not authorized for implementation.
 
 The user confirmed that these Virtue Crew features are carried into Folkstead
 ([parity decisions](virtue-crew-parity.md#confirmed-decisions) 2, 17, 18, 25,
@@ -673,8 +671,8 @@ network rule. Closes parity row M4.
 
 Reference: [`meetup-series.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-series.ts).
 
-Carried by decision 17. The user wants a simpler approach than Virtue Crew's
-and asked to explore it later.
+Status: carried by decision 17, design not started. The user wants a simpler
+approach than Virtue Crew's and asked to explore it later.
 
 Virtue Crew has daily and weekly series that create dated Meetups eight weeks
 ahead, with edits to one date or to every later date. The design to explore
