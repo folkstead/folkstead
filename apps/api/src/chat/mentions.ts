@@ -41,4 +41,3 @@ export function readChatMentions(db: ReadDatabase, row: { communityId: string; f
       or(isNull(chatMessageMention.memberId), activeCommunityMember()),
     )).orderBy(asc(chatMessageMention.start)).all(), viewerId, isOwn);
 }
-
