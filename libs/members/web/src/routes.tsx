@@ -1,7 +1,7 @@
 import { Link, createRoute, notFound, useRouter } from "@tanstack/react-router";
 import type { ComponentType } from "react";
 import type { Community } from "@folkstead/contracts/community";
-import { hasFeature } from "@folkstead/contracts/features";
+import { areaOn } from "@folkstead/contracts/areas";
 import { BackLink, Button } from "@folkstead/ui/controls";
 import { memberDirectorySchema } from "#members/contracts";
 import { OwnProfileRequiredPrompt, SharedProfile } from "#profile-dates/web";
@@ -20,7 +20,7 @@ export function membersRoutes(community: CommunityParent, { MessageAction }: { M
     path: "/members",
     // Off answers like a missing page, before any request for the list.
     beforeLoad: ({ context }) => {
-      if (!hasFeature(context.community, "members-directory")) notFound({ throw: true });
+      if (!areaOn(context.community.features, "members")) notFound({ throw: true });
     },
     loader: ({ context, abortController }) => api(
       communityPath(context.community.id) + "/members", memberDirectorySchema, { signal: abortController.signal },
@@ -43,7 +43,7 @@ export function membersRoutes(community: CommunityParent, { MessageAction }: { M
       const current = memberProfile.useRouteContext<OwnRouter<typeof memberProfile>>().community;
       const { membershipId } = memberProfile.useParams<OwnRouter<typeof memberProfile>>();
       const profile = memberProfile.useLoaderData<OwnRouter<typeof memberProfile>>();
-      return <>{hasFeature(current, "members-directory") && <BackLink><Link to="/c/$slug/members" params={{ slug: current.slug }}>Back to Members</Link></BackLink>}
+      return <>{areaOn(current.features, "members") && <BackLink><Link to="/c/$slug/members" params={{ slug: current.slug }}>Back to Members</Link></BackLink>}
         <OwnProfileRequiredPrompt community={current} isViewer={profile.isViewer} />
         <SharedProfile profile={profile} communityId={current.id} membershipId={membershipId} communityName={current.name} actions={profile.isViewer
           ? <Button asChild variant="secondary"><Link to="/c/$slug/profile" params={{ slug: current.slug }}>Edit Profile</Link></Button>

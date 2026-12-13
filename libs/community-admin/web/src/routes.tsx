@@ -1,7 +1,8 @@
 import { Link, createRoute, notFound, redirect } from "@tanstack/react-router";
 import { Suspense, useContext } from "react";
 import { chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosSettingSchema, directMessagePhotosSettingSchema, directMessagesSettingSchema, discussionPhotosSettingSchema } from "@folkstead/contracts/community";
-import { featureRecords, featureSettingsSchema, hasFeature } from "@folkstead/contracts/features";
+import { areaOn } from "@folkstead/contracts/areas";
+import { featureRecords, featureSettingsSchema } from "@folkstead/contracts/features";
 import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "#chat/contracts";
 import { celebrationSettingsSchema, profileDateSettingsSchema } from "#profile-dates/contracts";
 import { BackLink, Button, PageHeader, Spinner } from "@folkstead/ui/controls";
@@ -178,7 +179,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
       const initial = membersAndInvitations.useLoaderData<OwnRouter<typeof membersAndInvitations>>();
       const setNotice = useContext(NoticeContext);
       return <AdminSection slug={current.slug}>
-        <PageHeader eyebrow={current.name} title="Members & Invitations" actions={hasFeature(current, "members-directory") ? (
+        <PageHeader eyebrow={current.name} title="Members & Invitations" actions={areaOn(current.features, "members") ? (
           <Button asChild variant="secondary">
             <Link to="/c/$slug/members" params={{ slug: current.slug }}>View member directory</Link>
           </Button>

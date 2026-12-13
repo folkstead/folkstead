@@ -1,17 +1,19 @@
 import { expect, it, vi } from "vitest";
 import type { MeetupChangeNotice } from "@folkstead/contracts/meetup";
-import { container, root, visit, interact, element, button, first, second, rescheduled, mockApi, updatesSection, prioritiesPath, priorities } from "../journey-harness";
+import { container, root, visit, interact, element, button, first, second, rescheduled, mockApi, updatesSection, homePath, home, priorities, noUnread } from "../journey-harness";
 
 const cancelled: MeetupChangeNotice = {
   meetupId: "80e00c4e-ecd4-4cca-9348-debd9889221a", title: "Seed swap", version: 3, needsReply: false,
   change: { kind: "cancelled" }, currentTime: null,
 };
 
-it("redirects a saved Welcome link to Home and keeps orientation visible while priorities load", async () => {
-  const priorities = Promise.withResolvers<Response>();
+const emptyPriorities = priorities([]);
+
+it("redirects a saved Welcome link to Home and keeps orientation visible while Home loads", async () => {
+  const pending = Promise.withResolvers<Response>();
   mockApi((path) => {
     if (path === "/api/communities/" + first.slug) return Response.json(first);
-    return priorities.promise;
+    return pending.promise;
   });
   const app = await visit("/c/sunday-table/welcome");
   expect(app.state.location.pathname).toBe("/c/sunday-table/home");
@@ -21,11 +23,11 @@ it("redirects a saved Welcome link to Home and keeps orientation visible while p
   expect(container.textContent).toContain("Loading meetups");
   expect(container.querySelector(".intro .eyebrow")?.textContent).toBe(first.name);
   expect(container.querySelector('.community-home-actions a[href="/c/sunday-table/meetups"]')?.textContent).toBe("View all meetups");
-  await interact(() => priorities.resolve(Response.json({ nextConfirmed: null, needsReply: [], changeNotices: [] })));
+  await interact(() => pending.resolve(Response.json(home())));
   expect(container.querySelector('a[href="/c/sunday-table/meetups/new"]')?.textContent).toBe("Propose a meetup");
 });
 
-it("aborts pending priorities when switching communities and retries in the active community", async () => {
+it("aborts the pending Home request when switching communities and retries in the active community", async () => {
   const delayed = Promise.withResolvers<Response>();
   const next = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", title: "Grove coffee", startAt: "2030-01-01T10:00:00Z" };
   let firstRequest: RequestInit | undefined;
@@ -33,13 +35,13 @@ it("aborts pending priorities when switching communities and retries in the acti
   mockApi((path, options) => {
     if (path === "/api/communities/" + first.slug) return Response.json(first);
     if (path === "/api/communities/" + second.slug) return Response.json(second);
-    if (path === "/api/communities/" + first.id + "/meetups/priorities") {
+    if (path === homePath) {
       firstRequest = options;
       return delayed.promise;
     }
     return ++groveAttempts === 1
       ? new Response(null, { status: 403 })
-      : Response.json({ nextConfirmed: next, needsReply: [], changeNotices: [] });
+      : Response.json(home({ nextConfirmed: next, needsReply: [], changeNotices: [] }));
   });
   const app = await visit("/c/sunday-table/home");
   expect(firstRequest?.cache).toBe("no-store");
@@ -49,7 +51,7 @@ it("aborts pending priorities when switching communities and retries in the acti
   expect(container.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load meetup priorities");
   await interact(() => button("Try again")?.click());
   expect(container.querySelector('a[href="/c/morning-grove/meetups/' + next.id + '"]')).not.toBeNull();
-  await interact(() => delayed.resolve(Response.json({ nextConfirmed: { ...next, title: "Private table meetup" }, needsReply: [], changeNotices: [{ ...rescheduled, title: "Private table change" }] })));
+  await interact(() => delayed.resolve(Response.json(home({ nextConfirmed: { ...next, title: "Private table meetup" }, needsReply: [], changeNotices: [{ ...rescheduled, title: "Private table change" }] }))));
   expect(container.textContent).toContain(next.title);
   expect(container.textContent).not.toMatch(/Private table meetup|Private table change|North at the table/);
 });
@@ -63,7 +65,7 @@ it("hides the previous Home when the tab becomes hidden and verifies the foregro
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    if (url.endsWith("/chat/unread")) return Response.json({ announcements: 0, community: 0 });
+    if (url.endsWith("/chat/unread")) return Response.json(noUnread);
     if (url === "/api/session") {
       sessionReads++;
       return accountChanged ? newSession.promise : Response.json({ email: "north@example.test" });
@@ -71,7 +73,7 @@ it("hides the previous Home when the tab becomes hidden and verifies the foregro
     if (url === "/api/communities/" + first.slug) {
       return Response.json(accountChanged ? { ...first, membership: { displayName: "South at the table", role: "member" } } : first);
     }
-    return Response.json({ nextConfirmed: accountChanged ? null : next, needsReply: [], changeNotices: [] });
+    return Response.json(home({ nextConfirmed: accountChanged ? null : next, needsReply: [], changeNotices: [] }));
   }));
   await visit("/c/sunday-table/home");
   expect(container.textContent).toContain(next.title);
@@ -95,17 +97,17 @@ it("hides the previous Home when the tab becomes hidden and verifies the foregro
   expect(container.textContent).not.toContain("Invite someone");
 });
 
-it("rechecks community access when a Home priorities request is denied", async () => {
-  const priorities = Promise.withResolvers<Response>();
+it("rechecks community access when the Home request is denied", async () => {
+  const pending = Promise.withResolvers<Response>();
   let allowed = true;
   mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return allowed ? Response.json(first) : new Response(null, { status: 404 });
-    return priorities.promise;
+    return pending.promise;
   });
   await visit("/c/sunday-table/home");
   expect(container.textContent).toContain(first.membership.displayName);
   allowed = false;
-  await interact(() => priorities.resolve(new Response(null, { status: 404 })));
+  await interact(() => pending.resolve(new Response(null, { status: 404 })));
   expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");
   expect(container.textContent).not.toContain(first.membership.displayName);
   expect(container.querySelector('nav[aria-label="Community"]')).toBeNull();
@@ -113,19 +115,21 @@ it("rechecks community access when a Home priorities request is denied", async (
 
 const unreadSection = 'section[aria-labelledby="community-home-unread"]';
 
-const emptyPriorities = { nextConfirmed: null, needsReply: [], changeNotices: [] };
-
 const unreadPath = (community: { id: string }) => "/api/communities/" + community.id + "/chat/unread";
 
-const homeApi = (path: string) => {
+/** Home's answer when the community has this many unread: the counts arrive with the one request. */
+const homeApi = (chat: unknown = noUnread) => (path: string) => {
   if (path === "/api/communities/" + first.slug) return Response.json(first);
   if (path === "/api/communities/" + second.slug) return Response.json(second);
-  return Response.json(emptyPriorities);
+  return Response.json(home(emptyPriorities, chat));
 };
 
 it("shows separate unread counts that link to each feed", async () => {
   const requests: Array<{ path: string; options: RequestInit | undefined }> = [];
-  mockApi(homeApi, (path, options) => {
+  const fetcher = mockApi((path, options) => {
+    if (path === homePath) requests.push({ path, options });
+    return homeApi({ announcements: 2, community: 120 })(path);
+  }, (path, options) => {
     requests.push({ path, options });
     return Response.json({ announcements: 2, community: 120 });
   });
@@ -145,13 +149,14 @@ it("shows separate unread counts that link to each feed", async () => {
     expect(document.getElementById(link.getAttribute("aria-labelledby") ?? "")?.textContent).toBe(name);
     expect(document.getElementById(link.getAttribute("aria-describedby") ?? "")?.textContent).toBe(status);
   }
-  // The Chat navigation badge reads the same summary, so Home and the navigation each ask once.
-  expect(requests.map((request) => request.path)).toEqual([unreadPath(first), unreadPath(first)]);
-  expect(requests[0]?.options?.cache).toBe("no-store");
+  // Home's one request carries the counts, and the Chat navigation badge reads its own summary: each asks once.
+  expect(requests.map((request) => request.path).sort()).toEqual([homePath, unreadPath(first)].sort());
+  expect(requests.find((request) => request.path === homePath)?.options?.cache).toBe("no-store");
+  expect(fetcher.mock.calls.filter(([path]) => path.endsWith("/meetups/priorities"))).toHaveLength(0);
 });
 
 it("says each feed is caught up and uses singular wording", async () => {
-  mockApi(homeApi, () => Response.json({ announcements: 1, community: 0 }));
+  mockApi(homeApi({ announcements: 1, community: 0 }), () => Response.json({ announcements: 1, community: 0 }));
   await visit("/c/sunday-table/home");
   const announcements = element(unreadSection + ' a[href="/c/sunday-table/chat/announcements"]', HTMLAnchorElement);
   expect(announcements.textContent).toContain("1 unread announcement");
@@ -161,66 +166,71 @@ it("says each feed is caught up and uses singular wording", async () => {
   expect(chat.querySelector(".unread-count")).toBeNull();
 });
 
-it("retries a failed unread summary beside working Meetup content", async () => {
+it("shows the unread section's skeleton while Home loads, then its counts", async () => {
+  const pending = Promise.withResolvers<Response>();
+  mockApi((path) => path === homePath ? pending.promise : homeApi()(path));
+  await visit("/c/sunday-table/home");
+  const section = element(unreadSection, HTMLElement);
+  expect(section.querySelector("ul")?.getAttribute("aria-busy")).toBe("true");
+  expect(section.textContent).toContain("Checking unread activity");
+  await interact(() => pending.resolve(Response.json(home(emptyPriorities, { announcements: 0, community: 3 }))));
+  expect(section.querySelector("ul")?.getAttribute("aria-busy")).toBe("false");
+  expect(section.textContent).toContain("3 unread messages");
+});
+
+it("retries one failed Home request for every card, from either card's Try again", async () => {
   const next = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", title: "Grove coffee", startAt: "2030-01-01T10:00:00Z" };
   const retry = Promise.withResolvers<Response>();
-  let summaryReads = 0;
-  const fetcher = mockApi((path) => {
+  let homeReads = 0;
+  mockApi((path) => {
     if (path === "/api/communities/" + first.slug) return Response.json(first);
-    return Response.json({ nextConfirmed: next, needsReply: [], changeNotices: [] });
-  }, () => {
-    summaryReads++;
-    // The navigation badge reads the summary first; both it and Home fail, then the retry waits.
-    return summaryReads <= 2 ? new Response(null, { status: 500 }) : retry.promise;
+    if (path !== homePath) return new Response(null, { status: 404 });
+    // The first read fails; the retry waits.
+    return ++homeReads === 1 ? new Response(null, { status: 500 }) : retry.promise;
   });
   await visit("/c/sunday-table/home");
   const section = element(unreadSection, HTMLElement);
   expect(section.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load unread activity");
-  expect(container.querySelector('a[href="/c/sunday-table/meetups/' + next.id + '"]')).not.toBeNull();
+  expect(container.querySelector('#community-home-next')?.closest("section")?.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load meetup priorities");
   expect(section.querySelectorAll("a")).toHaveLength(2);
-  const prioritiesReads = () => fetcher.mock.calls.filter(([path]) => path.endsWith("/meetups/priorities")).length;
-  const before = prioritiesReads();
   const tryAgain = Array.from(section.querySelectorAll("button")).find((candidate) => candidate.textContent === "Try again");
   await interact(() => tryAgain?.click());
   expect(tryAgain?.disabled).toBe(true);
   expect(tryAgain?.getAttribute("aria-busy")).toBe("true");
-  expect(container.querySelector('a[href="/c/sunday-table/meetups/' + next.id + '"]')).not.toBeNull();
-  expect(prioritiesReads()).toBe(before);
-  await interact(() => retry.resolve(Response.json({ announcements: 0, community: 3 })));
+  expect(homeReads).toBe(2);
+  await interact(() => retry.resolve(Response.json(home({ nextConfirmed: next, needsReply: [], changeNotices: [] }, { announcements: 0, community: 3 }))));
   expect(section.textContent).toContain("3 unread messages");
   expect(section.querySelector('[role="alert"]')).toBeNull();
+  expect(container.querySelector('a[href="/c/sunday-table/meetups/' + next.id + '"]')).not.toBeNull();
+  expect(homeReads).toBe(2);
 });
 
-it("ignores an unread response from the previous community", async () => {
+it("treats an area's missing or unreadable entry as that area's error beside the others", async () => {
+  const entries = { areas: [{ id: "meetups", data: { nextConfirmed: null, needsReply: "nope", changeNotices: [] } }] };
+  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json(entries));
+  await visit("/c/sunday-table/home");
+  // Chat has no entry, and Meetups' entry does not parse: both show their error, with Home's retry.
+  expect(element(unreadSection, HTMLElement).querySelector('[role="alert"]')?.textContent).toContain("couldn’t load unread activity");
+  expect(element("#community-home-next", HTMLElement).closest("section")?.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load meetup priorities");
+  expect(element("#community-home-replies", HTMLElement).closest("section")?.querySelector(".hint")?.textContent).toBe("Unavailable.");
+});
+
+it("ignores a Home response from the previous community", async () => {
   const delayed = Promise.withResolvers<Response>();
   let firstRequest: RequestInit | undefined;
-  mockApi(homeApi, (path, options) => {
-    if (path === unreadPath(first)) {
+  mockApi((path, options) => {
+    if (path === homePath) {
       firstRequest = options;
       return delayed.promise;
     }
-    return Response.json({ announcements: 0, community: 1 });
+    return homeApi({ announcements: 0, community: 1 })(path);
   });
   const app = await visit("/c/sunday-table/home");
   await interact(() => { void app.navigate({ to: "/c/$slug/home", params: { slug: second.slug } }); });
   expect(firstRequest?.signal?.aborted).toBe(true);
-  await interact(() => delayed.resolve(Response.json({ announcements: 5, community: 5 })));
+  await interact(() => delayed.resolve(Response.json(home(emptyPriorities, { announcements: 5, community: 5 }))));
   expect(container.textContent).toContain("1 unread message");
   expect(container.textContent).not.toContain("5 unread");
-});
-
-it("rechecks community access when the unread summary is denied", async () => {
-  let allowed = true;
-  mockApi((path) => {
-    if (path === "/api/communities/" + first.slug) return allowed ? Response.json(first) : new Response(null, { status: 404 });
-    return Response.json(emptyPriorities);
-  }, () => {
-    allowed = false;
-    return new Response(null, { status: 404 });
-  });
-  await visit("/c/sunday-table/home");
-  expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");
-  expect(container.querySelector('nav[aria-label="Community"]')).toBeNull();
 });
 
 const dismissPath = (notice: MeetupChangeNotice) => "/api/communities/" + first.id + "/meetups/" + notice.meetupId + "/change-notice/dismiss";
@@ -229,7 +239,7 @@ const updateButton = (notice: MeetupChangeNotice) =>
   element('button[aria-label="Dismiss change for ' + notice.title + '"]', HTMLButtonElement);
 
 it("shows updates to the member's meetups on Home", async () => {
-  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json(priorities([rescheduled, cancelled])));
+  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json(home(priorities([rescheduled, cancelled]))));
   await visit("/c/sunday-table/home");
   const section = element(updatesSection, HTMLElement);
   expect(section.querySelector("h2")?.textContent).toBe("Updates to Your Meetups");
@@ -264,11 +274,11 @@ it("shows no updates section without updates, while loading, or after a failed l
   mockApi((path) => {
     if (path === "/api/communities/" + first.slug) return Response.json(first);
     if (mode === "pending") return pending.promise;
-    return mode === "error" ? new Response(null, { status: 500 }) : Response.json(priorities([]));
+    return mode === "error" ? new Response(null, { status: 500 }) : Response.json(home(priorities([])));
   });
   await visit("/c/sunday-table/home");
   expect(container.querySelector(updatesSection)).toBeNull();
-  await interact(() => pending.resolve(Response.json(priorities([]))));
+  await interact(() => pending.resolve(Response.json(home(priorities([])))));
   expect(container.querySelector(updatesSection)).toBeNull();
   mode = "error";
   await interact(() => root.render(null));
@@ -290,7 +300,7 @@ it("dismisses an update on Home through the shared request and re-reads the summ
       dismissals = options;
       return dismissal.promise;
     }
-    if (path === prioritiesPath) return ++reads === 1 ? Response.json({ ...priorities([rescheduled, cancelled]), nextConfirmed: next }) : reread.promise;
+    if (path === homePath) return ++reads === 1 ? Response.json(home({ ...priorities([rescheduled, cancelled]), nextConfirmed: next })) : reread.promise;
     return new Response(null, { status: 404 });
   });
   await visit("/c/sunday-table/home");
@@ -307,10 +317,10 @@ it("dismisses an update on Home through the shared request and re-reads the summ
   expect(section.textContent).not.toContain("Recipe exchange");
   expect(container.textContent).toContain("Meetup change dismissed.");
   expect(document.activeElement).toBe(section.querySelector("h2"));
-  expect(fetcher.mock.calls.filter(([path]) => path === prioritiesPath)).toHaveLength(2);
+  expect(fetcher.mock.calls.filter(([path]) => path === homePath)).toHaveLength(2);
   expect(container.textContent).toContain(next.title);
   expect(container.textContent).not.toContain("Loading meetups");
-  await interact(() => reread.resolve(Response.json({ ...priorities([cancelled, newer]), nextConfirmed: next })));
+  await interact(() => reread.resolve(Response.json(home({ ...priorities([cancelled, newer]), nextConfirmed: next }))));
   expect(element(updatesSection, HTMLElement).querySelectorAll("article")).toHaveLength(2);
   expect(container.textContent).toContain("Recipe exchange");
 });
@@ -320,7 +330,7 @@ it("returns focus to Next Meetup when the last update is dismissed", async () =>
   mockApi((path) => {
     if (path === "/api/communities/" + first.slug) return Response.json(first);
     if (path === dismissPath(cancelled)) return new Response(null, { status: 204 });
-    return Response.json(priorities(++reads === 1 ? [cancelled] : []));
+    return Response.json(home(priorities(++reads === 1 ? [cancelled] : [])));
   });
   await visit("/c/sunday-table/home");
   updateButton(cancelled).focus();
@@ -334,14 +344,14 @@ it("keeps the update and offers a retry when dismissal fails", async () => {
   const fetcher = mockApi((path) => {
     if (path === "/api/communities/" + first.slug) return Response.json(first);
     if (path === dismissPath(cancelled)) return ++dismissals === 1 ? new Response(null, { status: 500 }) : new Response(null, { status: 204 });
-    return Response.json(priorities([cancelled]));
+    return Response.json(home(priorities([cancelled])));
   });
   await visit("/c/sunday-table/home");
   await interact(() => updateButton(cancelled).click());
   const section = element(updatesSection, HTMLElement);
   expect(section.querySelector('[role="alert"]')?.textContent).toBe("We couldn’t dismiss this meetup change. Try again.");
   expect(section.querySelectorAll("article")).toHaveLength(1);
-  expect(fetcher.mock.calls.filter(([path]) => path === prioritiesPath)).toHaveLength(1);
+  expect(fetcher.mock.calls.filter(([path]) => path === homePath)).toHaveLength(1);
   await interact(() => updateButton(cancelled).click());
   expect(dismissals).toBe(2);
 });
@@ -351,7 +361,7 @@ it("shows three updates and links to the rest in Meetups", async () => {
     ...cancelled, meetupId: "00000000-0000-4000-8000-00000000000" + digit, title: "Meetup " + digit,
   }));
   let notices = many;
-  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json(priorities(notices)));
+  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json(home(priorities(notices))));
   await visit("/c/sunday-table/home");
   expect(element(updatesSection, HTMLElement).querySelectorAll("article")).toHaveLength(3);
   const more = Array.from(container.querySelectorAll(updatesSection + " a")).find((link) => link.textContent === "View all 5 updates in Meetups");
@@ -370,7 +380,7 @@ it("rechecks community access when a dismissal is denied", async () => {
       allowed = false;
       return new Response(null, { status: 404 });
     }
-    return Response.json(priorities([cancelled]));
+    return Response.json(home(priorities([cancelled])));
   });
   await visit("/c/sunday-table/home");
   await interact(() => updateButton(cancelled).click());
@@ -382,10 +392,10 @@ it("keeps Home content, focus, and a retry when a background re-read fails after
   mockApi((path) => {
     if (path === "/api/communities/" + first.slug) return Response.json(first);
     if (path === dismissPath(rescheduled)) return new Response(null, { status: 204 });
-    if (path !== prioritiesPath) return new Response(null, { status: 404 });
+    if (path !== homePath) return new Response(null, { status: 404 });
     reads++;
     if (reads === 2) return new Response(null, { status: 500 });
-    return Response.json(priorities([rescheduled, cancelled]));
+    return Response.json(home(priorities([rescheduled, cancelled])));
   });
   await visit("/c/sunday-table/home");
   updateButton(rescheduled).focus();

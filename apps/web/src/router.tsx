@@ -10,14 +10,16 @@ import { Button, PageHeader, Toast } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
 import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
-import { api, ApiError, communityPath, forgetAccount, launchSlug, rememberedCommunityId, rememberLastCommunity, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, chatSearch, chatSearchQuery, idSearch, routeResourceError } from "#platform/web";
+import { api, ApiError, communityPath, forgetAccount, launchSlug, rememberedCommunityId, rememberLastCommunity, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
 import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "#community-admin/web";
-import { attendancePrivacy, meetupRoutes, useCalendarSyncOnOpen } from "#meetups/web";
-import { MessageMemberAction, chatRoutes, listenForChatSoundUnlock } from "#chat/web";
+import { attendancePrivacy, meetupRoutes } from "#meetups/web";
+import { MessageMemberAction, chatRoutes } from "#chat/web";
 import { clearChatDrafts } from "#messaging/web";
 import { profileRoutes } from "#profile-dates/web";
 import { usualTimesRoutes } from "#usual-times/web";
 import { communitiesRoutes } from "#communities/web";
+import { accountWork, areaSignInReturns } from "./areas";
+import type { SignInReturn } from "./areas";
 import { ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
 import { NotificationsPage } from "./routes/notifications";
@@ -70,8 +72,6 @@ function Shell() {
     if (handoff && mainRef.current?.querySelector(".chat-page")) return;
     titleStore.report(handoff);
   }, [titleStore]);
-  useCalendarSyncOnOpen(email);
-  useEffect(listenForChatSoundUnlock, []);
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
     // A tab that opens Sign in or Sign up while signed out acts as whoever signs in next.
@@ -118,6 +118,7 @@ function Shell() {
     <NoticeContext.Provider value={setNotice}>
       <PageTitleContext.Provider value={reportTitle}>
         <div className="shell" data-scrolled={scrolled ? "" : undefined}>
+          {accountWork.map(({ id, Work }) => <Work key={id} email={email} />)}
           <a className="skip-link" href="#main" onClick={(event) => {
             event.preventDefault();
             // The page title, not <main>, so the next Tab reaches the page content and skips the community tabs.
@@ -234,33 +235,30 @@ function DebugMenu() {
   );
 }
 
+/** Pages outside any one area that sign-in may return to: the communities pages, an invitation, Home, Welcome, Invitations, staff reports, and the staff communities pages. */
+const coreReturns: readonly SignInReturn[] = [
+  { accepts: (destination) => /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations)|staff\/(?:reports|communities))$/.test(destination) },
+  { accepts: (destination) => {
+    const report = /^\/staff\/(?:reports|communities)\/([\w-]+)$/.exec(destination);
+    return report !== null && idSearch(report[1]);
+  } },
+];
+
+/** Every page sign-in may return to: the core pages and each area's own, whatever any community has switched off. */
+const signInReturns: readonly SignInReturn[] = [...coreReturns, ...areaSignInReturns];
+
 function nextSearch(search: Record<string, unknown>): { next?: string } {
   const next = search.next;
-  if (typeof next !== "string") return {};
-  const chatDestination = /^\/c\/[\w-]+\/chat(?:\/announcements)?(?:\?message=([a-fA-F\d-]+))?$/.exec(next);
-  if (chatDestination && (chatDestination[1] === undefined || chatSearch({ message: chatDestination[1] }).message)) return { next };
-  const direct = /^\/c\/[\w-]+\/chat\/messages(?:\/(new)|\/([\w-]+)(?:\?message=([a-fA-F\d-]+))?)?$/.exec(next);
-  if (direct) {
-    const [, isNew, conversation, message] = direct;
-    if (!conversation) return { next };
-    return idSearch(conversation) && (message === undefined || chatSearch({ message }).message) && !isNew ? { next } : {};
+  return typeof next === "string" && signInReturns.some((page) => page.accepts(next)) ? { next } : {};
+}
+
+/** The query a page keeps when the session expires on it, for the page that owns it. */
+function keptQuery(pathname: string, query: URLSearchParams) {
+  for (const page of signInReturns) {
+    const kept = page.keepQuery?.(pathname, query);
+    if (kept) return kept;
   }
-  const meetAgain = /^\/c\/[\w-]+\/meetups\/new\?from=([\w-]+)$/.exec(next);
-  if (meetAgain && idSearch(meetAgain[1])) return { next };
-  const ballotLink = /^\/c\/[\w-]+\/meetups\/ballots\/([\w-]+)$/.exec(next);
-  if (ballotLink) return idSearch(ballotLink[1]) ? { next } : {};
-  if (/^\/c\/[\w-]+\/chat\/search$/.test(next)) return { next };
-  if (/^\/c\/[\w-]+\/chat\/reports\/mine$/.test(next) || /^\/(?:c\/[\w-]+\/admin|staff)\/reports$/.test(next)) return { next };
-  if (/^\/staff\/communities$/.test(next)) return { next };
-  const staffCommunityLink = /^\/staff\/communities\/([\w-]+)$/.exec(next);
-  if (staffCommunityLink) return idSearch(staffCommunityLink[1]) ? { next } : {};
-  const reportLink = /^\/(?:c\/[\w-]+\/admin|staff)\/reports\/([\w-]+)$/.exec(next);
-  if (reportLink) return idSearch(reportLink[1]) ? { next } : {};
-  if (/^\/c\/[\w-]+\/chat\/search\?q=[^&#]+$/.test(next)
-    && chatSearchQuery({ q: new URLSearchParams(next.slice(next.indexOf("?") + 1)).get("q") }).q) return { next };
-  return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|features(?:\/[\w-]+)?|automatic-posts|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
-    ? { next }
-    : {};
+  return "";
 }
 
 function RouteUnavailable() {
@@ -350,12 +348,7 @@ const secure = createRoute({
       return { email };
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        const query = new URLSearchParams(location.searchStr);
-        const view = /^\/c\/[\w-]+\/meetups$/.test(location.pathname) && query.get("view");
-        const message = /^\/c\/[\w-]+\/chat(?:\/announcements|\/messages\/[\w-]+)?$/.test(location.pathname) && chatSearch({ message: query.get("message") }).message;
-        const search = /^\/c\/[\w-]+\/chat\/search$/.test(location.pathname) && chatSearchQuery({ q: query.get("q") }).q;
-        const from = /^\/c\/[\w-]+\/meetups\/new$/.test(location.pathname) && query.get("from");
-        const next = location.pathname + (from && idSearch(from) ? "?from=" + from : view === "upcoming" || view === "past" ? "?view=" + view : message ? "?message=" + message : search ? "?q=" + encodeURIComponent(search) : "");
+        const next = location.pathname + keptQuery(location.pathname, new URLSearchParams(location.searchStr));
         redirect({ to: "/sign-in", search: nextSearch({ next }), throw: true });
       }
       throw error;

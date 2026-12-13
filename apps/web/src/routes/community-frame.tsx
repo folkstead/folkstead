@@ -1,27 +1,54 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { areaForPath, communityAreas, communityTabs, enabledAreas, phoneBarTabs } from "@folkstead/contracts/areas";
+import type { AreaId, CommunityTab, ResolvedArea } from "@folkstead/contracts/areas";
 import type { Community } from "@folkstead/contracts/community";
-import { hasFeature } from "@folkstead/contracts/features";
 import { UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { shownCount, useChatNavUnread, useChatSounds } from "#chat/web";
 import { enterChatCommunity } from "#messaging/web";
+import { areaWeb } from "../areas";
 
-export function CommunityFrame({ community }: { community: Community }) {
+const countLimit = 99;
+const shownCount = (count: number) => count > countLimit ? countLimit + "+" : String(count);
+
+type UnreadCounts = Partial<Record<AreaId, number>>;
+
+/** Runs an area's unread watcher, which reports into the frame's counts. Mounted only while the area is on. */
+function UnreadWatcher({ area, communityId, pathname, onCount }: { area: AreaId; communityId: string; pathname: string; onCount: (area: AreaId, count: number) => void }) {
+  const Unread = areaWeb[area].Unread;
+  const report = useCallback((count: number) => onCount(area, count), [area, onCount]);
+  return Unread === undefined ? null : <Unread communityId={communityId} pathname={pathname} onCount={report} />;
+}
+
+/** Runs an area's work for the open community. Mounted only while the area is on. */
+function AreaWork({ area, community }: { area: AreaId; community: Community }) {
+  const Work = areaWeb[area].Work;
+  return Work === undefined ? null : <Work community={community} />;
+}
+
+/** The tabs come from the areas that are on for this community; the first few fill the phone bar and the rest go under More. */
+export function CommunityFrame({ community, areas = communityAreas }: { community: Community; areas?: readonly ResolvedArea[] }) {
   enterChatCommunity(community.id);
-  useChatSounds(community.id);
   const params = { slug: community.slug };
   const { href, pathname } = useRouterState({ select: (state) => state.location });
   const [moreOpen, setMoreOpen] = useState(false);
+  const [counts, setCounts] = useState<UnreadCounts>({});
   const moreRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const section = pathname.split("/")[3] ?? "";
-  const directory = hasFeature(community, "members-directory");
-  const unread = useChatNavUnread(community.id, pathname);
   const unreadId = useId();
-  const chatBadge = unread > 0 ? <UnreadCount>{shownCount(unread)}</UnreadCount> : null;
-  const chatDescription = unread > 0 ? unreadId : undefined;
-  const secondaryActive = ["members", "profile", "invitations", "admin", "conversations"].includes(section);
+  const enabled = enabledAreas(community, areas);
+  const tabs = communityTabs(community, areas);
+  const barTabs = tabs.slice(0, phoneBarTabs);
+  const moreTabs = tabs.slice(phoneBarTabs);
+  const sectionArea = areaForPath(section, areas);
+  // More is marked for the pages under it, for Invitations (reached from Admin and Home), and for an area's page that has no tab here, such as a member's profile with the directory off.
+  const secondaryActive = section === "invitations" || moreTabs.some(({ path }) => path === section)
+    || (sectionArea !== undefined && !tabs.some(({ area }) => area === sectionArea.id));
+  const onCount = useCallback((area: AreaId, count: number) => {
+    setCounts((current) => current[area] === count ? current : { ...current, [area]: count });
+  }, []);
 
   useEffect(() => setMoreOpen(false), [community.id, href]);
   useEffect(() => {
@@ -38,29 +65,24 @@ export function CommunityFrame({ community }: { community: Community }) {
     setMoreOpen(false);
   }
 
+  const count = (tab: CommunityTab) => counts[tab.area] ?? 0;
+  const describedBy = (tab: CommunityTab) => count(tab) > 0 ? `${unreadId}-${tab.area}` : undefined;
+  const badge = (tab: CommunityTab) => count(tab) > 0 ? <UnreadCount>{shownCount(count(tab))}</UnreadCount> : null;
+
   return (
     <div className="community-view" data-theme={community.theme}>
-      {unread > 0 && <span className="sr-only" id={unreadId}>{unread} unread in Chat</span>}
+      {tabs.map((tab) => count(tab) > 0 && <span key={tab.area} className="sr-only" id={`${unreadId}-${tab.area}`}>{count(tab)} unread in {tab.label}</span>)}
       <nav className="community-nav" aria-label="Community">
-        <Link to="/c/$slug/home" params={params} activeOptions={{ exact: true }}>Home</Link>
-        <Link to="/c/$slug/meetups" params={params}>Meetups</Link>
-        <Link to="/c/$slug/chat" params={params} aria-describedby={chatDescription}>Chat{chatBadge}</Link>
-        <Link to="/c/$slug/conversations" params={params}>Discussions</Link>
-        {directory && <Link to="/c/$slug/members" params={params}>Members</Link>}
-        <Link to="/c/$slug/profile" params={params}>Profile</Link>
-        {community.membership.role === "owner" && <Link to="/c/$slug/admin" params={params}>Admin</Link>}
+        {tabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} describedBy={describedBy(tab)}>{tab.label}{badge(tab)}</TabLink>)}
       </nav>
       <nav className="community-mobile-nav" aria-label="Community mobile">
-        <Link to="/c/$slug/home" params={params} activeOptions={{ exact: true }}>
-          <NavIcon name="home" /> <span>Home</span>
-        </Link>
-        <Link to="/c/$slug/meetups" params={params}>
-          <NavIcon name="calendar" /> <span>Meetups</span>
-        </Link>
-        <Link to="/c/$slug/chat" params={params} aria-describedby={chatDescription}>
-          <NavIcon name="chat" /> <span>Chat</span>{chatBadge}
-        </Link>
-        <div
+        {barTabs.map((tab) => {
+          const { icon } = areaWeb[tab.area].tab;
+          return <TabLink key={tab.area} tab={tab} params={params} describedBy={describedBy(tab)}>
+            {icon !== undefined && <><Icon name={icon} size={19} /> </>}<span>{tab.label}</span>{badge(tab)}
+          </TabLink>;
+        })}
+        {moreTabs.length > 0 && <div
           className="community-mobile-more"
           ref={moreRef}
           onBlur={(event) => {
@@ -71,21 +93,29 @@ export function CommunityFrame({ community }: { community: Community }) {
           }}
         >
           <button type="button" ref={moreButtonRef} aria-expanded={moreOpen} aria-controls={moreOpen ? "community-more-menu" : undefined} data-status={secondaryActive ? "active" : undefined} onClick={() => setMoreOpen((open) => !open)}>
-            <NavIcon name="more" /> <span>More</span>
+            <Icon name="more" size={19} /> <span>More</span>
           </button>
           {moreOpen && <div className="community-more-menu" id="community-more-menu">
-            <Link to="/c/$slug/conversations" params={params} onClick={closeMore}>Discussions</Link>
-            {directory && <Link to="/c/$slug/members" params={params} onClick={closeMore}>Members</Link>}
-            <Link to="/c/$slug/profile" params={params} onClick={closeMore}>Profile</Link>
-            {community.membership.role === "owner" && <Link to="/c/$slug/admin" params={params} onClick={closeMore}>Admin</Link>}
+            {moreTabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} onClick={closeMore}>{tab.label}</TabLink>)}
           </div>}
-        </div>
+        </div>}
       </nav>
       <Outlet key={community.id} />
+      {/* After the page, so the page's own requests and streams start first, as they did when this work was in the frame itself. */}
+      {enabled.map(({ id }) => <UnreadWatcher key={id} area={id} communityId={community.id} pathname={pathname} onCount={onCount} />)}
+      {enabled.map(({ id }) => <AreaWork key={id} area={id} community={community} />)}
     </div>
   );
 }
 
-function NavIcon({ name }: { name: "home" | "calendar" | "chat" | "more" }) {
-  return <Icon name={name} size={19} />;
+/** One tab as a link to its area's route, in either bar. */
+function TabLink({ tab, params, describedBy, onClick, children }: {
+  tab: CommunityTab;
+  params: { slug: string };
+  describedBy?: string | undefined;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  const { to, exact } = areaWeb[tab.area].tab;
+  return <Link to={to} params={params} aria-describedby={describedBy} {...(exact ? { activeOptions: { exact: true } } : {})} {...(onClick ? { onClick } : {})}>{children}</Link>;
 }

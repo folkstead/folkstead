@@ -17,4 +17,5 @@ export { accessDenied, formText, NoticeContext, useAction, useCreateOperation, u
 export type { ActionStatus, LoadState } from "./state";
 export { CommunityMark, CommunityPreview, communityLogo, memberPhoto } from "./community-mark";
 export type { CommunityAdminParent, CommunityParent, OwnRouter, ParentRoute, SecureParent } from "./routing";
+export type { HomeCardProps, HomeLoad } from "./home-card";
 export { localZone } from "./time-zone";

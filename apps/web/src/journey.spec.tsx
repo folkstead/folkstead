@@ -1,6 +1,6 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
-import { signOutRequest, changelogImport, container, root, visit, interact, element, write, button, first, second, rescheduled, mockApi, updatesSection, prioritiesPath, priorities, sharedTopic, mockStaff, remountRoot } from "./journey-harness";
+import { signOutRequest, changelogImport, container, root, visit, interact, element, write, button, first, second, rescheduled, mockApi, updatesSection, homePath, home, priorities, sharedTopic, mockStaff, remountRoot } from "./journey-harness";
 
 it("shows the status page as a page header with one way forward", async () => {
   mockApi(() => new Response(null, { status: 404 }));
@@ -47,7 +47,7 @@ it("opens the account menu with the email and account actions, and closes it wit
 });
 
 it("names the current community in the header switcher on community routes only", async () => {
-  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ nextConfirmed: null, needsReply: [], changeNotices: [] }));
+  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json(home()));
   const app = await visit("/c/sunday-table/home");
   expect(container.querySelector(".header-brand .community-switcher-name")?.textContent).toBe("Sunday Table");
   const brand = element(".header-brand a.brand", HTMLAnchorElement);
@@ -161,16 +161,16 @@ it("keeps the Sign out label while pending and reports a failure inside the open
 it("renders the same notice on Home and on Upcoming", async () => {
   mockApi((path) => {
     if (path === "/api/communities/" + first.slug) return Response.json(first);
-    if (path === prioritiesPath) return Response.json(priorities([rescheduled]));
+    if (path === homePath) return Response.json(home(priorities([rescheduled])));
     if (path.startsWith("/api/communities/" + first.id + "/meetups")) {
       return Response.json({ items: [], nextCursor: null, nextConfirmed: null, needsReply: [], changeNotices: [rescheduled] });
     }
     return new Response(null, { status: 404 });
   });
   await visit("/c/sunday-table/home");
-  const home = element(updatesSection + " article", HTMLElement);
-  const homeText = home.textContent;
-  const homeTone = home.getAttribute("data-tone");
+  const onHome = element(updatesSection + " article", HTMLElement);
+  const homeText = onHome.textContent;
+  const homeTone = onHome.getAttribute("data-tone");
   await interact(() => root.render(null));
   await visit("/c/sunday-table/meetups");
   const list = element('section[aria-labelledby="meetup-changes-heading"] article', HTMLElement);
