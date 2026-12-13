@@ -200,7 +200,7 @@ As built:
 
 ### Slice 2 · Photos in direct messages, Announcements, and Discussions
 
-- **Status:** proposed
+- **Status:** merged in #223
 - **Depends on:** Slice 1
 - **Parity:** C8
 
