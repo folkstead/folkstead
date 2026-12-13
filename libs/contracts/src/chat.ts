@@ -50,6 +50,11 @@ export const chatNoticeSchema = z.discriminatedUnion("kind", [
 ]);
 export type ChatNotice = z.infer<typeof chatNoticeSchema>;
 
+// A photo upload may be at most this large, and each member may upload this many photos per community in any rolling hour.
+export const chatPhotoMaxBytes = 8 * 1024 * 1024;
+export const chatPhotoHourlyLimit = 30;
+// What a quote of a photo-only message reads.
+export const chatPhotoQuote = "Photo";
 export const chatPhotoSchema = z.strictObject({ width: z.number().int().positive(), height: z.number().int().positive() });
 export type ChatPhoto = z.infer<typeof chatPhotoSchema>;
 // A staged upload: it belongs to the uploader until a message claims it.

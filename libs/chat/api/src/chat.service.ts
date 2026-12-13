@@ -234,7 +234,7 @@ export class ChatService {
         readSequence: readPosition,
         firstUnreadSequence,
         unreadCount,
-        photosEnabled: feed === "community" && photosOn(tx, communityId),
+        photosEnabled: this.canPost(member, feed) && photosOn(tx, communityId, feed),
       };
     });
   }
@@ -314,10 +314,7 @@ export class ChatService {
         )).get();
         if (!quote || quote.removedAt || quote.noticeKind) throw missingMessage();
       }
-      if (input.photoId) {
-        if (feed !== "community") throw new BadRequestException({ code: "CHAT_PHOTO_NOT_ALLOWED" });
-        requirePhotosOn(tx, communityId);
-      }
+      if (input.photoId) requirePhotosOn(tx, communityId, feed);
       const spans = resolveMentions(tx, { communityId, body: input.body, author: member, place: feed });
       const nextSequence = reserveSequence(tx, communityId, feed);
       const now = new Date();
@@ -326,7 +323,7 @@ export class ChatService {
         createFingerprint: requestFingerprint, sequence: nextSequence, body: input.body || null,
         ...(input.quoteMessageId ? { quoteMessageId: input.quoteMessageId } : {}), createdAt: now, updatedAt: now,
       }).returning().get();
-      if (input.photoId) claimPhoto(tx, communityId, member.id, input.photoId, row.id);
+      if (input.photoId) claimPhoto(tx, feed, communityId, member.id, input.photoId, row.id);
       replaceChatMentions(tx, communityId, feed, row.id, spans);
       if (input.meetupId) tx.insert(chatMessageMeetup).values({ communityId, feed: "community", messageId: row.id, meetupId: input.meetupId }).run();
       if (input.threadId) tx.insert(chatMessageThread).values({ communityId, feed: "community", messageId: row.id, threadId: input.threadId }).run();
@@ -614,22 +611,25 @@ export class ChatService {
   }
 
   private photoOf(db: ReadDatabase, row: typeof chatMessage.$inferSelect) {
-    const photo = row.removedAt || row.feed !== "community" ? undefined : livePhoto(db, row.communityId, row.id);
+    const photo = row.removedAt ? undefined : livePhoto(db, row.communityId, row.id);
     return photo ? { width: photo.width, height: photo.height } : null;
   }
 
   private attachmentQuote(db: ReadDatabase, row: typeof chatMessage.$inferSelect) {
-    if (row.feed !== "community") return chatMeetupQuote;
     if (this.photoOf(db, row)) return chatPhotoQuote;
+    if (row.feed !== "community") return chatMeetupQuote;
     const shared = db.select({ threadId: chatMessageThread.threadId }).from(chatMessageThread).where(and(
       eq(chatMessageThread.communityId, row.communityId), eq(chatMessageThread.feed, row.feed), eq(chatMessageThread.messageId, row.id),
     )).get();
     return shared ? chatThreadQuote : chatMeetupQuote;
   }
 
-  private requirePosting(member: Member, feed: ChatFeed) {
-    if (feed === "announcements" && member.role !== "owner") {
-      throw new NotFoundException({ code: "COMMUNITY_NOT_FOUND" });
-    }
+  // Everyone posts in Community Chat; only the owner posts in Announcements.
+  canPost(member: Member, feed: ChatFeed) {
+    return feed !== "announcements" || member.role === "owner";
+  }
+
+  requirePosting(member: Member, feed: ChatFeed) {
+    if (!this.canPost(member, feed)) throw new NotFoundException({ code: "COMMUNITY_NOT_FOUND" });
   }
 }

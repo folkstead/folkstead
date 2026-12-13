@@ -11,9 +11,11 @@ import { ConversationsService } from "./conversations.service.js";
   exports: [ConversationsService],
 })
 export class ConversationsModule {
-  static register(db: Database, auth: SessionAuth): DynamicModule {
+  // `photos` provides MESSAGE_PHOTOS: Chat's photo store, which this module cannot import.
+  static register(db: Database, auth: SessionAuth, photos: DynamicModule): DynamicModule {
     return {
       module: ConversationsModule,
+      imports: [photos],
       providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }],
     };
   }

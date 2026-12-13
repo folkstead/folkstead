@@ -1,33 +1,16 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { chatPhotoHourlyLimit, chatPhotoMaxBytes } from "#chat/contracts";
 import { chatQuoteExcerptLength } from "@folkstead/contracts/chat";
 import type { ChatMessage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, InlineError, Textarea } from "@folkstead/ui/controls";
-import { ApiError } from "#platform/web";
 import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 import { clientLink } from "./chat-links";
-import { attachmentId, attachmentTitle, chatAttachment, chatDraft, chatIncoming, chatReply, releaseAttachment, sameAttachment, saveChatAttachment, saveChatDraft, saveChatIncoming, saveChatReply, takeChatAttachment, useMentionSuggestions } from "#messaging/web";
+import { attachmentId, attachmentTitle, PhotoDraftCard, photoFileProblem, pickedImage, chatAttachment, chatDraft, chatIncoming, chatReply, releaseAttachment, sameAttachment, saveChatAttachment, saveChatDraft, saveChatIncoming, saveChatReply, takeChatAttachment, useMentionSuggestions } from "#messaging/web";
 import type { ChatDraftAttachment, ChatDraftPhoto, chatOutbound } from "#messaging/web";
 import { ChatAttachmentCard } from "./chat-message-row";
 import { attachmentQuote } from "./thread-messages";
 import type { ThreadSource } from "./chat";
-
-const photoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-const photoTooLarge = "This photo is too large. Choose one under 8 MB.";
-const notAPhoto = "This file is not a photo. Choose a JPEG, PNG, or WebP image.";
-
-/** What to tell the member when the server refuses their photo; undefined when retrying could still help. */
-export function photoRefusal(error: unknown) {
-  if (!(error instanceof ApiError)) return undefined;
-  if (error.status === 413 || error.code === "CHAT_PHOTO_TOO_LARGE") return photoTooLarge;
-  if (error.status === 429) return `You can send ${chatPhotoHourlyLimit} photos an hour. Try again later.`;
-  if (error.code === "INVALID_CHAT_PHOTO") return "We couldn’t use this photo. Choose a JPEG, PNG, or WebP image.";
-  if (error.code === "CHAT_PHOTOS_DISABLED") return "Photos are turned off in this community.";
-  if (error.code === "CHAT_PHOTO_NOT_FOUND") return "We couldn’t send this photo. Add it again.";
-  return undefined;
-}
 
 function kindLabel(attachment: ChatDraftAttachment) {
   return attachment.kind === "meetup" ? "Meetup" : attachment.kind === "thread" ? "Discussion" : "Photo";
@@ -92,8 +75,8 @@ export function useComposerDraft(key: string, options: { communityId: string; sh
   const photosAllowed = options.photosEnabled && !photosOff;
   function addPhoto(file: File | undefined) {
     if (!file || !photosAllowed || options.busy) return;
-    if (!photoTypes.has(file.type)) return setPhotoError(notAPhoto);
-    if (file.size > chatPhotoMaxBytes) return setPhotoError(photoTooLarge);
+    const problem = photoFileProblem(file);
+    if (problem) return setPhotoError(problem);
     setPhotoError("");
     const photo: ChatDraftPhoto = {
       kind: "photo", file, uploadKey: crypto.randomUUID(),
@@ -171,7 +154,7 @@ export function ChatComposer({ composer, community, source, replySource, outboun
     onDrop={(event) => {
       if (!photosAllowed) return;
       event.preventDefault();
-      addPhoto(Array.from(event.dataTransfer.files).find((file) => file.type.startsWith("image/")) ?? event.dataTransfer.files[0]);
+      addPhoto(pickedImage(event.dataTransfer.files, true));
     }}>
     {replySource && <div className="chat-replying"><p className="hint">Replying to {replySource.author?.displayName ?? "Former member"}: {replySource.removed ? "Original message unavailable" : replySource.body === null ? attachmentQuote(replySource) : messageExcerpt(replySource.body, chatQuoteExcerptLength)}</p><Button type="button" variant="quiet" onClick={() => composer.setReply(undefined)}>Cancel reply</Button></div>}
     {attachment && incoming && <div className="chat-attachment-choice" role="group" aria-labelledby={promptId} tabIndex={-1} ref={choice}>
@@ -185,16 +168,12 @@ export function ChatComposer({ composer, community, source, replySource, outboun
         </li>)}
       </ul>
     </div>}
-    {attachment?.kind === "photo" && !incoming && <div className="chat-photo-draft">
-      <span className="chat-photo-thumb">{attachment.previewUrl && <img src={attachment.previewUrl} alt="" />}</span>
-      <span className="chat-photo-draft-info" id={cardId}><span className="chat-card-kind">Photo</span>Ready to send</span>
-      <Button type="button" variant="quiet" onClick={composer.removeAttachment}>Remove photo</Button>
-    </div>}
+    {attachment?.kind === "photo" && !incoming && <PhotoDraftCard id={cardId} previewUrl={attachment.previewUrl} onRemove={composer.removeAttachment} />}
     {attachment && attachment.kind !== "photo" && !incoming && <div className="chat-attachment">
       <ChatAttachmentCard id={cardId} attachment={attachment} slug={community.slug} navigate={navigate} />
       <Button type="button" variant="quiet" onClick={composer.removeAttachment}>Remove attachment</Button></div>}
     <InlineError>{photoError}</InlineError>
-    {source.sharing && <div className="chat-composer-actions" ref={actionsWrap}
+    {(source.sharing || photosAllowed) && <div className="chat-composer-actions" ref={actionsWrap}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
       onKeyDown={(event) => { if (event.key === "Escape" && menuOpen) { event.preventDefault(); setMenuOpen(false); actionsButton.current?.focus(); } }}>
       <Button type="button" variant="quiet" className="chat-composer-icon" ref={actionsButton} aria-label="Chat actions" title="Chat actions" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined}
@@ -203,8 +182,10 @@ export function ChatComposer({ composer, community, source, replySource, outboun
       </Button>
       {menuOpen && <div className="chat-composer-menu" id={menuId}>
         {photosAllowed && <button type="button" onClick={() => { setMenuOpen(false); fileInput.current?.click(); }}>Add a photo</button>}
-        <a href={`/c/${encodeURIComponent(community.slug)}/meetups`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Meetup</a>
-        <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Discussion</a>
+        {source.sharing && <>
+          <a href={`/c/${encodeURIComponent(community.slug)}/meetups`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Meetup</a>
+          <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Discussion</a>
+        </>}
       </div>}
     </div>}
     {photosAllowed && <input ref={fileInput} type="file" accept="image/*" hidden tabIndex={-1} onChange={(event) => {
@@ -213,7 +194,7 @@ export function ChatComposer({ composer, community, source, replySource, outboun
     }} />}
     <Textarea className="chat-composer-input" aria-label={attachment ? "Message (optional)" : "Message"} id={composerId} name="message" placeholder={attachment?.kind === "photo" ? "Add a caption (optional)" : source.placeholder} value={draft} {...mention.inputProps}
       onPaste={(event) => {
-        const pasted = photosAllowed ? Array.from(event.clipboardData.files).find((file) => file.type.startsWith("image/")) : undefined;
+        const pasted = photosAllowed ? pickedImage(event.clipboardData.files, false) : undefined;
         if (!pasted) return;
         event.preventDefault();
         addPhoto(pasted);

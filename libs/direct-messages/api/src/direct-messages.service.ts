@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, desc, eq, gt, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
-import { chatQuoteExcerptLength } from "#contracts/chat";
+import { chatPhotoQuote, chatQuoteExcerptLength } from "#contracts/chat";
 import type { ChatChangesQuery, ChatMessagesQuery, ChatReadPosition, EditChatMessage, SetChatReaction } from "#contracts/chat";
 import { messageExcerpt } from "#contracts/message-markdown";
 import { directConversationDailyLimit } from "#direct-messages/contracts";
@@ -10,7 +10,8 @@ import type {
   CreateDirectMessage, DirectChanges, DirectConversation, DirectConversationList, DirectConversationsQuery, DirectMessage, DirectMessagePage,
   DirectSendBlockedReason, DirectUnreadSummary, OpenDirectConversation, RemoveDirectMessage,
 } from "#direct-messages/contracts";
-import { ChatArrivals, encodePageCursor, fingerprint, pageCursor } from "#messaging/api";
+import { ChatArrivals, encodePageCursor, fingerprint, MESSAGE_PHOTOS, pageCursor } from "#messaging/api";
+import type { MessagePhotos } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { activeCommunityMember, missingCommunity, DATABASE } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
@@ -115,6 +116,7 @@ export class DirectMessagesService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(DirectMessageWakeups) private readonly wakeups: DirectMessageWakeups,
     @Inject(ChatArrivals) private readonly arrivals: ChatArrivals,
+    @Inject(MESSAGE_PHOTOS) private readonly photos: MessagePhotos,
   ) {}
 
   subscribe(communityId: string, memberId: string, listener: (conversationId: string) => void) {
@@ -140,6 +142,13 @@ export class DirectMessagesService {
     )).get();
     if (!member || !conversation) throw missingConversation();
     return { member, conversation, otherId: conversation.lowMemberId === member.id ? conversation.highMemberId : conversation.lowMemberId };
+  }
+
+  // A participant who can send in the conversation now: Chat checks this before it takes a photo for a message.
+  sender(db: ReadDatabase, accountId: string, communityId: string, conversationId: string): Participant {
+    const participant = this.participant(db, accountId, communityId, conversationId);
+    this.requireSending(db, participant);
+    return participant;
   }
 
   message(db: ReadDatabase, { conversation }: Participant, messageId: string) {
@@ -232,7 +241,8 @@ export class DirectMessagesService {
 
   messages(accountId: string, communityId: string, conversationId: string, query: ChatMessagesQuery): DirectMessagePage {
     return this.db.transaction((tx) => {
-      const { member, conversation } = this.participant(tx, accountId, communityId, conversationId);
+      const participant = this.participant(tx, accountId, communityId, conversationId);
+      const { member, conversation } = participant;
       const readPosition = readSequence(tx, conversation, member.id);
       const unreadWhere = unreadMessages(conversation, member.id, readPosition);
       const firstUnreadSequence = tx.select({ sequence: directMessage.sequence }).from(directMessage)
@@ -271,6 +281,7 @@ export class DirectMessagesService {
         readSequence: readPosition,
         firstUnreadSequence,
         unreadCount,
+        photosEnabled: this.blockedReason(tx, participant) === null && this.photos.enabled(tx, communityId, "direct"),
       };
     });
   }
@@ -299,9 +310,10 @@ export class DirectMessagesService {
         .where(and(eq(directConversation.communityId, communityId), eq(directConversation.id, conversation.id))).run();
       const row = tx.insert(directMessage).values({
         id: randomUUID(), communityId, conversationId: conversation.id, authorId: member.id, createOperationKey: operationKey,
-        createFingerprint: requestFingerprint, sequence, body: input.body,
+        createFingerprint: requestFingerprint, sequence, body: input.body || null,
         ...(input.quoteMessageId ? { quoteMessageId: input.quoteMessageId } : {}), createdAt: now, updatedAt: now,
       }).returning().get();
+      if (input.photoId) this.photos.claim(tx, "direct", communityId, member.id, input.photoId, row.id);
       recordChange(tx, conversation, "created", row);
       return { message: this.project(tx, member.id, row), participant };
     }, { behavior: "immediate" });
@@ -326,8 +338,8 @@ export class DirectMessagesService {
   }
 
   // Removing your own message always works: while blocked, with direct messages off, or after the other member left.
-  remove(accountId: string, communityId: string, conversationId: string, messageId: string, input: RemoveDirectMessage): DirectMessage {
-    return this.mutate(accountId, communityId, conversationId, messageId, "remove", input, (tx, participant, row) => {
+  async remove(accountId: string, communityId: string, conversationId: string, messageId: string, input: RemoveDirectMessage): Promise<DirectMessage> {
+    const removed = this.mutate(accountId, communityId, conversationId, messageId, "remove", input, (tx, participant, row) => {
       if (row.authorId !== participant.member.id) throw missingDirectMessage();
       const now = new Date();
       const updated = tx.update(directMessage).set({ body: null, version: row.version + 1, updatedAt: now, removedAt: now })
@@ -335,8 +347,11 @@ export class DirectMessagesService {
       tx.delete(directMessageReaction).where(and(
         eq(directMessageReaction.communityId, row.communityId), eq(directMessageReaction.conversationId, row.conversationId), eq(directMessageReaction.messageId, row.id),
       )).run();
+      this.photos.release(tx, row.communityId, row.id, now);
       return updated;
     });
+    await this.photos.sweep();
+    return removed;
   }
 
   react(accountId: string, communityId: string, conversationId: string, messageId: string, input: SetChatReaction): DirectMessage {
@@ -490,9 +505,13 @@ export class DirectMessagesService {
     return !otherActive || blocked ? "unavailable" : null;
   }
 
-  private requireSending(db: ReadDatabase, participant: Participant) {
+  private blockedReason(db: ReadDatabase, participant: Participant) {
     const otherActive = activeDisplayName(db, participant.member.communityId, participant.otherId) !== null;
-    const reason = this.sendBlockedReason(db, participant.conversation, otherActive);
+    return this.sendBlockedReason(db, participant.conversation, otherActive);
+  }
+
+  private requireSending(db: ReadDatabase, participant: Participant) {
+    const reason = this.blockedReason(db, participant);
     if (reason) throw sendBlocked(reason);
   }
 
@@ -523,6 +542,12 @@ export class DirectMessagesService {
     };
   }
 
+  // A quote reads as the message's text, or as Photo when the message is a photo alone.
+  private quoteExcerpt(db: ReadDatabase, row: MessageRow) {
+    if (row.body !== null) return messageExcerpt(row.body, chatQuoteExcerptLength);
+    return this.photos.size(db, row.communityId, row.id) ? chatPhotoQuote : null;
+  }
+
   private project(db: ReadDatabase, viewerId: string, row: MessageRow): DirectMessage {
     const quoteRow = !row.removedAt && row.quoteMessageId ? db.select().from(directMessage).where(and(
       eq(directMessage.communityId, row.communityId), eq(directMessage.conversationId, row.conversationId), eq(directMessage.id, row.quoteMessageId),
@@ -545,10 +570,11 @@ export class DirectMessagesService {
       isOwn: row.authorId === viewerId,
       edited: row.version > 1 && !row.removedAt,
       removed: row.removedAt !== null,
+      photo: row.removedAt ? null : this.photos.size(db, row.communityId, row.id),
       quote: row.removedAt ? null : row.quoteMessageId ? {
         messageId: row.quoteMessageId,
         version: quoteRow?.version ?? 1,
-        body: !quoteRow || quoteRow.removedAt ? null : quoteRow.body === null ? null : messageExcerpt(quoteRow.body, chatQuoteExcerptLength),
+        body: !quoteRow || quoteRow.removedAt ? null : this.quoteExcerpt(db, quoteRow),
         edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt,
         unavailable: !quoteRow || quoteRow.removedAt !== null,
       } : null,

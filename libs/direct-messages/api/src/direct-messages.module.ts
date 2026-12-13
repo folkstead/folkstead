@@ -15,9 +15,11 @@ import { DirectMessageWakeups, DirectMessagesService } from "./direct-messages.s
   exports: [DirectMessagesService],
 })
 export class DirectMessagesModule {
-  static register(db: Database, auth: SessionAuth): DynamicModule {
+  // `photos` provides MESSAGE_PHOTOS: Chat's photo store, which this module cannot import.
+  static register(db: Database, auth: SessionAuth, photos: DynamicModule): DynamicModule {
     return {
       module: DirectMessagesModule,
+      imports: [photos],
       providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }],
     };
   }

@@ -25,7 +25,7 @@ import { ProfileDatesModule } from "#profile-dates/api";
 import { UsualTimesModule } from "#usual-times/api";
 import { MembersModule } from "#members/api";
 import type { TestInbox } from "./mail/mail.service.js";
-import { ChatFeedWakeupsModule, ChatModule, ChatPhotoFiles, MeetupChatModule, purgeExpiredChatReports } from "#chat/api";
+import { ChatFeedWakeupsModule, ChatModule, ChatPhotoFiles, MeetupChatModule, MessagePhotosModule, purgeExpiredChatReports } from "#chat/api";
 import { StaffModule } from "./staff/staff.module.js";
 import type { MailService } from "#platform/api";
 import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE } from "#platform/api";
@@ -55,8 +55,9 @@ class AppModule {
     auth: PlatformAuth,
   ): DynamicModule {
     const meetups = MeetupsModule.register(database.db, auth, MeetupChatModule.register(database.db, config.attendanceNoticeDelayMs));
-    const conversations = ConversationsModule.register(database.db, auth);
-    const directMessages = DirectMessagesModule.register(database.db, auth);
+    const photos = MessagePhotosModule.register(database.db, config);
+    const conversations = ConversationsModule.register(database.db, auth, photos);
+    const directMessages = DirectMessagesModule.register(database.db, auth, photos);
     const communities = CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"));
     return {
       module: AppModule,
@@ -133,7 +134,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
   });
 
   const rawPhoto = express.raw({ type: () => true, limit: chatPhotoMaxBytes, inflate: false });
-  server.post("/api/communities/:id/chat/:feed/photos", (request, response, next) => {
+  const photoUpload: express.RequestHandler = (request, response, next) => {
     rawPhoto(request, response, (error?: unknown) => {
       if (!error) {
         next();
@@ -143,7 +144,9 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
         response.status(400).json({ code: "INVALID_CHAT_PHOTO" });
       }
     });
-  });
+  };
+  // Photos in Community Chat and Announcements, in a direct message, and on a Discussion topic or reply.
+  server.post(["/api/communities/:id/chat/:feed/photos", "/api/communities/:id/direct-messages/:conversationId/photos", "/api/communities/:id/threads/photos"], photoUpload);
 
   const rawProfilePhoto = express.raw({ type: () => true, limit: profilePhotoMaxBytes, inflate: false });
   server.put("/api/communities/:id/members/me/photo", (request, response, next) => {

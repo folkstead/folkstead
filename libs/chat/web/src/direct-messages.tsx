@@ -38,7 +38,7 @@ function toChatMessage(message: DirectMessage, community: Community, conversatio
   return {
     id: message.id, feed: "community", sequence: message.sequence, version: message.version, body: message.body,
     createdAt: message.createdAt, updatedAt: message.updatedAt, author, isOwn: message.isOwn, edited: message.edited,
-    removed: message.removed, quote: message.quote, meetup: null, thread: null, reactionRevision: message.reactionRevision,
+    removed: message.removed, quote: message.quote, meetup: null, thread: null, photo: message.photo, reactionRevision: message.reactionRevision,
     pinned: false, pinRevision: 0, reactions: message.reactions, mentions: [], mentionsYou: false,
   };
 }
@@ -220,7 +220,7 @@ export function DirectConversationPage({ community, initial, contextMessageId, n
     canReact: canSend,
     pins: false,
     sharing: false,
-    photos: false,
+    photos: true,
     ownerRemoval: false,
     placeholder: "Message " + name,
     composerNotice: <ComposerNotice community={community} conversation={conversation} onChanged={setConversation} />,

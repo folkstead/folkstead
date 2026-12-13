@@ -7,6 +7,7 @@ import {
   purgeExpiredChatReports, reportAudience, reportReceipt, requireReportCapacity, requireUnusedReportOperation,
 } from "./chat-report-records.js";
 import type { ReportDatabase } from "./chat-report-records.js";
+import { livePhoto, retainPhoto } from "./chat-photo-records.js";
 import { fingerprint } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { directMessageReport, DirectMessagesService, missingDirectMessage } from "#direct-messages/api";
@@ -15,8 +16,8 @@ import type { Participant } from "#direct-messages/api";
 
 const day = 86_400_000;
 
-// Reporting a direct message follows the shared-feed reporting rules. The evidence is that one message's text,
-// and the report keeps no link to the rest of the conversation for reviewers.
+// Reporting a direct message follows the shared-feed reporting rules. The evidence is that one message's text and
+// photo, and the report keeps no link to the rest of the conversation for reviewers.
 interface ReportConfig {
   staffEmails: readonly string[];
 }
@@ -69,10 +70,14 @@ export class DirectMessageReportsService {
       if (audience === "unavailable") throw new ConflictException({ code: "CHAT_REPORT_NO_REVIEWER" });
       const now = new Date();
       requireReportCapacity(tx, communityId, member.id, now);
+      // The report keeps the photo for its evidence window, even if the message is removed meanwhile.
+      const photo = livePhoto(tx, communityId, messageId);
+      const expiresAt = new Date(now.getTime() + chatReportEvidenceDays * day);
+      if (photo) retainPhoto(tx, photo.id, expiresAt);
       const created = tx.insert(directMessageReport).values({
         id: randomUUID(), communityId, conversationId: participant.conversation.id, messageId, messageVersion: target.version, reporterId: member.id,
-        reportedId: target.authorId, audience, operationKey, fingerprint: requestFingerprint, evidenceText: target.body, reason,
-        submittedAt: now, expiresAt: new Date(now.getTime() + chatReportEvidenceDays * day),
+        reportedId: target.authorId, audience, operationKey, fingerprint: requestFingerprint, evidenceText: target.body,
+        evidencePhotoId: photo?.id ?? null, reason, submittedAt: now, expiresAt,
       }).returning().get();
       return reportReceipt({ ...created, feed: "direct" });
     }, { behavior: "immediate" });

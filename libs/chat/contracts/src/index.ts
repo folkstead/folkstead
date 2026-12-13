@@ -6,12 +6,11 @@ import { chatFeedSchema, chatMessageSchema, pageLimitSchema, sequenceSchema } fr
 // Messaging, and Discussions read it too.
 export const chatMeetupQuote = "Shared a Meetup";
 export const chatThreadQuote = "Shared a discussion";
-export const chatPhotoQuote = "Photo";
+export { chatPhotoQuote } from "#contracts/chat";
 // A photo is stored as WebP, longest side at most chatPhotoMaxSide, from an upload of at most chatPhotoMaxBytes.
-export const chatPhotoMaxBytes = 8 * 1024 * 1024;
+// The upload limits live in `@folkstead/contracts/chat` because the browser checks them in every place that takes a photo.
+export { chatPhotoHourlyLimit, chatPhotoMaxBytes } from "#contracts/chat";
 export const chatPhotoMaxSide = 1600;
-// Each member may upload this many photos per community in any rolling hour.
-export const chatPhotoHourlyLimit = 30;
 
 export const setChatPinSchema = z.object({ pinned: z.boolean(), operationKey: z.uuid() }).strict();
 export type SetChatPin = z.infer<typeof setChatPinSchema>;

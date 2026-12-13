@@ -40,10 +40,11 @@ export function purgeExpiredChatReports(db: ReportDatabase, now = new Date()) {
       or(isNotNull(chatMessageReport.evidenceText), isNotNull(chatMessageReport.attachmentKind), isNotNull(chatMessageReport.attachmentTitle),
         isNotNull(chatMessageReport.evidencePhotoId), isNotNull(chatMessageReport.reason), isNotNull(chatMessageReport.note)),
     )).run().changes;
-  const direct = db.update(directMessageReport).set({ evidenceText: null, reason: null, note: null })
+  const direct = db.update(directMessageReport).set({ evidenceText: null, evidencePhotoId: null, reason: null, note: null })
     .where(and(
       lte(directMessageReport.expiresAt, now),
-      or(isNotNull(directMessageReport.evidenceText), isNotNull(directMessageReport.reason), isNotNull(directMessageReport.note)),
+      or(isNotNull(directMessageReport.evidenceText), isNotNull(directMessageReport.evidencePhotoId), isNotNull(directMessageReport.reason),
+        isNotNull(directMessageReport.note)),
     )).run().changes;
   return shared + direct;
 }
@@ -76,7 +77,7 @@ function sharedReportQuery(db: ReadDatabase) {
     .innerJoin(reported, and(eq(reported.communityId, table.communityId), eq(reported.id, table.reportedId)));
 }
 
-// The same shape for a direct-message report. It has no attachment, and its conversation never leaves this table.
+// The same shape for a direct-message report. It has no attachment but may have a photo, and its conversation never leaves this table.
 function directReportQuery(db: ReadDatabase) {
   const table = directMessageReport;
   return db.select({
@@ -84,13 +85,14 @@ function directReportQuery(db: ReadDatabase) {
       id: table.id, communityId: table.communityId, feed: sql<"direct">`'direct'`, messageId: table.messageId, messageVersion: table.messageVersion,
       reportedId: table.reportedId, version: table.version, submittedAt: table.submittedAt, expiresAt: table.expiresAt, status: table.status,
       outcome: table.outcome, note: table.note, resolvedAt: table.resolvedAt, reason: table.reason, evidenceText: table.evidenceText,
-      attachmentKind: sql<"meetup" | "discussion" | null>`null`, attachmentTitle: sql<string | null>`null`, evidencePhotoId: sql<string | null>`null`,
+      attachmentKind: sql<"meetup" | "discussion" | null>`null`, attachmentTitle: sql<string | null>`null`, evidencePhotoId: table.evidencePhotoId,
       resolveOperationKey: table.resolveOperationKey, resolveFingerprint: table.resolveFingerprint,
     },
-    photoWidth: sql<number | null>`null`,
-    photoHeight: sql<number | null>`null`,
+    photoWidth: chatPhoto.width,
+    photoHeight: chatPhoto.height,
     ...names,
   }).from(table)
+    .leftJoin(chatPhoto, eq(chatPhoto.id, table.evidencePhotoId))
     .innerJoin(community, eq(community.id, table.communityId))
     .innerJoin(reporter, and(eq(reporter.communityId, table.communityId), eq(reporter.id, table.reporterId)))
     .innerJoin(reported, and(eq(reported.communityId, table.communityId), eq(reported.id, table.reportedId)));

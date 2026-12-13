@@ -614,6 +614,79 @@ describe("a conversation", () => {
   });
 });
 
+describe("photos in a conversation", () => {
+  const photoId = "5f0f6d0e-2c5f-4a7c-9e4e-0a1b2c3d4e5f";
+  const withPhotos = (items: unknown[], extra: Routes = {}) => ({
+    ...conversationRoutes(conversation(), items, extra),
+    ["GET " + conversationBase + "/messages"]: page(items, { photosEnabled: true }),
+  });
+  const choose = (file: File) => {
+    const input = container.querySelector<HTMLInputElement>("input[type=file]");
+    if (!input) throw new Error("Missing file input");
+    Object.defineProperty(input, "files", { configurable: true, value: [file] });
+    return interact(() => input.dispatchEvent(new Event("change", { bubbles: true })));
+  };
+
+  it("offers only Add a photo, uploads it to the conversation, and sends the message with its photo", async () => {
+    const sent = message({ body: "Look", isOwn: true, photo: { width: 400, height: 300 } });
+    const { calls } = mockApi(withPhotos([], {
+      ["POST " + conversationBase + "/photos"]: () => Response.json({ id: photoId, width: 400, height: 300 }, { status: 201 }),
+      ["POST " + conversationBase + "/messages"]: sent,
+    }));
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    await interact(() => requiredButton("Chat actions").click());
+    expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Add a photo"]);
+    await interact(() => requiredButton("Add a photo").click());
+    await choose(new File([new Uint8Array(8)], "IMG_0001.jpg", { type: "image/jpeg" }));
+    expect(container.querySelector(".chat-photo-draft")?.textContent).toContain("Remove photo");
+    await interact(() => write("textarea", "Look"));
+    await interact(() => requiredButton("Send").click());
+    const upload = calls.find((call) => call.path === conversationBase + "/photos");
+    expect(upload?.method).toBe("POST");
+    expect(upload?.headers.get("content-type")).toBe("image/jpeg");
+    expect(upload?.headers.get("idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
+    expect(calls.find((call) => call.path === conversationBase + "/messages" && call.method === "POST")?.body).toEqual({ body: "Look", photoId });
+    expect(container.querySelector("button.chat-photo img")?.getAttribute("src")).toBe(conversationBase + "/messages/" + sent.id + "/photo");
+  });
+
+  it("offers no photo action when the server says the viewer may not add a photo here", async () => {
+    mockApi(conversationRoutes(conversation(), []));
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    expect(button("Chat actions")).toBeUndefined();
+    expect(container.querySelector("input[type=file]")).toBeNull();
+  });
+
+  it("explains that photos are off when the owner turned them off after the page loaded", async () => {
+    mockApi(withPhotos([], { ["POST " + conversationBase + "/photos"]: () => Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 403 }) }));
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    await interact(() => requiredButton("Chat actions").click());
+    await interact(() => requiredButton("Add a photo").click());
+    await choose(new File([new Uint8Array(8)], "IMG_0001.jpg", { type: "image/jpeg" }));
+    await interact(() => write("textarea", "Look"));
+    await interact(() => requiredButton("Send").click());
+    expect(alerts()).toContain("Photos are turned off in direct messages.");
+    expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Look");
+    expect(button("Chat actions")).toBeUndefined();
+  });
+
+  it("shows a received photo, opens it full size with Save, and quotes it as Photo", async () => {
+    const received = message({ body: null, photo: { width: 400, height: 300 } });
+    mockApi(withPhotos([received]));
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    const photo = container.querySelector<HTMLButtonElement>("button.chat-photo");
+    expect(photo?.getAttribute("aria-label")).toBe("Photo from River. Open full size");
+    expect(photo?.querySelector("img")?.getAttribute("src")).toBe(conversationBase + "/messages/" + received.id + "/photo");
+    await interact(() => photo?.click());
+    const viewer = container.querySelector("dialog.chat-photo-viewer");
+    expect(viewer?.querySelector("a[download]")?.getAttribute("href")).toBe(conversationBase + "/messages/" + received.id + "/photo");
+    await interact(() => [...(viewer?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Close")?.click());
+    expect(container.querySelector("dialog.chat-photo-viewer")).toBeNull();
+    const sheet = await openSheet(container.querySelector("article") ?? undefined);
+    await interact(() => sheetButton(sheet, "Reply").click());
+    expect(text()).toContain("Replying to River: Photo");
+  });
+});
+
 describe("unread on the Chat navigation item", () => {
   it("adds unread direct messages to the shared-feed unread count", async () => {
     mockApi({
@@ -659,6 +732,8 @@ describe("the Direct Messages setting", () => {
     "GET /api/communities/sunday-table": owner,
     ["GET /api/communities/" + communityId + "/settings/chat-history"]: { chatHistory: "all" },
     ["GET /api/communities/" + communityId + "/settings/chat-photos"]: { chatPhotos: "on" },
+    ["GET /api/communities/" + communityId + "/settings/direct-message-photos"]: { directMessagePhotos: "on" },
+    ["GET /api/communities/" + communityId + "/settings/discussion-photos"]: { discussionPhotos: "on" },
   };
 
   it("shows a labelled On and Off choice with what it means, and saves it with a toast", async () => {
@@ -693,6 +768,8 @@ describe("the Photos in Community Chat setting", () => {
     "GET /api/communities/sunday-table": owner,
     ["GET /api/communities/" + communityId + "/settings/chat-history"]: { chatHistory: "all" },
     ["GET /api/communities/" + communityId + "/settings/direct-messages"]: { directMessages: "on" },
+    ["GET /api/communities/" + communityId + "/settings/direct-message-photos"]: { directMessagePhotos: "on" },
+    ["GET /api/communities/" + communityId + "/settings/discussion-photos"]: { discussionPhotos: "on" },
   };
 
   it("shows a labelled On and Off choice, and saves it with the version it started from", async () => {
@@ -706,6 +783,48 @@ describe("the Photos in Community Chat setting", () => {
     await interact(() => container.querySelector("form[aria-labelledby=chat-photos-heading] button[type=submit]")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
     expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ chatPhotos: "off", expectedChatPhotos: "on" });
     expect(container.querySelector(".toast")?.textContent).toBe("Photos setting saved.");
+  });
+});
+
+describe.each([
+  {
+    title: "Photos in Direct Messages", route: "direct-message-photos", field: "directMessagePhotos", heading: "direct-message-photos-heading",
+    hint: "When off, members can’t send new photos in direct messages. Photos already sent stay visible, and removing a message removes its photo.",
+  },
+  {
+    title: "Photos in Discussions", route: "discussion-photos", field: "discussionPhotos", heading: "discussion-photos-heading",
+    hint: "When off, members can’t add new photos to Discussions. Photos already posted stay visible.",
+  },
+])("the $title setting", ({ title, route, field, heading, hint }) => {
+  const settings = "/api/communities/" + communityId + "/settings/" + route;
+  const owner = { ...community, membership: { displayName: "North", role: "owner" } };
+  const privacy = {
+    "GET /api/communities/sunday-table": owner,
+    ["GET /api/communities/" + communityId + "/settings/chat-history"]: { chatHistory: "all" },
+    ["GET /api/communities/" + communityId + "/settings/direct-messages"]: { directMessages: "on" },
+    ["GET /api/communities/" + communityId + "/settings/chat-photos"]: { chatPhotos: "on" },
+    ["GET /api/communities/" + communityId + "/settings/direct-message-photos"]: { directMessagePhotos: "on" },
+    ["GET /api/communities/" + communityId + "/settings/discussion-photos"]: { discussionPhotos: "on" },
+  };
+
+  it("shows a labelled On and Off choice, and saves it with the version it started from", async () => {
+    const { calls } = mockApi({ ...privacy, ["GET " + settings]: { [field]: "on" }, ["PATCH " + settings]: { [field]: "off" } });
+    await visit("/c/sunday-table/admin/privacy-and-access");
+    const group = [...container.querySelectorAll("fieldset")].find((item) => item.querySelector("legend")?.textContent === title);
+    expect([...(group?.querySelectorAll("label") ?? [])].map((label) => label.textContent?.trim())).toEqual(["On", "Off"]);
+    expect(group?.querySelector<HTMLInputElement>("input[value=on]")?.checked).toBe(true);
+    expect(container.querySelector("form[aria-labelledby=" + heading + "] .hint")?.textContent).toBe(hint);
+    await interact(() => group?.querySelector<HTMLInputElement>("input[value=off]")?.click());
+    await interact(() => container.querySelector("form[aria-labelledby=" + heading + "] button[type=submit]")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ [field]: "off", ["expected" + field.charAt(0).toUpperCase() + field.slice(1)]: "on" });
+    expect(container.querySelector(".toast")?.textContent).toBe("Photos setting saved.");
+  });
+
+  it("shows the switch Off when the community turned photos off there", async () => {
+    mockApi({ ...privacy, ["GET " + settings]: { [field]: "off" } });
+    await visit("/c/sunday-table/admin/privacy-and-access");
+    const group = [...container.querySelectorAll("fieldset")].find((item) => item.querySelector("legend")?.textContent === title);
+    expect(group?.querySelector<HTMLInputElement>("input[value=off]")?.checked).toBe(true);
   });
 });
 

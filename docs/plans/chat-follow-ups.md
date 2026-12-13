@@ -289,8 +289,8 @@ since Direct Messages cannot reach Chat's table; Chat sets and reads it).
 
 **Reference record.** Virtue Crew at
 [`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee).
-Source inspected, not run. Findings are recorded in the table below this
-plan's slices.
+Source inspected, not run. Findings are in this plan's
+[Reference record](#reference-record).
 
 **Verification.** Contract tests for each place's create schema (photo alone,
 caption, two attachments refused). API tests: upload and read in each place;
@@ -1069,6 +1069,11 @@ Source inspected, not run.
 | One photo for each message; a photo alone is a message | `server/src/chat.ts` (`attachmentCount`) | Yes | None |
 | Photos served only to the conversation's readers | `server/src/chat.ts` (`photos/:messageId`) | Yes | Also checks the community and its history setting |
 | Retry attaches the same photo once | `server/src/chat.ts` (`clientId`) | Yes | None |
+| Photos in direct messages, photo-only or with a caption, readable only by the two participants | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L754-L877) (`send`), [`photos/:messageId`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L879-L890) | Slice 2 | A photo follows its message: a participant who is suspended or has left can no longer read it. The owner can turn new photos off |
+| Photos in Announcements, posted only by the operator | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L500-L504) (`requirePostingAccess`) | Slice 2 | The owner posts, and admins once that role exists. Reads also follow the Chat history setting, which Virtue Crew's photo route does not check |
+| No switch for photos | Searched `server/src` and `client/src` for a photo setting | No | The owner's switches for Community Chat, direct messages, and Discussions (decision 33) |
+| A message report copies the photo for reviewers | [`server/src/message-reports.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/message-reports.ts#L41-L67) (`submitMessageReport`) | Slice 2, for direct messages | The report keeps the stored file for its 30-day evidence window instead of a second copy, as Slice 1 does; Virtue Crew keeps reports for 90 days |
+| Photos in Discussions | No equivalent: no forum, topic, or discussion feature in the tree; `forum`, `discussion`, `topic`, and `thread` searched across `server/src`, `client/src`, `e2e`, and `server/test` | Not applicable | Discussions take one photo on a topic or a reply, by the same rules as Chat |
 | Profile photo: square JPEG, re-encoded, versioned address | `server/src/profile-photo.ts` | Yes | One for each community membership; 320 px |
 | Markdown with bare links | [`server/src/chat-markdown.mts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat-markdown.mts), [`client/src/chat-message-body.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat-message-body.tsx) | Yes: the same unified, `remark-parse`, and `react-markdown` stack, one shared parser, autolinked bare addresses, line breaks kept, images never shown | Also used by Discussions. Adds strikethrough. Raw HTML shows as typed rather than being dropped. Headings render at body size. Links allow only http, https, and mailto, always open in a new tab, and add `nofollow`; Virtue Crew opens its own pages in place, and Folkstead has no public site to match yet |
 | Plain text for excerpts | [`server/src/chat-markdown.mts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat-markdown.mts) (`markdownPlainText`) | Yes | Quotes are flattened before they are cut. Reports keep the text as typed |

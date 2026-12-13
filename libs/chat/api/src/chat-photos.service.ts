@@ -2,13 +2,16 @@ import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, HttpException, Inject, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import { chatPhotoMaxBytes, chatPhotoMaxSide } from "#chat/contracts";
-import type { ChatFeed, ChatPhotoUpload } from "#contracts/chat";
+import type { ChatPhotoUpload } from "#contracts/chat";
+import type { PhotoPlace } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { chatPhoto } from "./schema.js";
 import { ChatPhotoFiles, photoNotFound } from "./chat-photo-files.js";
-import { livePhoto, requirePhotosOn, requireUploadCapacity } from "./chat-photo-records.js";
+import { requirePhotosOn, requireUploadCapacity } from "./chat-photo-records.js";
 import { DATABASE, encodePhoto } from "#platform/api";
-import { ChatService } from "./chat.service.js";
+
+type ReadDatabase = Pick<Database, "select">;
+type PhotoRow = typeof chatPhoto.$inferSelect;
 
 function invalidPhoto() {
   return new BadRequestException({ code: "INVALID_CHAT_PHOTO" });
@@ -27,15 +30,16 @@ function isUniqueViolation(error: unknown) {
 export class ChatPhotosService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
-    @Inject(ChatService) private readonly chat: ChatService,
     @Inject(ChatPhotoFiles) private readonly files: ChatPhotoFiles,
   ) {}
 
-  // Stores one photo for the member to attach to a message. The operation key makes a retry return the same photo.
-  async upload(accountId: string, communityId: string, feed: ChatFeed, operationKey: string, data: unknown): Promise<ChatPhotoUpload> {
-    if (feed !== "community") throw photoNotFound();
-    const member = this.chat.access(accountId, communityId);
-    requirePhotosOn(this.db, communityId);
+  // Stores one photo for the member to attach to a message in the place. `authorize` is the place's own access rule: it
+  // returns the uploading member, or throws. The operation key makes a retry return the same photo.
+  async upload(
+    communityId: string, place: PhotoPlace, operationKey: string, data: unknown, authorize: (db: ReadDatabase) => { id: string },
+  ): Promise<ChatPhotoUpload> {
+    const member = authorize(this.db);
+    requirePhotosOn(this.db, communityId, place);
     if (!Buffer.isBuffer(data) || data.length === 0) throw invalidPhoto();
     if (data.length > chatPhotoMaxBytes) throw new PayloadTooLargeException({ code: "CHAT_PHOTO_TOO_LARGE" });
     const fingerprint = createHash("sha256").update(data).digest("hex");
@@ -55,12 +59,12 @@ export class ChatPhotosService {
     const storageKey = await this.files.store(communityId, encoded);
     try {
       return this.db.transaction((tx) => {
-        const current = this.chat.access(accountId, communityId, tx);
-        requirePhotosOn(tx, communityId);
+        const current = authorize(tx);
+        requirePhotosOn(tx, communityId, place);
         const now = new Date();
         requireUploadCapacity(tx, communityId, current.id, now);
         const row = tx.insert(chatPhoto).values({
-          id: randomUUID(), communityId, uploaderId: current.id, operationKey, fingerprint, storageKey, width, height, createdAt: now,
+          id: randomUUID(), communityId, uploaderId: current.id, operationKey, fingerprint, storageKey, width, height, place, createdAt: now,
         }).returning().get();
         return { id: row.id, width: row.width, height: row.height };
       }, { behavior: "immediate" });
@@ -75,16 +79,14 @@ export class ChatPhotosService {
     }
   }
 
-  // The image of a message, only for a member who can read that message. Every refusal looks like a missing photo.
-  async read(accountId: string, communityId: string, feed: ChatFeed, messageId: string) {
+  // The image of a message, only for a member who can read that message. `find` is the place's own access rule: it
+  // returns the live photo of a message this reader may load, or nothing. Every refusal looks like a missing photo.
+  async read(communityId: string, find: (db: ReadDatabase) => PhotoRow | undefined) {
     try {
-      if (feed !== "community") throw photoNotFound();
-      const member = this.chat.access(accountId, communityId);
-      const message = this.chat.visibleMessage(this.db, member, feed, messageId);
-      const photo = message && !message.removed && message.photo ? livePhoto(this.db, communityId, messageId) : undefined;
+      const photo = find(this.db);
       if (!photo) throw photoNotFound();
       const image = await this.files.read(communityId, photo.storageKey);
-      this.chat.access(accountId, communityId);
+      if (!find(this.db)) throw photoNotFound();
       return image;
     } catch (error) {
       if (error instanceof HttpException && !(error instanceof NotFoundException)) throw error;

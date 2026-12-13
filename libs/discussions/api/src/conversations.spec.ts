@@ -1,12 +1,28 @@
 import { randomUUID } from "node:crypto";
+import { Module, NotFoundException } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { replyPageSchema, replySchema, threadDetailSchema, threadListItemSchema, threadPageSchema, threadSchema } from "#discussions/contracts";
+import { MESSAGE_PHOTOS } from "#messaging/api";
+import type { MessagePhotos } from "#messaging/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { communityLogo, membership } from "#platform/api/schema";
 import { ConversationsModule } from "./conversations.module.js";
 import { reply, thread, threadOutcome } from "./schema.js";
+
+// These specs cannot import Chat, so photos are stood in for by a store that has none: photos are off and no upload exists.
+// Photos in this feature are tested with Chat's real store in apps/api/src/chat/photos-everywhere.spec.ts.
+const noPhotos: MessagePhotos = {
+  claim() { throw new NotFoundException({ code: "CHAT_PHOTO_NOT_FOUND" }); },
+  size: () => null,
+  release() { /* nothing to release */ },
+  sweep: () => Promise.resolve(),
+  enabled: () => false,
+};
+
+@Module({ providers: [{ provide: MESSAGE_PHOTOS, useValue: noPhotos }], exports: [MESSAGE_PHOTOS] })
+class NoPhotosModule {}
 
 let app: FeatureTestApp;
 let cookie: string;
@@ -20,7 +36,7 @@ let member: string;
 let memberId: string;
 
 beforeAll(async () => {
-  app = await openFeatureTestApp((db, auth) => [ConversationsModule.register(db, auth)]);
+  app = await openFeatureTestApp((db, auth) => [ConversationsModule.register(db, auth, { module: NoPhotosModule })]);
   const author = app.register("author@example.test");
   app.register("outsider@example.test");
   const memberAccount = app.register("member@example.test");

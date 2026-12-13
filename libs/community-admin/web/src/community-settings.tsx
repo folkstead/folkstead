@@ -3,7 +3,7 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { ZodType } from "zod";
-import { chatHistoryAccessSchema, chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosModeSchema, chatPhotosSettingSchema, communityDetailsSchema, communitySchema, directMessagesModeSchema, directMessagesSettingSchema, noCommunityLogoVersion, noticeModeSchema } from "@folkstead/contracts/community";
+import { chatHistoryAccessSchema, chatHistorySettingSchema, chatNoticesSettingSchema, chatPhotosModeSchema, chatPhotosSettingSchema, communityDetailsSchema, communitySchema, directMessagePhotosSettingSchema, directMessagesModeSchema, directMessagesSettingSchema, discussionPhotosSettingSchema, noCommunityLogoVersion, noticeModeSchema } from "@folkstead/contracts/community";
 import type { ChatHistoryAccess, ChatNoticesSetting, ChatPhotosMode, Community, CommunityDetails, DirectMessagesMode, NoticeMode } from "@folkstead/contracts/community";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
@@ -106,29 +106,51 @@ export function ChatHistoryForm({ community, chatHistory }: { community: Communi
   </form>;
 }
 
-const chatPhotosOptions: Record<ChatPhotosMode, string> = { on: "On", off: "Off" };
+const photosOptions: Record<ChatPhotosMode, string> = { on: "On", off: "Off" };
 
-export function ChatPhotosForm({ community, chatPhotos }: { community: Community; chatPhotos: ChatPhotosMode }) {
+/** The owner's On and Off switch for photos in one place: its heading, settings route, saved field, and what Off means. */
+const photoSwitches = {
+  chat: {
+    title: "Photos in Community Chat", headingId: "chat-photos-heading", route: "chat-photos", field: "chatPhotos", expected: "expectedChatPhotos",
+    schema: chatPhotosSettingSchema,
+    hint: "When off, members can’t send new photos. Photos already in Community Chat stay visible, and removing a message removes its photo.",
+  },
+  direct: {
+    title: "Photos in Direct Messages", headingId: "direct-message-photos-heading", route: "direct-message-photos", field: "directMessagePhotos",
+    expected: "expectedDirectMessagePhotos", schema: directMessagePhotosSettingSchema,
+    hint: "When off, members can’t send new photos in direct messages. Photos already sent stay visible, and removing a message removes its photo.",
+  },
+  discussion: {
+    title: "Photos in Discussions", headingId: "discussion-photos-heading", route: "discussion-photos", field: "discussionPhotos",
+    expected: "expectedDiscussionPhotos", schema: discussionPhotosSettingSchema,
+    hint: "When off, members can’t add new photos to Discussions. Photos already posted stay visible.",
+  },
+} as const;
+
+export type PhotoSwitch = keyof typeof photoSwitches;
+
+export function PhotosForm({ community, place, photos }: { community: Community; place: PhotoSwitch; photos: ChatPhotosMode }) {
+  const config = photoSwitches[place];
   const [draft, setDraft] = useState<{ expected: ChatPhotosMode; value: ChatPhotosMode }>();
-  const value = draft?.value ?? chatPhotos;
-  const action = useSettingsSave(communityPath(community.id) + "/settings/chat-photos", "Photos setting saved.", () => setDraft(undefined), chatPhotosSettingSchema);
+  const value = draft?.value ?? photos;
+  const action = useSettingsSave(communityPath(community.id) + "/settings/" + config.route, "Photos setting saved.", () => setDraft(undefined), config.schema);
   const changed = !!draft && draft.value !== draft.expected;
-  return <form className="panel form-stack" aria-labelledby="chat-photos-heading" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+  return <form className="panel form-stack" aria-labelledby={config.headingId} aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
     event.preventDefault();
-    if (draft && changed) action.save({ chatPhotos: draft.value, expectedChatPhotos: draft.expected });
+    if (draft && changed) action.save({ [config.field]: draft.value, [config.expected]: draft.expected });
   }}>
-    <PanelHeading icon="chat"><h2 id="chat-photos-heading">Photos in Community Chat</h2></PanelHeading>
+    <PanelHeading icon="chat"><h2 id={config.headingId}>{config.title}</h2></PanelHeading>
     <fieldset className="theme-field" disabled={action.pending}>
-      <legend>Photos in Community Chat</legend>
+      <legend>{config.title}</legend>
       <div className="stack-tight">
         {chatPhotosModeSchema.options.map((option) => <label key={option} className="check check-row">
-          <input type="radio" name="chatPhotos" value={option} checked={value === option}
-            onChange={() => setDraft({ expected: draft?.expected ?? chatPhotos, value: option })} />
-          <span>{chatPhotosOptions[option]}</span>
+          <input type="radio" name={config.field} value={option} checked={value === option}
+            onChange={() => setDraft({ expected: draft?.expected ?? photos, value: option })} />
+          <span>{photosOptions[option]}</span>
         </label>)}
       </div>
     </fieldset>
-    <p className="hint">When off, members can’t send new photos. Photos already in Community Chat stay visible, and removing a message removes its photo.</p>
+    <p className="hint">{config.hint}</p>
     <SettingsSave {...action} changed={changed} />
   </form>;
 }

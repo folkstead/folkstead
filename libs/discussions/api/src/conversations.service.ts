@@ -3,7 +3,8 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { and, desc, eq, lt, lte, or, sql } from "drizzle-orm";
 import type { SharedThread } from "#contracts/chat";
 import type { CreateReply, CreateThread, Reply, SetOutcome, Thread, ThreadDetail } from "#discussions/contracts";
-import { resolveMentions } from "#messaging/api";
+import { MESSAGE_PHOTOS, resolveMentions } from "#messaging/api";
+import type { MessagePhotos } from "#messaging/api";
 import { readReplyMentions, readThreadMentions, saveReplyMentions, saveThreadMentions } from "./mentions.js";
 import type { Database } from "#platform/api";
 import { MembershipGuard, DATABASE } from "#platform/api";
@@ -46,12 +47,12 @@ function displayed<T extends { createdAt: Date }>(row: T) {
 
 // A reply or topic as this viewer reads it: the saved mentions of members who are still active, with their current
 // names, and whether they mention the viewer (never for the viewer's own post).
-function replyView(db: Reading, communityId: string, { authorId, ...row }: ReplyRow, viewerId: string): Reply {
-  return displayed({ ...row, ...readReplyMentions(db, communityId, row.id, viewerId, authorId === viewerId), photo: null });
+function replyView(db: Reading, photos: MessagePhotos, communityId: string, { authorId, ...row }: ReplyRow, viewerId: string): Reply {
+  return displayed({ ...row, ...readReplyMentions(db, communityId, row.id, viewerId, authorId === viewerId), photo: photos.size(db, communityId, row.id) });
 }
 
-function threadView(db: Reading, communityId: string, { authorId, ...row }: ThreadRow, viewerId: string): Thread {
-  return displayed({ ...row, ...readThreadMentions(db, communityId, row.id, viewerId, authorId === viewerId), photo: null });
+function threadView(db: Reading, photos: MessagePhotos, communityId: string, { authorId, ...row }: ThreadRow, viewerId: string): Thread {
+  return displayed({ ...row, ...readThreadMentions(db, communityId, row.id, viewerId, authorId === viewerId), photo: photos.size(db, communityId, row.id) });
 }
 
 function toPage<T extends { id: string; createdAt: Date }, R>(rows: T[], present: (row: T) => R) {
@@ -67,9 +68,28 @@ export class ConversationsService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
+    @Inject(MESSAGE_PHOTOS) private readonly photos: MessagePhotos,
   ) {}
 
-  createThread(accountId: string, communityId: string, operationKey: string, content: CreateThread): Thread {
+  // For Chat's photo routes: the active member behind the account.
+  member(accountId: string, communityId: string) {
+    return this.memberships.require(accountId, communityId).membership;
+  }
+
+  // For Chat's photo routes: the id a topic's or reply's photo is attached to, once the account is an active member and the
+  // topic (and reply) exists in this community. A reply must belong to the topic. Throws the usual not-found otherwise.
+  photoTarget(db: Reading, accountId: string, communityId: string, threadId: string, replyId?: string) {
+    this.memberships.require(accountId, communityId);
+    this.findThread(communityId, threadId, db);
+    if (replyId === undefined) return threadId;
+    const found = db.select({ id: reply.id }).from(reply).where(and(
+      eq(reply.communityId, communityId), eq(reply.threadId, threadId), eq(reply.id, replyId),
+    )).get();
+    if (!found) throw replyMissing();
+    return found.id;
+  }
+
+  createThread(accountId: string, communityId: string, operationKey: string, { photoId, ...content }: CreateThread): Thread {
     return this.db.transaction((tx) => {
       const { membership } = this.memberships.require(accountId, communityId);
       const original = tx.select().from(thread).where(and(
@@ -85,8 +105,9 @@ export class ConversationsService {
           ...content, id: randomUUID(), communityId, authorId: membership.id, createOperationKey: operationKey, createdAt: new Date(),
         }).returning().get();
         saveThreadMentions(tx, communityId, row.id, spans);
+        if (photoId) this.photos.claim(tx, "discussion", communityId, membership.id, photoId, row.id);
       }
-      return threadView(tx, communityId, { id: row.id, title: row.title, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName, authorId: row.authorId }, membership.id);
+      return threadView(tx, this.photos, communityId, { id: row.id, title: row.title, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName, authorId: row.authorId }, membership.id);
     }, { behavior: "immediate" });
   }
 
@@ -121,10 +142,10 @@ export class ConversationsService {
     const last = page.at(-1);
     return {
       items: page.map(({ activity: latest, replyCount: replies, ...row }) => ({
-        ...threadView(this.db, communityId, row, viewer.id), replyCount: replies, lastActivityAt: new Date(latest).toISOString(),
+        ...threadView(this.db, this.photos, communityId, row, viewer.id), replyCount: replies, lastActivityAt: new Date(latest).toISOString(),
       })),
       nextCursor: rows.length > pageSize && last && pinned !== undefined ? `${pinned}_${last.id}` : null,
-      photosEnabled: false,
+      photosEnabled: this.photos.enabled(this.db, communityId, "discussion"),
     };
   }
 
@@ -155,7 +176,7 @@ export class ConversationsService {
     }, { behavior: "immediate" });
   }
 
-  addReply(accountId: string, communityId: string, threadId: string, operationKey: string, content: CreateReply): Reply {
+  addReply(accountId: string, communityId: string, threadId: string, operationKey: string, { photoId, ...content }: CreateReply): Reply {
     return this.db.transaction((tx) => {
       const { membership } = this.memberships.require(accountId, communityId);
       this.findThread(communityId, threadId);
@@ -173,8 +194,9 @@ export class ConversationsService {
           ...content, id: randomUUID(), communityId, threadId, authorId: membership.id, createOperationKey: operationKey, createdAt: new Date(),
         }).returning().get();
         saveReplyMentions(tx, communityId, threadId, row.id, spans);
+        if (photoId) this.photos.claim(tx, "discussion", communityId, membership.id, photoId, row.id);
       }
-      return replyView(tx, communityId, { id: row.id, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName, authorId: row.authorId }, membership.id);
+      return replyView(tx, this.photos, communityId, { id: row.id, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName, authorId: row.authorId }, membership.id);
     }, { behavior: "immediate" });
   }
 
@@ -193,7 +215,7 @@ export class ConversationsService {
       eq(reply.communityId, membership.communityId), eq(reply.authorId, membership.id),
     )).where(and(scoped, fromCursor))
       .orderBy(desc(reply.createdAt), desc(reply.id)).limit(pageSize + 1).all();
-    return toPage(rows, (row) => replyView(this.db, communityId, row, viewer.id));
+    return toPage(rows, (row) => replyView(this.db, this.photos, communityId, row, viewer.id));
   }
 
   shareable(db: Pick<Database, "select">, communityId: string, threadId: string) {
@@ -221,10 +243,10 @@ export class ConversationsService {
       .innerJoin(membership, and(eq(reply.communityId, membership.communityId), eq(reply.authorId, membership.id)))
       .where(and(eq(threadOutcome.communityId, communityId), eq(threadOutcome.threadId, threadId))).get();
     return {
-      ...threadView(db, communityId, row, memberId),
+      ...threadView(db, this.photos, communityId, row, memberId),
       canSetOutcome: row.authorId === memberId,
-      outcome: outcome ? replyView(db, communityId, outcome, memberId) : null,
-      photosEnabled: false,
+      outcome: outcome ? replyView(db, this.photos, communityId, outcome, memberId) : null,
+      photosEnabled: this.photos.enabled(db, communityId, "discussion"),
     };
   }
 
