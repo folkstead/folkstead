@@ -173,7 +173,7 @@ export function CommunityHomePage({ community, email, areas = communityAreas }: 
       <div className="layout community-home">
         <div className="stack">
           {refreshError && <div className="row">
-            <InlineError>We couldn’t refresh your meetups.</InlineError>
+            <InlineError>We couldn’t refresh this page.</InlineError>
             <Button variant="quiet" onClick={() => {
               setRefreshError(false);
               setRetry({ recheckAccess: false });

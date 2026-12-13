@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
 import type { FeatureId } from "#contracts/features";
 import { chatPhoto } from "#chat/api";
 import { reply, thread } from "#discussions/api";
+import { meetup, meetupBallot, meetupBallotOption, meetupRsvp } from "#meetups/api";
+import { membership } from "#platform/api/schema";
 import { directoryBadges, mondayAfternoon, optInToCall, profileBadges } from "../testing/community-world.js";
 import type { Person } from "../testing/community-world.js";
 import type { TestApp } from "../testing/test-app.js";
@@ -77,6 +80,60 @@ async function discussionRecords({ app, communityId }: SuiteWorld, author: Suite
   return { threadId, replyId };
 }
 
+const meetupsPath = ({ communityId }: EndpointWorld) => "/api/communities/" + communityId + "/meetups";
+const ballotsPath = ({ communityId }: EndpointWorld) => "/api/communities/" + communityId + "/meetup-ballots";
+const sharingPath = ({ communityId }: EndpointWorld) => "/api/communities/" + communityId + "/attendance-sharing/me";
+
+/** A Meetup organized by the community's owner, so the member who calls the endpoints is never its organizer. Written directly so it exists whatever the switches say. */
+function organizedMeetup({ app, communityId }: SuiteWorld, startAt: Date, status: "proposed" | "confirmed") {
+  const organizer = app.db.select({ id: membership.id }).from(membership).where(and(eq(membership.communityId, communityId), eq(membership.role, "owner"))).get();
+  if (!organizer) throw new Error("The community has no owner.");
+  const now = new Date();
+  const id = randomUUID();
+  app.db.insert(meetup).values({
+    id, communityId, organizerId: organizer.id, createOperationKey: randomUUID(), createFingerprint: randomUUID(), title: "Suite meetup", description: "",
+    startAt, planningZone: "UTC", durationMinutes: 60, mode: "in-person", location: "Old gate", meetingUrl: "", status, createdAt: now, updatedAt: now,
+  }).run();
+  return { id, organizerId: organizer.id };
+}
+
+/** A proposed Meetup in the future that the member has not answered, for RSVP and the change notice. */
+function upcomingMeetup(world: SuiteWorld) {
+  return Promise.resolve({ meetupId: organizedMeetup(world, new Date("2040-01-15T15:00:00Z"), "proposed").id });
+}
+
+/** A confirmed Meetup that has started, with the member's current Yes, so the member may leave private feedback. */
+function startedMeetup(world: SuiteWorld, author: SuiteMember) {
+  const { id } = organizedMeetup(world, new Date(Date.now() - 2 * 60 * 60_000), "confirmed");
+  world.app.db.insert(meetupRsvp).values({
+    communityId: world.communityId, meetupId: id, memberId: author.membershipId, proposalRevision: 1, answer: "yes", participationMode: "in-person", version: 1,
+  }).run();
+  return Promise.resolve({ meetupId: id });
+}
+
+/** An open poll with two times, organized by the owner, that the member has not voted on. */
+function openPoll({ app, communityId }: SuiteWorld) {
+  const organizer = app.db.select({ id: membership.id }).from(membership).where(and(eq(membership.communityId, communityId), eq(membership.role, "owner"))).get();
+  if (!organizer) throw new Error("The community has no owner.");
+  const now = new Date();
+  const ballotId = randomUUID();
+  const optionId = randomUUID();
+  app.db.insert(meetupBallot).values({
+    id: ballotId, communityId, organizerId: organizer.id, createOperationKey: randomUUID(), createFingerprint: randomUUID(), title: "Suite poll", description: "",
+    planningZone: "UTC", durationMinutes: 60, mode: "in-person", createdAt: now, updatedAt: now,
+  }).run();
+  app.db.insert(meetupBallotOption).values([
+    { id: optionId, communityId, ballotId, startAt: new Date("2040-01-15T15:00:00Z") },
+    { id: randomUUID(), communityId, ballotId, startAt: new Date("2040-01-16T15:00:00Z") },
+  ]).run();
+  return Promise.resolve({ ballotId, optionId });
+}
+
+const meetupDetails = {
+  title: "Suite new meetup", description: "", localStart: "2040-02-15T15:00", planningZone: "America/New_York", utcOffsetMinutes: -300,
+  durationMinutes: 60, mode: "in-person", location: "Old gate",
+};
+
 export const featureSuite: readonly FeatureSuiteEntry[] = [
   {
     id: "members-directory",
@@ -116,6 +173,50 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
     id: "discussion-photos",
     records: discussionRecords,
     endpoints: photoRoutes(),
+  },
+  {
+    id: "meetups",
+    records: (world) => upcomingMeetup(world),
+    endpoints: [
+      { method: "GET", path: meetupsPath },
+      { method: "POST", path: meetupsPath, json: meetupDetails, status: 201 },
+      { method: "GET", path: (world) => meetupsPath(world) + "/" + world.records["meetupId"] },
+      {
+        method: "PUT", path: (world) => meetupsPath(world) + "/" + world.records["meetupId"] + "/rsvp",
+        json: { answer: "yes", participationMode: "in-person", declineReason: null, proposalRevision: 1, expectedRsvpVersion: 0 },
+      },
+      { method: "PUT", path: (world) => meetupsPath(world) + "/" + world.records["meetupId"] + "/change-notice/dismiss", json: { version: 1 }, status: 204 },
+    ],
+  },
+  {
+    id: "find-a-time",
+    records: (world) => openPoll(world),
+    endpoints: [
+      { method: "GET", path: ballotsPath },
+      {
+        method: "POST", path: ballotsPath, status: 201,
+        json: {
+          title: "Suite new poll", description: "", planningZone: "America/New_York", durationMinutes: 60, mode: "online",
+          options: [{ localStart: "2040-03-15T15:00", utcOffsetMinutes: -240 }, { localStart: "2040-03-16T15:00", utcOffsetMinutes: -240 }],
+        },
+      },
+      { method: "GET", path: (world) => ballotsPath(world) + "/" + world.records["ballotId"] },
+      { method: "PUT", path: (world) => ballotsPath(world) + "/" + world.records["ballotId"] + "/response", jsonFrom: (world) => ({ optionIds: [world.records["optionId"]], expectedVersion: 0 }) },
+    ],
+  },
+  {
+    id: "meetup-feedback",
+    records: startedMeetup,
+    endpoints: [
+      { method: "PUT", path: (world) => meetupsPath(world) + "/" + world.records["meetupId"] + "/feedback", json: { body: "Suite note", expectedVersion: 0 } },
+    ],
+  },
+  {
+    id: "attendee-names",
+    endpoints: [
+      { method: "GET", path: sharingPath },
+      { method: "PUT", path: sharingPath, json: { shown: false, expectedShown: true } },
+    ],
   },
 ];
 

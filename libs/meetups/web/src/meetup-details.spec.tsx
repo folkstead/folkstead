@@ -36,7 +36,7 @@ import { createLinkStore } from "./device-calendar/link-store";
 import { MeetupDetails } from "./meetup-details";
 
 const community: Community = {
-  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory"],
+  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names"],
   membership: { displayName: "North", role: "member" },
 };
 const meetup: MeetupDetail = {
@@ -62,7 +62,8 @@ beforeEach(() => {
   root = createRoot(container);
   server.detail = meetup;
   vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(
-    input === "/api/session" ? Response.json({ email: "a@x.com" }) : Response.json(server.detail),
+    input === "/api/session" ? Response.json({ email: "a@x.com" })
+      : input === "/api/me/communities" ? Response.json([community]) : Response.json(server.detail),
   )));
   calendar.access.mockResolvedValue("granted");
   calendar.requestAccess.mockResolvedValue("granted");
@@ -80,11 +81,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function show(detail: MeetupDetail = meetup) {
+async function show(detail: MeetupDetail = meetup, shown: Community = community) {
   const route = createRootRoute();
   const page = createRoute({
     getParentRoute: () => route, path: "/c/$slug/meetups/$meetupId",
-    component: () => <NoticeContext.Provider value={notice}><MeetupDetails community={community} initial={detail} account="a@x.com" /></NoticeContext.Provider>,
+    component: () => <NoticeContext.Provider value={notice}><MeetupDetails community={shown} initial={detail} account="a@x.com" /></NoticeContext.Provider>,
   });
   const router = createRouter({ routeTree: route.addChildren([page]), history: createMemoryHistory({ initialEntries: ["/c/sunday-table/meetups/" + detail.id] }) });
   await act(async () => { root.render(<RouterProvider router={router} />); await Promise.resolve(); });
@@ -128,6 +129,27 @@ describe("private feedback", () => {
     await show({ ...meetup, feedback: { role: "organizer", notes: [] } });
     expect(container.querySelector('[aria-label="Private feedback"] h2')?.textContent).toBe("Private feedback");
     expect(text()).toContain("No feedback yet.");
+  });
+});
+
+describe("with sub-features off", () => {
+  const people: MeetupDetail["attendees"] = [{ displayName: "Dana", answer: "yes", participationMode: "in-person" }];
+  const counted: MeetupDetail = { ...meetup, counts: { yes: 1, maybe: 0, no: 0 }, attendees: people };
+
+  it("leaves out the Private feedback panel while Private Feedback is off", async () => {
+    await show({ ...meetup, feedback: { role: "organizer", notes: [] } }, { ...community, features: ["members-directory", "meetups"] });
+    expect(container.querySelector('[aria-label="Private feedback"]')).toBeNull();
+  });
+
+  it("names the attendees while Attendee Names is on", async () => {
+    await show(counted);
+    expect(container.querySelector(".meetup-attendees")?.textContent).toContain("Dana");
+  });
+
+  it("shows the counts and no names while Attendee Names is off", async () => {
+    await show(counted, { ...community, features: ["members-directory", "meetups"] });
+    expect(container.querySelector(".meetup-counts")?.textContent).toContain("1");
+    expect(container.querySelector(".meetup-attendees")).toBeNull();
   });
 });
 

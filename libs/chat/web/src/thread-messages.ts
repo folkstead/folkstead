@@ -56,6 +56,14 @@ function newerQuote(left: ChatMessage["quote"], right: ChatMessage["quote"]) {
   return right.version > left.version ? right : left;
 }
 
+/** Cards compare by Meetup version; when availability differs, the newer copy of the message decides. */
+function newerMeetup(left: ChatMessage["meetup"], right: ChatMessage["meetup"], text: ChatMessage) {
+  if (!left) return right;
+  if (!right) return left;
+  if (left.available && right.available) return right.version >= left.version ? right : left;
+  return text.meetup;
+}
+
 export function newerMessage(left: ChatMessage | undefined, right: ChatMessage) {
   if (!left) return right;
   if (right.removed) return right;
@@ -66,7 +74,7 @@ export function newerMessage(left: ChatMessage | undefined, right: ChatMessage) 
   return {
     ...text,
     quote: newerQuote(left.quote, right.quote),
-    meetup: (right.meetup?.version ?? 0) >= (left.meetup?.version ?? 0) ? right.meetup : left.meetup,
+    meetup: newerMeetup(left.meetup, right.meetup, text),
     thread: text.thread,
     reactions: reactions.reactions,
     reactionRevision: reactions.reactionRevision,

@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { meetupDetailSchema, meetupWriteResultSchema } from "#contracts/meetup";
 import { attendanceSharingSchema } from "#meetups/contracts";
+import { memberExtensions } from "#platform/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { membership } from "#platform/api/schema";
@@ -27,7 +28,7 @@ const schedule = {
 const yes = { proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: null, declineReason: null };
 
 beforeAll(async () => {
-  app = await openFeatureTestApp((db, auth) => [MeetupsModule.register(db, auth, quietMeetupChat())]);
+  app = await openFeatureTestApp((db, auth) => [MeetupsModule.register(db, auth, quietMeetupChat(), memberExtensions())]);
   const ownerAccount = app.register("sharing-owner@example.test");
   const guestAccount = app.register("sharing-guest@example.test");
   app.register("sharing-outsider@example.test");

@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Community } from "@folkstead/contracts/community";
 import { NoticeContext } from "#platform/web";
 import { attendancePrivacy, AttendancePrivacySetting } from "./attendance-privacy";
+import { attendancePrivacy as declared } from "./shell";
 
 const community: Community = {
-  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory"],
+  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names"],
   membership: { displayName: "North", role: "member" },
 };
 const path = "/api/communities/" + community.id + "/attendance-sharing/me";
@@ -107,4 +108,9 @@ describe("Privacy section", () => {
     expect(fetcher.mock.calls[0]?.[0]).toBe(path);
     expect(fetcher.mock.calls[0]?.[1]?.cache).toBe("no-store");
   });
+});
+
+it("is declared at start with the same id and feature as the setting that downloads later", () => {
+  expect(declared).toMatchObject({ id: attendancePrivacy.id, feature: attendancePrivacy.feature });
+  expect(declared.feature).toBe("attendee-names");
 });

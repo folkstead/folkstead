@@ -403,7 +403,7 @@ it("keeps Home content, focus, and a retry when a background re-read fails after
   const section = element(updatesSection, HTMLElement);
   expect(section.querySelectorAll("article")).toHaveLength(1);
   expect(document.activeElement).toBe(section.querySelector("h2"));
-  expect(container.querySelector('[role="alert"]')?.textContent).toContain("couldn’t refresh your meetups");
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("couldn’t refresh this page");
   expect(container.textContent).not.toContain("couldn’t load meetup priorities");
   await interact(() => button("Try again")?.click());
   expect(container.querySelector('[role="alert"]')).toBeNull();

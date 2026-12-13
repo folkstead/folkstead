@@ -19,7 +19,7 @@ const membersLinks = () => Array.from(container.querySelectorAll("nav a")).filte
 const requestedDirectory = (fetcher: ReturnType<typeof mockCommunity>) => fetcher.mock.calls.some(([path]) => path === "/api/communities/" + first.id + "/members");
 
 it("shows the Members tab, in both navs, while the feature is on", async () => {
-  mockCommunity(["members-directory"]);
+  mockCommunity(["meetups", "members-directory"]);
   await visit("/c/sunday-table/home");
   expect(membersLinks()).toHaveLength(1);
   await interact(() => button("More")?.click());
@@ -27,14 +27,14 @@ it("shows the Members tab, in both navs, while the feature is on", async () => {
 });
 
 it("shows the directory while the feature is on", async () => {
-  const fetcher = mockCommunity(["members-directory"]);
+  const fetcher = mockCommunity(["meetups", "members-directory"]);
   await visit("/c/sunday-table/members");
   expect(container.textContent).toContain("Birch");
   expect(requestedDirectory(fetcher)).toBe(true);
 });
 
 it("removes Members from both navs while the feature is off", async () => {
-  const fetcher = mockCommunity([]);
+  const fetcher = mockCommunity(["meetups"]);
   await visit("/c/sunday-table/home");
   expect(membersLinks()).toHaveLength(0);
   await interact(() => button("More")?.click());
@@ -44,21 +44,21 @@ it("removes Members from both navs while the feature is off", async () => {
 });
 
 it("shows the unavailable page for the directory and makes no directory request while the feature is off", async () => {
-  const fetcher = mockCommunity([]);
+  const fetcher = mockCommunity(["meetups"]);
   await visit("/c/sunday-table/members");
   expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");
   expect(requestedDirectory(fetcher)).toBe(false);
 });
 
 it("still opens a member's profile with the feature off, without a way back to the directory", async () => {
-  mockCommunity([]);
+  mockCommunity(["meetups"]);
   await visit("/c/sunday-table/members/" + memberId);
   expect(container.querySelector("h1")?.textContent).toContain("Birch");
   expect(Array.from(container.querySelectorAll("a")).some((link) => link.textContent === "Back to Members")).toBe(false);
 });
 
 it("keeps the way back to the directory on a profile while the feature is on", async () => {
-  mockCommunity(["members-directory"]);
+  mockCommunity(["meetups", "members-directory"]);
   await visit("/c/sunday-table/members/" + memberId);
   expect(Array.from(container.querySelectorAll("a")).some((link) => link.textContent === "Back to Members")).toBe(true);
 });

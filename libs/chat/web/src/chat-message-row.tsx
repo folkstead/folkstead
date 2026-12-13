@@ -1,4 +1,4 @@
-import type { ChatMessage, SharedThread } from "@folkstead/contracts/chat";
+import type { ChatMeetupCard as SharedMeetupCard, ChatMessage, SharedThread } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import { Avatar } from "@folkstead/ui/controls";
@@ -29,6 +29,11 @@ function ChatMeetupCard({ meetup, slug, navigate, id }: ChatCardProps & { meetup
     <MeetupTime meetup={meetup} />
     <MeetupStatus meetup={meetup} />
   </div>;
+}
+
+function ChatMessageMeetup({ meetup, ...props }: ChatCardProps & { meetup: SharedMeetupCard }) {
+  if (!meetup.available) return <p className="chat-gone" id={props.id}>This meetup is no longer available.</p>;
+  return <ChatMeetupCard meetup={meetup} {...props} />;
 }
 
 function ChatThreadCard({ thread, slug, navigate, id }: ChatCardProps & { thread: SharedThread }) {
@@ -109,7 +114,7 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
     {!grouped && quotation}
     {!message.removed && message.photo && <ChatPhoto message={message} photo={message.photo} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)} name={name} />}
     {message.removed ? <p className="reading-text">Message removed</p> : message.body && <MessageText body={message.body} mentions={message.mentions} />}
-    {!message.removed && message.meetup && <ChatMeetupCard meetup={message.meetup} slug={community.slug} navigate={navigate} />}
+    {!message.removed && message.meetup && <ChatMessageMeetup meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
   </MessageBubble>;
 }

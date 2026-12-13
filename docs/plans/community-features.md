@@ -1100,7 +1100,7 @@ and the browser journey at 320px and desktop width.
 
 ### Slice 8: Meetups
 
-- **Status:** in progress
+- **Status:** merged in #241
 - **Depends on:** Slice 7
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
@@ -1116,6 +1116,136 @@ merge on green.
 
 **Verify** The shared suite, a delayed notice that does not post after Meetups
 is turned off, and a browser journey covering Home and Chat with Meetups off.
+
+#### Implementation
+
+Settled while building this slice. Slices 9 to 11 build on these.
+
+**The features.** `meetups` is a main area, on by default. It takes the Meetups
+tab and the three Home cards from the area record. Every Meetups endpoint calls
+`requireFeature` after the membership check, and its pages check that the area
+is on before they load, so an old link shows "This page is unavailable."
+without a request.
+
+**Sub-features.** Meetups was surveyed for capabilities a community might
+reasonably not want that can be hidden cleanly with data kept (decision 4).
+Three qualify. All are on by default and none had an owner setting before, so
+existing communities keep everything (decision 8) and there is no migration.
+
+| Feature | Title | Off hides | Kept while off |
+| --- | --- | --- | --- |
+| `find-a-time` | Find a Time | The "Find a Time" button, the Finding a Time section, and a poll's page. The poll endpoints answer 404 | Polls and votes. An open poll returns with the switch |
+| `meetup-feedback` | Private Feedback | The Private feedback section on a past Meetup. Saving a note answers 404 and a Meetup is returned without feedback | Every note. A Meetup with notes still cannot be rescheduled, so a note never describes a different time |
+| `attendee-names` | Attendee Names | The names under Attendance on a Meetup, and "Show my name on Meetups I’m attending" on Edit Profile. Its endpoints answer 404. Attendance notices in Chat name nobody | Each member's own choice |
+
+- **Attendee Names is Attendance sharing (#227) as an owner switch.** It only
+  makes the capability available or not. Off shows fewer names, never more, so
+  it cannot override a member's consent, and each member's choice is kept and
+  applies again when the switch returns (decision 3). The counts stay, since
+  they name nobody. The
+  [RSVP and attendance rules](meetup-follow-ups.md#rsvp-and-attendance-rules)
+  hold unchanged while it is on. A notice published while it is off stores the
+  member's own choice and is served unnamed until the switch returns.
+- **Considered and left as part of Meetups:** decline reasons, the arrival
+  note, change notices, calendar downloads, phone calendar sync, suggested
+  times, and sharing a Meetup into Chat. Each is a small part of planning or
+  replying, not something a community would turn off alone, and splitting them
+  would make many fine switches.
+- **Not Meetups':** the owner setting for attendance notices is one of Chat's
+  automatic posts and moves in Slice 10.
+
+**Meetup cards in Chat** use `ChatShareable` from Slice 7. `MeetupsShareable`
+implements the `meetup` kind and checks the Meetups switch itself. `ChatService`
+no longer knows `MeetupsService`.
+
+- A message's `meetup` field gains the unavailable form the `thread` field
+  has: `{ available: true, ...card }`, or `{ available: false }` when Meetups
+  is off or locked. Chat then shows the plain line "This meetup is no longer
+  available." The message keeps its row in `chat_message_meetup`, so the card
+  returns with the switch.
+- "Share a Meetup" leaves the composer's menu while Meetups is off, and a send
+  that still carries a Meetup is refused with the 404.
+
+**Attendance notices** stay in Chat, which still implements `MEETUP_CHAT`
+(Slice 9 moves the posts).
+
+- A delayed notice checks the Meetups switch when it comes due, from the
+  community row its query already joins, read in the application
+  (decisions 19 and 30). Off settles the due time and posts nothing, as the
+  attendance notices setting already does.
+- Notices already posted are left out of the Chat timeline and its change feed
+  while Meetups is off, and return with it. They never counted as unread.
+
+**What follows the switch elsewhere.**
+
+- **Home.** The three Meetups cards come from the record, so Home asks
+  Meetups for nothing when it is off. Home's refresh error now reads "We
+  couldn’t refresh this page.", since the one request serves every area.
+- **Communities Dashboard.** Upcoming Meetups and Needs Your Reply already take
+  only the member's communities where the Meetups area is on (Slice 3); naming
+  the feature on the area is what makes that real. The two sections stay on
+  the dashboard and say there is nothing when no community has Meetups on.
+  Composing the dashboard into one response is still left for later.
+- **Phone calendar sync** runs for the account, not for one community. Before
+  it loads any tracked Meetup, it reads the member's communities once and
+  leaves alone every tracked Meetup in a community with Meetups off: no
+  request, and the phone's event and the link are kept, so syncing resumes
+  with the switch. Without this, the 404 from a Meetup that is off would read
+  as "gone" and delete the event. When the list cannot be read, the run does
+  nothing.
+- **Member settings.** The attendance setting is registered with
+  `attendee-names`, so it is neither loaded nor shown while that or Meetups is
+  off. It is declared in the shell and in its own file (Slice 5), and a test
+  checks the two agree.
+- **On-demand loading (Slice 5).** `areaPages` already answers "This page is
+  unavailable." for the Meetups pages while the area is off. The poll form and
+  a poll's page are their own part, `poll-pages.tsx`, behind `find-a-time`, so
+  a community without it never downloads them. The on-demand journey now
+  proves a community with Meetups off requests no Meetups page or Home card
+  file. Chat's pages still import the full Meetups entry for the card's time
+  and status, so those small pieces download with Chat until Slice 11.
+
+**Visibility and obligations (decisions 23 and 31).** Private feedback asks
+`MemberVisibility.visibleIds` in place of reading Direct Messages' block rows,
+so Meetups no longer imports Direct Messages and its lint map entry goes.
+One thing changes for existing communities: the question also covers
+suspension, so an organizer no longer sees a note whose author is suspended,
+until that member's access returns. Before, only a block hid it.
+`MeetupsModule.register` takes the member extensions module the app already
+builds. Meetups does nothing when a member is suspended today: unseen change
+notices are kept through a suspension on purpose, and names and organizers are
+read through the active-member rule. So it adds no lifecycle source. Folkstead
+has no flow yet for leaving or deleting an account; whichever slice builds one
+adds what Meetups removes.
+
+**For Slice 9.** `MEETUP_CHAT` is unchanged. Its `settle`, `withdrawAll`, and
+`arm` are the automatic posts (attendance notices); `meetupChanged` and
+`attendanceSharingChanged` update cards and notices that already exist; `wake`
+tells live clients. Chat still imports Meetups for the `meetup`,
+`meetup_rsvp`, and `meetup_attendance_sharing` tables that the notices read,
+the foreign key from `chat_message_meetup`, and the `MEETUP_CHAT` types. On
+the web, Chat still imports `MeetupTime` and `MeetupStatus` for the card.
+
+Reference: Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee)
+has no feature switches, no time polls, no owner settings for Meetups, and no
+phone calendar sync: `client/src/calendar.ts` only builds a calendar file and a
+Google Calendar link. How its attendance notices and shared Meetups are read
+was checked instead.
+
+| Behaviour | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| A delayed attendance notice is decided when it comes due: the answer must still be Yes for the current proposal and the member active | [`server/src/chat.ts#L325-L348`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L325-L348) | Everything is checked at the due time, and whatever came due is settled | The Meetups switch is checked there too, which Virtue Crew does not have |
+| A posted attendance notice is listed only while it still holds | [`server/src/chat.ts#L128-L130`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L128-L130) | A notice is read through its conditions, not copied into the message | Meetups being on is one of the conditions, so notices return with the switch |
+| A message carries only the shared Meetup's id, and the card is read live | [`server/src/chat.ts#L219`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L219) | The message keeps the id and the card is read for the viewer each time | Chat reads it through an interface Meetups implements, and shows one plain line when Meetups is off |
+
+Verify with the shared suite, where `meetups`, `find-a-time`,
+`meetup-feedback`, and `attendee-names` each have an entry; the API specs for
+a delayed notice with Meetups off, the dashboard across two communities,
+sharing while off, an old message while off and on again, and notices named
+and unnamed; the unit specs for calendar sync; the component tests for the
+plain line and for Home with Meetups off; and the browser journey at 320px and
+desktop width.
 
 ### Slice 9: Chat
 

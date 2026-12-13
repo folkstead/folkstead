@@ -17,6 +17,11 @@ type Deps = {
   store: LinkStore;
   /** Resolves the Meetup's current state; "signed-out" when the session ended; undefined when it cannot be known right now. */
   loadMeetup(communityId: string, meetupId: string): Promise<MeetupSnapshot | "signed-out" | undefined>;
+  /**
+   * Communities to leave alone this run, such as those with Meetups off, where every Meetup answers 404 and would read as gone.
+   * Undefined when that cannot be known right now, and then nothing is touched.
+   */
+  skippedCommunities(): Promise<ReadonlySet<string> | undefined>;
   now?: () => number;
 };
 
@@ -80,8 +85,12 @@ export function createCalendarSync(deps: Deps): CalendarSync {
     syncAll: () =>
       enqueue(async () => {
         try {
-          const links = store.list();
-          if (!links.length || (await calendar.access()) !== "granted") return;
+          const tracked = store.list();
+          if (!tracked.length || (await calendar.access()) !== "granted") return;
+          const skipped = await deps.skippedCommunities();
+          if (!skipped) return;
+          // A skipped community's links are kept as they are, so syncing resumes when Meetups is turned on again.
+          const links = tracked.filter((link) => !skipped.has(link.communityId));
           const snapshots: MeetupSnapshot[] = [];
           for (const link of links) {
             try {

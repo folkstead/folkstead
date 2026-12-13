@@ -3,7 +3,7 @@ import type { MeetupDetail } from "@folkstead/contracts/meetup";
 
 vi.mock("./plugin-calendar", () => ({ pluginCalendar: {} }));
 
-import { calendarLinkExists, calendarSyncFor, createMeetupLoader, meetupSnapshot } from "./calendar-sync";
+import { calendarLinkExists, calendarSyncFor, createMeetupLoader, meetupSnapshot, skippedCommunities } from "./calendar-sync";
 import { createLinkStore } from "./link-store";
 
 const meetupId = "0e7a4c1f-6a63-4f7e-9d0e-2b1d8a3c5f10";
@@ -79,6 +79,31 @@ describe("loading a Meetup for sync", () => {
     const fetcher = respond(meetup);
     await expect(load()).resolves.toBeUndefined();
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("communities to leave alone", () => {
+  const listed = (id: string, features: string[]) => ({
+    id, slug: id, name: id, purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features,
+    membership: { displayName: "North", role: "member" },
+  });
+  const ids = ["a4f1c0de-0000-4000-8000-000000000001", "a4f1c0de-0000-4000-8000-000000000002", "a4f1c0de-0000-4000-8000-000000000003"] as const;
+
+  it("names the communities where Meetups is off, and not those where it is on or that are not listed", async () => {
+    const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(Response.json([listed(ids[0], ["meetups"]), listed(ids[1], ["members-directory"])])));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(skippedCommunities()).resolves.toEqual(new Set([ids[1]]));
+    expect(fetcher.mock.calls[0]?.[0]).toBe("/api/me/communities");
+    expect(fetcher.mock.calls[0]?.[1]?.cache).toBe("no-store");
+  });
+
+  it("cannot be known when the list fails or is malformed", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => Promise.resolve(failure(500))));
+    await expect(skippedCommunities()).resolves.toBeUndefined();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => Promise.reject(new Error("offline"))));
+    await expect(skippedCommunities()).resolves.toBeUndefined();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ nope: true }))));
+    await expect(skippedCommunities()).resolves.toBeUndefined();
   });
 });
 

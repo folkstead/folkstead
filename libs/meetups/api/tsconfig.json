@@ -18,6 +18,6 @@
     { "path": "../contracts" },
     { "path": "../../communities/api" },
     { "path": "../../communities/contracts" },
-    { "path": "../../direct-messages/api" }
+    { "path": "../../messaging/api" }
   ]
 }

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { AttendanceSharing, UpdateAttendanceSharing } from "#meetups/contracts";
-import { DATABASE, MembershipGuard } from "#platform/api";
+import { DATABASE, MembershipGuard, requireFeature } from "#platform/api";
 import type { Database } from "#platform/api";
 import { attendanceShown } from "./attendance-sharing.js";
 import { MEETUP_CHAT } from "./meetup-chat.js";
@@ -17,9 +17,16 @@ export class AttendanceSharingService {
     @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
   ) {}
 
+  // The active member and the community's row, once attendee-names is on there.
+  private access(accountId: string, communityId: string) {
+    const access = this.memberships.require(accountId, communityId);
+    requireFeature(access.community, "attendee-names");
+    return access;
+  }
+
   get(accountId: string, communityId: string): AttendanceSharing {
     return this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor } = this.access(accountId, communityId);
       return { shown: attendanceShown(tx, communityId, actor.id) };
     });
   }
@@ -27,7 +34,7 @@ export class AttendanceSharingService {
   /** Applies to every reply, saved ones included, because attendance is read through the setting. Live Chat notices follow it too. */
   update(accountId: string, communityId: string, input: UpdateAttendanceSharing): AttendanceSharing {
     const changed = this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { membership: actor } = this.access(accountId, communityId);
       if (attendanceShown(tx, communityId, actor.id) !== input.expectedShown) throw stale();
       tx.insert(meetupAttendanceSharing).values({ communityId, memberId: actor.id, shown: input.shown })
         .onConflictDoUpdate({ target: [meetupAttendanceSharing.communityId, meetupAttendanceSharing.memberId], set: { shown: input.shown } }).run();

@@ -1,5 +1,7 @@
 import type { MeetupDetail } from "@folkstead/contracts/meetup";
 import { meetupDetailSchema } from "@folkstead/contracts/meetup";
+import { areaOn } from "@folkstead/contracts/areas";
+import { communitiesSchema } from "@folkstead/contracts/community";
 import { api, ApiError, sessionSchema } from "#platform/web";
 import { meetupPath } from "../resource";
 import { createLinkStore } from "./link-store";
@@ -43,6 +45,16 @@ export function createMeetupLoader(account: string) {
   };
 }
 
+/** The communities where Meetups is off; a community that is not listed (the member left) is not skipped, so its Meetups still resolve as gone. */
+export async function skippedCommunities(): Promise<ReadonlySet<string> | undefined> {
+  try {
+    const communities = await api("/api/me/communities", communitiesSchema, { cache: "no-store" });
+    return new Set(communities.filter(({ features }) => !areaOn(features, "meetups")).map(({ id }) => id));
+  } catch {
+    return undefined;
+  }
+}
+
 const syncs = new Map<string, CalendarSync>();
 
 /** One runner per account, so taps and syncs for that account run one at a time. */
@@ -50,7 +62,7 @@ export function calendarSyncFor(account: string): CalendarSync {
   const key = normalize(account);
   let sync = syncs.get(key);
   if (!sync) {
-    sync = createCalendarSync({ calendar: pluginCalendar, store: createLinkStore(window.localStorage, account), loadMeetup: createMeetupLoader(account) });
+    sync = createCalendarSync({ calendar: pluginCalendar, store: createLinkStore(window.localStorage, account), loadMeetup: createMeetupLoader(account), skippedCommunities });
     syncs.set(key, sync);
   }
   return sync;

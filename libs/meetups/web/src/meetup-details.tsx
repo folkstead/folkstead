@@ -1,6 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useEffect, useId, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedMeetupSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail } from "@folkstead/contracts/meetup";
 import { BackLink, Button, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
@@ -19,6 +20,8 @@ type Transition = "confirm" | "cancel";
 
 export function MeetupDetails({ community, initial, account }: { community: Community; initial: MeetupDetail; account: string }) {
   const path = meetupPath(community.id, initial.id);
+  const namesOn = hasFeature(community, "attendee-names");
+  const feedbackOn = hasFeature(community, "meetup-feedback");
   const { data: meetup, unavailable, refresh, refreshing, refreshError, denyAccess } = useMeetupResource(initial, path, meetupDetailSchema);
   const [cancelling, setCancelling] = useState<{ version: number }>();
   const [attempt, setAttempt] = useState<{ transition: Transition; version: number }>();
@@ -199,15 +202,15 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
                 <Button asChild variant="secondary"><Link to="/c/$slug/meetups/$meetupId/edit" params={params}>Change the time</Link></Button>
               </div>}
             </div>}
-            {meetup.attendees.length > 0 && <ul className="stack-tight meetup-attendees">{meetup.attendees.map((person, index) => (
+            {namesOn && meetup.attendees.length > 0 && <ul className="stack-tight meetup-attendees">{meetup.attendees.map((person, index) => (
               <li key={index}>{person.displayName} <span className="hint">· {answerLabels[person.answer]} · {modeLabels[person.participationMode]}</span></li>
             ))}</ul>}
           </div>
-          <RsvpControls meetup={meetup} slug={community.slug} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess}
+          <RsvpControls meetup={meetup} slug={community.slug} namesOn={namesOn} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess}
             onAnswered={() => setAnsweredRsvps((count) => count + 1)} />
           <UsualTimesReminderLine check={answeredRsvps} />
         </section>
-        {meetup.feedback && <MeetupFeedbackPanel feedback={meetup.feedback} meetup={meetup} path={path} refreshing={refreshing} refresh={refresh}
+        {feedbackOn && meetup.feedback && <MeetupFeedbackPanel feedback={meetup.feedback} meetup={meetup} path={path} refreshing={refreshing} refresh={refresh}
           refreshError={refreshError} denyAccess={denyAccess} />}
       </div>
     </>

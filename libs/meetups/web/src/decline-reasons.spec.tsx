@@ -15,7 +15,7 @@ vi.mock("#platform/web", async (importOriginal) => {
 import { MeetupDetails } from "./meetup-details";
 
 const community: Community = {
-  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory"],
+  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false, features: ["members-directory", "meetups", "find-a-time", "meetup-feedback", "attendee-names"],
   membership: { displayName: "North", role: "member" },
 };
 const meetup: MeetupDetail = {
@@ -54,13 +54,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function show(detail: Partial<MeetupDetail> = {}) {
+async function show(detail: Partial<MeetupDetail> = {}, shown: Community = community) {
   const initial = { ...meetup, ...detail };
   server.detail = initial;
   const route = createRootRoute();
   const page = createRoute({
     getParentRoute: () => route, path: "/c/$slug/meetups/$meetupId",
-    component: () => <NoticeContext.Provider value={notice}><MeetupDetails community={community} initial={initial} account="a@x.com" /></NoticeContext.Provider>,
+    component: () => <NoticeContext.Provider value={notice}><MeetupDetails community={shown} initial={initial} account="a@x.com" /></NoticeContext.Provider>,
   });
   const edit = createRoute({ getParentRoute: () => route, path: "/c/$slug/meetups/$meetupId/edit", component: () => <p>Edit form</p> });
   const profile = createRoute({ getParentRoute: () => route, path: "/c/$slug/profile", component: () => <p>Profile</p> });
@@ -255,6 +255,14 @@ describe("attendee list line", () => {
     expect(text()).toContain(hidden);
     expect(text()).not.toContain(visible);
     expect(privacy()).not.toBeNull();
+  });
+
+  it("leaves out the line, and its link to Privacy settings, while Attendee Names is off", async () => {
+    await show({}, { ...community, features: ["members-directory", "meetups"] });
+    await answer("yes");
+    expect(text()).not.toContain(visible);
+    expect(text()).not.toContain(hidden);
+    expect(privacy()).toBeNull();
   });
 
   it("shows neither line for No", async () => {

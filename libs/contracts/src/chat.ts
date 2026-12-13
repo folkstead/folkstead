@@ -11,6 +11,13 @@ export const sharedThreadSchema = z.discriminatedUnion("available", [
 ]);
 export type SharedThread = z.infer<typeof sharedThreadSchema>;
 
+// A Meetup shared into Chat. When Meetups is off, the message keeps its place and the card says it is no longer available.
+export const chatMeetupCardSchema = z.discriminatedUnion("available", [
+  sharedMeetupSchema.extend({ available: z.literal(true) }),
+  z.object({ available: z.literal(false) }),
+]);
+export type ChatMeetupCard = z.infer<typeof chatMeetupCardSchema>;
+
 export const chatFeedSchema = z.enum(["community", "announcements"]);
 export type ChatFeed = z.infer<typeof chatFeedSchema>;
 
@@ -89,7 +96,7 @@ export const chatMessageSchema = z.object({
   edited: z.boolean(),
   removed: z.boolean(),
   quote: chatQuoteSchema.nullable(),
-  meetup: sharedMeetupSchema.nullable(),
+  meetup: chatMeetupCardSchema.nullable(),
   thread: sharedThreadSchema.nullable(),
   // Where the message has a photo, its size; the image itself is read from the photo route. Optional so existing clients compile unchanged.
   photo: chatPhotoSchema.nullable().optional(),

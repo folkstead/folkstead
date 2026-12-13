@@ -97,3 +97,41 @@ test("a member downloads an area's pages once, when first opening it, and never 
     await memberContext.close();
   }
 });
+
+test("a community with Meetups off downloads no Meetups file, not even for an old Meetups link", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const ownerContext = await browser.newContext();
+  const memberContext = await browser.newContext();
+  try {
+    const owner = await ownerContext.newPage();
+    const member = await memberContext.newPage();
+    await signUp(owner, "on-demand-meetups-owner@example.test");
+    await signUp(member, "on-demand-meetups-member@example.test");
+    const community = await createCommunityWithApi(owner, "On Demand Meetups Off", "Olive Owner");
+    await joinWithApi(member, await inviteWithApi(owner, community.id, "on-demand-meetups-member@example.test"), "Pat Member");
+    const slug = community.slug;
+    const off = await owner.request.patch(`/api/communities/${community.id}/features/meetups`, {
+      headers: { origin: new URL(owner.url()).origin }, data: { mode: "off", expectedMode: "on" },
+    });
+    expect(off.ok(), "turn meetups off").toBe(true);
+
+    const urls: string[] = [];
+    member.on("request", (request) => urls.push(request.url()));
+
+    // Home, Edit Profile, Chat, and an old Meetup link and poll link download none of Meetups' pages or cards. Chat's own pages may
+    // import small shared pieces of Meetups, so only the area's page and card modules are counted.
+    await member.goto(`/c/${slug}/home`);
+    await expect(member.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(tab(member, "Meetups")).toHaveCount(0);
+    for (const path of ["profile", "chat", "meetups", "meetups/find-a-time"]) {
+      await member.goto(`/c/${slug}/${path}`);
+      await expect(member.getByRole("main")).toBeVisible();
+    }
+    await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    const downloaded = urls.filter((url) => /\/libs\/meetups\/web\/src\/(meetups-pages|poll-pages|meetups-home)/.test(url));
+    expect(downloaded).toEqual([]);
+  } finally {
+    await ownerContext.close();
+    await memberContext.close();
+  }
+});

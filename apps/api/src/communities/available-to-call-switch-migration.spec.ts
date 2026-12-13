@@ -49,12 +49,12 @@ it("keeps Available to call on for communities that existed before it was a swit
       expect(storedFeatureSwitches(read("empty"))).toEqual({ "available-to-call": "on" });
       expect(storedFeatureSwitches(read("empty-spaced"))).toEqual({ "available-to-call": "on" });
       expect(storedFeatureSwitches(read("directory-off"))).toEqual({ "available-to-call": "on", "members-directory": "off" });
-      expect(communityFeatures(read("directory-off"))).toEqual(["available-to-call", "discussions", "discussion-photos"]);
+      expect(communityFeatures(read("directory-off"))).toEqual(["available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
       expect(storedFeatureSwitches(read("spaced"))).toEqual({ "available-to-call": "on", "members-directory": "on" });
 
       const created = randomUUID();
       upgraded.db.insert(community).values({ id: created, slug: "newer", name: "Newer", purpose: "Make plans", guidelines: "Be kind", theme: "grove", createdAt: new Date() }).run();
-      expect(communityFeatures(readId(created))).toEqual(["members-directory", "discussions", "discussion-photos"]);
+      expect(communityFeatures(readId(created))).toEqual(["members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names"]);
     } finally {
       upgraded.close();
     }

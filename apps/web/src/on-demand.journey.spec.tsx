@@ -168,7 +168,7 @@ describe("a profile setting", () => {
 
   it("whose feature is off is never downloaded", async () => {
     const load = vi.spyOn(availableToCallPart, "load");
-    mockProfile(["members-directory"]);
+    mockProfile(["members-directory", "meetups", "attendee-names"]);
     await visit("/c/sunday-table/profile");
     expect(headings()).toContain("Privacy");
     expect(load).not.toHaveBeenCalled();
@@ -176,7 +176,7 @@ describe("a profile setting", () => {
 
   it("whose feature is on is downloaded and shown", async () => {
     const load = vi.spyOn(availableToCallPart, "load");
-    mockProfile(["members-directory", "available-to-call"]);
+    mockProfile(["members-directory", "meetups", "attendee-names", "available-to-call"]);
     await visit("/c/sunday-table/profile");
     expect(load).toHaveBeenCalledTimes(1);
     expect(headings()).toContain("Available to Call");

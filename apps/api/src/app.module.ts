@@ -21,7 +21,7 @@ import { chatPhotoMaxBytes } from "#chat/contracts";
 import { profilePhotoMaxBytes } from "#contracts/profile-photo";
 import { openDatabase } from "./db/database.js";
 import { InvitationsModule } from "#invitations/api";
-import { MeetupsAreaSource, MeetupsModule } from "#meetups/api";
+import { MeetupsAreaSource, MeetupsModule, MeetupsShareable } from "#meetups/api";
 import { ProfileDatesModule } from "#profile-dates/api";
 import { availableToCallBadge, availableToCallLifecycle, UsualTimesModule } from "#usual-times/api";
 import { MembersModule } from "#members/api";
@@ -55,18 +55,18 @@ class AppModule {
     mail: MailService,
     auth: PlatformAuth,
   ): DynamicModule {
-    const meetups = MeetupsModule.register(database.db, auth, MeetupChatModule.register(database.db, config.attendanceNoticeDelayMs));
+    // What features add to members, bound once: who blocks whom, the badges beside a name, and what a feature does when a member's access changes.
+    const members = memberExtensions({ blocks: directMessageBlocks, badges: [availableToCallBadge], lifecycle: [availableToCallLifecycle] });
+    const meetups = MeetupsModule.register(database.db, auth, MeetupChatModule.register(database.db, config.attendanceNoticeDelayMs), members);
     const photos = MessagePhotosModule.register(database.db, config);
     const conversations = ConversationsModule.register(database.db, auth, photos);
     const directMessages = DirectMessagesModule.register(database.db, auth, photos);
     // What a Chat message can carry is listed here, not imported by Chat.
-    const shareables = chatShareablesFrom([conversations], [DiscussionsShareable]);
-    const chat = ChatModule.register(database.db, auth, config, meetups, conversations, directMessages, shareables);
+    const shareables = chatShareablesFrom([conversations, meetups], [DiscussionsShareable, MeetupsShareable]);
+    const chat = ChatModule.register(database.db, auth, config, conversations, directMessages, shareables);
     // Core reads Home and unread totals through the areas' sources; the same module objects are reused so Nest builds each once.
     const areaSources = areaSourcesFrom([chat, meetups], [ChatAreaSource, MeetupsAreaSource]);
     const communities = CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"), areaSources);
-    // What features add to members, bound once: who blocks whom, the badges beside a name, and what a feature does when a member's access changes.
-    const members = memberExtensions({ blocks: directMessageBlocks, badges: [availableToCallBadge], lifecycle: [availableToCallLifecycle] });
     return {
       module: AppModule,
       imports: [ChatFeedWakeupsModule, meetups, conversations, chat,

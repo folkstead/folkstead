@@ -5,7 +5,7 @@ import type { Database } from "#platform/api";
 import { chatMessage } from "./schema.js";
 import { meetup, meetupAttendanceSharing, meetupRsvp } from "#meetups/api";
 import { liveAttendanceNotice, recordAttendance, removeAttendance } from "./chat-notices.js";
-import { activeCommunityMember } from "#platform/api";
+import { activeCommunityMember, featureEnabled } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { ScheduledPosts } from "./scheduled-posts.js";
 
@@ -18,7 +18,7 @@ export const defaultAttendanceNoticeDelayMs = 10_000;
 /**
  * Turns Yes answers into Community Chat attendance notices after a short delay. The RSVP transaction records a due
  * time on the RSVP row (or withdraws a published notice); this is a scheduled-post source that publishes what has come due,
- * unless the community has turned attendance notices off, in which case it only settles the due time.
+ * unless the community has turned attendance notices or Meetups off, in which case it only settles the due time.
  */
 @Injectable()
 export class AttendanceNotices {
@@ -94,7 +94,10 @@ export class AttendanceNotices {
   }
 
   private publishDueIn(tx: Transaction, now: Date) {
-    const due = tx.select({ rsvp: meetupRsvp, shown: meetupAttendanceSharing.shown }).from(meetupRsvp)
+    const due = tx.select({
+      rsvp: meetupRsvp, shown: meetupAttendanceSharing.shown,
+      features: { featureSwitches: community.featureSwitches, plan: community.plan, featureAvailability: community.featureAvailability },
+    }).from(meetupRsvp)
       .innerJoin(meetup, and(
         eq(meetup.communityId, meetupRsvp.communityId), eq(meetup.id, meetupRsvp.meetupId), eq(meetup.proposalRevision, meetupRsvp.proposalRevision),
       ))
@@ -105,14 +108,16 @@ export class AttendanceNotices {
         eq(meetupAttendanceSharing.communityId, meetupRsvp.communityId), eq(meetupAttendanceSharing.memberId, meetupRsvp.memberId),
       ))
       .where(and(lte(meetupRsvp.chatNoticeDueAt, now), eq(meetupRsvp.answer, "yes"), eq(community.attendanceNotices, "on"), activeCommunityMember()))
-      .orderBy(asc(meetupRsvp.chatNoticeDueAt), asc(meetupRsvp.meetupId), asc(meetupRsvp.memberId)).all();
+      .orderBy(asc(meetupRsvp.chatNoticeDueAt), asc(meetupRsvp.meetupId), asc(meetupRsvp.memberId)).all()
+      // Meetups is checked now, as the notice comes due, and read in the application so no SQL depends on the switches.
+      .filter(({ features }) => featureEnabled(features, "meetups"));
     const communities = new Set<string>();
     for (const { rsvp, shown } of due) {
       // A member with no saved setting shows their name.
       if (recordAttendance(tx, rsvp.communityId, rsvp.memberId, rsvp.meetupId, shown ?? true, now)) communities.add(rsvp.communityId);
     }
     // Whatever came due is settled, including answers that changed, were rescheduled away, lost access, or whose
-    // community turned attendance notices off.
+    // community turned attendance notices or Meetups off.
     tx.update(meetupRsvp).set({ chatNoticeDueAt: null }).where(lte(meetupRsvp.chatNoticeDueAt, now)).run();
     return communities;
   }

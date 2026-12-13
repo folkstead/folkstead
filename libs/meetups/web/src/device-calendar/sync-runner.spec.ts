@@ -37,7 +37,7 @@ function fakeCalendar(access: CalendarAccess = "granted") {
   return { calendar, events, calls, fail };
 }
 
-function setup(options: { access?: CalendarAccess; load?: (community: string, id: string) => Promise<MeetupSnapshot | "signed-out" | undefined>; failSave?: boolean } = {}) {
+function setup(options: { access?: CalendarAccess; load?: (community: string, id: string) => Promise<MeetupSnapshot | "signed-out" | undefined>; failSave?: boolean; skipped?: () => Promise<ReadonlySet<string> | undefined> } = {}) {
   const fake = fakeCalendar(options.access);
   const data = new Map<string, string>();
   const storage = {
@@ -49,11 +49,13 @@ function setup(options: { access?: CalendarAccess; load?: (community: string, id
   };
   const store = createLinkStore(storage, "a@x.com");
   const loads: string[] = [];
+  const asked = { count: 0 };
   const sync = createCalendarSync({
     calendar: fake.calendar, store, now: () => now,
+    skippedCommunities: () => { asked.count++; return options.skipped ? options.skipped() : Promise.resolve(new Set()); },
     loadMeetup: (community, id) => { loads.push(id); return options.load ? options.load(community, id) : Promise.resolve(undefined); },
   });
-  return { ...fake, store, sync, loads, data };
+  return { ...fake, store, sync, loads, data, asked };
 }
 
 async function track(s: ReturnType<typeof setup>, id = "m1") {
@@ -164,6 +166,54 @@ describe("syncAll", () => {
     s.fail.exists.add("e1");
     await s.sync.syncAll();
     expect(s.store.list().map((link) => link.meetupId)).toEqual(["m1"]);
+  });
+  describe("communities with Meetups off", () => {
+    const gone = (community: string, id: string): Promise<MeetupSnapshot> => Promise.resolve({ communityId: community, meetupId: id, state: "gone" });
+
+    async function trackIn(s: ReturnType<typeof setup>, community: string, id: string) {
+      await s.sync.add(community, { ...meetup, id }, `https://x/${id}`);
+    }
+
+    it("leaves a skipped community's links and events alone, with no request, while others sync as before", async () => {
+      const s = setup({ skipped: () => Promise.resolve(new Set(["off"])), load: gone });
+      await trackIn(s, "off", "m1");
+      await trackIn(s, "on", "m2");
+      await s.sync.syncAll();
+      expect(s.loads).toEqual(["m2"]);
+      expect(s.store.find("off", "m1")).toBeDefined();
+      expect(s.events.has("e1")).toBe(true);
+      expect(s.store.find("on", "m2")).toBeUndefined();
+      expect(s.events.has("e2")).toBe(false);
+    });
+    it("asks once per run, and only when there are links and access", async () => {
+      const none = setup();
+      await none.sync.syncAll();
+      expect(none.asked.count).toBe(0);
+      const denied = setup({ access: "denied" });
+      await track(denied);
+      await denied.sync.syncAll();
+      expect(denied.asked.count).toBe(0);
+      const s = setup({ load: gone });
+      await track(s, "m1");
+      await track(s, "m2");
+      await s.sync.syncAll();
+      expect(s.asked.count).toBe(1);
+    });
+    it("does nothing for any link when the communities cannot be known", async () => {
+      const s = setup({ skipped: () => Promise.resolve(undefined), load: gone });
+      await track(s, "m1");
+      await s.sync.syncAll();
+      expect(s.loads).toEqual([]);
+      expect(s.store.find("c1", "m1")).toBeDefined();
+      expect(s.events.has("e1")).toBe(true);
+    });
+    it("does nothing when asking fails", async () => {
+      const s = setup({ skipped: () => Promise.reject(new Error("offline")), load: gone });
+      await track(s, "m1");
+      await expect(s.sync.syncAll()).resolves.toBeUndefined();
+      expect(s.loads).toEqual([]);
+      expect(s.store.find("c1", "m1")).toBeDefined();
+    });
   });
   it("keeps the old fingerprint when an update fails, and retries", async () => {
     const s = setup({ load: (_c, id) => Promise.resolve(snap({ title: `New ${id}` }, id)) });

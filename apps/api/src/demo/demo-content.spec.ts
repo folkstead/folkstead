@@ -147,7 +147,7 @@ it("has Chat history, Announcements, pins, shares, and Discussions to browse", {
   expect(new Set(chat.items.map(({ author }) => author?.id)).size).toBeGreaterThanOrEqual(10);
   expect(chat.items.some(({ reactions }) => reactions.length > 1)).toBe(true);
   expect(chat.items.some(({ quote }) => quote && !quote.unavailable)).toBe(true);
-  expect(chat.items.some(({ meetup }) => meetup?.title === "Saturday rehearsal")).toBe(true);
+  expect(chat.items.some(({ meetup }) => meetup?.available && meetup.title === "Saturday rehearsal")).toBe(true);
   expect(chat.items.some(({ thread }) => thread?.available)).toBe(true);
   expect(chat.firstUnreadSequence).not.toBeNull();
   expect((await read(`/api/communities/${samba}/chat/community/pins`, kyle, chatPinsPageSchema)).items).toHaveLength(1);

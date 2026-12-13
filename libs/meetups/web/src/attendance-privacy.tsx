@@ -85,10 +85,10 @@ export function AttendancePrivacySetting({ community, initial, onAccessDenied }:
   );
 }
 
-/** Composed into the profile page by the app, so Profile never imports Meetups. Always there: it has no feature switch. */
+/** Composed into the profile page by the app, so Profile never imports Meetups. Neither loaded nor shown while Attendee Names is off. */
 export const attendancePrivacy = memberSetting({
   id: "attendance-privacy",
-  feature: null,
+  feature: "attendee-names",
   load: (communityId, signal) => api(sharingPath(communityId), attendanceSharingSchema, { signal, cache: "no-store" }),
   Panel: AttendancePrivacySetting,
 });

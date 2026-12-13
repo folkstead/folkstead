@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { meetupDetailSchema, meetupPageSchema, meetupPrioritiesSchema, meetupWriteResultSchema } from "#contracts/meetup";
 import { areaSourcesFrom, CommunitiesModule } from "#communities/api";
 import { communityHomeSchema } from "#communities/contracts";
+import { memberExtensions } from "#platform/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { membership, user } from "#platform/api/schema";
@@ -30,7 +31,7 @@ function createCommunity(name: string, displayName: string) {
 
 beforeAll(async () => {
   app = await openFeatureTestApp((db, auth) => {
-    const meetups = MeetupsModule.register(db, auth, quietMeetupChat());
+    const meetups = MeetupsModule.register(db, auth, quietMeetupChat(), memberExtensions());
     return [meetups, CommunitiesModule.register(db, auth, tmpdir(), areaSourcesFrom([meetups], [MeetupsAreaSource]))];
   });
   ownerAccountId = app.register("meetup-owner@example.test");

@@ -16,7 +16,7 @@ const community: Community = {
   purpose: "Share food.",
   guidelines: "Make room for everyone.",
   theme: "clay",
-  timeZone: "UTC", hasLogo: false, features: ["members-directory", "discussions"],
+  timeZone: "UTC", hasLogo: false, features: ["members-directory", "discussions", "meetups"],
   membership: { displayName: "North", role: "owner" },
 };
 
@@ -48,6 +48,7 @@ const meetup: SharedMeetup = {
   status: "proposed", startAt: "2040-01-15T20:00:00.000Z", durationMinutes: 60,
   planningZone: "America/New_York", version: 1,
 };
+const meetupCard = { available: true as const, ...meetup };
 
 const initial: ChatPage = {
   items: [firstMessage],
@@ -174,7 +175,7 @@ it("retries the original Meetup share while preserving a later draft and attachm
   vi.stubGlobal("fetch", withPins(vi.fn((_input: string | URL | Request, init?: RequestInit) => {
     requests.push(init);
     return requests.length === 1 ? first.promise : Promise.resolve(Response.json({
-      ...firstMessage, body: null, meetup, isOwn: true,
+      ...firstMessage, body: null, meetup: meetupCard, isOwn: true,
     }));
   })));
   const render = (key: string) => act(() => Promise.resolve(root.render(
@@ -231,7 +232,7 @@ it("keeps the snapshot change cursor while loading older history", async () => {
 
 it("applies missed removals to retained history when a newer loader snapshot omits it", async () => {
   const wakeup = captureWakeups();
-  const earlier = { ...firstMessage, sequence: 2, id: "81fe190d-e535-4559-b24c-caa0d6a9cad3", body: null, meetup };
+  const earlier = { ...firstMessage, sequence: 2, id: "81fe190d-e535-4559-b24c-caa0d6a9cad3", body: null, meetup: meetupCard };
   const removed = { ...earlier, version: 2, meetup: null, thread: null, removed: true };
   vi.stubGlobal("fetch", withPins(vi.fn((input: string) => {
     if (input.includes("beforeSequence=4")) {
@@ -268,13 +269,22 @@ it("does not revive an older quote when equal message versions arrive out of ord
 });
 
 it("keeps Meetup and reaction versions independent of the text version and honors a tombstone", () => {
-  const chosen: ChatMessage = { ...firstMessage, version: 2, body: "Latest text", meetup,
+  const chosen: ChatMessage = { ...firstMessage, version: 2, body: "Latest text", meetup: meetupCard,
     reactionRevision: 2, reactions: [{ emoji: "love", count: 1, isOwn: true }] };
-  const laterCard: ChatMessage = { ...firstMessage, meetup: { ...meetup, status: "cancelled", version: 2 } };
+  const laterCard: ChatMessage = { ...firstMessage, meetup: { ...meetupCard, status: "cancelled", version: 2 } };
   const merged = mergeMessages([chosen], [laterCard]);
   expect(merged[0]).toMatchObject({ body: chosen.body, reactions: chosen.reactions, meetup: laterCard.meetup });
   const removed = { ...chosen, version: 3, body: null, meetup: null, thread: null, reactions: [], removed: true };
   expect(mergeMessages([removed], [laterCard, chosen])[0]).toMatchObject({ removed: true, body: null, meetup: null, thread: null, reactions: [] });
+});
+
+it("lets the newer copy of a message decide whether its Meetup card is available", () => {
+  const off: ChatMessage = { ...firstMessage, version: 2, meetup: { available: false } };
+  const older: ChatMessage = { ...firstMessage, version: 1, meetup: meetupCard };
+  expect(mergeMessages([older], [off])[0]?.meetup).toEqual({ available: false });
+  expect(mergeMessages([off], [older])[0]?.meetup).toEqual({ available: false });
+  const back: ChatMessage = { ...firstMessage, version: 3, meetup: { ...meetupCard, version: 1 } };
+  expect(mergeMessages([off], [back])[0]?.meetup).toEqual(back.meetup);
 });
 
 it("lets an announcement reader retry the same reaction request", async () => {
@@ -849,10 +859,31 @@ it("opens a Chat actions menu with share links and closes it with Escape", async
 it("leaves Share a Discussion out of Chat actions while Discussions is off, and keeps Share a Meetup", async () => {
   vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
   await act(() => Promise.resolve(root.render(
-    <ChatPageView community={{ ...community, features: ["members-directory"] }} feed="community" initial={{ ...initial, items: [] }} contextMessageId={undefined} />,
+    <ChatPageView community={{ ...community, features: ["members-directory", "meetups"] }} feed="community" initial={{ ...initial, items: [] }} contextMessageId={undefined} />,
   )));
   await interact(() => button("Chat actions").click());
   expect([...container.querySelectorAll(".chat-composer-menu a")].map((link) => link.textContent)).toEqual(["Share a Meetup"]);
+});
+
+it("shows a plain no-longer-available line for a Meetup that is off, and the card when it is on", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  const gone: ChatMessage = { ...sharedMessage, id: "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a", sequence: 6, thread: null, meetup: { available: false } };
+  const live: ChatMessage = { ...sharedMessage, id: "6e5d4c3b-2a1f-4e0d-9c8b-7a6f5e4d3c2b", sequence: 7, thread: null, meetup: meetupCard };
+  await renderChat([gone, live]);
+  const rows = [...container.querySelectorAll(".chat-message")];
+  expect(rows[0]?.querySelector(".chat-gone")?.textContent).toBe("This meetup is no longer available.");
+  expect(rows[0]?.querySelector(".chat-card, .chat-card-kind, a")).toBeNull();
+  expect(rows[1]?.querySelector(".chat-gone")).toBeNull();
+  expect(rows[1]?.querySelector(".chat-card a")?.getAttribute("href")).toBe("/c/sunday-table/meetups/" + meetup.id);
+});
+
+it("leaves Share a Meetup out of Chat actions while Meetups is off, and keeps Share a Discussion", async () => {
+  vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
+  await act(() => Promise.resolve(root.render(
+    <ChatPageView community={{ ...community, features: ["members-directory", "discussions"] }} feed="community" initial={{ ...initial, items: [] }} contextMessageId={undefined} />,
+  )));
+  await interact(() => button("Chat actions").click());
+  expect([...container.querySelectorAll(".chat-composer-menu a")].map((link) => link.textContent)).toEqual(["Share a Discussion"]);
 });
 
 it("omits Chat actions on the announcements feed", async () => {
