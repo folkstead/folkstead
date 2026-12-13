@@ -192,6 +192,23 @@ decisions. Stop and ask the user only for one of these blockers:
 - CI failing for reasons outside the slice
 - missing authority
 
+**Adding slices to a running build.** When the user brings in more slices
+mid-run, often from a separate `Plan:` thread whose plan PR has merged, treat it
+as a new pick and repeat the steps for those slices only:
+
+1. Resolve their references on a freshly fetched `origin/master`, and confirm
+   the plan PR that added them has merged.
+2. Record the authority and merge policy the user gave for them (step 2).
+3. Merge the status-only PR marking them `in progress` (step 2).
+4. Fit them into the merge order with reasons (step 4), including overlap with
+   slices from other plans. Restate the full order.
+5. Tell every running thread whose order or shared code changed.
+6. Launch them (step 5), or record when each will launch if it waits on
+   another slice.
+
+If this run started before a step existed in this skill, apply the current
+skill to the added slices.
+
 ## 7. Finish
 
 Once every slice has merged, or reached its authorized stopping point, open one
