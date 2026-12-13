@@ -365,17 +365,8 @@ communities during the build.
 
 ### Left open
 
-Proposals only; none is authorized.
-
-- Discussions answers 403 `CHAT_PHOTOS_DISABLED` to a stale photo send, while
-  Chat and Direct Messages answer 404. Aligning it changes what a member
-  reads.
-- The Communities Dashboard is not yet composed into one response.
-- The Community time zone select lists `Asia/Calcutta` and not `Asia/Kolkata`.
-- `reports.css` still sits in `libs/chat/web`, though the review screens are
-  in Community Admin.
-- The [CI plan](ci-and-monorepo-structure.md) still describes a single
-  `features` map.
+What the build left open is planned in
+[Community features follow-ups](community-features-follow-ups.md).
 
 ## Slices
 
