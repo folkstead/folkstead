@@ -17,6 +17,7 @@ import type { PlatformAuth } from "./auth/auth.js";
 import { CommunitiesModule, logoMaxBytes } from "#communities/api";
 import { ConversationsModule } from "#discussions/api";
 import { chatPhotoMaxBytes } from "#chat/contracts";
+import { profilePhotoMaxBytes } from "#contracts/profile-photo";
 import { openDatabase } from "./db/database.js";
 import { InvitationsModule } from "#invitations/api";
 import { MeetupsModule } from "#meetups/api";
@@ -63,7 +64,7 @@ class AppModule {
         directMessages, StaffModule.register(database.db, auth, config),
         UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth),
         communities, InvitationsModule.register(database.db, auth, config, mail, communities),
-        MembersModule.register(database.db, auth)],
+        MembersModule.register(database.db, auth, config)],
       controllers: [PlatformController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -140,6 +141,19 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
         response.status(413).json({ code: "CHAT_PHOTO_TOO_LARGE" });
       } else {
         response.status(400).json({ code: "INVALID_CHAT_PHOTO" });
+      }
+    });
+  });
+
+  const rawProfilePhoto = express.raw({ type: () => true, limit: profilePhotoMaxBytes, inflate: false });
+  server.put("/api/communities/:id/members/me/photo", (request, response, next) => {
+    rawProfilePhoto(request, response, (error?: unknown) => {
+      if (!error) {
+        next();
+      } else if (typeof error === "object" && "status" in error && error.status === 413) {
+        response.status(413).json({ code: "PROFILE_PHOTO_TOO_LARGE" });
+      } else {
+        response.status(400).json({ code: "INVALID_PROFILE_PHOTO" });
       }
     });
   });

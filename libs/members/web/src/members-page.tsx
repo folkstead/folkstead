@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { Community } from "@folkstead/contracts/community";
 import type { MemberDirectory } from "#members/contracts";
 import { Avatar, Chip, PageHeader } from "@folkstead/ui/controls";
+import { memberPhoto } from "#platform/web";
 
 export function MembersPage({ community, directory }: { community: Community; directory: MemberDirectory }) {
   const count = directory.members.length;
@@ -13,7 +14,7 @@ export function MembersPage({ community, directory }: { community: Community; di
       <ul className="member-list" aria-label="Members">
         {directory.members.map((member) => <li key={member.membershipId}>
           <Link to="/c/$slug/members/$membershipId" params={{ slug: community.slug, membershipId: member.membershipId }}>
-            <Avatar name={member.displayName} />
+            <Avatar name={member.displayName} photo={memberPhoto(community.id, member.membershipId, member.photoVersion)} />
             <span className="member-name">{member.displayName}{member.membershipId === directory.viewerMembershipId
               ? <span className="member-you"> (You)</span> : null}</span>
             {member.owner && <Chip tone="accent">Owner</Chip>}

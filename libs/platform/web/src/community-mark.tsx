@@ -31,3 +31,9 @@ export function communityLogo(community: Pick<Community, "id" | "hasLogo" | "log
   const path = communityPath(community.id) + "/logo";
   return urls.api(community.logoVersion ? path + "?v=" + encodeURIComponent(community.logoVersion) : path);
 }
+
+/** Where a member's photo is read in a community; undefined while they have none. The version changes with each new photo. */
+export function memberPhoto(communityId: string, membershipId: string, photoVersion: string | null | undefined) {
+  if (!photoVersion) return undefined;
+  return urls.api(communityPath(communityId) + "/members/" + encodeURIComponent(membershipId) + "/photo?v=" + encodeURIComponent(photoVersion));
+}

@@ -1,37 +1,22 @@
 import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, HttpException, Inject, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
-import sharp from "sharp";
 import { chatPhotoMaxBytes, chatPhotoMaxSide } from "#chat/contracts";
 import type { ChatFeed, ChatPhotoUpload } from "#contracts/chat";
 import type { Database } from "#platform/api";
 import { chatPhoto } from "./schema.js";
 import { ChatPhotoFiles, photoNotFound } from "./chat-photo-files.js";
 import { livePhoto, requirePhotosOn, requireUploadCapacity } from "./chat-photo-records.js";
-import { DATABASE } from "#platform/api";
+import { DATABASE, encodePhoto } from "#platform/api";
 import { ChatService } from "./chat.service.js";
-
-const formats = new Set(["jpeg", "png", "webp"]);
-// Phone cameras reach about 50 megapixels; anything past this is refused before it is decoded.
-const maxInputPixels = 100_000_000;
 
 function invalidPhoto() {
   return new BadRequestException({ code: "INVALID_CHAT_PHOTO" });
 }
 
 // Decodes, turns the image upright, drops every piece of metadata, and re-encodes it as WebP no larger than the limit.
-async function encode(data: Buffer) {
-  try {
-    const image = sharp(data, { failOn: "warning", limitInputPixels: maxInputPixels });
-    const metadata = await image.metadata();
-    if (!metadata.format || !formats.has(metadata.format) || (metadata.pages ?? 1) > 1) throw invalidPhoto();
-    const { data: encoded, info } = await image.rotate()
-      .resize({ width: chatPhotoMaxSide, height: chatPhotoMaxSide, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 82 }).toBuffer({ resolveWithObject: true });
-    return { encoded, width: info.width, height: info.height };
-  } catch {
-    throw invalidPhoto();
-  }
+function encode(data: Buffer) {
+  return encodePhoto(data, { kind: "fit", maxSide: chatPhotoMaxSide }, invalidPhoto);
 }
 
 function isUniqueViolation(error: unknown) {

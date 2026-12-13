@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
@@ -22,7 +24,7 @@ let secondCommunityId = "";
 let firstMembershipId = "";
 
 beforeAll(async () => {
-  app = await openFeatureTestApp((db, auth) => [MembersModule.register(db, auth), ProfileDatesModule.register(db, auth)]);
+  app = await openFeatureTestApp((db, auth) => [MembersModule.register(db, auth, { databasePath: join(tmpdir(), "folkstead-members-test.sqlite") }), ProfileDatesModule.register(db, auth)]);
   const ownerAccountId = app.register("members-owner@example.test");
   memberAccountId = app.register("members-user@example.test");
   secondMemberAccountId = app.register("members-second@example.test");

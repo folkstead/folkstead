@@ -27,7 +27,7 @@ const ids = [1, 2, 3, 4, 5].map((n) => "10000000-0000-4000-8000-00000000010" + n
 const date = (n: number, name: string) => ({ id: ids[n - 1] ?? "", name, type: "date" as const, format: "month-day" as const, value: "0" + n + "-01", audience: "community-members" as const });
 const profilePath = "/api/communities/" + community.id + "/members/" + riverId + "/profile";
 const profile: SharedMemberProfile = {
-  displayName: "River Stone", isViewer: false, owner: true,
+  displayName: "River Stone", photoVersion: null, isViewer: false, owner: true,
   // The layout order differs from the response order and from the ID order.
   fields: [date(4, "Fourth"), date(2, "Second"), date(1, "First"), date(3, "Third")],
   layout: { sections: [
@@ -93,6 +93,25 @@ it("opens a card with the first three shared fields in layout order, the Owner l
   await interact(() => link?.click());
   expect(navigate).toHaveBeenCalledWith("/c/sunday-table/members/" + riverId);
   expect(card()).toBeNull();
+});
+
+it("shows the sender's photo on the trigger and the card when they have one, and the initial otherwise", async () => {
+  const src = "/api/communities/" + community.id + "/members/" + riverId + "/photo?v=0123456789abcdef";
+  stubFetch(() => Response.json({ ...profile, photoVersion: "0123456789abcdef" }));
+  await render([{ ...message, author: { id: riverId, displayName: "River", photoVersion: "0123456789abcdef" } }]);
+  expect(trigger()?.querySelector(".avatar img")?.getAttribute("src")).toBe(src);
+  await open();
+  expect(card()?.querySelector(".avatar--lg img")?.getAttribute("src")).toBe(src);
+  expect(card()?.querySelector(".avatar--lg")?.textContent).toBe("");
+});
+
+it("shows the initial on the trigger and the card without a photo", async () => {
+  stubFetch(() => Response.json(profile));
+  await render([message]);
+  expect(trigger()?.querySelector(".avatar img")).toBeNull();
+  expect(trigger()?.querySelector(".avatar")?.textContent).toBe("R");
+  await open();
+  expect(card()?.querySelector(".avatar--lg img")).toBeNull();
 });
 
 it("shows only the fields the response holds and no Owner label for a member", async () => {

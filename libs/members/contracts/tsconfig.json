@@ -8,5 +8,8 @@
     "emitDeclarationOnly": true,
     "outDir": "../../../dist/out-tsc/libs/members/contracts"
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../../contracts" }
+  ]
 }

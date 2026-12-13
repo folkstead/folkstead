@@ -2,6 +2,7 @@ import { parsePhoneNumberFromString } from "libphonenumber-js/min";
 import type { CountryCode } from "libphonenumber-js/min";
 import { z } from "zod";
 import { displayNameSchema } from "#contracts/community";
+import { photoVersionSchema } from "#contracts/profile-photo";
 
 export const profileDateFormatSchema = z.enum(["month-day", "full-date"]);
 export const profileDateSharingSchema = z.enum(["only-me", "selected-members", "member-chooses", "selected-or-community"]);
@@ -247,6 +248,7 @@ export const selfProfileDatesSchema = z.strictObject({
   revision: revisionSchema,
   membershipId: stableIdSchema,
   displayName: displayNameSchema,
+  photoVersion: photoVersionSchema.nullable(),
   fields: z.array(z.discriminatedUnion("type", [
     selfDateFieldSchema, selfChoiceFieldSchema, selfTextFieldSchema, selfLinkFieldSchema, selfPhoneFieldSchema, selfEmailFieldSchema,
   ])),
@@ -260,6 +262,7 @@ const sharedAudienceSchema = z.enum(["selected-members", "community-members"]);
 
 export const sharedMemberProfileSchema = z.strictObject({
   displayName: displayNameSchema,
+  photoVersion: photoVersionSchema.nullable(),
   isViewer: z.boolean(),
   owner: z.boolean(),
   fields: z.array(z.discriminatedUnion("type", [

@@ -14,6 +14,7 @@ import type { TestInbox } from "../mail/mail.service.js";
 import { demoPersonas, demoPersonaSchema } from "../../../../libs/contracts/src/demo.js";
 import type { DemoPersona } from "../../../../libs/contracts/src/demo.js";
 import { communities } from "./demo-communities.js";
+import { seedDemoFaces } from "./demo-faces.js";
 import type { DemoAdmission } from "./admission.js";
 import { seedContent } from "./demo-content.js";
 import { seedAccounts } from "./seed-accounts.js";
@@ -30,7 +31,7 @@ export const demoResetTables = [
   schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,
   schema.meetupChangeNotice, schema.meetupFeedback, schema.meetupMutation, schema.meetupRsvp, schema.meetup, schema.threadOutcome, schema.replyMention, schema.threadMention, schema.reply, schema.thread,
   schema.accountUsualTimes, schema.profileRequiredDismissal, schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
-  platformSchema.communityLogo, schema.invitation, platformSchema.membership, platformSchema.community,
+  platformSchema.communityLogo, schema.invitation, platformSchema.memberPhoto, platformSchema.membership, platformSchema.community,
   schema.session, schema.account, schema.verification, platformSchema.user,
 ];
 
@@ -61,19 +62,22 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
     if (stat && (stat.isSymbolicLink() || !stat.isDirectory())) throw new Error("Demo logos must use an ordinary directory");
     return Boolean(stat);
   }
-  const photoDirectory = resolve(dirname(config.databasePath), "chat-photos");
-  // Chat photos live in one directory for each community; a demo reset removes them all, as it removes the rows that name them.
+  const photoDirectories = ["chat-photos", "profile-photos"].map((name) => resolve(dirname(config.databasePath), name));
+  // Chat photos and profile photos live in one directory for each community; a demo reset removes them all, as it removes the rows that name them.
   async function removePhotos() {
-    const stat = await lstat(photoDirectory).catch((error: unknown) => {
-      if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return undefined;
-      throw error;
-    });
-    if (!stat) return;
-    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error("Demo chat photos must use an ordinary directory");
-    await rm(photoDirectory, { recursive: true, force: true });
+    for (const photoDirectory of photoDirectories) {
+      const stat = await lstat(photoDirectory).catch((error: unknown) => {
+        if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return undefined;
+        throw error;
+      });
+      if (!stat) continue;
+      if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error("Demo photos must use ordinary directories");
+      await rm(photoDirectory, { recursive: true, force: true });
+    }
   }
   async function seed(reset: boolean) {
     const hashed = await passwordHash;
+    let seededAccounts: ReadonlyMap<string, string> | undefined;
     const oldFiles = reset && await ordinaryLogoDirectory()
       ? (await readdir(logoDirectory)).filter((file) => file.endsWith(".webp") && z.uuid().safeParse(file.slice(0, -5)).success)
       : [];
@@ -99,6 +103,7 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
       }
       const now = new Date();
       const accounts = seedAccounts(tx, now, hashed);
+      seededAccounts = accounts;
       const joinedAt = new Date(now.getTime() - 60 * 24 * 3_600_000);
       for (const example of communities) {
         const { id, members } = seedCommunity(tx, example, accounts, joinedAt);
@@ -107,6 +112,8 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
     }, { behavior: "immediate" });
     if (reset) inbox?.messages.splice(0);
     if (reset) await removePhotos();
+    // Faces are files, so they are stored once the rows exist; a missing face leaves the person with their initial.
+    if (seededAccounts) await seedDemoFaces(db, config.databasePath, seededAccounts);
     for (const file of oldFiles) {
       await ordinaryLogoDirectory();
       await rm(resolve(logoDirectory, file), { force: true });

@@ -5,7 +5,7 @@ import { sharedMemberProfileSchema } from "#profile-dates/contracts";
 import type { SharedMemberProfile } from "#profile-dates/contracts";
 import { Avatar, Button, Chip, InlineError, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { api, ApiError, communityPath, useLoad } from "#platform/web";
+import { api, ApiError, communityPath, memberPhoto, useLoad } from "#platform/web";
 import { ProfileFieldValue } from "#profile-dates/web";
 import { clientLink } from "./chat-links";
 
@@ -67,7 +67,7 @@ function SenderCardDialog({ community, membershipId, name, slug, navigate, close
       if (clicked) close(true);
     }}>
     <div className="chat-sender-card-header">
-      <Avatar name={name} size="lg" />
+      <Avatar name={name} size="lg" photo={memberPhoto(community, membershipId, profile?.photoVersion)} />
       <h2 id={headingId}>{profile?.displayName ?? name}</h2>
       {profile?.owner && <Chip tone="accent">Owner</Chip>}
       <Button ref={closeButton} variant="quiet" className="chat-action-sheet-close" aria-label="Close" title="Close" onClick={() => close(true)}><Icon name="x" /></Button>
@@ -93,11 +93,12 @@ function SenderCardDialog({ community, membershipId, name, slug, navigate, close
 }
 
 /** The sender's avatar and name as one button that opens a short profile summary over Chat. */
-export function SenderCard({ community, slug, membershipId, name, navigate }: {
+export function SenderCard({ community, slug, membershipId, name, photoVersion, navigate }: {
   community: string;
   slug: string;
   membershipId: string;
   name: string;
+  photoVersion?: string | null | undefined;
   navigate: ((url: string) => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
@@ -118,7 +119,7 @@ export function SenderCard({ community, slug, membershipId, name, navigate }: {
         pressedAt.current = undefined;
         if (!held) setOpen(true);
       }}>
-      <Avatar name={name} />
+      <Avatar name={name} photo={memberPhoto(community, membershipId, photoVersion)} />
       <span className="author">{name}</span>
     </button>
     {open && createPortal(<SenderCardDialog community={community} membershipId={membershipId} name={name} slug={slug} navigate={navigate}

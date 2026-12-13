@@ -10,3 +10,5 @@ export type { MailService, Message } from "./mail.js";
 export { activeCommunityAccount, activeCommunityMember, MembershipGuard, missingCommunity } from "./membership.guard.js";
 export { validation } from "./validation.js";
 export { comparableDisplayName } from "./display-names.js";
+export { CommunityPhotoFiles, encodePhoto, photoVersion } from "./community-photos.js";
+export type { PhotoShape } from "./community-photos.js";

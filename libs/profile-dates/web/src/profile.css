@@ -13,6 +13,17 @@
   .profile-facts > div { display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: var(--space-4); align-items: baseline; }
 }
 
+/* Profile photo */
+.profile-photo { display: flex; align-items: center; gap: var(--space-4); }
+.photo-dialog { position: fixed; inset: 0; margin: auto; width: min(100% - 2rem, 26rem); max-height: 90dvh; padding: var(--space-4); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); box-shadow: var(--elevation-3); overscroll-behavior: contain; }
+.photo-dialog[open] { display: grid; gap: var(--space-3); align-content: start; }
+.photo-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.photo-dialog h2 { margin: 0; font-size: 1.125rem; }
+.photo-crop-frame { position: relative; overflow: hidden; width: min(100%, 18rem); aspect-ratio: 1; margin-inline: auto; border-radius: var(--radius-md); background: var(--muted); touch-action: none; cursor: grab; user-select: none; }
+.photo-crop-frame > img { position: absolute; max-width: none; pointer-events: none; }
+.photo-slider { display: grid; gap: var(--space-1); font-weight: 600; }
+.photo-slider > input { width: 100%; min-height: 44px; accent-color: var(--primary); }
+
 /* Edit Profile */
 .profile-field { max-width: 34rem; padding-block: var(--space-4); border-top: 1px solid var(--border); }
 .panel > .profile-field:first-of-type, .panel > .stack > .profile-field:first-of-type, .panel > h2 + .profile-field { border-top: 0; }

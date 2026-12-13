@@ -212,7 +212,7 @@ The slice covers:
 
 ### Slice 3 · Profile photos
 
-- **Status:** proposed
+- **Status:** merged in #224
 - **Depends on:** Slice 1
 - **Parity:** D2
 
@@ -226,11 +226,136 @@ The slice covers:
   get a photorealistic AI-generated face of someone who does not exist. Each
   face matches the gender usually associated with the first name, so Jan and
   Yuki are women. Val M, Leeanne K, Kamila P, Cheryl A, and Sue G keep their
-  initials, which keeps the no-photo case visible, and every person who can
-  sign in from the demo page has a photo. The same face is used in every
+  initials, which keeps the no-photo case visible, and every other person who
+  can sign in from the demo page has a photo. The same face is used in every
   community the person belongs to. The images are bundled with the demo seed
   and stored through the same protected upload path as member photos, so they
   pass the same access checks. Only the demo seed adds them.
+
+#### Implementation plan
+
+Authorized on Dec 12, 2026, in the folkstead-build run that also started
+Slice 2.
+
+*Storage and access.*
+
+- The image checks and file handling that Chat photos use move into one shared
+  helper in `#platform/api`, and Chat photos and profile photos both call it.
+  It checks for JPEG, PNG or WebP, turns the image upright, drops metadata,
+  re-encodes as WebP, and stores files in one directory for each community
+  under a random key. Profile photos are stored under `profile-photos/`, beside
+  `chat-photos/`.
+- A `member_photo` table holds one row for each membership: the community, the
+  membership, the storage key, and the last upload's client key and
+  fingerprint. A photo's version is a short hash of its storage key, as for
+  the community logo.
+- `PUT /api/communities/:id/members/me/photo` takes the raw image, at most
+  8 MB, with the crop in the query string. The crop is `x`, `y` and `size`,
+  each a fraction from 0 to 1 of the upright image: `x` of its width, `y` of
+  its height, and `size` of its shorter side. The square must fit inside the
+  image. The server crops, resizes to 320 px square, and stores the result.
+  An upload repeated with the same client key and image returns the stored
+  photo without changing it. The same key with a different image is a
+  conflict.
+- `DELETE /api/communities/:id/members/me/photo` removes the photo, and
+  removing a photo that's already gone also succeeds. Replacing or removing a
+  photo deletes the old file after the row changes.
+- `GET /api/communities/:id/members/:membershipId/photo` returns the image only
+  when both the viewer and the photo's owner are active members of that
+  community. Every refusal, including a suspended, former or other-community
+  member, returns the same not-found answer as a missing photo. Responses use
+  `Cache-Control: private, max-age=300`, as Chat photos do. The address carries
+  `?v=` with the version, so a new photo is fetched straight away.
+- Only the owner of a membership can change its photo. The routes act on the
+  caller's own membership and take no membership ID.
+- A demo reset removes the profile photo files along with the Chat photo files.
+
+*Where the photo shows.* `photoVersion` (null when there is none) is added to
+the directory entries, the shared profile, the member's own profile, and a
+Chat message's author. A message author's field is optional, so existing
+clients still compile. The shared `Avatar` gains an optional photo address. It
+shows the photo with an empty `alt`, because the name always appears beside
+it, and it falls back to the initial when there is no photo or the image fails
+to load, for example after the photo was removed. The photo appears in the
+directory, on the full profile, in Chat message author lines (your own
+included), and in the sender card.
+
+*Adding a photo.* A **Profile photo** group at the top of the member's own
+**Profile** page shows the current photo or initial, with **Add photo**, or
+**Change photo** and **Remove photo**. Choosing a file opens a crop dialog:
+the image in a square frame, a **Zoom** slider, and **Horizontal position**
+and **Vertical position** sliders. All of them are native range inputs, so
+the crop works from the keyboard. The frame can also be dragged with a pointer
+or finger. The dialog fits a phone screen and has **Save photo** and
+**Cancel**. Saving shows the shared transient confirmation. Errors stay inline
+in the dialog, and the upload retries with the same client key. Before
+uploading, the client checks the file type and the 8 MB limit, with the same
+messages the server gives.
+
+*Demo seed.* The seed has a fixed list from each person's name to a face file
+in `apps/api/src/demo/faces/`. It stores each face through the same upload
+path, centre-cropped, for every membership that person has. A missing file is
+skipped, so the seed still works with initials. The list gives faces to 20
+people (17 women and Kyle G, John C and Dylan H) and leaves Val M, Leeanne K,
+Kamila P, Cheryl A and Sue G on initials.
+
+Decided by the user on Dec 12, 2026:
+
+- **The 80/20 split stays**: 20 faces, and 5 people on initials. It mirrors
+  a real community, where some members never add a photo, and it keeps both
+  the photo and no-photo cases testable now and later. The demo seed test and
+  the browser journey each check at least one person on each side, so a later
+  change can't quietly drop either case.
+- **Val M keeps initials**, following the explicit list. The slice text said
+  every person who can sign in has a photo, which conflicted with that list.
+  It now says every other sign-in persona does, so Val M is the persona for
+  trying a first photo.
+- **The faces are generated for Folkstead** with an openly licensed model,
+  because no ready-made set had a clear license to redistribute (see Open
+  questions). Neither stock nor scraped faces are used. Each output is
+  re-encoded through the server's own upload pipeline, so it ships as a
+  320 px square WebP.
+- **Sources checked first.** Wikimedia Commons faces marked `PD-algorithm`
+  gave only two usable adults. SFHQ's MIT license covers its code, not
+  clearly its images. p1atdev/nobodies (CC0) has only women. Small MIT sets
+  were 224 px or trained on research-only data. Generated Photos, Pexels and
+  Unsplash forbid redistribution or are not free.
+- **How the faces were made.** Stable Diffusion XL base 1.0, revision
+  `462165984030d82259a11f4367a4eed129e94a7b`, under the CreativeML Open
+  RAIL++-M license, which allows commercial use and redistribution of
+  outputs. It ran locally with fp16 weights at 1024 px, 32 steps, and
+  guidance 6. Two seeds were made for each person and one was picked. The
+  prompt and settings are in `apps/api/src/demo/faces/generate.py`, and the
+  folder's `README.md` records the method.
+
+**Reference record.** Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee),
+source inspected, not run.
+
+| Behavior | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| The server validates and re-encodes the photo, dropping metadata | [`server/src/profile-photo.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/profile-photo.ts) (`profilePhoto`) | Yes | WebP at 320 px, stored as a file rather than in the database, using the protected upload path Chat photos already use |
+| The photo address carries a version, so a change shows at once | [`server/src/profile-photo.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/profile-photo.ts) (`photoUrl`, `storePhoto`) | Yes | The version is a query parameter on one route for each membership |
+| Only signed-in crew members can load a photo | [`server/src/members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L713-L722) (`crewPhoto`) | Yes | Scoped to one community's active members; other answers are not found |
+| Choose, change or remove a photo on the profile page | [`client/src/profile.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/profile.tsx#L340-L370) (`ProfilePhotoPicker`) | Yes | Each change saves on its own, without the profile form's Save button |
+| The client crops to a square | [`client/src/profile-photo.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/profile-photo.ts) (`preparePhoto`) | Partly | Virtue Crew always crops the centre. Folkstead lets the member move and zoom the square, and the server does the crop |
+| An avatar shows the photo or the member's initial | [`client/src/profile.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/profile.tsx#L349) (`Avatar` with `photoUrl`) | Yes | Also falls back to the initial when the image fails to load |
+| Seeded demo photos | [`server/src/profile-photo.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/profile-photo.ts) (`is_seeded`) | Partly | Seeded photos go through the same upload path as members' photos, and no flag marks them |
+
+**Verification.** Contract tests: the crop fields and the square-fits check.
+API tests: type and size refused; the stored file is 320 px WebP without
+metadata; the crop is applied; a retry with the same key is idempotent, and
+the same key with a different image conflicts; the old file is removed on
+replace and on remove; only the caller's own membership is changed; a
+suspended member, a former member, and a member of another community get not
+found; `photoVersion` appears in the directory, the shared profile, and Chat
+authors. Web tests: the avatar shows the initial without a photo and after an
+image error; add, replace and remove; the crop sliders change the crop sent.
+Demo seed test: with faces present, the 20 listed people have photos in every
+community and the five named keep their initials; with none present, the seed
+still succeeds. Browser journey, at phone and desktop widths: add a photo with
+a crop; see it in the directory, on the profile, beside your Chat messages,
+and in another member's sender card; then remove it and see the initial.
 
 ### Slice 4 · Formatting
 
@@ -891,5 +1016,3 @@ Each slice starts with failing checks for its acceptance cases. Across slices:
 
 - The hour and editions of the daily roundup that an owner can choose.
 - Who writes Folkstead's tip library, and its first wording.
-- Where the demo seed's AI-generated faces come from, and whether their license
-  allows bundling them in the repository (Slice 3).

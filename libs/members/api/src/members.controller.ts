@@ -1,13 +1,24 @@
-import { Body, Controller, Get, Inject, Param, Patch, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Patch, Put, Query, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
+import { BadRequestException } from "@nestjs/common";
+import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
+import { profilePhotoCropSchema } from "#contracts/profile-photo";
 import { updateMemberAccessSchema } from "#members/contracts";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MembersService } from "./members.service.js";
+import { ProfilePhotoService } from "./profile-photo.service.js";
+
+function operationKey(request: Request) {
+  return validation(createOperationSchema, { operationKey: request.get(createOperationHeader) }).operationKey;
+}
 
 @Controller("api/communities/:id/members")
 @UseGuards(SessionGuard)
 export class MembersController {
-  constructor(@Inject(MembersService) private readonly members: MembersService) {}
+  constructor(
+    @Inject(MembersService) private readonly members: MembersService,
+    @Inject(ProfilePhotoService) private readonly photos: ProfilePhotoService,
+  ) {}
 
   @Get()
   list(@Req() request: Request, @Param("id") id: string) {
@@ -32,5 +43,25 @@ export class MembersController {
       membershipId,
       validation(updateMemberAccessSchema, body),
     );
+  }
+
+  @Put("me/photo")
+  setPhoto(@Req() request: Request, @Param("id") id: string, @Query() query: unknown, @Body() data: unknown) {
+    const crop = profilePhotoCropSchema.safeParse(query);
+    if (!crop.success) throw new BadRequestException({ code: "INVALID_PROFILE_PHOTO" });
+    return this.photos.upload(platformAccount(request).id, id, operationKey(request), crop.data, data);
+  }
+
+  @Delete("me/photo")
+  @HttpCode(204)
+  async removePhoto(@Req() request: Request, @Param("id") id: string) {
+    await this.photos.remove(platformAccount(request).id, id);
+  }
+
+  // Private: only the viewer's own browser may keep it. Access is checked on every request.
+  @Get(":membershipId/photo")
+  @Header("Cache-Control", "private, max-age=300")
+  async photo(@Req() request: Request, @Param("id") id: string, @Param("membershipId") membershipId: string) {
+    return new StreamableFile(await this.photos.read(platformAccount(request).id, id, membershipId), { type: "image/webp" });
   }
 }

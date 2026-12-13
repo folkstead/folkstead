@@ -451,6 +451,8 @@ jobs:
           cp package.json pnpm-lock.yaml pnpm-workspace.yaml "$release/"
           cp -R dist/api dist/web "$release/dist/"
           cp -R apps/api/migrations "$release/apps/api/"
+          mkdir -p "$release/apps/api/src/demo"
+          cp -R apps/api/src/demo/faces "$release/apps/api/src/demo/"
           printf '%s\n' "$GITHUB_SHA" > "$release/release.txt"
           # Production dependencies only, including the native SQLite and image
           # modules for this runner's platform, copied out of the shared store.

@@ -1,7 +1,8 @@
 import type { ChatMessage, SharedThread } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
-import { urls } from "#platform/web";
+import { Avatar } from "@folkstead/ui/controls";
+import { memberPhoto, urls } from "#platform/web";
 import { MeetupStatus, MeetupTime } from "#meetups/web";
 import { MessageBubble } from "./chat-message";
 import { ChatPhoto } from "./chat-photo";
@@ -96,9 +97,9 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
       {(message.edited || message.pinned) && !message.removed && <p className="chat-message-meta">{markers}</p>}
     </> : <p className="chat-message-meta">
       {message.author && !message.isOwn
-        ? <SenderCard community={community.id} slug={community.slug} membershipId={message.author.id} name={name} navigate={navigate} />
+        ? <SenderCard community={community.id} slug={community.slug} membershipId={message.author.id} name={name} photoVersion={message.author.photoVersion} navigate={navigate} />
         : <>
-          <span className="avatar" aria-hidden="true">{Array.from(name)[0]}</span>
+          <Avatar name={name} photo={message.author ? memberPhoto(community.id, message.author.id, message.author.photoVersion) : undefined} />
           <span className="author">{name}</span>
         </>}
       {markers}
