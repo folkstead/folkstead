@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test as base, type Page } from "@playwright/test";
 import { chatMessageSchema, chatReadPositionSchema } from "../../../libs/contracts/src/chat.js";
 import type { ChatFeed } from "../../../libs/contracts/src/chat.js";
-import { memberAccessListSchema } from "../../../libs/contracts/src/members.js";
+import { memberAccessListSchema } from "#members/contracts";
 import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
 
 const phone = { width: 390, height: 844 };

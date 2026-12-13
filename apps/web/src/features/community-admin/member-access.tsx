@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import {
   memberAccessEntrySchema,
   memberAccessListSchema,
-} from "@folkstead/contracts/members";
-import type { MemberAccessEntry, MemberAccessList } from "@folkstead/contracts/members";
+} from "#members/contracts";
+import type { MemberAccessEntry, MemberAccessList } from "#members/contracts";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Chip, InlineError, Segmented } from "@folkstead/ui/controls";
 import { api, ApiError, communityPath } from "#platform/web";

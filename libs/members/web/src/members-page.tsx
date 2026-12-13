@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { Community } from "@folkstead/contracts/community";
-import type { MemberDirectory } from "@folkstead/contracts/members";
+import type { MemberDirectory } from "#members/contracts";
 import { Avatar, Chip, PageHeader } from "@folkstead/ui/controls";
 
 export function MembersPage({ community, directory }: { community: Community; directory: MemberDirectory }) {

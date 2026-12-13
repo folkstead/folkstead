@@ -11,6 +11,7 @@
   // only its own files. See "Before Slice 11" in docs/plans/ci-and-monorepo-structure.md.
   "references": [
     { "path": "../../libs/contracts" },
-    { "path": "../../libs/communities/contracts" }
+    { "path": "../../libs/communities/contracts" },
+    { "path": "../../libs/members/contracts" }
   ]
 }

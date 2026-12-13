@@ -6,7 +6,7 @@ import {
   directChangesSchema, directConversationSchema, directMessagePageSchema, directMessageSchema,
 } from "@folkstead/contracts/direct-message";
 import type { DirectConversation, DirectMessage, DirectMessagePage } from "@folkstead/contracts/direct-message";
-import type { MemberDirectory } from "@folkstead/contracts/members";
+import type { MemberDirectory } from "#members/contracts";
 import { Button, ChevronIcon, EmptyState, Field, InlineError, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
 import { accessDenied, api, ApiError, communityPath, NoticeContext, skeletonCount, useCreateOperation } from "#platform/web";
 import { clientLink, conversationUrl, messagesUrl } from "./chat-links";

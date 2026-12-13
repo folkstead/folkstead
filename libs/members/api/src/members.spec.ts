@@ -1,50 +1,38 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { memberAccessListSchema, memberDirectorySchema } from "../../../../libs/contracts/src/members.js";
-import { profileDateEntry, profileDateField, profileDateSettings } from "#profile-dates/api";
-import { openTestApp } from "../testing/test-app.js";
+import { memberAccessListSchema, memberDirectorySchema } from "#members/contracts";
+import { profileDateEntry, profileDateField, profileDateSettings, ProfileDatesModule } from "#profile-dates/api";
+import { openFeatureTestApp } from "#platform/api-testing";
+import type { FeatureTestApp } from "#platform/api-testing";
 import { membership, user } from "#platform/api/schema";
-import type { TestApp } from "../testing/test-app.js";
+import { MembersModule } from "./members.module.js";
 
-let app: TestApp;
+// What suspension does to the rest of the app (discussions, invitations) is checked with the whole app in
+// apps/api/src/members/member-suspension.spec.ts.
+let app: FeatureTestApp;
 let owner = "";
 let memberAccountId = "";
 let secondMemberAccountId = "";
+let unverifiedAccountId = "";
+let revokedAccountId = "";
 let accessFixtureAccountId = "";
 let firstCommunityId = "";
 let secondCommunityId = "";
 let firstMembershipId = "";
 
 beforeAll(async () => {
-  app = await openTestApp();
-  await app.register("members-owner@example.test");
-  await app.register("members-user@example.test");
-  await app.register("members-second@example.test");
-  await app.register("members-unverified@example.test", false);
-  await app.register("members-revoked@example.test");
-  await app.register("members-access-fixture@example.test");
-  owner = await app.signIn("members-owner@example.test");
-  const account = app.db.select({ id: user.id }).from(user).where(eq(user.email, "members-user@example.test")).get();
-  if (!account) throw new Error("Missing member fixture account");
-  memberAccountId = account.id;
-  const secondAccount = app.db.select({ id: user.id }).from(user).where(eq(user.email, "members-second@example.test")).get();
-  if (!secondAccount) throw new Error("Missing second member fixture account");
-  secondMemberAccountId = secondAccount.id;
-  const accessFixture = app.db.select({ id: user.id }).from(user).where(eq(user.email, "members-access-fixture@example.test")).get();
-  if (!accessFixture) throw new Error("Missing access fixture account");
-  accessFixtureAccountId = accessFixture.id;
-  async function create(name: string) {
-    const response = await app.request("/api/communities", {
-      cookie: owner, headers: { "idempotency-key": randomUUID() },
-      json: { name, purpose: "Spend time together", guidelines: "Be kind", displayName: "Organizer", theme: "grove" },
-    });
-    expect(response.status).toBe(201);
-    return communitySchema.parse(await response.json()).id;
-  }
-  firstCommunityId = await create("Members first");
-  secondCommunityId = await create("Members second");
+  app = await openFeatureTestApp((db, auth) => [MembersModule.register(db, auth), ProfileDatesModule.register(db, auth)]);
+  const ownerAccountId = app.register("members-owner@example.test");
+  memberAccountId = app.register("members-user@example.test");
+  secondMemberAccountId = app.register("members-second@example.test");
+  unverifiedAccountId = app.register("members-unverified@example.test");
+  app.db.update(user).set({ emailVerified: false }).where(eq(user.id, unverifiedAccountId)).run();
+  revokedAccountId = app.register("members-revoked@example.test");
+  accessFixtureAccountId = app.register("members-access-fixture@example.test");
+  owner = app.signIn("members-owner@example.test");
+  firstCommunityId = app.createCommunity(ownerAccountId, "Members first", "Organizer");
+  secondCommunityId = app.createCommunity(ownerAccountId, "Members second", "Organizer");
   firstMembershipId = randomUUID();
   app.db.insert(membership).values({
     id: firstMembershipId, communityId: firstCommunityId, accountId: memberAccountId,
@@ -58,17 +46,13 @@ it("returns only active verified members in deterministic case-insensitive order
     id: secondMembershipId, communityId: firstCommunityId, accountId: secondMemberAccountId,
     displayName: "Ada", role: "member", createdAt: new Date(),
   }).run();
-  const unverified = app.db.select({ id: user.id }).from(user).where(eq(user.email, "members-unverified@example.test")).get();
-  if (!unverified) throw new Error("Missing unverified fixture account");
-  const revoked = app.db.select({ id: user.id }).from(user).where(eq(user.email, "members-revoked@example.test")).get();
-  if (!revoked) throw new Error("Missing revoked fixture account");
   app.db.insert(membership).values({
-    id: randomUUID(), communityId: firstCommunityId, accountId: unverified.id,
+    id: randomUUID(), communityId: firstCommunityId, accountId: unverifiedAccountId,
     displayName: "Hidden", role: "member", createdAt: new Date(),
   }).run();
   const revokedMembershipId = randomUUID();
   app.db.insert(membership).values({
-    id: revokedMembershipId, communityId: firstCommunityId, accountId: revoked.id,
+    id: revokedMembershipId, communityId: firstCommunityId, accountId: revokedAccountId,
     displayName: "Revoked", role: "member", status: "revoked", createdAt: new Date(),
   }).run();
   const response = await app.request(`/api/communities/${firstCommunityId}/members`, { cookie: owner });
@@ -82,19 +66,19 @@ it("returns only active verified members in deterministic case-insensitive order
   const secondDirectory = await app.request(`/api/communities/${secondCommunityId}/members`, { cookie: owner });
   expect(memberDirectorySchema.parse(await secondDirectory.json()).members.map(({ displayName }) => displayName)).toEqual(["Organizer"]);
 
-  const member = await app.signIn("members-user@example.test");
+  const member = app.signIn("members-user@example.test");
   const memberDirectory = await app.request(`/api/communities/${firstCommunityId}/members`, { cookie: member });
   expect(memberDirectory.status).toBe(200);
   expect(memberDirectorySchema.parse(await memberDirectory.json())).toEqual({ ...directory, viewerMembershipId: firstMembershipId });
   expect((await app.request(`/api/communities/${secondCommunityId}/members`, { cookie: member })).status).toBe(404);
 
-  const revokedViewer = await app.signIn("members-revoked@example.test");
+  const revokedViewer = app.signIn("members-revoked@example.test");
   expect((await app.request(`/api/communities/${firstCommunityId}/members`, { cookie: revokedViewer })).status).toBe(404);
   expect((await app.request(`/api/communities/${firstCommunityId}/members`)).status).toBe(401);
 });
 
 it("lets owners suspend and restore ordinary members without losing profile sharing", async () => {
-  const member = await app.signIn("members-user@example.test");
+  const member = app.signIn("members-user@example.test");
   const secondCommunityMembershipId = randomUUID();
   app.db.insert(membership).values({
     id: secondCommunityMembershipId, communityId: secondCommunityId, accountId: memberAccountId,
@@ -136,15 +120,8 @@ it("lets owners suspend and restore ordinary members without losing profile shar
   expect(suspendedDirectory.members.some(({ membershipId }) => membershipId === firstMembershipId)).toBe(false);
   expect((await app.request(`/api/communities/${firstCommunityId}/members/${firstMembershipId}/profile`, { cookie: owner })).status).toBe(404);
   expect((await app.request(`/api/communities/${firstCommunityId}/profile-dates/me`, { cookie: member })).status).toBe(404);
-  expect((await app.request(`/api/communities/${firstCommunityId}/threads`, {
-    cookie: member, headers: { "idempotency-key": randomUUID() }, json: { title: "Blocked", body: "Blocked" },
-  })).status).toBe(404);
   expect((await app.request(`/api/communities/${secondCommunityId}/profile-dates/me`, { cookie: member })).status).toBe(200);
 
-  const memberEmail = "members-user@example.test";
-  expect((await app.request(`/api/communities/${firstCommunityId}/invitations/generate`, {
-    cookie: owner, json: { email: memberEmail },
-  })).status).toBe(409);
   expect((await app.request(`/api/communities/${firstCommunityId}/members/${firstMembershipId}/access`, {
     method: "PATCH", cookie: owner, json: { status: "active", expectedAccessVersion: 0 },
   })).status).toBe(409);

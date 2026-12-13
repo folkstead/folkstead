@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Inject, Param, Patch, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { updateMemberAccessSchema } from "../../../../libs/contracts/src/members.js";
+import { updateMemberAccessSchema } from "#members/contracts";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MembersService } from "./members.service.js";
 

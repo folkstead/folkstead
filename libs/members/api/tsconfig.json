@@ -1,0 +1,22 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "types": ["node"],
+    // Emits declarations for the projects that import this one (see "Before Slice 11" in docs/plans/ci-and-monorepo-structure.md).
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "../../../dist/out-tsc/libs/members/api"
+  },
+  "include": ["src/**/*.ts", "vitest.config.ts"],
+  "references": [
+    { "path": "../../platform/api" },
+    { "path": "../../platform/api-testing" },
+    { "path": "../../contracts" },
+    { "path": "../contracts" },
+    { "path": "../../profile-dates/api" },
+    { "path": "../../profile-dates/contracts" }
+  ]
+}

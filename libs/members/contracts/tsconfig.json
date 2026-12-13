@@ -1,0 +1,12 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "types": ["node"],
+    // Emits declarations for the projects that import this one (see "Before Slice 11" in docs/plans/ci-and-monorepo-structure.md).
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "../../../dist/out-tsc/libs/members/contracts"
+  },
+  "include": ["src/**/*.ts"]
+}
