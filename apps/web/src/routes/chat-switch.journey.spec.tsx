@@ -40,7 +40,7 @@ function mockCommunity(features: readonly string[], extra: Handler = () => Respo
 }
 const isChatRequest = (path: string) => /\/(chat|chat-arrivals|direct-messages)(\/|\?|$)/.test(path);
 const chatRequests = (fetcher: ReturnType<typeof mockCommunity>) => fetcher.mock.calls.map(([path]) => String(path)).filter(isChatRequest);
-const chatLinks = () => Array.from(container.querySelectorAll("nav a")).filter((link) => link.textContent === "Chat");
+const chatLinks = () => Array.from(container.querySelectorAll("nav a")).filter((link) => link.textContent?.trim() === "Chat");
 const headings = () => Array.from(container.querySelectorAll("h2")).map((heading) => heading.textContent);
 const link = (text: string) => Array.from(container.querySelectorAll("a")).find((candidate) => candidate.textContent === text);
 
