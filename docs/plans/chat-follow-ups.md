@@ -962,9 +962,11 @@ The slice covers:
 
 ### Slice 12 · Profile Date celebrations
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 9
 - **Parity:** C15, D5
+
+Authorized on Dec 12, 2026.
 
 The slice covers:
 
@@ -978,6 +980,118 @@ The slice covers:
   with a month-end date clamped to the shorter month.
 - Withdrawing consent, leaving, or suspension stops future celebrations.
   Posts already made stay, as other messages do.
+
+**Details settled for this slice**
+
+- *Which fields.* Only active Date fields with a full date can be celebrated.
+  A month-and-day date (a birthday) has no year to count weeks or months from.
+- *Owner settings.* Automatic Posts gains a **Milestone Celebrations** form
+  below the notice switches: On and Off radios and a **Celebrated date**
+  select listing the eligible fields. On needs a field. It saves with the
+  same expected-value conflict check and saved confirmation as the notices,
+  and never bumps the Profile Dates layout revision. Celebrations start off in
+  every community. The settings are profile data, in a new
+  `profile_celebration_settings` table (one row per community, `celebrations`
+  `on` or `off`, and the field, with a composite foreign key to it; no row
+  means off), read and written by the Profile Dates service at `GET` and
+  `PUT /communities/:id/profile-dates/celebrations`, owner only.
+- *Consent.* A row in `profile_celebration_consent`, one for each community,
+  membership, and field, removed with either. It is given and withdrawn on
+  Edit Profile with a **Celebrate my milestones in Community Chat** switch
+  directly under the celebrated date, saved on its own at
+  `PUT /communities/:id/profile-dates/me/:fieldId/celebration`, with its
+  pending state inside the switch and errors inline. Its hint says what a
+  post shares: "Posts a celebration in Community Chat on your milestones, so
+  members can work out your date even if it is private. Posts already made
+  stay." The switch appears whenever a celebrated field is chosen, under that
+  field, and says when celebrations are paused, so a member can always
+  withdraw. Withdrawing is always accepted; consent is refused for a field
+  that is not the celebrated one. Only the member sees their consent. Sharing
+  the date and consenting stay separate, and editing or clearing the date keeps
+  the consent.
+- *Changing the celebrated field* removes every consent for the old field in
+  the same transaction, as turning off a field's sharing does, so choosing it
+  again later celebrates nobody until each member consents again. Archiving
+  the celebrated field does the same and turns celebrations off. Turning the
+  switch off keeps consents: it pauses posting.
+- *The card.* A celebration is a Community Chat entry whose author is the
+  member celebrated, served as a notice of kind `celebration`. Unlike other
+  notices, members can react to it and reply to it; it cannot be edited,
+  removed, pinned, or reported, even by its author, and it never counts as
+  unread, rings, or appears on Home. It reads "Congratulations, Dana!" and
+  "1 year since their Sober Date", with a party icon and the **Celebration**
+  kind label, in the Chat card style. It shows the member's current name, the
+  milestone, and the field's current name, never the date. A reply quotes it as
+  "Celebrating Dana: 1 year".
+- *Storage.* SQLite cannot change `chat_message`'s notice shape check without
+  rebuilding the table (see migration 0025), so the notice columns stay null and
+  a new nullable `card_kind` column, with its own check, marks the row. Every
+  query that treats notices as not messages also excludes `card_kind`, except
+  reactions and quotes. `chat_celebration` records the community, the message,
+  the member, the field, the date it counted from, the celebration day, and the
+  milestone (`week`, `month`, or `year` and a count).
+- *One post each.* Two unique indexes: one per member, field, starting date,
+  and milestone, so a member who resets their date is celebrated again from
+  the new date; and one per member, field, and celebration day, so repeated
+  date edits never post more than one card a day. When week four and month one
+  fall on the same day, the month wins, as in Virtue Crew.
+- *When it posts.* At 9:00 in the community time zone on the milestone day. A
+  celebration day runs from 9:00 to 9:00 the next morning, so something that
+  becomes due later, by a consent, a date edit, the switch, or a restart, still
+  posts until the next morning, and an outage overnight loses nothing.
+- *Publisher.* A `celebrations` source registered with `ScheduledPosts`.
+  Profile Dates owns the eligibility rule: one read returns the consenting,
+  active members with a value in an active celebrated field in a community with
+  celebrations on, with that community's zone. Chat calls it with the
+  milestone function both to find the next due time and inside the posting
+  transaction, so the switch, the field, the consent, and membership are
+  re-checked at the moment of posting. When nothing is due now, the next due
+  time is the next 9:00 in any community with celebrations on, and at most an
+  hour away, so a zone change or a reinstatement is noticed without a signal.
+  A community whose zone cannot be read is skipped, not allowed to stop other
+  posts. Profile Dates cannot import Chat, so it exposes a small change signal
+  module that the source listens to and re-arms on after a settings, consent,
+  or date save commits.
+- *Leaving and suspension.* Only active members with a verified, active
+  account are celebrated. A suspended member is celebrated again after
+  reinstatement if their consent still stands; a removed member never returns.
+
+**Reference record.** Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee),
+source inspected, not run.
+
+| Behavior | Source | Carried forward | Intentional difference and why | Verification |
+| --- | --- | --- | --- | --- |
+| Milestones at weeks one to four, each month, and each year, with the day clamped to a shorter month and later anniversaries returning to the original day | [`server/src/sobriety.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/sobriety.ts) (`milestone`) | Yes | None | Unit tests of the milestone function, including January 31, leap days, and 28-day Februaries |
+| A separate switch to celebrate, apart from showing the date | [`client/src/profile.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/profile.tsx) (`celebrateSobrietyMilestones`) | Yes | Consent belongs to one membership and one owner-chosen field | API and web tests for consent given, withdrawn, and never given |
+| The switch's hint says a celebration shares the milestone even when the date is hidden, and that past posts stay | `client/src/profile.tsx` | Yes | Worded for Folkstead | Web test of the hint |
+| Eligibility re-checked in the posting write; one post per member and day | `server/src/sobriety.ts` (`recordSobrietyCelebrations`) | Yes | Also one post per member, field, starting date, and milestone, each enforced by a unique index | API tests for publishing twice, a date reset, and consent withdrawn after becoming due |
+| A minute timer checks every member, in each member's zone, from midnight | `server/src/chat.ts` (`celebrateSobriety`) | No | The shared `ScheduledPosts` timer, waking at 9:00 in the community's zone (decision 43), with a day that runs to 9:00 the next morning so a restart loses nothing | API tests of the 9:00 boundary and the day in the community's zone |
+| The post is a message with Markdown, sent as "Crew celebration", that mentions the member and notifies them | `server/src/sobriety.ts`, `server/src/chat.ts` (`displayName`) | Partly | A notice card naming the member without a mention, so it sends no notification and counts as unread for nobody | API unread tests; web card test |
+| Members react to and reply to a celebration; it cannot be edited, and reacting to it sends no notification | `server/src/chat.ts` (`changeMessage`, reactions), [`client/src/chat.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx) (`celebration`) | Yes | It also cannot be removed or pinned, as other notices | API tests for reacting and quoting; browser journey |
+| Only a full sobriety date | `server/src/sobriety.ts` (`parseSobrietyDate`) | Yes | Any full-date field; Folkstead allows future dates, which simply have no milestone yet | Settings validation test |
+
+**Verification.** Unit tests of the milestone function: weeks one to four,
+months, years, January 31 clamping and returning, February 1 and February 29
+starts, and week four meeting month one. API tests: consent given, withdrawn
+(including after becoming due and before posting), never given, and a shared
+date without consent; consent saved over HTTP after 9:00 posts without a
+manual publish; the switch off, including turned off just before posting; the
+celebrated field changed and archived; suspension and removal; publishing
+twice posts once, a post overdue at startup posts once, and the next due time
+is in the future after publishing; a date reset is celebrated again, and
+repeated edits post once a day; the 9:00 boundary and the day in the
+community's zone, and a community with an unreadable zone does not stop
+others; celebrations excluded from unread counts, Home, and arrivals; reactions
+and replies on a celebration, its quote text, and no edit, removal, or pin,
+even by its author; authorization and isolation for the settings and consent,
+including another community's field and consent never shown to others. Web
+tests for the card, the consent switch, and the Admin form. A browser journey
+at phone and desktop widths: the owner turns celebrations on and picks a field;
+a member saves a shared date whose milestone is today and nothing posts; the
+member consents and a card posts that members react to and reply to; the
+member withdraws and nothing more posts. The journey picks a community zone
+where it is between 10:00 and 22:00 so the milestone is due.
 
 ### Slice 13 · Sender profile card
 
