@@ -163,24 +163,21 @@ it("keeps a draft reply on refresh and requires fresh consent on a new proposal"
   expect(document.activeElement).toBe(yes);
   await interact(() => yes.click());
   await interact(() => select("participationMode", "online"));
-  await interact(() => element("[name=shareAttendance]", HTMLInputElement).click());
   detail = { ...detail, version: 2, proposalRevision: 2, startAt: "2030-06-22T17:00:00.000Z" };
   await interact(() => button("Refresh")?.click());
   expect(button("Save RSVP")?.disabled).toBe(true);
-  expect(element("[name=shareAttendance]", HTMLInputElement).checked).toBe(true);
   await interact(() => button("Use latest meetup for my reply")?.click());
   expect(yes.checked).toBe(true);
-  expect(element("[name=shareAttendance]", HTMLInputElement).checked).toBe(false);
   expect(element("[name=participationMode]", HTMLSelectElement).value).toBe("");
   await interact(() => select("participationMode", "in-person"));
   await interact(submit);
   expect(fetcher.mock.calls.find(([url]) => url === meetupApi + "/rsvp")?.[1]?.body).toBe(JSON.stringify({
-    answer: "yes", participationMode: "in-person", shareAttendance: false, declineReason: null, proposalRevision: 2, expectedRsvpVersion: 0,
+    answer: "yes", participationMode: "in-person", declineReason: null, proposalRevision: 2, expectedRsvpVersion: 0,
   }));
 });
 
 it("retries a lost clear-RSVP response after refresh shows the reply was cleared", async () => {
-  const replied: MeetupDetail["ownRsvp"] = { answer: "yes", participationMode: "online", shareAttendance: true, declineReason: null, version: 1 };
+  const replied: MeetupDetail["ownRsvp"] = { answer: "yes", participationMode: "online", declineReason: null, version: 1 };
   let detail = { ...meetupFixture, ownRsvp: replied, canRsvp: true, canEdit: false, canReschedule: false };
   const fetcher = mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
@@ -202,7 +199,7 @@ it("retries a lost clear-RSVP response after refresh shows the reply was cleared
   await interact(() => retry?.click());
   const requests = fetcher.mock.calls.filter(([url]) => url === meetupApi + "/rsvp").map(([, init]) => init);
   expect(requests).toHaveLength(2);
-  expect(requests[0]?.body).toBe('{"answer":null,"participationMode":null,"shareAttendance":false,"declineReason":null,"proposalRevision":1,"expectedRsvpVersion":1}');
+  expect(requests[0]?.body).toBe('{"answer":null,"participationMode":null,"declineReason":null,"proposalRevision":1,"expectedRsvpVersion":1}');
   expect(requests[1]?.body).toBe(requests[0]?.body);
   expect(new Headers(requests[1]?.headers).get("idempotency-key")).toBe(new Headers(requests[0]?.headers).get("idempotency-key"));
   expect(container.textContent).toContain("RSVP cleared.");
@@ -643,7 +640,7 @@ it("describes the saved reply, never the draft", async () => {
   await interact(() => select("participationMode", "in-person"));
   expect(answerStatus()).toBe("Awaiting your reply");
   setDetail({ ...meetupFixture, canRsvp: true, canEdit: false, canReschedule: false, awaitingReplyCount: null,
-    ownRsvp: { answer: "yes", participationMode: "in-person", shareAttendance: false, declineReason: null, version: 1 } });
+    ownRsvp: { answer: "yes", participationMode: "in-person", declineReason: null, version: 1 } });
   await interact(submit);
   expect(answerStatus()).toBe("Your reply: Yes · In person");
   await interact(() => element("[name=answer][value=maybe]", HTMLInputElement).click());
@@ -652,7 +649,7 @@ it("describes the saved reply, never the draft", async () => {
 });
 
 it("shows the saved answer alone when it carries no participation mode", async () => {
-  mockRsvpDetail({ ownRsvp: { answer: "no", participationMode: null, shareAttendance: false, declineReason: null, version: 1 } });
+  mockRsvpDetail({ ownRsvp: { answer: "no", participationMode: null, declineReason: null, version: 1 } });
   await visit(meetupUrl);
   expect(answerStatus()).toBe("Your reply: No");
   expect(element("[name=answer][value=no]", HTMLInputElement).checked).toBe(true);

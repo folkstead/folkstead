@@ -52,7 +52,7 @@ const schedule = {
 const hybrid = { ...schedule, mode: "hybrid", meetingUrl: "https://meet.example.test/room" };
 const online = { ...hybrid, mode: "online", location: "" };
 const reply = {
-  proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: null, shareAttendance: false, declineReason: null,
+  proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: null, declineReason: null,
 };
 
 function send(method: string, url: string, json: object, cookie = owner, key = randomUUID()) {
@@ -187,18 +187,19 @@ it("allows active members to propose while limiting confirmation and schedule ed
   expect(await details(url)).toMatchObject({ title: "Corrected", status: "confirmed", canJoin: true });
 });
 
-it("counts active replies and exposes only opt-in community-local attendance", async () => {
+it("counts active replies and lists attendance by default and keeps it community-local", async () => {
   const url = await propose(hybrid);
   expect((await send("PUT", url + "/rsvp", reply)).status).toBe(409);
   expect((await send("PUT", url + "/rsvp", reply, participant)).status).toBe(400);
   expect((await send("PUT", url + "/rsvp", { ...reply, participationMode: "online" }, participant)).status).toBe(200);
-  expect(await details(url)).toMatchObject({ counts: { yes: 1, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: 0 });
+  expect(await details(url)).toMatchObject({ counts: { yes: 1, maybe: 0, no: 0 }, attendees: [{ displayName: "Local participant", answer: "yes", participationMode: "online" }], awaitingReplyCount: 0 });
   expect(await details(url, participant)).toMatchObject({
-    ownRsvp: { answer: "yes", participationMode: "online", shareAttendance: false, declineReason: null, version: 1 },
+    ownAttendanceShown: true,
+    ownRsvp: { answer: "yes", participationMode: "online", declineReason: null, version: 1 },
     awaitingReplyCount: null,
   });
   expect((await send("PUT", url + "/rsvp", {
-    ...reply, expectedRsvpVersion: 1, answer: "maybe", participationMode: "in-person", shareAttendance: true,
+    ...reply, expectedRsvpVersion: 1, answer: "maybe", participationMode: "in-person",
   }, participant)).status).toBe(200);
   expect(await details(url)).toMatchObject({
     attendees: [{ displayName: "Local participant", answer: "maybe", participationMode: "in-person" }],
@@ -206,7 +207,7 @@ it("counts active replies and exposes only opt-in community-local attendance", a
   });
 
   const foreign = await propose(hybrid, owner, path(secondId));
-  expect((await send("PUT", foreign + "/rsvp", { ...reply, participationMode: "online", shareAttendance: true }, participant)).status).toBe(200);
+  expect((await send("PUT", foreign + "/rsvp", { ...reply, participationMode: "online" }, participant)).status).toBe(200);
   expect((await details(foreign)).attendees).toEqual([{ displayName: "Other participant", answer: "yes", participationMode: "online" }]);
 
   try {
@@ -360,7 +361,7 @@ it("scopes detail, cursors and composite foreign keys regardless of actor member
   expect(() => app.db.insert(meetup).values({ ...row, id: randomUUID(), organizerId: secondParticipantId }).run()).toThrow(/FOREIGN KEY/);
   const response = {
     communityId, meetupId: row.id, memberId: secondParticipantId, proposalRevision: 1,
-    answer: "yes" as const, participationMode: "in-person" as const, shareAttendance: false, version: 1,
+    answer: "yes" as const, participationMode: "in-person" as const, version: 1,
   };
   expect(() => app.db.insert(meetupRsvp).values(response).run()).toThrow(/FOREIGN KEY/);
   expect(() => app.db.insert(meetupRsvp).values({ ...response, communityId: secondId }).run()).toThrow(/FOREIGN KEY/);
@@ -431,7 +432,7 @@ it("projects private current replies and full-community upcoming priorities inde
     expect(response.status).toBe(200);
     const body: unknown = await response.json();
     expect(body).toHaveProperty("needsReply");
-    for (const field of ["attendees", "counts", "ownRsvp", "participationMode", "shareAttendance", "declineReason", "declineReasons"]) {
+    for (const field of ["attendees", "counts", "ownRsvp", "participationMode", "ownAttendanceShown", "declineReason", "declineReasons"]) {
       expect(body).not.toHaveProperty("items.0." + field);
       expect(body).not.toHaveProperty("needsReply.0." + field);
       expect(body).not.toHaveProperty("nextConfirmed." + field);
@@ -472,7 +473,7 @@ it("projects private current replies and full-community upcoming priorities inde
   expect((await priorities()).needsReply.map(({ id }) => id)).toContain(target.id);
   expect((await list()).items.find(({ id }) => id === target.id)?.ownAnswer).toBeNull();
   app.db.update(meetup).set({ startAt: new Date(Date.now() - 120 * 60_000) }).where(eq(meetup.id, confirmed.id)).run();
-  app.db.insert(meetupRsvp).values({ communityId: scopedId, meetupId: confirmed.id, memberId, proposalRevision: 1, answer: "no", version: 1, shareAttendance: false }).run();
+  app.db.insert(meetupRsvp).values({ communityId: scopedId, meetupId: confirmed.id, memberId, proposalRevision: 1, answer: "no", version: 1 }).run();
   const past = await list(participant, "?view=past");
   expect(past).toMatchObject({ nextConfirmed: null, needsReply: [] });
   expect(past.items.find(({ id }) => id === confirmed.id)?.ownAnswer).toBe("no");

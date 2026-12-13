@@ -11,7 +11,8 @@ const detail: MeetupDetail = {
   id: meetupId, title: "Recipe exchange", description: "", location: "", meetingUrl: "", arrivalNote: "", status: "confirmed", mode: "in-person",
   startAt: "2040-06-15T17:00:00.000Z", planningZone: "America/Los_Angeles", durationMinutes: 60, organizerDisplayName: null,
   version: 1, proposalRevision: 1, counts: { yes: 0, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: null, declineReasons: null,
-  ownRsvp: { answer: null, participationMode: null, shareAttendance: false, declineReason: null, version: 0 },
+  ownRsvp: { answer: null, participationMode: null, declineReason: null, version: 0 },
+  ownAttendanceShown: true,
   canEdit: false, canReschedule: false, canConfirm: false, canCancel: false, canRsvp: false, canJoin: false, feedback: null,
 };
 const meetupUrl = "/api/communities/c1/meetups/" + meetupId;

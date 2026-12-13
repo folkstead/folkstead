@@ -60,7 +60,7 @@ async function openScenario() {
       method: "PUT", cookie: cookie(person), headers: key(),
       json: {
         proposalRevision: current.proposalRevision, expectedRsvpVersion: current.ownRsvp.version, answer,
-        participationMode: answer === "no" ? null : "in-person", shareAttendance: answer === "yes", declineReason: null,
+        participationMode: answer === "no" ? null : "in-person", declineReason: null,
       },
     });
   }

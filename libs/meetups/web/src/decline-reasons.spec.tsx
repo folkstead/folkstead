@@ -22,7 +22,8 @@ const meetup: MeetupDetail = {
   id: "0e7a4c1f-6a63-4f7e-9d0e-2b1d8a3c5f10", title: "Recipe exchange", description: "", location: "Library", meetingUrl: "", arrivalNote: "", status: "proposed", mode: "in-person",
   startAt: "2040-06-15T17:00:00.000Z", planningZone: "UTC", durationMinutes: 60, organizerDisplayName: "Olive",
   version: 1, proposalRevision: 1, counts: { yes: 0, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: null, declineReasons: null,
-  ownRsvp: { answer: null, participationMode: null, shareAttendance: false, declineReason: null, version: 0 },
+  ownRsvp: { answer: null, participationMode: null, declineReason: null, version: 0 },
+  ownAttendanceShown: true,
   canEdit: false, canReschedule: false, canConfirm: false, canCancel: false, canRsvp: true, canJoin: false, feedback: null,
 };
 const labels = { time: "The time doesn’t work", place: "The place doesn’t work", "not-this-time": "Not for me this time" } as const;
@@ -62,7 +63,8 @@ async function show(detail: Partial<MeetupDetail> = {}) {
     component: () => <NoticeContext.Provider value={notice}><MeetupDetails community={community} initial={initial} account="a@x.com" /></NoticeContext.Provider>,
   });
   const edit = createRoute({ getParentRoute: () => route, path: "/c/$slug/meetups/$meetupId/edit", component: () => <p>Edit form</p> });
-  const router = createRouter({ routeTree: route.addChildren([page, edit]), history: createMemoryHistory({ initialEntries: ["/c/sunday-table/meetups/" + initial.id] }) });
+  const profile = createRoute({ getParentRoute: () => route, path: "/c/$slug/profile", component: () => <p>Profile</p> });
+  const router = createRouter({ routeTree: route.addChildren([page, edit, profile]), history: createMemoryHistory({ initialEntries: ["/c/sunday-table/meetups/" + initial.id] }) });
   await act(async () => { root.render(<RouterProvider router={router} />); await Promise.resolve(); });
 }
 
@@ -127,7 +129,7 @@ describe("choosing a reason", () => {
     await tap(labels.place);
     await tap("Save RSVP");
     expect(putBody()).toEqual({
-      answer: "no", participationMode: null, shareAttendance: false, declineReason: "place", proposalRevision: 1, expectedRsvpVersion: 0,
+      answer: "no", participationMode: null, declineReason: "place", proposalRevision: 1, expectedRsvpVersion: 0,
     });
   });
 
@@ -222,5 +224,44 @@ describe("totals for the organizer", () => {
     await show({ ...organizer, counts: { yes: 0, maybe: 0, no: 4 }, declineReasons });
     expect(container.querySelector(".decline-totals")).not.toBeNull();
     expect(container.querySelector(".decline-prompt")).toBeNull();
+  });
+});
+
+describe("attendee list line", () => {
+  const visible = "Your name will appear on the attendee list.";
+  const hidden = "Your name is hidden from the attendee list.";
+  const privacy = () => container.querySelector("a[href='/c/sunday-table/profile#privacy']");
+
+  it("has no sharing checkbox on the reply form", async () => {
+    await show();
+    await answer("yes");
+    expect(container.querySelector("input[type=checkbox]")).toBeNull();
+    expect(putBody()).toBeUndefined();
+  });
+
+  it("says the name appears for Yes and Maybe when the setting is on, with a link to Privacy settings", async () => {
+    await show();
+    expect(text()).not.toContain(visible);
+    for (const value of ["yes", "maybe"] as const) {
+      await answer(value);
+      expect(text()).toContain(visible);
+      expect(privacy()?.textContent).toBe("Change in Privacy settings");
+    }
+  });
+
+  it("says the name is hidden when the setting is off", async () => {
+    await show({ ownAttendanceShown: false });
+    await answer("yes");
+    expect(text()).toContain(hidden);
+    expect(text()).not.toContain(visible);
+    expect(privacy()).not.toBeNull();
+  });
+
+  it("shows neither line for No", async () => {
+    await show();
+    await answer("no");
+    expect(text()).not.toContain(visible);
+    expect(text()).not.toContain(hidden);
+    expect(privacy()).toBeNull();
   });
 });

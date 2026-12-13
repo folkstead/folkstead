@@ -61,7 +61,6 @@ export const meetupNoticeDismissalSchema = z.strictObject({ version: versionSche
 const rsvpFields = z.object({
   answer: meetupAnswerSchema.nullable(),
   participationMode: meetupParticipationModeSchema.nullable(),
-  shareAttendance: z.boolean(),
   /** Why a member said No. Optional, and only with No. */
   declineReason: meetupDeclineReasonSchema.nullable(),
 });
@@ -72,9 +71,8 @@ export const meetupRsvpSchema = rsvpFields.extend({
   proposalRevision: versionSchema,
   expectedRsvpVersion: rsvpVersionSchema,
 }).strict().refine(
-  ({ answer, participationMode, shareAttendance }) =>
-    answer === "yes" || answer === "maybe" || (participationMode === null && !shareAttendance),
-  { path: ["answer"], message: "Only Yes and Maybe can share attendance or select a participation mode." },
+  ({ answer, participationMode }) => answer === "yes" || answer === "maybe" || participationMode === null,
+  { path: ["answer"], message: "Only Yes and Maybe can select a participation mode." },
 ).refine(
   ({ answer, declineReason }) => declineReason === null || answer === "no",
   { path: ["declineReason"], message: "Only No can have a reason." },
@@ -132,6 +130,8 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
     time: z.int().nonnegative(), place: z.int().nonnegative(), notThisTime: z.int().nonnegative(), none: z.int().nonnegative(),
   }).nullable(),
   ownRsvp: rsvpFields.extend({ version: rsvpVersionSchema }),
+  /** The viewer's own "Show my name on Meetups I'm attending" setting, so the reply form can say whether their name appears. */
+  ownAttendanceShown: z.boolean(),
   canEdit: z.boolean(),
   canReschedule: z.boolean(),
   canConfirm: z.boolean(),

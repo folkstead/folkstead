@@ -162,7 +162,8 @@ export const meetupFixture: MeetupDetail = {
   startAt: "2030-06-15T17:00:00.000Z", planningZone: "America/Los_Angeles", durationMinutes: 60,
   organizerDisplayName: "North at the table", version: 1, proposalRevision: 1,
   counts: { yes: 0, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: 1, declineReasons: null,
-  ownRsvp: { answer: null, participationMode: null, shareAttendance: false, declineReason: null, version: 0 },
+  ownRsvp: { answer: null, participationMode: null, declineReason: null, version: 0 },
+  ownAttendanceShown: true,
   canEdit: true, canReschedule: true, canConfirm: true, canCancel: true, canRsvp: false, canJoin: false, feedback: null,
 };
 

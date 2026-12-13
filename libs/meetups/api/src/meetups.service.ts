@@ -14,7 +14,8 @@ import type { Database } from "#platform/api";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
 import { activeCommunityAccount, activeCommunityMember, MembershipGuard, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
-import { meetup, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "./schema.js";
+import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "./schema.js";
+import { attendanceShown } from "./attendance-sharing.js";
 import { MEETUP_CHAT } from "./meetup-chat.js";
 import type { MeetupChat } from "./meetup-chat.js";
 
@@ -48,7 +49,7 @@ type Change =
   | { action: "confirm" | "cancel"; input: MeetupTransition }
   | { action: "rsvp"; input: MeetupRsvp };
 
-function stale() {
+export function stale() {
   return new ConflictException({ code: "MEETUP_STALE", message: "Refresh the meetup and review the changes before trying again." });
 }
 
@@ -281,11 +282,14 @@ export class MeetupsService {
         .where(and(eq(membership.communityId, communityId), eq(membership.id, row.organizerId), activeCommunityMember())).get();
       const responses = tx.select({
         memberId: membership.id, displayName: membership.displayName, answer: meetupRsvp.answer,
-        participationMode: meetupRsvp.participationMode, shareAttendance: meetupRsvp.shareAttendance,
+        participationMode: meetupRsvp.participationMode, shown: meetupAttendanceSharing.shown,
         declineReason: meetupRsvp.declineReason, version: meetupRsvp.version,
       }).from(meetupRsvp)
         .innerJoin(membership, and(eq(meetupRsvp.communityId, membership.communityId), eq(meetupRsvp.memberId, membership.id)))
         .innerJoin(user, eq(user.id, membership.accountId))
+        .leftJoin(meetupAttendanceSharing, and(
+          eq(meetupAttendanceSharing.communityId, membership.communityId), eq(meetupAttendanceSharing.memberId, membership.id),
+        ))
         .where(and(
           eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, id), eq(meetupRsvp.proposalRevision, row.proposalRevision),
           activeCommunityMember(), ne(membership.id, row.organizerId),
@@ -294,10 +298,11 @@ export class MeetupsService {
       const counts = { yes: 0, maybe: 0, no: 0 };
       const attendees: MeetupDetail["attendees"] = [];
       const reasons = { time: 0, place: 0, notThisTime: 0, none: 0 };
-      for (const { answer, shareAttendance, displayName, participationMode, declineReason } of responses) {
+      for (const { answer, shown, displayName, participationMode, declineReason } of responses) {
         if (answer) counts[answer]++;
         if (answer === "no") reasons[declineReason === "not-this-time" ? "notThisTime" : declineReason ?? "none"]++;
-        if (shareAttendance && participationMode && (answer === "yes" || answer === "maybe")) {
+        // A missing setting row means the member shows their name.
+        if ((shown ?? true) && participationMode && (answer === "yes" || answer === "maybe")) {
           attendees.push({ displayName, answer, participationMode });
         }
       }
@@ -322,10 +327,10 @@ export class MeetupsService {
         ownRsvp: {
           answer: own?.answer ?? null,
           participationMode: own?.participationMode ?? null,
-          shareAttendance: own?.shareAttendance ?? false,
           declineReason: own?.declineReason ?? null,
           version: own?.version ?? 0,
         },
+        ownAttendanceShown: attendanceShown(tx, communityId, actor.id),
         ...permissions(row, actor, now),
         feedback: feedbackFor(tx, row, actor.id, now),
       };
@@ -402,7 +407,7 @@ export class MeetupsService {
         // A Yes becomes a Community Chat notice after a short delay; leaving Yes withdraws it. Same transaction as the RSVP.
         notice = this.chat.settle(tx, {
           communityId, meetupId: id, memberId: actor.id, proposalRevision: change.input.proposalRevision,
-          previousAnswer: previous?.answer ?? null, answer: change.input.answer, shareAttendance: change.input.shareAttendance,
+          previousAnswer: previous?.answer ?? null, answer: change.input.answer,
         }, now);
       } else {
         if (row.version !== change.input.expectedVersion) throw stale();
@@ -502,7 +507,7 @@ export class MeetupsService {
   }
 
   private recordRsvp(tx: Transaction, row: MeetupRow, memberId: string, input: MeetupRsvp) {
-    const { answer, shareAttendance, expectedRsvpVersion, proposalRevision } = input;
+    const { answer, expectedRsvpVersion, proposalRevision } = input;
     const scope = { communityId: row.communityId, meetupId: row.id, memberId, proposalRevision };
     const condition = and(
       eq(meetupRsvp.communityId, scope.communityId), eq(meetupRsvp.meetupId, scope.meetupId),
@@ -525,7 +530,7 @@ export class MeetupsService {
     if (declineReason === "place" && row.mode === "online") {
       throw inputError("declineReason", "Online meetups have no place to change.");
     }
-    const values = { answer, shareAttendance, participationMode, declineReason, version: expectedRsvpVersion + 1 };
+    const values = { answer, participationMode, declineReason, version: expectedRsvpVersion + 1 };
     // A cleared response keeps its version so a stale first reply cannot be applied a second time.
     if (current) tx.update(meetupRsvp).set(values).where(condition).run();
     else tx.insert(meetupRsvp).values({ ...scope, ...values }).run();

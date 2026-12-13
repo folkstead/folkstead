@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { meetupDeclineReasonSchema, meetupRsvpSchema } from "../../../../libs/contracts/src/meetup.js";
 
-const reply = { proposalRevision: 1, expectedRsvpVersion: 0, participationMode: null, shareAttendance: false };
+const reply = { proposalRevision: 1, expectedRsvpVersion: 0, participationMode: null };
 
 describe("decline reason contract", () => {
   it.each(["time", "place", "not-this-time"])("accepts the reason %s with No", (declineReason) => {

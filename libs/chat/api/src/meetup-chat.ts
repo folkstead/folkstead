@@ -1,11 +1,12 @@
 import { Inject, Injectable, Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { MEETUP_CHAT } from "#meetups/api";
 import type { AttendanceChange, MeetupChat } from "#meetups/api";
 import type { Database } from "#platform/api";
 import { ProfileCelebrationChangesModule } from "#profile-dates/api";
 import { chatMessage, chatMessageMeetup } from "./schema.js";
+import { updateAttendanceSharing } from "./chat-notices.js";
 import { ATTENDANCE_NOTICE_DELAY_MS, AttendanceNotices, defaultAttendanceNoticeDelayMs } from "./attendance-notices.js";
 import { CelebrationPosts } from "./celebrations.js";
 import { ChatFeedWakeups, ChatFeedWakeupsModule, recordChatChange } from "./feed-changes.js";
@@ -47,6 +48,15 @@ export class ChatMeetupLink implements MeetupChat {
       recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...message });
     }
     return messages.length + notices.length > 0;
+  }
+
+  attendanceSharingChanged(tx: Transaction, communityId: string, memberId: string, shown: boolean, now: Date) {
+    const notices = tx.select().from(chatMessage).where(and(
+      eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"), eq(chatMessage.noticeKind, "meetup-attendance"),
+      eq(chatMessage.authorId, memberId), isNull(chatMessage.removedAt), ne(chatMessage.noticeShared, shown),
+    )).all();
+    for (const notice of notices) updateAttendanceSharing(tx, notice, shown, now);
+    return notices.length > 0;
   }
 
   wake(communityId: string) {

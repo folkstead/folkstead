@@ -64,6 +64,12 @@ export const meetupBallotDetailSchema = z.strictObject({
 
 export const meetupBallotWriteResultSchema = z.strictObject({ id: z.uuid(), meetupId: z.uuid().nullable() });
 
+/** The member's own "Show my name on Meetups I'm attending" setting in one community. */
+export const attendanceSharingSchema = z.strictObject({ shown: z.boolean() });
+export const updateAttendanceSharingSchema = z.strictObject({ shown: z.boolean(), expectedShown: z.boolean() });
+
+export type AttendanceSharing = z.infer<typeof attendanceSharingSchema>;
+export type UpdateAttendanceSharing = z.infer<typeof updateAttendanceSharingSchema>;
 export type CreateMeetupBallot = z.infer<typeof createMeetupBallotSchema>;
 export type MeetupBallotVote = z.infer<typeof meetupBallotVoteSchema>;
 export type ConvertMeetupBallot = z.infer<typeof convertMeetupBallotSchema>;

@@ -74,8 +74,6 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(page.getByText("Awaiting your reply", { exact: true })).toBeVisible();
     await page.getByRole("radio", { name: "Yes", exact: true }).check();
     await page.getByLabel("How will you join?", { exact: true }).selectOption("online");
-    await expect(page.getByRole("checkbox", { name: "Share my attendance with this community", exact: true })).not.toBeChecked();
-    await page.getByRole("checkbox", { name: "Share my attendance with this community", exact: true }).check();
     await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
     await expect(page.getByText("RSVP saved.", { exact: true })).toBeVisible();
     await expect(page.getByText("Your reply: Yes · Online", { exact: true })).toBeVisible();
@@ -128,7 +126,6 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await page.getByRole("link", { name: "Hybrid garden planning", exact: true }).click();
     await page.getByRole("radio", { name: "Yes", exact: true }).check();
     await page.getByLabel("How will you join?", { exact: true }).selectOption("online");
-    await page.getByRole("checkbox", { name: "Share my attendance with this community", exact: true }).check();
     await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
     await expect(page.getByText("RSVP saved.", { exact: true })).toBeVisible();
 
@@ -347,7 +344,7 @@ test("a member meets again from a completed meetup without copying its date, pla
     const sourcePath = `/c/${community.slug}/meetups/${id}`;
     expect((await page.request.put(`${apiPath}/${id}/rsvp`, {
       headers: headers(),
-      data: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: "online", shareAttendance: false, declineReason: null },
+      data: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: "online", declineReason: null },
     })).status()).toBe(200);
     expect((await member.request.post(`${apiPath}/${id}/confirm`, {
       headers: { origin: new URL(member.url()).origin, "idempotency-key": randomUUID() }, data: { expectedVersion: 1 },

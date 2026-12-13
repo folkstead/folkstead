@@ -65,7 +65,7 @@ it("returns scoped meetup priorities with stable ordering and reply eligibility"
     }).run();
     app.db.insert(meetupRsvp).values({
       communityId: community.id, meetupId: answered.id, memberId: viewerMembershipId,
-      proposalRevision: 1, answer: "no", version: 1, shareAttendance: false,
+      proposalRevision: 1, answer: "no", version: 1,
     }).run();
 
     const priorities = async (cookie = viewer) => {

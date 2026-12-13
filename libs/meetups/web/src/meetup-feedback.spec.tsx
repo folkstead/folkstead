@@ -11,7 +11,8 @@ const meetup: MeetupDetail = {
   id, title: "Recipe exchange", description: "", location: "", meetingUrl: "", arrivalNote: "", status: "confirmed", mode: "in-person",
   startAt: "2020-06-15T17:00:00.000Z", planningZone: "UTC", durationMinutes: 60, organizerDisplayName: "Olive",
   version: 1, proposalRevision: 1, counts: { yes: 0, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: null, declineReasons: null,
-  ownRsvp: { answer: "yes", participationMode: null, shareAttendance: false, declineReason: null, version: 1 },
+  ownRsvp: { answer: "yes", participationMode: null, declineReason: null, version: 1 },
+  ownAttendanceShown: true,
   canEdit: false, canReschedule: false, canConfirm: false, canCancel: false, canRsvp: false, canJoin: false, feedback: null,
 };
 const notice = vi.fn<(message: string) => void>();

@@ -14,7 +14,7 @@ export {
   directReadPosition,
 } from "#direct-messages/api";
 export {
-  meetup, meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupChangeNotice,
+  meetup, meetupAttendanceSharing, meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupChangeNotice,
   meetupFeedback, meetupMutation, meetupRsvp,
 } from "#meetups/api";
 export {

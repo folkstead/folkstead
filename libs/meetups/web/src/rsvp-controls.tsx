@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useContext, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { meetupAnswerSchema, meetupDeclineReasonSchema, meetupParticipationModeSchema, meetupRsvpSchema } from "@folkstead/contracts/meetup";
@@ -12,12 +13,14 @@ import { useMeetupWrite } from "./resource";
 const answerIcons: Record<NonNullable<MeetupRsvp["answer"]>, IconName> = { yes: "check", maybe: "help", no: "x" };
 
 function rsvpDraft(meetup: MeetupDetail): MeetupRsvp {
-  const { answer, participationMode, shareAttendance, declineReason, version } = meetup.ownRsvp;
-  return { answer, participationMode, shareAttendance, declineReason, proposalRevision: meetup.proposalRevision, expectedRsvpVersion: version };
+  const { answer, participationMode, declineReason, version } = meetup.ownRsvp;
+  return { answer, participationMode, declineReason, proposalRevision: meetup.proposalRevision, expectedRsvpVersion: version };
 }
 
-export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, denyAccess, onAnswered }: {
+export function RsvpControls({ meetup, slug, path, refreshing, refresh, refreshError, denyAccess, onAnswered }: {
   meetup: MeetupDetail;
+  /** The community the Meetup belongs to, for the link to its Privacy settings. */
+  slug: string;
   path: string;
   refreshing: boolean;
   refresh: () => Promise<void>;
@@ -44,8 +47,7 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
   function setAnswer(answer: MeetupRsvp["answer"]) {
     const attending = answer === "yes" || answer === "maybe";
     setDraft({
-      ...current, answer, participationMode: attending ? current.participationMode : null,
-      shareAttendance: attending && current.shareAttendance, declineReason: answer === "no" ? current.declineReason : null,
+      ...current, answer, participationMode: attending ? current.participationMode : null, declineReason: answer === "no" ? current.declineReason : null,
     });
   }
 
@@ -58,7 +60,7 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
       return;
     }
     const input = meetupRsvpSchema.parse({
-      ...current, answer: clear ? null : current.answer, participationMode, shareAttendance: respond && current.shareAttendance,
+      ...current, answer: clear ? null : current.answer, participationMode,
       declineReason: clear ? null : declineReason,
     });
     if (!draft) setDraft(current);
@@ -120,11 +122,10 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
             <option key={mode} value={mode}>{modeLabels[mode]}</option>
           ))}</>,
         }} />}
-      {joining && <label className="check"><input type="checkbox" name="shareAttendance" checked={current.shareAttendance} disabled={disabled}
-        onChange={(event) => setDraft({ ...current, shareAttendance: event.target.checked })} />
-        Share my attendance with this community
-      </label>}
-      <p className="hint">Your name stays hidden from the attendance list unless you choose to share it.</p>
+      {joining && <p className="hint">
+        {meetup.ownAttendanceShown ? "Your name will appear on the attendee list." : "Your name is hidden from the attendee list."}{" "}
+        <Link to="/c/$slug/profile" params={{ slug }} hash="privacy">Change in Privacy settings</Link>
+      </p>}
       {!meetup.canRsvp && <p role="status" className="hint">This meetup is no longer accepting replies. Your draft is still here.</p>}
       <InlineError>{action.status.message}</InlineError>
       {action.uncertain && <div className="stack-tight">
@@ -138,7 +139,6 @@ export function RsvpControls({ meetup, path, refreshing, refresh, refreshError, 
           setDraft({
             ...current, proposalRevision: latest.proposalRevision, expectedRsvpVersion: latest.expectedRsvpVersion,
             participationMode: current.proposalRevision === latest.proposalRevision ? current.participationMode : null,
-            shareAttendance: joining && current.proposalRevision === latest.proposalRevision && current.shareAttendance && latest.shareAttendance,
           });
           action.acknowledge();
         }}>Use latest meetup for my reply</Button></div>}

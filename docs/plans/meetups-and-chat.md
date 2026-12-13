@@ -53,9 +53,12 @@ Approved product defaults:
   or No, or clear their answer. Hybrid Yes/Maybe replies also select in-person or
   online; single-mode replies inherit the mode. The organizer is shown separately
   and does not RSVP. No minimum attendance is required to confirm.
-- All active members can see response counts. A per-RSVP "Share my attendance with
-  this community" choice defaults off. Show Yes/Maybe names and participation modes
-  only when opted in; otherwise show anonymous counts. Do not expose a No/unanswered
+- All active members can see response counts. Each member's **Show my name on
+  Meetups I'm attending** privacy setting, per community membership and on by
+  default, decides whether their Yes/Maybe name and participation mode are shown;
+  otherwise they count anonymously. It applies to every reply when attendance is
+  read ([Meetup follow-ups](meetup-follow-ups.md#17-attendance-sharing-from-privacy-settings)
+  Slice 17 replaced the original per-reply choice, which defaulted off). Do not expose a No/unanswered
   roster. The organizer sees an awaiting-reply count. Always use community names,
   never platform identity; no inferred reuse of consent from another community.
   Counts and named attendance exclude inactive memberships and suspended platform
@@ -103,7 +106,8 @@ running application or approval of future Chat functionality.
   proposal revision, row version, creation operation key, timestamps. Composite
   community/organizer foreign key and scoped creation-key uniqueness are required.
 - RSVP: community ID, meetup ID, membership ID, proposal revision, answer,
-  participation mode, attendance-sharing consent, row version. Composite foreign
+  participation mode, row version. Attendance sharing is a separate per-membership
+  setting owned by Meetups, not part of the reply. Composite foreign
   keys and uniqueness on community/meetup/member/proposal-revision prevent foreign
   references and duplicate responses. Prior revision rows remain stored; count only
   rows matching the Meetup's current proposal revision. There is no second history

@@ -502,7 +502,7 @@ it("converts an option into exactly one Proposed Meetup with no inherited replie
 
   // The normal Meetup lifecycle takes over: fresh replies and the existing confirm action.
   const meetupUrl = meetupPath() + "/" + result.meetupId;
-  const rsvp = { proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: "online", shareAttendance: false, declineReason: null };
+  const rsvp = { proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: "online", declineReason: null };
   expect((await send("PUT", meetupUrl + "/rsvp", rsvp, voter)).status).toBe(200);
   expect((await send("POST", meetupUrl + "/confirm", { expectedVersion: 1 }, organizer)).status).toBe(200);
 });

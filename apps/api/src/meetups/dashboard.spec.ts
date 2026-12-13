@@ -82,7 +82,7 @@ it("returns private meetup priorities across active memberships, ordered before 
       seed(foreign, "Private confirmed", -63, "confirmed"), seed(foreign, "Private proposal", -64, "proposed"),
     ]).run();
     app.db.insert(meetupRsvp).values([...older, tiedNorth].map(({ id }) => ({
-      communityId: north.id, meetupId: id, memberId: northViewer, proposalRevision: 1, answer: "no" as const, version: 1, shareAttendance: false,
+      communityId: north.id, meetupId: id, memberId: northViewer, proposalRevision: 1, answer: "no" as const, version: 1,
     }))).run();
 
     async function dashboard(cookie = viewer) {
@@ -109,7 +109,7 @@ it("returns private meetup priorities across active memberships, ordered before 
     const headers = () => ({ "idempotency-key": randomUUID() });
     expect((await app.request(detailPath + "/rsvp", {
       cookie: viewer, method: "PUT", headers: headers(),
-      json: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "no", participationMode: null, shareAttendance: false, declineReason: null },
+      json: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "no", participationMode: null, declineReason: null },
     })).status).toBe(200);
     expect((await dashboard()).needsReply.map(({ id }) => id)).not.toContain(firstProposal.id);
     expect((await app.request(detailPath, {

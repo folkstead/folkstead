@@ -3,8 +3,8 @@ import { and, asc, eq, isNotNull, isNull, lte } from "drizzle-orm";
 import type { AttendanceChange } from "#meetups/api";
 import type { Database } from "#platform/api";
 import { chatMessage } from "./schema.js";
-import { meetup, meetupRsvp } from "#meetups/api";
-import { liveAttendanceNotice, recordAttendance, removeAttendance, updateAttendanceSharing } from "./chat-notices.js";
+import { meetup, meetupAttendanceSharing, meetupRsvp } from "#meetups/api";
+import { liveAttendanceNotice, recordAttendance, removeAttendance } from "./chat-notices.js";
 import { activeCommunityMember } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { ScheduledPosts } from "./scheduled-posts.js";
@@ -35,12 +35,12 @@ export class AttendanceNotices {
 
   /**
    * Called in the RSVP's own transaction. Leaving Yes cancels a pending notice and withdraws a published one;
-   * a move into Yes records when it is due; a Yes that was already saved (a sharing or mode change, or a Yes from before
-   * notices existed) never posts one, and only refreshes whether attendance is shared on a published notice.
+   * a move into Yes records when it is due; a Yes that was already saved (a mode change, or a Yes from before
+   * notices existed) never posts one. Whether a name shows comes from the member's setting, not from the reply.
    * `changed` means a published notice changed (wake live clients); `pending` means a due time is waiting (arm the timer).
    */
   settle(tx: Transaction, rsvp: AttendanceChange, now = new Date()) {
-    const { communityId, meetupId, memberId, proposalRevision, previousAnswer, answer, shareAttendance } = rsvp;
+    const { communityId, meetupId, memberId, proposalRevision, previousAnswer, answer } = rsvp;
     const row = and(
       eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, meetupId),
       eq(meetupRsvp.proposalRevision, proposalRevision), eq(meetupRsvp.memberId, memberId),
@@ -53,9 +53,7 @@ export class AttendanceNotices {
     }
     if (live) {
       tx.update(meetupRsvp).set({ chatNoticeDueAt: null }).where(row).run();
-      if (live.noticeShared === shareAttendance) return { changed: false, pending: false };
-      updateAttendanceSharing(tx, live, shareAttendance, now);
-      return { changed: true, pending: false };
+      return { changed: false, pending: false };
     }
     if (previousAnswer === "yes") return { changed: false, pending: false };
     // Repeated Yes answers inside the window keep the first due time rather than postponing it.
@@ -96,18 +94,22 @@ export class AttendanceNotices {
   }
 
   private publishDueIn(tx: Transaction, now: Date) {
-    const due = tx.select({ rsvp: meetupRsvp }).from(meetupRsvp)
+    const due = tx.select({ rsvp: meetupRsvp, shown: meetupAttendanceSharing.shown }).from(meetupRsvp)
       .innerJoin(meetup, and(
         eq(meetup.communityId, meetupRsvp.communityId), eq(meetup.id, meetupRsvp.meetupId), eq(meetup.proposalRevision, meetupRsvp.proposalRevision),
       ))
       .innerJoin(membership, and(eq(membership.communityId, meetupRsvp.communityId), eq(membership.id, meetupRsvp.memberId)))
       .innerJoin(user, eq(user.id, membership.accountId))
       .innerJoin(community, eq(community.id, meetupRsvp.communityId))
+      .leftJoin(meetupAttendanceSharing, and(
+        eq(meetupAttendanceSharing.communityId, meetupRsvp.communityId), eq(meetupAttendanceSharing.memberId, meetupRsvp.memberId),
+      ))
       .where(and(lte(meetupRsvp.chatNoticeDueAt, now), eq(meetupRsvp.answer, "yes"), eq(community.attendanceNotices, "on"), activeCommunityMember()))
       .orderBy(asc(meetupRsvp.chatNoticeDueAt), asc(meetupRsvp.meetupId), asc(meetupRsvp.memberId)).all();
     const communities = new Set<string>();
-    for (const { rsvp } of due) {
-      if (recordAttendance(tx, rsvp.communityId, rsvp.memberId, rsvp.meetupId, rsvp.shareAttendance, now)) communities.add(rsvp.communityId);
+    for (const { rsvp, shown } of due) {
+      // A member with no saved setting shows their name.
+      if (recordAttendance(tx, rsvp.communityId, rsvp.memberId, rsvp.meetupId, shown ?? true, now)) communities.add(rsvp.communityId);
     }
     // Whatever came due is settled, including answers that changed, were rescheduled away, lost access, or whose
     // community turned attendance notices off.
