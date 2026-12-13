@@ -9,10 +9,14 @@ This thread is the **coordinator**. It launches one implementation thread per
 slice, then monitors, unblocks, and sequences them. It never implements slice
 code itself. Use `waypoint:using-waypoint` throughout.
 
-Name the coordinator thread first: rename it with `t3_thread_update`
-(`action: "rename"`) to `Build: <plan title>`, or `Build: batch` when the run
-spans several plans. Use the plan's `#` heading as written. Skip this when the
-T3 thread tools are unavailable.
+Name the coordinator thread with `t3_thread_update` (`action: "rename"`), using
+the plan's `#` heading as written. Skip this when the T3 thread tools are
+unavailable.
+
+- With a plan name, rename it to `Build: <plan title>` before anything else.
+- Without one, rename it to `Build: choosing slices` first. Once the user picks
+  the batch, rename it again: `Build: <plan title>` when every slice comes from
+  one plan, or `Build: batch` when they span several.
 
 ## 1. Choose the slices
 
