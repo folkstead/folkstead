@@ -239,26 +239,16 @@ contract spec keeps both spellings valid. The `chat-celebrations` and
 
 ### Slice 4: Report list rules in the shared stylesheet
 
-- **Status:** in progress
+- **Status:** merged in #251
 - **Merge:** on green
 
-Authorized by the user on Dec 13, 2026, at build start.
+The four `.report-rows` rules moved from `libs/chat/web/src/reports.css` into
+`apps/web/src/styles.css` at the place of the old `@import`, and the file was
+deleted. The production build's CSS is byte-identical to `master`.
 
-**Outcome** Contributors find the report list rules where rules shared by two
-features live. Nothing changes on screen.
-
-`libs/chat/web/src/reports.css` holds four rules for `.report-rows`. Chat's
-"Your reports" list and Community Admin's review list both use them, so they
-belong to neither library. The CI plan's rule is that rules for several
-features stay in `apps/web/src/styles.css`.
-
-- The four rules move into `styles.css` at the place of today's `@import`, and
-  the file is deleted.
-
-Files: `apps/web/src/styles.css` and `libs/chat/web/src/reports.css`.
-
-**Verify** The production build's CSS is the same as on `master`, compared as
-the CI plan describes for a style move.
+Rules: Rules used by more than one feature live in `apps/web/src/styles.css`,
+not in either feature's library. A style move is verified by building `web` on
+`master` and on the branch and comparing the emitted CSS file byte for byte.
 
 ### Slice 5: One declaration for an on-demand member setting
 
