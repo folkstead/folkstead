@@ -167,7 +167,7 @@ points.
 
 ### Slice 1: Feature switches and the Features page
 
-- **Status:** in progress
+- **Status:** merged in #234
 - **Depends on:** meeting-slot-discovery/4, chat-follow-ups/12,
   meetup-follow-ups/17
 
