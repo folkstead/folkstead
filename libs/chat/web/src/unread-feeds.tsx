@@ -1,9 +1,9 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useId } from "react";
-import { chatUnreadSummarySchema } from "#chat/contracts";
+import type { ChatUnreadSummary } from "#chat/contracts";
 import { Button, InlineError, Skeleton, SkeletonRegion, UnreadCount } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
-import { accessDenied, api, communityPath, useLoad } from "#platform/web";
+import type { HomeCardProps } from "#platform/web";
 
 const displayLimit = 99;
 const feeds = [
@@ -21,33 +21,18 @@ function status(count: number | undefined, one: string, many: string) {
   return shown(count) + " " + (count === 1 ? one : many);
 }
 
-export function UnreadFeeds({ communityId, slug }: { communityId: string; slug: string }) {
-  const router = useRouter();
+/** Home's Announcements & Chat section. Home reads the counts with its one request, so the section shows what Home gives it. */
+export function UnreadFeeds({ community, load, onRetry }: HomeCardProps<ChatUnreadSummary>) {
   const id = useId();
-  const { state, reloading, reload } = useLoad(
-    (signal) => api(communityPath(communityId) + "/chat/unread", chatUnreadSummarySchema, { signal, cache: "no-store" }),
-    {
-      key: communityId,
-      onError: async (error) => {
-        if (!accessDenied(error)) return;
-        try {
-          await router.invalidate();
-        } catch {
-          // The error state and retry stay visible if revalidation itself fails.
-        }
-      },
-    },
-  );
-
-  const failed = state.status === "error";
+  const { slug } = community;
   const errorId = id + "-error";
   return (
     <section aria-labelledby="community-home-unread">
       <PanelHeading icon="megaphone"><h2 id="community-home-unread">Announcements & Chat</h2></PanelHeading>
-      <ul className="item-rows" aria-busy={state.status === "loading"}>
+      <ul className="item-rows" aria-busy={load.status === "loading"}>
         {feeds.map(({ feed, name, to, one, many }) => {
-          const count = state.status === "ready" ? state.data[feed] : undefined;
-          const loading = state.status === "loading";
+          const count = load.status === "ready" ? load.data[feed] : undefined;
+          const loading = load.status === "loading";
           const text = status(count, one, many);
           const titleId = `${id}-${feed}-title`;
           const statusId = `${id}-${feed}-status`;
@@ -63,10 +48,10 @@ export function UnreadFeeds({ communityId, slug }: { communityId: string; slug: 
           );
         })}
       </ul>
-      {state.status === "loading" && <SkeletonRegion label="Checking unread activity" />}
-      {failed && <div className="row">
+      {load.status === "loading" && <SkeletonRegion label="Checking unread activity" />}
+      {load.status === "error" && <div className="row">
         <InlineError id={errorId}>We couldn’t load unread activity.</InlineError>
-        <Button variant="secondary" pending={reloading} aria-describedby={errorId} onClick={reload}>Try again</Button>
+        <Button variant="secondary" pending={load.retrying} aria-describedby={errorId} onClick={onRetry}>Try again</Button>
       </div>}
     </section>
   );

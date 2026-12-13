@@ -12,4 +12,4 @@ export { validation } from "./validation.js";
 export { comparableDisplayName } from "./display-names.js";
 export { CommunityPhotoFiles, encodePhoto, photoVersion } from "./community-photos.js";
 export type { PhotoShape } from "./community-photos.js";
-export { communityFeatureAccess, communityFeatures, featureEnabled, requireFeature, storedFeatureAvailability, storedFeatureSwitches } from "./features.js";
+export { areaEnabled, communitiesWithArea, communityFeatureAccess, communityFeatures, featureEnabled, requireFeature, storedFeatureAvailability, storedFeatureSwitches } from "./features.js";

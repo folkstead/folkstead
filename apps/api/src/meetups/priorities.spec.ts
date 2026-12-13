@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup.js";
 import { meetup, meetupRsvp } from "../db/schema.js";
 import { membership, user } from "#platform/api/schema";
+import { homePath, meetupsHome } from "../testing/meetups-home.js";
 import { openTestApp } from "../testing/test-app.js";
 
 it("returns scoped meetup priorities with stable ordering and reply eligibility", async () => {
@@ -69,10 +69,10 @@ it("returns scoped meetup priorities with stable ordering and reply eligibility"
     }).run();
 
     const priorities = async (cookie = viewer) => {
-      const result = await app.request(`/api/communities/${community.id}/meetups/priorities`, { cookie });
+      const result = await app.request(homePath(community.id), { cookie });
       expect(result.status).toBe(200);
       expect(result.headers.get("cache-control")).toMatch(/\bno-store\b/);
-      return meetupPrioritiesSchema.parse(await result.json());
+      return meetupsHome(await result.json());
     };
     expect(await priorities()).toEqual({
       nextConfirmed: { id: earliestConfirmed.id, title: "Earliest confirmed", startAt: "2040-01-15T10:02:00.000Z" },
@@ -84,10 +84,10 @@ it("returns scoped meetup priorities with stable ordering and reply eligibility"
       changeNotices: [],
     });
     app.db.update(membership).set({ status: "revoked" }).where(eq(membership.id, viewerMembershipId)).run();
-    expect((await app.request(`/api/communities/${community.id}/meetups/priorities`, { cookie: viewer })).status).toBe(404);
+    expect((await app.request(homePath(community.id), { cookie: viewer })).status).toBe(404);
     app.db.update(membership).set({ status: "active" }).where(eq(membership.id, viewerMembershipId)).run();
     app.db.update(user).set({ status: "suspended" }).where(eq(user.id, viewerAccount.id)).run();
-    expect((await app.request(`/api/communities/${community.id}/meetups/priorities`, { cookie: viewer })).status).toBe(401);
+    expect((await app.request(homePath(community.id), { cookie: viewer })).status).toBe(401);
   } finally {
     await app.close();
   }

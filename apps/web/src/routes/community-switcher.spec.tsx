@@ -2,6 +2,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { act, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { communityAreas } from "@folkstead/contracts/areas";
 import type { Community } from "@folkstead/contracts/community";
 import { router } from "../router";
 import { CommunitySwitcher, switchDestination } from "./community-switcher";
@@ -136,6 +137,10 @@ describe("switchDestination", () => {
   ];
   it.each(cases)("sends %s to %s", (pathname, to) => {
     expect(switchDestination(pathname, member)).toEqual({ to, params: { slug: "morning-grove" } });
+  });
+
+  it.each(communityAreas.flatMap(({ contributes }) => contributes.tab ? [contributes.tab] : []))("sends $label to $label in a community where it is on", ({ path }) => {
+    expect(switchDestination("/c/sunday-table/" + path, owner)).toEqual({ to: "/c/$slug/" + path, params: { slug: "quiet-hollow" } });
   });
 
   it("opens Home from Members when the other community has switched the directory off", () => {

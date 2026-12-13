@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { expect } from "vitest";
 import { createApp } from "../app.module.js";
+import { AREA_SOURCES } from "#communities/api";
+import type { AreaSource } from "#communities/api";
 import { AttendanceNotices, CelebrationPosts, ScheduledPosts } from "#chat/api";
 import { user } from "#platform/api/schema";
 import { createMailService, openLocalInbox } from "../mail/mail.service.js";
@@ -79,6 +81,8 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; na
     // Publishes the attendance notices due at `now` without waiting for the timer.
     attendanceNotices() { return runtime.app.get(AttendanceNotices, { strict: false }); },
     publishDueAttendance(now?: Date) { return runtime.app.get(AttendanceNotices, { strict: false }).publishDue(now); },
+    // Every area source core reads Home and unread totals through.
+    areaSources() { return runtime.app.get<symbol, readonly AreaSource[]>(AREA_SOURCES, { strict: false }); },
     scheduledPosts() { return runtime.app.get(ScheduledPosts, { strict: false }); },
     // The celebration source, for reading its next due time at a chosen `now`.
     celebrationPosts() { return runtime.app.get(CelebrationPosts, { strict: false }); },

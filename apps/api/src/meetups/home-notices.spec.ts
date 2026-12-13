@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { meetupDetailSchema, meetupPageSchema, meetupPrioritiesSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
+import { meetupDetailSchema, meetupPageSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { meetup, meetupChangeNotice } from "../db/schema.js";
+import { homePath, meetupsHome } from "../testing/meetups-home.js";
 import { openTestApp } from "../testing/test-app.js";
 import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
@@ -29,6 +30,7 @@ let foreignId: string;
 let otherMembershipId: string;
 
 const path = (id = homeId) => "/api/communities/" + id + "/meetups";
+const homeRoute = (id = homeId) => homePath(id);
 const hybrid = {
   title: "Garden walk", description: "Bring boots",
   localStart: "2040-01-15T15:00", planningZone: "America/New_York", utcOffsetMinutes: -300,
@@ -107,12 +109,12 @@ async function reschedule(url: string, changes: object) {
 /** Reads Home's summary and Upcoming for one member and asserts both surfaces agree. */
 async function surfaces(person: Person, id = homeId) {
   const [home, upcoming] = await Promise.all([
-    app.request(path(id) + "/priorities", { cookie: cookie(person) }), app.request(path(id), { cookie: cookie(person) }),
+    app.request(homeRoute(id), { cookie: cookie(person) }), app.request(path(id), { cookie: cookie(person) }),
   ]);
   expect(home.status).toBe(200);
   expect(upcoming.status).toBe(200);
   expect(home.headers.get("cache-control")).toMatch(/\bno-store\b/);
-  const notices = meetupPrioritiesSchema.parse(await home.json()).changeNotices;
+  const notices = meetupsHome(await home.json()).changeNotices;
   expect(notices).toEqual(meetupPageSchema.parse(await upcoming.json()).changeNotices);
   return notices;
 }
@@ -141,7 +143,7 @@ it("delivers the same change notices on Home and Upcoming, only to members who r
   });
   expect(first?.change).toMatchObject({ previousTime: { startAt: "2040-01-15T20:00:00.000Z" } });
   expect(first?.currentTime).toEqual({ startAt: "2040-01-16T20:00:00.000Z", planningZone: "America/New_York" });
-  const raw = await (await app.request(path() + "/priorities", { cookie: cookie("yes") })).text();
+  const raw = await (await app.request(homeRoute(), { cookie: cookie("yes") })).text();
   for (const secret of ["Old gate room", "New gate room", "meet.example.test"]) expect(raw).not.toContain(secret);
 
   await answer(url, "late", "yes");
@@ -188,7 +190,7 @@ it("keeps a cancellation on Home after the meetup leaves Upcoming", async () => 
   const { id } = await details(url);
   await answer(url, "silent", "yes");
   expect((await send("POST", url + "/confirm", { expectedVersion: 1 })).status).toBe(200);
-  const read = async () => meetupPrioritiesSchema.parse(await (await app.request(path() + "/priorities", { cookie: cookie("silent") })).json());
+  const read = async () => meetupsHome(await (await app.request(homeRoute(), { cookie: cookie("silent") })).json());
   expect((await read()).nextConfirmed?.id).toBe(id);
   expect((await send("POST", url + "/cancel", { expectedVersion: 2 })).status).toBe(200);
   expect((await read()).nextConfirmed).toBeNull();
@@ -226,23 +228,23 @@ it("scopes Home change notices to the community and the caller's active membersh
   expect((await surfaces("yes")).map((notice) => notice.title)).toContain("Home only");
 
   for (const target of [foreignId, randomUUID()]) {
-    const response = await app.request(path(target) + "/priorities", { cookie: cookie("yes") });
+    const response = await app.request(homeRoute(target), { cookie: cookie("yes") });
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ code: "COMMUNITY_NOT_FOUND" });
   }
-  expect((await app.request(path() + "/priorities")).status).toBe(401);
+  expect((await app.request(homeRoute())).status).toBe(401);
 
   const own = eq(membership.id, memberId("yes"));
   app.db.update(membership).set({ status: "suspended" }).where(own).run();
-  expect((await app.request(path() + "/priorities", { cookie: cookie("yes") })).status).toBe(404);
+  expect((await app.request(homeRoute(), { cookie: cookie("yes") })).status).toBe(404);
   expect((await dismiss(homeUrl, 2, "yes")).status).toBe(404);
-  expect((await app.request(path(otherId) + "/priorities", { cookie: cookie("yes") })).status).toBe(200);
+  expect((await app.request(homeRoute(otherId), { cookie: cookie("yes") })).status).toBe(200);
   app.db.update(membership).set({ status: "active" }).where(own).run();
   expect((await surfaces("yes")).map((notice) => notice.title)).toContain("Home only");
   app.db.update(membership).set({ status: "revoked" }).where(own).run();
-  expect((await app.request(path() + "/priorities", { cookie: cookie("yes") })).status).toBe(404);
+  expect((await app.request(homeRoute(), { cookie: cookie("yes") })).status).toBe(404);
   app.db.update(membership).set({ status: "active" }).where(own).run();
 
   app.db.update(user).set({ status: "suspended" }).where(eq(user.id, account("yes"))).run();
-  for (const id of [homeId, otherId]) expect((await app.request(path(id) + "/priorities", { cookie: cookie("yes") })).status).toBe(401);
+  for (const id of [homeId, otherId]) expect((await app.request(homeRoute(id), { cookie: cookie("yes") })).status).toBe(401);
 });

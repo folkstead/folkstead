@@ -3,7 +3,7 @@ import type { DynamicModule } from "@nestjs/common";
 import type { Database, SessionAuth } from "#platform/api";
 import { ChatArrivalsController } from "./chat-arrivals.controller.js";
 import { ChatDashboardController } from "./chat-dashboard.controller.js";
-import { ChatUnreadTotalsController } from "./chat-unread-totals.controller.js";
+import { ChatAreaSource } from "./chat-area-source.js";
 import { ChatArrivalsModule } from "#messaging/api";
 import { ChatFeedWakeupsModule } from "./feed-changes.js";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
@@ -26,9 +26,11 @@ interface ChatConfig {
 @Module({
   imports: [ChatFeedWakeupsModule, ChatArrivalsModule],
   // The reports controller comes first so its fixed paths (reports/mine, reports/summary) win over the :feed routes.
-  controllers: [ChatReportsController, ChatArrivalsController, ChatController, ChatSearchController, ChatUnreadController, ChatDashboardController, ChatUnreadTotalsController, ChatMentionSuggestionsController,
+  controllers: [ChatReportsController, ChatArrivalsController, ChatController, ChatSearchController, ChatUnreadController, ChatDashboardController, ChatMentionSuggestionsController,
     DirectMessageReportsController, DirectMessagePhotosController, DiscussionPhotosController],
-  providers: [SessionGuard, ChatService, ChatReportsService, ChatPhotoFiles, ChatPhotosService, ChatPhotoPlaces, DirectMessageReportsService],
+  providers: [SessionGuard, ChatService, ChatAreaSource, ChatReportsService, ChatPhotoFiles, ChatPhotosService, ChatPhotoPlaces, DirectMessageReportsService],
+  // Core reads Chat's Home data and unread counts through this.
+  exports: [ChatAreaSource],
 })
 export class ChatModule {
   static register(

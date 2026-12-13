@@ -1,25 +1,25 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import type { z } from "zod";
+import { communityAreas, enabledAreas, homeCards } from "@folkstead/contracts/areas";
+import type { ResolvedArea } from "@folkstead/contracts/areas";
 import type { Community } from "@folkstead/contracts/community";
-import { meetupPrioritiesSchema } from "@folkstead/contracts/meetup";
-import { Button, InlineError, PageHeader, Skeleton, SkeletonRegion, SkeletonRows, Spinner } from "@folkstead/ui/controls";
+import { Button, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
-import { accessDenied, api, communityLogo, CommunityMark, rememberCount, skeletonCount } from "#platform/web";
-import { UnreadFeeds } from "#chat/web";
+import { communityHomeSchema } from "#communities/contracts";
+import { accessDenied, api, communityLogo, communityPath, CommunityMark } from "#platform/web";
+import type { HomeLoad } from "#platform/web";
 import { RequiredProfileCard } from "#profile-dates/web";
-import { formatMeetupStart, MeetupUpdates, meetupPath } from "#meetups/web";
+import { areaWeb } from "../areas";
+import type { HomeEntry } from "../areas";
 
-type Priorities = z.infer<typeof meetupPrioritiesSchema>;
-type PrioritiesLoad = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; data: Priorities };
+type HomeRead = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; entries: readonly HomeEntry[] };
 
-function StartTime({ startAt }: { startAt: string }) {
-  return <time dateTime={startAt}>{formatMeetupStart(startAt)}</time>;
-}
-
-export function CommunityHomePage({ community, email }: { community: Community; email: string }) {
+export function CommunityHomePage({ community, email, areas = communityAreas }: { community: Community; email: string; areas?: readonly ResolvedArea[] }) {
   const router = useRouter();
-  const [load, setLoad] = useState<PrioritiesLoad>({ status: "loading" });
+  const enabled = enabledAreas(community, areas);
+  // Home reads its one response only when an enabled area draws a card from it.
+  const needsData = enabled.some(({ id, contributes }) => (contributes.homeCards?.length ?? 0) > 0 && areaWeb[id].home?.data === true);
+  const [load, setLoad] = useState<HomeRead>(needsData ? { status: "loading" } : { status: "ready", entries: [] });
   const [retry, setRetry] = useState<{ recheckAccess: boolean }>();
   const nextHeading = useRef<HTMLHeadingElement>(null);
   const [refreshError, setRefreshError] = useState(false);
@@ -62,11 +62,11 @@ export function CommunityHomePage({ community, email }: { community: Community; 
         setLoad({ status: "loading" });
       }
       try {
-        const data = await api(meetupPath(id) + "/priorities", meetupPrioritiesSchema, { signal, cache: "no-store" });
+        // One request for every area that has data to show; with none, Home asks for nothing.
+        const entries = needsData ? (await api(communityPath(id) + "/home", communityHomeSchema, { signal, cache: "no-store" })).areas : [];
         if (isCurrent()) {
           setRefreshError(false);
-          rememberCount("needs-your-reply", id, data.needsReply.length);
-          setLoad({ status: "ready", data });
+          setLoad({ status: "ready", entries });
         }
       } catch (error) {
         if (!isCurrent()) return;
@@ -104,7 +104,7 @@ export function CommunityHomePage({ community, email }: { community: Community; 
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [email, id, retry, role, router]);
+  }, [email, id, needsData, retry, role, router]);
 
   loaded.current = load.status === "ready";
   if (load.status === "checking-access") return <div className="loading-center"><Spinner size="lg" label="Checking community access" /></div>;
@@ -113,7 +113,23 @@ export function CommunityHomePage({ community, email }: { community: Community; 
     <Button variant="secondary" onClick={() => setRetry({ recheckAccess: true })}>Try again</Button>
   </div>;
 
-  const next = load.status === "ready" ? load.data.nextConfirmed : null;
+  const cardLoad: HomeLoad<readonly HomeEntry[]> = load.status === "ready" ? { status: "ready", data: load.entries }
+    : load.status === "loading" ? { status: "loading" } : { status: "error", retrying: load.status === "retrying" };
+  const cards = (slot: "main" | "grouped" | "aside") => homeCards(community, slot, areas).map(({ area, id: card }) => {
+    const home = areaWeb[area].home;
+    if (home === undefined) return null;
+    return <home.Card key={area + "/" + card} area={area} id={card} community={community} load={cardLoad} focusFallback={nextHeading}
+      onRetry={() => {
+        setLoad({ status: "retrying" });
+        setRetry({ recheckAccess: false });
+      }}
+      onChanged={() => setRetry({ recheckAccess: false })} onDenied={() => setRetry({ recheckAccess: true })} />;
+  });
+  const main = cards("main");
+  const grouped = cards("grouped");
+  const aside = cards("aside");
+  const owner = role === "owner";
+
   return (
     <>
       <div className="community-home-header">
@@ -130,51 +146,8 @@ export function CommunityHomePage({ community, email }: { community: Community; 
             }}>Try again</Button>
           </div>}
           <RequiredProfileCard community={community} />
-          <section className="panel community-home-next" aria-labelledby="community-home-next">
-            <PanelHeading icon="calendar"><h2 id="community-home-next" tabIndex={-1} ref={nextHeading}>Next Meetup</h2></PanelHeading>
-            {load.status === "loading" && <SkeletonRegion label="Loading meetups">
-              <p className="community-home-event-title" aria-hidden="true"><Skeleton shape="inline" width="60%" /></p>
-              <p className="hint" aria-hidden="true"><Skeleton shape="inline" width="12rem" /></p>
-            </SkeletonRegion>}
-            {(load.status === "error" || load.status === "retrying") && <div className="row">
-              <InlineError>We couldn’t load meetup priorities.</InlineError>
-              <Button variant="secondary" pending={load.status === "retrying"} onClick={() => {
-                setLoad({ status: "retrying" });
-                setRetry({ recheckAccess: false });
-              }}>Try again</Button>
-            </div>}
-            {load.status === "ready" && !next && <p className="hint">No upcoming meetups are confirmed.</p>}
-            {load.status === "ready" && next && <>
-              <p className="community-home-event-title">{next.title}</p>
-              <p className="hint"><StartTime startAt={next.startAt} /></p>
-            </>}
-            <div className="row community-home-actions">
-              {load.status === "ready" && (next
-                ? <Button asChild><Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: next.id }} aria-label={"View meetup, " + next.title}>View meetup</Link></Button>
-                : <Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>)}
-              <Button asChild variant="quiet"><Link to="/c/$slug/meetups" params={params}>View all meetups</Link></Button>
-            </div>
-          </section>
-          {load.status === "ready" && <MeetupUpdates community={community} notices={load.data.changeNotices} focusFallback={nextHeading}
-            onChanged={() => setRetry({ recheckAccess: false })} onDenied={() => setRetry({ recheckAccess: true })} />}
-          <div className="panel stack panel-groups">
-            <section aria-labelledby="community-home-replies">
-              <PanelHeading icon="reply"><h2 id="community-home-replies">Needs Your Reply</h2></PanelHeading>
-              {load.status === "loading" && <SkeletonRows label="Checking for replies you owe" count={skeletonCount("needs-your-reply", id)} />}
-              {(load.status === "error" || load.status === "retrying") && <p className="hint">Unavailable.</p>}
-              {load.status === "ready" && (load.data.needsReply.length ? <ul className="item-rows">
-                {load.data.needsReply.map(({ id: meetupId, title, startAt }) => (
-                  <li key={meetupId}>
-                    <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId }}>
-                      <span className="item-title">{title}</span>
-                      <span className="meta"><StartTime startAt={startAt} /></span>
-                    </Link>
-                  </li>
-                ))}
-              </ul> : <p className="hint">No proposals need your reply.</p>)}
-            </section>
-            <UnreadFeeds communityId={id} slug={slug} />
-          </div>
+          {main}
+          {grouped.length > 0 && <div className="panel stack panel-groups">{grouped}</div>}
         </div>
         <aside className="panel stack panel-groups">
           <section>
@@ -185,10 +158,10 @@ export function CommunityHomePage({ community, email }: { community: Community; 
             <PanelHeading icon="scroll"><h2>Our Guidelines</h2></PanelHeading>
             <p className="reading-text">{community.guidelines}</p>
           </section>
-          <div className="row">
-            <Button asChild variant="secondary"><Link to="/c/$slug/conversations" params={params}>Go to Discussions</Link></Button>
-            {community.membership.role === "owner" && <Button asChild variant="quiet"><Link to="/c/$slug/invitations" params={params}>Invite someone</Link></Button>}
-          </div>
+          {(aside.length > 0 || owner) && <div className="row">
+            {aside}
+            {owner && <Button asChild variant="quiet"><Link to="/c/$slug/invitations" params={params}>Invite someone</Link></Button>}
+          </div>}
         </aside>
       </div>
     </>

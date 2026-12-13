@@ -1,9 +1,13 @@
-import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
+import type { ResolvedArea } from "@folkstead/contracts/areas";
+import { communitySchema } from "@folkstead/contracts/community";
 import type { MeetupChangeNotice, MeetupDetail, MeetupListSummary } from "@folkstead/contracts/meetup";
 import { router } from "./router";
+import { CommunityFrame } from "./routes/community-frame";
+import { CommunityHomePage } from "./routes/community-home";
 
 /*
  * Shared setup for the journey specs beside each feature. Importing this module mocks the auth client library and the
@@ -58,6 +62,21 @@ afterEach(() => {
 
 export async function visit(path: string) {
   const app = createRouter({ ...router.options, history: createMemoryHistory({ initialEntries: [path] }) });
+  await interact(() => root.render(<RouterProvider router={app} />));
+  return app;
+}
+
+/**
+ * Opens a community inside the frame with a test list of areas, so a spec can turn an area off before it has a real switch.
+ * Home is real; every other page under the community is a placeholder. `overrides` changes the community, such as its role.
+ */
+export async function visitAreas(areas: readonly ResolvedArea[], path: string, overrides: Record<string, unknown> = {}) {
+  const community = communitySchema.parse({ ...first, ...overrides });
+  const rootRoute = createRootRoute();
+  const frame = createRoute({ getParentRoute: () => rootRoute, path: "/c/$slug", component: () => <CommunityFrame key={community.id} community={community} areas={areas} /> });
+  const homePage = createRoute({ getParentRoute: () => frame, path: "/home", component: () => <CommunityHomePage community={community} email="north@example.test" areas={areas} /> });
+  const otherPage = createRoute({ getParentRoute: () => frame, path: "/$page", component: () => <p>A page</p> });
+  const app = createRouter({ routeTree: rootRoute.addChildren([frame.addChildren([homePage, otherPage])]), history: createMemoryHistory({ initialEntries: [path] }) });
   await interact(() => root.render(<RouterProvider router={app} />));
   return app;
 }
@@ -144,9 +163,14 @@ export function mockApi(handler: Handler, unread?: Handler, { communities = fals
 
 export const updatesSection = 'section[aria-labelledby="community-home-updates"]';
 
-export const prioritiesPath = "/api/communities/" + first.id + "/meetups/priorities";
+export const homePath = "/api/communities/" + first.id + "/home";
 
 export const priorities = (changeNotices: MeetupChangeNotice[]) => ({ nextConfirmed: null, needsReply: [], changeNotices });
+
+export const noUnread = { announcements: 0, community: 0 };
+
+/** What `GET /api/communities/:id/home` answers: one entry for each enabled area that contributes data. */
+export const home = (meetups: unknown = priorities([]), chat: unknown = noUnread) => ({ areas: [{ id: "meetups", data: meetups }, { id: "chat", data: chat }] });
 
 export const meetupId = "32fefb6c-9f10-4216-ad72-e182c2e36d02";
 

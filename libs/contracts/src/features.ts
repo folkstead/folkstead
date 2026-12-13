@@ -16,6 +16,15 @@ export const planRecords: readonly { id: PlanId; title: string }[] = [
   { id: "plus", title: "Plus" },
 ];
 
+/** What a feature, or an always-on area, adds to shared screens. Code (a route, a card's component, a count's query) is attached by id in the web or API layer. */
+export interface FeatureContributions {
+  tab?: { label: string; path: string };
+  /** Cards on Home, in the order shown within each slot: a panel of its own, a section of the grouped panel, or an action beside Purpose and Guidelines. */
+  homeCards?: readonly { id: string; slot: "main" | "grouped" | "aside" }[];
+  /** Counts unread items: shown on its tab and added to the community's total in the switcher. */
+  unread?: true;
+}
+
 /** One record per optional feature. Tabs, Home, the Features page, and on-demand loading are built from these. */
 export interface FeatureRecordOf<Id extends string> {
   id: Id;
@@ -31,8 +40,8 @@ export interface FeatureRecordOf<Id extends string> {
   released?: boolean;
   /** Features that must be on for this one to be turned on (enforced by the Features page in a later slice). */
   requires: readonly Id[];
-  /** What it adds to shared screens. Slice 3 builds tabs from `tab`; Slices 2 and 3 add Home cards, unread totals, and badges here. */
-  contributes: { tab?: { label: string; path: string } };
+  /** What it adds to shared screens: a tab, Home cards, and unread totals (Slice 3); Slice 2 adds badges. */
+  contributes: FeatureContributions;
   title: string;
   summary: string;
   whenOff: string;

@@ -2,34 +2,27 @@ import { Link, useLinkProps, useRouter, useRouterState } from "@tanstack/react-r
 import { useState } from "react";
 import { communitiesSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
-import { hasFeature } from "@folkstead/contracts/features";
+import { areaForPath, enabledAreas } from "@folkstead/contracts/areas";
 import { communityUnreadTotalsSchema } from "#communities/contracts";
 import { Button, ChevronIcon, InlineError, Skeleton, SkeletonList, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { api, ApiError, communityLogo, CommunityMark, rememberCount, skeletonCount, useLoad } from "#platform/web";
+import { areaWeb } from "../areas";
+import type { TabRoute } from "../areas";
 import { useDisclosure } from "../menu";
 
 const menuId = "community-switcher-menu";
 const headingId = "community-switcher-heading";
 
-type SwitchTo = "/c/$slug/home" | "/c/$slug/meetups" | "/c/$slug/chat" | "/c/$slug/conversations"
-  | "/c/$slug/members" | "/c/$slug/profile" | "/c/$slug/admin";
-
 /**
  * Where choosing `target` goes from the page at `pathname`: the top of the same section, never an item inside it,
  * because items belong to one community. A section the target has no equivalent for, and every other page, opens Home.
  */
-export function switchDestination(pathname: string, target: Pick<Community, "slug" | "membership" | "features">): { to: SwitchTo; params: { slug: string } } {
+export function switchDestination(pathname: string, target: Pick<Community, "slug" | "membership" | "features">): { to: TabRoute; params: { slug: string } } {
   const params = { slug: target.slug };
-  switch (/^\/c\/[^/]+\/([^/]+)/.exec(pathname)?.[1]) {
-    case "meetups": return { to: "/c/$slug/meetups", params };
-    case "chat": return { to: "/c/$slug/chat", params };
-    case "conversations": return { to: "/c/$slug/conversations", params };
-    case "members": return { to: hasFeature(target, "members-directory") ? "/c/$slug/members" : "/c/$slug/home", params };
-    case "profile": return { to: "/c/$slug/profile", params };
-    case "admin": return { to: target.membership.role === "owner" ? "/c/$slug/admin" : "/c/$slug/home", params };
-    default: return { to: "/c/$slug/home", params };
-  }
+  const area = areaForPath(/^\/c\/[^/]+\/([^/]+)/.exec(pathname)?.[1] ?? "");
+  const same = area && enabledAreas(target).some(({ id }) => id === area.id);
+  return { to: area && same ? areaWeb[area.id].tab.to : "/c/$slug/home", params };
 }
 
 /** One community in the list. The current one is marked for assistive technology even when its link is not the open page. */
