@@ -62,7 +62,9 @@ for (const { name, viewport } of widths) {
   /** Photos in Discussions is a sub-feature of Discussions on the Features page. */
   async function turnOffDiscussionPhotos(page: Page, slug: string) {
     await page.goto(`/c/${slug}/admin/features`);
-    await page.getByRole("button", { name: /^Sub-features/ }).click();
+    // Every main area with sub-features has its own button, so take the one inside the Discussions row.
+    const row = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: /^Discussions/ }) });
+    await row.getByRole("button", { name: /^Sub-features/ }).click();
     await page.getByRole("link", { name: /^Photos in Discussions/ }).click();
     await page.getByRole("radio", { name: "Off", exact: true }).check();
     await page.getByRole("button", { name: "Save changes", exact: true }).click();
