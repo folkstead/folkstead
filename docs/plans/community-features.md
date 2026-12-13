@@ -1422,7 +1422,7 @@ into Chat; and the browser journey at 320px and desktop width.
 
 ### Slice 10: Chat sub-features
 
-- **Status:** in progress
+- **Status:** merged in #243
 - **Depends on:** Slice 9
 
 Authorized by the user on Dec 13, 2026, in a `/folkstead-build` run, with
@@ -1451,6 +1451,177 @@ The slice covers:
 
 **Verify** A migration test for each existing setting, the shared suite for each
 sub-feature, and the existing Direct Messages journeys updated for decision 5.
+
+#### Implementation
+
+Settled while building this slice. Slice 11 builds on these.
+
+**The tree under Chat.** Seven records, in this order on the Features page.
+Every one except Celebrations is on by default, so a community that never
+chose keeps what it has (decision 8).
+
+| Feature | Title | Parent | Default | Was |
+| --- | --- | --- | --- | --- |
+| `announcements` | Announcements | `chat` | on | No setting |
+| `direct-messages` | Direct Messages | `chat` | on | `community.direct_messages` |
+| `direct-message-photos` | Photos in Direct Messages | `direct-messages` | on | `community.direct_message_photos` |
+| `chat-photos` | Photos in Community Chat | `chat` | on | `community.chat_photos` |
+| `join-notices` | Join Notices | `chat` | on | `community.join_notices` |
+| `attendance-notices` | Attendance Notices | `chat`, requires `meetups` | on | `community.attendance_notices` |
+| `celebrations` | Celebrations | `chat` | off | `profile_celebration_settings.celebrations` |
+
+- **Automatic posts are two switches, not one with two children.** Each
+  community has two choices today and keeps both. A parent over them would
+  add a third choice nobody made and a level that groups nothing else, since
+  Celebrations is listed on its own (decision 28).
+- **Photos means the two existing settings.** Photos in Announcements have no
+  switch, as before: only the owner posts there, and they follow
+  Announcements.
+- **Each record's summary and `whenOff` text** is in
+  `libs/contracts/src/features.ts`. Chat's own `whenOff` is unchanged.
+
+**`requires` is now enforced** (decision 17), because Attendance Notices is the
+first feature with one: it nests under Chat and needs Meetups, which posts the
+notice through `AutomaticPosts`.
+
+- `effectiveFeatures` leaves out a feature while one it requires is off or
+  locked, exactly as for a parent, so `featureEnabled(row,
+  "attendance-notices")` alone answers for Chat, Meetups, and the switch.
+- The choice is kept and returns with the required feature (decision 3). The
+  owner may change it meanwhile, as with a child of a parent that is off.
+- The Features page says "Needs Meetups" on the row and the feature's page,
+  and "Hidden while Meetups is off." while that is so.
+- A spec checks that no record requires itself, an ancestor, or a cycle.
+
+**Migration `0046_chat_sub_feature_switches`** follows
+`0043_discussion_photos_switch` (decision 30): plain string functions, no JSON
+functions, one `UPDATE` per setting that writes only the value that differs
+from the record's default, then drops the column.
+
+- `direct_messages`, `direct_message_photos`, `chat_photos`, `join_notices`,
+  and `attendance_notices`: a community with `off` gets `"<id>":"off"`; one
+  with `on` stores nothing.
+- Celebrations: a community whose `profile_celebration_settings.celebrations`
+  is `on` gets `"celebrations":"on"`; the column is dropped and the chosen
+  field stays in that table.
+- A migration test covers both values of all six, alone and together, and
+  switches that already hold other choices.
+
+**Direct Messages off hides conversations (decision 5).** The read-only off
+state is gone.
+
+- Every Direct Messages endpoint requires `direct-messages`, checked beside
+  the membership check, and answers 404 as a missing community does
+  (decision 22). That covers the list, unread summary, stream, a conversation
+  and its messages, mute, block, and the photo and report routes Chat hosts
+  for it.
+- `enabled` on the conversation list, the `disabled` send reason, and
+  `DIRECT_MESSAGES_DISABLED` are removed.
+- On the web the Direct Messages part of the Chat rail, its pages, the unread
+  count, and the Message action on a profile go while it is off. The app
+  makes no Direct Messages request.
+- Nothing is deleted. Conversations, read positions, mutes, and blocks return
+  intact with the switch.
+- **Obligations (decision 31).** Core's block question still asks
+  `directMessageBlocks` whatever the switch says, so a blocked pair stays
+  hidden from each other on shared screens. A block is set inside a
+  conversation, so nobody can add or lift one while Direct Messages is off.
+  Reports about direct messages already made stay reachable to the owner and
+  staff, with the reported text and photo, as Slice 9 arranged for Chat; new
+  ones need the switch on. Folkstead has no flow yet for leaving or deleting
+  an account.
+
+**Photos off hides photos already sent (decision 4).**
+
+- Chat checks `chat-photos` and Direct Messages checks
+  `direct-message-photos`, each from the community row its membership check
+  loaded. Chat's photo store reads no setting for any place now, as Slice 7
+  arranged for Discussions, and `MESSAGE_PHOTOS.enabled` is removed.
+- While off: a message is returned without its photo, the photo routes answer
+  `CHAT_PHOTO_NOT_FOUND`, an upload is refused the same way, and a send that
+  carries a photo answers 404. `CHAT_PHOTOS_DISABLED` is removed.
+- A message that was only a photo keeps its place, so sequences, unread
+  counts, and quotes hold. It carries `photoHidden: true`, and Chat shows the
+  plain line "This photo is no longer available." A message with text shows
+  its text alone.
+- Photos, their files, and what a report keeps as evidence are untouched, and
+  return with the switch.
+
+**Announcements off.** It had no setting. Off hides the Announcements feed and
+its posts everywhere and nothing can be posted there (decision 4): its
+endpoints, stream, pins, and photos answer 404; it leaves unread counts, Home,
+the Communities Dashboard, search, and mentions; and the web drops its link
+and page. Posts are kept.
+
+**Automatic posts (decisions 18 and 19).** Each caller checks its own switch
+when it runs, then asks the point, which checks Chat.
+
+- **Join notices:** `InvitationsService` reads `join-notices` in the accept
+  transaction.
+- **Attendance notices:** `AttendanceNotices` reads `attendance-notices` when a
+  notice comes due, in the application. The due time is settled whatever the
+  answer, so a notice never posts later.
+- **Celebrations:** `CelebrationPosts` takes communities whose own Celebrations
+  choice is on and not locked (`featureChosen`), whatever Chat says. So a
+  celebration that comes due while Chat is off is still settled, as Slice 9
+  arranged. Turning Celebrations itself on during a celebration day
+  celebrates that day, as choosing the field or consenting already does
+  (#221). Saving any switch re-arms the scheduled-post timer.
+- **Notices and cards already posted follow their switch** (decision 4). The
+  Chat timeline and its change feed leave out join notices, attendance
+  notices, and celebration cards while their feature is off, as Slice 8 did
+  for attendance notices with Meetups off. They return with it.
+
+**Celebrations keeps its three layers.** This slice adds the owner switch
+only.
+
+- The Admin page "Automatic Posts" becomes "Celebrations" and holds the
+  choice of date alone. It is listed and opens while Celebrations is on.
+- The chosen field and every member's consent are kept while it is off.
+  Archiving the celebrated field still clears the field and its consents; the
+  switch stays as the owner left it, and nothing is celebrated until a field
+  is chosen.
+- "Celebrate my milestones in Community Chat" stays beside the date on Edit
+  Profile, since it belongs to that field; moving it to a settings panel
+  would change how consent is given, which is out of scope. The profile
+  endpoint returns no celebration while the feature is off, so the checkbox
+  is not shown and nothing is requested. Saving consent then answers 404.
+
+**Where the old settings went.** The Photos and Direct Messages forms leave
+Privacy & Access, which keeps Chat history and gains one line pointing to
+Features. The Automatic Posts forms and the five settings endpoints are
+removed. `/admin/automatic-posts` redirects to Features.
+
+**The shared suite** has an entry for each of the seven. It gained a case for
+each `requires` pair, and checks that a child keeps its choice while a parent
+is off and returns with it, three levels deep for Photos in Direct Messages.
+`setFeature` in the journeys reaches a nested feature.
+
+**Left for Slice 11.** No lint map entry is added or removed here. Chat still
+imports Direct Messages for `DirectMessagesService`, `directMute`, and
+`directMessageReport`, and hosts the photo and report routes for it. The one
+`requires` declared is `attendance-notices → meetups`.
+
+Reference: Virtue Crew at
+[`129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee)
+has no feature switches: Crew Chat, Announcements, and private messages are
+always on, with no owner setting for photos or automatic posts. How each part
+is read and guarded was checked instead.
+
+| Behaviour | Source | Carried forward | Intentional difference and why |
+| --- | --- | --- | --- |
+| Crew Chat, Announcements, and private messages are three scopes of one chat with the same routes | [`server/src/chat.ts#L117`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L117) | The three stay parts of Chat, under one tab | Announcements and Direct Messages are each a switch under Chat, so a community can keep Community Chat alone |
+| Only the Operator posts announcements | [`server/src/chat.ts#L500-L504`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L500-L504) | Only the owner posts there | Off, nobody posts and nobody reads |
+| A block between two members is checked on every private send, edit, and reaction | [`server/src/chat.ts#L783`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L783), [`server/src/member-boundaries.ts#L18`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/member-boundaries.ts#L18) | A block always holds | It also holds while Direct Messages is off, for every shared screen (decision 31) |
+| A message's photo is read live from the photo table each time, not copied into the message | [`server/src/chat.ts#L107`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L107) | The photo is read for the viewer each time | The switch is one of the conditions, so photos return with it |
+| A member is celebrated only after choosing it for themselves | [`server/src/sobriety.ts#L35-L37`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/sobriety.ts#L35-L37) | Consent is the member's and is kept | An owner switch sits above it and can only stop celebrations, never start one for a member who has not consented |
+
+Verify with the migration spec; the shared suite; the API specs for Direct
+Messages off and on again, photos off and on again in both places,
+Announcements off, each automatic post with its switch or Chat off,
+Celebrations off with the field and consent kept, and two communities that
+share members; the component tests for the Features page with the full tree;
+and the browser journeys at 320px and desktop width.
 
 ### Slice 11: Close the dependency map
 
