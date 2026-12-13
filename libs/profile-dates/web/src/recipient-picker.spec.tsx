@@ -56,11 +56,11 @@ function stub(handlers: { me?: () => Response; members?: () => Response; put?: (
       puts.push(body);
       return Promise.resolve(handlers.put?.(body) ?? new Response(null, { status: 204 }));
     }
-    if (path.endsWith("/members")) return Promise.resolve(handlers.members?.() ?? Response.json(directory));
+    if (path.endsWith("/members/choices")) return Promise.resolve(handlers.members?.() ?? Response.json(directory));
     return Promise.resolve(handlers.me?.() ?? Response.json(saved));
   });
   vi.stubGlobal("fetch", fetcher);
-  return { puts, fetcher, membersCalls: () => fetcher.mock.calls.filter(([input]) => (typeof input === "string" ? input : input instanceof URL ? input.href : input.url).endsWith("/members")).length };
+  return { puts, fetcher, membersCalls: () => fetcher.mock.calls.filter(([input]) => (typeof input === "string" ? input : input instanceof URL ? input.href : input.url).endsWith("/members/choices")).length };
 }
 
 function button(label: string) {

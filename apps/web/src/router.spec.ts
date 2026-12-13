@@ -19,6 +19,8 @@ it("registers every route under its id and path", () => {
     "/secure/c/$slug/admin/appearance /c/$slug/admin/appearance",
     "/secure/c/$slug/admin/automatic-posts /c/$slug/admin/automatic-posts",
     "/secure/c/$slug/admin/community-details /c/$slug/admin/community-details",
+    "/secure/c/$slug/admin/features /c/$slug/admin/features",
+    "/secure/c/$slug/admin/features/$featureId /c/$slug/admin/features/$featureId",
     "/secure/c/$slug/admin/members-and-invitations /c/$slug/admin/members-and-invitations",
     "/secure/c/$slug/admin/privacy-and-access /c/$slug/admin/privacy-and-access",
     "/secure/c/$slug/admin/profile-fields /c/$slug/admin/profile-fields",
@@ -56,4 +58,13 @@ it("registers every route under its id and path", () => {
     "/sign-up /sign-up",
     "__root__ /",
   ]);
+});
+
+it("keeps a sign-in redirect to the Features pages, and drops one that is not a feature path", () => {
+  const { validateSearch } = router.routesById["/sign-in"].options;
+  const next = (value: string) => typeof validateSearch === "function" ? validateSearch({ next: value }) : undefined;
+  expect(next("/c/sunday-table/admin/features")).toEqual({ next: "/c/sunday-table/admin/features" });
+  expect(next("/c/sunday-table/admin/features/members-directory")).toEqual({ next: "/c/sunday-table/admin/features/members-directory" });
+  expect(next("/c/sunday-table/admin/features/members-directory/extra")).toEqual({});
+  expect(next("/c/sunday-table/admin/features/")).toEqual({});
 });

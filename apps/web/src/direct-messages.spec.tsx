@@ -242,7 +242,7 @@ describe("the Chat rail and conversation list", () => {
 describe("starting a conversation", () => {
   it("filters members as you type, excludes the viewer, and opens the conversation they pick", async () => {
     const { calls } = mockApi({
-      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/members": directory,
+      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/members/choices": directory,
       ["POST " + base]: conversation(),
       ...conversationRoutes(conversation(), [message()]),
     });
@@ -268,7 +268,7 @@ describe("starting a conversation", () => {
   it("marks the chosen row busy while the request is pending, and blocks a second choice", async () => {
     const pending = Promise.withResolvers<Response>();
     const { calls } = mockApi({
-      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/members": directory,
+      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/members/choices": directory,
       ["POST " + base]: () => pending.promise,
     });
     await visit("/c/sunday-table/chat/messages/new");
@@ -286,7 +286,7 @@ describe("starting a conversation", () => {
 
   it("says when the daily limit is reached and keeps the picker", async () => {
     mockApi({
-      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/members": directory,
+      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/members/choices": directory,
       ["POST " + base]: () => Response.json({ code: "DIRECT_CONVERSATION_RATE_LIMITED" }, { status: 429 }),
     });
     const app = await visit("/c/sunday-table/chat/messages/new");
@@ -299,7 +299,7 @@ describe("starting a conversation", () => {
   it("refreshes the members when the chosen member is gone", async () => {
     let directoryReads = 0;
     mockApi({
-      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/members": () => {
+      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/members/choices": () => {
         directoryReads++;
         return Response.json(directoryReads === 1 ? directory : { ...directory, members: [peer(viewerId, "North"), peer(sageId, "Sage")] });
       },
@@ -314,7 +314,7 @@ describe("starting a conversation", () => {
 
   it("explains that direct messages are off instead of offering the picker", async () => {
     mockApi({
-      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/members": directory,
+      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/members/choices": directory,
       ["GET " + base + "?limit=50"]: { items: [], nextCursor: null, enabled: false },
     });
     await visit("/c/sunday-table/chat/messages/new");

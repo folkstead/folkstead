@@ -253,7 +253,7 @@ function nextSearch(search: Record<string, unknown>): { next?: string } {
   if (reportLink) return idSearch(reportLink[1]) ? { next } : {};
   if (/^\/c\/[\w-]+\/chat\/search\?q=[^&#]+$/.test(next)
     && chatSearchQuery({ q: new URLSearchParams(next.slice(next.indexOf("?") + 1)).get("q") }).q) return { next };
-  return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|automatic-posts|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
+  return /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|profile|members(?:\/[\w-]+)?|admin(?:\/(?:community-details|appearance|features(?:\/[\w-]+)?|automatic-posts|privacy-and-access|members-and-invitations|profile-fields))?|settings\/profile-dates|conversations(?:\/[\w-]+)?|meetups(?:\/(?:new|[\w-]+(?:\/edit)?)|\?view=(?:upcoming|past))?))$/.test(next)
     ? { next }
     : {};
 }

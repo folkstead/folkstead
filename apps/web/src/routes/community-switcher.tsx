@@ -2,6 +2,7 @@ import { Link, useLinkProps, useRouter, useRouterState } from "@tanstack/react-r
 import { useState } from "react";
 import { communitiesSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import { communityUnreadTotalsSchema } from "#communities/contracts";
 import { Button, ChevronIcon, InlineError, Skeleton, SkeletonList, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
@@ -18,13 +19,13 @@ type SwitchTo = "/c/$slug/home" | "/c/$slug/meetups" | "/c/$slug/chat" | "/c/$sl
  * Where choosing `target` goes from the page at `pathname`: the top of the same section, never an item inside it,
  * because items belong to one community. A section the target has no equivalent for, and every other page, opens Home.
  */
-export function switchDestination(pathname: string, target: Pick<Community, "slug" | "membership">): { to: SwitchTo; params: { slug: string } } {
+export function switchDestination(pathname: string, target: Pick<Community, "slug" | "membership" | "features">): { to: SwitchTo; params: { slug: string } } {
   const params = { slug: target.slug };
   switch (/^\/c\/[^/]+\/([^/]+)/.exec(pathname)?.[1]) {
     case "meetups": return { to: "/c/$slug/meetups", params };
     case "chat": return { to: "/c/$slug/chat", params };
     case "conversations": return { to: "/c/$slug/conversations", params };
-    case "members": return { to: "/c/$slug/members", params };
+    case "members": return { to: hasFeature(target, "members-directory") ? "/c/$slug/members" : "/c/$slug/home", params };
     case "profile": return { to: "/c/$slug/profile", params };
     case "admin": return { to: target.membership.role === "owner" ? "/c/$slug/admin" : "/c/$slug/home", params };
     default: return { to: "/c/$slug/home", params };

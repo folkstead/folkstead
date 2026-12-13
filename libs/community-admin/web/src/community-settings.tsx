@@ -13,13 +13,14 @@ import { api, ApiError, communityLogo, CommunityMark, communityPath, jsonPost, N
 import { AppearancePreview } from "./appearance-preview";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "#communities/web";
 
-function useSettingsSave(path: string, savedMessage: string, discard: () => void, response: ZodType = communitySchema, method: "PATCH" | "PUT" = "PATCH") {
+export function useSettingsSave(path: string, savedMessage: string, discard: () => void, response: ZodType = communitySchema, method: "PATCH" | "PUT" = "PATCH") {
   const router = useRouter();
   const notice = useContext(NoticeContext);
   const action = useAction();
   const [conflict, setConflict] = useState(false);
 
-  function save(body: object) {
+  // A save that can go two ways names which one in its own message.
+  function save(body: object, message = savedMessage) {
     if (conflict) return;
     void action.run(async (isCurrent) => {
       try {
@@ -30,7 +31,7 @@ function useSettingsSave(path: string, savedMessage: string, discard: () => void
         return;
       }
       if (!isCurrent()) return;
-      notice(savedMessage);
+      notice(message);
       await router.invalidate();
       if (isCurrent()) discard();
     });
@@ -48,7 +49,7 @@ function useSettingsSave(path: string, savedMessage: string, discard: () => void
   return { ...action, save, reload, conflict };
 }
 
-function SettingsSave({ pending, conflict, reload, status, changed }: ReturnType<typeof useSettingsSave> & { changed: boolean }) {
+export function SettingsSave({ pending, conflict, reload, status, changed }: ReturnType<typeof useSettingsSave> & { changed: boolean }) {
   return <>
     <InlineError>{status.message}</InlineError>
     {conflict && <div className="stack-tight">

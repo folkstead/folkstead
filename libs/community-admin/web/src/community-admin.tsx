@@ -11,6 +11,7 @@ import { AutomaticPostsForm, ChatHistoryForm, DirectMessagesForm, MilestoneCeleb
 const adminSections = [
   { title: "Community Details", icon: "info", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
   { title: "Appearance", icon: "palette", to: "/c/$slug/admin/appearance", description: "Preview and choose a color theme for your community." },
+  { title: "Features", icon: "dashboard", to: "/c/$slug/admin/features", description: "Choose which features your community uses." },
   { title: "Privacy & Access", icon: "shield", to: "/c/$slug/admin/privacy-and-access", description: "See who can join and what members can share." },
   { title: "Automatic Posts", icon: "chat", to: "/c/$slug/admin/automatic-posts", description: "Choose what Community Chat posts on its own, such as when someone joins." },
   { title: "Members & Invitations", icon: "users", to: "/c/$slug/admin/members-and-invitations", description: "Manage member access, invite people to join, and review outstanding invitations." },
