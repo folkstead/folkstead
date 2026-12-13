@@ -1,7 +1,7 @@
 import { createRoute, useRouter } from "@tanstack/react-router";
 import { selfProfileDatesSchema } from "#profile-dates/contracts";
 import { api, communityPath, routeResourceError } from "#platform/web";
-import type { CommunityParent } from "#platform/web";
+import type { CommunityParent, OwnRouter } from "#platform/web";
 import { ProfileDateEditor } from "./profile-date-editor";
 
 export function profileRoutes(community: CommunityParent) {
@@ -13,9 +13,8 @@ export function profileRoutes(community: CommunityParent) {
     ).catch(routeResourceError),
     component: function Profile() {
       const router = useRouter();
-      // A library cannot see the app's registered router, which types the context hooks, so the parent's context type is named here.
-      const current = profile.useRouteContext({ select: (context: CommunityParent["types"]["allContext"]) => context.community });
-      return <ProfileDateEditor community={current} initial={profile.useLoaderData()}
+      const current = profile.useRouteContext<OwnRouter<typeof profile>>().community;
+      return <ProfileDateEditor community={current} initial={profile.useLoaderData<OwnRouter<typeof profile>>()}
         onAccessDenied={() => router.invalidate()} />;
     },
   });

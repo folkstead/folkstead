@@ -9,5 +9,5 @@ export { chatSearch, chatSearchQuery, idSearch, requireCommunityOwner, routeReso
 export { accessDenied, formText, NoticeContext, useAction, useCreateOperation, useLoad, useNotice, useOlderPages, useRefreshedResource } from "./state";
 export type { ActionStatus, LoadState } from "./state";
 export { CommunityMark, CommunityPreview, communityLogo } from "./community-mark";
-export type { CommunityAdminParent, CommunityParent, ParentRoute, SecureParent } from "./routing";
+export type { CommunityAdminParent, CommunityParent, OwnRouter, ParentRoute, SecureParent } from "./routing";
 export { localZone } from "./time-zone";
