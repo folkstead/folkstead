@@ -181,7 +181,7 @@ confirm it.
 
 ### Slice 4: Field lists
 
-- **Status:** in progress
+- **Status:** merged in #209
 - **Depends on:** Slice 2
 
 The one-line, sentence-style status becomes the field list described above, and
