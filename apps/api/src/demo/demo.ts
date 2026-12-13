@@ -20,7 +20,7 @@ import { seedContent } from "./demo-content.js";
 import { seedAccounts } from "./seed-accounts.js";
 import { seedCommunity } from "./seed-community.js";
 import * as platformSchema from "#platform/api/schema";
-import { seedProfileFields } from "./seed-profile-fields.js";
+import { seedCelebration, seedProfileFields } from "./seed-profile-fields.js";
 
 /** Every table, children before the rows they reference, so a reset never trips a foreign key. */
 export const demoResetTables = [
@@ -107,7 +107,9 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
       const joinedAt = new Date(now.getTime() - 60 * 24 * 3_600_000);
       for (const example of communities) {
         const { id, members } = seedCommunity(tx, example, accounts, joinedAt);
-        seedContent(tx, now, id, members, seedProfileFields(tx, id, example, members), example.content);
+        const fields = seedProfileFields(tx, id, example, members);
+        seedContent(tx, now, id, members, fields, example.content);
+        seedCelebration(tx, now, id, example, members, fields);
       }
     }, { behavior: "immediate" });
     if (reset) inbox?.messages.splice(0);

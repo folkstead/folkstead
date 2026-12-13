@@ -34,6 +34,8 @@ export type DemoCommunity = {
   choices?: ChoiceExample[];
   /** Community Visible Text, Link, and Choice fields in their own "About" section after the dates. */
   about?: { texts: TextExample[]; links: LinkExample[]; choices: ChoiceExample[] };
+  /** Turns Community Chat celebrations on for a full-date field, and has one member consent with a date whose first week ends today. */
+  celebration?: { field: string; member: string };
   nestedDate?: { section: string; icon: typeof schema.profileDateSection.$inferInsert["icon"]; subsection: string; field: DateExample };
   content: CommunityContent;
 };
@@ -586,7 +588,7 @@ const social3: CommunityContent = {
 
 export const communities: DemoCommunity[] = [
   { community: { slug: "rummikub", name: "Rummikub", purpose: "Friendly tables of rummikub and tea.", guidelines: "Be kind, play fair, and help newcomers learn.", theme: "clay" },
-    members: rummikubMembers, mainDates: [birthday, joined], content: rummikub },
+    members: rummikubMembers, mainDates: [birthday, joined], content: rummikub, celebration: { field: "Joined", member: "Dylan H" } },
   { community: { slug: "mahjong-1", name: "Mahjong 1", purpose: "Thursday mahjong with rotating tables.", guidelines: "Respect each table and let every player finish a turn.", theme: "ink" },
     members: mahjong1Members, mainDates: [birthday, joined], content: mahjong1 },
   { community: { slug: "mahjong-2", name: "Mahjong 2", purpose: "A smaller mahjong group that meets on weekends.", guidelines: "Arrive on time and bring a dessert when you can.", theme: "tide" },
