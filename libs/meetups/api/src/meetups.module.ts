@@ -1,6 +1,8 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import type { Database, SessionAuth } from "#platform/api";
+import { AttendanceSharingController } from "./attendance-sharing.controller.js";
+import { AttendanceSharingService } from "./attendance-sharing.service.js";
 import { MeetupBallotsController } from "./meetup-ballots.controller.js";
 import { MeetupBallotsService } from "./meetup-ballots.service.js";
 import { MeetupsController } from "./meetups.controller.js";
@@ -9,8 +11,8 @@ import { AUTH, SessionGuard, MembershipGuard, DATABASE } from "#platform/api";
 import { MeetupsService } from "./meetups.service.js";
 
 @Module({
-  controllers: [MeetupsController, MeetupBallotsController, MeetupDashboardController],
-  providers: [SessionGuard, MembershipGuard, MeetupsService, MeetupBallotsService],
+  controllers: [AttendanceSharingController, MeetupsController, MeetupBallotsController, MeetupDashboardController],
+  providers: [SessionGuard, MembershipGuard, MeetupsService, MeetupBallotsService, AttendanceSharingService],
   exports: [MeetupsService],
 })
 export class MeetupsModule {

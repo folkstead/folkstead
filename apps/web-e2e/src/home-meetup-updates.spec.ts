@@ -45,7 +45,7 @@ function meetups(page: Page, communityId: string) {
       const current = await detail(id);
       const response = await page.request.put(`${base}/${id}/rsvp`, {
         headers: headers(),
-        data: { proposalRevision: current.proposalRevision, expectedRsvpVersion: current.ownRsvp.version, answer, participationMode: null, shareAttendance: false, declineReason: null },
+        data: { proposalRevision: current.proposalRevision, expectedRsvpVersion: current.ownRsvp.version, answer, participationMode: null, declineReason: null },
       });
       expect(response.status()).toBe(200);
     },

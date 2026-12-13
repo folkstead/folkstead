@@ -279,7 +279,7 @@ it("resets created domain data, removes old logos, and rejects old invitation to
   const meetup = idSchema.parse(await meetupResponse.json());
   expect((await app.request(base + "/meetups/" + meetup.id + "/rsvp", {
     cookie: await enter("dylan-h"), method: "PUT", headers: { "idempotency-key": randomUUID() }, json: {
-      answer: "yes", participationMode: "in-person", shareAttendance: true, declineReason: null, proposalRevision: 1, expectedRsvpVersion: 0,
+      answer: "yes", participationMode: "in-person", declineReason: null, proposalRevision: 1, expectedRsvpVersion: 0,
     },
   })).status).toBe(200);
   expect((await app.request(base + "/meetups/" + meetup.id + "/cancel", {

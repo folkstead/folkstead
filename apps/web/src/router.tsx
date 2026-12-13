@@ -11,7 +11,7 @@ import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "@fo
 import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
 import { api, ApiError, communityPath, forgetAccount, launchSlug, rememberedCommunityId, rememberLastCommunity, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, chatSearch, chatSearchQuery, idSearch, routeResourceError } from "#platform/web";
 import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "#community-admin/web";
-import { meetupRoutes, useCalendarSyncOnOpen } from "#meetups/web";
+import { attendancePrivacy, meetupRoutes, useCalendarSyncOnOpen } from "#meetups/web";
 import { MessageMemberAction, chatRoutes, listenForChatSoundUnlock } from "#chat/web";
 import { clearChatDrafts } from "#messaging/web";
 import { profileRoutes } from "#profile-dates/web";
@@ -502,7 +502,7 @@ export const router = createRouter({
     signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, community.addChildren([
       home, legacyWelcome, ...membersRoutes(community, { MessageAction: MessageMemberAction }),
-      ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community),
+      ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community, { privacy: attendancePrivacy }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
     ]), staffArea.addChildren([staffReports, staffReport])]),
     ...devRoutes(),

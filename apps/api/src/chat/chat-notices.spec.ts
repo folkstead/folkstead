@@ -5,6 +5,7 @@ import { chatPinsPageSchema, chatSearchPageSchema, chatUnreadSummarySchema } fro
 import { chatChangesSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
 import type { ChatFeed } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
+import { attendanceSharingSchema } from "#meetups/contracts";
 import { generatedInvitationSchema } from "#invitations/contracts";
 import { meetupDetailSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { chatMessage, meetupRsvp } from "../db/schema.js";
@@ -66,6 +67,13 @@ async function openScenario(options: { attendanceNoticeDelayMs?: number } = {}) 
     });
     expect(accepted.status).toBe(201);
   }
+  /** The member's "Show my name on Meetups I'm attending" setting, read first so the write is never stale. */
+  async function setAttendanceShown(communityId: string, person: Person, shown: boolean) {
+    const url = `/api/communities/${communityId}/attendance-sharing/me`;
+    const current = attendanceSharingSchema.parse(await (await app.request(url, { cookie: cookie(person) })).json());
+    const response = await app.request(url, { method: "PUT", cookie: cookie(person), json: { shown, expectedShown: current.shown } });
+    expect(response.status).toBe(200);
+  }
   async function createMeetup(communityId: string, owner: Person = "owner", title = schedule.title) {
     const response = await app.request(`/api/communities/${communityId}/meetups`, {
       cookie: cookie(owner), headers: { "idempotency-key": randomUUID() }, json: { ...schedule, title },
@@ -73,14 +81,14 @@ async function openScenario(options: { attendanceNoticeDelayMs?: number } = {}) 
     expect(response.status).toBe(201);
     return meetupWriteResultSchema.parse(await response.json()).id;
   }
-  async function rsvp(communityId: string, meetupId: string, person: Person, answer: "yes" | "maybe" | "no", share = true) {
+  async function rsvp(communityId: string, meetupId: string, person: Person, answer: "yes" | "maybe" | "no") {
     const url = `/api/communities/${communityId}/meetups/${meetupId}`;
     const current = meetupDetailSchema.parse(await (await app.request(url, { cookie: cookie(person) })).json());
     const response = await app.request(url + "/rsvp", {
       method: "PUT", cookie: cookie(person), headers: { "idempotency-key": randomUUID() },
       json: {
         proposalRevision: current.proposalRevision, expectedRsvpVersion: current.ownRsvp.version, answer,
-        participationMode: answer === "no" ? null : "in-person", shareAttendance: answer === "no" ? false : share, declineReason: null,
+        participationMode: answer === "no" ? null : "in-person", declineReason: null,
       },
     });
     expect(response.status).toBe(200);
@@ -107,7 +115,7 @@ async function openScenario(options: { attendanceNoticeDelayMs?: number } = {}) 
     return chatUnreadSummarySchema.parse(await response.json());
   }
   const notices = async (communityId: string, person: Person = "owner") => (await page(communityId, person)).items.filter(({ notice }) => notice);
-  return { app, cookie, base, createCommunity, addMember, join, createMeetup, rsvp, page, pageText, changes, changesText, unread, notices };
+  return { app, cookie, base, createCommunity, addMember, join, createMeetup, rsvp, setAttendanceShown, page, pageText, changes, changesText, unread, notices };
 }
 
 it("announces a join in Community Chat only, never for the creator, and never as unread", heavy, async () => {
@@ -219,13 +227,14 @@ it("posts nothing when the answer leaves Yes inside the window", heavy, async ()
   }
 });
 
-it("does not name a member whose attendance is not shared, in pages or in the change feed", heavy, async () => {
-  const { app, createCommunity, addMember, createMeetup, rsvp, pageText, changes, changesText } = await openScenario();
+it("does not name a member who hides their attendance, in pages or in the change feed", heavy, async () => {
+  const { app, createCommunity, addMember, createMeetup, rsvp, setAttendanceShown, pageText, changes, changesText } = await openScenario();
   try {
     const communityId = await createCommunity("Private attendance");
     const quietId = addMember(communityId, "dave", "Quietmember");
     const meetupId = await createMeetup(communityId);
-    await rsvp(communityId, meetupId, "dave", "yes", false);
+    await setAttendanceShown(communityId, "dave", false);
+    await rsvp(communityId, meetupId, "dave", "yes");
     app.publishDueAttendance(later());
 
     for (const person of ["owner", "dave"] as const) {
@@ -240,16 +249,35 @@ it("does not name a member whose attendance is not shared, in pages or in the ch
     expect(created).not.toContain("Quietmember");
     expect(created).not.toContain(quietId);
 
-    // Sharing later reveals the name through a change; unsharing again removes it from the next change.
+    // Turning the setting on reveals the name through a change; turning it off again removes it from the next change.
     const cursor = (await changes(communityId, "owner", 0)).capturedCursor;
-    await rsvp(communityId, meetupId, "dave", "yes", true);
+    await setAttendanceShown(communityId, "dave", true);
     const shared = (await changes(communityId, "owner", cursor)).changes;
     expect(shared.map(({ kind }) => kind)).toEqual(["meetup-updated"]);
     expect(shared[0]?.message).toMatchObject({ version: 2, author: { displayName: "Quietmember" }, notice: { attendanceShared: true } });
-    await rsvp(communityId, meetupId, "dave", "yes", false);
+    await setAttendanceShown(communityId, "dave", false);
     const unshared = await changesText(communityId, "owner", cursor + 1);
     expect(unshared).not.toContain("Quietmember");
     expect(chatChangesSchema.parse(JSON.parse(unshared)).changes[0]?.message).toMatchObject({ version: 3, author: null, notice: { attendanceShared: false } });
+  } finally {
+    await app.close();
+  }
+});
+
+it("names a member in a published notice by default, and only in the community where the setting is on", heavy, async () => {
+  const { app, createCommunity, addMember, createMeetup, rsvp, setAttendanceShown, pageText } = await openScenario();
+  try {
+    const first = await createCommunity("First");
+    const second = await createCommunity("Second");
+    for (const id of [first, second]) addMember(id, "dave", "Dave in " + (id === first ? "first" : "second"));
+    const firstMeetup = await createMeetup(first);
+    const secondMeetup = await createMeetup(second);
+    await setAttendanceShown(first, "dave", false);
+    await rsvp(first, firstMeetup, "dave", "yes");
+    await rsvp(second, secondMeetup, "dave", "yes");
+    app.publishDueAttendance(later());
+    expect(await pageText(first, "owner")).not.toContain("Dave in first");
+    expect(await pageText(second, "owner")).toContain("Dave in second");
   } finally {
     await app.close();
   }
@@ -488,9 +516,9 @@ it("posts a notice only when the answer moves into Yes, not when a saved Yes is 
     const meetupId = await createMeetup(communityId);
     // A Yes saved before notices existed has no due time and no notice.
     app.db.insert(meetupRsvp).values({
-      communityId, meetupId, memberId: aliceId, proposalRevision: 1, answer: "yes", participationMode: "in-person", shareAttendance: false, version: 1,
+      communityId, meetupId, memberId: aliceId, proposalRevision: 1, answer: "yes", participationMode: "in-person", version: 1,
     }).run();
-    await rsvp(communityId, meetupId, "alice", "yes", true);
+    await rsvp(communityId, meetupId, "alice", "yes");
     expect(app.db.select({ due: meetupRsvp.chatNoticeDueAt }).from(meetupRsvp).all()).toEqual([{ due: null }]);
     expect(app.publishDueAttendance(later())).toBe(0);
     expect(await notices(communityId)).toEqual([]);

@@ -23,9 +23,9 @@ export const demoTimeZone = "America/New_York";
 const planningZone = demoTimeZone;
 
 type Mode = "in-person" | "online" | "hybrid";
-/** Member display name, answer, whether attendance is shared, and the chosen way to join a hybrid meetup. A No may carry a reason instead. */
+/** Member display name, answer, and the chosen way to join a hybrid meetup. A No may carry a reason instead. */
 type RsvpSeed =
-  | [member: string, answer: "yes" | "maybe", shareAttendance?: boolean, participation?: "in-person" | "online"]
+  | [member: string, answer: "yes" | "maybe", participation?: "in-person" | "online"]
   | [member: string, answer: "no", declineReason?: MeetupDeclineReason];
 /** Member display name, hours after the thread opened, and the reply. */
 type ReplySeed = [member: string, hoursLater: number, body: string];
@@ -65,7 +65,8 @@ export type DateSeed = [member: string, field: string, value: string, audience: 
 export type SeededDateField = { id: string; format: ProfileDateFormat; sharing: ProfileDateSharing };
 
 export type CommunityContent = {
-  threads: ThreadSeed[]; meetups: MeetupSeed[]; ballots: BallotSeed[]; chat: FeedSeed; announcements: FeedSeed; dates: DateSeed[];
+  /** Members who turned "Show my name on Meetups I'm attending" off. Everyone else shows it, by default. */
+  attendanceHidden: string[]; threads: ThreadSeed[]; meetups: MeetupSeed[]; ballots: BallotSeed[]; chat: FeedSeed; announcements: FeedSeed; dates: DateSeed[];
 };
 
 function fingerprint(value: object) {
@@ -90,6 +91,10 @@ export function seedContent(
     return id;
   }
   const ago = (hours: number) => new Date(now.getTime() - hours * hour);
+
+  for (const name of content.attendanceHidden) {
+    tx.insert(schema.meetupAttendanceSharing).values({ communityId, memberId: member(name), shown: false }).run();
+  }
 
   const threads = new Map<string, { id: string; createdAt: Date }>();
   for (const seed of content.threads) {
@@ -138,8 +143,7 @@ export function seedContent(
     function recordRsvps(rsvps: RsvpSeed[], revision: number) {
       for (const rsvp of rsvps) {
         const [name, answer] = rsvp;
-        const share = rsvp[1] === "no" ? false : rsvp[2] ?? false;
-        const chosen = rsvp[1] === "no" ? undefined : rsvp[3];
+        const chosen = rsvp[1] === "no" ? undefined : rsvp[2];
         const declineReason = rsvp[1] === "no" ? rsvp[2] ?? null : null;
         const memberId = member(name);
         if (memberId === organizerId) throw new Error("The organizer does not reply to their own meetup: " + name);
@@ -147,7 +151,7 @@ export function seedContent(
         const participationMode = !attending ? null : seed.mode === "hybrid" ? chosen ?? "in-person" : seed.mode;
         tx.insert(schema.meetupRsvp).values({
           communityId, meetupId: id, memberId, proposalRevision: revision, answer, participationMode,
-          shareAttendance: attending && share, declineReason, version: 1,
+          declineReason, version: 1,
         }).run();
       }
     }

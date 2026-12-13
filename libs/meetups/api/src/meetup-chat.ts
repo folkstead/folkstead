@@ -14,7 +14,6 @@ export interface AttendanceChange {
   /** The answer this member had saved for this proposal before the save being settled, or null for none. */
   previousAnswer: "yes" | "maybe" | "no" | null;
   answer: "yes" | "maybe" | "no" | null;
-  shareAttendance: boolean;
 }
 
 /**
@@ -32,6 +31,11 @@ export interface MeetupChat {
   withdrawAll(tx: Transaction, communityId: string, meetupId: string, now: Date): boolean;
   /** The Meetup's details changed: its shared cards and attendance notices follow. True when any of them did. */
   meetupChanged(tx: Transaction, communityId: string, meetupId: string): boolean;
+  /**
+   * A member turned "Show my name on Meetups I'm attending" on or off. Updates that member's published attendance notices in
+   * this community to match (and the same transaction commits the setting). True when any notice changed (wake live clients).
+   */
+  attendanceSharingChanged(tx: Transaction, communityId: string, memberId: string, shown: boolean, now: Date): boolean;
   /** After commit: wakes live Community Chat clients. */
   wake(communityId: string): void;
   /** After commit: arms the timer that publishes pending attendance notices. Never throws. */

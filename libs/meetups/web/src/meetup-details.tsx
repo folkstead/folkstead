@@ -203,7 +203,7 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
               <li key={index}>{person.displayName} <span className="hint">· {answerLabels[person.answer]} · {modeLabels[person.participationMode]}</span></li>
             ))}</ul>}
           </div>
-          <RsvpControls meetup={meetup} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess}
+          <RsvpControls meetup={meetup} slug={community.slug} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess}
             onAnswered={() => setAnsweredRsvps((count) => count + 1)} />
           <UsualTimesReminderLine check={answeredRsvps} />
         </section>

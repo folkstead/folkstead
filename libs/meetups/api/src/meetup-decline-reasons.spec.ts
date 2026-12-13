@@ -28,7 +28,7 @@ const schedule = {
 };
 const online = { ...schedule, mode: "online", location: "", meetingUrl: "https://meet.example.test/room" };
 const hybrid = { ...schedule, mode: "hybrid", meetingUrl: "https://meet.example.test/room" };
-const no = { proposalRevision: 1, expectedRsvpVersion: 0, answer: "no", participationMode: null, shareAttendance: false, declineReason: null };
+const no = { proposalRevision: 1, expectedRsvpVersion: 0, answer: "no", participationMode: null, declineReason: null };
 
 function accountOf(person: Person) {
   const account = accounts.get(person);
@@ -189,7 +189,7 @@ it("lets a member change, clear and replace the reason, and drops it when the an
 
 it("saves a body from an older tab that omits the reason, and replays it", async () => {
   const url = await propose();
-  const older = { proposalRevision: 1, expectedRsvpVersion: 0, answer: "no", participationMode: null, shareAttendance: false };
+  const older = { proposalRevision: 1, expectedRsvpVersion: 0, answer: "no", participationMode: null };
   const key = randomUUID();
   expect((await send("PUT", url + "/rsvp", older, "alice", key)).status).toBe(200);
   expect((await send("PUT", url + "/rsvp", older, "alice", key)).status).toBe(200);

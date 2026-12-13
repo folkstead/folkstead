@@ -1,0 +1,109 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Community } from "@folkstead/contracts/community";
+import { NoticeContext } from "#platform/web";
+import { attendancePrivacy, AttendancePrivacySetting } from "./attendance-privacy";
+
+const community: Community = {
+  id: "635e6d96-edfa-417a-976d-5e7df718e19f", slug: "sunday-table", name: "Sunday Table", purpose: "", guidelines: "", theme: "clay", timeZone: "UTC", hasLogo: false,
+  membership: { displayName: "North", role: "member" },
+};
+const path = "/api/communities/" + community.id + "/attendance-sharing/me";
+const notice = vi.fn<(message: string) => void>();
+const onAccessDenied = vi.fn<() => void>();
+const container = document.createElement("div");
+let root: ReturnType<typeof createRoot>;
+let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function show(shown: boolean, respond: () => Response) {
+  fetcher = vi.fn<typeof fetch>(() => Promise.resolve(respond()));
+  vi.stubGlobal("fetch", fetcher);
+  await act(async () => {
+    root.render(<NoticeContext.Provider value={notice}>
+      <AttendancePrivacySetting community={community} initial={{ shown }} onAccessDenied={onAccessDenied} />
+    </NoticeContext.Provider>);
+    await Promise.resolve();
+  });
+}
+
+const checkbox = () => {
+  const input = container.querySelector<HTMLInputElement>("input[type=checkbox]");
+  if (!input) throw new Error("Missing checkbox");
+  return input;
+};
+const text = () => container.textContent ?? "";
+async function toggle() {
+  await act(async () => { checkbox().click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+}
+const putBody = () => {
+  const body = fetcher.mock.calls.find(([, init]) => init?.method === "PUT")?.[1]?.body;
+  return typeof body === "string" ? JSON.parse(body) as unknown : undefined;
+};
+
+describe("Privacy section", () => {
+  it("is the profile's privacy section, checked by default, and explains who sees the name", async () => {
+    await show(true, () => Response.json({ shown: true }));
+    expect(container.querySelector("section#privacy h2")?.textContent).toBe("Privacy");
+    expect(container.querySelector("label")?.textContent).toBe("Show my name on Meetups I’m attending");
+    expect(checkbox().checked).toBe(true);
+    expect(text()).toContain("Members of Sunday Table see your name on Meetups you’ve said Yes or Maybe to, and in Chat attendance notices.");
+    expect(text()).toContain("Other communities aren’t affected.");
+  });
+
+  it("saves on change with the value it expects to replace, and confirms", async () => {
+    await show(true, () => Response.json({ shown: false }));
+    await toggle();
+    expect(fetcher.mock.calls[0]?.[0]).toBe(path);
+    expect(putBody()).toEqual({ shown: false, expectedShown: true });
+    expect(checkbox().checked).toBe(false);
+    expect(notice).toHaveBeenCalledWith("Your name is hidden on Meetups you’re attending.");
+  });
+
+  it("shows an error beside the setting when the save fails", async () => {
+    await show(true, () => Response.json({ code: "BOOM" }, { status: 500 }));
+    await toggle();
+    expect(text()).toContain("We couldn’t save that. Try again.");
+    expect(checkbox().checked).toBe(true);
+    expect(notice).not.toHaveBeenCalled();
+  });
+
+  it("offers a reload when the setting changed somewhere else", async () => {
+    await show(true, () => Response.json({ code: "MEETUP_STALE" }, { status: 409 }));
+    await toggle();
+    expect(text()).toContain("This setting changed somewhere else.");
+    fetcher.mockImplementation(() => Promise.resolve(Response.json({ shown: false })));
+    const reload = [...container.querySelectorAll("button")].find((item) => item.textContent === "Reload setting");
+    await act(async () => { reload?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetcher.mock.calls.at(-1)?.[1]?.cache).toBe("no-store");
+    expect(checkbox().checked).toBe(false);
+    expect(text()).not.toContain("changed somewhere else");
+  });
+
+  it("hands over when access is lost", async () => {
+    await show(true, () => Response.json({ code: "FORBIDDEN" }, { status: 403 }));
+    await toggle();
+    expect(onAccessDenied).toHaveBeenCalledOnce();
+  });
+
+  it("loads the setting for the profile page", async () => {
+    fetcher = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ shown: false })));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(attendancePrivacy.load(community.id, new AbortController().signal)).resolves.toEqual({ shown: false });
+    expect(fetcher.mock.calls[0]?.[0]).toBe(path);
+    expect(fetcher.mock.calls[0]?.[1]?.cache).toBe("no-store");
+  });
+});

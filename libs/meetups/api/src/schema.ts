@@ -36,7 +36,6 @@ export const meetupRsvp = sqliteTable("meetup_rsvp", {
   proposalRevision: integer("proposal_revision").notNull(),
   answer: text("answer", { enum: ["yes", "maybe", "no"] }),
   participationMode: text("participation_mode", { enum: ["in-person", "online"] }),
-  shareAttendance: integer("share_attendance", { mode: "boolean" }).notNull(),
   // Why a No was given. Only counted for the organizer and owners, never shown with a name.
   declineReason: text("decline_reason", { enum: ["time", "place", "not-this-time"] }),
   version: integer("version").notNull(),
@@ -46,6 +45,16 @@ export const meetupRsvp = sqliteTable("meetup_rsvp", {
   index("meetup_rsvp_notice_due").on(table.chatNoticeDueAt).where(sql`${table.chatNoticeDueAt} is not null`),
   primaryKey({ columns: [table.communityId, table.meetupId, table.proposalRevision, table.memberId] }),
   foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+]);
+
+/** Whether a member's name shows on Meetups they attend, per community membership. A missing row means shown. */
+export const meetupAttendanceSharing = sqliteTable("meetup_attendance_sharing", {
+  communityId: text("community_id").notNull(),
+  memberId: text("member_id").notNull(),
+  shown: integer("shown", { mode: "boolean" }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.memberId] }),
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
 

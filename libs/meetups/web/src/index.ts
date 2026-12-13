@@ -5,3 +5,4 @@ export { useCalendarSyncOnOpen } from "./device-calendar/use-device-calendar";
 export { formatMeetupStart, MeetupStatus, MeetupTime } from "./meetup-time";
 export { MeetupUpdates } from "./meetup-updates";
 export { meetupPath } from "./resource";
+export { attendancePrivacy } from "./attendance-privacy";

@@ -93,7 +93,7 @@ async function answer(url: string, person: Person, value: "yes" | "maybe" | "no"
   const current = await details(url, person);
   const response = await send("PUT", url + "/rsvp", {
     proposalRevision: current.proposalRevision, expectedRsvpVersion: current.ownRsvp.version, answer: value,
-    participationMode: value === "no" ? null : "online", shareAttendance: false, declineReason: null,
+    participationMode: value === "no" ? null : "online", declineReason: null,
   }, person);
   expect(response.status).toBe(200);
 }

@@ -6,6 +6,7 @@ const quiet: MeetupChat = {
   settle: () => ({ changed: false, pending: false }),
   withdrawAll: () => false,
   meetupChanged: () => false,
+  attendanceSharingChanged: () => false,
   wake: () => undefined,
   arm: () => undefined,
 };
