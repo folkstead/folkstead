@@ -90,8 +90,9 @@ All confirmed by the user on Dec 13, 2026.
 
 16. **Core owns a fixed set of extension points:** tabs, Home cards, unread
     totals, member row badges, profile sections, member settings, admin pages,
-    things shareable into Chat, and member lifecycle (joined, left, suspended,
-    blocked). A new point is added only for a demonstrated need.
+    things shareable into Chat, automatic posts in Chat, and member lifecycle
+    (joined, left, suspended, blocked). A new point is added only for a
+    demonstrated need.
 17. **Extras depend only on core.** A link between features is either a declared
     `requires`, which the Features page enforces, or goes through an extension
     point. Lint rejects anything else.
@@ -314,8 +315,13 @@ is turned off, and a browser journey covering Home and Chat with Meetups off.
 
 **Outcome** An owner can turn Chat off (decision 6).
 
-- Chat becomes a main area. Its implementation of `MEETUP_CHAT` and the join
-  notice Invitations asks for do nothing when Chat is off.
+- Chat becomes a main area.
+- "Automatic posts in Chat" becomes an extension point that core owns and Chat
+  alone implements, with a do-nothing default (18). Join notices, attendance
+  notices, and Celebrations ask it to post, so Chat no longer knows about any
+  of them and none of them imports Chat. The posts `MEETUP_CHAT` makes move to
+  it; anything else that interface does stays where it is.
+- With Chat off, the point posts nothing and the caller still saves.
 - Reports about messages stay with Chat. Their Admin and staff pages follow the
   switch for new reports and keep open ones reachable.
 
@@ -329,6 +335,13 @@ with Chat off, and that nothing is posted. A browser journey with Chat off.
 
 **Outcome** Announcements, Direct Messages, Photos, automatic posts, and
 Celebrations (#221) are switches nested under Chat.
+
+Celebrations shows the three layers a feature can have. This slice adds only the
+first: the owner switch for the community. The choice of which Profile Date
+fields are celebrated stays a setting on the Celebrations page, and each
+member's consent stays theirs. All three are kept while the feature is off.
+
+The slice covers:
 
 - The existing Direct Messages and automatic post settings, and the separate
   photo settings for Community Chat and for direct messages, move from Privacy &
