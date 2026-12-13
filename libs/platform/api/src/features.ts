@@ -1,6 +1,11 @@
+import { eq } from "drizzle-orm";
+import { areaOn } from "#contracts/areas";
+import type { AreaId } from "#contracts/areas";
 import { effectiveFeatures, featureRecords, parseFeatureAvailability, parseFeatureSwitches } from "#contracts/features";
 import type { FeatureAccess, FeatureAvailabilities, FeatureId, FeatureSwitches } from "#contracts/features";
-import { missingCommunity } from "./membership.guard.js";
+import type { Database } from "./database.js";
+import { activeCommunityAccount, missingCommunity } from "./membership.guard.js";
+import { community, membership, user } from "./schema.js";
 
 type FeatureRow = { featureSwitches: string; plan: string; featureAvailability: string };
 
@@ -40,4 +45,21 @@ export function featureEnabled(row: FeatureRow, id: FeatureId): boolean {
 /** A feature that is off answers exactly as a missing community does. */
 export function requireFeature(row: FeatureRow, id: FeatureId): void {
   if (!featureEnabled(row, id)) throw missingCommunity();
+}
+
+/** True when the area's switch is on (or the area is always on) for the community the row describes. */
+export function areaEnabled(row: FeatureRow, areaId: AreaId): boolean {
+  return areaOn(communityFeatures(row), areaId);
+}
+
+/**
+ * The ids of the account's active communities where the area is on. One query; the switches are read in the application, so
+ * nothing depends on a database's JSON functions. Takes the database or a transaction.
+ */
+export function communitiesWithArea(db: Pick<Database, "select">, accountId: string, area: AreaId): string[] {
+  return db.select({ id: community.id, featureSwitches: community.featureSwitches, plan: community.plan, featureAvailability: community.featureAvailability }).from(membership)
+    .innerJoin(user, eq(user.id, membership.accountId))
+    .innerJoin(community, eq(community.id, membership.communityId))
+    .where(activeCommunityAccount(accountId)).all()
+    .filter((row) => areaEnabled(row, area)).map(({ id }) => id);
 }

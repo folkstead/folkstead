@@ -14,18 +14,18 @@ import type { AppConfig } from "./config.js";
 import { accountChangedCode, accountHeader } from "../../../libs/contracts/src/account.js";
 import { createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
-import { CommunitiesModule, logoMaxBytes } from "#communities/api";
+import { areaSourcesFrom, CommunitiesModule, logoMaxBytes } from "#communities/api";
 import { ConversationsModule } from "#discussions/api";
 import { chatPhotoMaxBytes } from "#chat/contracts";
 import { profilePhotoMaxBytes } from "#contracts/profile-photo";
 import { openDatabase } from "./db/database.js";
 import { InvitationsModule } from "#invitations/api";
-import { MeetupsModule } from "#meetups/api";
+import { MeetupsAreaSource, MeetupsModule } from "#meetups/api";
 import { ProfileDatesModule } from "#profile-dates/api";
 import { UsualTimesModule } from "#usual-times/api";
 import { MembersModule } from "#members/api";
 import type { TestInbox } from "./mail/mail.service.js";
-import { ChatFeedWakeupsModule, ChatModule, ChatPhotoFiles, MeetupChatModule, MessagePhotosModule, purgeExpiredChatReports } from "#chat/api";
+import { ChatAreaSource, ChatFeedWakeupsModule, ChatModule, ChatPhotoFiles, MeetupChatModule, MessagePhotosModule, purgeExpiredChatReports } from "#chat/api";
 import { StaffModule } from "./staff/staff.module.js";
 import type { MailService } from "#platform/api";
 import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE } from "#platform/api";
@@ -58,10 +58,13 @@ class AppModule {
     const photos = MessagePhotosModule.register(database.db, config);
     const conversations = ConversationsModule.register(database.db, auth, photos);
     const directMessages = DirectMessagesModule.register(database.db, auth, photos);
-    const communities = CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"));
+    const chat = ChatModule.register(database.db, auth, config, meetups, conversations, directMessages);
+    // Core reads Home and unread totals through the areas' sources; the same module objects are reused so Nest builds each once.
+    const areaSources = areaSourcesFrom([chat, meetups], [ChatAreaSource, MeetupsAreaSource]);
+    const communities = CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"), areaSources);
     return {
       module: AppModule,
-      imports: [ChatFeedWakeupsModule, meetups, conversations, ChatModule.register(database.db, auth, config, meetups, conversations, directMessages),
+      imports: [ChatFeedWakeupsModule, meetups, conversations, chat,
         directMessages, StaffModule.register(database.db, auth, config),
         UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth),
         communities, InvitationsModule.register(database.db, auth, config, mail, communities),

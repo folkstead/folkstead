@@ -8,12 +8,14 @@ import { threadDetailSchema, threadPageSchema } from "#discussions/contracts";
 import { demoPersonas } from "../../../../libs/contracts/src/demo.js";
 import { memberAccessListSchema, memberDirectorySchema } from "#members/contracts";
 import { meetupBallotListSchema } from "#meetups/contracts";
-import { meetupPageSchema, meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup.js";
+import { meetupPageSchema } from "../../../../libs/contracts/src/meetup.js";
 import { sharedMemberProfileSchema } from "#profile-dates/contracts";
 import { and, eq } from "drizzle-orm";
 import * as schema from "../db/schema.js";
 import { demoTimeZone } from "./demo-content.js";
+import { homePath, meetupsHome } from "../testing/meetups-home.js";
 import { openTestApp } from "../testing/test-app.js";
+import { communityHomeSchema } from "#communities/contracts";
 import * as platformSchema from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
 
@@ -108,7 +110,7 @@ it("gives every persona a priority, unread chat and announcements, a change noti
     let notices = 0;
     let selected = 0;
     for (const id of (await communityIds(cookie)).values()) {
-      notices += (await read(`/api/communities/${id}/meetups/priorities`, cookie, meetupPrioritiesSchema)).changeNotices.length;
+      notices += meetupsHome(await read(homePath(id), cookie, communityHomeSchema)).changeNotices.length;
       if (selected) continue;
       const directory = await read(`/api/communities/${id}/members`, cookie, memberDirectorySchema);
       for (const { membershipId } of directory.members) {

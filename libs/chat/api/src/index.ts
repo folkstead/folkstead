@@ -2,6 +2,7 @@
 // unread totals, live arrivals, scheduled and attendance notices, the report flows, and their tables. Meetups reaches
 // Chat through `MEETUP_CHAT` (`MeetupChatModule`), which the app wires.
 export { ChatModule } from "./chat.module.js";
+export { ChatAreaSource } from "./chat-area-source.js";
 export { MeetupChatModule } from "./meetup-chat.js";
 export { MessagePhotosModule } from "./message-photos.js";
 export { ChatFeedWakeups, ChatFeedWakeupsModule, recordChatChange } from "./feed-changes.js";

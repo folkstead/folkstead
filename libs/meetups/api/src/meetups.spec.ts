@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { meetupDetailSchema, meetupPageSchema, meetupPrioritiesSchema, meetupWriteResultSchema } from "#contracts/meetup";
+import { areaSourcesFrom, CommunitiesModule } from "#communities/api";
+import { communityHomeSchema } from "#communities/contracts";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { membership, user } from "#platform/api/schema";
+import { MeetupsAreaSource } from "./meetups-area-source.js";
 import { MeetupsModule } from "./meetups.module.js";
 import { quietMeetupChat } from "./quiet-meetup-chat.js";
 import { meetup, meetupChangeNotice, meetupMutation, meetupRsvp } from "./schema.js";
@@ -25,7 +29,10 @@ function createCommunity(name: string, displayName: string) {
 }
 
 beforeAll(async () => {
-  app = await openFeatureTestApp((db, auth) => [MeetupsModule.register(db, auth, quietMeetupChat())]);
+  app = await openFeatureTestApp((db, auth) => {
+    const meetups = MeetupsModule.register(db, auth, quietMeetupChat());
+    return [meetups, CommunitiesModule.register(db, auth, tmpdir(), areaSourcesFrom([meetups], [MeetupsAreaSource]))];
+  });
   ownerAccountId = app.register("meetup-owner@example.test");
   accountId = app.register("meetup-participant@example.test");
   app.register("meetup-outsider@example.test");
@@ -445,9 +452,11 @@ it("projects private current replies and full-community upcoming priorities inde
   expect(first.items.map(({ id }) => id)).toContain(ongoing.id);
   expect(first.needsReply.map(({ id }) => id)).toEqual(proposals.slice(0, 3).map(({ id }) => id));
   async function priorities() {
-    const result = await app.request(scopedPath + "/priorities", { cookie: participant });
+    const result = await app.request(scopedPath.replace(/\/meetups$/, "/home"), { cookie: participant });
     expect(result.status).toBe(200);
-    return meetupPrioritiesSchema.parse(await result.json());
+    const entry = communityHomeSchema.parse(await result.json()).areas.find(({ id }) => id === "meetups");
+    expect(entry).toBeDefined();
+    return meetupPrioritiesSchema.parse(entry?.data);
   }
   const initialPriorities = await priorities();
   expect(initialPriorities.nextConfirmed?.id).toBe(confirmed.id);

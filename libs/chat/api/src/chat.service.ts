@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, count, desc, eq, exists, gt, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { ChatSearchQuery, CreateChatMessage, SetChatPin, ChatUnreadSummary } from "#chat/contracts";
 import type { ChatChangesQuery, ChatFeed, ChatMessage, ChatMessagesQuery, ChatPinsQuery, EditChatMessage, RemoveChatMessage, SetChatReaction } from "#contracts/chat";
 import type { MentionSuggestionsQuery } from "#contracts/mention";
-import type { CommunityUnreadTotals, DashboardUnreadCommunities } from "#communities/contracts";
+import type { DashboardUnreadCommunities } from "#communities/contracts";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
 import type { Database } from "#platform/api";
 import { messageExcerpt } from "#contracts/message-markdown";
@@ -21,7 +21,7 @@ import { claimPhoto, livePhoto, photosOn, releasePhoto, requirePhotosOn } from "
 import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
 import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMentions } from "./mentions.js";
 import { ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, resolveMentions } from "#messaging/api";
-import { activeCommunityAccount, activeCommunityMember, DATABASE, photoVersion } from "#platform/api";
+import { activeCommunityAccount, activeCommunityMember, communitiesWithArea, DATABASE, photoVersion } from "#platform/api";
 import { community, communityLogo, memberPhoto, membership, user } from "#platform/api/schema";
 
 type ReadDatabase = Pick<Database, "select">;
@@ -96,7 +96,7 @@ function readSequence(db: ReadDatabase, communityId: string, feed: ChatFeed, mem
 }
 
 // The one unread-count rule per feed: after the read position and the history floor, not the member's own, not removed.
-function unreadCounts(db: ReadDatabase, member: Member): ChatUnreadSummary {
+export function unreadCounts(db: ReadDatabase, member: Member): ChatUnreadSummary {
   const floors = historyFloors(db, member.communityId, member.id);
   const total = (feed: ChatFeed) => db.select({ value: count() }).from(chatMessage).where(and(
     unreadMessages(member.communityId, feed, member.id, Math.max(readSequence(db, member.communityId, feed, member.id), floors[feed])), visible(floors),
@@ -142,6 +142,8 @@ export class ChatService {
   }
 
   unreadCommunities(accountId: string, feed: ChatFeed): DashboardUnreadCommunities {
+    const enabled = communitiesWithArea(this.db, accountId, "chat");
+    if (enabled.length === 0) return [];
     const unread = this.db.select({ id: chatMessage.id }).from(chatMessage).where(unreadMessages(
       membership.communityId, feed, membership.id,
       sql<number>`max(coalesce(${chatReadPosition.sequence}, 0), coalesce(${chatReadPosition.historyFloor}, 0))`,
@@ -155,30 +157,12 @@ export class ChatService {
         eq(chatReadPosition.feed, feed),
         eq(chatReadPosition.memberId, membership.id),
       ))
-      .where(and(activeCommunityAccount(accountId), exists(unread)))
+      .where(and(activeCommunityAccount(accountId), inArray(community.id, enabled), exists(unread)))
       .orderBy(asc(sql`${community.name} collate nocase`), asc(community.slug)).all().map(projectDashboardCommunity);
   }
 
   unreadSummary(accountId: string, communityId: string): ChatUnreadSummary {
     return this.db.transaction((tx) => unreadCounts(tx, requireMember(tx, accountId, communityId)));
-  }
-
-  // Announcements plus Community Chat unread per active membership of the account; nothing-unread communities are omitted.
-  unreadTotals(accountId: string): CommunityUnreadTotals {
-    return this.db.transaction((tx) => {
-      const rows = tx.select({ member: membership, communityName: community.name, communitySlug: community.slug }).from(membership)
-        .innerJoin(user, eq(user.id, membership.accountId))
-        .innerJoin(community, eq(community.id, membership.communityId))
-        .where(activeCommunityAccount(accountId))
-        .orderBy(asc(sql`${community.name} collate nocase`), asc(community.slug)).all();
-      const totals: CommunityUnreadTotals = [];
-      for (const row of rows) {
-        const counts = unreadCounts(tx, row.member);
-        const unread = counts.announcements + counts.community;
-        if (unread > 0) totals.push({ communitySlug: row.communitySlug, unread });
-      }
-      return totals;
-    });
   }
 
   messages(accountId: string, communityId: string, feed: ChatFeed, query: ChatMessagesQuery) {

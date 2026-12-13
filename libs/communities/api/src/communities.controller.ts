@@ -6,6 +6,7 @@ import { updateFeatureSchema } from "#contracts/features";
 import { LogoService } from "./logo.service.js";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { CommunitiesService } from "./communities.service.js";
+import { CommunityAreasService } from "./community-areas.service.js";
 
 @Controller("api")
 @UseGuards(SessionGuard)
@@ -13,6 +14,7 @@ export class CommunitiesController {
   constructor(
     @Inject(CommunitiesService) private readonly communities: CommunitiesService,
     @Inject(LogoService) private readonly logo: LogoService,
+    @Inject(CommunityAreasService) private readonly areas: CommunityAreasService,
   ) {}
 
   @Get("communities/:id/logo")
@@ -31,6 +33,16 @@ export class CommunitiesController {
   @Get("me/communities")
   list(@Req() request: Request) {
     return this.communities.list(platformAccount(request).id);
+  }
+
+  @Get("me/communities/unread")
+  unreadTotals(@Req() request: Request) {
+    return this.areas.unreadTotals(platformAccount(request).id);
+  }
+
+  @Get("communities/:id/home")
+  home(@Req() request: Request, @Param("id") id: string) {
+    return this.areas.home(platformAccount(request).id, id);
   }
 
   @Post("communities")

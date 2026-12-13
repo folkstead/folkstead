@@ -12,7 +12,7 @@ import type {
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
 import type { Database } from "#platform/api";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
-import { activeCommunityAccount, activeCommunityMember, MembershipGuard, DATABASE } from "#platform/api";
+import { activeCommunityAccount, activeCommunityMember, communitiesWithArea, MembershipGuard, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
 import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "./schema.js";
 import { attendanceShown } from "./attendance-sharing.js";
@@ -230,7 +230,8 @@ export class MeetupsService {
     return this.db.transaction((tx) => {
       const now = new Date();
       const scope = activeCommunityAccount(accountId);
-      const select = (eligibility: SQL | undefined) => tx.select({
+      const enabled = communitiesWithArea(tx, accountId, "meetups");
+      const select = (eligibility: SQL | undefined) => enabled.length === 0 ? [] : tx.select({
         id: meetup.id, title: meetup.title, startAt: meetup.startAt, ...dashboardCommunityColumns,
       }).from(membership)
         .innerJoin(user, eq(user.id, membership.accountId))
@@ -238,7 +239,7 @@ export class MeetupsService {
         .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
         .innerJoin(meetup, eq(meetup.communityId, membership.communityId))
         .leftJoin(meetupRsvp, currentReply(membership.id))
-        .where(and(scope, eligibility))
+        .where(and(scope, inArray(membership.communityId, enabled), eligibility))
         .orderBy(asc(meetup.startAt), asc(meetup.id)).limit(dashboardMeetupLimit).all()
         .map(({ startAt, ...row }) => ({ ...projectDashboardCommunity(row), startAt: startAt.toISOString() }));
       const upcoming = select(upcomingConfirmed(now));
@@ -249,27 +250,25 @@ export class MeetupsService {
     });
   }
 
-  priorities(accountId: string, communityId: string) {
-    return this.db.transaction((tx) => {
-      const { membership: actor } = this.memberships.require(accountId, communityId);
-      const now = new Date();
-      const scope = eq(meetup.communityId, communityId);
-      const select = (eligibility: SQL | undefined, limit: number) => tx.select({
-        row: meetup, ownAnswer: meetupRsvp.answer,
-      }).from(meetup)
-        .leftJoin(meetupRsvp, currentReply(actor.id))
-        .where(and(scope, eligibility))
-        .orderBy(asc(meetup.startAt), asc(meetup.id))
-        .limit(limit)
-        .all()
-        .map(({ row }) => ({ id: row.id, title: row.title, startAt: row.startAt.toISOString() }));
-      return {
-        nextConfirmed: select(upcomingConfirmed(now), 1)[0] ?? null,
-        needsReply: select(upcomingNeedsReply(now, actor.id), 3),
-        // Home shows the notices Upcoming shows. listNotices is their only query.
-        changeNotices: this.listNotices(tx, actor, now),
-      };
-    });
+  /** The member's Meetups Home data. Core calls it for a member of a community where Meetups is on. */
+  priorities(tx: Transaction, actor: MeetupMember) {
+    const now = new Date();
+    const scope = eq(meetup.communityId, actor.communityId);
+    const select = (eligibility: SQL | undefined, limit: number) => tx.select({
+      row: meetup, ownAnswer: meetupRsvp.answer,
+    }).from(meetup)
+      .leftJoin(meetupRsvp, currentReply(actor.id))
+      .where(and(scope, eligibility))
+      .orderBy(asc(meetup.startAt), asc(meetup.id))
+      .limit(limit)
+      .all()
+      .map(({ row }) => ({ id: row.id, title: row.title, startAt: row.startAt.toISOString() }));
+    return {
+      nextConfirmed: select(upcomingConfirmed(now), 1)[0] ?? null,
+      needsReply: select(upcomingNeedsReply(now, actor.id), 3),
+      // Home shows the notices Upcoming shows. listNotices is their only query.
+      changeNotices: this.listNotices(tx, actor, now),
+    };
   }
 
   detail(accountId: string, communityId: string, id: string): MeetupDetail {
