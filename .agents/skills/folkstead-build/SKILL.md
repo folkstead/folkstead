@@ -120,9 +120,14 @@ Ask the user to test and approve slices in this order. If a later slice is
 green first, report that it is waiting instead of asking for testing early.
 The user may override the order.
 
-Each later slice must rebase onto the new `origin/master` once the slices ahead
-of it merge, before its own CI and testing, and resolve conflicts by keeping
-both sides' behavior. It must regenerate its migration with drizzle-kit so the
+**Rebase only when needed.** Every rebase reruns CI, and the merge queue
+already tests each PR against the latest `master`, so a slice never rebases just
+because a slice ahead of it merged. It rebases only when GitHub reports a
+conflict with `master`, as a clashing migration number does, or when it must
+adopt code from a slice ahead of it. Do it once, when the slices ahead have
+merged, in the same push that marks the PR ready. Resolve conflicts by keeping
+both sides' behavior. A slice whose PR is already ready and conflict-free enters
+the merge queue in its turn without rebasing. A rebased slice must regenerate its migration with drizzle-kit so the
 numbering and snapshot are correct, and never hand-edit a snapshot: after
 resolving `schema.ts`, run `pnpm db:renumber` (see the
 [CI plan](../../../docs/plans/ci-and-monorepo-structure.md), Slice 2). Then it
@@ -184,8 +189,9 @@ report as evidence to check, not proof.
 After each merge:
 
 1. Fetch `origin/master` and confirm the merge SHA is on it.
-2. Tell the next slices in the merge order to rebase under the step 4 rule,
-   then bring the next green slice to the user for testing.
+2. Tell the next slices in the merge order that their turn has come. Each
+   rebases only if the step 4 rule calls for it, then marks its PR ready or
+   enters the merge queue. Bring the next green slice to the user for testing.
 3. Launch any slice whose prerequisites have now all merged, based on that fresh
    `origin/master`.
 

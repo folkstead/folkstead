@@ -1,7 +1,10 @@
 name: CI
 
 on:
+  # Draft pull requests run hygiene and the fast checks only. Marking a pull
+  # request ready runs the browser journeys, and so does the merge queue.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
   push:
     branches: [master, main]
@@ -216,7 +219,10 @@ jobs:
   journeys:
     name: Browser journeys (${{ matrix.shard }}/4)
     needs: hygiene
-    if: needs.hygiene.outputs.docs_only != 'true' && needs.hygiene.outputs.queue_verified != 'true'
+    if: >-
+      needs.hygiene.outputs.docs_only != 'true' &&
+      needs.hygiene.outputs.queue_verified != 'true' &&
+      !(github.event_name == 'pull_request' && github.event.pull_request.draft)
     runs-on: ubuntu-latest
     strategy:
       # Every shard finishes, so each failing shard reports and uploads its traces.
@@ -353,6 +359,7 @@ jobs:
           DOCS_ONLY: ${{ needs.hygiene.outputs.docs_only }}
           QUEUE_VERIFIED: ${{ needs.hygiene.outputs.queue_verified }}
           IS_MASTER_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+          IS_DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
           CHECKS: ${{ needs.checks.result }}
           JOURNEYS: ${{ needs.journeys.result }}
         run: |
@@ -364,6 +371,12 @@ jobs:
           elif [[ "$IS_MASTER_PUSH" == true && "$QUEUE_VERIFIED" == true ]]; then
             echo "The merge queue's CI job already passed for $GITHUB_SHA."
             expected=skipped
+          elif [[ "$IS_DRAFT" == true ]]; then
+            echo "Draft pull request: the journeys run when it is marked ready."
+            [[ "$CHECKS" == success && "$JOURNEYS" == skipped ]] || {
+              echo "Expected checks to succeed and journeys to be skipped."; exit 1
+            }
+            exit 0
           else
             expected=success
           fi
