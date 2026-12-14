@@ -897,8 +897,7 @@ never generate an invitation burst.
 ### Slice 23 · Import synthetic series
 
 - **Status:** proposed
-- **Depends on:** Slice 22
-- **Gates:** the synthetic ordinary Meetup importer preserves replies and revisions
+- **Depends on:** Slice 22, virtue-crew-migration/3
 - **Parity:** M9, O2
 
 Import series, rule ranges, cancelled or adjusted ordinals, and saved Meetup
