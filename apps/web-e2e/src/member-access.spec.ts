@@ -101,6 +101,7 @@ test("owners delegate Admin access and limit what an admin sees", async ({ page,
     await admin.goto(root);
     const sections = admin.getByRole("navigation", { name: "Admin sections" });
     await expect(sections.getByRole("link", { name: "Community Details" })).toBeVisible();
+    await expect(sections.getByRole("link", { name: "Help Questions" })).toBeVisible();
     await expect(sections.getByRole("link", { name: "Profile Fields" })).toBeVisible();
     await expect(sections.getByRole("link", { name: "Activity Log" })).toHaveCount(0);
 
@@ -114,6 +115,7 @@ test("owners delegate Admin access and limit what an admin sees", async ({ page,
     }
     await admin.reload();
     await expect(sections.getByRole("link", { name: "Community Details" })).toHaveCount(0);
+    await expect(sections.getByRole("link", { name: "Help Questions" })).toHaveCount(0);
     await expect(sections.getByRole("link", { name: "Profile Fields" })).toHaveCount(0);
     await expect(sections.getByRole("link", { name: "Reports" })).toBeVisible();
     await sections.getByRole("link", { name: "Members & Invitations" }).click();
@@ -124,6 +126,8 @@ test("owners delegate Admin access and limit what an admin sees", async ({ page,
     expect(await admin.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
     await admin.goto(root + "/community-details");
+    await expect(admin.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    await admin.goto(root + "/help-questions");
     await expect(admin.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
     await admin.goto(root + "/members-and-invitations");
     await expect(adminAccess).toBeVisible();

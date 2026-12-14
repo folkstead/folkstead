@@ -65,23 +65,24 @@ Rules:
 
 ### Slice 2 · Questions from the owner
 
-- **Status:** in progress
+- **Status:** merged in #311
 - **Depends on:** Slice 1
 - **Parity:** L1
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Added **Help Questions** in Admin. Owners and admins with Settings permission
+can publish and order up to 30 plain-text questions. Each question can hold 200
+characters and each answer can hold 2,000. The community’s questions form the
+first Help topic, named for the community.
 
-The slice covers:
+Rules:
 
-- Under Admin, the owner writes questions and answers for their community.
-  Admins can too, unless the owner has turned off editing community settings
-  ([admin role](community-admin.md#slice-10--admin-role)).
-- Members see them as the first topic on Help, named for the community. They
-  appear only inside that community, to its members.
-- Plain text at first, and formatted once Chat formatting exists
-  ([Chat follow-ups](chat-follow-ups.md) Slice 4).
-- Up to 30 questions. Answers up to 2,000 characters.
+- Show community questions only to active members inside that community.
+- Keep the answer link when a community question is edited or moved.
+- Require the current Settings permission to read or save the editor. A
+  conflicting save keeps the draft available to select and copy.
+- If the community question request fails after membership is verified, keep the
+  shared FAQ and offer a retry. An access denial makes the page unavailable.
 
 ### Slice 3 · Community pages
 

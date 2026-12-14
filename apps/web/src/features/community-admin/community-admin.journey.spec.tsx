@@ -143,7 +143,7 @@ it("lists the Admin sections as linked rows with the community as the eyebrow", 
   mockAdmin();
   await visit("/c/sunday-table/admin");
   const links = Array.from(container.querySelectorAll('nav[aria-label="Admin sections"] a'));
-  expect(links.map((link) => link.getAttribute("href")?.split("/").pop())).toEqual(["community-details", "appearance", "features", "navigation", "privacy-and-access", "members-and-invitations", "profile-fields", "reports"]);
+  expect(links.map((link) => link.getAttribute("href")?.split("/").pop())).toEqual(["community-details", "help-questions", "appearance", "features", "navigation", "privacy-and-access", "members-and-invitations", "profile-fields", "reports"]);
   for (const link of links) {
     const title = document.getElementById(link.getAttribute("aria-labelledby") ?? "");
     const description = document.getElementById(link.getAttribute("aria-describedby") ?? "");
@@ -151,7 +151,7 @@ it("lists the Admin sections as linked rows with the community as the eyebrow", 
     expect(description?.textContent).toBeTruthy();
     expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   }
-  expect(links.map((link) => link.querySelector(".icon-tile")?.getAttribute("data-icon"))).toEqual(["info", "palette", "dashboard", "compass", "shield", "users", "list", "flag"]);
+  expect(links.map((link) => link.querySelector(".icon-tile")?.getAttribute("data-icon"))).toEqual(["info", "help", "palette", "dashboard", "compass", "shield", "users", "list", "flag"]);
   expect(links.every((link) => link.firstElementChild?.classList.contains("icon-tile") && link.lastElementChild?.classList.contains("chevron"))).toBe(true);
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   expect(container.querySelector("h1")?.textContent).toBe("Admin");
