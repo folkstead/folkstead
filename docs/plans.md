@@ -2,7 +2,7 @@
 
 Read this index first, then only the plans relevant to the task and their
 explicit dependencies. Rules for writing plans and recording status live in
-[AGENTS.md](../AGENTS.md).
+Upshot's [plan format](https://github.com/octadecimal/upshot/blob/main/references/plan-format.md).
 
 ## Foundations
 
@@ -16,7 +16,7 @@ explicit dependencies. Rules for writing plans and recording status live in
 | [Virtue Crew parity](plans/virtue-crew-parity.md) | Checking what Virtue Crew can do that Folkstead cannot yet, choosing the next slice, or updating a row after a slice merges |
 | [Virtue Crew migration](plans/virtue-crew-migration.md) | Planning how Virtue Crew's accounts and history arrive in Folkstead, or adding a parity feature that must receive its data |
 | [Monetization](plans/monetization.md) | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
-| [Plan status format](plans/plan-status-format.md) | Writing a slice's Status item, or planning how slice status is recorded and checked |
+| [Plan status format](plans/plan-status-format.md) | Tracing how Folkstead's slice status format began; for the rules, read Upshot's [plan format](https://github.com/octadecimal/upshot/blob/main/references/plan-format.md) |
 
 ## Platform and delivery
 

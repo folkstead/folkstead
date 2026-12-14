@@ -1,6 +1,10 @@
 # Plan status format
 
-**Status:** active
+**Status:** superseded
+
+Superseded by Upshot's [plan format](https://github.com/octadecimal/upshot/blob/main/references/plan-format.md)
+and its pinned plan tools, in [Folkstead on Upshot](folkstead-on-upshot.md).
+This plan stays for its history.
 
 Proposed on Dec 12, 2026. Slice 1 started after the [CI conflicts and monorepo
 structure](ci-and-monorepo-structure.md) and [React reuse
@@ -190,12 +194,13 @@ confirm it.
 
 ### Slice 3: Show command
 
-- **Status:** proposed
+- **Status:** not kept
 - **Depends on:** Slice 2
 - **Gates:** plans with numbered decisions, or agents seen loading whole large
   plans for one slice
 
-`show <plan> <slice>`, with `--json`, as described above.
+Not kept: Folkstead now uses Upshot's plan tools, which have no `show`
+command ([Folkstead on Upshot](folkstead-on-upshot.md), Decision 7).
 
 ### Slice 4: Field lists
 

@@ -93,69 +93,25 @@ Rules:
 
 ### Slice 2: One set of instructions
 
-- **Status:** in progress
+- **Status:** merged in #269
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on Dec 14, 2026.
+`AGENTS.md` now defers the plan workflow to Upshot's `upshot-plan`,
+`upshot-build`, and plan format, and keeps only Folkstead's own rules: the
+merge queue, the pinned plan command, the files slices often share, Virtue
+Crew, product boundaries, checks, previews, and the test password. The
+`folkstead-build` and `folkstead-work-complete` skills, `docs/plan-template.md`,
+and every `dh/` branch name are gone, and [Plan status
+format](plan-status-format.md) is `superseded`.
 
-**Outcome** Agents in Folkstead read Upshot for the plan workflow and
-`AGENTS.md` only for what is Folkstead's own, and the first build under
-`upshot-build` merges through Folkstead's merge queue.
+Rules:
 
-Before it starts, the slice confirms that no `/folkstead-build` coordinator
-thread is alive, since that run's slices still follow the skill this slice
-deletes. If one is, it waits for that run to finish and says so.
-
-The slice covers:
-
-- Delete `.agents/skills/folkstead-build/` and
-  `.agents/skills/folkstead-work-complete/`, and their pointers in
-  `.claude/skills/` (Decisions 1 and 6). `folkstead-serve` and
-  `folkstead-stop` and their pointers stay.
-- Rewrite the `AGENTS.md` sections that restate Upshot (Decision 4): the plan
-  handoff, the build pick, the status and Finish PR merge exceptions, slice
-  status, summaries, "Changes for members", and mockups become one pointer to
-  Upshot's `upshot-plan`, `upshot-build`, and `references/plan-format.md`.
-  Keep, and state once:
-  - the plan commands, as the pinned command from Slice 1;
-  - the merge queue: merge with `gh pr merge --squash --auto`, a PR is merged
-    only once GitHub reports it merged, never rebase only because the base
-    moved, and draft PRs skip the browser journeys;
-  - files slices share, which `upshot-build` reads to set a merge order: the
-    demo seed, Drizzle migrations (renumber with `pnpm db:renumber` after a
-    rebase), shared editors and components;
-  - Virtue Crew reference rules, product boundaries, engineering principles,
-    previews (`folkstead-serve`, `folkstead-stop`, the feature-worktree
-    preview), and the test password.
-- Drop every `dh/` branch name (Decision 3) in `AGENTS.md` and any remaining
-  skill or doc.
-- Mark [Plan status format](plan-status-format.md) `superseded` by a link to
-  Upshot's plan format, set its Slice 3 to `not kept`, and delete
-  `docs/plan-template.md` (Decision 7). Update the index: the plan's row says
-  to read Upshot's plan format for the rules, and the introduction points
-  there instead of `AGENTS.md`.
-- Merged plans keep their history: past slices that mention
-  `/folkstead-build` are not edited.
-
-**Verify** `plans check` passes with the pinned command. No instruction file
-mentions `folkstead-build`, `folkstead-work-complete`, `pnpm plans:`, or
-`dh/`: `AGENTS.md`, `.agents/`, `.claude/`, `docs/plans.md`, and the docs
-directly in `docs/`. Plans are not searched, because they keep their history:
-complete and superseded plans, merged slices, and this plan's shared sections
-are left as they are. Every link in `AGENTS.md` and `docs/plans.md` resolves.
-
-The merge-queue proof (Decision 5) comes from the first slice of this plan
-that `upshot-build` merges with policy `on green`, and Slice 2 is the
-recommended one. That build's coordinator queues the PR with
-`gh pr merge --squash --auto`, reports it merged only after GitHub does, and
-does not rebase it because the base moved. Each step where Upshot's
-instructions were silent or wrong for a merge queue becomes an issue on
-`octadecimal/upshot`, listed in a comment on that slice's PR and in the
-build's run report, which works even for a gap seen after the merge. If every
-slice here merges `after testing`, the proof is still owed: the build's
-Finish PR leaves this plan `active` and says so, and the next `on green`
-slice any `upshot-build` run merges supplies it.
+- Merge with `gh pr merge --squash --auto`; a PR is merged only once GitHub
+  reports it merged.
+- Links to Upshot point at `main`; only `AGENTS.md` and `ci.yml` hold the pin.
+- `AGENTS.md` lists the files slices often share, for `upshot-build`'s merge
+  order; add a file there when slices start colliding on it.
 
 ### Slice 3: Pin in one place
 
