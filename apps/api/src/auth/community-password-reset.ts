@@ -21,7 +21,7 @@ function unavailable() {
 }
 
 function activeMembership(db: Pick<Database, "select">, communityId: string, selector: ReturnType<typeof eq>) {
-  return db.select({ id: membership.id, accountId: membership.accountId, role: membership.role, version: membership.accessVersion })
+  return db.select({ id: membership.id, accountId: user.id, role: membership.role, version: membership.accessVersion })
     .from(membership).innerJoin(user, eq(membership.accountId, user.id))
     .where(and(eq(membership.communityId, communityId), activeCommunityMember(), selector)).get();
 }

@@ -477,6 +477,13 @@
       "when": 1797261769317,
       "tag": "0067_shared_meetup_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "6",
+      "when": 1797262559968,
+      "tag": "0068_member_removal",
+      "breakpoints": true
     }
   ]
 }

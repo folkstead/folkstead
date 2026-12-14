@@ -111,10 +111,12 @@ export class ChatController implements OnModuleDestroy {
   events(@Req() request: Request, @Res() response: Response, @Param("id") communityId: string, @Param("feed") value: string) {
     const selectedFeed = feed(value);
     const accountId = platformAccount(request).id;
-    this.chat.feedAccess(accountId, communityId, selectedFeed);
+    const member = this.chat.feedAccess(accountId, communityId, selectedFeed);
     streamWakeups({
       request, response, auth: this.auth, db: this.db, accountId, streams: this.closeStreams,
-      authorize: () => this.chat.feedAccess(accountId, communityId, selectedFeed),
+      authorize: () => {
+        if (this.chat.feedAccess(accountId, communityId, selectedFeed).id !== member.id) throw new Error("Membership changed");
+      },
       head: () => this.chat.head(accountId, communityId, selectedFeed),
       subscribe: (wake) => this.chat.subscribe(communityId, selectedFeed, wake),
       data: (head) => ({ head }),

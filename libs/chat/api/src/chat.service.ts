@@ -42,14 +42,14 @@ function pollVotes(row: MessageRow) {
 function messageAuthor(db: ReadDatabase, row: { communityId: string; authorId: string }) {
   const author = db.select({ id: membership.id, displayName: membership.displayName, storageKey: memberPhoto.storageKey }).from(membership)
     .leftJoin(memberPhoto, eq(memberPhoto.membershipId, membership.id)).where(and(
-      eq(membership.communityId, row.communityId), eq(membership.id, row.authorId),
+      eq(membership.communityId, row.communityId), eq(membership.id, row.authorId), isNotNull(membership.accountId),
     )).get();
   return author ? { id: author.id, displayName: author.displayName, photoVersion: author.storageKey === null ? null : photoVersion(author.storageKey) } : null;
 }
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type MemberRow = typeof membership.$inferSelect;
 // The active member with the community's row, which the membership check loads in the same query: what a shared item's feature needs to check its switch.
-type Member = MemberRow & { community: typeof community.$inferSelect };
+type Member = MemberRow & { accountId: string; community: typeof community.$inferSelect };
 
 function missingMessage() {
   return new NotFoundException({ code: "CHAT_MESSAGE_NOT_FOUND" });
@@ -77,7 +77,7 @@ function activeMember(db: ReadDatabase, accountId: string, communityId: string):
       activeCommunityMember(),
     )).get();
   if (!row) throw new NotFoundException({ code: "COMMUNITY_NOT_FOUND" });
-  return { ...row.membership, community: row.community };
+  return { ...row.membership, accountId, community: row.community };
 }
 
 // The one access check for Chat: an active member, in a community with Chat on. Off answers as a missing community does (decision 22).

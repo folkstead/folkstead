@@ -54,6 +54,8 @@ export interface MemberLifecycleSource {
   joined(tx: Transaction, member: { communityId: string; membershipId: string }): void;
   suspended(tx: Transaction, member: { communityId: string; membershipId: string }): void;
   left(tx: Transaction, member: { communityId: string; membershipId: string }): void;
+  /** Remove personal state while keeping shared history and any remaining participant's access. */
+  removed?(tx: Transaction, member: { communityId: string; membershipId: string }): void;
   accountDeleted(tx: Transaction, accountId: string): void;
 }
 
@@ -126,6 +128,10 @@ export class MemberLifecycle {
 
   left(tx: Transaction, member: { communityId: string; membershipId: string }): void {
     for (const source of this.sources) source.left(tx, member);
+  }
+
+  removed(tx: Transaction, member: { communityId: string; membershipId: string }): void {
+    for (const source of this.sources) source.removed?.(tx, member);
   }
 
   accountDeleted(tx: Transaction, accountId: string): void {

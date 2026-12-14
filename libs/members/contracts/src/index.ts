@@ -32,3 +32,17 @@ export const updateMemberRoleSchema = z.strictObject({
 export type UpdateMemberRole = z.infer<typeof updateMemberRoleSchema>;
 
 export type UpdateMemberAccess = z.infer<typeof updateMemberAccessSchema>;
+
+const removalReasonSchema = z.enum(["abuse", "impersonation", "member-request", "other"]);
+export type MemberRemovalReason = z.infer<typeof removalReasonSchema>;
+export const memberRemovalReasonLabels: Record<MemberRemovalReason, string> = {
+  abuse: "Abuse",
+  impersonation: "Impersonation",
+  "member-request": "At the member’s request",
+  other: "Other",
+};
+export const removeMembershipSchema = z.strictObject({
+  reason: removalReasonSchema,
+  expectedAccessVersion: z.number().int().nonnegative(),
+});
+export type RemoveMembership = z.infer<typeof removeMembershipSchema>;

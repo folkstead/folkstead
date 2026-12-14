@@ -16,6 +16,7 @@
     { "path": "../../platform/api-testing" },
     { "path": "../../contracts" },
     { "path": "../contracts" },
+    { "path": "../../messaging/api" },
     { "path": "../../profile-dates/api" },
     { "path": "../../profile-dates/contracts" }
   ]

@@ -25,6 +25,7 @@ export const activityIdeasLifecycle: MemberLifecycleSource = {
   joined() {},
   suspended: withdraw,
   left: leave,
+  removed: withdraw,
   accountDeleted(tx, accountId) {
     const memberRows = tx.select({ communityId: membership.communityId, membershipId: membership.id }).from(membership)
       .where(eq(membership.accountId, accountId)).all();

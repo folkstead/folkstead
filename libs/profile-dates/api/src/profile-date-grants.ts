@@ -3,7 +3,7 @@ import { and, eq, exists, inArray, ne, sql } from "drizzle-orm";
 import type { Database, MemberLifecycleSource } from "#platform/api";
 import { activeCommunityMember } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
-import { profileDateEntry, profileDateGrant } from "./schema.js";
+import { profileCelebrationConsent, profileDateCelebration, profileDateEntry, profileDateGrant, profileRequiredDismissal } from "./schema.js";
 
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -55,6 +55,12 @@ export const profileDatesLifecycle: MemberLifecycleSource = {
   },
   left(tx, { communityId, membershipId }) {
     revokeReceivedGrants(tx, communityId, membershipId);
+  },
+  removed(tx, { communityId, membershipId }) {
+    revokeReceivedGrants(tx, communityId, membershipId);
+    for (const table of [profileDateEntry, profileRequiredDismissal, profileCelebrationConsent, profileDateCelebration]) {
+      tx.delete(table).where(and(eq(table.communityId, communityId), eq(table.membershipId, membershipId))).run();
+    }
   },
   accountDeleted: () => undefined,
 };

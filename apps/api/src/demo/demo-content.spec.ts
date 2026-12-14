@@ -92,7 +92,10 @@ it("fills every community with 5 to 20 active members, the right owner, and a su
 
   // Everyone belongs to at least two communities and owners belong to one they do not own.
   const counts = new Map<string, number>();
-  for (const { accountId } of app.db.select().from(platformSchema.membership).all()) counts.set(accountId, (counts.get(accountId) ?? 0) + 1);
+  for (const row of app.db.select().from(platformSchema.membership).all()) {
+    const accountId = required(row.accountId ?? undefined, "seeded member account ID");
+    counts.set(accountId, (counts.get(accountId) ?? 0) + 1);
+  }
   expect(counts.size).toBe(25);
   expect([...counts.values()].every((count) => count >= 2)).toBe(true);
 });

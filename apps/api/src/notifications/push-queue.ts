@@ -22,7 +22,7 @@ export function queueDirectMessagePush(focus: PushFocus): DirectMessagePush {
   return (tx, reference, now) => {
     const recipient = tx.select({ accountId: membership.accountId }).from(membership)
       .where(and(eq(membership.id, reference.recipientId), eq(membership.communityId, reference.communityId))).get();
-    if (!recipient) return;
+    if (!recipient?.accountId) return;
     const devices = tx.select({ id: pushDevice.id, timeZone: pushDevice.timeZone, quietFrom: pushDevice.quietFrom,
       quietUntil: pushDevice.quietUntil, pausedUntil: pushDevice.pausedUntil }).from(pushDevice)
       .where(and(eq(pushDevice.accountId, recipient.accountId), eq(pushDevice.directMessages, true), exists(activePushSession(tx, now)))).all();

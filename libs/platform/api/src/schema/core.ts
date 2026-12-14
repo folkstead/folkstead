@@ -1,4 +1,5 @@
-import { sqliteTable, integer, text, index, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { sqliteTable, check, integer, text, index, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { communityEmailPolicies, communityRoles, communityThemes } from "#contracts/community";
 
 export const user = sqliteTable("user", {
@@ -41,7 +42,8 @@ export const community = sqliteTable("community", {
 export const membership = sqliteTable("membership", {
   id: text("id").primaryKey(),
   communityId: text("community_id").notNull().references(() => community.id),
-  accountId: text("account_id").notNull().references(() => user.id),
+  // A removed membership keeps only an anonymous key for retained community history.
+  accountId: text("account_id").references(() => user.id),
   displayName: text("display_name").notNull(),
   role: text("role", { enum: communityRoles }).notNull(),
   createOperationKey: text("create_operation_key"),
@@ -54,4 +56,5 @@ export const membership = sqliteTable("membership", {
   unique("membership_community_id").on(table.communityId, table.id),
   index("membership_account_status").on(table.accountId, table.status),
   uniqueIndex("membership_create_operation").on(table.accountId, table.createOperationKey),
+  check("membership_detached", sql`account_id is not null or (status = 'revoked' and role = 'member' and display_name = 'Former member' and create_operation_key is null and create_request_fingerprint is null)`),
 ]);

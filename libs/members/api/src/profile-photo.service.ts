@@ -6,7 +6,9 @@ import { profilePhotoMaxBytes, profilePhotoSide } from "#contracts/profile-photo
 import type { ProfilePhoto, ProfilePhotoCrop } from "#contracts/profile-photo";
 import { activeCommunityMember, APP_CONFIG, CommunityPhotoFiles, DATABASE, encodePhoto, MembershipGuard, missingCommunity, photoVersion, recordCommunityActivity } from "#platform/api";
 import type { Database } from "#platform/api";
-import { memberPhoto, membership, user } from "#platform/api/schema";
+import { memberPhoto, memberPhotoRemoval, membership, user } from "#platform/api/schema";
+
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 function invalidPhoto() {
   return new BadRequestException({ code: "INVALID_PROFILE_PHOTO" });
@@ -114,24 +116,50 @@ export class ProfilePhotoService {
     if (removed) await this.discardQuietly(communityId, removed);
   }
 
+  queueRemoval(tx: Transaction, communityId: string, membershipId: string) {
+    const removed = tx.delete(memberPhoto).where(and(
+      eq(memberPhoto.communityId, communityId), eq(memberPhoto.membershipId, membershipId),
+    )).returning({ storageKey: memberPhoto.storageKey }).get();
+    if (removed) tx.insert(memberPhotoRemoval).values({ communityId, storageKey: removed.storageKey }).run();
+    return removed?.storageKey;
+  }
+
+  async sweepRemoved(storageKey?: string) {
+    const due = this.db.select().from(memberPhotoRemoval)
+      .where(storageKey ? eq(memberPhotoRemoval.storageKey, storageKey) : undefined).all();
+    for (const photo of due) {
+      try {
+        await this.files.discard(photo.communityId, photo.storageKey);
+        this.db.delete(memberPhotoRemoval).where(eq(memberPhotoRemoval.storageKey, photo.storageKey)).run();
+      } catch {
+        console.error("Folkstead could not remove a former member’s profile photo file.");
+      }
+    }
+  }
+
   // The image of an active member, only for an active member of the same community. Every refusal looks like a missing photo.
   async read(accountId: string, communityId: string, membershipId: string) {
     try {
       this.memberships.require(accountId, communityId);
-      const photo = this.db.select({ storageKey: memberPhoto.storageKey }).from(memberPhoto)
-        .innerJoin(membership, and(eq(membership.id, memberPhoto.membershipId), eq(membership.communityId, memberPhoto.communityId)))
-        .innerJoin(user, eq(user.id, membership.accountId)).where(and(
-          eq(memberPhoto.communityId, communityId), eq(memberPhoto.membershipId, membershipId), activeCommunityMember(),
-        )).get();
+      const photo = this.activePhoto(communityId, membershipId);
       if (!photo) throw photoNotFound();
       const image = await this.files.read(communityId, photo.storageKey);
       this.memberships.require(accountId, communityId);
+      if (this.activePhoto(communityId, membershipId)?.storageKey !== photo.storageKey) throw photoNotFound();
       return image;
     } catch (error) {
       if (error instanceof HttpException && !(error instanceof NotFoundException)) throw error;
       if (error instanceof NotFoundException) throw photoNotFound();
       throw error;
     }
+  }
+
+  private activePhoto(communityId: string, membershipId: string) {
+    return this.db.select({ storageKey: memberPhoto.storageKey }).from(memberPhoto)
+      .innerJoin(membership, and(eq(membership.id, memberPhoto.membershipId), eq(membership.communityId, memberPhoto.communityId)))
+      .innerJoin(user, eq(user.id, membership.accountId)).where(and(
+        eq(memberPhoto.communityId, communityId), eq(memberPhoto.membershipId, membershipId), activeCommunityMember(),
+      )).get();
   }
 
   // A file left behind is harmless to members; the row already says what the photo is.

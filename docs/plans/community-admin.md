@@ -581,32 +581,28 @@ community can use it without revealing that membership.
 
 ## Slice 13 · Remove a Member for Good
 
-- **Status:** in progress
+- **Status:** merged in #340
 - **Depends on:** Slice 10, Slice 11
 - **Parity:** AD3
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Owners and delegated admins can remove a member for good from Admin after
+choosing a reason and confirming. Removal clears the member's community profile
+and settings and records the action in the Activity Log. The member keeps their
+Folkstead account and other memberships.
 
-Reference: `DELETE members/:id` in [`members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts).
+Rules:
 
-**Outcome** An admin removes someone from the community permanently, where a
-suspension is not enough.
-
-- Removes the membership, the community profile and its photo, and the
-  member's settings in this community. It does not touch their Folkstead
-  account or any other community.
-- The admin picks a reason: abuse, impersonation, at the member's request, or
-  other. The removal is written to the activity log.
-- Their posts stay, shown as "Former member", as when someone leaves
-  (decision 50). An admin can still remove single messages.
-- The person can be invited again later and starts as a new member.
-- Asks for confirmation and names what is kept and what is deleted.
-- On for admins unless the owner turns it off (decision 22).
-
-**Verify** What is deleted and what is kept; that other communities are
-untouched; the log entry; and that an admin cannot remove the owner or an
-admin.
+- The owner can turn this permission off for admins. The owner is protected,
+  and admins cannot remove another admin.
+- Shared posts stay under “Former member” attribution. The surviving participant
+  keeps their direct conversation and their own block. Rejoining creates a new
+  membership with its own profile, conversations, and blocks.
+- Ordinary upcoming and past Meetups stay under existing management rules.
+  Quick Invites and Activity Ideas retain their records and follow their
+  existing visibility rules.
+- The former member's Meetup gallery uploads are withdrawn. Existing photo
+  reports keep the same evidence audience and expiry.
 
 ## Slice 14 · Reminders to Members
 

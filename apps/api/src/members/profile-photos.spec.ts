@@ -232,7 +232,7 @@ it("serves a photo to active members of the community, privately", async () => {
     const response = await view(memberId, cookie);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/webp");
-    expect(response.headers.get("cache-control")).toBe("private, max-age=300");
+    expect(response.headers.get("cache-control")).toBe("private, no-cache");
     expect(await sharp(Buffer.from(await response.arrayBuffer())).metadata()).toMatchObject({ format: "webp", width: 320, height: 320 });
   }
 });

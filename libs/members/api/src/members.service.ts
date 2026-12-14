@@ -1,9 +1,13 @@
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
-import type { MemberAccessEntry, MemberAccessList, MemberDirectory, UpdateMemberAccess, UpdateMemberRole } from "#members/contracts";
+import { memberRemovalReasonLabels } from "#members/contracts";
+import type { MemberAccessEntry, MemberAccessList, MemberDirectory, RemoveMembership, UpdateMemberAccess, UpdateMemberRole } from "#members/contracts";
+import { MESSAGE_PHOTOS } from "#messaging/api";
+import type { MessagePhotos } from "#messaging/api";
 import { activeCommunityMember, findActivePlatformAccount, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, recordCommunityActivity, requireFeature } from "#platform/api";
 import type { Database, FeatureRow } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
+import { ProfilePhotoService } from "./profile-photo.service.js";
 
 @Injectable()
 export class MembersService {
@@ -12,6 +16,8 @@ export class MembersService {
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(MemberBadges) private readonly memberBadges: MemberBadges,
     @Inject(MemberLifecycle) private readonly lifecycle: MemberLifecycle,
+    @Inject(ProfilePhotoService) private readonly photos: ProfilePhotoService,
+    @Inject(MESSAGE_PHOTOS) private readonly messagePhotos: MessagePhotos,
   ) {}
 
   // The Members tab. Off hides this list only; people can still be chosen (choices) and profiles still open.
@@ -141,6 +147,28 @@ export class MembersService {
     }, { behavior: "immediate" });
   }
 
+  async remove(accountId: string, communityId: string, membershipId: string, input: RemoveMembership) {
+    const storageKey = this.db.transaction((tx) => {
+      const { membership: actor } = this.memberships.require(accountId, communityId, "removeMembers");
+      const target = this.accessTarget(tx, communityId, membershipId);
+      if (target.role === "owner" || (target.role === "admin" && actor.role !== "owner")) throw missingCommunity();
+      if (target.accessVersion !== input.expectedAccessVersion) throw new ConflictException({ code: "MEMBER_ACCESS_STALE" });
+
+      // Capture the display names before detaching the history key. Everything here rolls back together.
+      recordCommunityActivity(tx, {
+        communityId, actorId: actor.id, subjectId: membershipId, kind: "member-removed", reason: memberRemovalReasonLabels[input.reason],
+      });
+      const photo = this.photos.queueRemoval(tx, communityId, membershipId);
+      this.lifecycle.removed(tx, { communityId, membershipId });
+      tx.update(membership).set({
+        accountId: null, displayName: "Former member", role: "member", status: "revoked", createdAt: new Date(0),
+        accessVersion: target.accessVersion + 1, createOperationKey: null, createRequestFingerprint: null,
+      }).where(and(eq(membership.communityId, communityId), eq(membership.id, membershipId))).run();
+      return photo;
+    }, { behavior: "immediate" });
+    await Promise.all([storageKey ? this.photos.sweepRemoved(storageKey) : undefined, this.messagePhotos.sweep()]);
+  }
+
   private accessTarget(db: Pick<Database, "select">, communityId: string, membershipId: string) {
     const target = db.select({
       membershipId: membership.id,
@@ -152,7 +180,7 @@ export class MembersService {
     }).from(membership).where(and(
       eq(membership.communityId, communityId), eq(membership.id, membershipId),
     )).get();
-    if (!target || target.status === "revoked") throw missingCommunity();
-    return target;
+    if (!target || target.status === "revoked" || target.accountId === null) throw missingCommunity();
+    return { ...target, accountId: target.accountId };
   }
 }

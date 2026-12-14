@@ -10,7 +10,7 @@ import { AUTOMATIC_POSTS } from "#platform/api";
 import { chatMessage, chatMessageMeetup } from "./schema.js";
 import { updateAttendanceSharing } from "./chat-notices.js";
 import { ChatAutomaticPosts } from "./automatic-posts.js";
-import { ChatFeedWakeups, ChatFeedWakeupsModule, recordChatChange, reserveSequence } from "./feed-changes.js";
+import { ChatFeedWakeups, ChatFeedWakeupsModule, recordChatChange, recordMeetupPhotoChange, reserveSequence } from "./feed-changes.js";
 import { refreshDailyRoundup } from "./daily-roundup.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -72,11 +72,7 @@ export class ChatMeetupLink implements MeetupChat {
   }
 
   meetupPhotoChanged(tx: Transaction, communityId: string, photoId: string) {
-    const cards = tx.update(chatMessage).set({ version: sql`${chatMessage.version} + 1` })
-      .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"), eq(chatMessage.meetupPhotoId, photoId), isNull(chatMessage.removedAt)))
-      .returning({ messageId: chatMessage.id, messageVersion: chatMessage.version }).all();
-    for (const card of cards) recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...card });
-    return cards.length > 0;
+    return recordMeetupPhotoChange(tx, communityId, photoId);
   }
 
   attendanceSharingChanged(tx: Transaction, communityId: string, memberId: string, shown: boolean, now: Date) {

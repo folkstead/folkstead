@@ -101,7 +101,7 @@ it("lets an owner offer email-free joins, preserves the selected account and kee
   expect(body).toContain("Willow");
   expect(body).not.toMatch(/garden-cat|placeholder\.invalid/i);
   const joinedMember = app.db.select().from(membership).where(eq(membership.displayName, "Willow")).get();
-  if (!joinedMember) throw new Error("Expected an admitted member");
+  if (!joinedMember?.accountId) throw new Error("Expected an admitted member");
   app.db.update(user).set({ status: "suspended" }).where(eq(user.id, joinedMember.accountId)).run();
   expect((await signIn(input.username)).status).toBe(401);
   expect((await app.request("/api/session", { cookie })).status).toBe(401);

@@ -52,8 +52,8 @@ export async function openDirectFixture(prefix: string, options: { staff?: boole
   function member(name: DirectName, id = communityId) {
     const account = app.db.select().from(user).where(eq(user.email, email(name))).get();
     const row = account ? app.db.select().from(membership).where(and(eq(membership.communityId, id), eq(membership.accountId, account.id))).get() : undefined;
-    if (!row) throw new Error("Missing membership for " + name);
-    return row;
+    if (!row?.accountId) throw new Error("Missing membership for " + name);
+    return { ...row, accountId: row.accountId };
   }
 
   const base = (id = communityId) => `/api/communities/${id}/direct-messages`;

@@ -18,18 +18,21 @@ function erase(tx: Transaction, { communityId, membershipId }: Member) {
   tx.delete(quickInvite).where(and(eq(quickInvite.communityId, communityId), eq(quickInvite.organizerId, membershipId))).run();
 }
 
+function endParticipation(tx: Transaction, member: Member) {
+  withdraw(tx, member);
+  const now = new Date();
+  tx.update(quickInvite).set({ cancelledAt: now, version: sql`${quickInvite.version} + 1` })
+    .where(and(eq(quickInvite.communityId, member.communityId), eq(quickInvite.organizerId, member.membershipId),
+      isNull(quickInvite.cancelledAt), gt(quickInvite.startAt, now))).run();
+}
+
 /** These writes also run while Meetups is disabled. Removed invites leave an unavailable reference in Chat. */
 export const quickInviteLifecycle: MemberLifecycleSource = {
   feature: "meetups",
   joined: () => undefined,
-  suspended(tx, member) {
-    withdraw(tx, member);
-    const now = new Date();
-    tx.update(quickInvite).set({ cancelledAt: now, version: sql`${quickInvite.version} + 1` })
-      .where(and(eq(quickInvite.communityId, member.communityId), eq(quickInvite.organizerId, member.membershipId),
-        isNull(quickInvite.cancelledAt), gt(quickInvite.startAt, now))).run();
-  },
+  suspended: endParticipation,
   left: erase,
+  removed: endParticipation,
   accountDeleted(tx, accountId) {
     const memberships = tx.select({ id: membership.id }).from(membership).where(eq(membership.accountId, accountId));
     tx.delete(quickInviteInterest).where(inArray(quickInviteInterest.memberId, memberships)).run();
