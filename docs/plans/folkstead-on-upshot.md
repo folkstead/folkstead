@@ -1,6 +1,6 @@
 # Folkstead on Upshot
 
-**Status:** proposed
+**Status:** active
 
 Proposed on Dec 14, 2026, after Waypoint became Upshot 2.0 and gained the plan
 tools and slice workflow Folkstead built for itself. Nothing in it is
@@ -69,6 +69,14 @@ declared under `## Slice fields` in [the planning index](../plans.md) (#264).
    Upshot's `docs/adopting.md`, "3. The pinned command and CI", describes.
    After the user tags 2.0.0, a one-line change moves the pin to the commit
    the tag points at (Dec 14, 2026).
+9. Everyone runs the plan tools with `npm run upshot -- plans <command>`,
+   which works in this pnpm repository despite its `packageManager` field and
+   needs no install, so CI runs it first. Folkstead's docs link Upshot's
+   skills and references at `main`; only the `upshot` script holds the pin
+   (#269, #271).
+10. `AGENTS.md` lists the files slices often share, which `upshot-build` reads
+    to set a merge order. Add a file there when slices start colliding on it
+    (#269).
 
 ## Slices
 
