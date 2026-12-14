@@ -16,6 +16,7 @@ import { MessageText } from "#messaging/web";
 import { attachmentQuote } from "./thread-messages";
 import type { ChatDraftAttachment } from "#messaging/web";
 import type { ThreadSource } from "./chat";
+import { ChatPollCard } from "./chat-poll";
 
 type ChatCardProps = {
   slug: string;
@@ -116,7 +117,9 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
     {!grouped && quotation}
     {!message.removed && message.photo && <ChatPhoto message={message} photo={message.photo} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)} name={name} />}
     {!message.removed && message.photoHidden && !message.body && <p className="hint chat-gone">This photo is no longer available.</p>}
-    {message.removed ? <p className="reading-text">Message removed</p> : message.body && <MessageText body={message.body} mentions={message.mentions} />}
+    {message.removed ? <p className="reading-text">Message removed</p> : message.body && (message.poll
+      ? <ChatPollCard messageId={message.id} question={message.body} poll={message.poll} source={source} onChanged={onChanged} />
+      : <MessageText body={message.body} mentions={message.mentions} />)}
     {!message.removed && message.meetup && <ChatMessageMeetup meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
   </MessageBubble>;

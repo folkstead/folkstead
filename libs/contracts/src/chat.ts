@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { chatPollSchema } from "./chat-poll.js";
 import { sharedMeetupSchema } from "./meetup.js";
 import { messageMentionSchema } from "./mention.js";
 import { photoVersionSchema } from "./profile-photo.js";
@@ -104,6 +105,7 @@ export const chatMessageSchema = z.object({
   photo: chatPhotoSchema.nullable().optional(),
   // Set when the message has a photo that the community's photo switch hides.
   photoHidden: z.literal(true).optional(),
+  poll: chatPollSchema.optional(),
   reactionRevision: sequenceSchema,
   pinned: z.boolean(),
   pinRevision: sequenceSchema,
@@ -173,7 +175,7 @@ export type ChatChangesQuery = z.infer<typeof chatChangesQuerySchema>;
 
 export const chatChangeSchema = z.object({
   cursor: z.number().int().positive(),
-  kind: z.enum(["created", "edited", "removed", "quote-updated", "meetup-updated", "reaction-updated", "pin-updated"]),
+  kind: z.enum(["created", "edited", "removed", "quote-updated", "meetup-updated", "reaction-updated", "pin-updated", "poll-updated"]),
   message: chatMessageSchema,
 });
 export const chatChangesSchema = z.object({

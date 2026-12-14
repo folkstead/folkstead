@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
 import { chatEmojis } from "#contracts/chat";
+import { pollOptionLimit } from "#contracts/chat-poll";
+import type { StoredChatPoll } from "#messaging/api";
 import { membership, user } from "#platform/api/schema";
 
 // A private 1:1 conversation between two memberships of one community. The pair is stored in a fixed
@@ -41,6 +43,8 @@ export const directMessage = sqliteTable("direct_message", {
   version: integer("version").notNull().default(1),
   reactionRevision: integer("reaction_revision").notNull().default(0),
   body: text("body"),
+  poll: text("poll", { mode: "json" }).$type<StoredChatPoll>(),
+  pollRevision: integer("poll_revision").notNull().default(0),
   quoteMessageId: text("quote_message_id"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
@@ -53,6 +57,20 @@ export const directMessage = sqliteTable("direct_message", {
   foreignKey({ columns: [table.communityId, table.conversationId, table.quoteMessageId], foreignColumns: [table.communityId, table.conversationId, table.id] }),
   uniqueIndex("direct_message_create_operation").on(table.communityId, table.conversationId, table.authorId, table.createOperationKey),
   index("direct_message_quote").on(table.communityId, table.conversationId, table.quoteMessageId),
+]);
+
+export const directPollVote = sqliteTable("direct_poll_vote", {
+  communityId: text("community_id").notNull(),
+  conversationId: text("conversation_id").notNull(),
+  messageId: text("message_id").notNull(),
+  memberId: text("member_id").notNull(),
+  optionIndex: integer("option_index").notNull(),
+  revision: integer("revision").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.conversationId, table.messageId, table.memberId] }),
+  check("direct_poll_vote_option_index", sql`${table.optionIndex} >= 0 and ${table.optionIndex} < ${sql.raw(String(pollOptionLimit))}`),
+  foreignKey({ columns: [table.communityId, table.conversationId, table.messageId], foreignColumns: [directMessage.communityId, directMessage.conversationId, directMessage.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
 ]);
 
 export const directMessageReaction = sqliteTable("direct_message_reaction", {
@@ -72,7 +90,7 @@ export const directMessageChange = sqliteTable("direct_message_change", {
   communityId: text("community_id").notNull(),
   conversationId: text("conversation_id").notNull(),
   cursor: integer("cursor").notNull(),
-  kind: text("kind", { enum: ["created", "edited", "removed", "reaction-updated"] }).notNull(),
+  kind: text("kind", { enum: ["created", "edited", "removed", "reaction-updated", "poll-updated"] }).notNull(),
   messageId: text("message_id").notNull(),
   messageVersion: integer("message_version").notNull(),
 }, (table) => [
@@ -123,7 +141,7 @@ export const directMutation = sqliteTable("direct_mutation", {
   memberId: text("member_id").notNull(),
   messageId: text("message_id").notNull(),
   operationKey: text("operation_key").notNull(),
-  kind: text("kind", { enum: ["edit", "remove", "reaction"] }).notNull(),
+  kind: text("kind", { enum: ["edit", "remove", "reaction", "poll"] }).notNull(),
   fingerprint: text("fingerprint").notNull(),
 }, (table) => [
   primaryKey({ columns: [table.communityId, table.conversationId, table.memberId, table.operationKey] }),

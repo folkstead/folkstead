@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
 import { chatEmojis } from "#contracts/chat";
+import { pollOptionLimit } from "#contracts/chat-poll";
+import type { StoredChatPoll } from "#messaging/api";
 import { community, membership, user } from "#platform/api/schema";
 // The table file itself: drizzle-kit cannot load the library entry, whose Nest decorators it does not compile. Chat may
 // import Meetups because Attendance Notices, a part of Chat, requires it (libs/contracts/src/features.ts).
@@ -31,6 +33,8 @@ export const chatMessage = sqliteTable("chat_message", {
   pinnedAt: integer("pinned_at", { mode: "timestamp_ms" }),
   pinRevision: integer("pin_revision").notNull().default(0),
   body: text("body"),
+  poll: text("poll", { mode: "json" }).$type<StoredChatPoll>(),
+  pollRevision: integer("poll_revision").notNull().default(0),
   quoteMessageId: text("quote_message_id"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
@@ -64,6 +68,20 @@ export const chatMessage = sqliteTable("chat_message", {
   index("chat_message_notice_meetup").on(table.communityId, table.noticeMeetupId).where(sql`${table.noticeKind} = 'meetup-attendance'`),
   uniqueIndex("chat_message_attendance_notice").on(table.communityId, table.authorId, table.noticeMeetupId)
     .where(sql`${table.noticeKind} = 'meetup-attendance' and ${table.removedAt} is null`),
+]);
+
+export const chatPollVote = sqliteTable("chat_poll_vote", {
+  communityId: text("community_id").notNull(),
+  feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
+  messageId: text("message_id").notNull(),
+  memberId: text("member_id").notNull(),
+  optionIndex: integer("option_index").notNull(),
+  revision: integer("revision").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.feed, table.messageId, table.memberId] }),
+  check("chat_poll_vote_option_index", sql`${table.optionIndex} >= 0 and ${table.optionIndex} < ${sql.raw(String(pollOptionLimit))}`),
+  foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
 ]);
 
 // What a celebration card celebrates: the member, the field, the date it counted from, and the milestone. Two unique indexes
@@ -160,7 +178,7 @@ export const chatChange = sqliteTable("chat_change", {
   communityId: text("community_id").notNull(),
   feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
   cursor: integer("cursor").notNull(),
-  kind: text("kind", { enum: ["created", "edited", "removed", "quote-updated", "meetup-updated", "reaction-updated", "pin-updated"] }).notNull(),
+  kind: text("kind", { enum: ["created", "edited", "removed", "quote-updated", "meetup-updated", "reaction-updated", "pin-updated", "poll-updated"] }).notNull(),
   messageId: text("message_id").notNull(),
   messageVersion: integer("message_version").notNull(),
 }, (table) => [
@@ -189,7 +207,7 @@ export const chatMutation = sqliteTable("chat_mutation", {
   memberId: text("member_id").notNull(),
   messageId: text("message_id").notNull(),
   operationKey: text("operation_key").notNull(),
-  kind: text("kind", { enum: ["edit", "remove", "reaction", "pin"] }).notNull(),
+  kind: text("kind", { enum: ["edit", "remove", "reaction", "pin", "poll"] }).notNull(),
   fingerprint: text("fingerprint").notNull(),
 }, (table) => [
   primaryKey({ columns: [table.communityId, table.feed, table.memberId, table.operationKey] }),

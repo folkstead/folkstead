@@ -107,7 +107,7 @@ export function MessageBubble({
   const excerptId = useId();
   const actionable = !message.removed;
   const active: Panel = actionable ? panel : "none";
-  const canEdit = canPost && message.isOwn && !message.notice;
+  const canEdit = canPost && message.isOwn && !message.notice && !message.poll;
   const path = messagePath;
   const chipDisappeared = heldChip && !message.reactions.some(({ emoji }) => emoji === heldChip.reaction.emoji);
   const visibleReactions = chipDisappeared ? [...message.reactions, heldChip.reaction] : message.reactions;

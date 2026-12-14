@@ -5,14 +5,14 @@ export * from "./schema/staff.js";
 export * from "./schema/notifications.js";
 export {
   chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction, chatMutation,
-  chatPhoto, chatReaction, chatReadPosition,
+  chatPhoto, chatPollVote, chatReaction, chatReadPosition,
 } from "#chat/api";
 export { invitation, invitationEnrollment } from "#invitations/api";
 export { accountUsualTimes, availableToCall } from "#usual-times/api";
 export { reply, replyMention, thread, threadMention, threadOutcome } from "#discussions/api";
 export {
   directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMessageReport, directMutation, directMute,
-  directReadPosition,
+  directPollVote, directReadPosition,
 } from "#direct-messages/api";
 export {
   meetup, meetupAttendanceSharing, meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupChangeNotice,

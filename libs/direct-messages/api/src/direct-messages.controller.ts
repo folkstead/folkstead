@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Head, Header, HttpCode, Inject, Param, P
 import type { OnModuleDestroy } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { chatChangesQuerySchema, chatMessagesQuerySchema, chatReadPositionSchema, editChatMessageSchema, setChatReactionSchema } from "#contracts/chat";
+import { setChatPollSchema } from "#contracts/chat-poll";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import {
   createDirectMessageSchema, directConversationsQuerySchema, openDirectConversationSchema, removeDirectMessageSchema,
@@ -106,6 +107,13 @@ export class DirectMessagesController implements OnModuleDestroy {
   @Get(":conversationId/changes")
   changes(@Req() request: Request, @Param("id") id: string, @Param("conversationId") conversationId: string, @Query() query: unknown) {
     return this.directMessages.changes(platformAccount(request).id, id, conversationId, validation(chatChangesQuerySchema, query));
+  }
+
+  @Put(":conversationId/messages/:messageId/poll")
+  poll(
+    @Req() request: Request, @Param("id") id: string, @Param("conversationId") conversationId: string, @Param("messageId") messageId: string, @Body() body: unknown,
+  ) {
+    return this.directMessages.setPoll(platformAccount(request).id, id, conversationId, messageId, validation(setChatPollSchema, body));
   }
 
   @Get(":conversationId/read")

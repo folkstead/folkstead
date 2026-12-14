@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { chatQuoteExcerptLength } from "@folkstead/contracts/chat";
 import type { ChatMessage } from "@folkstead/contracts/chat";
+import type { CreateChatPoll } from "@folkstead/contracts/chat-poll";
 import { areaOn } from "@folkstead/contracts/areas";
 import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
@@ -13,6 +14,7 @@ import type { ChatDraftAttachment, ChatDraftPhoto, chatOutbound } from "#messagi
 import { ChatAttachmentCard } from "./chat-message-row";
 import { attachmentQuote } from "./thread-messages";
 import type { ThreadSource } from "./chat";
+import { CreatePollDialog } from "./chat-poll";
 
 function kindLabel(attachment: ChatDraftAttachment) {
   return attachment.kind === "meetup" ? "Meetup" : attachment.kind === "thread" ? "Discussion" : "Photo";
@@ -132,7 +134,7 @@ export function useComposerDraft(key: string, options: { communityId: string; sh
 export type ComposerDraft = ReturnType<typeof useComposerDraft>;
 
 /** The message form: reply quote, attachment, photo and share actions, text, and Send. */
-export function ChatComposer({ composer, community, source, replySource, outbound, navigate, onSubmit }: {
+export function ChatComposer({ composer, community, source, replySource, outbound, navigate, onSubmit, onCreatePoll }: {
   composer: ComposerDraft;
   community: Community;
   source: ThreadSource;
@@ -140,6 +142,7 @@ export function ChatComposer({ composer, community, source, replySource, outboun
   outbound: ReturnType<typeof chatOutbound>;
   navigate: ((url: string) => void) | undefined;
   onSubmit: (event: FormEvent) => void;
+  onCreatePoll: (poll: CreateChatPoll, request: (body: object) => RequestInit) => Promise<void>;
 }) {
   const { draft, attachment, incoming, announcement, photoError, photosAllowed, addPhoto, composerId, choice, fileInput, menuOpen, setMenuOpen, actionsWrap, actionsButton, menuId } = composer;
   // The menu offers only what is on, and is not there at all when it would be empty.
@@ -150,13 +153,14 @@ export function ChatComposer({ composer, community, source, replySource, outboun
   const promptId = useId();
   const hintId = useId();
   const [touchKeyboard] = useState(isTouchKeyboard);
+  const [pollOpen, setPollOpen] = useState(false);
   const canSend = !((!draft.trim() && !attachment) || !!incoming || !!outbound);
   // Mentions belong to the shared feeds; a direct conversation has none. Owners and admins may mention everyone.
   const mention = useMentionSuggestions({
     communityId: community.id, everyone: canAdminister(community.membership.role), enabled: source.kind === "feed",
     value: draft, maxLength: 2_000, onValueChange: composer.setDraft,
   });
-  return <form className="chat-composer" data-release-editing={Boolean(draft || attachment || incoming || outbound) || undefined} onSubmit={(event) => void onSubmit(event)}
+  return <><form className="chat-composer" data-release-editing={Boolean(draft || attachment || incoming || outbound) || undefined} onSubmit={(event) => void onSubmit(event)}
     onDragOver={(event) => { if (photosAllowed && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
     onDrop={(event) => {
       if (!photosAllowed) return;
@@ -180,7 +184,7 @@ export function ChatComposer({ composer, community, source, replySource, outboun
       <ChatAttachmentCard id={cardId} attachment={attachment} slug={community.slug} navigate={navigate} />
       <Button type="button" variant="quiet" onClick={composer.removeAttachment}>Remove attachment</Button></div>}
     <InlineError>{photoError}</InlineError>
-    {(canShare || photosAllowed) && <div className="chat-composer-actions" ref={actionsWrap}
+    <div className="chat-composer-actions" ref={actionsWrap}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
       onKeyDown={(event) => { if (event.key === "Escape" && menuOpen) { event.preventDefault(); setMenuOpen(false); actionsButton.current?.focus(); } }}>
       <Button type="button" variant="quiet" className="chat-composer-icon" ref={actionsButton} aria-label="Chat actions" title="Chat actions" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined}
@@ -193,8 +197,13 @@ export function ChatComposer({ composer, community, source, replySource, outboun
           {meetupsOn && <a href={`/c/${encodeURIComponent(community.slug)}/meetups`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Meetup</a>}
           {discussionsOn && <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Discussion</a>}
         </>}
+        <button type="button" disabled={Boolean(outbound || incoming)} onClick={() => {
+          actionsButton.current?.focus();
+          setMenuOpen(false);
+          setPollOpen(true);
+        }}>Create a poll</button>
       </div>}
-    </div>}
+    </div>
     {photosAllowed && <input ref={fileInput} type="file" accept="image/*" hidden tabIndex={-1} onChange={(event) => {
       addPhoto(event.currentTarget.files?.[0]);
       event.currentTarget.value = "";
@@ -219,5 +228,11 @@ export function ChatComposer({ composer, community, source, replySource, outboun
       <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10.1 15 12 3.3 13.9z" /></svg>
     </Button>
     <p className="sr-only" role="status">{announcement}</p>
-  </form>;
+  </form>
+  {pollOpen && <CreatePollDialog existingAttachment={attachment ? (attachment.kind === "photo" ? "the photo" : "the shared item") : undefined}
+    onClose={() => setPollOpen(false)} onCreate={async (poll, request) => {
+      await onCreatePoll(poll, request);
+      setPollOpen(false);
+    }} />}
+  </>;
 }

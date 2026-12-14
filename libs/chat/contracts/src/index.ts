@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { chatMessageSchema, pageLimitSchema, sequenceSchema } from "#contracts/chat";
+import { createChatPollSchema } from "#contracts/chat-poll";
 
 // Chat's own contracts: photo limits, the message-sending, search, pin, and unread shapes, and the report flows. The message
 // model itself (`chatMessageSchema`, pages, changes, reactions, notices) stays in `@folkstead/contracts/chat`: Direct Messages,
@@ -35,10 +36,13 @@ export const createChatMessageSchema = z.object({
   meetupId: z.uuid().optional(),
   threadId: z.uuid().optional(),
   photoId: z.uuid().optional(),
-}).refine(({ meetupId, threadId, photoId }) => [meetupId, threadId, photoId].filter((id) => id !== undefined).length <= 1, {
+  poll: createChatPollSchema.optional(),
+}).refine(({ meetupId, threadId, photoId, poll }) => [meetupId, threadId, photoId, poll].filter((item) => item !== undefined).length <= 1, {
   path: ["threadId"], message: "A message can have one attachment.",
-}).refine(({ body, meetupId, threadId, photoId }) => body.length > 0 || meetupId !== undefined || threadId !== undefined || photoId !== undefined, {
+}).refine(({ body, meetupId, threadId, photoId, poll }) => body.length > 0 || [meetupId, threadId, photoId, poll].some((item) => item !== undefined), {
   path: ["body"], message: "Enter a message or attach a photo or Meetup.",
+}).refine(({ body, poll }) => !poll || !body, {
+  path: ["body"], message: "Enter the question in the poll.",
 });
 export type CreateChatMessage = z.infer<typeof createChatMessageSchema>;
 

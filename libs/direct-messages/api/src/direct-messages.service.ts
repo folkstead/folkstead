@@ -4,6 +4,8 @@ import { BadRequestException, ConflictException, HttpException, HttpStatus, Inje
 import { and, asc, count, desc, eq, gt, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { chatPhotoQuote, chatQuoteExcerptLength } from "#contracts/chat";
 import type { ChatChangesQuery, ChatMessagesQuery, ChatReadPosition, EditChatMessage, SetChatReaction } from "#contracts/chat";
+import type { SetChatPoll } from "#contracts/chat-poll";
+import { canAdminister } from "#contracts/community";
 import { messageExcerpt } from "#contracts/message-markdown";
 import { directConversationDailyLimit } from "#direct-messages/contracts";
 import type {
@@ -12,12 +14,13 @@ import type {
 } from "#direct-messages/contracts";
 import { ChatArrivals, encodePageCursor, fingerprint, MESSAGE_PHOTOS, pageCursor, requirePhotos } from "#messaging/api";
 import type { MessagePhotos } from "#messaging/api";
+import { newChatPoll, pollShowsTotals, projectChatPoll, updateChatPoll } from "#messaging/api";
 import type { Database, FeatureRow } from "#platform/api";
 import { activeCommunityMember, missingCommunity, DATABASE, featureEnabled, requireFeature } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { DIRECT_MESSAGE_PUSH } from "./direct-message-push.js";
 import type { DirectMessagePush } from "./direct-message-push.js";
-import { directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMutation, directMute, directReadPosition } from "./schema.js";
+import { directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMutation, directMute, directPollVote, directReadPosition } from "./schema.js";
 
 type ReadDatabase = Pick<Database, "select">;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -26,6 +29,12 @@ type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Member = typeof membership.$inferSelect & { community: FeatureRow };
 type ConversationRow = typeof directConversation.$inferSelect;
 type MessageRow = typeof directMessage.$inferSelect;
+
+const mutationChanges = { edit: "edited", remove: "removed", reaction: "reaction-updated", poll: "poll-updated" } as const;
+
+function pollVotes(row: MessageRow) {
+  return and(eq(directPollVote.communityId, row.communityId), eq(directPollVote.conversationId, row.conversationId), eq(directPollVote.messageId, row.id));
+}
 
 // An active member acting in one of their own conversations, with the conversation as read in the same transaction.
 export interface Participant { member: Member; conversation: ConversationRow; otherId: string }
@@ -349,7 +358,8 @@ export class DirectMessagesService {
         .where(and(eq(directConversation.communityId, communityId), eq(directConversation.id, conversation.id))).run();
       const row = tx.insert(directMessage).values({
         id: randomUUID(), communityId, conversationId: conversation.id, authorId: member.id, createOperationKey: operationKey,
-        createFingerprint: requestFingerprint, sequence, body: input.body || null,
+        createFingerprint: requestFingerprint, sequence, body: input.poll?.question ?? (input.body || null),
+        ...(input.poll ? { poll: newChatPoll(input.poll) } : {}),
         ...(input.quoteMessageId ? { quoteMessageId: input.quoteMessageId } : {}), createdAt: now, updatedAt: now,
       }).returning().get();
       if (input.photoId) this.photos.claim(tx, "direct", communityId, member.id, input.photoId, row.id);
@@ -371,7 +381,7 @@ export class DirectMessagesService {
 
   edit(accountId: string, communityId: string, conversationId: string, messageId: string, input: EditChatMessage): DirectMessage {
     return this.mutate(accountId, communityId, conversationId, messageId, "edit", input, (tx, participant, row) => {
-      if (row.authorId !== participant.member.id) throw missingDirectMessage();
+      if (row.authorId !== participant.member.id || row.poll) throw missingDirectMessage();
       this.requireSending(tx, participant);
       return tx.update(directMessage).set({ body: input.body, version: row.version + 1, updatedAt: new Date() })
         .where(and(inConversation(participant.conversation), eq(directMessage.id, row.id))).returning().get();
@@ -383,11 +393,16 @@ export class DirectMessagesService {
     const removed = this.mutate(accountId, communityId, conversationId, messageId, "remove", input, (tx, participant, row) => {
       if (row.authorId !== participant.member.id) throw missingDirectMessage();
       const now = new Date();
-      const updated = tx.update(directMessage).set({ body: null, version: row.version + 1, updatedAt: now, removedAt: now })
+      const updated = tx.update(directMessage).set({ body: null, poll: null, version: row.version + 1, updatedAt: now, removedAt: now })
         .where(and(inConversation(participant.conversation), eq(directMessage.id, row.id))).returning().get();
       tx.delete(directMessageReaction).where(and(
         eq(directMessageReaction.communityId, row.communityId), eq(directMessageReaction.conversationId, row.conversationId), eq(directMessageReaction.messageId, row.id),
       )).run();
+      if (row.poll) {
+        tx.delete(directPollVote).where(pollVotes(row)).run();
+        tx.delete(directMutation).where(and(eq(directMutation.communityId, communityId), eq(directMutation.conversationId, conversationId),
+          eq(directMutation.messageId, messageId), eq(directMutation.kind, "poll"))).run();
+      }
       this.photos.release(tx, row.communityId, row.id, now);
       return updated;
     });
@@ -408,6 +423,27 @@ export class DirectMessagesService {
       if (result.changes === 0) return row;
       return tx.update(directMessage).set({ reactionRevision: row.reactionRevision + 1 })
         .where(and(inConversation(participant.conversation), eq(directMessage.id, row.id))).returning().get();
+    });
+  }
+
+  setPoll(accountId: string, communityId: string, conversationId: string, messageId: string, input: SetChatPoll): DirectMessage {
+    return this.mutate(accountId, communityId, conversationId, messageId, "poll", input, (tx, participant, row) => {
+      const { member, conversation } = participant;
+      if (!row.poll || (input.action === "close" && row.authorId !== member.id && !canAdminister(member.role))) throw missingDirectMessage();
+      if (input.action === "vote") this.requireSending(tx, participant);
+      const update = updateChatPoll(row.poll, row.pollRevision, input, (optionIndex, revision) => {
+        return tx.insert(directPollVote).values({ communityId, conversationId, messageId, memberId: member.id, optionIndex, revision })
+          .onConflictDoUpdate({
+            target: [directPollVote.communityId, directPollVote.conversationId, directPollVote.messageId, directPollVote.memberId],
+            set: { optionIndex, revision }, setWhere: ne(directPollVote.optionIndex, optionIndex),
+          }).run().changes > 0;
+      });
+      if (!update) return row;
+      const updated = tx.update(directMessage).set(update).where(and(
+        inConversation(conversation), eq(directMessage.id, messageId), isNull(directMessage.removedAt), eq(directMessage.pollRevision, row.pollRevision),
+      )).returning().get();
+      if (!updated) throw new ConflictException({ code: "CHAT_POLL_CHANGED" });
+      return updated;
     });
   }
 
@@ -500,8 +536,8 @@ export class DirectMessagesService {
     communityId: string,
     conversationId: string,
     messageId: string,
-    kind: "edit" | "remove" | "reaction",
-    input: EditChatMessage | RemoveDirectMessage | SetChatReaction,
+    kind: keyof typeof mutationChanges,
+    input: EditChatMessage | RemoveDirectMessage | SetChatReaction | SetChatPoll,
     apply: (tx: Transaction, participant: Participant, row: MessageRow) => MessageRow,
   ): DirectMessage {
     const requestFingerprint = fingerprint({ kind, ...input });
@@ -521,13 +557,13 @@ export class DirectMessagesService {
         return { message: this.project(tx, member, replay), participant: undefined };
       }
       const row = this.message(tx, participant, messageId);
-      if (!row || (kind === "reaction" && row.removedAt)) throw missingDirectMessage();
+      if (!row || ((kind === "reaction" || kind === "poll") && row.removedAt)) throw missingDirectMessage();
       if (row.removedAt || ("expectedVersion" in input && row.version !== input.expectedVersion)) {
         throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
       }
       const updated = apply(tx, participant, row);
-      const changed = updated !== row;
-      if (changed) recordChange(tx, conversation, kind === "edit" ? "edited" : kind === "remove" ? "removed" : "reaction-updated", updated);
+      const changed = updated !== row && (kind !== "poll" || (updated.poll && pollShowsTotals(updated.poll)));
+      if (changed) recordChange(tx, conversation, mutationChanges[kind], updated);
       tx.insert(directMutation).values({
         communityId, conversationId: conversation.id, memberId: member.id, messageId, operationKey: input.operationKey, kind, fingerprint: requestFingerprint,
       }).run();
@@ -604,6 +640,7 @@ export class DirectMessagesService {
     const quoteBody = !quoteRow || quoteRow.removedAt ? null : this.quoteExcerpt(db, viewer, quoteRow);
     const photo = row.removedAt ? null : this.photos.size(db, row.communityId, row.id);
     const shown = photosShown(viewer);
+    const poll = !row.removedAt && row.poll ? this.projectPoll(db, viewer, row, row.poll) : undefined;
     return {
       id: row.id,
       conversationId: row.conversationId,
@@ -616,6 +653,7 @@ export class DirectMessagesService {
       edited: row.version > 1 && !row.removedAt,
       removed: row.removedAt !== null,
       photo: shown ? photo : null,
+      ...(poll ? { poll } : {}),
       ...(photo && !shown ? { photoHidden: true as const } : {}),
       quote: row.removedAt ? null : row.quoteMessageId ? {
         messageId: row.quoteMessageId,
@@ -627,5 +665,14 @@ export class DirectMessagesService {
       reactionRevision: row.reactionRevision,
       reactions,
     };
+  }
+
+  private projectPoll(db: ReadDatabase, viewer: Member, row: MessageRow, poll: NonNullable<MessageRow["poll"]>) {
+    const tally = db.select({
+      optionIndex: directPollVote.optionIndex, count: count(),
+      viewerRevision: sql<number>`max(case when ${directPollVote.memberId} = ${viewer.id} then ${directPollVote.revision} else 0 end)`,
+    }).from(directPollVote).where(and(pollVotes(row), pollShowsTotals(poll) ? undefined : eq(directPollVote.memberId, viewer.id)))
+      .groupBy(directPollVote.optionIndex).all();
+    return projectChatPoll(poll, row.pollRevision, row.authorId === viewer.id || canAdminister(viewer.role), tally);
   }
 }

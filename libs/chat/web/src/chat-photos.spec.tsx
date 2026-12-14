@@ -109,13 +109,13 @@ it("offers Add a photo first in Chat actions, only while the viewer may add a ph
   await render();
   await interact(() => button("Chat actions").click());
   const entries = [...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent);
-  expect(entries).toEqual(["Add a photo", "Share a Meetup", "Share a Discussion"]);
+  expect(entries).toEqual(["Add a photo", "Share a Meetup", "Share a Discussion", "Create a poll"]);
   expect(container.querySelector<HTMLInputElement>("input[type=file]")?.accept).toBe("image/*");
   act(() => root.unmount());
   root = createRoot(container);
   await render({ photosEnabled: false });
   await interact(() => button("Chat actions").click());
-  expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Share a Meetup", "Share a Discussion"]);
+  expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Share a Meetup", "Share a Discussion", "Create a poll"]);
   expect(container.querySelector("input[type=file]")).toBeNull();
   act(() => root.unmount());
   root = createRoot(container);
@@ -128,7 +128,7 @@ it("offers Add a photo alone in Announcements for the owner, uploads it there, a
     : Response.json({ ...own("Dinner is on"), feed: "announcements" })));
   await render({}, "announcements", "owner");
   await interact(() => button("Chat actions").click());
-  expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Add a photo"]);
+  expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Add a photo", "Create a poll"]);
   await interact(() => button("Add a photo").click());
   await choose(photoFile());
   await interact(() => write("Dinner is on"));
@@ -142,7 +142,8 @@ it("shows no photo action in Announcements when photos are not allowed there, an
   stubFetch(() => Promise.resolve(Response.json({})));
   await render({ photosEnabled: false }, "announcements", "owner");
   expect(container.querySelector("input[type=file]")).toBeNull();
-  expect(container.querySelector("button[aria-label='Chat actions']")).toBeNull();
+  await interact(() => button("Chat actions").click());
+  expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Create a poll"]);
   act(() => root.unmount());
   root = createRoot(container);
   await render({}, "announcements", "member");
@@ -317,7 +318,7 @@ it("stops offering Add a photo and keeps the caption and photo when photos were 
   expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
   await interact(() => button("Remove photo").click());
   const offered = await offeredAfterRefusal();
-  expect(offered.entries).toEqual(["Share a Meetup", "Share a Discussion"]);
+  expect(offered.entries).toEqual(["Share a Meetup", "Share a Discussion", "Create a poll"]);
   expect(offered.fileInput).toBeNull();
   expect(offered.pasteTaken).toBe(false);
   expect(container.querySelector(".chat-photo-draft")).toBeNull();
@@ -340,7 +341,7 @@ it("stops offering Add a photo and keeps the caption and photo when photos were 
   expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
   await interact(() => button("Remove photo").click());
   const offered = await offeredAfterRefusal();
-  expect(offered.entries).toEqual(["Share a Meetup", "Share a Discussion"]);
+  expect(offered.entries).toEqual(["Share a Meetup", "Share a Discussion", "Create a poll"]);
   expect(offered.pasteTaken).toBe(false);
 });
 

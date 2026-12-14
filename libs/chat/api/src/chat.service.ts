@@ -4,6 +4,7 @@ import { and, asc, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lt, 
 import type { SQL } from "drizzle-orm";
 import type { ChatSearchQuery, CreateChatMessage, SetChatPin, ChatUnreadSummary } from "#chat/contracts";
 import type { ChatChangesQuery, ChatFeed, ChatMeetupCard, ChatMessage, SharedThread, ChatMessagesQuery, ChatPinsQuery, EditChatMessage, RemoveChatMessage, SetChatReaction } from "#contracts/chat";
+import type { SetChatPoll } from "#contracts/chat-poll";
 import type { MentionSuggestionsQuery } from "#contracts/mention";
 import type { DashboardUnreadCommunities } from "#communities/contracts";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
@@ -12,7 +13,7 @@ import { canAdminister, hasAdminPermission } from "#contracts/community";
 import { messageExcerpt } from "#contracts/message-markdown";
 import { chatMeetupQuote, chatPhotoQuote, chatThreadQuote } from "#chat/contracts";
 import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "#contracts/chat";
-import { chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatReaction, chatReadPosition } from "./schema.js";
+import { chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatPollVote, chatReaction, chatReadPosition } from "./schema.js";
 import { meetup } from "#meetups/api";
 import { profileDateField } from "#profile-dates/api";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
@@ -21,10 +22,20 @@ import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-chang
 import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMentions } from "./mentions.js";
 import { CHAT_SHAREABLES, chatShareable, ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, requirePhotos, resolveMentions } from "#messaging/api";
 import type { AnyChatShareable } from "#messaging/api";
+import { newChatPoll, pollShowsTotals, projectChatPoll, updateChatPoll } from "#messaging/api";
 import { activeCommunityMember, DATABASE, featureEnabled, photoVersion, requireFeature, storedAdminPermissions } from "#platform/api";
 import { community, communityLogo, memberPhoto, membership, user } from "#platform/api/schema";
 
 type ReadDatabase = Pick<Database, "select">;
+type MessageRow = typeof chatMessage.$inferSelect;
+
+const mutationChanges = {
+  edit: "edited", remove: "removed", reaction: "reaction-updated", pin: "pin-updated", poll: "poll-updated",
+} as const;
+
+function pollVotes(row: MessageRow) {
+  return and(eq(chatPollVote.communityId, row.communityId), eq(chatPollVote.feed, row.feed), eq(chatPollVote.messageId, row.id));
+}
 
 // A message's author: the member's name and, when they have one, the version of their profile photo.
 function messageAuthor(db: ReadDatabase, row: { communityId: string; authorId: string }) {
@@ -360,7 +371,8 @@ export class ChatService {
       const now = new Date();
       const row = tx.insert(chatMessage).values({
         id: randomUUID(), communityId, feed, authorId: member.id, createOperationKey: operationKey,
-        createFingerprint: requestFingerprint, sequence: nextSequence, body: input.body || null,
+        createFingerprint: requestFingerprint, sequence: nextSequence, body: input.poll?.question ?? (input.body || null),
+        ...(input.poll ? { poll: newChatPoll(input.poll) } : {}),
         ...(input.quoteMessageId ? { quoteMessageId: input.quoteMessageId } : {}), createdAt: now, updatedAt: now,
       }).returning().get();
       if (input.photoId) claimPhoto(tx, feed, communityId, member.id, input.photoId, row.id);
@@ -379,7 +391,7 @@ export class ChatService {
 
   edit(accountId: string, communityId: string, feed: ChatFeed, messageId: string, input: EditChatMessage): ChatMessage {
     return this.mutate(accountId, communityId, feed, messageId, "edit", input, (tx, member, row) => {
-      if (row.authorId !== member.id) throw missingMessage();
+      if (row.authorId !== member.id || row.poll) throw missingMessage();
       const now = new Date();
       // Resolved again from the new text; the old text of each member mentioned before still resolves while they are active.
       const spans = resolveMentions(tx, {
@@ -398,7 +410,7 @@ export class ChatService {
       if (removesOther && !canAdminister(member.role)) throw missingMessage();
       if (removesOther && !input.reason) throw new BadRequestException({ code: "MODERATION_REASON_REQUIRED" });
       const now = new Date();
-      const updated = tx.update(chatMessage).set({ body: null, version: row.version + 1, updatedAt: now, removedAt: now,
+      const updated = tx.update(chatMessage).set({ body: null, poll: null, version: row.version + 1, updatedAt: now, removedAt: now,
         pinnedAt: null, pinRevision: row.pinnedAt ? row.pinRevision + 1 : row.pinRevision })
         .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId))).returning().get();
       clearChatMentions(tx, communityId, feed, messageId);
@@ -410,6 +422,11 @@ export class ChatService {
       )).run();
       tx.delete(chatReaction).where(and(eq(chatReaction.communityId, communityId), eq(chatReaction.feed, feed),
         eq(chatReaction.messageId, messageId))).run();
+      if (row.poll) {
+        tx.delete(chatPollVote).where(pollVotes(row)).run();
+        tx.delete(chatMutation).where(and(eq(chatMutation.communityId, communityId), eq(chatMutation.feed, feed),
+          eq(chatMutation.messageId, messageId), eq(chatMutation.kind, "poll"))).run();
+      }
       if (removesOther && input.reason) tx.insert(chatModerationAction).values({
         id: randomUUID(), communityId, feed, messageId, actorId: member.id, targetId: row.authorId,
         reason: input.reason, createdAt: now,
@@ -439,6 +456,26 @@ export class ChatService {
       if ((row.pinnedAt !== null) === input.pinned) return row;
       return tx.update(chatMessage).set({ pinnedAt: input.pinned ? new Date() : null, pinRevision: row.pinRevision + 1 })
         .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId))).returning().get();
+    });
+  }
+
+  setPoll(accountId: string, communityId: string, feed: ChatFeed, messageId: string, input: SetChatPoll): ChatMessage {
+    return this.mutate(accountId, communityId, feed, messageId, "poll", input, (tx, member, row) => {
+      if (!row.poll || (input.action === "close" && row.authorId !== member.id && !canAdminister(member.role))) throw missingMessage();
+      const update = updateChatPoll(row.poll, row.pollRevision, input, (optionIndex, revision) => {
+        return tx.insert(chatPollVote).values({ communityId, feed, messageId, memberId: member.id, optionIndex, revision })
+          .onConflictDoUpdate({
+            target: [chatPollVote.communityId, chatPollVote.feed, chatPollVote.messageId, chatPollVote.memberId],
+            set: { optionIndex, revision }, setWhere: ne(chatPollVote.optionIndex, optionIndex),
+          }).run().changes > 0;
+      });
+      if (!update) return row;
+      const updated = tx.update(chatMessage).set(update).where(and(
+        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId),
+        isNull(chatMessage.removedAt), eq(chatMessage.pollRevision, row.pollRevision),
+      )).returning().get();
+      if (!updated) throw new ConflictException({ code: "CHAT_POLL_CHANGED" });
+      return updated;
     });
   }
 
@@ -517,8 +554,8 @@ export class ChatService {
     communityId: string,
     feed: ChatFeed,
     messageId: string,
-    kind: "edit" | "remove" | "reaction" | "pin",
-    input: EditChatMessage | RemoveChatMessage | SetChatReaction | SetChatPin,
+    kind: keyof typeof mutationChanges,
+    input: EditChatMessage | RemoveChatMessage | SetChatReaction | SetChatPin | SetChatPoll,
     apply: (tx: Transaction, member: Member, row: typeof chatMessage.$inferSelect) => typeof chatMessage.$inferSelect,
   ) {
     const requestFingerprint = fingerprint({ kind, ...input });
@@ -537,6 +574,7 @@ export class ChatService {
         }
         const replay = tx.select().from(chatMessage).where(and(
           eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId),
+          kind === "poll" ? visible(floors) : undefined,
         )).get();
         if (!replay || (kind === "remove" && replay.authorId !== member.id && !canAdminister(member.role))) throw missingMessage();
         return { message: this.project(tx, member, floors, replay), changed: false };
@@ -547,14 +585,15 @@ export class ChatService {
       // Notices are not messages: nothing can be edited, removed, reacted to, or pinned on one. A celebration is the exception
       // members can react to, and, as for any notice, nobody can change or pin it, its celebrated member included.
       if (!row || row.noticeKind || (row.cardKind && kind !== "reaction")) throw missingMessage();
-      if ((kind === "reaction" || kind === "pin") && row.removedAt) throw missingMessage();
+      if ((kind === "reaction" || kind === "pin" || kind === "poll") && row.removedAt) throw missingMessage();
       if (row.removedAt || ("expectedVersion" in input && row.version !== input.expectedVersion)) {
         throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
       }
       const updated = apply(tx, member, row);
-      const changed = updated !== row;
+      // While totals are hidden, even a change event would expose that somebody voted.
+      const changed = updated !== row && (kind !== "poll" || (updated.poll && pollShowsTotals(updated.poll)));
       if (changed) recordChatChange(tx, {
-        communityId, feed, kind: kind === "edit" ? "edited" : kind === "remove" ? "removed" : kind === "pin" ? "pin-updated" : "reaction-updated",
+        communityId, feed, kind: mutationChanges[kind],
         messageId, messageVersion: updated.version,
       });
       tx.insert(chatMutation).values({
@@ -586,6 +625,7 @@ export class ChatService {
         eq(chatMessageThread.messageId, row.id))).get() : undefined;
     const reactions = row.removedAt ? [] : this.reactionsOf(db, member, row);
     const isOwn = row.authorId === member.id;
+    const poll = !row.removedAt && row.poll ? this.projectPoll(db, member, row, row.poll) : undefined;
     return {
       id: row.id,
       feed: row.feed,
@@ -608,6 +648,7 @@ export class ChatService {
       meetup: attachment ? this.sharedMeetup(db, member, attachment.meetupId) : null,
       thread: threadAttachment ? this.sharedThread(db, member, threadAttachment.threadId) : null,
       photo: photoShown ? photo : null,
+      ...(poll ? { poll } : {}),
       ...(photo && !photoShown ? { photoHidden: true as const } : {}),
       reactionRevision: row.reactionRevision,
       pinned: row.pinnedAt !== null,
@@ -616,6 +657,15 @@ export class ChatService {
       ...(row.removedAt ? noMentions : readChatMentions(db, row, member.id, isOwn)),
       notice: null,
     };
+  }
+
+  private projectPoll(db: ReadDatabase, member: Member, row: MessageRow, poll: NonNullable<MessageRow["poll"]>) {
+    const tally = db.select({
+      optionIndex: chatPollVote.optionIndex, count: count(),
+      viewerRevision: sql<number>`max(case when ${chatPollVote.memberId} = ${member.id} then ${chatPollVote.revision} else 0 end)`,
+    }).from(chatPollVote).where(and(pollVotes(row), pollShowsTotals(poll) ? undefined : eq(chatPollVote.memberId, member.id)))
+      .groupBy(chatPollVote.optionIndex).all();
+    return projectChatPoll(poll, row.pollRevision, row.authorId === member.id || canAdminister(member.role), tally);
   }
 
   // A shared topic as this viewer reads it now, or the plain "no longer available" form when it is gone, its feature is off, or nothing implements it.
