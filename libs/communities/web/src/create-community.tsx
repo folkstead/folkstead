@@ -7,6 +7,7 @@ import {
   communitySchema,
   communityTimeZoneSchema,
   createCommunitySchema,
+  currentTimeZoneName,
 } from "@folkstead/contracts/community";
 import type { Community, CreateCommunity } from "@folkstead/contracts/community";
 import { BackLink, Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
@@ -17,7 +18,7 @@ const detailsSchema = createCommunitySchema.pick({ name: true, purpose: true, di
 
 /** The creator's device zone starts the community's zone; a device that reports none the API accepts leaves it to the default. */
 function initialDraft(): CreateCommunity {
-  const zone = communityTimeZoneSchema.safeParse(localZone());
+  const zone = communityTimeZoneSchema.safeParse(currentTimeZoneName(localZone()));
   return { name: "", purpose: "", displayName: "", guidelines: "", theme: "grove", ...(zone.success ? { timeZone: zone.data } : {}) };
 }
 
