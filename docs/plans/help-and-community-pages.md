@@ -88,8 +88,10 @@ The slice covers:
 ### Slice 3 · Community pages
 
 - **Status:** proposed
-- **Gates:** mockup review of the About section
 - **Parity:** J4, L3
+
+Use the **About** scene in the [selected mockup](mockups/chat-follow-ups/6.html).
+It shows reading as a member and ordering pages as the owner.
 
 The slice covers:
 
