@@ -29,8 +29,8 @@ function MeetupCard({ meetup, slug, featured = false }: { meetup: MeetupListSumm
           {status}
         </div>
       )}
-      <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
       {meetup.ownAnswer && <p className="meetup-saved-reply">Your reply: <strong>{answerLabels[meetup.ownAnswer]}</strong></p>}
+      <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
     </article>
   );
 }

@@ -179,10 +179,11 @@ explains who can see availability before the grid.
 Rules:
 
 - Keep ordinary event titles and times 4px apart, even when status wraps.
-  Preserve the shared featured treatment for the next confirmed event.
-- Use foreground body text and tabular digits for local times and schedule
-  comparisons. Keep organizer attribution in metadata and distinguish the
-  saved reply from a pending selection.
+  Match the featured title and time on Home and Meetups.
+- Use tabular digits for times on ordinary cards, in details, in ballots
+  and in schedule comparisons.
+- Show the saved reply in foreground body text before organizer metadata.
+  Keep it distinct from an unsaved selection and the event status chip.
 - Keep account-wide scope and privacy guidance together above Usual Times.
   Give day and time buttons the same visible control edge as individual slots.
 

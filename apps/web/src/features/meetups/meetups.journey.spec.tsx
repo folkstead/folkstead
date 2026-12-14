@@ -273,7 +273,10 @@ it("marks meetup status with text and a tone", async () => {
   const heading = container.querySelector("article h3");
   const chip = container.querySelector("article .chip");
   expect((heading?.compareDocumentPosition(chip ?? container) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(container.querySelector('article .chip[data-tone="accent"]')?.textContent).toBe("Your reply: Yes");
+  const confirmedCard = heading?.closest("article");
+  const replyAndOrganizer = Array.from(confirmedCard?.querySelectorAll("p") ?? [], (paragraph) => paragraph.textContent)
+    .filter((text) => text === "Your reply: Yes" || text === "Organized by North at the table");
+  expect(replyAndOrganizer).toEqual(["Your reply: Yes", "Organized by North at the table"]);
   expect(container.querySelectorAll("main .button--primary")).toHaveLength(1);
 });
 
