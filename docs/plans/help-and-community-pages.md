@@ -49,10 +49,9 @@ Each slice is one PR with a user-visible outcome.
 ### Slice 1 · Help
 
 - **Status:** proposed
-- **Gates:** the user's review of the drafted wording
 - **Parity:** L1
 
-Closes most of L1.
+Closes most of L1. Use the [Help wording](#help) approved on Dec 14, 2026.
 
 - A Help page with topics and questions, the same for every community, with a
   link to each answer.
@@ -110,3 +109,124 @@ The slice covers:
 
 - Whether Help needs search at the start, or only topics.
 - The limits above are proposals.
+
+## Help
+
+*Shared, signed-in copy for the account and community menus. Use a permanent link for each question. The links below connect related answers in this draft. When an owner adds local questions in slice 2, show them first only inside that community.*
+
+Each community chooses which features to use. On a phone, look under **More** for pages that aren’t in the bottom bar.
+
+### Getting Started
+
+#### How do I join a community?
+
+Open your invitation. Sign in with the email address it was sent to, or create an account with that address and verify it. Choose your display name, read the guidelines and, if you agree, check the box and select **Join community**. If the link doesn’t open, [check your invitation](#why-is-my-invitation-unavailable).
+
+#### How do I switch communities?
+
+Open the community name at the top of the page, or **Communities** if you’re outside a community. Choose the community you want. **Communities Dashboard** brings your plans and updates together.
+
+#### How do I change my profile?
+
+Open **Profile** in the community you want to update. Choose **Add photo** to add a picture, or edit a field and save it with the button beside that answer. Check [who can see your answers](#who-can-see-my-profile-answers) before you share.
+
+### Meetups
+
+#### How do I reply to a meetup?
+
+Open **Meetups** and choose the meetup. When replies are open, select **Yes**, **Maybe** or **No**. If asked, choose how you’ll attend. Select **Save RSVP**. You can change the answer and save again, or choose **Clear RSVP** while replies are open.
+
+#### Is a proposed meetup going ahead?
+
+**Proposed** means the organizer is collecting replies. Your **Yes** tells them you can come. Look for **Confirmed** before you count on that time. For a confirmed online or hybrid meetup, open the meetup and choose **Join online** when available.
+
+#### How do I add a meetup to my calendar?
+
+On the web, open a confirmed meetup and choose **Download calendar file**. Open the file in your calendar. Check who shares that calendar first. If plans change, update the copy you imported.
+
+In the Android app, open an upcoming confirmed meetup and choose **Add to phone calendar**. Review the access request. The app can update the event when you return to Folkstead.
+
+#### Can I tell the organizer how it went?
+
+If you replied and the confirmed meetup has started, look for **Private feedback** on the meetup. Write your note and choose **Send feedback**. The organizer sees your name with it. You can edit or delete it there.
+
+### Making Plans
+
+#### How do I suggest a meetup?
+
+In **Meetups**, choose **Propose a meetup**. Give it a title, choose how you’ll meet and add the place or online link it needs. Set a time and duration, then choose **Propose meetup**. Review replies and choose **Confirm meetup** when the plan is settled.
+
+#### How do I tell organizers when I am free?
+
+Open the account menu and choose **Usual Times**. Mark the mornings, afternoons and evenings that usually work for you. Choose **Save times**. The same week applies across your communities. Organizers see how many people a time suits. [Reply to each meetup](#how-do-i-reply-to-a-meetup) to say whether you can go.
+
+#### Can I show when I am available for a call?
+
+Save your [usual times](#how-do-i-tell-organizers-when-i-am-free) first. In a community that offers it, open **Profile** and turn on **Show when I’m available to call**. A badge appears during those times. You decide separately whether to share a phone number.
+
+### Staying Connected
+
+#### How do I send a direct message?
+
+Open **Chat**. On a phone, choose **Messages**. Choose **New message** and pick a member of this community. Check the name above the conversation before sending. For a message to the group, use **Community Chat**.
+
+#### How do I mention someone?
+
+In Community Chat or a discussion, type **@** and part of the person’s display name. Choose their name from the suggestions. Everyone who can read the post can still read the mention. For a one-to-one conversation, [send a direct message](#how-do-i-send-a-direct-message).
+
+#### How do I add a photo to a message?
+
+When photos are available, open **Chat actions** and choose **Add a photo**. Check the picture and the conversation. Add a caption if you like, then choose **Send**. Ask the people in the photo before you share it.
+
+### Privacy and Safety
+
+#### Who can see my profile answers?
+
+Open **Profile** and check the audience beside each field. For a date or contact detail, keep **Only Me** or choose an available sharing option. For **Selected Members**, open **Choose members**, select people and choose **Done**. Save the field to apply the change. A required answer can still be private.
+
+#### Can I keep a milestone private?
+
+Keep the date set to **Only Me**. If you see **Celebrate my milestones in Community Chat**, leave it off too. A celebration can give away the date. Turning celebrations off leaves earlier posts in place.
+
+#### How do I hide my name on the attendee list?
+
+Open **Profile** and find **Privacy**. Clear **Show my name on Meetups I’m attending**. This changes name sharing for your **Yes** and **Maybe** replies and Chat attendance notices in that community. Your RSVP still counts.
+
+#### How do I block someone?
+
+In your direct conversation, open **Conversation actions**, choose **Block** and confirm. Neither of you can send new messages there. Earlier messages and shared posts stay visible. You can [report a message](#how-do-i-report-a-message) separately.
+
+#### How do I report a message?
+
+Open **Message actions** on the message and choose **Report**. Check who will receive it. Reviewers see your display name in this community, the selected message, any included photo and any reason you add. Reporting a direct message shares just that message. Choose **Send report**. The report itself doesn’t remove the message.
+
+### Troubleshooting
+
+#### Why is my invitation unavailable?
+
+Check that you’re signed in with the verified email address the invitation went to. If you already joined, [switch to the community](#how-do-i-switch-communities). The link may have expired or been used. Ask the sender for a fresh link if you still need one.
+
+#### How do I reset my password?
+
+Choose **Forgot your password?** on the sign-in page. Enter your account email address and check your inbox for a reset link. This changes the password you use across Folkstead.
+
+#### Why is Chat quiet?
+
+In the account menu, open **Notifications**. Under **Chat Sounds**, choose **On** and try **Play sound**. Keep Folkstead open and tap or click the page. One tab plays the tone. If a direct conversation is muted, open **Conversation actions** and choose **Unmute**.
+
+---
+
+## Daily Tips
+
+*Original sample library for review. Each linked question above is the source for the card text. The link column is for reviewers. The card label is **Daily Tip** and its action is **Show all**, leading to the active list. The owner can turn on one card a day in Community Chat. It starts off. If the owner supplies tips, use those instead of this library for that community.*
+
+| Sample card text | Help source |
+| --- | --- |
+| Belong to more than one community? Choose the name at the top to switch. Check it before you post. | [Switching](#how-do-i-switch-communities) |
+| You can use a different photo in each community. Open **Profile** in the one you want to update. | [Profile](#how-do-i-change-my-profile) |
+| A **Yes** helps the organizer plan. Look for **Confirmed** before you count on the time. | [Proposals](#is-a-proposed-meetup-going-ahead) |
+| Plans changed? While replies are open, choose a new answer and select **Save RSVP**. | [Replies](#how-do-i-reply-to-a-meetup) |
+| A rough idea of your week helps organizers. In **Usual Times**, mark the parts of the day that work for you across your communities. | [Usual Times](#how-do-i-tell-organizers-when-i-am-free) |
+| Want someone to notice a group message? Type **@** and choose their name. Everyone in the conversation can still read it. | [Mentions](#how-do-i-mention-someone) |
+| Before you share a photo, check who’s in it and who can see the conversation. | [Photos](#how-do-i-add-a-photo-to-a-message) |
+| Prefer a quiet device? In **Notifications**, set **Chat Sounds** to **Off**. | [Chat Sounds](#why-is-chat-quiet) |
