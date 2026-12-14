@@ -2,24 +2,35 @@
 
 **Status:** active
 
-Tracking plan with fifty-two parity decisions confirmed on Dec 11 and 12, 2026.
-Every gap now has a slice in the plan for its product area; see [Build
-order](#build-order). First audit on Dec 11, 2026 compared Virtue Crew at
-`129cfe1` with Folkstead `master` at `8bb5ac6`. This document records gaps and
-decisions. It does not authorize implementation, data migration, or a cutover;
-each gap needs its own plan, slice, and authorization.
+Delivery plan and capability checklist for hosting Virtue Crew as a community
+on Folkstead. The [build order](#build-order) points to the slices in each
+product area's plan. The tables preserve the original audit and confirmed
+decisions. Implementation, real-data migration, and cutover each require
+their own authorization.
 
 [Planning index](../plans.md)
 
 ## Goal
 
-Track what Folkstead still needs before the Virtue Crew community could run on
-it without its members, admins, or operator losing anything they can do today.
+Virtue Crew members can sign in, find their history, talk, make plans, and
+manage what they share. The operator and admins can run the community on a
+shared Folkstead service. A row closes when the member, admin, or operator can
+achieve its outcome in Folkstead, or when the user approves a different outcome.
 
-Parity means capability, not identical screens. A row is done when a Virtue Crew
-member can achieve the same outcome in a Folkstead community, in Folkstead's own
-design and within community isolation and independent profiles. Where the user
-confirmed a different approach, the row is different by design, not a defect.
+Use Folkstead's platform login, independent community profiles, shared app
+shell, and existing community settings. Configure Virtue Crew's name, logo,
+theme, profile fields, and feature switches through the same tools available to
+other communities. Community roles, permissions, content, uploads, queued work,
+and notification preferences stay scoped to their community. Verify new flows
+with a second community and with an account that belongs to both.
+
+An existing control, owner configuration, or simpler workflow can satisfy a
+row if its acceptance check demonstrates the same outcome. Record the evidence
+and any meaningful tradeoff. If the outcome itself would change or be deferred,
+record the proposed difference for explicit approval before closing the row.
+A new recorded decision is also needed to change a form already specified in a
+confirmed decision, such as dedicated quick-invite and activity-idea pages.
+Decision 14 still applies to the live move.
 
 ## How to read and maintain this plan
 
@@ -42,26 +53,6 @@ confirmed a different approach, the row is different by design, not a defect.
 - When Virtue Crew gains a feature, add a row and move the pinned revision. Note
   the new revision and date under [Audit history](#audit-history).
 - Detailed design belongs in the feature's own plan. This document links to it.
-
-## Largest gaps
-
-1. **Notifications.** Folkstead sends no push at all. Virtue Crew has Web Push,
-   Android push, ten or so categories, quiet hours, pause, and per-device timing.
-   Many other rows depend on this.
-2. **Chat content.** Photos, mentions, polls, Markdown, and the automated daily
-   tip, roundup, celebration, attendance, and join posts.
-3. **Planning beyond a Meetup.** Quick invites (Anyone Free), activity ideas,
-   recurring series, and available-to-call.
-4. **Profile contact details.** Photo, bio, phone, and email with per-member
-   sharing, plus preferred Meetup areas.
-5. **Meetup extras.** Shared photos, welcome buddies, private feedback, and
-   optional built-in video rooms.
-6. **Account and admin.** Username and Google sign-in, sign-in without email,
-   terms acceptance, account deletion, an admin role, and the admin activity
-   log.
-7. **Help and owner pages.** Help with a community FAQ, owner-written pages,
-   privacy policy, terms, and the account deletion page.
-8. **Migration.** Moving Virtue Crew's members and history across.
 
 ## Confirmed decisions
 
@@ -133,6 +124,12 @@ Open details these decisions leave for their own plans:
 - What happens to the installed Virtue Crew Android app at
   cutover, since members move to the Folkstead app.
 - Whether reports older than 30 days are left behind on migration.
+- How to verify a member's identity and give them a one-time setup link if
+  password carry-over cannot work, including accounts with no verified email.
+  An owner- or admin-issued link after identity verification is an option to
+  evaluate for eligible single-community accounts under decision 42.
+- How to resolve username or Google identity collisions with pre-existing
+  Folkstead accounts, including the incoming owner, without automatic linking.
 
 ## Accounts and sign-in
 
@@ -155,7 +152,7 @@ Source: `server/src/members.ts`, `client/src/setup.tsx`, `client/src/crew-inform
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| J1 | Single-use invitation links that expire after seven days, with the recipient's name kept for admins | Email invitations and copyable links with expiry | Done | *Check* that the recipient name stays in the list |
+| J1 | Single-use invitation links that expire after seven days, with the recipient's name kept for admins | Email invitations and copyable links with seven-day expiry; the list keeps email | Decision | Choose how admins identify outstanding invitations and record the outcome in [sign-in and email](community-email-policy.md#implementation-sequence) alongside unbound links |
 | J2 | An admin creates a member without an invitation | None | Missing | [Community Admin](community-admin.md) Slice 12 (decision 22) |
 | J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Display name and guidelines on joining; a usual-times reminder; a Home card and profile prompts for [required profile fields](profile-fields.md#slice-c--required) | Partial | A guided setup, once profile fields and notifications exist |
 | J4 | About pages: welcome, Crew Code, and commitment | Purpose, guidelines, and a welcome page | Partial | [Help and community pages](help-and-community-pages.md) Slice 3 |
@@ -184,7 +181,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | M1 | Propose, reply Yes, Maybe, or No, and confirm; replies bound to the proposal revision | Same | Done | [Meetups and Chat](meetups-and-chat.md) |
-| M2 | Organizer or admin edits and removes a Meetup | Edit and cancel | Done | *Check* that an owner can manage another member's Meetup |
+| M2 | Organizer or admin edits and removes a Meetup | Organizers and owners can edit and cancel; rescheduling is organizer-only | Partial | Verify delegated Meetup management with the [admin role](community-admin.md#slice-10--admin-role) |
 | M3 | In person or virtual | In person, online, or hybrid | Done | |
 | M4 | A private video room per Meetup that opens 15 minutes early | Organizer pastes a meeting link | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 14 (decisions 2, 25, and 41) |
 | M5 | Optional description and a location name and address | Description and location | Done | |
@@ -198,7 +195,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | M13 | Private feedback to the organizer after a Meetup | A private note to the organizer once a confirmed Meetup starts | Done | [Meetup follow-ups](meetup-follow-ups.md#10-private-feedback) Slice 10 (PR #133) |
 | M14 | Open Meetup pages update live | *Check* | Partial | Confirm what refreshes without a reload |
 
-Folkstead also has a time ballot and Meet again, which Virtue Crew lacks.
+Folkstead also has a time ballot. Both apps offer Meet again.
 
 ## Making plans
 
@@ -266,8 +263,8 @@ Source: `server/src/members.ts`, `client/src/profile.tsx`, `client/src/crew-prof
 | D3 | Optional phone and email, shared with the crew or with chosen members | Phone and Email profile fields with member-chosen audiences, including Selected Members ([Slice B](profile-fields.md#slice-b--phone-and-email)) | Done | *Check* that an owner has added the fields |
 | D4 | Preferred Meetup areas | Choice fields | Partial | Likely configuration, once confirmed |
 | D5 | A sobriety date with separate choices for showing it and celebrating it | Profile Dates with per-field sharing, and a separate consent to celebrate the date field the owner chooses ([Chat follow-ups](chat-follow-ups.md#slice-12--profile-date-celebrations) Slice 12, PR #221) | Done | |
-| D6 | Send a private message from a profile | Direct messages | Done | *Check* the entry point on the profile |
-| D7 | Block a member: no new messages, and contact details, call availability, grants, and reminders withdrawn | Block inside a direct conversation; it also hides the Available to call badge both ways (PR #215) | Partial | Extend as D3 and P6 arrive |
+| D6 | Send a private message from a profile | Profile action when direct messaging is enabled | Done | |
+| D7 | Block a member: no new messages, and contact details, call availability, grants, and reminders withdrawn | Block inside a direct conversation; it also hides the Available to call badge both ways (PR #215) | Partial | [Community Admin](community-admin.md) owns a blocking verification pass with affected features; private connection reminders are excluded under P6 |
 
 ## Safety and moderation
 
@@ -332,107 +329,100 @@ Source: `deploy/gce/`, `docs/operations.md`.
 
 ## Build order
 
-A proposal made on Dec 12, 2026, once every area had slices. It is not a
-commitment and authorizes nothing: each slice still needs the user's go-ahead,
-which its Status line records. The Waits on column orders steps across plans;
-each slice's own `Depends on:` and `Gates:` fields stay authoritative. Each line is one PR unless its plan says
-otherwise. Within a phase, lines that wait on nothing can run side by side.
+Feature plans own slice status, dependencies, and review gates. The order below
+groups the outstanding work by what it unlocks. Within each group, work can
+proceed independently where the linked plans allow it. Use the capability tables
+to track completion. Develop mappings and importer coverage for later features
+alongside their receiving slices, using synthetic fixtures. Treat decisions
+about production data handling as part of readiness for a real-data rehearsal.
 
-### Phase 1 · What other slices wait on
+| Order | Work | Exit evidence |
+| --- | --- | --- |
+| 1. Access, roles, and delivery | Review the admin and Notifications mockups, repeat the username sign-up spike, test the source password verifier with synthetic Virtue Crew hashes, and draft Terms, Privacy, and Help. Start [Community Admin](community-admin.md#slice-10--admin-role) 10, [sign-in and recovery](community-email-policy.md#sign-in-options) 1–3, [Notifications](notifications.md#slices) 1, and [public account policies and lifecycle](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 1–3 as each gate clears. Build synthetic [migration](virtue-crew-migration.md#slices) Slice 1 once its role, sign-in, and terms prerequisites are in place. Google project access and push egress follow their feature plans. | A test account imported from a synthetic fixture can claim access, accept terms, and enter its community. An admin can manage only the community that appointed them. A test device receives an authorized direct-message alert. |
+| 2. Everyday member and admin use | Extend [notifications](notifications.md#slices) to Chat, Meetups, quiet hours, prompts, check-ins, and Android. Respect the Firebase and egress approvals. Complete [admin tools](community-admin.md#slices-10-to-15--admins-and-admin-tools) 11–15, [Help and community pages](help-and-community-pages.md), and the remaining [Chat work](chat-follow-ups.md) on polls, admin mentions, sound deduplication, roundup, and tips. Resolve invitation labels alongside unbound links. Close guided setup and verify profile configuration and blocking. Build synthetic migration Slice 2 for Chat and direct messages, adding mappings for later capabilities alongside their feature work. | A member can complete setup, find Help, take part in Chat and polls, and manage alerts. An admin can run member and moderation tasks with scoped permissions and an audit trail. The synthetic import preserves private conversations and read positions. |
+| 3. Planning and Meetup continuity | Complete [Meetup follow-ups](meetup-follow-ups.md) 9 and 11–14, including quick invites, ideas, photos, welcome buddies, and optional video. The recurring Meetup work starts with [PR #284](https://github.com/folkstead/folkstead/pull/284). Resolve standing schedules and import of their rules and exceptions separately from the one-date suggestion. Build synthetic migration Slice 3 for Meetups and usual times. Verify the existing scheduling flow and settle the [recent activity](community-dashboard.md#slice-4--recent-community-activity) decision. | A member can carry a quick invite or idea into a Meetup. Organizers can manage upcoming plans and receive private feedback. Rehearsal fixtures demonstrate a converted series with its next occurrence, replies, and an exception. |
+| 4. Verify parity and rehearse | Close the capability checklist and run a clean rehearsal on an authorized server-side copy in isolated ordinary mode. Prepare production email, backups and restore, migration communications, and the fallback procedures. | The rehearsal report reconciles counts, verifies privacy, and lists each intentional omission or conversion with its governing decision. Restore, account claim across the source credential types, and abort all pass. |
+| 5. Cut over | After full parity and separate approval, follow the [migration runbook plan](virtue-crew-migration.md#cutover) and [ordinary-mode procedure](../../deploy/gce/README.md#switch-to-ordinary-mode). Prepare fresh production storage and keep access restricted through import and validation. Resolve the installed Android app's transition before announcing a date. Freeze source writes, import the final backup, validate, then open production access and redirect the old address. | The operator signs off before releasing production access, outbound work, and member writes. Old links resolve to the appropriate Folkstead destination and members can claim access. |
 
-| Step | Slice | Waits on | Rows |
-| --- | --- | --- | --- |
-| 1 | [Chat follow-ups](chat-follow-ups.md) 1, photos in Community Chat | Nothing | C8 |
-| 2 | [Community Admin](community-admin.md) 10, admin role | Mockup review | AD1 |
-| 3 | [Notifications](notifications.md) 1, alerts for direct messages on this device | Mockup review; an outbound network rule | N1, N5 |
-| 4 | [Chat follow-ups](chat-follow-ups.md) 9, community time zone and notice switches | Nothing | J5 |
-| 5 | [Sign-in and email](community-email-policy.md#implementation-sequence) steps 1 and 2, then [Sign-in options](community-email-policy.md#sign-in-options) 1, usernames | A repeat of the spike | A1 |
-| 6 | Wording for the Terms, the Privacy Policy, and Help, for the user's review | Nothing. No code | L1, L2 |
+### Scope and verification checkpoints
 
-### Phase 2 · Chat and profiles
+- **J1, invitation labels.** In [Sign-in and email](community-email-policy.md#implementation-sequence),
+  specify a recipient label or a verified equivalent alongside unbound links.
+  Check what an admin can see on outstanding links and that the information
+  stays in that community.
+- **J3, guided setup.** Add a proposed slice to [Accounts](accounts-and-owner-access.md)
+  once notification settings are available. Use the existing joining and
+  required-profile prompts, usual times, and notification settings in a
+  resumable checklist. Cover the admin re-prompt in the same slice and verify
+  that it reaches only the selected member in that community.
+- **D4 and X5, community configuration.** Set up Virtue Crew's Meetup areas
+  using a Choice field and apply its logo and theme. Verify that imported
+  values appear on the intended member profiles and that the configuration
+  leaves a second community untouched.
+- **D7, blocking.** Start with a verification pass on shipped features in
+  [Community Admin](community-admin.md). Give any required repair a slice in
+  the plan for the affected feature. Test existing and imported blocks across messages,
+  selected-member contact sharing, call availability, and new interactions
+  that depend on a relationship, including welcome requests and notifications.
+  A revoked contact grant should stay revoked after unblock. Check permissions
+  while affected features are off as well as on.
+- **M7, M8, M10, M14, and P2, Meetup verification.** In [Meeting slot discovery](meeting-slot-discovery.md),
+  keep the approved day-part approach to availability and check time zone
+  changes. In [Meetup follow-ups](meetup-follow-ups.md), check live updates and
+  verify that existing calendar file and phone-calendar flows cover Google
+  Calendar users. Prefer asking for fresh RSVPs after a schedule change, since
+  day parts cannot tell whether an existing RSVP still fits. Approve the
+  different outcome before closing M8 on that basis.
+- **AD2 and X3, end-to-end checks.** Review last active, setup, terms, and
+  permitted notification status in the [member list](community-admin.md#slice-15--last-active).
+  Verify Android sign-in, app links, and back navigation in the [native app](native-app-and-calendar.md)
+  with the sign-in and push slices.
+- **H4 and M9, remaining design choices.** Review Home in use before deciding
+  whether its existing summaries can cover recent activity. For recurring
+  Meetups, test the one-date flow with organizers and inventory the synthetic
+  series cases a receiving model must handle. Closing either with a changed
+  outcome requires a recorded decision.
+- **M4, optional video.** Keep organizer-supplied links as the default. Take
+  the cost decision before enabling Daily rooms (decisions 25 and 41).
+  Optional managed rooms remain in scope for cutover. For existing virtual
+  Meetups, verify how members will join after cutover.
+- **Evidence for verified rows.** Link the source and passing regression
+  test for each capability closed by verification. Add the focused test if
+  existing coverage cannot demonstrate the outcome.
 
-| Step | Slice | Waits on | Rows |
-| --- | --- | --- | --- |
-| 7 | [Chat follow-ups](chat-follow-ups.md) 2, photos in direct messages, Announcements, and Discussions | Step 1 | C8 |
-| 8 | [Chat follow-ups](chat-follow-ups.md) 3, profile photos | Step 1 | D2 |
-| 9 | [Profile fields](profile-fields.md#additional-widgets): Text, Link, Phone, and Email | Its own plan | D2, D3 |
-| 10 | [Chat follow-ups](chat-follow-ups.md) 4, formatting | Nothing | C11 |
-| 11 | [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) 5, mentions; **@everyone** for admins follows step 2 | Step 10 | C9 |
-| 12 | [Chat follow-ups](chat-follow-ups.md) 6, polls | Mockup review | C10 |
-| 13 | [Chat follow-ups](chat-follow-ups.md) 8, three more reactions; the photo double tap follows step 1 | Nothing | C6 |
-| 14 | [Notifications](notifications.md) 2, Chat, Announcements, and reactions | Step 3 | C14, N3 |
-| 15 | [Chat follow-ups](chat-follow-ups.md) 7, Chat sounds | The push part after step 14 | C16 |
-| 16 | [Chat follow-ups](chat-follow-ups.md#slice-13--sender-profile-card) 13, sender profile card | The photo after step 8 | None |
+### Cutover acceptance
 
-### Phase 3 · Meetups and making plans
+- Every feature row is Done or has an approved difference. Rows marked Not
+  needed remain documented exclusions. O2 through O4 record the import, old
+  app transition, and production launch; their completion is recorded during
+  cutover. Run
+  member and admin journeys on phone and desktop, and verify Android sign-in,
+  push delivery and the destination after tapping an alert. Use a second
+  community to check that redirects, roles, notifications, private data, and
+  background work cannot cross community boundaries.
+- Reconcile accounts and roles, messages and read positions, Meetups and
+  replies, and photos. Check restricted content with the intended viewer and
+  an unauthorized viewer. Verify password retention or the agreed one-time
+  setup fallback, including delivery to members without email. Verify Google
+  sign-in for Google-only accounts, first-sign-in terms, confirmation of the
+  converted usual times on first visit, and the treatment of accounts that
+  decline or remain unclaimed. Resolve account collisions before import. An
+  unverified source address alone cannot establish the identity of a claimant.
+- Rehearse in a separate non-public ordinary-mode instance with its own data
+  directory. Suppress mail, push, scheduled posts, reminders, and claim expiry.
+  Remove the rehearsal copy after verification under the approved data-handling
+  plan. Hold outbound and scheduled work in the final import until sign-off.
+  Imported history generates no alerts.
+- Verify ordinary mode independently of the import, with fresh storage, demo
+  access disabled, production email and recovery, and abuse controls. Exercise
+  account deletion and reapply expiry and deletion rules after a restore.
+  Verify backup retention and restore, old-link mappings,
+  and the Android transition. Check authorization on old deep links and ask
+  members to opt into notifications on the new origin. Rehearse discarding a
+  failed import and reopening Virtue Crew before any redirect. After redirect and new writes,
+  follow the agreed incident procedure so reversal cannot silently discard
+  member activity.
 
-| Step | Slice | Waits on | Rows |
-| --- | --- | --- | --- |
-| 17 | [Meeting slot discovery](meeting-slot-discovery.md) 3, decline reasons | Nothing | M7 |
-| 18 | [Meetup follow-ups](meetup-follow-ups.md) 8, arrival note | Nothing | M12 |
-| 19 | [Meetup follow-ups](meetup-follow-ups.md) 9, welcome buddies | Step 18 | M12 |
-| 20 | [Meetup follow-ups](meetup-follow-ups.md) 10, private feedback | Nothing | M13 |
-| 21 | [Meetup follow-ups](meetup-follow-ups.md) 11, quick invites | Mockup review | P3, H6, C13 |
-| 22 | [Meetup follow-ups](meetup-follow-ups.md) 12, activity ideas | Mockup review | P4, H5 |
-| 23 | [Meetup follow-ups](meetup-follow-ups.md) 13, shared Meetup photos | Step 1 | M11, S2, C13 |
-| 24 | [Notifications](notifications.md) 3, Meetups | Step 3 | N3 |
-| 25 | [Meeting slot discovery](meeting-slot-discovery.md#slice-4-available-to-call) 4, available to call | Step 9 | P5 |
-| 26 | [Meetup follow-ups](meetup-follow-ups.md) 15, recurring Meetups | A design the user has asked to explore later | M9 |
-| 27 | [Meetup follow-ups](meetup-follow-ups.md) 14, video rooms | The cost decision; a provider account and network rule | M4 |
-
-### Phase 4 · Admin tools, accounts, and Help
-
-| Step | Slice | Waits on | Rows |
-| --- | --- | --- | --- |
-| 28 | [Community Admin](community-admin.md) 11, activity log | Step 2 | S4 |
-| 29 | [Community Admin](community-admin.md) 13, remove a member for good | Step 28 | AD3 |
-| 30 | [Community Admin](community-admin.md) 14, reminders to members | Step 2 | AD6, H7, N7 |
-| 31 | [Community Admin](community-admin.md) 15, last active | Step 2 | A5, AD2 |
-| 32 | [Community Admin](community-admin.md) 12, add a member directly | Steps 2 and 5 | J2 |
-| 33 | [Sign-in options](community-email-policy.md#sign-in-options) 2, reset link from an owner or admin | Steps 2 and 5 | A3 |
-| 34 | [Sign-in options](community-email-policy.md#sign-in-options) 3, sign in with Google | A Google project and network rule | A2, X3 |
-| 35 | [Sign-in options](community-email-policy.md#sign-in-options) 4, stale tab check | Nothing | A8 |
-| 36 | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 1, Terms, privacy, and deletion pages | Step 6 | L2 |
-| 37 | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 2, accepting the terms | Step 36 | A6 |
-| 38 | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) 3, delete my account | Step 36 | A7 |
-| 39 | [Help and community pages](help-and-community-pages.md) 1, Help | Step 6 | L1 |
-| 40 | [Help and community pages](help-and-community-pages.md) 2, questions from the owner | Step 39 | L1 |
-| 41 | [Help and community pages](help-and-community-pages.md) 3, community pages | Mockup review | J4, L3 |
-
-### Phase 5 · Automated posts and the rest of notifications
-
-| Step | Slice | Waits on | Rows |
-| --- | --- | --- | --- |
-| 42 | [Chat follow-ups](chat-follow-ups.md) 10, daily roundup | Step 4; mockup review | C15 |
-| 43 | [Chat follow-ups](chat-follow-ups.md) 11, daily tip | Step 4; tip wording | C15 |
-| 44 | [Chat follow-ups](chat-follow-ups.md) 12, Profile Date celebrations | Step 4 | C15, D5 |
-| 45 | [Notifications](notifications.md) 4, quiet hours and pause | Step 3 | N4 |
-| 46 | [Notifications](notifications.md) 5, prompts and owner tools | Step 3 | N6, N7, X2 |
-| 47 | [Notifications](notifications.md) 6, Android push | Separate authorization | N2, X3 |
-| 48 | [Notifications](notifications.md) 7, daily check-ins | Step 4 | N3 |
-| 49 | [Community Dashboard](community-dashboard.md) 4, recent community activity | Review of Home in use | H4 |
-
-### Phase 6 · Migration and cutover
-
-| Step | Slice | Waits on | Rows |
-| --- | --- | --- | --- |
-| 50 | [Migration](virtue-crew-migration.md#slices) Slices 1 to 6 | Every row above Done or Different by design (decision 14); separate authorization to copy data | O2 |
-| 51 | Cutover: leave demo mode, redirect the old address, retire the old app | Step 50; separate authorization | O3, O4 |
-
-### Rows with no slice yet
-
-- **J3, guided setup.** Worth planning once profile fields and notifications
-  exist, since it walks through both.
-- **D4, preferred Meetup areas.** Likely a Choice field the owner configures;
-  confirm at migration.
-- **D7, block.** Each slice that adds something a block must withdraw (contact
-  details, the call badge, welcome requests, feedback) covers it in its own
-  checks.
-- **X5, visual identity.** Confirm one of the themes is close enough at
-  cutover.
-- **Rows marked *check*** (J1, M2, M8, M10, M14, P2, D6). One verification
-  pass against Folkstead's source, with a regression test for each that
-  holds, before Phase 6.
 
 ## Audit history
 
@@ -441,3 +431,4 @@ otherwise. Within a phase, lines that wait on nothing can run side by side.
 | Dec 11, 2026 | `129cfe1` | `8bb5ac6` | First audit, from routes, contracts, test names, help content, and plans. Source inspected, not run |
 | Dec 11, 2026 | `129cfe1` | `8bb5ac6` | Ten parity decisions confirmed and applied to the rows |
 | Dec 12, 2026 | `129cfe1` | `0a63848` | Every gap given a slice in the plan for its area, and one build order. Chat content merged into Chat follow-ups. No new audit of Folkstead's source |
+| Dec 13, 2026 | [`71c6764`](https://github.com/octadecimal/virtue-crew/tree/71c6764517b55f441280e99d41a2d116b75b2beb) | `2dfa539f` | Rechecked selected rows and the [changes since the source audit](https://github.com/octadecimal/virtue-crew/compare/129cfe19776d396367aba4bea42b42416d7152ee...71c6764517b55f441280e99d41a2d116b75b2beb). Virtue Crew adjusted how an empty ideas section appears in the roundup, already covered by C15. Checked [invitation recipient names](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L957-L967), [two-way grant revocation on block](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L547-L566), and [Meet again](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L1160). |

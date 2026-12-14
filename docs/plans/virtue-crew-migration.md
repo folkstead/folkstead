@@ -99,7 +99,7 @@ the parity row that must exist first.
 | Shared Meetup, photo, and quick invite cards | Same | Needs C13 |
 | `chat_attendance_notices`, join notices | Activity notices | |
 | `chat_daily_tips`, `chat_daily_roundups`, celebration posts | Automated posts | Needs C15 |
-| `message_reports` | Reports from the last 30 days | Older reports are left behind |
+| `message_reports` | Reports from the last 30 days, proposed | Confirm the treatment of older reports before setting expected import counts |
 
 ### Meetups and plans
 
