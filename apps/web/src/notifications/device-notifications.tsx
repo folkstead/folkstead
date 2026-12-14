@@ -1,6 +1,7 @@
-import type { CheckInTimes, NotificationCategories } from "@folkstead/contracts/notifications";
+import { meetupReminderLeadTimes } from "@folkstead/contracts/notifications";
+import type { CheckInTimes, MeetupReminderMinutes, NotificationCategories } from "@folkstead/contracts/notifications";
 import { useContext } from "react";
-import { Button, Chip, InlineError, Spinner } from "@folkstead/ui/controls";
+import { Button, Chip, Field, InlineError, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { NoticeContext, useAction, useLoad } from "#platform/web";
 import { loadBrowserPush, turnPushOff, turnPushOn } from "./browser-push";
@@ -22,6 +23,10 @@ const options = [
   { key: "announcements", label: "Announcements", hint: "Get an alert when a new announcement is posted." },
   { key: "reactions", label: "Reactions", hint: "Get an alert when someone reacts to your message." },
   { key: "quickInvites", label: "Quick invites", hint: "Get alerts for new invites, responses to your invites, and changes to invites you’re interested in." },
+  { key: "meetupInvitations", label: "Meetup invitations", hint: "Hear when someone proposes a Meetup or offers times to vote on." },
+  { key: "meetupChanges", label: "Meetup changes", hint: "Hear when a Meetup you replied to is confirmed, changed, or cancelled." },
+  { key: "meetupReplies", label: "Replies to your Meetup", hint: "Hear when members reply to a Meetup you organize." },
+  { key: "meetupReminders", label: "Meetup reminders", hint: "Get a reminder before a confirmed Meetup you said Yes to." },
 ] as const satisfies readonly { key: keyof NotificationCategories; label: string; hint: string }[];
 
 export function DeviceNotifications({ mode, hasCheckIns }: { mode: "available" | "hosted-demo" | "unavailable"; hasCheckIns: boolean }) {
@@ -61,6 +66,16 @@ export function DeviceNotifications({ mode, hasCheckIns }: { mode: "available" |
     }, "We couldn’t save check-ins on this device. Try again.");
   }
 
+  function changeReminder(minutes: MeetupReminderMinutes) {
+    if (!current) return;
+    void action.run(async (isCurrent) => {
+      if (await turnPushOn(current, { meetupReminderMinutes: minutes }) && isCurrent()) {
+        setNotice("Meetup reminder timing saved.");
+        device.reload();
+      }
+    }, "We couldn’t save your Meetup reminder timing. Try again.");
+  }
+
   const enabled = current && (current.checkInTimes !== null || Object.values(current.categories).some(Boolean));
 
   return <section className="panel form-stack" aria-labelledby="notification-device-heading" aria-busy={busy || undefined}>
@@ -84,6 +99,14 @@ export function DeviceNotifications({ mode, hasCheckIns }: { mode: "available" |
         </label>
         <p id={`notification-${key}-hint`} className="hint">{hint}</p>
       </div>)}
+      {current.categories.meetupReminders && <Field as="select" label="Remind me" controlProps={{
+        value: current.meetupReminderMinutes, disabled: busy, onChange: (event) => {
+          const value = meetupReminderLeadTimes.find((minutes) => String(minutes) === event.currentTarget.value);
+          if (value !== undefined) changeReminder(value);
+        }, children: meetupReminderLeadTimes.map((minutes) => <option key={minutes} value={minutes}>
+          {minutes === 60 ? "1 hour before" : `${minutes} minutes before`}
+        </option>),
+      }} />}
       <p className="hint">{enabled ? "Alerts stop when you sign out on this device." : Notification.permission === "default"
         ? "Your browser will ask for permission when you turn alerts on." : "Alerts are off on this device."} Muted conversations stay quiet.</p>
       {(hasCheckIns || current.checkInTimes) && <DeviceCheckIns key={JSON.stringify(current.checkInTimes)} initial={current.checkInTimes}

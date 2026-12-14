@@ -498,6 +498,13 @@
       "when": 1797264563480,
       "tag": "0070_daily_check_ins",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "6",
+      "when": 1797265120877,
+      "tag": "0071_meetup_notifications",
+      "breakpoints": true
     }
   ]
 }

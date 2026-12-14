@@ -63,6 +63,12 @@ export interface ReactionPushReference {
   emoji: ChatEmoji;
 }
 export const importedMessageFingerprint = "synthetic-import";
+export const meetupNotificationCategories = ["meetupInvitations", "meetupChanges", "meetupReplies", "meetupReminders"] as const;
+export type MeetupNotificationCategory = typeof meetupNotificationCategories[number];
+export const meetupReminderLeadTimes = [15, 30, 60] as const;
+export const defaultMeetupReminderMinutes = 60 as const;
+const meetupReminderMinutesSchema = z.literal(meetupReminderLeadTimes);
+export type MeetupReminderMinutes = z.infer<typeof meetupReminderMinutesSchema>;
 
 export const notificationCategoriesSchema = z.strictObject({
   directMessages: z.boolean(),
@@ -70,10 +76,18 @@ export const notificationCategoriesSchema = z.strictObject({
   communityChat: z.boolean().default(false),
   announcements: z.boolean().default(false),
   reactions: z.boolean().default(false),
+  meetupInvitations: z.boolean().default(false),
+  meetupChanges: z.boolean().default(false),
+  meetupReplies: z.boolean().default(false),
+  meetupReminders: z.boolean().default(false),
+});
+export const notificationDeviceCategoriesSchema = notificationCategoriesSchema.extend({
+  meetupReminderMinutes: meetupReminderMinutesSchema.default(defaultMeetupReminderMinutes),
 });
 export type NotificationCategories = z.infer<typeof notificationCategoriesSchema>;
 export const noNotificationCategories: NotificationCategories = {
   directMessages: false, quickInvites: false, communityChat: false, announcements: false, reactions: false,
+  meetupInvitations: false, meetupChanges: false, meetupReplies: false, meetupReminders: false,
 };
 export const notificationSubscriptionSchema = notificationDeviceStatusInputSchema.extend({
   // Older clients omit new categories. An omitted category leaves its saved value alone.
@@ -83,8 +97,13 @@ export const notificationSubscriptionSchema = notificationDeviceStatusInputSchem
     communityChat: z.boolean().optional(),
     announcements: z.boolean().optional(),
     reactions: z.boolean().optional(),
+    meetupInvitations: z.boolean().optional(),
+    meetupChanges: z.boolean().optional(),
+    meetupReplies: z.boolean().optional(),
+    meetupReminders: z.boolean().optional(),
   }).optional(),
   checkInTimes: checkInTimesSchema.nullable().optional(),
+  meetupReminderMinutes: meetupReminderMinutesSchema.optional(),
   expirationTime: z.number().int().positive().max(8.64e15).nullish(),
   keys: z.strictObject({ p256dh: z.string().regex(/^[\w-]{87}$/), auth: z.string().regex(/^[\w-]{22}$/) }),
 });

@@ -24,6 +24,8 @@ import { MeetupPhotosService } from "./meetup-photos.service.js";
 import { MEETUP_CHAT } from "./meetup-chat.js";
 import type { MeetupChat } from "./meetup-chat.js";
 import { ActivityIdeasService } from "./activity-ideas.service.js";
+import { MEETUP_ALERTS } from "./meetup-alerts.js";
+import type { MeetupAlerts } from "./meetup-alerts.js";
 
 const pageSize = 20;
 const minute = 60_000;
@@ -160,6 +162,7 @@ export class MeetupsService {
     @Inject(AttendanceNotices) private readonly attendance: AttendanceNotices,
     @Inject(ActivityIdeasService) private readonly ideas: ActivityIdeasService,
     @Inject(MeetupPhotosService) private readonly photos: MeetupPhotosService,
+    @Inject(MEETUP_ALERTS) private readonly alert: MeetupAlerts,
   ) {}
 
   // The active member and the community's row, once Meetups (or the sub-feature named, which a Meetups switch also covers) is on there.
@@ -406,6 +409,7 @@ export class MeetupsService {
     tx.insert(meetup).values({
       ...details, id, communityId, organizerId, createOperationKey: operationKey, createFingerprint, createdAt: now, updatedAt: now,
     }).run();
+    this.alert(tx, { communityId, id, actorId: organizerId, now, kind: "proposed" });
     return id;
   }
 
@@ -443,6 +447,7 @@ export class MeetupsService {
           communityId, meetupId: id, memberId: actor.id, proposalRevision: change.input.proposalRevision,
           previousAnswer: previous?.answer ?? null, answer: change.input.answer,
         }, now);
+        this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "reply", answerChanged: (previous?.answer ?? null) !== change.input.answer });
       } else {
         if (row.version !== change.input.expectedVersion) throw stale();
         const rowScope = and(eq(meetup.communityId, communityId), eq(meetup.id, id));
@@ -470,6 +475,9 @@ export class MeetupsService {
           } else {
             tx.update(meetup).set({ title: details.title, description: details.description, ...version }).where(rowScope).run();
           }
+          if (update || row.title !== details.title || row.description !== details.description) {
+            this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "updated", previousProposalRevision: row.proposalRevision });
+          }
         } else {
           const canAct = change.action === "confirm" ? allowed.canConfirm : allowed.canCancel;
           if (!canAct) throw unavailable();
@@ -483,6 +491,8 @@ export class MeetupsService {
             }, now);
           }
           tx.update(meetup).set({ ...version, status: change.action === "confirm" ? "confirmed" : "cancelled" }).where(rowScope).run();
+          if (change.action === "confirm") this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "confirmed" });
+          else this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "cancelled", previousProposalRevision: row.proposalRevision });
         }
       }
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();

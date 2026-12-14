@@ -9,6 +9,7 @@ import { dailyCheckInOccurrence } from "../db/schema/notifications.js";
 import { chatAlert, eligibleChatEvent } from "./chat-alert.js";
 import { checkInCanDisplay, dailyCheckInAlert, eligibleDailyCheckIn } from "./daily-check-in.js";
 import { eligibleQuickInvite, quickInviteAlert } from "./quick-invite-alert.js";
+import { findMeetupAlert, meetupAlert } from "./meetup-alert-source.js";
 import { directMessageAlert, eligibleDirectMessage } from "./direct-message-alert.js";
 import { NotificationPreferences } from "./notification-preferences.js";
 import type { DeviceAccount } from "./push-devices.js";
@@ -125,6 +126,16 @@ export class NotificationsController {
       if (display) tx.update(dailyCheckInOccurrence).set({ displayed: true }).where(eq(dailyCheckInOccurrence.id, eventId)).run();
       return dailyCheckInAlert(source);
     }, { behavior: "immediate" });
+  }
+
+  @Get("notifications/device/:deviceId/meetups/:eventId")
+  @Header("Cache-Control", "private, no-store")
+  meetup(@Req() request: Request, @Param("deviceId") deviceId: string, @Param("eventId") eventId: string, @Query() query: unknown) {
+    const now = new Date();
+    const device = this.lookupDevice(platformAccount(request), deviceId, query, now);
+    const source = device && isNotificationId(eventId) && findMeetupAlert(this.db, device, eventId, now);
+    if (!source) throw new NotFoundException({ code: "NOTIFICATION_NOT_FOUND" });
+    return meetupAlert(source);
   }
 
   private lookupDevice(account: DeviceAccount, deviceId: string, query: unknown, now: Date, legacyRevision?: number, matchTimeZone = false) {

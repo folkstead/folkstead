@@ -4,13 +4,18 @@ const directPath = new RegExp(`^/c/[a-z0-9]+(?:-[a-z0-9]+)*/chat/messages/${uuid
 const feedPath = /^\/c\/[a-z0-9]+(?:-[a-z0-9]+)*\/chat(?:\/announcements)?$/;
 
 const quickInvitePath = new RegExp(`^/c/[a-z0-9]+(?:-[a-z0-9]+)*/meetups/quick-invites/${uuid}$`);
+const meetupPath = new RegExp(`^/c/[a-z0-9]+(?:-[a-z0-9]+)*/meetups/(?:ballots/)?${uuid}$`);
+
+export function isMeetupNotificationPath(value: unknown): value is string {
+  return typeof value === "string" && meetupPath.exec(value)?.[0] === value;
+}
 
 export function isQuickInviteNotificationPath(value: unknown): value is string {
   return typeof value === "string" && quickInvitePath.exec(value)?.[0] === value;
 }
 
 export function isNotificationPath(value: unknown): value is string {
-  return isDirectNotificationPath(value) || isFeedNotificationPath(value) || isQuickInviteNotificationPath(value);
+  return isDirectNotificationPath(value) || isFeedNotificationPath(value) || isQuickInviteNotificationPath(value) || isMeetupNotificationPath(value);
 }
 
 export function isFeedNotificationPath(value: unknown): value is string {

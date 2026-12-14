@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { and, eq, exists, gt, inArray, isNull, lte, notExists, or } from "drizzle-orm";
-import { chatPushCategories, noNotificationCategories } from "#contracts/notifications";
+import { chatPushCategories, defaultMeetupReminderMinutes, noNotificationCategories } from "#contracts/notifications";
 import type { NotificationDeviceStatus, NotificationSubscription, NotificationTimingUpdate } from "#contracts/notifications";
 import { activePlatformAccount } from "#platform/api";
 import type { Database } from "#platform/api";
@@ -12,6 +12,7 @@ import { chatPushEvent, pushDevice, pushIdentity, pushJob, quickInvitePushEvent 
 import { chatDeviceCategory, deleteChatEvents } from "./chat-push-events.js";
 import { generatePushIdentity, validSubscription } from "./push-provider.js";
 import { deviceTiming, timingSuppresses } from "./push-timing.js";
+import { updateMeetupDeviceEvents } from "./meetup-push.js";
 
 export interface DeviceAccount { id: string; sessionId: string }
 type Device = typeof pushDevice.$inferSelect;
@@ -133,10 +134,12 @@ export class PushDevices {
   categories(account: DeviceAccount) {
     this.requireAvailable();
     const row = this.db.select({ directMessages: pushDevice.directMessages, quickInvites: pushDevice.quickInvites,
-      communityChat: pushDevice.communityChat, announcements: pushDevice.announcements, reactions: pushDevice.reactions })
+      communityChat: pushDevice.communityChat, announcements: pushDevice.announcements, reactions: pushDevice.reactions,
+      meetupInvitations: pushDevice.meetupInvitations, meetupChanges: pushDevice.meetupChanges,
+      meetupReplies: pushDevice.meetupReplies, meetupReminders: pushDevice.meetupReminders, meetupReminderMinutes: pushDevice.meetupReminderMinutes })
       .from(pushDevice).where(and(eq(pushDevice.accountId, account.id), eq(pushDevice.sessionId, account.sessionId),
         exists(activePushSession(this.db, new Date())))).get();
-    return row ?? noNotificationCategories;
+    return row ?? { ...noNotificationCategories, meetupReminderMinutes: defaultMeetupReminderMinutes };
   }
 
   save(account: DeviceAccount, subscription: NotificationSubscription) {
@@ -155,12 +158,16 @@ export class PushDevices {
       }
       const keys = subscription.keys;
       const categories = subscription.categories;
+      const { meetupReminderMinutes } = subscription;
       const expiresAt = subscription.expirationTime == null ? null : new Date(subscription.expirationTime);
       if (previous && previous.accountId === account.id && previous.sessionId === account.sessionId
         && previous.p256dh === keys.p256dh && previous.auth === keys.auth) {
         const current = subscription.timeZone && subscription.timeZone !== previous.timeZone
           ? updateTiming(tx, previous, { timeZone: subscription.timeZone }, now) : previous;
-        tx.update(pushDevice).set({ expiresAt, ...categories, ...checkInSchedule(subscription, current, now) }).where(eq(pushDevice.id, previous.id)).run();
+        const next = tx.update(pushDevice).set({ expiresAt, ...categories, meetupReminderMinutes, ...checkInSchedule(subscription, current, now) })
+          .where(eq(pushDevice.id, previous.id)).returning().get();
+        if (!next) throw new NotFoundException({ code: "PUSH_DEVICE_NOT_FOUND" });
+        updateMeetupDeviceEvents(tx, next, previous, now);
         if (categories?.directMessages === false) tx.delete(pushJob).where(and(eq(pushJob.deviceId, previous.id), eq(pushJob.category, "direct-message"))).run();
         if (categories?.quickInvites === false) {
           tx.delete(pushJob).where(and(eq(pushJob.deviceId, previous.id), eq(pushJob.category, "quick-invite"))).run();
@@ -180,6 +187,11 @@ export class PushDevices {
           communityChat: categories?.communityChat ?? replaced?.communityChat ?? false,
           announcements: categories?.announcements ?? replaced?.announcements ?? false,
           reactions: categories?.reactions ?? replaced?.reactions ?? false,
+          meetupInvitations: categories?.meetupInvitations ?? replaced?.meetupInvitations ?? false,
+          meetupChanges: categories?.meetupChanges ?? replaced?.meetupChanges ?? false,
+          meetupReplies: categories?.meetupReplies ?? replaced?.meetupReplies ?? false,
+          meetupReminders: categories?.meetupReminders ?? replaced?.meetupReminders ?? false,
+          meetupReminderMinutes: meetupReminderMinutes ?? replaced?.meetupReminderMinutes ?? defaultMeetupReminderMinutes,
           timeZone: subscription.timeZone ?? replaced?.timeZone ?? null,
           quietFrom: replaced?.quietFrom ?? null, quietUntil: replaced?.quietUntil ?? null, pausedUntil: replaced?.pausedUntil ?? null,
           ...checkInSchedule(subscription, replaced, now),

@@ -49,6 +49,7 @@ import type { PushProvider } from "./notifications/push-provider.js";
 import { queueQuickInvitePush } from "./notifications/quick-invite-alert.js";
 import { queueChatPostPush, queueReactionPush } from "./notifications/chat-alert.js";
 import { PushQueue, queueDirectMessagePush } from "./notifications/push-queue.js";
+import { queueMeetupPush } from "./notifications/meetup-push.js";
 import { ActivityLogController } from "./activity-log.controller.js";
 import { purgeCommunityActivity } from "#platform/api";
 
@@ -109,7 +110,8 @@ class AppModule {
     const push = pushDevices.availability() === "available"
       ? testPush ?? (config.webPush === "web" ? webPushProvider(config.origin) : syntheticPushProvider)
       : undefined;
-    const meetups = MeetupsModule.register(database.db, auth, chatPosts, members, scheduled, config.attendanceNoticeDelayMs, push && queueQuickInvitePush(pushFocus), photos);
+    const meetups = MeetupsModule.register(database.db, auth, chatPosts, members, scheduled, config.attendanceNoticeDelayMs,
+      push && queueQuickInvitePush(pushFocus), photos, push && queueMeetupPush(pushFocus));
     const reactionPush = push ? queueReactionPush(pushFocus) : undefined;
     const directMessages = DirectMessagesModule.register(database.db, auth, photos, push && queueDirectMessagePush(pushFocus), reactionPush);
     // What a Chat message can carry is listed here, not imported by Chat.

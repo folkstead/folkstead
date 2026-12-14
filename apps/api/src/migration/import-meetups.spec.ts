@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { community, membership, user } from "#platform/api/schema";
 import { openDatabase } from "../db/database.js";
-import { account, chatMessage, meetup, meetupChangeNotice, meetupRsvp, pushJob, session, virtueCrewIdentity, virtueCrewMeetup } from "../db/schema.js";
+import { account, chatMessage, meetup, meetupChangeNotice, meetupPushEvent, meetupRsvp, pushJob, session, virtueCrewIdentity, virtueCrewMeetup } from "../db/schema.js";
 import { importIdentities } from "./import-identities.js";
 import { resolveImportedMeetupId } from "./import-meetups.js";
 import { meetupCrewDemoFixture, meetupHistoryFixture } from "./synthetic-meetups.js";
@@ -47,7 +47,7 @@ function state() {
     memberships: db.select().from(membership).all(), identities: db.select().from(virtueCrewIdentity).all(),
     meetups: db.select().from(meetup).all(), replies: db.select().from(meetupRsvp).all(), mappings: db.select().from(virtueCrewMeetup).all(),
     chat: db.select().from(chatMessage).all(), pushes: db.select().from(pushJob).all(), changes: db.select().from(meetupChangeNotice).all(),
-    credentials: db.select().from(account).all(), sessions: db.select().from(session).all(),
+    meetupAlerts: db.select().from(meetupPushEvent).all(), credentials: db.select().from(account).all(), sessions: db.select().from(session).all(),
   };
 }
 
@@ -93,7 +93,7 @@ it("imports timed ordinary Meetups and only their explicit replies", () => {
   )).where(eq(meetup.id, online)).all();
   expect(currentOnlineReplies).toEqual([{ memberId: memberId(communityId, 10) }]);
   for (const sourceId of [30, 31, 33]) expect(resolveImportedMeetupId(db, communityId, sourceId)).toBeUndefined();
-  expect(state()).toMatchObject({ chat: [], pushes: [], changes: [], credentials: [], sessions: [] });
+  expect(state()).toMatchObject({ chat: [], pushes: [], meetupAlerts: [], changes: [], credentials: [], sessions: [] });
   expect(state().accounts.every(({ status }) => status === "staged")).toBe(true);
   for (const row of source.meetupHistory.meetups) {
     for (const value of [row.title, row.description, row.meetingSpot, row.meetingAddress, row.planningTimeZone, row.providerRoomUrl]) {

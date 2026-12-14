@@ -15,6 +15,8 @@ import { membership, user } from "#platform/api/schema";
 import type { Transaction } from "./meetups.service.js";
 import { MEETUP_CHAT } from "./meetup-chat.js";
 import type { MeetupChat } from "./meetup-chat.js";
+import { MEETUP_ALERTS } from "./meetup-alerts.js";
+import type { MeetupAlerts } from "./meetup-alerts.js";
 
 type BallotRow = typeof meetupBallot.$inferSelect;
 type OptionRow = typeof meetupBallotOption.$inferSelect;
@@ -69,6 +71,7 @@ export class MeetupBallotsService {
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(MeetupsService) private readonly meetups: MeetupsService,
     @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
+    @Inject(MEETUP_ALERTS) private readonly alert: MeetupAlerts,
   ) {}
 
   // The active member and the community's row, once find-a-time is on there.
@@ -182,6 +185,7 @@ export class MeetupBallotsService {
         title, description, planningZone, durationMinutes, mode, createdAt: now, updatedAt: now,
       }).run();
       tx.insert(meetupBallotOption).values(starts.map((startAt) => ({ id: randomUUID(), communityId, ballotId: id, startAt }))).run();
+      this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "ballot" });
       return { id, meetupId: null };
     }, { behavior: "immediate" });
   }

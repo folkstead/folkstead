@@ -10,6 +10,7 @@ export { MeetupsShareable } from "./meetups-shareable.js";
 export { quickInviteLifecycle } from "./quick-invite-lifecycle.js";
 export { QuickInviteShareable, visibleQuickInvites } from "./quick-invites.service.js";
 export type { QuickInviteAlerts, QuickInviteEvent } from "./quick-invite-alerts.js";
+export type { MeetupAlert, MeetupAlerts } from "./meetup-alerts.js";
 export { attendanceShown } from "./attendance-sharing.js";
 export { AttendanceNotices } from "./attendance-notices.js";
 export type { AttendanceChange } from "./attendance-notices.js";
