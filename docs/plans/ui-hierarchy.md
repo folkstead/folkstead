@@ -268,7 +268,10 @@ Rules:
 
 ### Slice 9: Chat update during community switching
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-14.
 
 Switching communities can produce a development React warning that `ChatRail`
 updates while `CommunityFrame` renders. The warning was reproduced on the

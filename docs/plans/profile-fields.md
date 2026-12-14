@@ -582,8 +582,11 @@ continuing. Tasks run in order because later layers consume earlier contracts.
 
 ## Slice D: Refresh demo profile fields
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
 - **Parity:** D2
+
+Picked for a build by the user on 2026-12-14.
 
 **Outcome** All nine demo communities have familiar optional profile fields.
 Owners can still demonstrate community-specific fields and member sharing
@@ -621,9 +624,12 @@ and Admin → Profile Fields.
 
 ## Slice E: Show Member since on the bio
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
 - **Depends on:** Slice D
 - **Parity:** D2
+
+Picked for a build by the user on 2026-12-14.
 
 **Outcome** Active community members can see when a person joined their
 community unless that person hides it, as specified in decisions 2 and 3.
