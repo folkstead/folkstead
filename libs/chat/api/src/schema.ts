@@ -44,6 +44,8 @@ export const chatMessage = sqliteTable("chat_message", {
   // A celebration card is a message-like entry that members can react to and reply to. The notice columns stay null, because
   // SQLite cannot change the notice shape check without rebuilding the table; this column carries its own check instead.
   cardKind: text("card_kind", { enum: ["celebration"] }),
+  // The local calendar date for a Daily Tip. Its text is snapshotted in body; every other entry leaves this null.
+  dailyTipDay: text("daily_tip_day"),
 }, (table) => [
   unique("chat_message_community_feed_id").on(table.communityId, table.feed, table.id),
   unique("chat_message_sequence").on(table.communityId, table.feed, table.sequence),
@@ -64,7 +66,14 @@ export const chatMessage = sqliteTable("chat_message", {
   index("chat_message_notice_meetup").on(table.communityId, table.noticeMeetupId).where(sql`${table.noticeKind} = 'meetup-attendance'`),
   uniqueIndex("chat_message_attendance_notice").on(table.communityId, table.authorId, table.noticeMeetupId)
     .where(sql`${table.noticeKind} = 'meetup-attendance' and ${table.removedAt} is null`),
+  uniqueIndex("chat_message_daily_tip_day").on(table.communityId, table.dailyTipDay).where(sql`${table.dailyTipDay} is not null`),
 ]);
+
+export const chatDailyTipSettings = sqliteTable("chat_daily_tip_settings", {
+  communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),
+  tips: text("tips", { mode: "json" }).$type<string[]>().notNull(),
+  revision: integer("revision").notNull(),
+});
 
 // What a celebration card celebrates: the member, the field, the date it counted from, and the milestone. Two unique indexes
 // keep it to one card per member, field, starting date, and milestone (so a reset date is celebrated again), and one card per

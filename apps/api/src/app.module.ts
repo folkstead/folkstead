@@ -68,7 +68,7 @@ class AppModule {
     const directMessages = DirectMessagesModule.register(database.db, auth, photos);
     // What a Chat message can carry is listed here, not imported by Chat.
     const shareables = chatShareablesFrom([conversations, meetups], [DiscussionsShareable, MeetupsShareable]);
-    const chat = ChatModule.register(database.db, auth, config, shareables);
+    const chat = ChatModule.register(database.db, auth, config, shareables, scheduled);
     // Core reads Home, unread totals, and the Communities Dashboard through the areas' sources; the same module objects are reused so Nest builds each once.
     const areaSources = areaSourcesFrom([chat, meetups], [ChatAreaSource, MeetupsAreaSource]);
     const communities = CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"), areaSources, scheduled);

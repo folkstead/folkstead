@@ -50,7 +50,7 @@ function unreadMessages(
 ) {
   return and(
     eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), gt(chatMessage.sequence, readSequence),
-    ne(chatMessage.authorId, memberId), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind), isNull(chatMessage.cardKind),
+    ne(chatMessage.authorId, memberId), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind), isNull(chatMessage.cardKind), isNull(chatMessage.dailyTipDay),
   );
 }
 
@@ -105,7 +105,7 @@ function visible(floors: FeedFloors) {
   );
 }
 
-// Automatic posts follow their switches: join notices, attendance notices (which need Meetups too), and celebration cards
+// Automatic posts follow their switches: join notices, attendance notices (which need Meetups too), celebrations, and daily tips
 // are neither listed, sent as changes, quoted, nor found while their feature is off, and they return with it. Built from the
 // community row in the application, so no SQL reads the switches.
 function postsShown(features: FeatureRow) {
@@ -116,6 +116,7 @@ function postsShown(features: FeatureRow) {
   return and(
     hiddenNotices.length === 0 ? undefined : or(isNull(chatMessage.noticeKind), notInArray(chatMessage.noticeKind, hiddenNotices)),
     featureEnabled(features, "celebrations") ? undefined : isNull(chatMessage.cardKind),
+    featureEnabled(features, "daily-tip") ? undefined : isNull(chatMessage.dailyTipDay),
   );
 }
 
@@ -196,7 +197,7 @@ export class ChatService {
     const floors = historyFloors(db, member.communityId, member.id);
     const row = db.select().from(chatMessage).where(and(
       eq(chatMessage.communityId, member.communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId), visible(floors),
-      isNull(chatMessage.noticeKind), isNull(chatMessage.cardKind),
+      isNull(chatMessage.noticeKind), isNull(chatMessage.cardKind), isNull(chatMessage.dailyTipDay),
     )).get();
     return row ? this.project(db, member, floors, row) : null;
   }
@@ -283,7 +284,8 @@ export class ChatService {
       };
       // SQLite lower() folds ASCII; instr treats percent and underscore as literal text.
       const rows = tx.select().from(chatMessage).where(and(
-        eq(chatMessage.communityId, communityId), visible(floors), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind), isNull(chatMessage.cardKind), isNotNull(chatMessage.body),
+        eq(chatMessage.communityId, communityId), visible(floors), isNull(chatMessage.removedAt),
+        isNull(chatMessage.noticeKind), isNull(chatMessage.cardKind), isNull(chatMessage.dailyTipDay), isNotNull(chatMessage.body),
         // Announcements off leaves its posts out of search.
         featureEnabled(member.community, "announcements") ? undefined : eq(chatMessage.feed, "community"),
         sql`instr(lower(${chatMessage.body}), lower(${query.q})) > 0`,
@@ -308,7 +310,8 @@ export class ChatService {
         eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
       )).get()?.head ?? 0;
       const rows = tx.select().from(chatMessage).where(and(
-        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), visible(floors), isNull(chatMessage.removedAt), isNull(chatMessage.noticeKind), isNull(chatMessage.cardKind), isNotNull(chatMessage.pinnedAt),
+        eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), visible(floors), isNull(chatMessage.removedAt),
+        isNull(chatMessage.noticeKind), isNull(chatMessage.cardKind), isNull(chatMessage.dailyTipDay), isNotNull(chatMessage.pinnedAt),
         cursor ? or(lt(chatMessage.pinnedAt, new Date(cursor.at)), and(eq(chatMessage.pinnedAt, new Date(cursor.at)), lt(chatMessage.id, cursor.id))) : undefined,
       )).orderBy(desc(chatMessage.pinnedAt), desc(chatMessage.id)).limit(query.limit + 1).all();
       const items = rows.slice(0, query.limit);
@@ -351,7 +354,7 @@ export class ChatService {
         const quote = tx.select().from(chatMessage).where(and(
           eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, input.quoteMessageId), visible(floors), postsShown(member.community),
         )).get();
-        if (!quote || quote.removedAt || quote.noticeKind) throw missingMessage();
+        if (!quote || quote.removedAt || quote.noticeKind || quote.dailyTipDay !== null) throw missingMessage();
       }
       if (input.photoId) this.requirePhotos(member, feed);
       const spans = resolveMentions(tx, { communityId, body: input.body, author: member, place: feed });
@@ -545,7 +548,7 @@ export class ChatService {
       )).get();
       // Notices are not messages: nothing can be edited, removed, reacted to, or pinned on one. A celebration is the exception
       // members can react to, and, as for any notice, nobody can change or pin it, its celebrated member included.
-      if (!row || row.noticeKind || (row.cardKind && kind !== "reaction")) throw missingMessage();
+      if (!row || row.noticeKind || row.dailyTipDay !== null || (row.cardKind && kind !== "reaction")) throw missingMessage();
       if ((kind === "reaction" || kind === "pin") && row.removedAt) throw missingMessage();
       if (row.removedAt || ("expectedVersion" in input && row.version !== input.expectedVersion)) {
         throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
@@ -566,7 +569,7 @@ export class ChatService {
   }
 
   private project(db: ReadDatabase, member: Member, floors: FeedFloors, row: typeof chatMessage.$inferSelect): ChatMessage {
-    if (row.noticeKind) return this.projectNotice(db, member, row);
+    if (row.noticeKind || row.dailyTipDay !== null) return this.projectNotice(db, member, row);
     if (row.cardKind) return this.projectCelebration(db, member, row);
     const author = messageAuthor(db, row);
     const quoteRow = !row.removedAt && row.quoteMessageId ? db.select().from(chatMessage).where(and(
@@ -679,6 +682,7 @@ export class ChatService {
   // A notice is served without body, quote, reactions, or pin. Unshared attendance has no author, so the member is
   // not named in pages or in the change feed; the notice is the same for every reader, including the member.
   private projectNotice(db: ReadDatabase, member: Member, row: typeof chatMessage.$inferSelect): ChatMessage {
+    const dailyTip = row.dailyTipDay === null ? null : { kind: "daily-tip" as const, text: row.body ?? "" };
     const attendance = row.noticeKind === "meetup-attendance" && row.noticeMeetupId ? {
       kind: "meetup-attendance" as const,
       meetup: {
@@ -688,7 +692,7 @@ export class ChatService {
       // The notice stores the member's own choice; with Attendee Names off it names nobody, and names them again when the switch returns.
       attendanceShared: row.noticeShared === true && featureEnabled(member.community, "attendee-names"),
     } : null;
-    const named = attendance === null || attendance.attendanceShared;
+    const named = !dailyTip && (attendance === null || attendance.attendanceShared);
     return {
       id: row.id,
       feed: row.feed,
@@ -710,7 +714,7 @@ export class ChatService {
       pinRevision: 0,
       reactions: [],
       ...noMentions,
-      notice: attendance ?? { kind: "member-joined" },
+      notice: dailyTip ?? attendance ?? { kind: "member-joined" },
     };
   }
 

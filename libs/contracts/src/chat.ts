@@ -66,6 +66,7 @@ export const chatNoticeSchema = z.discriminatedUnion("kind", [
   }),
   // The author is the member celebrated. The field name is the field's current name; the date itself is never sent.
   z.object({ kind: z.literal("celebration"), milestone: celebrationMilestoneSchema, fieldName: z.string() }),
+  z.object({ kind: z.literal("daily-tip"), text: z.string() }),
 ]);
 export type ChatNotice = z.infer<typeof chatNoticeSchema>;
 

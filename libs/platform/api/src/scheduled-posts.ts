@@ -16,7 +16,7 @@ export interface ScheduledPostSource {
   /** The earliest time something is waiting to post, or undefined when nothing is. */
   nextDueAt(db: Pick<Database, "select">): Date | undefined;
   /**
-   * Posts what is due at `now`, inside an immediate transaction, through `AUTOMATIC_POSTS`. Re-read the community's switches
+   * Posts what is due at `now`, inside an immediate transaction. Re-read the community's switches
    * here, at the moment of posting (decision 19). Settle what came due even when nothing posts. Returns the communities it
    * posted to, so their feeds wake.
    */

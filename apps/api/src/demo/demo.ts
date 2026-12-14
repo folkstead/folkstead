@@ -27,7 +27,7 @@ export const demoResetTables = [
   schema.directMessageReport, schema.directMutation, schema.directBlock, schema.directMute, schema.directReadPosition,
   schema.directMessageChange, schema.directMessageReaction, schema.directMessage, schema.directConversation,
   schema.staffAccessLog, schema.staffCommunityChange, schema.chatMessageReport, schema.chatPhoto, schema.chatModerationAction, schema.chatMutation, schema.chatChange, schema.chatReadPosition,
-  schema.chatReaction, schema.chatMessageMention, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatCelebration, schema.chatMessage, schema.chatFeedHead,
+  schema.chatReaction, schema.chatMessageMention, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatCelebration, schema.chatMessage, schema.chatFeedHead, schema.chatDailyTipSettings,
   schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,
   schema.meetupChangeNotice, schema.meetupFeedback, schema.meetupMutation, schema.meetupRsvp, schema.meetupAttendanceSharing, schema.meetup, schema.threadOutcome, schema.replyMention, schema.threadMention, schema.reply, schema.thread,
   schema.availableToCall, schema.accountUsualTimes, schema.profileDateCelebration, schema.profileCelebrationConsent, schema.profileCelebrationSettings, schema.profileRequiredDismissal, schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,

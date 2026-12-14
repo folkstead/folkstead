@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices", "celebrations"] as const;
+export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices", "celebrations", "daily-tip"] as const;
 export type FeatureId = (typeof featureIds)[number];
 export const featureIdSchema = z.enum(featureIds);
 export const featureModeSchema = z.enum(["on", "off"]);
@@ -151,7 +151,7 @@ export const featureRecords: readonly FeatureRecord[] = [{
   contributes: { tab: { label: "Chat", path: "chat" }, homeCards: [{ id: "unread-feeds", slot: "grouped" }], unread: true },
   title: "Chat",
   summary: "Community Chat, Announcements, and direct messages between members.",
-  whenOff: "Members no longer see the Chat tab, Community Chat, Announcements, or direct messages, and get no unread counts, sounds, or notifications from them. Join notices, attendance notices, and celebrations are not posted.",
+  whenOff: "Members no longer see the Chat tab, Community Chat, Announcements, or direct messages, and get no unread counts, sounds, or notifications from them. Automatic posts pause.",
 }, {
   id: "announcements",
   parent: "chat",
@@ -229,6 +229,17 @@ export const featureRecords: readonly FeatureRecord[] = [{
   title: "Celebrations",
   summary: "Community Chat posts a card on a member’s milestones in a date you choose under Celebrations in Admin. Only members who turn it on for themselves are celebrated.",
   whenOff: "No celebration is posted, and cards already posted are hidden. The date you chose and each member’s choice are kept.",
+}, {
+  id: "daily-tip",
+  parent: "chat",
+  group: "main",
+  default: "off",
+  plans: "all",
+  requires: [],
+  contributes: {},
+  title: "Daily Tip",
+  summary: "Community Chat posts one tip a day in your community’s time zone.",
+  whenOff: "Daily tips stop posting, and cards already posted are hidden.",
 }];
 
 /** The owner's stored choices; a feature with none uses its record's default. */

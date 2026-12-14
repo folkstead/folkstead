@@ -25,11 +25,11 @@ const change = (json: object, id = communityId, cookie = owner, feature = "membe
 const directory = { id: "members-directory" };
 const availableToCall = { id: "available-to-call", mode: "off" };
 const meetupIds = ["meetups", "find-a-time", "meetup-feedback", "attendee-names"];
-// Chat and its sub-features that are on by default; Celebrations is off by default.
+// Chat and its sub-features that are on by default.
 const chatIds = ["chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices"];
 const discussions = [
   { id: "discussions", mode: "on" }, { id: "discussion-photos", mode: "on" }, ...[...meetupIds, ...chatIds].map((id) => ({ id, mode: "on" })),
-  { id: "celebrations", mode: "off" },
+  { id: "celebrations", mode: "off" }, { id: "daily-tip", mode: "off" },
 ];
 const rest = ["discussions", "discussion-photos", ...meetupIds, ...chatIds];
 const all = ["members-directory", ...rest];
