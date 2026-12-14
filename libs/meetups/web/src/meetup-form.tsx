@@ -4,16 +4,21 @@ import type { FormEvent } from "react";
 import { z } from "zod";
 import type { Community } from "@folkstead/contracts/community";
 import type { ActivityIdea } from "@folkstead/contracts/activity-idea";
-import { arrivalNoteMaxLength, createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupTimeOptions, meetupWallTime, updateMeetupSchema } from "@folkstead/contracts/meetup";
-import type { CreateMeetup, MeetupDetail } from "@folkstead/contracts/meetup";
+import {
+  arrivalNoteMaxLength, createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupSeriesEditPreviewSchema, meetupSeriesEditSchema,
+  meetupTimeOptions, meetupWallTime, updateMeetupSchema,
+} from "@folkstead/contracts/meetup";
+import type { CreateMeetup, MeetupDetail, MeetupSeriesEdit, MeetupSeriesEditPreview } from "@folkstead/contracts/meetup";
 import { Button, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { meetupAncestors } from "./meetup-ancestors";
-import { NoticeContext } from "#platform/web";
+import { accessDenied, api, ApiError, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
 import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
 import { ideaAncestors, ideasPath } from "./activity-ideas-links";
+import { MeetupScope } from "./meetup-scope";
+import { MeetupSeriesEditReview } from "./meetup-series-edit-review";
 
 type Draft = Omit<CreateMeetup, "durationMinutes" | "utcOffsetMinutes"> & {
   durationMinutes: string;
@@ -72,7 +77,14 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
   const [base, setBase] = useState(() => ({ draft: makeDraft(community.timeZone, latest, source, idea), version: latest?.version }));
   const [draft, setDraft] = useState(base.draft);
   const [saved, setSaved] = useState<string>();
-  const action = useMeetupWrite(denyAccess);
+  const [following, setFollowing] = useState(false);
+  const [endDraft, setEndDraft] = useState<string | null>();
+  const [reviewed, setReviewed] = useState<{ input: MeetupSeriesEdit; impact: MeetupSeriesEditPreview }>();
+  const preview = useAction();
+  const action = useMeetupWrite(denyAccess, latest?.seriesEdit ? async () => {
+    setReviewed(undefined);
+    await refresh?.();
+  } : undefined);
   const router = useRouter();
   const notice = useContext(NoticeContext);
   const params = { slug: community.slug };
@@ -80,16 +92,28 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
   const stale = latest?.version !== base.version;
   const canEdit = latest?.canEdit ?? true;
   const canReschedule = latest?.canReschedule ?? true;
+  const series = latest?.seriesEdit;
+  const editFollowing = !!series?.canEditFollowing && following;
+  const showEndDate = editFollowing && canReschedule && !series?.stopped;
+  const endDate = endDraft === undefined ? series?.endDate ?? null : endDraft;
+  const endChanged = showEndDate && endDraft !== undefined && endDraft !== series?.endDate;
   const scheduleEdit = canReschedule && scheduleChanged(draft, base.draft);
   const noteEdit = canReschedule && arrivalNoteChanged(draft, base.draft);
-  const disabled = !canEdit || !!saved || action.pending;
-  const unsaved = !saved && (action.pending || scheduleChanged(draft, base.draft) || arrivalNoteChanged(draft, base.draft) || draft.title !== base.draft.title || draft.description !== base.draft.description);
+  const pending = preview.pending || action.pending;
+  const disabled = !canEdit || !!saved || pending;
+  const unsaved = !saved && (pending || endChanged || scheduleChanged(draft, base.draft) || arrivalNoteChanged(draft, base.draft) || draft.title !== base.draft.title || draft.description !== base.draft.description);
   const timeOptions = useMemo(() =>
     meetupTimeOptions(draft.localStart, draft.planningZone.trim()), [draft.localStart, draft.planningZone]);
   const selectedOffset = resolvedOffset(timeOptions, draft.utcOffsetMinutes);
-  const fieldError = (name: string) => action.status.fields[name]?.[0];
+  const fieldError = (name: string) => action.status.fields[name]?.[0] ?? preview.status.fields[name]?.[0];
+
+  function clearImpact() {
+    setReviewed(undefined);
+    preview.setStatus({ message: "", fields: {} });
+  }
 
   function change<K extends keyof Draft>(key: K, value: Draft[K]) {
+    clearImpact();
     setDraft((current) => ({
       ...current, [key]: value,
       ...(key === "localStart" || key === "planningZone" ? { utcOffsetMinutes: null } : {}),
@@ -97,6 +121,7 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
   }
 
   function review(meetup: MeetupDetail) {
+    clearImpact();
     const next = makeDraft(community.timeZone, meetup);
     const original = base.draft;
     const timeChanged = draft.localStart !== original.localStart || draft.planningZone.trim() !== original.planningZone
@@ -119,14 +144,25 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
     action.acknowledge();
   }
 
+  async function onSaved(id: string) {
+    setSaved(id);
+    notice(editFollowing ? "Meetup series updated." : editing ? "Meetup updated." : "Meetup proposed.");
+    await router.navigate({ to: "/c/$slug/meetups/$meetupId", params: { ...params, meetupId: id }, replace: true });
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (action.pending || refreshing || refreshError) return;
+    if (pending || refreshing || refreshError) return;
     if (action.uncertain) {
       void action.retry();
       return;
     }
     if (disabled || stale || action.conflict) return;
+    const path = idea ? ideasPath(community.id, idea.id) + "/proposal" : meetupPath(community.id, latest?.id);
+    if (series && reviewed) {
+      void action.write(path + "/series-edit", "PATCH", { ...reviewed.input, revision: reviewed.impact.revision }, onSaved, refresh);
+      return;
+    }
     const schedule = canReschedule ? draft : base.draft;
     const offset = canReschedule ? selectedOffset : base.draft.utcOffsetMinutes;
     const problem = timeProblem({ localStart: draft.localStart, planningZone: draft.planningZone.trim(), options: timeOptions, offset });
@@ -147,13 +183,29 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
       action.setStatus({ message: "Check the highlighted fields.", fields: { ...schemaFields, ...timeFields } });
       return;
     }
-    const path = idea ? ideasPath(community.id, idea.id) + "/proposal" : meetupPath(community.id, latest?.id);
+    if (series) {
+      const seriesInput = meetupSeriesEditSchema.safeParse({
+        scope: editFollowing ? "future" : "one", edit: result.data, ...(endChanged ? { endDate } : {}),
+      });
+      if (!seriesInput.success) {
+        action.setStatus({ message: "Check the highlighted fields.", fields: z.flattenError(seriesInput.error).fieldErrors });
+        return;
+      }
+      action.acknowledge();
+      void preview.run(async (isCurrent) => {
+        try {
+          const impact = await api(path + "/edit-preview", meetupSeriesEditPreviewSchema, jsonPost(seriesInput.data));
+          if (isCurrent()) setReviewed({ input: seriesInput.data, impact });
+        } catch (error) {
+          if (accessDenied(error) && denyAccess) return denyAccess();
+          if (error instanceof ApiError && error.code === "MEETUP_STALE") await refresh?.();
+          throw error;
+        }
+      });
+      return;
+    }
     const payload = idea ? { ...result.data, expectedVersion: idea.version } : result.data;
-    void action.write(path, editing ? "PATCH" : "POST", payload, async (id) => {
-      setSaved(id);
-      notice(editing ? "Meetup updated." : "Meetup proposed.");
-      await router.navigate({ to: "/c/$slug/meetups/$meetupId", params: { ...params, meetupId: id }, replace: true });
-    }, refresh);
+    void action.write(path, editing ? "PATCH" : "POST", payload, onSaved, refresh);
   }
 
   return (
@@ -179,15 +231,27 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
         <p className="hint">{stale
           ? "Review the latest details before applying your changes. Your draft is still below."
           : "Refresh to check for changes before trying again."}</p>
-        {stale && canEdit && !action.uncertain && <div><Button variant="secondary" disabled={refreshing || action.pending}
-          onClick={() => review(latest)}>Use latest version with my changes</Button></div>}
+        {(stale || series && action.conflict) && canEdit && !action.uncertain && <div><Button variant="secondary" disabled={refreshing || pending}
+          onClick={() => review(latest)}>{stale ? "Use latest version with my changes" : "Review changes again"}</Button></div>}
       </section>}
-      <form className="panel form-stack meetup-form" onSubmit={submit} aria-busy={action.pending} data-release-editing={unsaved || undefined} noValidate>
+      <form className="panel form-stack meetup-form" onSubmit={submit} aria-busy={pending} data-release-editing={unsaved || undefined} noValidate>
         {idea && <Notice className="stack-tight">
           <h2>From Activity Ideas</h2>
           <p><Link to="/c/$slug/meetups/ideas/$ideaId" params={{ ...params, ideaId: idea.id }}>{idea.title}</Link></p>
           <p className="hint">Proposing this meetup closes the idea. Everyone will need to RSVP separately.</p>
         </Notice>}
+        {series?.canEditFollowing && <MeetupScope action="edit" following={editFollowing} disabled={disabled || action.uncertain}
+          onChange={(future) => {
+            clearImpact();
+            setFollowing(future);
+            if (future) setDraft((current) => ({
+              ...current, mode: base.draft.mode, meetingUrl: base.draft.meetingUrl,
+              ...(current.planningZone === base.draft.planningZone ? {} : {
+                planningZone: base.draft.planningZone, localStart: base.draft.localStart, utcOffsetMinutes: base.draft.utcOffsetMinutes,
+              }),
+              ...(current.mode !== base.draft.mode ? { location: base.draft.location, arrivalNote: base.draft.arrivalNote } : {}),
+            }));
+          }} />}
         <fieldset className="form-stack meetup-fieldset" disabled={action.uncertain}>
         <section className="form-stack meetup-form-group" aria-labelledby="meetup-what-heading">
           <h2 id="meetup-what-heading">What</h2>
@@ -210,16 +274,31 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
               <Field label="Duration (minutes)" error={fieldError("durationMinutes")} controlProps={{ name: "durationMinutes", type: "number",
                 min: 1, max: 1440, value: draft.durationMinutes, required: true, disabled, onChange: (event) => change("durationMinutes", event.target.value) }} />
             </div>
-            <Field label="Planning zone" hint="Use a city-based zone such as America/Los_Angeles." error={fieldError("planningZone")}
+            <Field label="Planning zone" hint={editFollowing ? `The series repeats in ${series?.planningZone}.` : "Use a city-based zone such as America/Los_Angeles."} error={fieldError("planningZone")}
               controlProps={{ name: "planningZone", value: draft.planningZone, maxLength: 100,
-                required: true, disabled, onChange: (event) => change("planningZone", event.target.value) }} />
+                required: true, disabled: disabled || editFollowing, onChange: (event) => change("planningZone", event.target.value) }} />
             <WhichTimeField options={timeOptions} value={draft.utcOffsetMinutes} error={fieldError("utcOffsetMinutes")} disabled={disabled}
               name="utcOffsetMinutes" onChange={(offset) => change("utcOffsetMinutes", offset)} />
+            {showEndDate && <div className="meetup-fields">
+              <Field as="select" label="Series ends" error={endDate === null ? fieldError("endDate") : undefined} controlProps={{
+                name: "seriesEnding", value: endDate === null ? "never" : "date", disabled,
+                onChange: (event) => {
+                  clearImpact();
+                  setEndDraft(event.target.value === "never" ? null : series?.endDate ?? "");
+                },
+                children: <><option value="never">Never</option><option value="date">On a date</option></>,
+              }} />
+              {endDate !== null && <Field label="End date" error={fieldError("endDate")} hint="The series can meet on this date."
+                controlProps={{ name: "endDate", value: endDate, type: "date", disabled, required: true, onChange: (event) => {
+                  clearImpact();
+                  setEndDraft(event.target.value);
+                } }} />}
+            </div>}
           </section>
           <section className="form-stack meetup-form-group" aria-labelledby="meetup-where-heading">
             <h2 id="meetup-where-heading">Where</h2>
             <Field as="select" label="Participation mode" error={fieldError("mode")} controlProps={{
-              name: "mode", value: draft.mode, disabled,
+              name: "mode", value: draft.mode, disabled: disabled || editFollowing,
               onChange: (event) => {
                 const mode = meetupModeSchema.safeParse(event.target.value);
                 if (mode.success) change("mode", mode.data);
@@ -229,26 +308,30 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
             {draft.mode !== "online" && <Field label="Location" error={fieldError("location")} controlProps={{ name: "location", value: draft.location,
               maxLength: 300, required: true, disabled, onChange: (event) => change("location", event.target.value) }} />}
             {draft.mode !== "in-person" && <Field label="Meeting URL" error={fieldError("meetingUrl")} controlProps={{ name: "meetingUrl", type: "url",
-              value: draft.meetingUrl, maxLength: 2048, required: true, disabled, onChange: (event) => change("meetingUrl", event.target.value) }} />}
+              value: draft.meetingUrl, maxLength: 2048, required: true, disabled: disabled || editFollowing, onChange: (event) => change("meetingUrl", event.target.value) }} />}
             {draft.mode !== "online" && <Field as="textarea" label="Arrival note (optional)" error={fieldError("arrivalNote")}
               hint="Tell members how to find the group, such as where you will sit. Everyone who can see this Meetup can read it."
               controlProps={{ name: "arrivalNote", value: draft.arrivalNote, rows: 3, maxLength: arrivalNoteMaxLength, disabled,
                 onChange: (event) => change("arrivalNote", event.target.value) }} />}
           </section>
         </>}
-        {editing && canReschedule && <p className={scheduleEdit || noteEdit ? "notice" : "hint"} role="status">
+        {editFollowing && <p className="hint">Use Only this meetup to change the participation mode, planning zone, or meeting link.</p>}
+        {editing && canReschedule && !series && <p className={scheduleEdit || noteEdit ? "notice" : "hint"} role="status">
           {scheduleEdit ? "Saving these schedule or joining changes will return the meetup to Proposed. Members will need to RSVP again."
             : noteEdit ? "Members who replied will see that the arrival note changed. Their replies are kept."
             : "Changes to the schedule or joining details require fresh replies. Title, description, and arrival note changes keep replies."}
         </p>}
         {editing && !canReschedule && <p className="hint">This edit is limited to the title and description.</p>}
         </fieldset>
-        <InlineError>{action.status.message}</InlineError>
+        {reviewed && <MeetupSeriesEditReview review={reviewed.impact} following={editFollowing} />}
+        <InlineError>{action.status.message || preview.status.message}</InlineError>
         {action.uncertain && <p className="hint">The save may have gone through. Try the same save again to check.</p>}
         <div className="row">
-          <Button type="submit" pending={action.pending} disabled={refreshing || !!refreshError || (!action.uncertain && (disabled || stale || action.conflict))}>
-            {editing ? "Save changes" : "Propose meetup"}
+          <Button type="submit" pending={pending} disabled={refreshing || !!refreshError || (!action.uncertain
+            && (disabled || stale || action.conflict || !!reviewed && !reviewed.impact.dates.length && !reviewed.impact.ruleChanged))}>
+            {series ? reviewed || action.uncertain ? "Apply changes" : "Review changes" : editing ? "Save changes" : "Propose meetup"}
           </Button>
+          {reviewed && !action.uncertain && <Button type="button" variant="secondary" disabled={pending} onClick={clearImpact}>Keep editing</Button>}
           {idea && !saved && <Button asChild variant="quiet"><Link to="/c/$slug/meetups/ideas/$ideaId" params={{ ...params, ideaId: idea.id }}>Cancel</Link></Button>}
           {saved && <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: saved }}>View meetup</Link>}
         </div>

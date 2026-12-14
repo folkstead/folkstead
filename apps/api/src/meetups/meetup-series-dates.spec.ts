@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { chatMessageSchema } from "#contracts/chat";
 import { communitySchema } from "#contracts/community";
-import { createMeetupSchema, meetupDetailSchema, meetupPageSchema, meetupWriteResultSchema } from "#contracts/meetup";
+import { createMeetupSchema, meetupDetailSchema, meetupPageSchema, meetupSeriesEditPreviewSchema, meetupWriteResultSchema } from "#contracts/meetup";
 import { z } from "zod";
 import { community, membership, user } from "#platform/api/schema";
 import {
@@ -118,6 +118,173 @@ it("groups crossed series dates before list limits and browses saved and project
   expect(await readDetail(target(1), "member")).toMatchObject({ id: target(1), title: "Reading circle", canRsvp: true, canCancel: false });
   expect(await readDetail(older, "member")).toMatchObject({ ownRsvp: { answer: "no" } });
   expect(dates()).toHaveLength(4);
+});
+
+it("reviews following edits without saving projected dates and preserves fields outside the edit", async () => {
+  const { first, target, dates, input } = createSeries(startsOn(90));
+  const response = await send("member", `${meetupsPath()}/${target(2)}/rsvp`, no, "PUT");
+  const saved = meetupWriteResultSchema.parse(await response.json()).id;
+  app.db.update(meetup).set({ title: "Private book selection" }).where(eq(meetup.id, saved)).run();
+  const draft = { scope: "future", edit: { ...input, description: "Bring two stories.", expectedVersion: 1 } };
+  const path = `${meetupsPath()}/${first.id}`;
+  const review = await send("owner", path + "/edit-preview", draft);
+  expect(review.status).toBe(200);
+  const { revision } = z.object({ revision: z.string() }).parse(await review.json());
+  expect(dates()).toHaveLength(2);
+  expect((await send("owner", path + "/series-edit", { ...draft, revision }, "PATCH")).status).toBe(200);
+  expect(dates()).toEqual([
+    expect.objectContaining({ title: "Reading circle", description: "Bring two stories." }),
+    expect.objectContaining({ title: "Private book selection", description: "Bring two stories.", proposalRevision: 1 }),
+  ]);
+});
+
+it("applies by ordinal, keeps crossed history, and cancels future saved dates after the new end", async () => {
+  const { first, seriesId, target, dates, input } = createSeries(startsOn(110));
+  const saved = async (ordinal: number) => meetupWriteResultSchema.parse(await (await send(
+    "member", `${meetupsPath()}/${target(ordinal)}/rsvp`, no, "PUT",
+  )).json()).id;
+  const selected = await saved(1);
+  const crossed = await saved(2);
+  const elapsed = await saved(3);
+  const cancelled = await saved(4);
+  const last = await saved(6);
+  const earlierStart = startsOn(119);
+  const elapsedStart = startsOn(-2);
+  app.db.update(meetup).set({ startAt: earlierStart }).where(eq(meetup.id, first.id)).run();
+  app.db.update(meetup).set({ startAt: startsOn(109), location: "Annex", photosOpen: false }).where(eq(meetup.id, crossed)).run();
+  app.db.update(meetup).set({ startAt: elapsedStart }).where(eq(meetup.id, elapsed)).run();
+  app.db.update(meetup).set({ status: "cancelled" }).where(eq(meetup.id, cancelled)).run();
+  app.db.insert(meetupSeriesCancellation).values({ communityId, seriesId, ordinal: 5 }).run();
+  const path = `${meetupsPath()}/${selected}`;
+  const start = new Date(startsOn(112).getTime() + 45 * minute);
+  const draft = {
+    scope: "future", edit: { ...input, localStart: localTime(start), durationMinutes: 75, expectedVersion: 1 },
+    endDate: startsOn(114).toISOString().slice(0, 10),
+  };
+  const response = await send("owner", path + "/edit-preview", draft);
+  expect(response.status).toBe(200);
+  const preview = meetupSeriesEditPreviewSchema.parse(await response.json());
+  expect(preview.dates.filter(({ saved }) => saved)).toEqual([
+    expect.objectContaining({ ordinal: 2, overridden: ["time"], freshReplies: true, replyCount: 1,
+      after: { startAt: new Date(start.getTime() + day).toISOString(), durationMinutes: 75 } }),
+    expect.objectContaining({ ordinal: 1, freshReplies: true, replyCount: 1 }),
+    expect.objectContaining({ ordinal: 6, after: null, saved: true, replyCount: 1 }),
+  ]);
+  expect((await send("owner", path + "/series-edit", { ...draft, revision: preview.revision }, "PATCH")).status).toBe(200);
+  expect(dates().filter(({ seriesOrdinal }) => seriesOrdinal !== null && seriesOrdinal !== 5)).toMatchObject([
+    { id: first.id, proposalRevision: 1, startAt: earlierStart },
+    { id: selected, proposalRevision: 2, startAt: start, durationMinutes: 75 },
+    { id: crossed, proposalRevision: 2, location: "Annex", photosOpen: false },
+    { id: elapsed, proposalRevision: 1, startAt: elapsedStart },
+    { id: cancelled, proposalRevision: 1, status: "cancelled" },
+    { id: last, proposalRevision: 1, status: "cancelled" },
+  ]);
+  expect((await readDetail(crossed, "member")).ownRsvp.answer).toBeNull();
+  expect((await readDetail(last, "member")).ownRsvp.answer).toBe("no");
+  expect(app.db.select().from(meetupSeriesCancellation).where(eq(meetupSeriesCancellation.seriesId, seriesId)).all())
+    .toEqual([{ communityId, seriesId, ordinal: 5 }]);
+});
+
+it("rejects stale reply or date reviews and rolls back and retries a racing write once", async () => {
+  const { first, seriesId, target, dates, input } = createSeries(startsOn(130));
+  const later = meetupWriteResultSchema.parse(await (await send(
+    "member", `${meetupsPath()}/${target(2)}/rsvp`, no, "PUT",
+  )).json()).id;
+  const path = `${meetupsPath()}/${first.id}`;
+  const other = `${meetupsPath(otherCommunityId)}/${first.id}`;
+  const draft = { scope: "future", edit: { ...input, title: "Rollback title", expectedVersion: 1 } };
+  const readPreview = async () => {
+    const response = await send("owner", path + "/edit-preview", draft);
+    expect(response.status).toBe(200);
+    return meetupSeriesEditPreviewSchema.parse(await response.json()).revision;
+  };
+  const apply = (revision: string, key = randomUUID()) => send("owner", path + "/series-edit", { ...draft, revision }, "PATCH", key);
+  expect((await send("owner", other + "/edit-preview", draft)).status).toBe(404);
+  expect((await send("member", path + "/edit-preview", draft)).status).toBe(409);
+  let review = await readPreview();
+  const key = randomUUID();
+  expect((await send("owner", other + "/series-edit", { ...draft, revision: review }, "PATCH")).status).toBe(404);
+  expect((await send("member", path + "/series-edit", { ...draft, revision: review }, "PATCH")).status).toBe(409);
+  const reply = { ...no, answer: "maybe", participationMode: "in-person", expectedRsvpVersion: 1 };
+  expect((await send("member", `${meetupsPath()}/${later}/rsvp`, reply, "PUT")).status).toBe(200);
+  expect((await apply(review)).status).toBe(409);
+  review = await readPreview();
+  const { startAt } = await readDetail(later);
+  const one = { ...draft.edit, title: "One date only", localStart: startAt.slice(0, 16) };
+  expect((await send("owner", `${meetupsPath()}/${later}`, one, "PATCH")).status).toBe(200);
+  expect((await apply(review)).status).toBe(409);
+  review = await readPreview();
+  const before = dates();
+  const rules = () => app.db.select().from(meetupSeriesRule).where(eq(meetupSeriesRule.seriesId, seriesId)).all();
+  const originalRules = rules();
+  app.db.run(sql`CREATE TRIGGER test_series_edit_failure BEFORE UPDATE ON meetup
+    WHEN NEW.title = 'Rollback title' AND OLD.series_ordinal = 2
+    BEGIN SELECT RAISE(ABORT, 'Intentional series write failure'); END`);
+  try {
+    expect((await apply(review, key)).status).toBe(500);
+    expect(dates()).toEqual(before);
+    expect(rules()).toEqual(originalRules);
+  } finally {
+    app.db.run(sql`DROP TRIGGER test_series_edit_failure`);
+  }
+  const applied = await Promise.all([apply(review, key), apply(review, key), apply(review)]);
+  expect(applied.map(({ status }) => status).sort()).toEqual([200, 200, 409]);
+  expect(dates().map(({ title, version, proposalRevision }) => [title, version, proposalRevision]))
+    .toEqual([["Rollback title", 2, 1], ["Rollback title", 3, 1]]);
+});
+
+it("rejects collisions with projected and saved dates and applies a reviewed change from an unsaved date", async () => {
+  const firstStart = startsOn(150);
+  const { first, target, dates, input } = createSeries(firstStart);
+  const path = meetupsPath();
+  const draft = { scope: "one", edit: { ...input, localStart: localTime(new Date(+firstStart + 2 * day)), expectedVersion: 1 } };
+  expect((await send("owner", `${path}/${first.id}/edit-preview`, draft)).status).toBe(409);
+  const reply = await send("member", `${path}/${target(2)}/rsvp`, no, "PUT");
+  expect(reply.status).toBe(200);
+  expect((await send("owner", `${path}/${first.id}/edit-preview`, draft)).status).toBe(409);
+  const projected = target(3);
+  const url = `${path}/${projected}`;
+  const one = { ...draft, edit: { ...draft.edit, localStart: localTime(new Date(+firstStart + 3 * day)), title: "Guest speaker" } };
+  const response = await send("owner", url + "/edit-preview", one);
+  expect(response.status).toBe(200);
+  const { revision } = meetupSeriesEditPreviewSchema.parse(await response.json());
+  expect(dates()).toHaveLength(2);
+  const key = randomUUID();
+  const result = await send("owner", url + "/series-edit", { ...one, revision }, "PATCH", key);
+  expect(result.status).toBe(200);
+  const { id } = meetupWriteResultSchema.parse(await result.json());
+  expect(await (await send("owner", url + "/series-edit", { ...one, revision }, "PATCH", key)).json()).toEqual({ id });
+  expect(dates().map(({ title, seriesOrdinal }) => [title, seriesOrdinal])).toEqual([
+    ["Reading circle", 0], ["Reading circle", 2], ["Guest speaker", 3],
+  ]);
+  expect((await readDetail(target(4))).title).toBe("Reading circle");
+});
+
+it("shows generated clock-gap adjustments and keeps later occurrences at the requested wall time", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2027-03-06T12:00:00Z"));
+    const input = createMeetupSchema.parse({
+      title: "Clock change book club", localStart: "2027-03-07T02:00", planningZone: "America/New_York",
+      utcOffsetMinutes: -300, durationMinutes: 60, mode: "in-person", location: "Library",
+    });
+    const first = app.meetups().createSeries(account("owner").id, communityId, randomUUID(), input, {
+      frequency: "weekly", endDate: "2027-03-21",
+    });
+    const draft = { scope: "future", edit: { ...input, localStart: "2027-03-07T02:30", expectedVersion: 1 } } as const;
+    const accountId = account("owner").id;
+    const review = app.meetups().seriesEditPreview(accountId, communityId, first.id, draft);
+    expect(review.dates.map(({ after, adjusted }) => [after?.startAt, after?.durationMinutes, adjusted])).toEqual([
+      ["2027-03-07T07:30:00.000Z", 60, false],
+      ["2027-03-14T07:30:00.000Z", 60, true],
+      ["2027-03-21T06:30:00.000Z", 60, false],
+    ]);
+    expect(app.meetups().change(accountId, communityId, first.id, randomUUID(), {
+      action: "series-edit", input: { ...draft, revision: review.revision },
+    })).toEqual(first);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("reviews and stops future cancellations by ordinal, preserving crossed history and rejecting stale concurrent changes", async () => {

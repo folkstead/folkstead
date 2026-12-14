@@ -4,6 +4,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { meetupAnswerSchema, meetupCancellationPreviewSchema, meetupDetailSchema, meetupShareDraftSchema } from "@folkstead/contracts/meetup";
 import type { MeetupCancellation, MeetupDetail } from "@folkstead/contracts/meetup";
+import { MeetupScope } from "./meetup-scope";
 import { Button, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { api, isNative, NoticeContext, urls, useLoad } from "#platform/web";
@@ -193,14 +194,8 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
                   onClick={() => setCancelling({ version: meetup.version, following: false })}>Cancel meetup</Button>}
               </div>
               {cancelling && <Notice tone="danger">
-                {meetup.canCancelFollowing && <fieldset className="meetup-fieldset stack-tight" disabled={action.pending || action.uncertain}>
-                  <legend>Which meetups do you want to cancel?</legend>
-                  {[false, true].map((following) => <label key={String(following)} className="meetup-welcome-choice">
-                    <input type="radio" name="cancellation-scope" checked={cancelling.following === following}
-                      onChange={() => setCancelling({ ...cancelling, following })} />
-                    {following ? "This and following meetups" : "Only this meetup"}
-                  </label>)}
-                </fieldset>}
+                {meetup.canCancelFollowing && <MeetupScope action="cancel" following={cancelling.following}
+                  disabled={action.pending || action.uncertain} onChange={(following) => setCancelling({ ...cancelling, following })} />}
                 {cancelling.following ? <>
                   <p>Cancel the affected dates and stop the series from repeating from this date in its original schedule. Members can still open dates that were saved.</p>
                   {reviewed && <details className="stack-tight">

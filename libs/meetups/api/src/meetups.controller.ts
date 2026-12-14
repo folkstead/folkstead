@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Query
 import type { Request } from "express";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import {
-  changeMeetupWelcomeSchema, createMeetupSchema, meetupCancellationSchema, meetupListQuerySchema, meetupNoticeDismissalSchema, meetupRsvpSchema, meetupTransitionSchema, saveMeetupFeedbackSchema, updateMeetupSchema,
+  applyMeetupSeriesEditSchema, changeMeetupWelcomeSchema, createMeetupSchema, meetupCancellationSchema, meetupListQuerySchema, meetupNoticeDismissalSchema, meetupRsvpSchema, meetupSeriesEditSchema, meetupTransitionSchema, saveMeetupFeedbackSchema, updateMeetupSchema,
 } from "#contracts/meetup";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MeetupsService } from "./meetups.service.js";
@@ -45,6 +45,19 @@ export class MeetupsController {
   edit(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
     return this.meetups.change(platformAccount(request).id, id, meetupId, operationKey(request), {
       action: "edit", input: validation(updateMeetupSchema, body),
+    });
+  }
+
+  @Post(":meetupId/edit-preview")
+  @HttpCode(200)
+  seriesEditPreview(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
+    return this.meetups.seriesEditPreview(platformAccount(request).id, id, meetupId, validation(meetupSeriesEditSchema, body));
+  }
+
+  @Patch(":meetupId/series-edit")
+  seriesEdit(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
+    return this.meetups.change(platformAccount(request).id, id, meetupId, operationKey(request), {
+      action: "series-edit", input: validation(applyMeetupSeriesEditSchema, body),
     });
   }
 

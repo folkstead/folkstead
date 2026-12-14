@@ -860,6 +860,14 @@ stay with their individual Meetups.
 Verify transaction rollback, stale previews, DST, dates whose order crosses,
 and isolated updates in two communities.
 
+Carry forward Virtue Crew's [edit scope and impact review](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx)
+and [future edits](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L535-L696).
+Folkstead uses the same scope control as cancellation, applies changes to
+explicitly changed fields, and keeps participation mode, planning zone, and
+meeting links date-specific. Earlier ordinals and already-started dates keep
+their existing Meetup links and replies. Check a single-date edit and a
+following-date edit at phone width, with a saved reply and a moved date.
+
 ### Slice 22 · Create a standing schedule
 
 - **Status:** in progress
