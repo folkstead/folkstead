@@ -135,14 +135,14 @@ describe("Chat feature", () => {
   });
 
   it("nests its sub-features under it, with Photos in Direct Messages three levels deep", () => {
-    expect(subFeatures("chat").map(({ id }) => id)).toEqual(["announcements", "direct-messages", "chat-photos", "join-notices", "attendance-notices", "celebrations", "daily-tip"]);
+    expect(subFeatures("chat").map(({ id }) => id)).toEqual(["announcements", "direct-messages", "chat-photos", "join-notices", "attendance-notices", "celebrations", "daily-tip", "daily-roundup"]);
     expect(subFeatures("direct-messages").map(({ id }) => id)).toEqual(["direct-message-photos"]);
     for (const record of featureRecords.filter(({ parent }) => parent === "chat" || parent === "direct-messages")) {
       expect(record).toMatchObject({ group: "main", plans: "all", contributes: {} });
     }
   });
 
-  it.each(["celebrations", "daily-tip"] as const)("starts %s off with an owner opt-in", (feature) => {
+  it.each(["celebrations", "daily-tip", "daily-roundup"] as const)("starts %s off with an owner opt-in", (feature) => {
     expect(featureChoice({}, feature)).toBe("off");
     expect(effectiveFeatures({})).not.toContain(feature);
     expect(effectiveFeatures({ [feature]: "on" })).toContain(feature);

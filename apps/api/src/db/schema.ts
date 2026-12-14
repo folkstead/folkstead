@@ -7,7 +7,7 @@ export * from "./schema/virtue-crew-chat-import.js";
 export * from "./schema/virtue-crew-import.js";
 export * from "./schema/virtue-crew-meetups.js";
 export {
-  chatCelebration, chatChange, chatDailyTipSettings, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatMutation,
+  chatCelebration, chatChange, chatDailyRoundupSettings, chatDailyTipSettings, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatMutation,
   chatPhoto, chatPollVote, chatReaction, chatReadPosition,
 } from "#chat/api";
 export { communityHelp } from "#communities/api";

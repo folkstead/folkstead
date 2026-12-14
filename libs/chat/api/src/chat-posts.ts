@@ -10,6 +10,7 @@ import { chatMessage, chatMessageMeetup } from "./schema.js";
 import { updateAttendanceSharing } from "./chat-notices.js";
 import { ChatAutomaticPosts } from "./automatic-posts.js";
 import { ChatFeedWakeups, ChatFeedWakeupsModule, recordChatChange, reserveSequence } from "./feed-changes.js";
+import { refreshDailyRoundup } from "./daily-roundup.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -41,7 +42,7 @@ export class ChatMeetupLink implements MeetupChat {
     return true;
   }
 
-  meetupChanged(tx: Transaction, communityId: string, meetupId: string) {
+  meetupChanged(tx: Transaction, communityId: string, meetupId: string, now: Date) {
     const messages = tx.select({ messageId: chatMessage.id, messageVersion: chatMessage.version })
       .from(chatMessageMeetup)
       .innerJoin(chatMessage, and(eq(chatMessage.communityId, chatMessageMeetup.communityId),
@@ -55,7 +56,12 @@ export class ChatMeetupLink implements MeetupChat {
     for (const message of [...messages, ...notices]) {
       recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...message });
     }
-    return messages.length + notices.length > 0;
+    const roundupChanged = this.roundupChanged(tx, communityId, now);
+    return roundupChanged || messages.length + notices.length > 0;
+  }
+
+  roundupChanged(tx: Transaction, communityId: string, now: Date) {
+    return refreshDailyRoundup(tx, communityId, now);
   }
 
   attendanceSharingChanged(tx: Transaction, communityId: string, memberId: string, shown: boolean, now: Date) {

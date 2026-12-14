@@ -23,7 +23,7 @@ const unavailable: StaffCommunityAccess = { plan: "standard", availability: { "m
 const available: StaffCommunityAccess = { plan: "standard", availability: { "members-directory": "available" } };
 // The Discussions, Meetups, and Chat features, which these specs leave at their defaults.
 const otherIds = ["discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices"];
-const offIds = ["celebrations", "daily-tip"];
+const offIds = ["celebrations", "daily-tip", "daily-roundup"];
 const discussionSettings = [...otherIds.map((id) => ({ id, mode: "on" })), ...offIds.map((id) => ({ id, mode: "off" }))];
 const discussionAccess = [...otherIds, ...offIds].map((id) => ({ id, availability: "follow" }));
 

@@ -4,17 +4,15 @@ import { and, eq } from "drizzle-orm";
 import { saveDailyTipsSchema } from "#contracts/daily-tips";
 import type { DailyTipSettings, SaveDailyTips } from "#contracts/daily-tips";
 import {
-  DATABASE, featureEnabled, MembershipGuard, platformAccount, requireFeature, ScheduledPosts, SessionGuard, validation,
+  DATABASE, MembershipGuard, platformAccount, requireFeature, ScheduledPosts, SessionGuard, validation,
 } from "#platform/api";
 import type { Database } from "#platform/api";
-import { community, membership } from "#platform/api/schema";
 import { recordDailyTip } from "./chat-notices.js";
+import { dayMs, localDayEnd, scheduledCommunityDays } from "./local-chat-day.js";
 import { chatDailyTipSettings, chatMessage } from "./schema.js";
 
 type ReadDatabase = Pick<Database, "select">;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-const hourMs = 3_600_000;
-const dayMs = 24 * hourMs;
 
 // Approved in docs/plans/help-and-community-pages.md#daily-tips.
 const defaultTips = [
@@ -38,40 +36,12 @@ function activeTips(db: ReadDatabase, communityId: string) {
   return tips.length ? tips : defaultTips;
 }
 
-function dateFormatter(timeZone: string) {
-  try {
-    return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
-  } catch (error) {
-    if (error instanceof RangeError) return undefined;
-    throw error;
-  }
-}
-
-// Find the first instant on a later local date, even when a clock change skips midnight.
-function nextDay(formatter: Intl.DateTimeFormat, day: string, now: Date): Date {
-  let earlier = now.getTime();
-  let later = earlier + 36 * hourMs;
-  while (later - earlier > 1) {
-    const middle = Math.floor((earlier + later) / 2);
-    if (formatter.format(middle) > day) later = middle;
-    else earlier = middle;
-  }
-  return new Date(later);
-}
-
 function* tipDays(db: ReadDatabase, now: Date) {
-  const owners = db.select({ community, ownerId: membership.id }).from(membership)
-    .innerJoin(community, eq(community.id, membership.communityId))
-    .where(eq(membership.role, "owner")).all();
-  for (const { community: row, ownerId } of owners) {
-    if (!featureEnabled(row, "daily-tip")) continue;
-    const formatter = dateFormatter(row.timeZone);
-    if (!formatter) continue;
-    const day = formatter.format(now);
+  for (const local of scheduledCommunityDays(db, "daily-tip", now)) {
     const posted = db.select({ id: chatMessage.id }).from(chatMessage).where(and(
-      eq(chatMessage.communityId, row.id), eq(chatMessage.dailyTipDay, day),
+      eq(chatMessage.communityId, local.communityId), eq(chatMessage.dailyTipDay, local.day),
     )).get() !== undefined;
-    yield { communityId: row.id, ownerId, day, formatter, posted };
+    yield { ...local, posted };
   }
 }
 
@@ -116,7 +86,7 @@ export class DailyTips {
     let next: Date | undefined;
     for (const { day, formatter, posted } of tipDays(db, now)) {
       if (!posted) return now;
-      const at = nextDay(formatter, day, now);
+      const at = localDayEnd(formatter, day, now);
       if (!next || at < next) next = at;
     }
     return next;

@@ -100,8 +100,8 @@ it("sends no arrival for automated notices", async () => {
   try {
     await bob.next();
     f.app.db.transaction((tx) => recordMemberJoined(tx, f.communityId, f.member("carol").id, new Date()), { behavior: "immediate" });
-    setSwitches(f.app, f.communityId, { "daily-tip": "on" });
-    expect(f.app.publishDueScheduledPosts()).toBe(1);
+    setSwitches(f.app, f.communityId, { "daily-tip": "on", "daily-roundup": "on" });
+    expect(f.app.publishDueScheduledPosts(new Date("2040-01-15T12:00:00Z"))).toBe(1);
     expect(await bob.next(500)).toBe("timeout");
     setSwitches(f.app, f.communityId, {});
   } finally {

@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import sharp from "sharp";
-import { chatPhotosOffCode } from "#contracts/chat";
+import { chatPageSchema, chatPhotosOffCode } from "#contracts/chat";
 import type { FeatureId } from "#contracts/features";
 import { chatFeedHead, chatMessage, chatPhoto } from "#chat/api";
 import { directConversation, directMessage } from "#direct-messages/api";
@@ -206,8 +206,8 @@ function attendanceNoticePosted(world: SuiteWorld, owner: SuiteMember) {
   return Promise.resolve(posted.length > 0);
 }
 
-const community = ({ communityId }: EndpointWorld) => "/api/communities/" + communityId;
-const feedPath = (world: EndpointWorld) => community(world) + "/chat/community";
+const community = ({ communityId }: Pick<EndpointWorld, "communityId">) => "/api/communities/" + communityId;
+const feedPath = (world: Pick<EndpointWorld, "communityId">) => community(world) + "/chat/community";
 const directPath = (world: EndpointWorld) => community(world) + "/direct-messages";
 const conversationPath = (world: EndpointWorld) => directPath(world) + "/" + world.records["conversationId"];
 const announcementsPath = (world: EndpointWorld) => community(world) + "/chat/announcements";
@@ -457,6 +457,15 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
   {
     id: "daily-tip",
     endpoints: [{ method: "GET", path: (world) => community(world) + "/chat/daily-tips" }],
+  },
+  {
+    id: "daily-roundup",
+    endpoints: [],
+    async effect(world, owner) {
+      world.app.publishDueScheduledPosts(new Date("2040-01-15T12:00:00Z"));
+      const page = await world.app.request(feedPath(world) + "/messages", { cookie: owner.cookie });
+      return page.ok && chatPageSchema.parse(await page.json()).items.some(({ notice }) => notice?.kind === "daily-roundup");
+    },
   },
 ];
 

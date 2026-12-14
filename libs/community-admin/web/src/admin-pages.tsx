@@ -7,6 +7,7 @@ import { areaOn } from "@folkstead/contracts/areas";
 import { featureRecords, featureSettingsSchema } from "@folkstead/contracts/features";
 import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "@folkstead/contracts/chat-reports";
 import { dailyTipSettingsSchema } from "@folkstead/contracts/daily-tips";
+import { dailyRoundupSettingsSchema } from "@folkstead/contracts/daily-roundup";
 import { celebrationSettingsSchema, profileDateSettingsSchema } from "#profile-dates/contracts";
 import type { ProfileDateSettings } from "#profile-dates/contracts";
 import { Button, PageHeader, Spinner } from "@folkstead/ui/controls";
@@ -17,6 +18,7 @@ import { AdminSection } from "./community-admin";
 import { FeaturePage, hiddenReason, needsOf } from "./features";
 import { AdminPermissionsPanel } from "./admin-permissions";
 import { DailyTipSettingsForm } from "./daily-tip-settings";
+import { DailyRoundupSettingsForm } from "./daily-roundup-settings";
 import { MemberAccess, requestMemberAccess } from "./member-access";
 
 /*
@@ -62,19 +64,23 @@ export async function loadFeature(communityId: string, featureId: string, signal
   const dailyTips = record.id === "daily-tip" && !own.locked
     ? await api(communityPath(communityId) + "/chat/daily-tips/settings", dailyTipSettingsSchema, { signal, cache: "no-store" }).catch(routeResourceError)
     : undefined;
+  const dailyRoundup = record.id === "daily-roundup" && !own.locked
+    ? await api(communityPath(communityId) + "/chat/daily-roundup/settings", dailyRoundupSettingsSchema, { signal, cache: "no-store" }).catch(routeResourceError)
+    : undefined;
   return {
     record, mode: own.mode, locked: own.locked, ancestorOff: hidden && !hidden.locked ? hidden.parent.title : undefined,
-    ancestorLocked: hidden?.locked ? hidden.parent.title : undefined, needs: needsOf(record), dailyTips,
+    ancestorLocked: hidden?.locked ? hidden.parent.title : undefined, needs: needsOf(record), dailyTips, dailyRoundup,
   };
 }
 
 export function SingleFeaturePage({ community, feature }: { community: Community; feature: Awaited<ReturnType<typeof loadFeature>> }) {
-  const { record, mode, ancestorOff, ancestorLocked, locked, needs, dailyTips } = feature;
+  const { record, mode, ancestorOff, ancestorLocked, locked, needs, dailyTips, dailyRoundup } = feature;
   const page = <FeaturePage key={record.id} community={community} record={record} mode={mode} {...(ancestorOff ? { ancestorOff } : {})} {...(ancestorLocked ? { ancestorLocked } : {})} {...(locked ? { locked } : {})} {...(needs ? { needs } : {})} />;
   return <AdminSection slug={community.slug} parent={{ label: "Features", link: <Link to="/c/$slug/admin/features" params={{ slug: community.slug }} /> }}>
-    {dailyTips ? <div className="stack">
+    {dailyTips || dailyRoundup ? <div className="stack">
       {page}
-      <DailyTipSettingsForm key={community.id} communityId={community.id} settings={dailyTips} />
+      {dailyTips && <DailyTipSettingsForm key={community.id} communityId={community.id} settings={dailyTips} />}
+      {dailyRoundup && <DailyRoundupSettingsForm key={community.id} community={community} settings={dailyRoundup} />}
     </div> : page}
   </AdminSection>;
 }

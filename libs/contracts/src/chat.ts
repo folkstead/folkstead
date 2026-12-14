@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { chatPollSchema } from "./chat-poll.js";
 import { quickInviteChatSchema } from "./quick-invite.js";
+import { dailyRoundupNoticeSchema } from "./daily-roundup.js";
 import { sharedMeetupSchema } from "./meetup.js";
 import { messageMentionSchema } from "./mention.js";
 import { photoVersionSchema } from "./profile-photo.js";
@@ -69,6 +70,7 @@ export const chatNoticeSchema = z.discriminatedUnion("kind", [
   // The author is the member celebrated. The field name is the field's current name; the date itself is never sent.
   z.object({ kind: z.literal("celebration"), milestone: celebrationMilestoneSchema, fieldName: z.string() }),
   z.object({ kind: z.literal("daily-tip"), text: z.string() }),
+  dailyRoundupNoticeSchema,
 ]);
 export type ChatNotice = z.infer<typeof chatNoticeSchema>;
 

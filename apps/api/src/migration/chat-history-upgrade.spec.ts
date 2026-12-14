@@ -106,11 +106,13 @@ it("preserves the provisional schema and rolls back both histories after a late 
         const owner = db.select().from(virtueCrewIdentity).where(eq(virtueCrewIdentity.sourceId, 1)).get();
         if (!owner) throw new Error("Expected existing owner mapping");
         db.insert(chatFeedHead).values({ communityId, feed: "community", messageHead: 1, changeHead: 2 }).run();
-        db.insert(chatMessage).values({
-          id: "existing-message", authorId: owner.membershipId, communityId, feed: "community",
-          createOperationKey: "existing-operation", createFingerprint: "existing-fingerprint", sequence: 1, version: 2,
-          body: "Pre-upgrade fixture message", createdAt: fixtureInstant, updatedAt: fixtureInstant,
-        }).run();
+        // Seed the historical schema, which may have fewer columns than today's Chat table.
+        prior.prepare(`
+          INSERT INTO chat_message (id, author_id, community_id, feed, create_operation_key, create_fingerprint,
+            sequence, version, body, created_at, updated_at)
+          VALUES ('existing-message', ?, ?, 'community', 'existing-operation', 'existing-fingerprint',
+            1, 2, 'Pre-upgrade fixture message', ?, ?)
+        `).run(owner.membershipId, communityId, fixtureInstant.getTime(), fixtureInstant.getTime());
         seedEligibility(db, communityId, owner.membershipId);
         return { communityId, before: existingRows(db, communityId), beforeTriggers: triggers(prior) };
       } finally {

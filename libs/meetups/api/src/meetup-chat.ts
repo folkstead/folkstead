@@ -14,7 +14,9 @@ export interface MeetupChat {
   quickInvitePosted(tx: Transaction, communityId: string, inviteId: string, organizerId: string, now: Date): boolean;
   quickInviteChanged(tx: Transaction, communityId: string, inviteId: string): boolean;
   /** The Meetup's details changed: its shared cards and attendance notices follow. True when any of them did. */
-  meetupChanged(tx: Transaction, communityId: string, meetupId: string): boolean;
+  meetupChanged(tx: Transaction, communityId: string, meetupId: string, now: Date): boolean;
+  /** A proposal or an Activity Idea was added or withdrawn. True when it changed a live roundup. */
+  roundupChanged(tx: Transaction, communityId: string, now: Date): boolean;
   /**
    * A member turned "Show my name on Meetups I'm attending" on or off. Updates that member's published attendance notices in
    * this community to match (and the same transaction commits the setting). True when any notice changed (wake live clients).

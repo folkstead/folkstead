@@ -456,6 +456,13 @@
       "when": 1797257115719,
       "tag": "0064_virtue_crew_import_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "6",
+      "when": 1797260835087,
+      "tag": "0065_chat_daily_roundup",
+      "breakpoints": true
     }
   ]
 }

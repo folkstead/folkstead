@@ -5,7 +5,7 @@ import type {
   ChatHistorySetting, Community, CommunityDetails, CreateCommunity, UpdateChatHistory, UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone, UpdateAdminPermission, AdminPermissions,
 } from "#contracts/community";
 import type { Database } from "#platform/api";
-import { featureChoice, featureIds, featureIdSchema, featureLock } from "#contracts/features";
+import { featureChoice, featureIds, featureIdSchema, featureLock, ownerOnlyFeature } from "#contracts/features";
 import { communityTabs, movableAreaIds } from "#contracts/areas";
 import type { UpdateNavigation } from "#contracts/areas";
 import type { FeatureSetting, FeatureSettings, UpdateFeature } from "#contracts/features";
@@ -199,7 +199,7 @@ export class CommunitiesService {
 
   private saveFeature(accountId: string, id: string, featureId: string, { mode, expectedMode }: UpdateFeature): FeatureSetting {
     return this.db.transaction((tx) => {
-      const { community: current } = this.memberships.require(accountId, id, featureId === "daily-tip" ? "owner" : "settings");
+      const { community: current } = this.memberships.require(accountId, id, ownerOnlyFeature(featureId) ? "owner" : "settings");
       const feature = featureIdSchema.safeParse(featureId);
       if (!feature.success) throw missingCommunity();
       // Staff hold this feature back: the owner cannot change it at all, and the stored choice stays as it was.

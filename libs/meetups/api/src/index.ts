@@ -6,7 +6,7 @@ export { MeetupsAreaSource } from "./meetups-area-source.js";
 export { MeetupsService } from "./meetups.service.js";
 export { MeetupsShareable } from "./meetups-shareable.js";
 export { quickInviteLifecycle } from "./quick-invite-lifecycle.js";
-export { QuickInviteShareable } from "./quick-invites.service.js";
+export { QuickInviteShareable, visibleQuickInvites } from "./quick-invites.service.js";
 export type { QuickInviteAlerts, QuickInviteEvent } from "./quick-invite-alerts.js";
 export { attendanceShown } from "./attendance-sharing.js";
 export { AttendanceNotices } from "./attendance-notices.js";

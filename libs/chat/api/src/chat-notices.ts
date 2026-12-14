@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Database } from "#platform/api";
 import type { CelebrationMilestone } from "#contracts/chat";
+import type { StoredDailyRoundup } from "./schema.js";
 import { chatCelebration, chatMessage } from "./schema.js";
 import { recordChatChange, reserveSequence } from "./feed-changes.js";
 
@@ -14,7 +15,8 @@ export type NoticeRow = typeof chatMessage.$inferSelect;
 
 function insertNotice(
   tx: Transaction, communityId: string, authorId: string, now: Date,
-  notice: Pick<typeof chatMessage.$inferInsert, "noticeKind" | "noticeMeetupId" | "noticeShared" | "cardKind" | "dailyTipDay" | "body">,
+  notice: Pick<typeof chatMessage.$inferInsert,
+    "noticeKind" | "noticeMeetupId" | "noticeShared" | "cardKind" | "dailyTipDay" | "body" | "dailyRoundupDay" | "dailyRoundupEndsAt" | "dailyRoundup">,
 ) {
   const row = tx.insert(chatMessage).values({
     id: randomUUID(), communityId, feed: "community", authorId, createOperationKey: "notice:" + randomUUID(), createFingerprint: "notice",
@@ -90,4 +92,10 @@ export function recordCelebration(tx: Transaction, post: CelebrationPost, now: D
 export function recordDailyTip(tx: Transaction, communityId: string, ownerId: string, day: string, text: string, now: Date) {
   // The feed's membership foreign key records the owner at posting time. Daily Tip has no displayed author or member actions.
   return insertNotice(tx, communityId, ownerId, now, { dailyTipDay: day, body: text });
+}
+
+export function recordDailyRoundup(tx: Transaction, communityId: string, ownerId: string, roundup: StoredDailyRoundup, now: Date) {
+  return insertNotice(tx, communityId, ownerId, now, {
+    dailyRoundupDay: roundup.date, dailyRoundupEndsAt: new Date(roundup.endsAt), dailyRoundup: roundup,
+  });
 }
