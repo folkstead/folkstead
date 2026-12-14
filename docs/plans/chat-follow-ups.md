@@ -505,8 +505,11 @@ offered it. At phone width the list fits without horizontal scrolling.
 ### Slice 6 · Polls
 
 - **Status:** proposed
-- **Gates:** mockup review of the poll card
 - **Parity:** C10
+
+Use the [poll mockup](mockups/chat-follow-ups/6.html) selected on Dec 14, 2026
+under the user's delegated design approval. The slice defines the supported
+vote actions and visibility.
 
 The slice covers:
 
@@ -754,8 +757,10 @@ radios fit without horizontal scrolling.
 
 - **Status:** proposed
 - **Depends on:** Slice 9
-- **Gates:** mockup review of the card
 - **Parity:** C15
+
+Use the **Daily roundup** scene in the [selected mockup](mockups/chat-follow-ups/6.html).
+It shows the changing, empty, and past day states.
 
 The slice covers:
 
