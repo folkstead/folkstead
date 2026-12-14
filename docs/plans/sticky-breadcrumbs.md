@@ -40,7 +40,10 @@ link and from the bottom of a long page at desktop and phone widths.
 
 ### Slice 1: Parent navigation in the sticky header
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-13.
 
 Mockup: [Sticky breadcrumbs, design 02](mockups/sticky-breadcrumbs/1.html)
 
