@@ -18,7 +18,7 @@
 .appearance-sample-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
 .appearance-sample-tabs span { margin-bottom: -1px; padding: 8px 10px; border-bottom: 2px solid transparent; color: var(--muted-foreground); font-size: .875rem; font-weight: 600; }
 .appearance-sample-tabs span[data-current] { border-bottom-color: var(--primary); color: var(--primary); }
-.appearance-sample-featured { display: grid; gap: 6px; padding: 14px; border-top: 3px solid var(--primary); border-radius: var(--radius-md); background: var(--secondary); }
+.appearance-sample-featured { padding: 14px; border-radius: var(--radius-md); }
 .appearance-sample-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); box-shadow: var(--elevation-1); }
 .appearance-sample-link { color: var(--primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 .appearance-sample-body .button { min-height: 36px; padding: 6px 12px; font-size: .875rem; cursor: default; }

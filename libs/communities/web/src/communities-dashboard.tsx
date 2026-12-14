@@ -62,26 +62,26 @@ function MeetupSection({ id, icon, title, entries, empty, busy, reply }: {
       </PanelHeading>
       {entries === undefined ? <SkeletonList label={`Loading ${title.toLowerCase()}`} count={skeletonCount(id, undefined, dashboardMeetupLimit)} className="item-rows dashboard-rows">
         {(index) => <a aria-hidden="true" className="dashboard-row">
-          <span className="dashboard-time"><Skeleton shape="inline" width="80%" /></span>
+          <span className="dashboard-time meta"><Skeleton shape="inline" width="80%" /></span>
           <span className="community-mark"><Skeleton width={28} height={28} /></span>
           <span className="dashboard-row-body">
-            <span className="dashboard-row-title"><Skeleton shape="inline" width={index % 2 ? "45%" : "60%"} /></span>
-            <span className="hint"><Skeleton shape="inline" width={index % 2 ? "30%" : "40%"} /></span>
+            <span className="item-title"><Skeleton shape="inline" width={index % 2 ? "45%" : "60%"} /></span>
+            <span className="meta"><Skeleton shape="inline" width={index % 2 ? "30%" : "40%"} /></span>
           </span>
         </a>}
       </SkeletonList> : entries.length ? <div className="dashboard-agenda">
         {groupByDay(entries, zone, new Date()).map(({ heading, rows }, index) => (
           <Fragment key={index}>
-            <h3 className="dashboard-day">{heading}</h3>
+            <h3 className="dashboard-day caption">{heading}</h3>
             <ul className="item-rows dashboard-rows">
               {rows.map((row) => (
                 <li key={row.id}>
                   <Link className="dashboard-row" to="/c/$slug/meetups/$meetupId" params={{ slug: row.communitySlug, meetupId: row.id }}>
-                    <time className="dashboard-time" dateTime={row.startAt}>{time.format(new Date(row.startAt))}</time>
+                    <time className="dashboard-time meta" dateTime={row.startAt}>{time.format(new Date(row.startAt))}</time>
                     <RowMark row={row} />
                     <span className="dashboard-row-body">
-                      <span className="dashboard-row-title">{row.title}</span>
-                      <span className="hint">{row.communityName}</span>
+                      <span className="item-title">{row.title}</span>
+                      <span className="meta">{row.communityName}</span>
                     </span>
                     {reply && <Chip tone="accent">Reply</Chip>}
                   </Link>
@@ -113,14 +113,14 @@ function UnreadSection({ id, icon, feedName, to, unread, busy }: {
       {unread === undefined ? <SkeletonList label={`Loading unread ${feedName.toLowerCase()}`} count={skeletonCount(id, undefined)} className="item-rows dashboard-rows">
         {(index) => <a aria-hidden="true" className="dashboard-row">
           <span className="community-mark"><Skeleton width={28} height={28} /></span>
-          <span className="dashboard-row-body"><span className="dashboard-row-title"><Skeleton shape="inline" width={index % 2 ? "48%" : "62%"} /></span></span>
+          <span className="dashboard-row-body"><span className="item-title"><Skeleton shape="inline" width={index % 2 ? "48%" : "62%"} /></span></span>
         </a>}
       </SkeletonList> : unread.length ? <ul className="item-rows dashboard-rows">
         {unread.map((row) => (
           <li key={row.communitySlug}>
             <Link className="dashboard-row" to={to} params={{ slug: row.communitySlug }} aria-label={`${row.communityName}, ${feedName}`}>
               <RowMark row={row} />
-              <span className="dashboard-row-body"><span className="dashboard-row-title">{row.communityName}</span></span>
+              <span className="dashboard-row-body"><span className="item-title">{row.communityName}</span></span>
               <ChevronIcon />
             </Link>
           </li>
