@@ -1,11 +1,12 @@
 import { BadRequestException, ConflictException, HttpException, HttpStatus, NotFoundException } from "@nestjs/common";
-import { and, count, desc, eq, gt, isNotNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNotNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 import { chatReportDailyLimit } from "#chat/contracts";
 import type { ChatReportItem, ChatReportListQuery, ChatReportPreview, ChatReportReceipt, ResolveChatReport, ResolveStaffChatReport } from "#chat/contracts";
+import type { CommunityRole } from "#contracts/community";
 import type { Database } from "#platform/api";
 import { directMessageReport } from "#direct-messages/api";
 import { chatMessageReport, chatPhoto } from "./schema.js";
@@ -103,12 +104,12 @@ export type ReportRecord = JoinedReport["report"];
 // Which reports a reviewer may read, as one condition per table.
 export interface ReportScope { shared: SQL | undefined; direct: SQL | undefined }
 
-// Reports disclosed as going to the community's owners, except one about the viewer, who must not know it exists.
-// Who may read them follows current roles; the caller has already required the viewer to be an active owner.
-export function ownerReports(communityId: string, viewerId: string): ReportScope {
+// Preserve the audience promised for older reports and always exclude the subject.
+export function communityReports(communityId: string, reviewer: { id: string; role: CommunityRole }): ReportScope {
+  const audiences: ("owners" | "moderators")[] = reviewer.role === "owner" ? ["owners", "moderators"] : ["moderators"];
   return {
-    shared: and(eq(chatMessageReport.communityId, communityId), eq(chatMessageReport.audience, "owners"), ne(chatMessageReport.reportedId, viewerId)),
-    direct: and(eq(directMessageReport.communityId, communityId), eq(directMessageReport.audience, "owners"), ne(directMessageReport.reportedId, viewerId)),
+    shared: and(eq(chatMessageReport.communityId, communityId), inArray(chatMessageReport.audience, audiences), ne(chatMessageReport.reportedId, reviewer.id)),
+    direct: and(eq(directMessageReport.communityId, communityId), inArray(directMessageReport.audience, audiences), ne(directMessageReport.reportedId, reviewer.id)),
   };
 }
 
@@ -200,14 +201,16 @@ export function reportReceipt(report: Pick<ReportRecord, "id" | "feed" | "messag
   };
 }
 
-// Current owners other than the reported member review; the only owner is reviewed by platform staff.
+// Reports about the only owner go to staff. Other reports go to the eligible community reviewers.
 export function reportAudience(db: ReadDatabase, staffConfigured: boolean, communityId: string, reportedId: string): ChatReportPreview["audience"] {
-  const otherOwner = db.select({ id: membership.id }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(and(
-    eq(membership.communityId, communityId), eq(membership.role, "owner"), ne(membership.id, reportedId), activeCommunityMember(),
-  )).get();
-  if (otherOwner) return "owners";
   const subject = db.select({ role: membership.role }).from(membership).where(and(eq(membership.communityId, communityId), eq(membership.id, reportedId))).get();
-  return subject?.role === "owner" && staffConfigured ? "staff" : "unavailable";
+  const reviewers = db.select({ role: membership.role }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(and(
+    eq(membership.communityId, communityId), inArray(membership.role, ["owner", "admin"]), ne(membership.id, reportedId), activeCommunityMember(),
+  )).all();
+  const hasOwner = reviewers.some(({ role }) => role === "owner");
+  if (subject?.role === "owner" && !hasOwner) return staffConfigured ? "staff" : "unavailable";
+  if ((subject?.role === "admin" && hasOwner) || reviewers.some(({ role }) => role === "admin")) return "moderators";
+  return hasOwner ? "owners" : "unavailable";
 }
 
 // One limit for every report a member submits in a community, about shared-feed and direct messages alike.

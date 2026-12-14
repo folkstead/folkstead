@@ -49,3 +49,9 @@
 .navigation-bar { list-style: none; margin: 0; padding: 0; display: flex; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); overflow: hidden; }
 .navigation-bar > li { flex: 1 1 0; min-width: 0; padding: var(--space-3) var(--space-1); text-align: center; font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
 .navigation-bar > li:first-child { color: var(--primary); }
+
+.admin-role-summary { margin-block-end: var(--space-3); }
+.member-access-header { justify-content: space-between; }
+.admin-permission-options { display: grid; position: relative; gap: var(--space-1); }
+.admin-permission-options > .spinner { position: absolute; inset-block-start: var(--space-2); inset-inline-end: var(--space-2); }
+.member-rows .confirm-inset h3 { margin: 0; }

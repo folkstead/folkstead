@@ -1,4 +1,5 @@
 import type { ChatMeetupCard as SharedMeetupCard, ChatMessage, SharedThread } from "@folkstead/contracts/chat";
+import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import { Avatar } from "@folkstead/ui/controls";
@@ -85,18 +86,19 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
   }
   const name = message.author?.displayName ?? "Former member";
   const markers = <>{message.edited && !message.removed && <span className="meta"> · Edited</span>}{message.pinned && !message.removed && <span className="meta"> · Pinned</span>}</>;
-  const owner = community.membership.role === "owner";
+  const { role } = community.membership;
+  const moderator = canAdminister(role);
   const quotation = message.quote && <blockquote className="chat-quote"><a href={source.messageUrl(message.quote.messageId)} onClick={clientLink(navigate)}>
     <p>{message.quote.unavailable ? "Original message unavailable" : message.quote.body}</p>
     {message.quote.edited && !message.quote.unavailable && <span className="meta">Edited</span>}
   </a></blockquote>;
   return <MessageBubble message={message} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)}
     parseMessage={source.parse.message} shareLink={urls.share(source.messageUrl(message.id))} fallbackText={attachmentQuote(message)}
-    canPost={source.canPost} canReact={source.canReact} canPin={source.pins && owner} canRemove={message.isOwn || (source.ownerRemoval && owner)}
+    canPost={source.canPost} canReact={source.canReact} canPin={source.pins && role === "owner"} canRemove={message.isOwn || (source.moderation && moderator)}
     report={!message.isOwn && message.author
       ? (close) => <ReportMessageForm community={community} thread={{ base: source.base, direct: source.kind === "direct", pageSchema: source.parse.page }} message={message} onChanged={onChanged} onLink={clientLink(navigate)} onClose={close} />
       : undefined}
-    mentions={source.kind === "feed" ? { communityId: community.id, everyone: owner } : undefined}
+    mentions={source.kind === "feed" ? { communityId: community.id, everyone: moderator } : undefined}
     highlighted={highlighted} grouped={grouped} onReply={onReply} onChanged={onChanged}>
     {grouped && quotation}
     {grouped ? <>

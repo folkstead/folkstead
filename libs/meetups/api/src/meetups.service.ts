@@ -1,3 +1,4 @@
+import { canAdminister } from "#contracts/community";
 import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
@@ -119,7 +120,7 @@ function unseenNotice(now: Date) {
 
 function permissions(row: MeetupRow, actor: MeetupMember, now: Date) {
   const organizer = row.organizerId === actor.id;
-  const manager = organizer || actor.role === "owner";
+  const manager = organizer || canAdminister(actor.role);
   const open = row.status !== "cancelled";
   const upcoming = row.startAt > now;
   const beforeEnd = row.startAt.getTime() + row.durationMinutes * minute > now.getTime();

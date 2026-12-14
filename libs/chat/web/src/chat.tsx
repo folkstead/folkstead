@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from "react";
 import type { ZodType } from "zod";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPhotosOffCode, chatPhotoUploadSchema } from "@folkstead/contracts/chat";
 import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
+import { hasAdminPermission } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, EmptyState, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { api, ApiError, communityPath, openEventStream } from "#platform/web";
@@ -51,8 +52,8 @@ export type ThreadSource = {
   sharing: boolean;
   /** Photos can be sent here at all. Whether this viewer may add one now (an owner switch, the role) comes from the page's `photosEnabled`. */
   photos: boolean;
-  /** Owners can remove other members' messages. */
-  ownerRemoval: boolean;
+  /** Community moderators can remove other members' messages. */
+  moderation: boolean;
   placeholder: string;
   /** Takes the composer's place while the member cannot send. */
   composerNotice?: ReactNode;
@@ -273,7 +274,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
 
 const feedParse = { page: chatPageSchema, message: chatMessageSchema, changes: chatChangesSchema };
 
-/** A shared feed: Community Chat, or Announcements where only owners post. */
+/** A shared feed: Community Chat, or Announcements with delegated posting. */
 export function ChatPageView({ community, feed, initial, contextMessageId, navigate }: {
   community: Community;
   feed: ChatFeed;
@@ -291,12 +292,12 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     active: feed,
     messageUrl: (messageId) => feedUrl(community.slug, feed, messageId),
     parse: feedParse,
-    canPost: feed === "community" || community.membership.role === "owner",
+    canPost: feed === "community" || hasAdminPermission(community.membership, "announcements"),
     canReact: true,
     pins: true,
     sharing: feed === "community",
     photos: true,
-    ownerRemoval: true,
+    moderation: true,
     placeholder: "Message as " + community.membership.displayName,
     header: ({ pinRefresh }) => <>
       <h2>{title}</h2>

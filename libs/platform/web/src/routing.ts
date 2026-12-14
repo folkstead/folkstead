@@ -26,7 +26,7 @@ interface CommunityContext { email: string; community: Community }
 
 /** The `/c/$slug` route: a signed-in member inside one community. */
 export type CommunityParent = ParentRoute<"/secure/c/$slug", "/c/$slug", CommunityContext, { slug: string }>;
-/** The `/c/$slug/admin` route, open only to the community's owner. */
+/** The `/c/$slug/admin` route, open to the community’s owner and admins. */
 export type CommunityAdminParent = ParentRoute<"/secure/c/$slug/admin", "/c/$slug/admin", CommunityContext, { slug: string }>;
 
 /** A missing resource shows the unavailable page; any other failure shows the route's error. */

@@ -3,7 +3,36 @@ import { z } from "zod";
 export const displayNameSchema = z.string().trim().min(1, "Enter a name.").max(60);
 export const communityThemes = ["grove", "clay", "ink", "tide", "plum", "berry", "ochre", "olive", "slate"] as const;
 export const communityThemeSchema = z.enum(communityThemes);
-export const communityRoleSchema = z.enum(["owner", "member"]);
+export const communityRoles = ["owner", "admin", "member"] as const;
+export const communityRoleSchema = z.enum(communityRoles);
+export type CommunityRole = z.infer<typeof communityRoleSchema>;
+
+export const adminPermissionsSchema = z.strictObject({
+  announcements: z.boolean(),
+  settings: z.boolean(),
+  profileFields: z.boolean(),
+  activityLog: z.boolean(),
+});
+export type AdminPermissions = z.infer<typeof adminPermissionsSchema>;
+export type AdminPermission = keyof AdminPermissions;
+
+export const updateAdminPermissionSchema = z.strictObject({
+  permission: adminPermissionsSchema.keyof(),
+  allowed: z.boolean(),
+  expectedAllowed: z.boolean(),
+});
+export type UpdateAdminPermission = z.infer<typeof updateAdminPermissionSchema>;
+
+export function canAdminister(role: CommunityRole) {
+  return role === "owner" || role === "admin";
+}
+
+export function hasAdminPermission(
+  member: { role: CommunityRole; adminPermissions?: AdminPermissions | undefined },
+  permission: AdminPermission,
+) {
+  return member.role === "owner" || (member.role === "admin" && member.adminPermissions?.[permission] === true);
+}
 export const chatHistoryAccessSchema = z.enum(["all", "after-join"]);
 export const communityLogoVersionSchema = z.string().regex(/^[a-f0-9]{16}$/);
 export const expectedCommunityLogoVersionHeader = "x-expected-logo-version";
@@ -83,7 +112,7 @@ export const communitySchema = z.object({
   features: z.array(z.string()),
   // The owner's order of the movable tabs. Strings, not the enum, so an older bundle still reads a payload that names a newer area; absent or empty means record order.
   tabOrder: z.array(z.string()).optional(),
-  membership: z.object({ displayName: displayNameSchema, role: communityRoleSchema }),
+  membership: z.object({ displayName: displayNameSchema, role: communityRoleSchema, adminPermissions: adminPermissionsSchema.optional() }),
 });
 
 export const communitiesSchema = z.array(communitySchema);

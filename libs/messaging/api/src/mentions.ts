@@ -1,3 +1,5 @@
+import { canAdminister } from "#contracts/community";
+import type { CommunityRole } from "#contracts/community";
 import { BadRequestException } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import { everyoneMention, everyoneMentionError, mentionSuggestionLimit } from "#contracts/mention";
@@ -52,7 +54,7 @@ function endsWord(following: string, length: number) {
 export function resolveMentions(db: ReadDatabase, input: {
   communityId: string;
   body: string;
-  author: { role: "owner" | "member" };
+  author: { role: CommunityRole };
   place: MentionPlace;
   previous?: readonly MentionAlias[];
 }): MentionSpan[] {
@@ -72,7 +74,7 @@ export function resolveMentions(db: ReadDatabase, input: {
     const key = comparableDisplayName(alias.text);
     aliases.set(key, (aliases.get(key) ?? new Set()).add(alias.memberId));
   }
-  const mayMentionEveryone = input.author.role === "owner" && input.place !== "discussion";
+  const mayMentionEveryone = canAdminister(input.author.role) && input.place !== "discussion";
   const spans: MentionSpan[] = [];
   let taken = 0;
   for (const candidate of candidates) {

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateChatHistorySchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateCommunityTimeZoneSchema } from "#contracts/community";
+import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateAdminPermissionSchema, updateChatHistorySchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateCommunityTimeZoneSchema } from "#contracts/community";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import { updateNavigationSchema } from "#contracts/areas";
 import { updateFeatureSchema } from "#contracts/features";
@@ -55,6 +55,16 @@ export class CommunitiesController {
   create(@Req() request: Request, @Body() body: unknown) {
     const { operationKey } = validation(createOperationSchema, { operationKey: request.get(createOperationHeader) });
     return this.communities.create(platformAccount(request).id, operationKey, validation(createCommunitySchema, body));
+  }
+
+  @Get("communities/:id/settings/admin-permissions")
+  adminPermissions(@Req() request: Request, @Param("id") id: string) {
+    return this.communities.adminPermissions(platformAccount(request).id, id);
+  }
+
+  @Patch("communities/:id/settings/admin-permissions")
+  updateAdminPermission(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.communities.updateAdminPermission(platformAccount(request).id, id, validation(updateAdminPermissionSchema, body));
   }
 
   @Patch("communities/:id/settings/details")
