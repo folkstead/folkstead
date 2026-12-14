@@ -109,6 +109,32 @@ it("uses invitation history to recover when generation and the first refresh bot
   expect(button("Revoke invitation for " + row.email)?.disabled).toBe(false);
 });
 
+it("focuses Refresh invitations on cancel when revocation and the list refresh both fail", async () => {
+  const path = "/api/communities/" + first.id + "/invitations";
+  const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-17T00:00:00Z" };
+  let offline = false;
+  mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === path + "/" + row.id && options?.method === "DELETE") offline = true;
+    return offline ? new Response(null, { status: 503 }) : Response.json([row]);
+  });
+  await visit("/c/sunday-table/invitations");
+  const revoke = button("Revoke invitation for " + row.email);
+  await interact(() => revoke?.click());
+  await interact(() => button("Confirm revocation")?.click());
+  expect(revoke?.disabled).toBe(true);
+  expect(button("Confirm revocation")?.disabled).toBe(true);
+  const cancel = button("Cancel");
+  cancel?.focus();
+  await interact(() => cancel?.click());
+  expect(button("Confirm revocation")).toBeUndefined();
+  const refresh = button("Refresh invitations");
+  expect(document.activeElement).toBe(refresh);
+  offline = false;
+  await interact(() => refresh?.click());
+  expect(button("Revoke invitation for " + row.email)?.disabled).toBe(false);
+});
+
 it("hides a generated link when a revocation commits without a response", async () => {
   const path = "/api/communities/" + first.id + "/invitations";
   const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-17T00:00:00Z" };
@@ -127,6 +153,8 @@ it("hides a generated link when a revocation commits without a response", async 
   await interact(() => button("Generate invite")?.click());
   expect(button("Copy invitation")).toBeDefined();
   await interact(() => button("Revoke invitation for " + row.email)?.click());
+  expect(revoked).toBe(false);
+  await interact(() => button("Confirm revocation")?.click());
   expect(button("Copy invitation")).toBeUndefined();
   expect(container.querySelector(".member-rows .chip")?.textContent).toBe("Revoked");
 });

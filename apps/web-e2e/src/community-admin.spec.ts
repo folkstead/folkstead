@@ -116,7 +116,9 @@ test("owners manage community settings without publishing drafts or changing com
   await expect(page.getByLabel("Invitation message", { exact: true })).toHaveValue(new RegExp("join New " + name));
   await page.goto(community + "/invitations");
   await expect(page).toHaveURL(new RegExp(admin + "/members-and-invitations$"));
-  await expect(main.getByText("new-neighbor@example.test", { exact: true })).toBeVisible();
+  const invitation = main.getByText("new-neighbor@example.test", { exact: true });
+  await expect(invitation).toBeVisible();
+  await expect(invitation).toHaveCSS("font-size", "17px");
   const directory = main.getByRole("link", { name: "View member directory", exact: true });
   await expect(directory).toBeVisible();
   await directory.click();
