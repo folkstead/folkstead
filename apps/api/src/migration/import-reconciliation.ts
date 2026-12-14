@@ -1,15 +1,17 @@
 import type { ReferenceKind, SyntheticCommunity, SyntheticReference } from "./synthetic-fixtures.js";
+import type { MeetupDestinationCounts, prepareMeetupHistory } from "./import-meetups.js";
 
-type SourceKind = ReferenceKind | "members" | "passwords" | "googleLinks" | "terms";
+type SourceKind = ReferenceKind | "members" | "passwords" | "googleLinks" | "terms" | "meetups";
 
 type Reason = "invalid-community" | "target-slug-exists" | "missing-operator" | "multiple-operators" | "invalid-operator"
   | "invalid-member" | "duplicate-member-id" | "username-collision" | "email-collision" | "google-subject-collision"
   | "display-name-collision" | "invalid-reference" | "duplicate-reference" | "dangling-member-reference"
-  | "destination-write-failed" | "destination-mismatch";
+  | "destination-write-failed" | "destination-mismatch" | "undated-meetup" | "incomplete-meetup" | "duplicate-meetup-id"
+  | "unmapped-meetup-organizer" | "unmapped-reply-meetup" | "unmapped-reply-member" | "invalid-meetup-reply" | "duplicate-meetup-reply";
 
 export interface ImportIssue {
   reason: Reason;
-  source?: { kind: SourceKind; id: number };
+  source?: { kind: SourceKind; id: number } | { kind: "meetupReplies"; id: number; memberId: number };
 }
 
 function disposition(mapped: number, omitted: number, unresolved: number) {
@@ -51,19 +53,30 @@ interface ReconciledDestination {
 
 interface ImportEvidence {
   checked?: ReconciledDestination;
+  history?: ReturnType<typeof prepareMeetupHistory> | undefined;
+  checkedMeetups?: MeetupDestinationCounts | undefined;
   invalidReferences?: ReadonlySet<SyntheticReference>;
 }
 
 const emptyDestination: DestinationCounts = { communities: 0, accounts: 0, memberships: 0, mappings: 0, credentials: 0, sessions: 0 };
+const emptyMeetups: MeetupDestinationCounts = { meetups: 0, meetupMappings: 0, meetupReplies: 0, meetupAttendanceNoticesDue: 0 };
 
 export function importReport(outcome: "committed" | "dry-run" | "refused", source: SyntheticCommunity, issues: ImportIssue[], evidence: ImportEvidence = {}) {
-  const { checked, invalidReferences } = evidence;
+  const { checked, invalidReferences, history, checkedMeetups } = evidence;
+  const acceptedMeetups = outcome === "refused" ? emptyMeetups : checkedMeetups ?? emptyMeetups;
+  const meetupCounts = source.meetupHistory && history ? {
+    meetups: disposition(acceptedMeetups.meetups, history.omittedMeetups,
+      source.meetupHistory.meetups.length - acceptedMeetups.meetups - history.omittedMeetups),
+    meetupReplies: disposition(acceptedMeetups.meetupReplies, history.omittedReplies,
+      source.meetupHistory.replies.length - acceptedMeetups.meetupReplies - history.omittedReplies),
+  } : {};
   return {
     outcome,
-    counts: sourceCounts(source, outcome === "refused" ? 0 : checked?.counts.mappings ?? 0, invalidReferences),
-    issues,
+    counts: { ...sourceCounts(source, outcome === "refused" ? 0 : checked?.counts.mappings ?? 0, invalidReferences), ...meetupCounts },
+    issues: [...issues, ...(history?.issues ?? [])],
     ...(outcome === "committed" && checked ? { communityId: checked.communityId } : {}),
-    checkedDestination: checked?.counts ?? emptyDestination,
-    destination: outcome === "committed" && checked ? checked.counts : emptyDestination,
+    checkedDestination: { ...(checked?.counts ?? emptyDestination), ...(history && (checkedMeetups ?? emptyMeetups)) },
+    destination: { ...(outcome === "committed" && checked ? checked.counts : emptyDestination),
+      ...(history && (outcome === "committed" ? acceptedMeetups : emptyMeetups)) },
   };
 }

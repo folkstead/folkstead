@@ -1,0 +1,163 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import Sqlite from "better-sqlite3";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { readMigrationFiles } from "drizzle-orm/migrator";
+import { expect, it } from "vitest";
+import { z } from "zod";
+import { comparableDisplayName } from "#platform/api";
+import * as platformSchema from "#platform/api/schema";
+import { openDatabase } from "../db/database.js";
+import type { AppDatabase } from "../db/database.js";
+import * as schema from "../db/schema.js";
+import { importIdentities } from "./import-identities.js";
+import { resolveImportedMeetupId } from "./import-meetups.js";
+import { fixtureInstant, identityFixture } from "./synthetic-fixtures.js";
+import { meetupHistoryFixture } from "./synthetic-meetups.js";
+
+const { communityActivity, membership, user, passkey } = platformSchema;
+const {
+  account, communityPasswordReset, meetup, meetupRsvp, meetupWelcomeOffer, meetupWelcomeRequest, pushDevice,
+  pushJob, quickInvite, quickInvitePushEvent, session, virtueCrewIdentity, virtueCrewMeetup,
+} = schema;
+
+function triggers(sqlite: Sqlite.Database) {
+  return sqlite.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name").all();
+}
+
+function existingRows(db: AppDatabase) {
+  return {
+    owner: db.select().from(user).where(eq(user.id, "owner")).get(),
+    credentials: db.select().from(account).all(), passkeys: db.select().from(passkey).all(),
+    sessions: db.select().from(session).all(), resets: db.select().from(communityPasswordReset).all(),
+    meetup: db.select().from(meetup).where(eq(meetup.id, "garden-meetup")).get(),
+    replies: db.select().from(meetupRsvp).where(eq(meetupRsvp.communityId, "garden")).all(),
+    offers: db.select().from(meetupWelcomeOffer).all(), greetings: db.select().from(meetupWelcomeRequest).all(),
+    activity: db.select().from(communityActivity).all(), devices: db.select().from(pushDevice).all(),
+    jobs: db.select().from(pushJob).all(), inviteEvents: db.select().from(quickInvitePushEvent).all(),
+  };
+}
+
+function seedExistingRows(db: AppDatabase) {
+  const communityId = "garden";
+  const meetupId = "garden-meetup";
+  const organizerId = "garden-owner";
+  const memberId = "garden-willow";
+  const timestamps = { createdAt: fixtureInstant, updatedAt: fixtureInstant };
+  const expiresAt = new Date("2026-01-06T12:00:00.000Z");
+  db.insert(platformSchema.community).values({
+    id: communityId, slug: communityId, name: "Garden", purpose: "Grow together", guidelines: "Be kind",
+    theme: "grove", emailPolicy: "no-email-required", createdAt: fixtureInstant,
+  }).run();
+  db.insert(user).values([
+    { ...timestamps, id: "owner", name: "Owner", email: "owner@example.test", emailVerified: true },
+    { ...timestamps, id: "willow", name: "Willow", username: "willow", email: "willow@folkstead.placeholder.invalid", emailFree: true },
+  ]).run();
+  db.insert(membership).values([
+    { id: organizerId, accountId: "owner", communityId, displayName: "Owner", role: "owner", createdAt: fixtureInstant },
+    { id: memberId, accountId: "willow", communityId, displayName: "Willow", role: "member", createdAt: fixtureInstant },
+  ]).run();
+  db.insert(account).values({ ...timestamps, id: "willow-password", accountId: "willow", userId: "willow", providerId: "credential", password: "synthetic-hash" }).run();
+  db.insert(passkey).values({ id: "owner-key", userId: "owner", credentialID: "synthetic-key", publicKey: "synthetic-key", counter: 0, deviceType: "singleDevice", backedUp: false }).run();
+  db.insert(session).values({ ...timestamps, id: "owner-session", userId: "owner", token: "synthetic-session", expiresAt }).run();
+  db.insert(communityPasswordReset).values({ communityId, actorId: organizerId, subjectId: memberId, actorVersion: 1, subjectVersion: 1, tokenHash: "synthetic-reset", expiresAt }).run();
+  db.insert(meetup).values({ ...timestamps, id: meetupId, communityId, organizerId, createOperationKey: "existing-meetup", createFingerprint: "synthetic",
+    title: "Garden Meetup", description: "", startAt: expiresAt, planningZone: "UTC", durationMinutes: 45, mode: "in-person", location: "Garden", meetingUrl: "",
+    status: "confirmed", proposalRevision: 4,
+  }).run();
+  db.insert(meetupRsvp).values({ communityId, meetupId, memberId, proposalRevision: 4, answer: "yes", participationMode: "in-person", version: 1 }).run();
+  db.insert(meetupWelcomeOffer).values({ id: "garden-offer", communityId, meetupId, memberId, proposalRevision: 4 }).run();
+  db.insert(meetupWelcomeRequest).values({ id: "garden-greeting", communityId, meetupId, requesterId: organizerId, volunteerId: memberId,
+    proposalRevision: 4, status: "accepted", createdAt: fixtureInstant,
+  }).run();
+  db.update(membership).set({ displayName: "Willow Grove" }).where(eq(membership.id, memberId)).run();
+  db.insert(pushDevice).values({ id: "owner-device", accountId: "owner", sessionId: "owner-session", endpoint: "https://push.example.test/owner",
+    p256dh: "synthetic", auth: "synthetic", timeZone: "UTC", quietFrom: "22:00", quietUntil: "08:00", pausedUntil: expiresAt,
+    timingRevision: 3, directMessages: true, quickInvites: true,
+  }).run();
+  db.insert(quickInvite).values({ id: "garden-invite", communityId, organizerId: memberId, createOperationKey: "existing-invite",
+    createFingerprint: "synthetic", title: "Garden invite", mode: "in-person", startAt: expiresAt, place: "Garden", address: "",
+  }).run();
+  db.insert(quickInvitePushEvent).values({ id: "garden-event", communityId, inviteId: "garden-invite", inviteVersion: 1,
+    deviceId: "owner-device", actorId: memberId, recipientId: organizerId, kind: "posted", expiresAt,
+  }).run();
+  db.insert(pushJob).values({ id: "garden-job", category: "quick-invite", communityId, deviceId: "owner-device", actorId: memberId,
+    recipientId: organizerId, messageId: "garden-event", expiresAt, availableAt: fixtureInstant,
+  }).run();
+}
+
+it("adds Meetup history to a populated database without changing prior data or outbound jobs", () => {
+  const migrationsFolder = "apps/api/migrations";
+  const journal = z.object({ entries: z.array(z.object({ tag: z.string() })) });
+  const { entries } = journal.parse(JSON.parse(readFileSync(join(migrationsFolder, "meta/_journal.json"), "utf8")));
+  const upgrade = entries.findIndex(({ tag }) => tag.endsWith("_virtue_crew_import_meetups"));
+  expect(upgrade).toBeGreaterThan(0);
+  const directory = mkdtempSync(join(tmpdir(), "folkstead-meetup-import-upgrade-"));
+  const path = join(directory, "legacy.sqlite");
+  try {
+    const sqlite = new Sqlite(path);
+    const setup = () => {
+      try {
+        sqlite.pragma("foreign_keys = ON");
+        sqlite.function("activity_name", { deterministic: true }, (name: unknown) => typeof name === "string" ? comparableDisplayName(name) : null);
+        sqlite.exec("CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)");
+        const record = sqlite.prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)");
+        sqlite.transaction(() => {
+          for (const migration of readMigrationFiles({ migrationsFolder }).slice(0, upgrade)) {
+            for (const statement of migration.sql) sqlite.exec(statement);
+            record.run(migration.hash, migration.folderMillis);
+          }
+        })();
+        expect(sqlite.prepare("SELECT name FROM sqlite_schema WHERE name = 'virtue_crew_import_meetup'").get()).toBeUndefined();
+        const db = drizzle(sqlite, { schema: { ...platformSchema, ...schema } });
+        seedExistingRows(db);
+        const priorImport = importIdentities(db, identityFixture("second"), "commit");
+        if (!priorImport.communityId) throw new Error("Expected prior imported identities");
+        return { before: existingRows(db), priorTriggers: triggers(sqlite), priorCommunity: priorImport.communityId };
+      } finally {
+        sqlite.close();
+      }
+    };
+    const { before, priorTriggers, priorCommunity } = setup();
+    const { db, close } = openDatabase(path);
+    try {
+      expect(before.owner).toMatchObject({ status: "active", emailVerified: true, emailFree: false });
+      expect(before.activity).toHaveLength(1);
+      expect(before.jobs).toHaveLength(1);
+      expect(priorTriggers).toHaveLength(5);
+      expect(db.select().from(virtueCrewMeetup).all()).toEqual([]);
+      const source = meetupHistoryFixture();
+      const collision = importIdentities(db, { ...source, members: source.members.map((member) =>
+        member.operator ? { ...member, username: "willow" } : member) }, "commit");
+      expect(collision.outcome).toBe("refused");
+      expect(collision.issues).toContainEqual({ reason: "username-collision", source: { kind: "members", id: 1 } });
+      expect(existingRows(db)).toEqual(before);
+      const report = importIdentities(db, source, "commit");
+      if (!report.communityId) throw new Error("Expected committed Meetup history");
+      expect(report.destination).toMatchObject({ meetups: 3, meetupMappings: 3, meetupReplies: 4, meetupAttendanceNoticesDue: 0, accounts: 4, credentials: 0 });
+      expect(existingRows(db)).toEqual(before);
+      expect(triggers(db.$client)).toEqual(priorTriggers);
+      expect(db.select().from(virtueCrewIdentity).where(eq(virtueCrewIdentity.communityId, priorCommunity)).all()).toHaveLength(4);
+      expect(resolveImportedMeetupId(db, priorCommunity, 24)).toBeUndefined();
+      const mapped = resolveImportedMeetupId(db, report.communityId, 24);
+      if (!mapped) throw new Error("Expected a Meetup mapping in the new community");
+      expect(db.select().from(meetup).where(eq(meetup.id, mapped)).get()).toMatchObject({ communityId: report.communityId, proposalRevision: 3 });
+      expect(db.select({ revision: meetupRsvp.proposalRevision }).from(meetupRsvp).where(eq(meetupRsvp.meetupId, mapped))
+        .orderBy(meetupRsvp.proposalRevision).all()).toEqual([{ revision: 1 }, { revision: 3 }]);
+      expect(importIdentities(db, source, "commit").issues).toContainEqual({ reason: "target-slug-exists" });
+      expect(db.select().from(virtueCrewMeetup).all()).toHaveLength(3);
+      db.update(membership).set({ displayName: "Willow Orchard" }).where(eq(membership.id, "garden-willow")).run();
+      expect(db.select().from(communityActivity).all()).toHaveLength(2);
+      db.update(membership).set({ status: "suspended" }).where(eq(membership.id, "garden-willow")).run();
+      expect(db.select().from(meetupWelcomeOffer).all()).toEqual([]);
+      expect(db.select().from(meetupWelcomeRequest).get()).toMatchObject({ status: "ended" });
+      expect(db.$client.pragma("foreign_key_check")).toEqual([]);
+    } finally {
+      close();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

@@ -9,6 +9,7 @@ import { community, membership, passkey, user } from "#platform/api/schema";
 import type { AppDatabase } from "../db/database.js";
 import { account, session } from "../db/schema/auth.js";
 import { virtueCrewIdentity } from "../db/schema/virtue-crew-import.js";
+import { prepareMeetupHistory, writeMeetupHistory } from "./import-meetups.js";
 import { importReport } from "./import-reconciliation.js";
 import type { ImportIssue } from "./import-reconciliation.js";
 import { fixtureInstant } from "./synthetic-fixtures.js";
@@ -137,10 +138,11 @@ class Rollback extends Error {
 
 /** Takes a built-in synthetic fixture and an isolated, already migrated destination. */
 export function importIdentities(db: AppDatabase, source: SyntheticCommunity, mode: "commit" | "dry-run") {
+  const history = source.meetupHistory && prepareMeetupHistory(source.meetupHistory, new Set(source.members.map(({ id }) => id)));
   try {
     return db.transaction((tx) => {
       const { issues, invalidReferences, members } = validate(tx, source);
-      if (issues.length > 0) return importReport("refused", source, issues, { invalidReferences });
+      if (issues.length > 0 || history?.duplicate) return importReport("refused", source, issues, { invalidReferences, history });
 
       const communityId = randomUUID();
       tx.insert(community).values({
@@ -165,18 +167,20 @@ export function importIdentities(db: AppDatabase, source: SyntheticCommunity, mo
         }).run();
       }
 
+      const meetups = history && writeMeetupHistory(tx, communityId, history);
       const checked = reconcile(tx, communityId, members);
+      const evidence = { checked, history, checkedMeetups: meetups?.counts };
       const { counts } = checked;
       if (!checked.locked || counts.communities !== 1 || counts.accounts !== members.length || counts.memberships !== members.length
-        || counts.mappings !== members.length || counts.credentials !== 0 || counts.sessions !== 0) {
-        throw new Rollback(importReport("refused", source, [{ reason: "destination-mismatch" }], { checked }));
+        || counts.mappings !== members.length || counts.credentials !== 0 || counts.sessions !== 0 || meetups?.matches === false) {
+        throw new Rollback(importReport("refused", source, [{ reason: "destination-mismatch" }], evidence));
       }
-      if (mode === "dry-run") throw new Rollback(importReport("dry-run", source, [], { checked }));
-      return importReport("committed", source, [], { checked });
+      if (mode === "dry-run") throw new Rollback(importReport("dry-run", source, [], evidence));
+      return importReport("committed", source, [], evidence);
     });
   } catch (error) {
     if (error instanceof Rollback) return error.report;
-    if (error instanceof Sqlite.SqliteError) return importReport("refused", source, [{ reason: "destination-write-failed" }]);
+    if (error instanceof Sqlite.SqliteError) return importReport("refused", source, [{ reason: "destination-write-failed" }], { history });
     throw error;
   }
 }

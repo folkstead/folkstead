@@ -1,3 +1,5 @@
+import type { SyntheticMeetupHistory } from "./synthetic-meetups.js";
+
 export interface SyntheticMember {
   id: number;
   username: string;
@@ -24,6 +26,7 @@ export interface SyntheticCommunity {
   name: string;
   members: readonly SyntheticMember[];
   references: readonly SyntheticReference[];
+  meetupHistory?: SyntheticMeetupHistory;
 }
 
 export const fixtureInstant = new Date("2026-01-05T12:00:00.000Z");
