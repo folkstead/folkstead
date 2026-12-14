@@ -1,9 +1,9 @@
 # UI hierarchy and consistency
 
-**Status:** proposed
+**Status:** complete
 
 This app-wide review follows the [visual foundation](visual-foundation.md).
-The Home study sets the direction. All implementation remains proposed.
+The approved Home study set the direction for the eight merged slices.
 
 [Planning index](../plans.md)
 
@@ -31,6 +31,10 @@ changing its screens.
 1. On 2026-12-13 the user chose the Proposed Home study. Keep the warm canvas
    and serif page identity, quiet the category label and give the featured
    event and its start time greater prominence.
+2. Choose heading levels for the document outline. Use shared type roles
+   for emphasis and let links inherit the heading's size and weight. Give
+   loading titles the same role as loaded titles. Keep field-specific
+   instructions and errors with the input. [Shared type and spacing #297](https://github.com/folkstead/folkstead/pull/297)
 
 ## Proposed visual rules
 
