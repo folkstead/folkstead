@@ -180,7 +180,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
             <InlineError id="join-consent-error">{consentError}</InlineError>
           </div>
           <InlineError>{status.message}</InlineError>
-          {needsRecovery && <InlineError>Add a verified email or a passkey in <Link to="/account/sign-in">Sign-in Settings</Link>, then return to this invitation.</InlineError>}
+          {needsRecovery && <InlineError>Add a verified email or a passkey in <Link to="/account/sign-in">Sign-in Methods</Link>, then return to this invitation.</InlineError>}
           {needsRefresh && <div><Button type="button" variant="secondary" disabled={pending} pending={pending && reloading} onClick={() => void run(async (isCurrent) => {
             setReloading(true);
             await refreshGuidelines(isCurrent);
