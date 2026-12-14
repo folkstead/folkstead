@@ -615,32 +615,24 @@ expiry, history, isolation, and the Chat card after cancellation.
 
 ## 12. Activity ideas
 
-- **Status:** in progress
+- **Status:** merged in #320
 - **Depends on:** meetups-and-chat/1
 - **Parity:** P4, H5
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Members suggest activities under Meetups, show interest privately, and offer to
+organize. **Create Meetup from idea** fills the proposal's title and description
+and links the saved Meetup to the idea. Home links to up to three open ideas
+with interest.
 
-Use the **Activity ideas** scene in the [selected mockup](mockups/meetup-follow-ups/9.html).
+Rules:
 
-Reference: [`activity-ideas.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/activity-ideas.ts).
-
-**Outcome** A member floats an idea before anyone picks a date. Others show
-interest, someone offers to organize, and the idea becomes a Meetup.
-
-- Its own page under Meetups (decision 18). A title and an optional
-  description.
-- **I'm interested** with a count, and **I can organize**.
-- **Create Meetup from idea** opens the Meetup form with the title and
-  description filled in, and links the Meetup back to the idea. Interest is
-  not a reply; members reply to the Meetup separately.
-- An idea closes when its author closes it, when it becomes a Meetup, or after
-  30 days.
-- Ideas gaining interest show on Home.
-
-**Verify** Interest and volunteering by competing members, conversion that
-links once, expiry at 30 days, and isolation.
+- Activity Ideas uses the community's Meetups switch and active membership.
+  Interest exposes only the count and the viewer's own choice.
+- Only the author can close an idea early. Otherwise it closes on conversion
+  or expires after 30 days.
+- One current volunteer can convert the idea. The proposal and its link are
+  saved together, and a retry reuses the proposal. Everyone replies separately.
 
 ## 13. Shared Meetup photos
 
