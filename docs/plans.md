@@ -48,6 +48,7 @@ Upshot's [plan format](https://github.com/octadecimal/upshot/blob/main/reference
 | [Communities Dashboard](plans/communities-dashboard.md) | Reviewing Meetup priorities, unread Announcements, or unread Community Chat across active memberships, or the dashboard layout |
 | [Community Dashboard](plans/community-dashboard.md) | Reviewing Home, Meetup priorities, unread Announcements and Chat, or Meetup updates on Home, or planning catch-up within one community |
 | [Community switcher](plans/community-switcher.md) | Changing how members move between communities, the header switcher, or cross-community unread counts |
+| [Sticky breadcrumbs](plans/sticky-breadcrumbs.md) | Adding or changing parent navigation in the sticky header on nested community pages |
 | [Open your last community on launch](plans/last-community-on-launch.md) | Changing what opens on launch or after sign-in, the header brand link, or the remembered community |
 | [Help and community pages](plans/help-and-community-pages.md) | Planning the Help page, an owner's own questions, or owner-written community pages |
 | [Community Admin](plans/community-admin.md) | Planning member access, field privacy, ownership transfer, or appearance, including display mode |
