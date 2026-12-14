@@ -208,7 +208,10 @@ The `master` run reuses the merge queue's verdict (Option B, #159, fixed in
 
 ### 14. Run plan mockups through docs-only CI
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-13.
 
 **Outcome** A pull request containing Markdown, documentation images, and
 single-file HTML plan mockups reaches green CI in about 20 seconds under normal runner
