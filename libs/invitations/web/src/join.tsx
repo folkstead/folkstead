@@ -10,18 +10,16 @@ import { api, ApiError, CommunityPreview, jsonPost, SignOut, useAction } from "#
 
 export function InvitationUnavailable({ token }: { token: string }) {
   return (
-    <>
-      <div className="status-page">
-        <PageHeader title="This invitation is unavailable.">It may have expired, been used, or been sent to a different email address.</PageHeader>
-        <div className="stack">
-          <p className="hint">Sign in with the verified email that received the invitation, or ask the sender for a new link.</p>
-          <div className="row">
-            <SignOut next={"/invitations/" + encodeURIComponent(token)} label="Sign in with a different account" variant="secondary" />
-            <Button asChild variant="secondary"><Link to="/communities">Your Communities</Link></Button>
-          </div>
+    <div className="status-page account-page">
+      <PageHeader title="This invitation is unavailable.">It may have expired, been used, or been sent to a different email address.</PageHeader>
+      <div className="stack">
+        <p>Sign in with the verified email that received the invitation, or ask the sender for a new link.</p>
+        <div className="row">
+          <SignOut next={"/invitations/" + encodeURIComponent(token)} label="Sign in with a different account" variant="secondary" />
+          <Button asChild variant="secondary"><Link to="/communities">Your Communities</Link></Button>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -37,6 +35,7 @@ export function JoinPage({ token, preview, onJoined }: {
   const [refreshed, setRefreshed] = useState<InvitationPreview>();
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const { pending, status, setStatus, run } = useAction();
   const current = refreshed ?? preview;
 
@@ -76,6 +75,7 @@ export function JoinPage({ token, preview, onJoined }: {
       return;
     }
     void run(async (isCurrent) => {
+      setReloading(false);
       try {
         const community = await api("/api" + destination + "/accept", communitySchema, jsonPost(parsed.data));
         if (isCurrent()) {
@@ -98,33 +98,38 @@ export function JoinPage({ token, preview, onJoined }: {
   const nameError = status.fields.displayName?.[0];
   const consentError = status.fields.guidelinesAccepted?.[0];
   return (
-    <>
+    <div className="account-page">
       <PageHeader eyebrow="You’re invited" title={"A seat at " + current.name + "."}>{current.purpose}</PageHeader>
       <div className="layout">
         <form className="panel form-stack" onSubmit={join} aria-busy={pending} data-release-editing={Boolean(displayName || consent) || pending || undefined}>
           <Field label="Your name here" hint="This profile is visible only within this community." error={nameError}
             controlProps={{ name: "displayName", value: displayName, onChange: (event) => setDisplayName(event.target.value), required: true, maxLength: 60, disabled: pending }} />
           <hr className="rule" />
-          <section>
+          <section className="join-guidelines">
             <h2>Our Guidelines</h2>
             {needsRefresh ? <p>The community guidelines changed. Load the latest guidelines before joining.</p> : <p className="reading-text">{current.guidelines}</p>}
           </section>
           {/* Absent while the community has Chat off, so nothing describes Chat. */}
-          {current.chatHistory && <p className="hint">{current.chatHistory === "all"
+          {current.chatHistory && <p>{current.chatHistory === "all"
             ? "You’ll be able to read messages sent before you joined. Your unread count starts when you join."
             : "You’ll see messages sent after you join."}</p>}
-          <label className="check check-row">
-            <input type="checkbox" name="guidelinesAccepted" required checked={consent === current.guidelines} disabled={pending || needsRefresh}
-              onChange={(event) => setConsent(event.target.checked ? current.guidelines : undefined)} aria-invalid={!!consentError} aria-describedby={consentError ? "join-consent-error" : undefined} />
-            <span>I agree to these community guidelines.</span>
-          </label>
-          <InlineError id="join-consent-error">{consentError}</InlineError>
+          <div className="field">
+            <label className="check check-row">
+              <input type="checkbox" name="guidelinesAccepted" required checked={consent === current.guidelines} disabled={pending || needsRefresh}
+                onChange={(event) => setConsent(event.target.checked ? current.guidelines : undefined)} aria-invalid={!!consentError} aria-describedby={consentError ? "join-consent-error" : undefined} />
+              <span>I agree to these community guidelines.</span>
+            </label>
+            <InlineError id="join-consent-error">{consentError}</InlineError>
+          </div>
           <InlineError>{status.message}</InlineError>
-          {needsRefresh && <div><Button type="button" variant="secondary" disabled={pending} onClick={() => void run(refreshGuidelines)}>Reload guidelines</Button></div>}
-          <Button type="submit" disabled={pending || needsRefresh}>Join community</Button>
+          {needsRefresh && <div><Button type="button" variant="secondary" disabled={pending} pending={pending && reloading} onClick={() => void run(async (isCurrent) => {
+            setReloading(true);
+            await refreshGuidelines(isCurrent);
+          })}>Reload guidelines</Button></div>}
+          <Button type="submit" disabled={needsRefresh || pending} pending={pending && !reloading}>Join community</Button>
         </form>
         <CommunityPreview name={current.name} purpose={current.purpose} />
       </div>
-    </>
+    </div>
   );
 }
