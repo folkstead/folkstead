@@ -9,12 +9,12 @@ const allowedElements = ["p", "br", "strong", "em", "del", "code", "pre", "block
 const plainPlugins = [remarkMessageMarkdown, remarkBreaks];
 const noMentions: readonly MessageMention[] = [];
 const safeAddress = /^(?:https?:|mailto:)/iu;
+const meetupAddress = /^\/c\/[a-z0-9]+(?:-[a-z0-9]+)*\/meetups\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
 
-// Only web and mail addresses become links. Anything else, such as
-// `javascript:` or `data:`, relative, or protocol-relative, has no link at all.
-function messageUrl(url: string) {
+// Allow web and mail addresses and the local Meetup detail route used by imported shares.
+function messageUrl(url: string, attribute: string) {
   const trimmed = url.trim();
-  return safeAddress.test(trimmed) ? trimmed : "";
+  return safeAddress.test(trimmed) || (attribute === "href" && meetupAddress.test(trimmed)) ? trimmed : "";
 }
 
 function MessageLink({ href, children }: { href: string | undefined; children: ReactNode }) {

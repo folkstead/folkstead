@@ -15,14 +15,14 @@ import type { Database, SessionAuth } from "#platform/api";
  * Discussions and Meetups as the `CHAT_SHAREABLES` implementers (a spec may pass another list). A feature library's own
  * specs cannot assemble these, so the specs that need them live in the app and serve this with `openFeatureTestApp`.
  */
-export function chatWithSharers(db: Database, auth: SessionAuth, shareables?: DynamicModule): DynamicModule[] {
+export function chatWithSharers(db: Database, auth: SessionAuth, shareables?: DynamicModule, databasePath = ":memory:"): DynamicModule[] {
   const posts = ChatPostsModule.register();
   const meetups = MeetupsModule.register(db, auth, posts, memberExtensions(), ScheduledPostsModule.register(db, posts));
-  const photos = MessagePhotosModule.register(db, { databasePath: ":memory:" });
+  const photos = MessagePhotosModule.register(db, { databasePath });
   const conversations = ConversationsModule.register(db, auth, photos);
   const directMessages = DirectMessagesModule.register(db, auth, photos);
   const sharing = shareables ?? chatShareablesFrom([conversations, meetups], [DiscussionsShareable, MeetupsShareable]);
-  const chat = ChatModule.register(db, auth, { databasePath: ":memory:", staffEmails: [] }, sharing);
+  const chat = ChatModule.register(db, auth, { databasePath, staffEmails: [] }, sharing);
   const communities = CommunitiesModule.register(db, auth, tmpdir(), areaSourcesFrom([chat], [ChatAreaSource]));
   return [meetups, conversations, directMessages, chat, communities];
 }
