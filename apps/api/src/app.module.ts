@@ -20,6 +20,7 @@ import { ConversationsModule, DiscussionsShareable } from "#discussions/api";
 import { chatShareablesFrom } from "#messaging/api";
 import { chatPhotoMaxBytes } from "#chat/contracts";
 import { profilePhotoMaxBytes } from "#contracts/profile-photo";
+import { communityHelpBodyLimit } from "#contracts/community-help";
 import { openDatabase } from "./db/database.js";
 import { InvitationsModule } from "#invitations/api";
 import { activityIdeasLifecycle, MeetupsAreaSource, MeetupsModule, MeetupsShareable } from "#meetups/api";
@@ -151,6 +152,9 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
   async function flushMail() { await Promise.allSettled(backgroundMail); }
   const admission = config.demo ? demoAdmission(flushMail) : undefined;
   if (admission) server.use("/api", admission.middleware);
+  // One save can hold a full list of multilingual answers, beyond the default JSON limit.
+  server.put("/api/communities/:id/settings/help", express.json({ limit: communityHelpBodyLimit }));
+
   const rawLogo = express.raw({ type: () => true, limit: logoMaxBytes, inflate: false });
   server.put("/api/communities/:id/logo", (request, response, next) => {
     rawLogo(request, response, (error?: unknown) => {

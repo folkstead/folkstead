@@ -2,6 +2,7 @@ import { Link, notFound } from "@tanstack/react-router";
 import { Suspense, useContext, useState } from "react";
 import { chatHistorySettingSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
+import { communityHelpSettingsSchema } from "@folkstead/contracts/community-help";
 import { areaOn } from "@folkstead/contracts/areas";
 import { featureRecords, featureSettingsSchema } from "@folkstead/contracts/features";
 import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "@folkstead/contracts/chat-reports";
@@ -28,6 +29,11 @@ export { AdminSection, CelebrationsPage, CommunityAdminPage, PrivacyAndAccessPag
 export { FeaturesPage } from "./features";
 export { NavigationPage } from "./navigation";
 export { AppearancePage, CommunityDetailsPage } from "./community-settings";
+export { HelpQuestionsPage } from "./help-questions";
+
+export function loadHelpQuestions(communityId: string, signal: AbortSignal) {
+  return api(communityPath(communityId) + "/settings/help", communityHelpSettingsSchema, { signal, cache: "no-store" }).catch(routeResourceError);
+}
 
 /** A page that does not exist answers as one. `notFound` throws, but its type does not say so. */
 function unavailable(): never {

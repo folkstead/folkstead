@@ -3,6 +3,7 @@ import type { ParsedLocation } from "@tanstack/react-router";
 import { cloneElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { communitiesSchema, communitySchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
+import { communityHelpSchema } from "@folkstead/contracts/community-help";
 import { hasFeature } from "@folkstead/contracts/features";
 import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
@@ -10,7 +11,7 @@ import { Button, ChevronIcon, PageHeader, Toast } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { PageTitleContext, StickyHeightContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
 import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
-import { accountStorageKey, api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, RouteFailure, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
+import { accessDenied, accountStorageKey, api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, RouteFailure, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
 import type { AccountSession } from "#platform/web";
 import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "#community-admin/web/shell";
 import { attendancePrivacy, meetupRoutes } from "#meetups/web/shell";
@@ -448,9 +449,16 @@ const community = createRoute({
 const communityHelp = createRoute({
   getParentRoute: () => community,
   path: "/help",
+  loader: ({ context, abortController }) => api(communityPath(context.community.id) + "/help", communityHelpSchema, {
+    signal: abortController.signal, cache: "no-store",
+  }).then(({ questions }) => questions).catch((error: unknown) => {
+    if (abortController.signal.aborted) throw error;
+    if (accessDenied(error)) notFound({ throw: true });
+    return null;
+  }),
   component: function CommunityHelp() {
     const { community: current } = communityHelp.useRouteContext();
-    return <HelpPage communityName={current.name} />;
+    return <HelpPage communityName={current.name} questions={communityHelp.useLoaderData()} />;
   },
 });
 

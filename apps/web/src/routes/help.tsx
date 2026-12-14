@@ -1,11 +1,28 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
-import { PageHeader } from "@folkstead/ui/controls";
+import type { CommunityHelpQuestion } from "@folkstead/contracts/community-help";
+import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { useAction } from "#platform/web";
 import { helpTopics } from "./help-content";
 
-export function HelpPage({ communityName }: { communityName?: string }) {
+const communityTopicId = "community-questions";
+const communityAnswerId = (id: string) => `community-question-${id}`;
+
+export function HelpPage({ communityName, questions }: { communityName?: string; questions?: readonly CommunityHelpQuestion[] | null }) {
   const { hash, pathname } = useRouterState({ select: (state) => state.location });
+  const router = useRouter();
+  const retry = useAction();
   const content = useRef<HTMLDivElement>(null);
+  const localTargetAvailable = hash === communityTopicId ? !!questions?.length : !!questions?.some(({ id }) => communityAnswerId(id) === hash);
+  const topics = communityName && questions?.length ? [{
+    id: communityTopicId,
+    title: communityName,
+    questions: questions.map(({ id, question, answer }) => ({
+      id: communityAnswerId(id),
+      question,
+      answer: <p className="whitespace-pre-wrap wrap-anywhere">{answer}</p>,
+    })),
+  }, ...helpTopics] : helpTopics;
 
   useEffect(() => {
     const target = document.getElementById(hash);
@@ -14,7 +31,7 @@ export function HelpPage({ communityName }: { communityName?: string }) {
     if (question) question.open = true;
     target.focus({ preventScroll: true });
     target.scrollIntoView();
-  }, [hash, pathname]);
+  }, [hash, pathname, localTargetAvailable]);
 
   return (
     <>
@@ -22,20 +39,24 @@ export function HelpPage({ communityName }: { communityName?: string }) {
         Each community chooses which features to use. On a phone, look under <strong>More</strong> for pages that aren’t in the bottom bar.
       </PageHeader>
       <div className="stack max-w-prose" ref={content}>
+        {questions === null && <div className="stack-tight">
+          <InlineError>Community questions are unavailable.</InlineError>
+          <div><Button variant="secondary" pending={retry.pending} onClick={() => void retry.run(() => router.invalidate())}>Try again</Button></div>
+        </div>}
         <nav aria-label="Help topics">
           <ul className="flex flex-wrap gap-x-4">
-            {helpTopics.map(({ id, title }) => (
+            {topics.map(({ id, title }) => (
               <li key={id}><Link to="." activeOptions={{ includeHash: true }} hash={id} className="inline-flex min-h-11 items-center">{title}</Link></li>
             ))}
           </ul>
         </nav>
-        {helpTopics.map(({ id, title, questions }) => (
+        {topics.map(({ id, title, questions }) => (
           <section className="panel" key={id} aria-labelledby={id}>
             <h2 id={id} tabIndex={-1}>{title}</h2>
             <div className="divide-y divide-border">
               {questions.map(({ id: answerId, question, answer }) => (
                 <details key={answerId}>
-                  <summary id={answerId} className="min-h-11 cursor-pointer rounded-sm py-3 font-semibold">{question}</summary>
+                  <summary id={answerId} className="min-h-11 cursor-pointer rounded-sm py-3 font-semibold wrap-anywhere">{question}</summary>
                   <div className="stack-tight">
                     {answer}
                     <div><Link to="." activeOptions={{ includeHash: true }} hash={answerId} className="inline-flex min-h-11 items-center" aria-label={`Link to this answer: ${question}`}>Link to this answer</Link></div>
