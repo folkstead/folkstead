@@ -236,7 +236,7 @@ it("keeps the page on screen, busy, while Try again retries a failed refresh", a
 it("sends a signed-out member to sign-in when the dashboard request answers 401", async () => {
   let signedOut = false;
   vi.stubGlobal("fetch", vi.fn((path: string) => {
-    if (path === "/api/session") return Promise.resolve(signedOut ? new Response(null, { status: 401 }) : Response.json({ email: "north@example.test" }));
+    if (path === "/api/session") return Promise.resolve(signedOut ? new Response(null, { status: 401 }) : Response.json({ id: "north", email: "north@example.test" }));
     if (path === dashboardApi) {
       signedOut = true;
       return Promise.resolve(new Response(null, { status: 401 }));

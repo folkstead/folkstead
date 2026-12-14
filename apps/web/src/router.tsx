@@ -10,7 +10,8 @@ import { Button, ChevronIcon, PageHeader, Toast } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { PageTitleContext, StickyHeightContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
 import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
-import { api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, RouteFailure, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
+import { accountStorageKey, api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, RouteFailure, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
+import type { AccountSession } from "#platform/web";
 import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "#community-admin/web/shell";
 import { attendancePrivacy, meetupRoutes } from "#meetups/web/shell";
 import { chatRoutes, messageMemberAction } from "#chat/web/shell";
@@ -58,7 +59,7 @@ function RouteProgress() {
 function Shell() {
   const { notice, setNotice } = useNotice();
   const router = useRouter();
-  const email = useMatch({ from: secure.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.email : undefined });
+  const session = useMatch({ from: secure.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.session : undefined });
   const pending = useRouterState({ select: (state) => state.status === "pending" });
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const shellRef = useRef<HTMLDivElement>(null);
@@ -66,9 +67,9 @@ function Shell() {
   const mainRef = useRef<HTMLElement>(null);
   const [announcement, setAnnouncement] = useState("");
   const currentCommunity = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community : undefined });
-  const signedIn = email !== undefined;
+  const signedIn = session !== undefined;
   const scrolled = useScrolled();
-  const titleStore = useMemo(createPageTitleStore, [pathname, email, currentCommunity?.id]);
+  const titleStore = useMemo(createPageTitleStore, [pathname, session?.id, currentCommunity?.id]);
   // A chat page lays out its own header and scrolls inside itself, so it never hands its title to the bar.
   const reportTitle = useCallback((handoff: PageTitleHandoff | undefined) => {
     if (handoff && mainRef.current?.querySelector(".chat-page")) return;
@@ -115,18 +116,18 @@ function Shell() {
   useEffect(() => {
     // A confirmation belongs to the community and session that produced it.
     setNotice("");
-  }, [activeCommunity, signedIn, setNotice]);
+  }, [activeCommunity, session?.id, setNotice]);
   return (
     <NoticeContext.Provider value={setNotice}>
       <PageTitleContext.Provider value={reportTitle}>
         <div className="shell" ref={shellRef} data-scrolled={scrolled ? "" : undefined}>
-          {accountWork.map(({ id, Work }) => <Work key={id} email={email} />)}
+          {accountWork.map(({ id, Work }) => <Work key={id} account={session && accountStorageKey(session)} />)}
           <a className="skip-link" href="#main" onClick={(event) => {
             event.preventDefault();
             // The page title, not <main>, so the next Tab reaches the page content and skips the community tabs.
             (mainRef.current?.querySelector("h1") ?? mainRef.current)?.focus();
           }}>Skip to content</a>
-          <TopBar email={email} current={currentCommunity} titles={titleStore} />
+          <TopBar session={session} current={currentCommunity} titles={titleStore} />
           <RouteProgress />
           <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
             <CommunityTabsRefContext.Provider value={tabsRef}>
@@ -146,7 +147,7 @@ function Shell() {
  * The sticky top bar. Its slot keeps the bar's full height, so the bar can shrink on scroll without moving the page.
  * On a phone, once the page title has scrolled under the bar the bar shows it, with the page's opted-in action.
  */
-function TopBar({ email, current, titles }: { email: string | undefined; current: Community | undefined; titles: PageTitleStore }) {
+function TopBar({ session, current, titles }: { session: AccountSession | undefined; current: Community | undefined; titles: PageTitleStore }) {
   const handoff = usePageTitleHandoff(titles);
   const phone = useMediaQuery("(max-width: 620px)");
   const shown = phone && handoff?.hidden ? handoff : undefined;
@@ -173,15 +174,15 @@ function TopBar({ email, current, titles }: { email: string | undefined; current
           {/* The page's own heading stays the one page title; this copy is only a visual handoff. */}
           {shown && !breadcrumb && <span className="topbar-title" aria-hidden="true">{shown.title}</span>}
           {phone && breadcrumb && <Breadcrumb handoff={breadcrumb} phone />}
-          {email !== undefined && <CommunitySwitcher email={email} current={current} />}
+          {session && <CommunitySwitcher accountId={session.id} current={current} />}
           {!phone && breadcrumb && <Breadcrumb handoff={breadcrumb} phone={false} />}
         </div>
         <div className="topbar-actions">
-          {email !== undefined ? <>
+          {session ? <>
             {action}
             <nav className="account-nav" aria-label="Account">
               <DisplayModeControl />
-              <AccountMenu email={email} />
+              <AccountMenu key={session.id} email={session.email} />
             </nav>
           </> : <>
             {action}
@@ -355,14 +356,14 @@ const resetPassword = createRoute({
 const secure = createRoute({
   getParentRoute: () => root,
   id: "secure",
-  context: () => ({ verifiedSession: verifiedPage<string>() }),
+  context: () => ({ verifiedSession: verifiedPage<AccountSession>() }),
   beforeLoad: async ({ location, abortController, context, preload }) => {
     const reused = context.verifiedSession.reuse(location, preload);
-    if (reused !== undefined) return { email: reused };
+    if (reused !== undefined) return { session: reused };
     try {
-      const { email } = await api("/api/session", sessionSchema, { signal: abortController.signal, cache: "no-store" });
-      context.verifiedSession.remember(location, preload, email);
-      return { email };
+      const session = await api("/api/session", sessionSchema, { signal: abortController.signal, cache: "no-store" });
+      context.verifiedSession.remember(location, preload, session);
+      return { session };
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         const helpDestination = location.pathname + (location.hash ? "#" + location.hash : "");
@@ -392,8 +393,9 @@ const index = createRoute({
   path: "/",
   beforeLoad: async ({ context, abortController, preload }) => {
     // A preload must not read or forget anything. If the list cannot load, Your Communities shows its own retry and the record stays.
-    const active = preload || rememberedCommunityId(context.email) === undefined ? undefined : await launchCommunities(abortController.signal);
-    const slug = active && launchSlug(context.email, active);
+    const storageKey = accountStorageKey(context.session);
+    const active = preload || rememberedCommunityId(storageKey) === undefined ? undefined : await launchCommunities(abortController.signal);
+    const slug = active && launchSlug(storageKey, active);
     if (slug === undefined) redirect({ to: "/communities", replace: true, throw: true });
     else redirect({ to: "/c/$slug/home", params: { slug }, replace: true, throw: true });
   },
@@ -425,10 +427,11 @@ const community = createRoute({
     return { community: current };
   },
   component: function CurrentCommunity() {
-    const { community: current, email } = community.useRouteContext();
+    const { community: current, session } = community.useRouteContext();
+    const storageKey = accountStorageKey(session);
     // Even when the page inside is unavailable, opening the community makes it the one a launch returns to.
-    useEffect(() => rememberLastCommunity(email, current.id), [email, current.id]);
-    return <CommunityFrame key={current.id} community={current} />;
+    useEffect(() => rememberLastCommunity(storageKey, current.id), [storageKey, current.id]);
+    return <CommunityFrame key={session.id + "/" + current.id} community={current} />;
   },
 });
 
@@ -449,8 +452,8 @@ const home = createRoute({
     await Promise.allSettled(homeDownloads(context.community).map(({ part }) => part.load()));
   },
   component: function Home() {
-    const { community: current, email } = home.useRouteContext();
-    return <CommunityHomePage key={email + "/" + current.id + "/" + current.membership.role} community={current} email={email} />;
+    const { community: current, session } = home.useRouteContext();
+    return <CommunityHomePage key={session.id + "/" + current.id + "/" + current.membership.role} community={current} accountId={session.id} />;
   },
 });
 

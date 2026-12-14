@@ -41,7 +41,7 @@ beforeEach(() => {
   root = createRoot(container);
   server.detail = meetup;
   fetcher = vi.fn<typeof fetch>((input) => Promise.resolve(
-    input === "/api/session" ? Response.json({ email: "a@x.com" }) : Response.json(server.detail),
+    input === "/api/session" ? Response.json({ id: "account-a", email: "a@x.com" }) : Response.json(server.detail),
   ));
   vi.stubGlobal("fetch", fetcher);
 });
@@ -161,7 +161,7 @@ describe("choosing a reason", () => {
     await answer("no");
     await tap(labels.place);
     fetcher.mockImplementation((input, init) => Promise.resolve(
-      input === "/api/session" ? Response.json({ email: "a@x.com" })
+      input === "/api/session" ? Response.json({ id: "account-a", email: "a@x.com" })
         : init?.method === "PUT" ? Response.json({ code: "INVALID_INPUT", fieldErrors: { declineReason: ["Online meetups have no place to change."] } }, { status: 400 })
           : Response.json(server.detail),
     ));

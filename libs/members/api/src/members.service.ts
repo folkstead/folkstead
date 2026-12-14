@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
 import type { MemberAccessEntry, MemberAccessList, MemberDirectory, UpdateMemberAccess } from "#members/contracts";
-import { activeCommunityMember, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, requireFeature } from "#platform/api";
+import { activeCommunityMember, findActivePlatformAccount, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, requireFeature } from "#platform/api";
 import type { Database, FeatureRow } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
 
@@ -98,8 +98,7 @@ export class MembersService {
         role: membership.role,
         status: membership.status,
         accessVersion: membership.accessVersion,
-        emailVerified: user.emailVerified,
-        accountStatus: user.status,
+        accountId: membership.accountId,
       }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(and(
         eq(membership.communityId, communityId), eq(membership.id, membershipId),
       )).get();
@@ -107,7 +106,7 @@ export class MembersService {
       if (target.accessVersion !== input.expectedAccessVersion || target.status === input.status) {
         throw new ConflictException({ code: "MEMBER_ACCESS_STALE" });
       }
-      if (input.status === "active" && (!target.emailVerified || target.accountStatus !== "active")) {
+      if (input.status === "active" && !findActivePlatformAccount(tx, target.accountId)) {
         throw new ConflictException({ code: "MEMBER_ACCESS_UNAVAILABLE" });
       }
       const accessVersion = target.accessVersion + 1;

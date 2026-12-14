@@ -7,7 +7,7 @@ import { expect } from "vitest";
 import { createApp } from "../app.module.js";
 import type { PlatformAuth } from "../auth/auth.js";
 import { InvitationEnrollment } from "../auth/invitation-enrollment.js";
-import { AREA_SOURCES } from "#communities/api";
+import { AREA_SOURCES, CommunitiesService } from "#communities/api";
 import type { AreaSource } from "#communities/api";
 import { AttendanceNotices } from "#meetups/api";
 import { AUTH, MemberLifecycle, ScheduledPosts } from "#platform/api";
@@ -84,6 +84,7 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; na
     directory,
     auth() { return runtime.app.get<symbol, PlatformAuth>(AUTH, { strict: false }); },
     invitationEnrollment() { return runtime.app.get(InvitationEnrollment, { strict: false }); },
+    communities() { return runtime.app.get(CommunitiesService, { strict: false }); },
     // Publishes the attendance notices due at `now` without waiting for the timer.
     attendanceNotices() { return runtime.app.get(AttendanceNotices, { strict: false }); },
     publishDueAttendance(now?: Date) { return runtime.app.get(AttendanceNotices, { strict: false }).publishDue(now); },

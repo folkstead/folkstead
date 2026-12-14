@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { ConflictException, ForbiddenException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type {
   ChatHistorySetting, Community, CommunityDetails, CreateCommunity, UpdateChatHistory, UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone,
@@ -10,8 +10,9 @@ import { communityTabs, movableAreaIds } from "#contracts/areas";
 import type { UpdateNavigation } from "#contracts/areas";
 import type { FeatureSetting, FeatureSettings, UpdateFeature } from "#contracts/features";
 import { communityLogoVersion } from "./logo.service.js";
-import { communityFeatureAccess, communityFeatures, DATABASE, MembershipGuard, missingCommunity, ScheduledPosts, storedFeatureSwitches, storedTabOrder } from "#platform/api";
+import { communityFeatureAccess, communityFeatures, DATABASE, findActivePlatformAccount, MembershipGuard, missingCommunity, ScheduledPosts, storedFeatureSwitches, storedTabOrder } from "#platform/api";
 import { community, membership } from "#platform/api/schema";
+import type { CommunityEmailPolicy } from "#platform/api/schema";
 
 function project(row: { community: typeof community.$inferSelect; membership: typeof membership.$inferSelect; logo?: { storageKey: string } | null }): Community {
   const { id, slug, name, purpose, guidelines, theme, timeZone } = row.community;
@@ -25,6 +26,12 @@ function sameDetails(left: CommunityDetails, right: CommunityDetails) {
 
 function settingsConflict() {
   return new ConflictException({ code: "COMMUNITY_SETTINGS_CONFLICT" });
+}
+
+function requireVerifiedEmail(db: Pick<Database, "select">, accountId: string) {
+  if (findActivePlatformAccount(db, accountId)?.email == null) {
+    throw new ForbiddenException({ code: "VERIFIED_EMAIL_REQUIRED" });
+  }
 }
 
 // The zone describes the creator's device, not the request, so a retry from another zone still matches.
@@ -81,6 +88,7 @@ export class CommunitiesService {
         }
         return result;
       }
+      requireVerifiedEmail(tx, accountId);
       const created = tx.insert(community).values(values)
         .onConflictDoNothing({ target: community.slug }).returning().get()
         ?? tx.insert(community).values({ ...values, slug: base + "-" + id }).returning().get();
@@ -104,6 +112,17 @@ export class CommunitiesService {
 
   summary(accountId: string, slug: string): Community {
     return project(this.memberships.requireBySlug(accountId, slug));
+  }
+
+  /** Internal owner operation until email-free sign-in is available. */
+  updateEmailPolicy(accountId: string, id: string, emailPolicy: CommunityEmailPolicy, expectedPolicy: CommunityEmailPolicy) {
+    return this.db.transaction((tx) => {
+      const access = this.memberships.require(accountId, id, "owner");
+      if (emailPolicy === "verified-email-required") requireVerifiedEmail(tx, accountId);
+      if (access.community.emailPolicy === emailPolicy) return;
+      if (access.community.emailPolicy !== expectedPolicy) throw settingsConflict();
+      tx.update(community).set({ emailPolicy }).where(eq(community.id, id)).run();
+    }, { behavior: "immediate" });
   }
 
   updateDetails(accountId: string, id: string, { expected, ...details }: UpdateCommunityDetails): Community {

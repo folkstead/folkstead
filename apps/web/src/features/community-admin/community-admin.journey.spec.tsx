@@ -10,7 +10,7 @@ it("refreshes member access without showing an older roster after a suspension",
   let rows: typeof active[] = [];
   let delayNextRead = false;
   vi.stubGlobal("fetch", (url: string, options?: RequestInit) => {
-    if (url === "/api/session") return Response.json({ email: "north@example.test" });
+    if (url === "/api/session") return Response.json({ id: "north", email: "north@example.test" });
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base + "/invitations") return Response.json([]);
     if (url === base + "/members/access") {
@@ -254,7 +254,7 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
   const active = { membershipId: second.id, displayName: "Neighbor", role: "member", status: "active", accessVersion: 0 };
   let rows = [active];
   vi.stubGlobal("fetch", (url: string, options?: RequestInit) => {
-    if (url === "/api/session") return Response.json({ email: "north@example.test" });
+    if (url === "/api/session") return Response.json({ id: "north", email: "north@example.test" });
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base + "/invitations") return Response.json([]);
     if (url === base + "/members/access") return Response.json({ members: rows });

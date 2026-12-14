@@ -2,12 +2,12 @@ import type { IncomingHttpHeaders } from "node:http";
 import { ConflictException, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { CanActivate, ExecutionContext } from "@nestjs/common";
 import { fromNodeHeaders } from "better-auth/node";
-import { eq } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { accountChangedCode, accountHeader, accountQuery } from "#contracts/account";
 import { DATABASE } from "./database.js";
 import type { Database } from "./database.js";
-import { user } from "./schema.js";
+import { findActivePlatformAccount } from "./account-eligibility.js";
+import type { PlatformAccount } from "./account-eligibility.js";
 
 /** The Nest token for the platform's authentication, which the app creates with better-auth. */
 export const AUTH = Symbol("auth");
@@ -17,11 +17,6 @@ export interface SessionAuth {
   api: {
     getSession(context: { headers: Headers; query: { disableCookieCache: boolean; disableRefresh: boolean } }): Promise<{ user: { id: string } } | null>;
   };
-}
-
-interface PlatformAccount {
-  id: string;
-  email: string;
 }
 
 type PlatformSession =
@@ -34,9 +29,8 @@ export async function readPlatformSession(auth: SessionAuth, db: Database, heade
     query: { disableCookieCache: true, disableRefresh: true },
   });
   if (!session) return { status: "anonymous" };
-  const account = db.select().from(user).where(eq(user.id, session.user.id)).get();
-  if (!account?.emailVerified || account.status !== "active") return { status: "inactive" };
-  return { status: "active", account: { id: account.id, email: account.email } };
+  const account = findActivePlatformAccount(db, session.user.id);
+  return account ? { status: "active", account } : { status: "inactive" };
 }
 
 const accounts = new WeakMap<Request, PlatformAccount>();

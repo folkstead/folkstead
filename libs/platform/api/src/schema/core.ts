@@ -6,11 +6,15 @@ export const user = sqliteTable("user", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+  emailFree: integer("email_free", { mode: "boolean" }).notNull().default(false),
   image: text("image"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   status: text("status", { enum: ["active", "suspended", "staged"] }).notNull().default("active"),
 });
+
+const emailPolicies = ["verified-email-required", "no-email-required"] as const;
+export type CommunityEmailPolicy = (typeof emailPolicies)[number];
 
 export const community = sqliteTable("community", {
   id: text("id").primaryKey(),
@@ -21,6 +25,7 @@ export const community = sqliteTable("community", {
   theme: text("theme", { enum: communityThemes }).notNull(),
   chatHistory: text("chat_history", { enum: ["all", "after-join"] }).notNull().default("all"),
   timeZone: text("time_zone").notNull().default("UTC"),
+  emailPolicy: text("email_policy", { enum: emailPolicies }).notNull().default("verified-email-required"),
   // JSON text of the owner's feature choices, kept plain so it moves to PostgreSQL unchanged.
   featureSwitches: text("feature_switches").notNull().default("{}"),
   // A JSON array of area ids: the owner's order of the movable tabs. `[]` means record order.

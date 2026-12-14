@@ -5,8 +5,8 @@ import { eq } from "drizzle-orm";
 import type { AppConfig } from "../config.js";
 import type { AppDatabase } from "../db/database.js";
 import { user } from "#platform/api/schema";
+import { findActivePlatformAccount, isPlaceholderEmail } from "#platform/api";
 import type { MailService } from "#platform/api";
-import { isPlaceholderEmail } from "./placeholder-email.js";
 
 export function createAuth(
   config: AppConfig,
@@ -28,6 +28,16 @@ export function createAuth(
     session: { cookieCache: { enabled: false } },
     user: { additionalFields: { status: { type: ["active", "suspended", "staged"], input: false, defaultValue: "active" } } },
     hooks: {
+      after: createAuthMiddleware((ctx): Promise<void | { user: { email: null } }> => {
+        const data: unknown = ctx.context.returned;
+        if (typeof data !== "object" || data === null || !("user" in data)) return Promise.resolve();
+        const account = data.user;
+        if (typeof account === "object" && account !== null && "email" in account
+          && typeof account.email === "string" && isPlaceholderEmail(account.email)) {
+          return Promise.resolve(ctx.json({ ...data, user: { ...account, email: null } }));
+        }
+        return Promise.resolve();
+      }),
       before: createAuthMiddleware((ctx): Promise<void | { status: boolean; message?: string }> => {
         const body: unknown = ctx.body;
         const email = typeof body === "object" && body !== null && "email" in body ? body.email : undefined;
@@ -90,7 +100,7 @@ export function createAuth(
       session: {
         create: {
           before(session) {
-            if (accountStatus(session.userId) !== "active") {
+            if (!findActivePlatformAccount(db, session.userId)) {
               throw new APIError("UNAUTHORIZED", { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
             }
             return Promise.resolve();

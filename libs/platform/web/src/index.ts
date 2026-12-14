@@ -3,7 +3,8 @@
 // sign-out, the community a device last opened, how posting times read, the parent routes features attach to, the parts
 // of the app that download on demand, and what an area draws in the community frame and on Home.
 export { accountChange, accountHeaders, forgetAccount, reloadOnAccountChange, rememberAccount, withAccountQuery } from "./account";
-export { ApiError, api, apiAction, communityPath, jsonPost, sessionSchema } from "./api";
+export { accountStorageKey, ApiError, api, apiAction, communityPath, jsonPost, sessionSchema } from "./api";
+export type { AccountSession } from "./api";
 export { auth } from "./auth-client";
 export { displayModes, setDisplayMode, startDisplayMode, useDisplayMode } from "./display-mode";
 export type { DisplayMode } from "./display-mode";

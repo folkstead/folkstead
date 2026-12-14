@@ -89,7 +89,7 @@ function isResponder(reply: Reply): reply is Responder {
 function mockApi(routes: Routes) {
   const calls: Call[] = [];
   const defaults: Routes = {
-    "GET /api/session": { email: "north@example.test" },
+    "GET /api/session": { id: "north", email: "north@example.test" },
     "GET /api/communities/sunday-table": community,
     "GET /api/communities/morning-grove": grove,
     ["GET " + base + "?limit=50"]: { items: [], nextCursor: null },

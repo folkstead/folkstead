@@ -43,8 +43,7 @@ class PlatformController {
   @Get("session")
   @UseGuards(SessionGuard)
   session(@Req() request: Request) {
-    const { email } = platformAccount(request);
-    return { email };
+    return platformAccount(request);
   }
 }
 

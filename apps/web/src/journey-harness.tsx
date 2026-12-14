@@ -74,7 +74,7 @@ export async function visitAreas(areas: readonly ResolvedArea[], path: string, o
   const community = communitySchema.parse({ ...first, ...overrides });
   const rootRoute = createRootRoute();
   const frame = createRoute({ getParentRoute: () => rootRoute, path: "/c/$slug", component: () => <CommunityFrame key={community.id} community={community} areas={areas} /> });
-  const homePage = createRoute({ getParentRoute: () => frame, path: "/home", component: () => <CommunityHomePage community={community} email="north@example.test" areas={areas} /> });
+  const homePage = createRoute({ getParentRoute: () => frame, path: "/home", component: () => <CommunityHomePage community={community} accountId="north" areas={areas} /> });
   const otherPage = createRoute({ getParentRoute: () => frame, path: "/$page", component: () => <p>A page</p> });
   const app = createRouter({ routeTree: rootRoute.addChildren([frame.addChildren([homePage, otherPage])]), history: createMemoryHistory({ initialEntries: [path] }) });
   await interact(() => root.render(<RouterProvider router={app} />));
@@ -143,7 +143,7 @@ export type Handler = (path: string, options?: RequestInit) => Response | Promis
 /** `handler` sees the member's community list only when `communities` is set; otherwise the list is empty for the header switcher's preload. */
 export function mockApi(handler: Handler, unread?: Handler, { communities = false }: { communities?: boolean } = {}) {
   const fetcher = vi.fn((path: string, options?: RequestInit) => {
-    if (path === "/api/session") return Promise.resolve(Response.json({ email: "north@example.test" }));
+    if (path === "/api/session") return Promise.resolve(Response.json({ id: "north", email: "north@example.test" }));
     // The header switcher preloads on every signed-in page; its own spec covers it.
     if (path === "/api/me/communities/unread" || (path === "/api/me/communities" && !communities)) return Promise.resolve(Response.json([]));
     if (/^\/api\/communities\/[\w-]+\/members\/access$/.test(path)) {

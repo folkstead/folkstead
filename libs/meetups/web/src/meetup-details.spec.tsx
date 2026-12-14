@@ -62,7 +62,7 @@ beforeEach(() => {
   root = createRoot(container);
   server.detail = meetup;
   vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(
-    input === "/api/session" ? Response.json({ email: "a@x.com" })
+    input === "/api/session" ? Response.json({ id: "account-a", email: "a@x.com" })
       : input === "/api/me/communities" ? Response.json([community]) : Response.json(server.detail),
   )));
   calendar.access.mockResolvedValue("granted");

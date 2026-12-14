@@ -61,7 +61,7 @@ type Handler = (path: string, options?: RequestInit) => Response | Promise<Respo
 
 function mockApi(handler: Handler) {
   const fetcher = vi.fn((path: string, options?: RequestInit) => {
-    if (path === "/api/session") return Promise.resolve(Response.json({ email: "north@example.test" }));
+    if (path === "/api/session") return Promise.resolve(Response.json({ id: "north", email: "north@example.test" }));
     const bySlug = /^\/api\/communities\/([\w-]+)$/.exec(path)?.[1];
     const known = all.find((entry) => entry.slug === bySlug);
     if (known) return Promise.resolve(Response.json(known));
@@ -446,7 +446,7 @@ describe("community switcher", () => {
     function Harness() {
       const [email, setEmail] = useState("first@example.test");
       signIn = setEmail;
-      return <CommunitySwitcher email={email} current={undefined} />;
+      return <CommunitySwitcher accountId={email} current={undefined} />;
     }
     const base = createRootRoute({ component: Harness });
     const app = createRouter({ routeTree: base, history: createMemoryHistory({ initialEntries: ["/"] }) });

@@ -130,7 +130,7 @@ function UnreadSection({ id, icon, feedName, to, unread, busy }: {
   );
 }
 
-export function CommunitiesDashboardPage({ email }: { email: string }) {
+export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
   const router = useRouter();
   const [load, setLoad] = useState<DashboardLoad>({ status: "loading" });
   const request = useRef<AbortController | undefined>(undefined);
@@ -153,7 +153,7 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
       if (scope !== "initial") {
         const session = await api("/api/session", sessionSchema, { signal: controller.signal });
         if (!isCurrent()) return;
-        if (session.email !== email) {
+        if (session.id !== accountId) {
           await invalidateSession();
           return;
         }
@@ -173,7 +173,7 @@ export function CommunitiesDashboardPage({ email }: { email: string }) {
         setLoad((previous) => "data" in previous ? { status: "outdated", data: previous.data } : { status: "error" });
       }
     }
-  }, [email, router]);
+  }, [accountId, router]);
 
   useEffect(() => {
     let focused = document.hasFocus() && document.visibilityState === "visible";

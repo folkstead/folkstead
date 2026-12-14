@@ -3,6 +3,7 @@ import type { AnyRoute } from "@tanstack/react-router";
 import type { RouterCore } from "@tanstack/router-core";
 import type { Community } from "@folkstead/contracts/community";
 import { ApiError } from "./api";
+import type { AccountSession } from "./api";
 
 /**
  * What a feature's routes need from the parent route that `router.tsx` passes in. Features never import the
@@ -22,7 +23,7 @@ export type ParentRoute<TId extends string, TFullPath extends string, TContext, 
   };
 };
 
-interface CommunityContext { email: string; community: Community }
+interface CommunityContext { session: AccountSession; community: Community }
 
 /** The `/c/$slug` route: a signed-in member inside one community. */
 export type CommunityParent = ParentRoute<"/secure/c/$slug", "/c/$slug", CommunityContext, { slug: string }>;
@@ -55,7 +56,7 @@ export function chatSearchQuery(search: Record<string, unknown>): { q?: string; 
 }
 
 /** The signed-in route that holds account pages and the community list. It has no path of its own. */
-export type SecureParent = ParentRoute<"/secure", "/", { email: string }, Record<never, never>>;
+export type SecureParent = ParentRoute<"/secure", "/", { session: AccountSession }, Record<never, never>>;
 
 /**
  * Types a library route's hooks. They resolve against the app's registered router, which a library cannot see, so
