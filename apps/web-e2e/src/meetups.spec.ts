@@ -28,6 +28,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     for (const current of [page, member, outsider]) current.on("pageerror", error => errors.push(error.message));
     const communityName = "Meetup Garden";
     const memberEmail = "meetup-member@example.test";
+    const meetupLocation = "Community garden gate · " + "GardenGate".repeat(12);
     await signUp(page, "meetup-owner@example.test");
     await createCommunity(page, communityName, "Garden owner");
     const invitation = await invite(page, memberEmail);
@@ -44,7 +45,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await member.getByLabel("Planning zone", { exact: true }).fill("America/Los_Angeles");
     await member.getByLabel("Duration (minutes)", { exact: true }).fill("60");
     await member.getByLabel("Participation mode", { exact: true }).selectOption("hybrid");
-    await member.getByLabel("Location", { exact: true }).fill("Community garden gate");
+    await member.getByLabel("Location", { exact: true }).fill(meetupLocation);
     await member.getByLabel("Meeting URL", { exact: true }).fill("https://example.test/garden-call");
     await member.getByRole("button", { name: "Propose meetup", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Hybrid garden planning", exact: true })).toBeVisible();
@@ -54,9 +55,22 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(member.getByText("Proposed", { exact: true })).toBeVisible();
     await expect(member.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
     await expect(member.getByRole("radio", { name: "Yes", exact: true })).toHaveCount(0);
+    await member.setViewportSize({ width: 320, height: 720 });
+    await expect(member.getByText(meetupLocation, { exact: true })).toBeVisible();
+    expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await member.setViewportSize({ width: 390, height: 844 });
 
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: "Hybrid garden planning", exact: true })).toBeVisible();
+    const needsReply = page.getByRole("region", { name: "Needs Your Reply", exact: true });
+    const cardTitle = needsReply.getByRole("heading", { name: "Hybrid garden planning", exact: true });
+    const cardTime = needsReply.locator("p").filter({ has: page.locator("time") });
+    await expect(cardTitle.getByRole("link", { name: "Hybrid garden planning", exact: true })).toBeVisible();
+    await expect(cardTime.locator("time")).toHaveCSS("font-variant-numeric", "tabular-nums");
+    const titleBox = await cardTitle.boundingBox();
+    const timeBox = await cardTime.boundingBox();
+    if (!titleBox || !timeBox) throw new Error("Expected the proposal title and time to be visible");
+    expect(timeBox.y - titleBox.y - titleBox.height).toBeCloseTo(4, 0);
+    await expect(needsReply.getByText("Organized by Garden member", { exact: true })).toHaveCSS("font-size", "13px");
     await expect(page.getByRole("link", { name: "Hybrid garden planning", exact: true })).toHaveCount(1);
     await goToYourCommunities(page);
     await createCommunity(page, "Other meetup garden", "Other garden owner");
@@ -76,7 +90,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await page.getByLabel("How will you join?", { exact: true }).selectOption("online");
     await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
     await expect(page.getByText("RSVP saved.", { exact: true })).toBeVisible();
-    await expect(page.getByText("Your reply: Yes · Online", { exact: true })).toBeVisible();
+    await expect(page.getByText("Your reply: Yes · Online", { exact: true })).toHaveCSS("font-size", "16px");
     await expect(page.getByRole("radio", { name: "Yes", exact: true })).toBeChecked();
     for (const name of ["Maybe", "No"]) {
       await page.getByRole("radio", { name, exact: true }).check();
@@ -114,7 +128,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(homeReplies.getByText("No proposals need your reply.")).toBeVisible();
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Needs Your Reply", exact: true })).toHaveCount(0);
-    await expect(page.getByText("Your reply: Yes", { exact: true })).toBeVisible();
+    await expect(page.getByText("Your reply: Yes", { exact: true })).toHaveCSS("font-size", "16px");
     await page.getByRole("link", { name: "Hybrid garden planning", exact: true }).click();
     await page.getByRole("button", { name: "Clear RSVP", exact: true }).click();
     await expect(page.getByText("RSVP cleared.", { exact: true })).toBeVisible();
@@ -207,6 +221,8 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(current.locator("time")).toHaveAttribute("datetime", "2030-06-16T17:00:00.000Z");
     await expect(current).toContainText("90 minutes");
     await expect(current.locator("time")).toHaveText(/2030.*\d:00\s*[AP]M$/);
+    await expect(current.locator("time")).toHaveCSS("font-variant-numeric", "tabular-nums");
+    await expect(current.locator("time")).toHaveCSS("font-size", "16px");
     await expect(current).not.toContainText(/America\/|GMT|UTC/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     const views = page.getByRole("navigation", { name: "Meetup views", exact: true });

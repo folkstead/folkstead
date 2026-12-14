@@ -47,7 +47,7 @@ function useBallotWrite({ denyAccess, refresh }: Pick<Refresh, "denyAccess" | "r
 /** A time in the viewer's zone, for use inside a label or a row. */
 function OptionTime({ ballot, option, id }: { ballot: Ballot; option: Option; id: string }) {
   const range = { startAt: option.startAt, durationMinutes: ballot.durationMinutes };
-  return <span id={id + "-time"}><time dateTime={option.startAt}>{timeRange(range, localZone())}</time></span>;
+  return <time className="meetup-time" id={id + "-time"} dateTime={option.startAt}>{timeRange(range, localZone())}</time>;
 }
 
 function VoteForm({ ballot, path, refreshing, refresh, refreshError, denyAccess }: { ballot: Ballot; path: string } & Refresh) {
@@ -79,7 +79,7 @@ function VoteForm({ ballot, path, refreshing, refresh, refreshError, denyAccess 
 
   return (
     <form className="form-stack" onSubmit={submit} aria-busy={action.pending} data-release-editing={!!draft || action.pending || undefined} noValidate>
-      <fieldset className="theme-field" disabled={disabled}>
+      <fieldset className="meetup-fieldset" disabled={disabled}>
         <legend>Which times work for you?</legend>
         <ul className="ballot-options">
           {ballot.options.map((option) => (
@@ -97,8 +97,10 @@ function VoteForm({ ballot, path, refreshing, refresh, refreshError, denyAccess 
           ))}
         </ul>
       </fieldset>
-      <p className="hint" role="status">{saved.length ? `You chose ${saved.length === 1 ? "1 time" : `${saved.length} times`}.` : "You have not chosen any times yet."}</p>
-      <p className="hint">The organizer sees how many members can make each time, not who chose it.</p>
+      <div className="stack-tight">
+        <p role="status">{saved.length ? `You chose ${saved.length === 1 ? "1 time" : `${saved.length} times`}.` : "You have not chosen any times yet."}</p>
+        <p>The organizer sees how many members can make each time, not who chose it.</p>
+      </div>
       <InlineError>{action.status.message}</InlineError>
       {action.uncertain && <div className="stack-tight">
         <p className="hint">Your times may have been saved. Retry the same request to check.</p>
@@ -181,15 +183,15 @@ function Times({ ballot, slug, path, ...refresh }: { ballot: Ballot; slug: strin
       <ul className="ballot-options">
         {ballot.options.map((candidate) => (
           <li key={candidate.id} data-testid="ballot-option">
-            <div className="stack-tight"><OptionTime ballot={ballot} option={candidate} id={`${id}-${candidate.id}`} /></div>
+            <OptionTime ballot={ballot} option={candidate} id={`${id}-${candidate.id}`} />
             {candidate.total !== null && <p><Chip tone={candidate.total > 0 ? "accent" : undefined}>{totalText(candidate.total)}</Chip></p>}
-            {!ballot.canVote && ownIds.includes(candidate.id) && <p className="meta">You chose this time</p>}
+            {!ballot.canVote && ownIds.includes(candidate.id) && <p>You chose this time</p>}
             {ballot.canConvert && candidate.votable && <div><Button type="button" variant="secondary" aria-expanded={choosing === candidate.id}
               aria-label={"Choose this time, " + shortTime(candidate.startAt)} onClick={() => setChoosing(candidate.id)}>Choose this time</Button></div>}
           </li>
         ))}
       </ul>
-      {showTotals && <p className="hint">You see how many members can make each time, not who chose it. In a small group, totals can sometimes reveal individual choices.</p>}
+      {showTotals && <p>You see how many members can make each time, not who chose it. In a small group, totals can sometimes reveal individual choices.</p>}
       {ballot.canConvert && option?.votable && <ChooseTime key={option.id} ballot={ballot} slug={slug} path={path} option={option} onClose={() => setChoosing(undefined)} {...refresh} />}
     </div>
   );
@@ -228,9 +230,11 @@ export function BallotDetails({ community, initial }: { community: Community; in
       <div className="layout">
         <section className="panel stack meetup-info" aria-label="Ballot details">
           <div className="row"><Chip tone={stateTones[ballot.state]}>{stateLabels[ballot.state]}</Chip><span className="meta">{modeLabels[ballot.mode]}</span></div>
+          <div className="stack-tight">
+            <p className="meetup-time">{ballot.durationMinutes} minutes</p>
+            <p className="meta">{ballot.organizerDisplayName ? "Organized by " + ballot.organizerDisplayName : "Organizer unavailable"}</p>
+          </div>
           {ballot.description && <p className="reading-text">{ballot.description}</p>}
-          <p className="meta">{ballot.organizerDisplayName ? "Organized by " + ballot.organizerDisplayName : "Organizer unavailable"}</p>
-          <p className="meta">{ballot.durationMinutes} minutes</p>
           {ballot.state !== "open" && <div className="stack-tight">
             <p>{closedText[ballot.state]}</p>
             {ballot.state === "converted" && ballot.meetupId
