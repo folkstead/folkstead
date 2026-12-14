@@ -254,6 +254,7 @@ it("returns to report pages after sign-in, and only to well-formed ones", async 
 });
 
 const directReport = { ...reportFixture, feed: "direct" };
+const sentDate = new Date(directReport.submittedAt).toLocaleDateString(undefined, { dateStyle: "medium" });
 
 const directReportDetail = { ...directReport, liveMessage: null };
 
@@ -279,7 +280,11 @@ it("labels a direct-message report in the owner list and detail, with no live me
   expect(element(".report-rows > li", HTMLElement).textContent).toContain("Direct message");
   expect(element(".report-rows > li", HTMLElement).textContent).not.toContain("Community Chat");
   await visitAnother("/c/sunday-table/admin/reports/" + reportId);
-  expect(container.textContent).toContain("Direct message · Sent");
+  const attribution = element(".report-review > section p.hint", HTMLParagraphElement);
+  expect(attribution.textContent).toBe("Direct message");
+  const sent = attribution.nextElementSibling?.querySelector("time");
+  expect(sent?.dateTime).toBe(directReport.submittedAt);
+  expect(sent?.parentElement?.textContent).toContain("Sent " + sentDate);
   expect(container.textContent).toContain("To act, go to Members & Invitations");
   expect(container.querySelector("blockquote")?.textContent).toBe("Be kind or leave");
   expect(container.querySelector('a[href*="message="]')).toBeNull();
@@ -296,6 +301,10 @@ it("labels a direct-message report for staff", async () => {
   await visit("/staff/reports");
   expect(element(".report-rows > li", HTMLElement).textContent).toContain("Sunday Table · Direct message");
   await visitAnother("/staff/reports/" + reportId);
-  expect(container.textContent).toContain("Sunday Table · Direct message · Sent");
+  const attribution = element(".report-review > section p.hint", HTMLParagraphElement);
+  expect(attribution.textContent).toBe("Sunday Table · Direct message");
+  const sent = attribution.nextElementSibling?.querySelector("time");
+  expect(sent?.dateTime).toBe(staffReport.submittedAt);
+  expect(sent?.parentElement?.textContent).toContain("Sent " + sentDate);
   expect(container.querySelector('a[href*="/c/"]')).toBeNull();
 });

@@ -89,10 +89,10 @@ export function MemberAccess({ community, initial, setNotice }: {
   }
 
   return (
-    <section ref={section} className="panel form-stack" aria-labelledby="member-access-heading" aria-busy={pending}>
+    <section ref={section} className="panel form-stack member-access" aria-labelledby="member-access-heading" aria-busy={pending}>
       <div className="stack-tight">
         <h2 id="member-access-heading" ref={heading} tabIndex={-1}>Member Access</h2>
-        <p className="hint">Suspension keeps the member’s profile, posts, and saved sharing choices. Restoring access resumes any sharing choices that are still saved and permitted. Dates other members shared with this person through Selected Members are withdrawn and must be shared again.</p>
+        <p>Suspension keeps the member’s profile, posts, and saved sharing choices. Restoring access resumes any sharing choices that are still saved and permitted. Dates other members shared with this person through Selected Members are withdrawn and must be shared again.</p>
       </div>
       <Segmented label="Member access views" value={filter} options={accessViews} disabled={pending} onChange={(value) => { setFilter(value); setConfirmation(undefined); }} />
       {visible.length ? <ul className="item-rows member-rows" aria-label={`${filter === "active" ? "Active" : "Suspended"} memberships`}>
@@ -101,7 +101,7 @@ export function MemberAccess({ community, initial, setNotice }: {
             <div className="member-row-identity">
               <span className="avatar" aria-hidden="true">{Array.from(member.displayName.trim())[0] ?? "?"}</span>
               <div className="stack-tight">
-                <strong>{member.displayName}</strong>
+                <strong className="item-title">{member.displayName}</strong>
                 <span className="hint">{member.role === "owner" ? "Owner" : "Member"}</span>
               </div>
             </div>

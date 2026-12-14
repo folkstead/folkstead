@@ -16,9 +16,15 @@ test("owners suspend and restore a member from Admin", async ({ page }) => {
   await expect(communitySwitcherButton(page)).toBeVisible();
   await page.goto("/c/access-circle/admin/members-and-invitations");
   const access = page.getByRole("region", { name: "Member Access", exact: true });
-  await expect(access.getByText("Neighbor", { exact: true })).toBeVisible();
+  const neighbor = access.getByText("Neighbor", { exact: true });
+  await expect(neighbor).toBeVisible();
+  await expect(neighbor).toHaveCSS("font-size", "17px");
   await expect(access.getByText("Member", { exact: true })).toBeVisible();
-  await access.getByRole("button", { name: "Suspend Neighbor", exact: true }).click();
+  const suspend = access.getByRole("button", { name: "Suspend Neighbor", exact: true });
+  await suspend.click();
+  await access.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(suspend).toBeFocused();
+  await suspend.click();
   await expect(access.getByText("Suspend Neighbor’s access to Access Circle?", { exact: true })).toBeVisible();
   await access.getByRole("button", { name: "Confirm suspension", exact: true }).click();
   await expect(page.getByText("Neighbor’s access suspended.", { exact: true })).toBeVisible();

@@ -44,6 +44,6 @@ export function CommunityReportPage({ community, initial }: { community: Communi
     <ReportDetailView key={initial.id} initial={initial} path={reportsPath(community) + "/" + encodeURIComponent(initial.id)}
       schema={chatReportDetailSchema} outcomes={(report) => report.feed === "direct" ? directOwnerOutcomes : ownerOutcomes}
       messageLink={(report) => <MessageLink community={community} report={report} />}
-      guidance={<p className="hint">{initial.feed === "direct" || !inChat(community, initial) ? "To act, go to " : "To act, open the message in Chat or go to "}<Link to="/c/$slug/admin/members-and-invitations" params={{ slug: community.slug }}>Members &amp; Invitations</Link>, then come back to record what you decided.</p>} />
+      guidance={<p>{initial.feed === "direct" || !inChat(community, initial) ? "To act, go to " : "To act, open the message in Chat or go to "}<Link to="/c/$slug/admin/members-and-invitations" params={{ slug: community.slug }}>Members &amp; Invitations</Link>, then come back to record what you decided.</p>} />
   </AdminSection>;
 }

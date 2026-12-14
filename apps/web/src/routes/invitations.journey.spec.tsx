@@ -127,6 +127,8 @@ it("hides a generated link when a revocation commits without a response", async 
   await interact(() => button("Generate invite")?.click());
   expect(button("Copy invitation")).toBeDefined();
   await interact(() => button("Revoke invitation for " + row.email)?.click());
+  expect(revoked).toBe(false);
+  await interact(() => button("Confirm revocation")?.click());
   expect(button("Copy invitation")).toBeUndefined();
   expect(container.querySelector(".member-rows .chip")?.textContent).toBe("Revoked");
 });

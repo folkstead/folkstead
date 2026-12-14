@@ -195,7 +195,8 @@ describe("the Celebrations page", () => {
     expect(select()?.value).toBe("");
     const hints = [...container.querySelectorAll(form + " .hint")].map((hint) => hint.textContent);
     expect(hints).toContain("Posts a celebration in Community Chat on a member’s milestones in this date: weeks one to four, each month, and each year. Only members who turn it on for themselves are celebrated.");
-    expect(hints).toContain("Changing the date clears members’ choices for the old one.");
+    const consequences = [...container.querySelectorAll(form + " > p:not(.hint)")].map((paragraph) => paragraph.textContent);
+    expect(consequences).toContain("Changing the date clears members’ choices for the old one.");
     expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
   });
 
