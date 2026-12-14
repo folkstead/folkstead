@@ -79,7 +79,7 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - name: Check plan status lines
-        run: npx -y github:octadecimal/upshot#fac4c6be2d2d268fe7d872ff285612027e273266 plans check
+        run: npm run upshot -- plans check
 
       - name: Check Conventional Commit subjects
         shell: bash
