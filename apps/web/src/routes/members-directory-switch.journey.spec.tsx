@@ -54,13 +54,13 @@ it("still opens a member's profile with the feature off, without a way back to t
   mockCommunity(["meetups", "chat"]);
   await visit("/c/sunday-table/members/" + memberId);
   expect(container.querySelector("h1")?.textContent).toContain("Birch");
-  expect(Array.from(container.querySelectorAll("a")).some((link) => link.textContent === "Back to Members")).toBe(false);
+  expect(container.querySelector('nav[aria-label="Breadcrumb"]')).toBeNull();
 });
 
 it("keeps the way back to the directory on a profile while the feature is on", async () => {
   mockCommunity(["meetups", "chat", "members-directory"]);
   await visit("/c/sunday-table/members/" + memberId);
-  expect(Array.from(container.querySelectorAll("a")).some((link) => link.textContent === "Back to Members")).toBe(true);
+  expect(container.querySelector('nav[aria-label="Breadcrumb"] a')?.textContent).toBe("Members");
 });
 
 it.each([[[], false], [["members-directory"], true]] as const)("shows the directory button on Members & Invitations only when the feature is on (%j)", async (features, shown) => {

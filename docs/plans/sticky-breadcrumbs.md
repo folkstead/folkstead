@@ -41,7 +41,7 @@ link and from the bottom of a long page at desktop and phone widths.
 ### Slice 1: Parent navigation in the sticky header
 
 - **Status:** in progress
-- **Merge:** after testing
+- **Merge:** on green
 
 Picked for a build by the user on 2026-12-13.
 

@@ -14,7 +14,7 @@ import {
   threadSchema,
 } from "#discussions/contracts";
 import type { Reply, ThreadDetail } from "#discussions/contracts";
-import { Avatar, BackLink, Button, Chip, EmptyState, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { chatPhotoQuote } from "@folkstead/contracts/chat";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { api, formatPostedAt, NoticeContext, useAction, useCreateOperation, useOlderPages, useRefreshedResource } from "#platform/web";
@@ -319,8 +319,9 @@ export function ThreadPage({ community, thread, initial }: {
     ? <InlineError>{outcomeSave.status.message}</InlineError> : null;
   return (
     <div className="discussion-thread stack">
-      <BackLink><Link to="/c/$slug/conversations" params={{ slug: community.slug }}>Back to Discussions</Link></BackLink>
-      <PageHeader eyebrow={community.name} title={thread.title} />
+      <PageHeader eyebrow={community.name} title={thread.title} ancestors={[
+        { label: "Discussions", link: <Link to="/c/$slug/conversations" params={{ slug: community.slug }} /> },
+      ]} />
       <article className="panel post" data-mentions-you={thread.mentionsYou || undefined}>
         <Author post={thread} />
         <PostBody post={thread} postPath={threadPath(community.id, thread.id)} />

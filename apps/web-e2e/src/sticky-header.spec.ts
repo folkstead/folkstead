@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { createCommunity, signUp, waitForRouteToSettle } from "./fixtures.js";
+import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
+import { createCommunity, createCommunityWithApi, openCommunitySwitcher, signUp, waitForRouteToSettle } from "./fixtures.js";
 
 /** Makes the page tall enough to scroll, whatever the community holds. */
 async function makeTall(page: Page) {
@@ -179,9 +181,135 @@ test("on a phone the page title and its opted-in action move into the bar once t
   await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
   await makeTall(page);
   await scrollTo(page, 600);
-  await expect(barTitle).toHaveText("Members & Invitations");
+  await expect(header.getByRole("navigation", { name: "Breadcrumb" }).locator('[aria-current="page"]')).toHaveText("Members & Invitations");
   await expect(header.getByRole("button", { name: "View member directory", exact: true })).toHaveCount(0);
   expect(await fits(page)).toBe(true);
+});
+
+test("a direct nested Admin link has sticky ancestors on desktop and a named parent on phones", async ({ page }) => {
+  await signUp(page, "sticky-admin@example.test");
+  const community = await createCommunityWithApi(page, "Sticky Neighborhood Gardening Society", "Sticky owner");
+  const admin = `/c/${community.slug}/admin`;
+  const detail = `${admin}/features/discussions`;
+  for (const width of [1280, 621, 390, 320, 280]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto(detail);
+    const title = page.getByRole("heading", { name: "Discussions", exact: true, level: 1 });
+    const trail = page.getByRole("navigation", { name: "Breadcrumb", exact: true });
+    const current = trail.locator('[aria-current="page"]');
+    const parent = trail.getByRole("link", { name: "Back to Features", exact: true });
+    await expect(title).toBeVisible();
+    await expect(current).toHaveCount(0);
+    await expect(trail.getByRole("link", { name: "Back to Admin", exact: true })).toHaveCount(width > 620 ? 1 : 0);
+    await expect(parent).toHaveAttribute("href", `${admin}/features`);
+    await makeTall(page);
+    await parent.focus();
+    await scrollTo(page, 400);
+    await expect(current).toHaveText("Discussions");
+    await expect(parent).toBeFocused();
+    expect(await fits(page)).toBe(true);
+    expect((await box(parent)).height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => window.scrollY)).toBe(400);
+    if (width === 280) {
+      await expect.poll(async () => Math.round((await box(page.getByRole("banner"))).height)).toBe(72);
+      await expect.poll(() => scrollPadding(page)).toBeGreaterThanOrEqual(80);
+    }
+    await parent.press("Enter");
+    await expect(page).toHaveURL(`${admin}/features`);
+    await page.goBack();
+    await expect(title).toBeVisible();
+    if (width > 620) {
+      const grandparent = trail.getByRole("link", { name: "Back to Admin", exact: true });
+      await grandparent.press("Enter");
+      await expect(page).toHaveURL(admin);
+    }
+  }
+});
+
+test("Meetup parent links fit long titles, respect the docked tabs and clear when access changes", async ({ page }) => {
+  await signUp(page, "sticky-meetup@example.test");
+  const community = await createCommunityWithApi(page, "Sticky Meetup Neighborhood Gardening Society", "Sticky owner");
+  const other = await createCommunityWithApi(page, "Other sticky community", "Sticky owner");
+  const title = "A very long walk by the river through the neighborhood gardens and around the public market before sunset";
+  const base = `/api/communities/${community.id}/meetups`;
+  const created = await page.request.post(base, {
+    headers: { origin: new URL(page.url()).origin, "idempotency-key": randomUUID() },
+    data: { title, localStart: "2040-01-15T15:00", planningZone: "America/New_York", utcOffsetMinutes: -300, durationMinutes: 60, mode: "in-person", location: "Garden gate" },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = meetupWriteResultSchema.parse(await created.json());
+  const meetup = `/c/${community.slug}/meetups/${id}`;
+  const edit = meetup + "/edit";
+  const header = page.getByRole("banner");
+  const trail = header.getByRole("navigation", { name: "Breadcrumb", exact: true });
+  const list = trail.getByRole("link", { name: "Back to Meetups", exact: true });
+  const current = trail.locator('[aria-current="page"]');
+  const editHeading = page.getByRole("heading", { name: "Edit Meetup", exact: true, level: 1 });
+  const tabs = page.getByRole("navigation", { name: "Community", exact: true });
+
+  for (const [width, enlarged] of [[1280, false], [621, false], [621, true], [390, false], [320, false]] as const) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto(edit);
+    await expect(editHeading).toBeVisible();
+    if (enlarged) await page.addStyleTag({ content: ":root { font-size: 150%; }" });
+    await makeTall(page);
+    const desktop = width >= 621;
+    const parent = trail.getByRole("link", { name: desktop ? "Back to " + title : "Meetup: " + title, exact: true });
+    await expect(parent).toHaveAttribute("href", meetup);
+    await expect(parent).toHaveText(desktop ? title : "Meetup");
+    await expect(current).toHaveCount(0);
+    await expect(list).toHaveCount(desktop ? 1 : 0);
+
+    await scrollTo(page, 500);
+    await expect(current).toHaveText("Edit Meetup");
+    await expect.poll(async () => Math.round((await box(header)).height)).toBe(44);
+    if (enlarged) expect((await box(tabs)).height).toBeGreaterThan(44);
+    const occupied = 44 + (desktop ? (await box(tabs)).height : 0);
+    await expect.poll(() => scrollPadding(page)).toBeGreaterThanOrEqual(occupied + 7);
+    await page.getByRole("heading", { name: "Where", exact: true }).evaluate((element) => element.scrollIntoView());
+    await expect.poll(async () => (await box(page.getByRole("heading", { name: "Where", exact: true }))).y).toBeGreaterThanOrEqual(occupied);
+    for (const control of [parent, header.getByRole("button", { name: /switch community$/ }), header.getByRole("button", { name: "Account menu" })]) {
+      const hit = await box(control);
+      expect(hit.height).toBeGreaterThanOrEqual(44);
+      expect(hit.width).toBeGreaterThanOrEqual(44);
+      expect(hit.x + hit.width).toBeLessThanOrEqual(width);
+    }
+    expect(await fits(page)).toBe(true);
+    await parent.press("Enter");
+    await expect(page).toHaveURL(meetup);
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(editHeading).toBeVisible();
+    if (desktop) {
+      await expect(list).toHaveAttribute("href", `/c/${community.slug}/meetups?view=upcoming`);
+      await list.press("Enter");
+      await expect(page).toHaveURL(`/c/${community.slug}/meetups?view=upcoming`);
+    }
+  }
+
+  // Withdraw an already loaded resource and verify the same page clears its trail.
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 760 });
+    for (const target of [meetup, edit]) {
+      await page.goto(target);
+      await expect(trail).toBeVisible();
+      await makeTall(page);
+      await scrollTo(page, 500);
+      await expect(current).toHaveText(target === edit ? "Edit Meetup" : title);
+      const apiPath = `**${base}/${id}`;
+      await page.route(apiPath, (route) => route.fulfill({ status: 404, json: { message: "Unavailable" } }));
+      await page.getByRole("button", { name: "Refresh", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "This page is unavailable.", level: 1 })).toBeVisible();
+      await expect(trail).toHaveCount(0);
+      await expect(header.getByRole("link", { name: "folkstead", exact: true })).toBeVisible();
+      await page.unroute(apiPath);
+    }
+  }
+  await page.goto(edit);
+  await expect(trail).toBeVisible();
+  await (await openCommunitySwitcher(page)).getByRole("link", { name: other.name, exact: true }).click();
+  await expect(page).toHaveURL(`/c/${other.slug}/meetups`);
+  await expect(trail).toHaveCount(0);
 });
 
 test("the phone bar never overflows at 320px, even with the title and action handed over", async ({ page }) => {

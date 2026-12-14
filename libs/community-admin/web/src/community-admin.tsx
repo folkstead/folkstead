@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 import type { CelebrationSettings } from "#profile-dates/contracts";
 import type { ChatHistoryAccess, Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
-import { BackLink, ChevronIcon, PageHeader, UnreadCount } from "@folkstead/ui/controls";
+import { ChevronIcon, PageHeader, UnreadCount } from "@folkstead/ui/controls";
+import { PageAncestorsContext } from "@folkstead/ui/page-title";
+import type { PageAncestor } from "@folkstead/ui/page-title";
 import { IconTile, PanelHeading } from "@folkstead/ui/icons";
 import { ChatHistoryForm, MilestoneCelebrationsForm } from "./community-settings";
 
@@ -41,11 +43,10 @@ export function CommunityAdminPage({ community, openReports }: { community: Comm
   </>;
 }
 
-export function AdminSection({ slug, children }: { slug: string; children: ReactNode }) {
-  return <>
-    <BackLink><Link to="/c/$slug/admin" params={{ slug }}>Back to Admin</Link></BackLink>
-    {children}
-  </>;
+export function AdminSection({ slug, parent, children }: { slug: string; parent?: PageAncestor; children: ReactNode }) {
+  const ancestors: PageAncestor[] = [{ label: "Admin", link: <Link to="/c/$slug/admin" params={{ slug }} /> }];
+  if (parent) ancestors.push(parent);
+  return <PageAncestorsContext.Provider value={ancestors}>{children}</PageAncestorsContext.Provider>;
 }
 
 export function CelebrationsPage({ community, celebrations }: { community: Community; celebrations: CelebrationSettings }) {

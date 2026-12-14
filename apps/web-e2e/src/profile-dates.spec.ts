@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { backLink, createCommunity, fillDate, goToYourCommunities, inSampleView, invite, join, saveInspector, saveSettings, signIn, signOut, signUp } from "./fixtures.js";
+import { breadcrumbLink, createCommunity, fillDate, goToYourCommunities, inSampleView, invite, join, saveInspector, saveSettings, signIn, signOut, signUp } from "./fixtures.js";
 
 async function dragWidget(page: Page, source: Locator, target: Locator, expectDropTarget = true) {
   const from = await source.boundingBox();
@@ -164,7 +164,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member.getByRole("link", { name: "North owner Owner", exact: true })).toBeVisible();
     await member.getByRole("link", { name: "North member (You)", exact: true }).click();
     await expect(member.getByRole("heading", { name: "North member", exact: true })).toBeVisible();
-    await (await backLink(member, "Back to Members")).click();
+    await (await breadcrumbLink(member, "Back to Members")).click();
     await expect(member.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
     await member.getByRole("link", { name: "Profile", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Milestones", level: 2 })).toBeVisible();

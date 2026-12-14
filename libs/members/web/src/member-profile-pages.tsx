@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { areaOn } from "@folkstead/contracts/areas";
 import type { Community } from "@folkstead/contracts/community";
-import { BackLink, Button } from "@folkstead/ui/controls";
+import { Button } from "@folkstead/ui/controls";
+import { PageAncestorsContext } from "@folkstead/ui/page-title";
 import { sharedMemberProfileSchema } from "#profile-dates/contracts";
 import type { SharedMemberProfile } from "#profile-dates/contracts";
 import { OwnProfileRequiredPrompt, SharedProfile } from "#profile-dates/web";
@@ -25,9 +26,13 @@ export function MemberProfilePage({ community, membershipId, profile, action }: 
   profile: SharedMemberProfile;
   action: ReactNode;
 }) {
-  return <>{areaOn(community.features, "members") && <BackLink><Link to="/c/$slug/members" params={{ slug: community.slug }}>Back to Members</Link></BackLink>}
+  const ancestors = areaOn(community.features, "members")
+    ? [{ label: "Members", link: <Link to="/c/$slug/members" params={{ slug: community.slug }} /> }]
+    : undefined;
+  return <PageAncestorsContext.Provider value={ancestors}>
     <OwnProfileRequiredPrompt community={community} isViewer={profile.isViewer} />
     <SharedProfile profile={profile} communityId={community.id} membershipId={membershipId} communityName={community.name} actions={profile.isViewer
       ? <Button asChild variant="secondary"><Link to="/c/$slug/profile" params={{ slug: community.slug }}>Edit Profile</Link></Button>
-      : action} /></>;
+      : action} />
+  </PageAncestorsContext.Provider>;
 }

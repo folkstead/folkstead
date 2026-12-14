@@ -8,7 +8,8 @@ import {
   convertMeetupBallotSchema, meetupBallotDetailSchema, meetupBallotTransitionSchema, meetupBallotVoteSchema,
 } from "#meetups/contracts";
 import type { MeetupBallotDetail, MeetupBallotState } from "#meetups/contracts";
-import { BackLink, Button, Chip, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
+import { Button, Chip, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
+import { meetupAncestors } from "./meetup-ancestors";
 import { localZone, NoticeContext } from "#platform/web";
 import { modeLabels, timeRange } from "./meetup-time";
 import { ballotPath, useMeetupResource, useMeetupWrite } from "./resource";
@@ -220,10 +221,9 @@ export function BallotDetails({ community, initial }: { community: Community; in
   return (
     <>
       <div className="page-toolbar">
-        <BackLink><Link to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }}>Back to Meetups</Link></BackLink>
         <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>
       </div>
-      <PageHeader eyebrow={community.name} title={ballot.title} />
+      <PageHeader eyebrow={community.name} title={ballot.title} ancestors={meetupAncestors(community.slug)} />
       <InlineError className="meetup-page-error">{refreshError}</InlineError>
       <div className="layout">
         <section className="panel stack meetup-info" aria-label="Ballot details">

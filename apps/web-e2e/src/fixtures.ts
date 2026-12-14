@@ -338,3 +338,10 @@ export async function backLink(page: Page, name: string) {
   expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   return link;
 }
+
+export async function breadcrumbLink(page: Page, name: string) {
+  const link = page.getByRole("navigation", { name: "Breadcrumb", exact: true }).getByRole("link", { name, exact: true });
+  await expect(link).toBeVisible();
+  expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  return link;
+}

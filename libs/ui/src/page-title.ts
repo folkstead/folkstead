@@ -1,4 +1,5 @@
 import { createContext, useSyncExternalStore } from "react";
+import type { ComponentPropsWithoutRef, ReactElement } from "react";
 
 /** The height of the shrunken sticky bar, in pixels: the page title counts as scrolled away once it is under it. */
 export const compactBarHeight = 44;
@@ -9,11 +10,22 @@ export interface BarAction {
   activate: () => void;
 }
 
+/** A parent link supplied by the feature that owns the page, including its route and search state. */
+export interface PageAncestor {
+  label: string;
+  phoneLabel?: string;
+  link: ReactElement<ComponentPropsWithoutRef<"a"> & { activeOptions?: { exact: boolean } }>;
+}
+
+export const PageAncestorsContext = createContext<readonly PageAncestor[] | undefined>(undefined);
+export const StickyHeightContext = createContext(compactBarHeight);
+
 /** What a page header tells the app shell: its title, whether it has scrolled under the bar, and an opted-in action. */
 export interface PageTitleHandoff {
   title: string;
   hidden: boolean;
   action?: BarAction;
+  ancestors?: readonly PageAncestor[];
 }
 
 export type PageTitleReporter = (handoff: PageTitleHandoff | undefined) => void;
@@ -38,7 +50,7 @@ export function createPageTitleStore() {
     },
     report: (next: PageTitleHandoff | undefined) => {
       if (current?.title === next?.title && current?.hidden === next?.hidden
-        && current?.action?.label === next?.action?.label) return;
+        && current?.action?.label === next?.action?.label && current?.ancestors === next?.ancestors) return;
       current = next;
       for (const listener of listeners) listener();
     },

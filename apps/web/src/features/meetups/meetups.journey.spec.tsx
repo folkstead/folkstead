@@ -343,7 +343,7 @@ it("seeds a new proposal from a completed meetup without its date, place, or lin
   expect(element("[name=localStart]", HTMLInputElement).value).toBe("");
   expect(element("[name=location]", HTMLInputElement).value).toBe("");
   expect(element("[name=meetingUrl]", HTMLInputElement).value).toBe("");
-  expect(container.querySelector('a[href="' + meetupUrl + '"]')?.textContent).toBe("Back to Meetup");
+  expect(container.querySelector('a[href="' + meetupUrl + '"]')?.textContent).toBe("Recipe exchange");
   expect(button("Propose meetup")).toBeDefined();
   await interact(submit);
   const messages = Array.from(container.querySelectorAll("form .error[role=alert]"), (error) => error.textContent);

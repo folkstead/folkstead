@@ -61,7 +61,7 @@ it("lists reports newest first with names, dates, status, and Load more", async 
   await visit("/c/sunday-table/admin/reports");
   expect(container.querySelector("h1")?.textContent).toBe("Reports");
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
-  expect(container.querySelector("main a.back-link")?.textContent).toBe("Back to Admin");
+  expect(container.querySelector('nav[aria-label="Breadcrumb"] a')?.textContent).toBe("Admin");
   const rows = () => Array.from(container.querySelectorAll(".report-rows > li"));
   expect(rows()).toHaveLength(1);
   expect(rows()[0]?.textContent).toContain("Ada reported Sam");
@@ -96,7 +96,7 @@ it("shows a report with its reported text, reason, and links, and resolves it on
   });
   await visit("/c/sunday-table/admin/reports/" + reportId);
   expect(container.querySelector("h1")?.textContent).toBe("Report Details");
-  expect(container.querySelector("main a.back-link")?.textContent).toBe("Back to Reports");
+  expect(container.querySelector('nav[aria-label="Breadcrumb"] a[href$="/reports"]')?.textContent).toBe("Reports");
   expect(container.querySelector("blockquote")?.textContent).toBe("Be kind or leave");
   expect(container.textContent).toContain("Rude to a new member");
   expect(container.textContent).toContain("Reported by Ada about a message from Sam.");

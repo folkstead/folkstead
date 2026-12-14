@@ -1,14 +1,14 @@
 import { Link, Outlet, createRootRoute, createRoute, createRouter, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ParsedLocation } from "@tanstack/react-router";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { cloneElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { communitiesSchema, communitySchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
-import { Button, PageHeader, Toast } from "@folkstead/ui/controls";
+import { Button, ChevronIcon, PageHeader, Toast } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { PageTitleContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
+import { PageTitleContext, StickyHeightContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
 import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
 import { api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, RouteFailure, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
 import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "#community-admin/web/shell";
@@ -37,6 +37,7 @@ import { DebugLinks, useDebugLinks } from "./debug-links";
 import { useDisclosure } from "./menu";
 import { useMediaQuery } from "./media-query";
 import { useScrolled } from "./scroll-state";
+import { useStickyHeight } from "./sticky-height";
 
 /** Shows a thin progress line when a navigation is still pending after a short delay. */
 function RouteProgress() {
@@ -59,12 +60,14 @@ function Shell() {
   const email = useMatch({ from: secure.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.email : undefined });
   const pending = useRouterState({ select: (state) => state.status === "pending" });
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const shellRef = useRef<HTMLDivElement>(null);
+  const stickyHeight = useStickyHeight(shellRef, pathname);
   const mainRef = useRef<HTMLElement>(null);
   const [announcement, setAnnouncement] = useState("");
   const currentCommunity = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community : undefined });
   const signedIn = email !== undefined;
   const scrolled = useScrolled();
-  const [titleStore] = useState(createPageTitleStore);
+  const titleStore = useMemo(createPageTitleStore, [pathname, email, currentCommunity?.id]);
   // A chat page lays out its own header and scrolls inside itself, so it never hands its title to the bar.
   const reportTitle = useCallback((handoff: PageTitleHandoff | undefined) => {
     if (handoff && mainRef.current?.querySelector(".chat-page")) return;
@@ -115,7 +118,7 @@ function Shell() {
   return (
     <NoticeContext.Provider value={setNotice}>
       <PageTitleContext.Provider value={reportTitle}>
-        <div className="shell" data-scrolled={scrolled ? "" : undefined}>
+        <div className="shell" ref={shellRef} data-scrolled={scrolled ? "" : undefined}>
           {accountWork.map(({ id, Work }) => <Work key={id} email={email} />)}
           <a className="skip-link" href="#main" onClick={(event) => {
             event.preventDefault();
@@ -124,7 +127,9 @@ function Shell() {
           }}>Skip to content</a>
           <TopBar email={email} current={currentCommunity} titles={titleStore} />
           <RouteProgress />
-          <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}><Outlet /></main>
+          <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
+            <StickyHeightContext.Provider value={stickyHeight}><Outlet /></StickyHeightContext.Provider>
+          </main>
           <p className="sr-only" role="status">{announcement}</p>
           <Toast>{notice}</Toast>
           <ReleaseUpdate version={import.meta.env.VITE_FOLKSTEAD_APP_VERSION} />
@@ -142,6 +147,7 @@ function TopBar({ email, current, titles }: { email: string | undefined; current
   const handoff = usePageTitleHandoff(titles);
   const phone = useMediaQuery("(max-width: 620px)");
   const shown = phone && handoff?.hidden ? handoff : undefined;
+  const breadcrumb = current && handoff?.ancestors?.length ? handoff : undefined;
   const action = shown?.action ? (
     <button type="button" className="topbar-action" aria-label={shown.action.label} onClick={shown.action.activate}>
       <Icon name="plus" size={18} />
@@ -149,7 +155,7 @@ function TopBar({ email, current, titles }: { email: string | undefined; current
   ) : null;
   return (
     <div className="topbar-slot">
-      <header className="topbar" data-titled={shown ? "" : undefined}>
+      <header className="topbar" data-titled={shown ? "" : undefined} data-breadcrumb={breadcrumb ? "" : undefined}>
         <div className="header-brand">
           <Link to="/communities" activeOptions={{ exact: true }} className="brand">
             {/* The house from public/icons/folkstead.svg, drawn with theme tokens. */}
@@ -162,8 +168,10 @@ function TopBar({ email, current, titles }: { email: string | undefined; current
             <span className="brand-name">folkstead</span>
           </Link>
           {/* The page's own heading stays the one page title; this copy is only a visual handoff. */}
-          {shown && <span className="topbar-title" aria-hidden="true">{shown.title}</span>}
+          {shown && !breadcrumb && <span className="topbar-title" aria-hidden="true">{shown.title}</span>}
+          {phone && breadcrumb && <Breadcrumb handoff={breadcrumb} phone />}
           {email !== undefined && <CommunitySwitcher email={email} current={current} />}
+          {!phone && breadcrumb && <Breadcrumb handoff={breadcrumb} phone={false} />}
         </div>
         <div className="topbar-actions">
           {email !== undefined ? <>
@@ -181,6 +189,27 @@ function TopBar({ email, current, titles }: { email: string | undefined; current
       </header>
     </div>
   );
+}
+
+function Breadcrumb({ handoff, phone }: { handoff: PageTitleHandoff; phone: boolean }) {
+  const ancestors = phone ? handoff.ancestors?.slice(-1) : handoff.ancestors;
+  return <nav className="breadcrumb" aria-label="Breadcrumb">
+    <ol>
+      {ancestors?.map(({ label, phoneLabel, link }, index) => <li key={index} data-resource={phoneLabel ? "" : undefined}>
+        {!phone && <ChevronIcon />}
+        {cloneElement(link, {
+          className: "breadcrumb-parent",
+          activeOptions: { exact: true },
+          "aria-label": phone && phoneLabel ? phoneLabel + ": " + label : "Back to " + label,
+          children: <>{phone && <ChevronIcon direction="back" />}<span>{phone && phoneLabel ? phoneLabel : label}</span></>,
+        })}
+      </li>)}
+      {handoff.hidden && <li className="breadcrumb-current">
+        {!phone && <ChevronIcon />}
+        <span aria-current="page">{handoff.title}</span>
+      </li>}
+    </ol>
+  </nav>;
 }
 
 function DisplayModeControl() {
