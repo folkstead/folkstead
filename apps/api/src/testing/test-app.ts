@@ -22,7 +22,7 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
-export async function openTestApp(options: { demo?: boolean; local?: boolean; nativeOrigins?: readonly string[]; staffEmails?: readonly string[]; attendanceNoticeDelayMs?: number } = {}) {
+export async function openTestApp(options: { demo?: boolean; local?: boolean; push?: boolean; nativeOrigins?: readonly string[]; staffEmails?: readonly string[]; attendanceNoticeDelayMs?: number } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "folkstead-api-"));
   const origin = "http://127.0.0.1:5173";
   const inbox = await openLocalInbox();
@@ -30,7 +30,7 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; na
   let mailUnavailable = false;
   const secret = randomBytes(32).toString("hex");
   const start = () => createApp(
-    { origin, databasePath: join(directory, "test.sqlite"), secret, local: options.local ?? true, nativeOrigins: options.nativeOrigins ?? [], staffEmails: options.staffEmails ?? [], ...(options.attendanceNoticeDelayMs === undefined ? {} : { attendanceNoticeDelayMs: options.attendanceNoticeDelayMs }), ...(options.demo ? { demo: { cookiePrefix: "folkstead-demo-test" } } : {}) },
+    { origin, databasePath: join(directory, "test.sqlite"), secret, local: options.local ?? true, nativeOrigins: options.nativeOrigins ?? [], staffEmails: options.staffEmails ?? [], ...(options.attendanceNoticeDelayMs === undefined ? {} : { attendanceNoticeDelayMs: options.attendanceNoticeDelayMs }), ...(options.demo ? { demo: { cookiePrefix: "folkstead-demo-test" } } : {}), ...(options.push ? { webPush: "synthetic" } : {}) },
     {
       async send(message) {
         if (mailUnavailable) throw new Error("Local test transport unavailable");

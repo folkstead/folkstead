@@ -31,6 +31,9 @@ import { StaffModule } from "./staff/staff.module.js";
 import type { MailService } from "#platform/api";
 import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE, memberExtensions, ScheduledPostsModule } from "#platform/api";
 import { DirectMessagesModule, directMessageBlocks } from "#direct-messages/api";
+import { NotificationPreferences } from "./notifications/notification-preferences.js";
+import { NotificationsController } from "./notifications/notifications.controller.js";
+import { PushDevices } from "./notifications/push-devices.js";
 
 @Controller("api")
 class PlatformController {
@@ -78,7 +81,7 @@ class AppModule {
         UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth, members, scheduled),
         communities, InvitationsModule.register(database.db, auth, config, mail, communities, members, chatPosts),
         MembersModule.register(database.db, auth, config, members)],
-      controllers: [PlatformController],
+      controllers: [PlatformController, NotificationsController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: DATABASE, useValue: database.db },
@@ -86,6 +89,8 @@ class AppModule {
         { provide: MAIL, useValue: mail },
         SessionGuard,
         MembershipGuard,
+        NotificationPreferences,
+        { provide: PushDevices, useValue: new PushDevices(database.db, config) },
       ],
     };
   }

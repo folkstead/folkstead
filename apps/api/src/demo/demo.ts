@@ -24,6 +24,7 @@ import { seedCelebration, seedProfileFields } from "./seed-profile-fields.js";
 
 /** Every table, children before the rows they reference, so a reset never trips a foreign key. */
 export const demoResetTables = [
+  schema.pushJob, schema.pushDevice, schema.pushIdentity, schema.notificationPreference, schema.notificationLimit,
   schema.directMessageReport, schema.directMutation, schema.directBlock, schema.directMute, schema.directReadPosition,
   schema.directMessageChange, schema.directMessageReaction, schema.directMessage, schema.directConversation,
   schema.staffAccessLog, schema.staffCommunityChange, schema.chatMessageReport, schema.chatPhoto, schema.chatModerationAction, schema.chatMutation, schema.chatChange, schema.chatReadPosition,

@@ -1,0 +1,51 @@
+import { check, foreignKey, index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { notificationDetails } from "#contracts/notifications";
+import { community, membership, user } from "#platform/api/schema";
+import { session } from "./auth.js";
+
+export const notificationLimit = sqliteTable("notification_limit", {
+  communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),
+  detail: text("detail", { enum: notificationDetails }).notNull(),
+}, (table) => [check("notification_limit_detail", sql`${table.detail} in ('full', 'names', 'private')`)]);
+
+export const notificationPreference = sqliteTable("notification_preference", {
+  membershipId: text("membership_id").primaryKey().references(() => membership.id, { onDelete: "cascade" }),
+  detail: text("detail", { enum: notificationDetails }).notNull().default("full"),
+  muted: integer("muted", { mode: "boolean" }).notNull().default(false),
+}, (table) => [check("notification_preference_detail", sql`${table.detail} in ('full', 'names', 'private')`)]);
+
+export const pushDevice = sqliteTable("push_device", {
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").notNull().references(() => session.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
+}, (table) => [index("push_device_account").on(table.accountId), index("push_device_session").on(table.sessionId)]);
+
+export const pushIdentity = sqliteTable("push_identity", {
+  id: integer("id").primaryKey(),
+  publicKey: text("public_key").notNull(),
+  privateKey: text("private_key").notNull(),
+}, (table) => [check("push_identity_singleton", sql`${table.id} = 1`)]);
+
+export const pushJob = sqliteTable("push_job", {
+  id: text("id").primaryKey(),
+  category: text("category", { enum: ["direct-message"] }).notNull(),
+  communityId: text("community_id").notNull(),
+  recipientId: text("recipient_id").notNull(),
+  actorId: text("actor_id").notNull(),
+  deviceId: text("device_id").notNull().references(() => pushDevice.id, { onDelete: "cascade" }),
+  messageId: text("message_id").notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  availableAt: integer("available_at", { mode: "timestamp_ms" }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  version: integer("version").notNull().default(0),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.recipientId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.actorId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  unique("push_job_message_device").on(table.deviceId, table.category, table.messageId),
+  index("push_job_due").on(table.availableAt),
+]);
