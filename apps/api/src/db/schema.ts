@@ -6,7 +6,7 @@ export {
   chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction, chatMutation,
   chatPhoto, chatReaction, chatReadPosition,
 } from "#chat/api";
-export { invitation } from "#invitations/api";
+export { invitation, invitationEnrollment } from "#invitations/api";
 export { accountUsualTimes, availableToCall } from "#usual-times/api";
 export { reply, replyMention, thread, threadMention, threadOutcome } from "#discussions/api";
 export {

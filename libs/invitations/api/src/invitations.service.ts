@@ -9,6 +9,7 @@ import { APP_CONFIG, AUTOMATIC_POSTS, featureEnabled, MAIL, MemberLifecycle, Mem
 import { community, membership, user } from "#platform/api/schema";
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1_000;
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 function hash(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -41,11 +42,15 @@ function freshInvitation(communityId: string, email: string, now: Date) {
   };
 }
 
-function validInvitation(db: Pick<Database, "select">, token: string, email: string) {
+export function invitationByToken(db: Pick<Database, "select">, token: string) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw missing();
   const found = db.select({
     id: invitation.id,
     communityId: invitation.communityId,
+    email: invitation.email,
+    acceptedAt: invitation.acceptedAt,
+    revokedAt: invitation.revokedAt,
+    expiresAt: invitation.expiresAt,
     slug: community.slug,
     name: community.name,
     purpose: community.purpose,
@@ -53,15 +58,23 @@ function validInvitation(db: Pick<Database, "select">, token: string, email: str
     chatHistory: community.chatHistory,
     features: { featureSwitches: community.featureSwitches, plan: community.plan, featureAvailability: community.featureAvailability },
   }).from(invitation).innerJoin(community, eq(invitation.communityId, community.id))
-    .where(and(
-      eq(invitation.tokenHash, hash(token)),
-      eq(invitation.email, email.toLowerCase()),
-      isNull(invitation.acceptedAt),
-      isNull(invitation.revokedAt),
-      gt(invitation.expiresAt, new Date()),
-    )).get();
+    .where(eq(invitation.tokenHash, hash(token))).get();
   if (!found) throw missing();
   return found;
+}
+
+type InvitationLink = ReturnType<typeof invitationByToken>;
+
+function pendingInvitation(id: string, now: Date) {
+  return and(eq(invitation.id, id), isNull(invitation.acceptedAt), isNull(invitation.revokedAt), gt(invitation.expiresAt, now));
+}
+
+export function requirePendingInvitation(link: InvitationLink, now: Date) {
+  if (link.acceptedAt || link.revokedAt || link.expiresAt <= now) throw missing();
+}
+
+export function requireInvitationRecipient(link: InvitationLink, verifiedEmail: string) {
+  if (link.email !== verifiedEmail.toLowerCase()) throw missing();
 }
 
 function checkRecipient(db: Pick<Database, "select">, communityId: string, email: string, now: Date, replacing?: string) {
@@ -154,41 +167,49 @@ export class InvitationsService {
 
   // With Chat off or locked the preview says nothing about Chat, so the join page does not describe it.
   preview(email: string, token: string): InvitationPreview {
-    const { name, purpose, guidelines, chatHistory, features } = validInvitation(this.db, token, email);
+    const link = invitationByToken(this.db, token);
+    requirePendingInvitation(link, new Date());
+    requireInvitationRecipient(link, email);
+    const { name, purpose, guidelines, chatHistory, features } = link;
     return featureEnabled(features, "chat") ? { name, purpose, guidelines, chatHistory } : { name, purpose, guidelines };
   }
 
-  accept(accountId: string, email: string, token: string, { displayName, guidelines }: AcceptInvitation) {
+  accept(accountId: string, email: string, token: string, acceptance: AcceptInvitation) {
     const { slug, communityId } = this.db.transaction((tx) => {
-      const link = validInvitation(tx, token, email);
-      const existing = tx.select({ id: membership.id }).from(membership).where(and(
-        eq(membership.communityId, link.communityId), eq(membership.accountId, accountId),
-      )).get();
-      if (existing) throw new ConflictException({ code: "ALREADY_MEMBER" });
-      if (link.guidelines !== guidelines) throw new ConflictException({ code: "INVITATION_GUIDELINES_CHANGED" });
-      assertDisplayNameAvailable(tx, link.communityId, displayName);
       const now = new Date();
-      const membershipId = randomUUID();
-      tx.insert(membership).values({
-        id: membershipId,
-        communityId: link.communityId,
-        accountId,
-        displayName,
-        role: "member",
-        createdAt: now,
-      }).run();
-      // Each feature records what it keeps for a new member, such as Chat's read positions and history floor, whether or not it is on.
-      this.lifecycle.joined(tx, { communityId: link.communityId, membershipId });
-      // After the lifecycle, so the newcomer sees their own join notice. The owner's setting is read in this same transaction, so a
-      // notice is never posted after it is turned off; whether Chat takes it is Chat's call.
-      if (featureEnabled(link.features, "join-notices")) {
-        this.posts.post(tx, { id: link.communityId, ...link.features }, { kind: "member-joined", memberId: membershipId }, now);
-      }
-      tx.update(invitation).set({ acceptedAt: now }).where(eq(invitation.id, link.id)).run();
+      const link = invitationByToken(tx, token);
+      requireInvitationRecipient(link, email);
+      this.acceptInTransaction(tx, link, accountId, acceptance, now);
       return { slug: link.slug, communityId: link.communityId };
     }, { behavior: "immediate" });
-    this.posts.wake(communityId);
+    this.wakeAfterAcceptance(communityId);
     return this.communities.summary(accountId, slug);
+  }
+
+  acceptInTransaction(tx: Transaction, link: InvitationLink, accountId: string, { displayName, guidelines }: AcceptInvitation, now: Date) {
+    requirePendingInvitation(link, now);
+    const existing = tx.select({ id: membership.id }).from(membership).where(and(
+      eq(membership.communityId, link.communityId), eq(membership.accountId, accountId),
+    )).get();
+    if (existing) throw new ConflictException({ code: "ALREADY_MEMBER" });
+    if (link.guidelines !== guidelines) throw new ConflictException({ code: "INVITATION_GUIDELINES_CHANGED" });
+    assertDisplayNameAvailable(tx, link.communityId, displayName);
+    const membershipId = randomUUID();
+    tx.insert(membership).values({
+      id: membershipId, communityId: link.communityId, accountId, displayName, role: "member", createdAt: now,
+    }).run();
+    // Each feature records what it keeps for a new member, even when its switch is off.
+    this.lifecycle.joined(tx, { communityId: link.communityId, membershipId });
+    // The join notice follows the lifecycle so the newcomer sees it.
+    if (featureEnabled(link.features, "join-notices")) {
+      this.posts.post(tx, { id: link.communityId, ...link.features }, { kind: "member-joined", memberId: membershipId }, now);
+    }
+    const redeemed = tx.update(invitation).set({ acceptedAt: now }).where(pendingInvitation(link.id, now)).run();
+    if (redeemed.changes !== 1) throw missing();
+  }
+
+  wakeAfterAcceptance(communityId: string) {
+    this.posts.wake(communityId);
   }
 
   private async deliver(row: typeof invitation.$inferSelect, token: string): Promise<Invitation> {

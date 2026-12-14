@@ -330,6 +330,13 @@
       "when": 1797176138057,
       "tag": "0046_chat_sub_feature_switches",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1797235859375,
+      "tag": "0047_invitation_account_enrollment",
+      "breakpoints": true
     }
   ]
 }
