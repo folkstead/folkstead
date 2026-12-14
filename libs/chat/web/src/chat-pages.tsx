@@ -2,6 +2,7 @@ import { chatPageSchema } from "@folkstead/contracts/chat";
 import type { ChatFeed } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { chatReportMineSchema } from "#chat/contracts";
+import { dailyTipListSchema } from "@folkstead/contracts/daily-tips";
 import { directConversationSchema, directMessagePageSchema } from "#direct-messages/contracts";
 import { memberDirectorySchema } from "#members/contracts";
 import { api, communityPath, routeResourceError } from "#platform/web";
@@ -16,6 +17,7 @@ import { directMessagesPath, directPage } from "./direct-messages";
 export { ChatPageView } from "./chat";
 export { MyReportsPage } from "./chat-reports";
 export { ChatSearchPage } from "./chat-search";
+export { DailyTipsPage } from "./daily-tips";
 export { useLiveDirectInbox } from "./direct-inbox";
 export { DirectConversationPage, DirectMessagesPage, NewMessagePage } from "./direct-messages";
 
@@ -24,6 +26,10 @@ const around = (message: string | undefined) => message ? "?around=" + encodeURI
 /** Community Chat or Announcements, from the newest messages or around one message. */
 export function loadFeed(communityId: string, feed: ChatFeed, message: string | undefined, signal: AbortSignal) {
   return api(chatPath(communityId, feed) + "/messages" + around(message), chatPageSchema, { signal }).catch(routeResourceError);
+}
+
+export function loadDailyTips(communityId: string, signal: AbortSignal) {
+  return api(communityPath(communityId) + "/chat/daily-tips", dailyTipListSchema, { signal, cache: "no-store" }).catch(routeResourceError);
 }
 
 /** The members a new direct message can go to. */

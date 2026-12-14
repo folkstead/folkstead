@@ -95,9 +95,10 @@ function SubFeatures({ community, settings, records, list }: { community: Commun
 
 export function FeaturesPage({ community, settings, records = featureRecords }: { community: Community; settings: FeatureSettings; records?: Records }) {
   const id = useId();
+  const visible = community.membership.role === "owner" ? records : records.filter(({ id }) => id !== "daily-tip");
   const sections = [
-    { title: "Main Areas", list: records.filter(({ parent, group }) => parent === null && group === "main") },
-    { title: "Extras", list: records.filter(({ parent, group }) => parent === null && group === "extra") },
+    { title: "Main Areas", list: visible.filter(({ parent, group }) => parent === null && group === "main") },
+    { title: "Extras", list: visible.filter(({ parent, group }) => parent === null && group === "extra") },
   ].filter(({ list }) => list.length > 0);
   return <>
     <PageHeader eyebrow={community.name} title="Features">Choose which features your community uses. Turning a feature off hides it and keeps its content.</PageHeader>
@@ -105,7 +106,7 @@ export function FeaturesPage({ community, settings, records = featureRecords }: 
       {sections.map(({ title, list }) => <section key={title} aria-labelledby={id + title}>
         <h2 id={id + title}>{title}</h2>
         <nav className="panel settings-list feature-list" aria-labelledby={id + title}>
-          <FeatureRows community={community} settings={settings} records={records} list={list} />
+          <FeatureRows community={community} settings={settings} records={visible} list={list} />
         </nav>
       </section>)}
     </div>

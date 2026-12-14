@@ -14,6 +14,7 @@ import { SenderCard } from "./sender-card";
 import { clientLink } from "./chat-links";
 import { MessageText } from "#messaging/web";
 import { attachmentQuote } from "./thread-messages";
+import { DailyTipCard } from "./daily-tips";
 import type { ChatDraftAttachment } from "#messaging/web";
 import type { ThreadSource } from "./chat";
 
@@ -63,6 +64,7 @@ export function ChatAttachmentCard({ attachment, ...props }: ChatCardProps & { a
 export function ChatNotice({ message, slug, navigate }: { message: ChatMessage; slug: string; navigate: ((url: string) => void) | undefined }) {
   const { notice } = message;
   if (!notice || notice.kind === "celebration") return null;
+  if (notice.kind === "daily-tip") return <DailyTipCard id={message.id} text={notice.text} slug={slug} navigate={navigate} />;
   const name = message.author?.displayName ?? "A member";
   return <p className="chat-join-notice" id={"message-" + message.id} data-notice={notice.kind}>
     {notice.kind === "member-joined"

@@ -105,7 +105,10 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
   const feature = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/features/$featureId",
-    beforeLoad: permissionGate("settings"),
+    beforeLoad: ({ context, params }) => {
+      permissionGate("settings")({ context });
+      if (params.featureId === "daily-tip" && context.community.membership.role !== "owner") notFound({ throw: true });
+    },
     loader: async ({ context, params, abortController }) =>
       (await pages(context.community)).loadFeature(context.community.id, params.featureId, abortController.signal),
     component: function Feature() {

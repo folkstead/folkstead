@@ -454,6 +454,10 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
       { method: "PUT", path: (world) => community(world) + "/profile-dates/me/" + world.records["fieldId"] + "/celebration", json: { consent: true } },
     ],
   },
+  {
+    id: "daily-tip",
+    endpoints: [{ method: "GET", path: (world) => community(world) + "/chat/daily-tips" }],
+  },
 ];
 
 function photoRoutes(): FeatureSuiteEntry["endpoints"] {

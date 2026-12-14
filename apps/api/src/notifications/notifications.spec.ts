@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { chatPageSchema } from "#contracts/chat";
 import { directMessage } from "#direct-messages/api";
 import { placeholderEmail } from "#platform/api";
 import { user } from "#platform/api/schema";
@@ -81,6 +82,24 @@ function write(cookie: string, path: string, json: object, method = "PUT") {
 function prefs(id = f.communityId) { return `/api/communities/${id}/notifications`; }
 
 function messagePath(id: string) { return f.base() + `/${id}/messages`; }
+
+it("publishes a scheduled Daily Tip without queuing push for a registered member", async () => {
+  await registerDevice(f.cookies.alice);
+  const base = `/api/communities/${f.communityId}`;
+  const feature = base + "/features/daily-tip";
+  expect((await write(f.cookies.owner, feature, { mode: "on", expectedMode: "off" }, "PATCH")).status).toBe(200);
+  try {
+    f.app.publishDueScheduledPosts();
+    const feed = await f.app.request(base + "/chat/community/messages", { cookie: f.cookies.alice });
+    expect(feed.status).toBe(200);
+    expect(chatPageSchema.parse(await feed.json()).items.filter(({ notice }) => notice?.kind === "daily-tip")).toHaveLength(1);
+    expect(f.app.db.select().from(pushJob).all()).toEqual([]);
+    await f.app.deliverPush();
+    expect(delivered).toEqual([]);
+  } finally {
+    await write(f.cookies.owner, feature, { mode: "off", expectedMode: "on" }, "PATCH");
+  }
+});
 
 it("binds the registration to one session and clears it on sign-out", async () => {
   const path = "/api/notifications/device";

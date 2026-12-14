@@ -132,5 +132,21 @@ export function chatRoutes(community: CommunityParent) {
     },
   });
 
-  return [chat, announcements, directMessages, newDirectMessage, directConversation, searchMessages, myReports] as const;
+  const dailyTips = createRoute({
+    getParentRoute: () => community,
+    path: "/chat/daily-tips",
+    loader: async ({ context, abortController }) => {
+      requireFeature(context.community, "daily-tip");
+      return (await areaPages(context.community, "chat", chatPages)).loadDailyTips(context.community.id, abortController.signal);
+    },
+    component: function DailyTips() {
+      const { DailyTipsPage } = chatPages.loaded();
+      const router = useRouter<OwnRouter<typeof dailyTips>>();
+      const current = dailyTips.useRouteContext<OwnRouter<typeof dailyTips>>().community;
+      const { tips } = dailyTips.useLoaderData<OwnRouter<typeof dailyTips>>();
+      return <DailyTipsPage community={current} tips={tips} navigate={(url) => router.history.push(url)} />;
+    },
+  });
+
+  return [chat, announcements, directMessages, newDirectMessage, directConversation, searchMessages, myReports, dailyTips] as const;
 }

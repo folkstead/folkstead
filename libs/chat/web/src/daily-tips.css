@@ -1,0 +1,26 @@
+.daily-tip-card {
+  align-self: center;
+  display: grid;
+  gap: var(--space-2);
+  inline-size: min(100%, 32rem);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+
+.daily-tip-card > a {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+}
+
+.daily-tip-list {
+  display: grid;
+  gap: var(--space-4);
+  padding-inline-start: calc(var(--space-6) + 1ch);
+  list-style: decimal;
+  overflow-wrap: anywhere;
+}
