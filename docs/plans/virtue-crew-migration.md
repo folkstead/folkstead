@@ -220,10 +220,12 @@ authorization.
 
 ### Slice 1 · Offline synthetic identities and reconciliation
 
-- **Status:** authorized on Dec 14, 2026
+- **Status:** in progress
 - **Depends on:** community-admin/10, community-email-policy/5, community-email-policy/6
 - **Merge:** on green
 - **Parity:** O2, AD1
+
+Picked for a build by the user on Dec 14, 2026.
 
 Import a synthetic community through an offline application entry point using
 the migrated database opener and one destination transaction. Keep imported
