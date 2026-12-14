@@ -28,6 +28,7 @@ Upshot's [plan format](https://github.com/octadecimal/upshot/blob/main/reference
 | [React reuse cleanup](plans/react-reuse-cleanup.md) | Planning or reviewing import aliases, shared client loading, inline errors, date formats, or the Chat thread and Profile Fields settings splits |
 | [Loading states](plans/loading-states.md) | Showing loading or pending state, or reviewing spinners, skeletons, and layout stability |
 | [Visual foundation](plans/visual-foundation.md) | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
+| [UI hierarchy and consistency](plans/ui-hierarchy.md) | Distinguishing headings, content, actions and supporting text across screens |
 | [Native app and phone calendar](plans/native-app-and-calendar.md) | Working on the Capacitor app, native origins, or putting Meetups in a phone calendar |
 | [Notifications](plans/notifications.md) | Planning push notifications, notification privacy, quiet hours, or Android push |
 
