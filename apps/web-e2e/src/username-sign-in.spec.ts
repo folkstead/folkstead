@@ -27,6 +27,84 @@ async function fillEnrollment(member: Page, username: string, displayName: strin
   await member.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
 }
 
+async function createResetLink(owner: Page, slug: string, displayName: string) {
+  await owner.goto(`/c/${slug}/admin/members-and-invitations`);
+  const access = owner.getByRole("region", { name: "Member Access", exact: true });
+  await access.getByRole("button", { name: "Manage " + displayName, exact: true }).click();
+  await access.getByRole("button", { name: "Create password reset link", exact: true }).click();
+  return access.getByRole("textbox", { name: "Password reset link", exact: true });
+}
+
+test("shares a private reset link, ends a prior session and shows the member a reset notice", async ({ page: owner, browser }) => {
+  test.setTimeout(120_000);
+  const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const priorContext = await browser.newContext();
+  try {
+    const member = await memberContext.newPage();
+    const prior = await priorContext.newPage();
+    await signUp(owner, "reset-journey-owner@example.test");
+    await createCommunity(owner, "Reset Garden", "Garden owner");
+    await member.goto(await inviteWithoutEmail(owner, "reset-garden"));
+    await fillEnrollment(member, "reset-gardener", "Aspen Gardener");
+    await member.getByRole("button", { name: "Create account and join" }).click();
+    await expect(member).toHaveURL(/\/c\/reset-garden\/home$/);
+
+    const second = await createCommunityWithApi(owner, "Other Reset Garden", "Second owner");
+    const secondLink = await inviteWithoutEmail(owner, second.slug);
+    await member.goto(secondLink);
+    await member.getByLabel(/Your name here/).fill("Aspen");
+    await member.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
+    await member.getByRole("button", { name: "Join community" }).click();
+    await expect(member.getByRole("alert")).toContainText("Add a verified email or a passkey");
+
+    await prior.goto("/sign-in");
+    await signIn(prior, "reset-gardener");
+    await expect(prior.getByRole("button", { name: "Account menu" })).toBeVisible();
+
+    const link = await createResetLink(owner, "reset-garden", "Aspen Gardener");
+    await expect(link).toHaveValue(/\/reset-password#communityReset=[\w-]{43}$/);
+    const resetUrl = await link.inputValue();
+    await owner.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await owner.getByRole("button", { name: "Copy reset link" }).click();
+    await expect(owner.getByText("Password reset link copied.")).toBeVisible();
+    expect(await owner.evaluate(() => navigator.clipboard.readText())).toBe(resetUrl);
+    await owner.goto("/c/reset-garden/admin/activity-log");
+    const entries = owner.getByRole("list", { name: "Activity entries" });
+    await expect(entries).toContainText("Password reset link created");
+    await expect(entries).toContainText("Member: Aspen Gardener · By Garden owner");
+    await expect(entries).not.toContainText(new URL(resetUrl).hash);
+
+    await member.goto("/communities");
+    await signOut(member);
+    await member.goto(resetUrl);
+    await expect(member.getByRole("heading", { name: "Choose a New Password" })).toBeVisible();
+    expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const replacement = "local-replacement-password";
+    await member.getByLabel("Password", { exact: true }).fill(replacement);
+    await member.getByRole("button", { name: "Save password" }).click();
+    await expect(member).toHaveURL(/\/sign-in$/);
+    expect((await priorContext.request.get("/api/session")).status()).toBe(401);
+
+    await member.getByLabel("Email address or username").fill("reset-gardener");
+    await member.getByLabel("Password", { exact: true }).fill(replacement);
+    await member.getByRole("button", { name: "Sign in", exact: true }).click();
+    const notice = member.getByText(/Your password was reset using a link/);
+    await expect(notice).toBeVisible();
+    await member.getByRole("button", { name: "Dismiss notice" }).click();
+    await expect(notice).toHaveCount(0);
+    await member.reload();
+    await expect(member.getByRole("button", { name: "Account menu" })).toBeVisible();
+    await expect(notice).toHaveCount(0);
+
+    await prior.goto(resetUrl);
+    await prior.getByLabel("Password", { exact: true }).fill(password);
+    await prior.getByRole("button", { name: "Save password" }).click();
+    await expect(prior.getByRole("alert")).toContainText("This reset link is unavailable.");
+  } finally {
+    await Promise.all([memberContext.close(), priorContext.close()]);
+  }
+});
+
 test("joins with a username and later verifies an email for a second community", async ({ page: owner, browser }) => {
   test.setTimeout(120_000);
   const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -143,6 +221,9 @@ test("a second passkey signs in independently and can remove the lost passkey an
     await member.getByRole("button", { name: "Create account and join" }).click();
     await expect(member).toHaveURL(/\/c\/passkey-garden\/home$/);
     const original = accountSessionSchema.parse(await (await memberContext.request.get("/api/session")).json());
+    const oldResetLink = await createResetLink(owner, "passkey-garden", "Clover Gardener");
+    await expect(oldResetLink).toHaveValue(/#communityReset=/);
+    const resetUrl = await oldResetLink.inputValue();
     await member.goto("/account/sign-in");
     const cdp = await memberContext.newCDPSession(member);
     const first = await authenticator(cdp);
@@ -157,6 +238,10 @@ test("a second passkey signs in independently and can remove the lost passkey an
     const credential = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: second })).credentials[0];
     if (!credential) throw new Error("Expected a backup credential");
 
+    await backup.goto(resetUrl);
+    await backup.getByLabel("Password", { exact: true }).fill("unused-replacement-password");
+    await backup.getByRole("button", { name: "Save password" }).click();
+    await expect(backup.getByRole("alert")).toContainText("This reset link is unavailable.");
     await backup.goto("/sign-in");
     const backupCdp = await backupContext.newCDPSession(backup);
     const backupAuthenticator = await authenticator(backupCdp);

@@ -65,6 +65,11 @@ export function signInMethods(db: AppDatabase, config: AppConfig, mail: MailServ
         if (!current) throw noSignIn();
         const session = await ctx.context.internalAdapter.createSession(found.id);
         if (!session) throw noSignIn();
+        // A password reset can commit while this request creates a session with the old password.
+        if (activeCredentials(eq(user.id, found.id))?.passwordHash !== found.passwordHash) {
+          await ctx.context.internalAdapter.deleteSession(session.token);
+          throw noSignIn();
+        }
         await setSessionCookie(ctx, { session, user: current });
         return ctx.json({ status: true as const });
       }),

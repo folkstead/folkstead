@@ -51,6 +51,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
   const [refreshed, setRefreshed] = useState<InvitationPreview>();
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [needsRecovery, setNeedsRecovery] = useState(false);
   const [reloading, setReloading] = useState(false);
   const { pending, status, setStatus, run } = useAction();
   const current = refreshed ?? preview;
@@ -103,6 +104,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
     }
     void run(async (isCurrent) => {
       setReloading(false);
+      setNeedsRecovery(false);
       try {
         if (credentials?.success) {
           const joined = await api("/api" + destination + "/enrollment", admittedSchema, jsonPost(credentials.data));
@@ -127,6 +129,8 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
           setConsent(undefined);
           setNeedsRefresh(true);
           await refreshGuidelines(isCurrent);
+        } else if (error instanceof ApiError && error.code === "RECOVERY_METHOD_REQUIRED") {
+          if (isCurrent()) setNeedsRecovery(true);
         } else if (error instanceof ApiError && enrollment && error.code === "ALREADY_SIGNED_IN") {
           if (isCurrent()) location.assign(destination);
         } else if (error instanceof ApiError && enrollment && error.code === "ENROLLMENT_NOT_FOUND") {
@@ -176,6 +180,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
             <InlineError id="join-consent-error">{consentError}</InlineError>
           </div>
           <InlineError>{status.message}</InlineError>
+          {needsRecovery && <InlineError>Add a verified email or a passkey in <Link to="/account/sign-in">Sign-in Methods</Link>, then return to this invitation.</InlineError>}
           {needsRefresh && <div><Button type="button" variant="secondary" disabled={pending} pending={pending && reloading} onClick={() => void run(async (isCurrent) => {
             setReloading(true);
             await refreshGuidelines(isCurrent);

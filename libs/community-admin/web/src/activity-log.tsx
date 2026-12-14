@@ -22,6 +22,7 @@ const activityLabels: Record<ActivityEntry["kind"], string> = {
   "meetup-cancelled": "Meetup cancelled",
   "meetup-removed": "Meetup removed",
   "meetup-photo-removed": "Meetup photo removed",
+  "password-reset-link-issued": "Password reset link created",
 };
 
 function loadActivity(communityId: string, search: ActivitySearch, signal?: AbortSignal) {

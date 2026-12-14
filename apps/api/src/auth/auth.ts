@@ -12,6 +12,7 @@ import { user } from "#platform/api/schema";
 import { findActivePlatformAccount, isPlaceholderEmail } from "#platform/api";
 import type { MailService } from "#platform/api";
 import { signInMethods } from "./sign-in-methods.js";
+import { communityPasswordRecovery } from "./community-password-reset.js";
 
 const verificationClaims = z.object({ email: z.string(), updateTo: z.string().optional() });
 const passkeyOptionsUser = z.object({ name: z.string(), displayName: z.string() }).passthrough();
@@ -36,6 +37,7 @@ export function createAuth(
     rateLimit: { enabled: !config.local },
     plugins: [
       signInMethods(db, config, mail),
+      communityPasswordRecovery(db),
       passkey({
         rpID: new URL(localPasskeyOrigin ?? config.origin).hostname,
         authenticatorSelection: { residentKey: "required", userVerification: "required" },
