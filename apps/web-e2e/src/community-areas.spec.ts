@@ -14,6 +14,7 @@ const tabs = [
   { label: "Chat", path: "chat" },
   { label: "Discussions", path: "conversations" },
   { label: "Profile", path: "profile" },
+  { label: "Help", path: "help" },
 ] as const;
 
 const phoneBarTabs = 3;
@@ -119,7 +120,7 @@ for (const { name, viewport, narrow } of sizes) {
       expect(homeReads()).toHaveLength(1);
       expect(directoryList()).toEqual([]);
       const labels = await navigationLinks(member, narrow);
-      expect(labels).toEqual(["Home", "Meetups", "Chat", "Discussions", "Members", "Profile"]);
+      expect(labels).toEqual(["Home", "Meetups", "Chat", "Discussions", "Members", "Profile", "Help"]);
       if (narrow) {
         const nav = member.getByRole("navigation", { name: "Community mobile", exact: true });
         await nav.getByRole("button", { name: "More", exact: true }).click();

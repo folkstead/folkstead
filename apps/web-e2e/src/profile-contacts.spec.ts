@@ -6,7 +6,9 @@ const phone = "Mobile phone";
 const email = "Contact email";
 
 async function addWidget(page: Page, kind: "phone" | "email", name: string) {
-  await page.getByRole("region", { name: "Widget Toolbox" }).getByRole("button", { name: "Add " + kind, exact: true }).press("Enter");
+  const addButton = page.getByRole("region", { name: "Widget Toolbox" }).getByRole("button", { name: "Add " + kind, exact: true });
+  await expect(addButton).toBeEnabled();
+  await addButton.press("Enter");
   const inspector = page.getByRole("dialog");
   await expect(inspector.getByRole("heading", { name: "Add " + (kind === "phone" ? "Phone" : "Email") + " Field", exact: true })).toBeVisible();
   await inspector.getByLabel("Field name", { exact: true }).fill(name);

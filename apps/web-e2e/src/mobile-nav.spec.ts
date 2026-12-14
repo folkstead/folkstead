@@ -135,7 +135,7 @@ test("mobile community navigation stays reachable and reserves content space", a
   expect(barBox.y + barBox.height).toBe(geometry.viewport);
   expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(barBox.y);
 
-  await nav.getByRole("link", { name: "Admin", exact: true }).press("Tab");
+  await nav.getByRole("link", { name: "Help", exact: true }).press("Tab");
   await expect(page.getByRole("link", { name: "Start a discussion", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("region", { name: "Recent Discussions" }).getByRole("button", { name: "Refresh", exact: true })).toBeFocused();

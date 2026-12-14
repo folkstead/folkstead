@@ -47,7 +47,7 @@ for (const { name, viewport, narrow } of sizes) {
       await expect(placement(owner, "profile")).toHaveText("Under More");
       const bar = owner.getByRole("list", { name: "Phone bar", exact: true });
       await expect(bar.getByRole("listitem")).toHaveText(["Home", "Meetups", "Chat", "More"]);
-      await expect(owner.getByText("Under More: Discussions, Members, Profile.", { exact: true })).toBeVisible();
+      await expect(owner.getByText("Under More: Discussions, Members, Profile, Help.", { exact: true })).toBeVisible();
       if (narrow) expect(await noSidewaysScroll(owner)).toBe(true);
 
       // Every move target is at least 44px square.
@@ -75,7 +75,7 @@ for (const { name, viewport, narrow } of sizes) {
       }
       expect(await order(owner)).toEqual(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Admin"]);
       await expect(bar.getByRole("listitem")).toHaveText(["Home", "Profile", "Meetups", "More"]);
-      await expect(owner.getByText("Under More: Chat, Discussions, Members.", { exact: true })).toBeVisible();
+      await expect(owner.getByText("Under More: Chat, Discussions, Members, Help.", { exact: true })).toBeVisible();
       await expect(placement(owner, "chat")).toHaveText("Under More");
       expect(await noSidewaysScroll(owner)).toBe(true);
 
@@ -91,15 +91,15 @@ for (const { name, viewport, narrow } of sizes) {
         const mobile = member.getByRole("navigation", { name: "Community mobile", exact: true });
         await expect(mobile.locator(":scope > a")).toHaveText(["Home", "Profile", "Meetups"]);
         await mobile.getByRole("button", { name: "More", exact: true }).click();
-        await expect(mobile.locator(".community-more-menu a")).toHaveText(["Chat", "Discussions", "Members"]);
+        await expect(mobile.locator(".community-more-menu a")).toHaveText(["Chat", "Discussions", "Members", "Help"]);
         await owner.goto(`/c/${slug}/home`);
         const ownerMobile = owner.getByRole("navigation", { name: "Community mobile", exact: true });
         await ownerMobile.getByRole("button", { name: "More", exact: true }).click();
-        await expect(ownerMobile.locator(".community-more-menu a")).toHaveText(["Chat", "Discussions", "Members", "Admin"]);
+        await expect(ownerMobile.locator(".community-more-menu a")).toHaveText(["Chat", "Discussions", "Members", "Admin", "Help"]);
       } else {
-        await expect(member.getByRole("navigation", { name: "Community", exact: true }).getByRole("link")).toHaveText(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members"]);
+        await expect(member.getByRole("navigation", { name: "Community", exact: true }).getByRole("link")).toHaveText(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Help"]);
         await owner.goto(`/c/${slug}/home`);
-        await expect(owner.getByRole("navigation", { name: "Community", exact: true }).getByRole("link")).toHaveText(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Admin"]);
+        await expect(owner.getByRole("navigation", { name: "Community", exact: true }).getByRole("link")).toHaveText(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Admin", "Help"]);
       }
     } finally {
       await ownerContext.close();
