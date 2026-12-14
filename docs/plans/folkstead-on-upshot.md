@@ -4,7 +4,9 @@
 
 Proposed on Dec 14, 2026, after Waypoint became Upshot 2.0 and gained the plan
 tools and slice workflow Folkstead built for itself. Nothing in it is
-authorized yet.
+authorized yet. Its PR also gives `upshot-build`'s status and Finish PRs the
+same merge exceptions in `AGENTS.md` that `/folkstead-build`'s have, so the
+first build of this plan can run under `upshot-build`.
 
 [Planning index](../plans.md) · [Plan status format](plan-status-format.md) ·
 [Upshot](https://github.com/octadecimal/upshot)
@@ -90,20 +92,22 @@ The slice covers:
   only; moving it is a two-line change.
 - Folkstead's checks against Upshot's: Upshot checks every rule the Folkstead
   tool does (field list, states, `Merge` values, ids, duplicates,
-  dependencies, slice tables, index rows), except the rejection of the old
-  one-line Status form, which no plan uses any longer. The `Parity` row-id rule
-  is the declared pattern in `docs/plans.md`, which Upshot applies to each
-  item.
+  dependencies, slice tables, index rows, and the old one-line `Status:`
+  form). The `Parity` row-id rule is the declared pattern in `docs/plans.md`,
+  which Upshot applies to each item. The slice confirms this coverage on the
+  pinned commit, not on a local checkout.
 
 Risk: locally, npm fetched the `github:` spec over SSH. If the CI runner cannot
 fetch it that way, pin the same commit through its HTTPS tarball,
 `https://codeload.github.com/octadecimal/upshot/tar.gz/<sha>`, and use that
 form everywhere.
 
-**Verify** On the PR, the Hygiene job runs the pinned command and passes. A
-temporary commit with a bad `Parity` value (`m12`) and a bad `Merge` value
-fails Hygiene with Upshot's message naming the plan and line, then is
-reverted. `plans status` and `plans ready --all` run locally with the pinned
+**Verify** On the PR, the Hygiene job runs the pinned command and passes.
+Locally, three separate fixtures each fail the pinned `plans check` with
+Upshot's message naming the plan and line: a slice whose only bad field is
+`Parity: m12`, a slice whose only bad field is a `Merge` value, and a slice
+with the old `Status: proposed` line. A slice that puts several bad fields
+together proves only the first. `plans status` and `plans ready --all` run locally with the pinned
 command. Lint, type checks, and unit tests pass with the tools removed.
 
 ### Slice 2: One set of instructions
@@ -114,6 +118,10 @@ command. Lint, type checks, and unit tests pass with the tools removed.
 **Outcome** Agents in Folkstead read Upshot for the plan workflow and
 `AGENTS.md` only for what is Folkstead's own, and the first build under
 `upshot-build` merges through Folkstead's merge queue.
+
+Before it starts, the slice confirms that no `/folkstead-build` coordinator
+thread is alive, since that run's slices still follow the skill this slice
+deletes. If one is, it waits for that run to finish and says so.
 
 The slice covers:
 
@@ -146,16 +154,24 @@ The slice covers:
 - Merged plans keep their history: past slices that mention
   `/folkstead-build` are not edited.
 
-**Verify** `plans check` passes with the pinned command. No tracked file
-outside merged slice summaries and the superseded plan mentions
-`folkstead-build`, `folkstead-work-complete`, `pnpm plans:`, or `dh/`. Every
-link in `AGENTS.md` and `docs/plans.md` resolves. The merge-queue proof
-(Decision 5), when the build pick gives this slice merge policy `on green`:
-`upshot-build`'s coordinator queues it with `gh pr merge --squash --auto`,
-reports it merged only after GitHub does, and does not rebase it because the
-base moved. The PR body records what happened. Each step where Upshot's
+**Verify** `plans check` passes with the pinned command. No instruction file
+mentions `folkstead-build`, `folkstead-work-complete`, `pnpm plans:`, or
+`dh/`: `AGENTS.md`, `.agents/`, `.claude/`, `docs/plans.md`, and the docs
+directly in `docs/`. Plans are not searched, because they keep their history:
+complete and superseded plans, merged slices, and this plan's shared sections
+are left as they are. Every link in `AGENTS.md` and `docs/plans.md` resolves.
+
+The merge-queue proof (Decision 5) comes from the first slice of this plan
+that `upshot-build` merges with policy `on green`, and Slice 2 is the
+recommended one. That build's coordinator queues the PR with
+`gh pr merge --squash --auto`, reports it merged only after GitHub does, and
+does not rebase it because the base moved. Each step where Upshot's
 instructions were silent or wrong for a merge queue becomes an issue on
-`octadecimal/upshot`, linked from the summary.
+`octadecimal/upshot`, listed in a comment on that slice's PR and in the
+build's run report, which works even for a gap seen after the merge. If every
+slice here merges `after testing`, the proof is still owed: the build's
+Finish PR leaves this plan `active` and says so, and the next `on green`
+slice any `upshot-build` run merges supplies it.
 
 ### Slice 3: Pin to the v2.0.0 tag
 
@@ -186,5 +202,5 @@ the same command.
 - **The pin fetches from GitHub on every Hygiene run.** A GitHub outage fails
   Hygiene, as it would fail checkout. The pin is a commit, so the tool cannot
   change under Folkstead.
-- **Slices in flight while Slice 2 lands** were launched by `/folkstead-build`.
-  Build Slice 2 when no build is running.
+- **Slices in flight while Slice 2 lands** may follow `/folkstead-build`.
+  Slice 2 waits until no `/folkstead-build` run is alive.
