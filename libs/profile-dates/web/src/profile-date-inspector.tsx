@@ -73,7 +73,7 @@ export function FieldInspector({
   return <>
     <div className="date-inspector-heading">
       <span className="date-field-type" aria-hidden="true"><Icon name={widgetIcons[field.type]} size={18} /></span>
-      <h3 id={prefix + "inspector-title"}>{newField ? `Add ${widgetLabels[field.type]} Field` : `${widgetLabels[field.type]} Field`}</h3>
+      <h3 id={prefix + "inspector-title"} className="date-inspector-title">{newField ? `Add ${widgetLabels[field.type]} Field` : `${widgetLabels[field.type]} Field`}</h3>
       <p className="hint">{newField ? creationContainerName : fieldContainer?.name}</p>
     </div>
     <Field label="Field name" error={showErrors && !field.name.trim() ? "Enter a field name." : undefined}
@@ -195,7 +195,7 @@ export function GroupInspector({ group, name: draftName, icon, parent, layout, p
   const receiver = parent ?? sectionReceiver(layout, section);
   const lastSection = !parent && layout.sections.length < 2;
   return <>
-    <h3 id={prefix + "inspector-title"}>{parent ? "Subsection" : "Section"}</h3>
+    <h3 id={prefix + "inspector-title"} className="date-inspector-title">{parent ? "Subsection" : "Section"}</h3>
     <Field label={label} error={showErrors && !draftName.trim() ? `Enter a ${kind} name.` : undefined}
       controlProps={{ id: prefix + "inspect-name", value: draftName, maxLength: 60, required: true, onChange: (event) => onEdit({ name: event.target.value }) }} />
     {!parent && <SectionIconPicker value={icon} onChange={(next) => onEdit({ icon: next })} />}

@@ -111,7 +111,17 @@ function type(input: HTMLInputElement, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-const summary = () => container.querySelector("p#audience-summary-" + fieldId)?.textContent;
+function summary() {
+  const id = audience().getAttribute("aria-describedby");
+  return id ? document.getElementById(id)?.textContent : undefined;
+}
+
+function recipientPicker() {
+  const id = button("Choose members").getAttribute("aria-controls");
+  const picker = id ? document.getElementById(id) : null;
+  if (!(picker instanceof HTMLFieldSetElement)) throw new Error("Missing recipient picker");
+  return picker;
+}
 
 it("offers only the audiences the policy allows", () => {
   stub();
@@ -137,7 +147,7 @@ it("saves the people chosen in the picker with the date", async () => {
   expect(summary()).toBe("Only you can see this date until you choose someone.");
   await click(button("Choose members"));
   expect(membersCalls()).toBe(1);
-  expect(document.activeElement).toBe(container.querySelector("fieldset"));
+  expect(document.activeElement).toBe(recipientPicker());
   expect(rowName(container.querySelector("label.member-option") ?? container)).toBe("Ana");
   expect([...container.querySelectorAll("label.member-option")].map(rowName)).not.toContain("Rae");
   await click(checkbox("Ana"));
@@ -191,11 +201,14 @@ it("searches a long list, keeps pills visible, and closes with Escape or Done", 
   expect(puts).toEqual([]);
   type(search, "zzz");
   expect(container.textContent).toContain("No matching members. Try a different name.");
-  act(() => { container.querySelector("fieldset")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-  expect(container.querySelector("fieldset")).toBeNull();
+  const picker = recipientPicker();
+  act(() => { picker.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(picker.isConnected).toBe(false);
   expect(document.activeElement).toBe(button("Choose members"));
   await click(button("Choose members"));
+  const reopenedPicker = recipientPicker();
   await click(button("Done"));
+  expect(reopenedPicker.isConnected).toBe(false);
   expect(document.activeElement).toBe(button("Choose members"));
 });
 

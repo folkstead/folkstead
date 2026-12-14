@@ -54,7 +54,7 @@ for (const viewport of viewports) {
 
       // Add a photo with a crop, using the keyboard on the zoom slider.
       await a.goto(`/c/${slug}/profile`);
-      const group = a.getByRole("group", { name: "Profile photo", exact: true });
+      const group = a.getByRole("group", { name: "Profile Photo", exact: true });
       await expectInitial(group.locator(".avatar"), "A");
       await group.getByRole("button", { name: "Add photo", exact: true }).click();
       await a.getByLabel("Choose a profile photo").setInputFiles({ name: "ana.png", mimeType: "image/png", buffer: await portrait() });

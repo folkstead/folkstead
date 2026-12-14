@@ -56,8 +56,16 @@ test("members share a phone number and email address only with the audiences the
     await phoneForm.getByLabel(phone, { exact: true }).fill("555");
     await phoneForm.getByRole("button", { name: "Save " + phone, exact: true }).click();
     await expect(phoneForm.getByText("Enter a valid phone number.", { exact: true })).toBeVisible();
+    await expect(phoneForm.getByLabel(phone, { exact: true })).toHaveAccessibleDescription(/Enter a valid phone number\./);
     await phoneForm.getByLabel(phone, { exact: true }).fill("(415) 555-0106");
-    await phoneForm.getByLabel("Who can see " + phone + "?", { exact: true }).selectOption({ label: "Community Members" });
+    const phoneVisibility = phoneForm.getByLabel("Who can see " + phone + "?", { exact: true });
+    await phoneVisibility.selectOption({ label: "Community Members" });
+    const visibilityExplanation = "Every signed-in, active member of Contact Circle can see this phone number.";
+    await expect(phoneVisibility).toHaveAccessibleDescription(visibilityExplanation);
+    const control = await phoneVisibility.boundingBox();
+    const explanation = await phoneForm.getByText(visibilityExplanation, { exact: true }).boundingBox();
+    if (!control || !explanation) throw new Error("The visibility control and its explanation must be visible.");
+    expect(explanation.y - control.y - control.height).toBeCloseTo(6, 0);
     await save(a, phone);
 
     const emailForm = a.getByRole("form", { name: email, exact: true });
@@ -77,11 +85,14 @@ test("members share a phone number and email address only with the audiences the
     await expect(b.getByText(email, { exact: true })).toHaveCount(0);
     await expect(b.getByText("ana@example.com")).toHaveCount(0);
 
+    await c.setViewportSize({ width: 320, height: 844 });
     await c.goto(link);
     await expect(c.getByRole("link", { name: "(415) 555-0106", exact: true })).toHaveAttribute("href", "tel:+14155550106");
     await expect(c.getByText(email, { exact: true })).toBeVisible();
+    await expect(c.getByText(email, { exact: true })).toHaveCSS("font-weight", "600");
     await expect(c.getByRole("link", { name: "Ana@example.com", exact: true })).toHaveAttribute("href", "mailto:Ana@example.com");
     await expect(c.getByText("Shared with selected members", { exact: true })).toBeVisible();
+    expect(await c.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
     await a.reload();
     await expect(a.getByRole("form", { name: phone, exact: true }).getByLabel(phone, { exact: true })).toHaveValue("(415) 555-0106");
