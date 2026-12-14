@@ -69,7 +69,7 @@ function SenderCardDialog({ community, membershipId, name, slug, navigate, close
     <div className="chat-sender-card-header">
       <Avatar name={name} size="lg" photo={memberPhoto(community, membershipId, profile?.photoVersion)} />
       <h2 id={headingId}>{profile?.displayName ?? name}</h2>
-      {profile?.owner && <Chip tone="accent">Owner</Chip>}
+      {(profile?.owner || profile?.admin) && <Chip tone="accent">{profile.owner ? "Owner" : "Admin"}</Chip>}
       <Button ref={closeButton} variant="quiet" className="chat-action-sheet-close" aria-label="Close" title="Close" onClick={() => close(true)}><Icon name="x" /></Button>
     </div>
     {state.status === "loading" && <SkeletonRegion label="Loading profile" className="stack">

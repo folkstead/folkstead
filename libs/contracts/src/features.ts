@@ -161,7 +161,7 @@ export const featureRecords: readonly FeatureRecord[] = [{
   requires: [],
   contributes: {},
   title: "Announcements",
-  summary: "A feed where only the owner posts, for news every member should see.",
+  summary: "A feed for community news from the owner and admins with permission to post.",
   whenOff: "Members no longer see Announcements or its posts, and get no unread counts or notifications from it. Nobody can post there.",
 }, {
   id: "direct-messages",

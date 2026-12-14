@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
-import type { MemberAccessEntry, MemberAccessList, MemberDirectory, UpdateMemberAccess } from "#members/contracts";
+import type { MemberAccessEntry, MemberAccessList, MemberDirectory, UpdateMemberAccess, UpdateMemberRole } from "#members/contracts";
 import { activeCommunityMember, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, requireFeature } from "#platform/api";
 import type { Database, FeatureRow } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
@@ -40,7 +40,7 @@ export class MembersService {
     return {
       viewerMembershipId: viewer.membership.id,
       members: rows.map(({ role, storageKey, ...entry }) => ({
-        ...entry, owner: role === "owner", photoVersion: storageKey === null ? null : photoVersion(storageKey),
+        ...entry, owner: role === "owner", ...(role === "admin" ? { admin: true as const } : {}), photoVersion: storageKey === null ? null : photoVersion(storageKey),
         badges: badges.get(entry.membershipId) ?? [],
       }))
         .sort((left, right) => collator.compare(left.displayName, right.displayName) || left.membershipId.localeCompare(right.membershipId)),
@@ -48,7 +48,7 @@ export class MembersService {
   }
 
   listAccess(accountId: string, communityId: string): MemberAccessList {
-    this.memberships.require(accountId, communityId, "owner");
+    this.memberships.require(accountId, communityId, "admin");
     const rows = this.db.select({
       membershipId: membership.id,
       displayName: membership.displayName,
@@ -83,27 +83,9 @@ export class MembersService {
     input: UpdateMemberAccess,
   ): MemberAccessEntry {
     return this.db.transaction((tx) => {
-      const actor = tx.select({ id: membership.id }).from(membership)
-        .innerJoin(user, eq(user.id, membership.accountId))
-        .where(and(
-          eq(membership.accountId, accountId),
-          eq(membership.communityId, communityId),
-          eq(membership.role, "owner"),
-          activeCommunityMember(),
-        )).get();
-      if (!actor) throw missingCommunity();
-      const target = tx.select({
-        membershipId: membership.id,
-        displayName: membership.displayName,
-        role: membership.role,
-        status: membership.status,
-        accessVersion: membership.accessVersion,
-        emailVerified: user.emailVerified,
-        accountStatus: user.status,
-      }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(and(
-        eq(membership.communityId, communityId), eq(membership.id, membershipId),
-      )).get();
-      if (!target || target.role !== "member" || target.status === "revoked") throw missingCommunity();
+      const { membership: actor } = this.memberships.require(accountId, communityId, "admin");
+      const target = this.accessTarget(tx, communityId, membershipId);
+      if (target.role === "owner" || (target.role === "admin" && actor.role !== "owner")) throw missingCommunity();
       if (target.accessVersion !== input.expectedAccessVersion || target.status === input.status) {
         throw new ConflictException({ code: "MEMBER_ACCESS_STALE" });
       }
@@ -111,12 +93,14 @@ export class MembersService {
         throw new ConflictException({ code: "MEMBER_ACCESS_UNAVAILABLE" });
       }
       const accessVersion = target.accessVersion + 1;
-      tx.update(membership).set({ status: input.status, accessVersion }).where(and(
+      const role = input.status === "suspended" ? "member" : target.role;
+      const updated = tx.update(membership).set({ role, status: input.status, accessVersion }).where(and(
         eq(membership.communityId, communityId),
         eq(membership.id, membershipId),
         eq(membership.status, target.status),
         eq(membership.accessVersion, target.accessVersion),
       )).run();
+      if (!updated.changes) throw new ConflictException({ code: "MEMBER_ACCESS_STALE" });
       if (input.status === "suspended") {
         // What each part of the app withdraws from a suspended member, such as the dates shared with them, in this transaction.
         this.lifecycle.suspended(tx, { communityId, membershipId });
@@ -124,10 +108,46 @@ export class MembersService {
       return {
         membershipId: target.membershipId,
         displayName: target.displayName,
-        role: target.role,
+        role,
         status: input.status,
         accessVersion,
       };
     }, { behavior: "immediate" });
+  }
+
+  updateRole(accountId: string, communityId: string, membershipId: string, input: UpdateMemberRole): MemberAccessEntry {
+    return this.db.transaction((tx) => {
+      this.memberships.require(accountId, communityId, "owner");
+      const target = this.accessTarget(tx, communityId, membershipId);
+      if (target.role === "owner" || target.status !== "active" || !target.emailVerified || target.accountStatus !== "active") {
+        throw missingCommunity();
+      }
+      if (target.accessVersion !== input.expectedAccessVersion) throw new ConflictException({ code: "MEMBER_ACCESS_STALE" });
+      const accessVersion = target.accessVersion + Number(target.role !== input.role);
+      if (target.role !== input.role) {
+        const updated = tx.update(membership).set({ role: input.role, accessVersion }).where(and(
+          eq(membership.communityId, communityId), eq(membership.id, membershipId), eq(membership.status, "active"),
+          eq(membership.accessVersion, target.accessVersion),
+        )).run();
+        if (!updated.changes) throw new ConflictException({ code: "MEMBER_ACCESS_STALE" });
+      }
+      return { membershipId, displayName: target.displayName, role: input.role, status: "active", accessVersion };
+    }, { behavior: "immediate" });
+  }
+
+  private accessTarget(db: Pick<Database, "select">, communityId: string, membershipId: string) {
+    const target = db.select({
+      membershipId: membership.id,
+      displayName: membership.displayName,
+      role: membership.role,
+      status: membership.status,
+      accessVersion: membership.accessVersion,
+      emailVerified: user.emailVerified,
+      accountStatus: user.status,
+    }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(and(
+      eq(membership.communityId, communityId), eq(membership.id, membershipId),
+    )).get();
+    if (!target || target.status === "revoked") throw missingCommunity();
+    return target;
   }
 }

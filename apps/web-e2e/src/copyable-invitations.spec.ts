@@ -50,6 +50,8 @@ test("owner generates, recovers, rotates and copies a scoped invitation", async 
     await expect.poll(async () => (await page.evaluate(() => navigator.clipboard.readText())).replaceAll("\r\n", "\n")).toBe(message);
     await page.getByRole("button", { name: "Dismiss", exact: true }).press("Enter");
     await expect(replacementMessage).toHaveCount(0);
+    await page.addStyleTag({ content: ".member-access .segmented > button { font-size: 1.25rem; }" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
     await signUp(member, memberEmail);
     await member.waitForURL("**/communities");

@@ -10,7 +10,7 @@ import { AdminSection } from "./community-admin";
 
 const reportsPath = (community: Community) => communityPath(community.id) + "/chat/reports";
 
-/** Owner review of the reports about other members' messages; the Admin section hides it from everyone else. */
+/** Community moderation of reports about other members' messages; the Admin section hides it from everyone else. */
 export function CommunityReportsPage({ community, initial }: { community: Community; initial: ChatReportList }) {
   const base = reportsPath(community);
   return <>

@@ -29,16 +29,18 @@ it("refreshes member access without showing an older roster after a suspension",
   const app = await visit("/c/sunday-table/admin/members-and-invitations");
   rows = [active];
   await interact(() => { void app.invalidate(); });
-  expect(button("Suspend Neighbor")).toBeDefined();
+  expect(button("Manage")).toBeDefined();
 
-  await interact(() => button("Suspend Neighbor")?.click());
+  await interact(() => button("Manage")?.click());
+  await interact(() => button("Suspend access")?.click());
   delayNextRead = true;
   await interact(() => { void app.invalidate(); });
   await interact(() => button("Confirm suspension")?.click());
   await interact(() => olderRead.resolve(Response.json({ members: [active] })));
-  expect(button("Suspend Neighbor")).toBeUndefined();
+  expect(button("Manage")).toBeUndefined();
   await interact(() => button("Suspended")?.click());
-  expect(button("Restore Neighbor")).toBeDefined();
+  await interact(() => button("Manage")?.click());
+  expect(button("Restore access")).toBeDefined();
 });
 
 function mockAdmin(chatHistory: { value: string; patch?: (body: unknown) => Response } = { value: "all" }) {
@@ -272,16 +274,18 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
   const row = element(".member-row", HTMLElement);
   expect(row.querySelectorAll('.avatar[aria-hidden="true"]')).toHaveLength(1);
   expect(row.querySelector('.chip[data-tone="success"]')?.textContent).toBe("Active");
-  const suspend = row.querySelector("button.button--danger");
-  expect(suspend?.textContent).toBe("Suspend Neighbor");
-  await interact(() => suspend instanceof HTMLElement ? suspend.click() : undefined);
+  const manage = row.querySelector<HTMLButtonElement>('button[aria-label="Manage Neighbor"]');
+  expect(manage?.textContent).toBe("Manage");
+  await interact(() => manage?.click());
+  await interact(() => button("Suspend access")?.click());
   const inset = element(".confirm-inset", HTMLElement);
+  expect(document.activeElement).toBe(inset.querySelector("h3"));
   expect(inset.querySelector("button.button--danger")?.textContent).toBe("Confirm suspension");
   expect(inset.querySelector("button.button--quiet")?.textContent).toBe("Cancel");
   await interact(() => button("Cancel")?.click());
-  expect(container.querySelector(".confirm-inset")).toBeNull();
-  expect(document.activeElement).toBe(suspend);
-  await interact(() => suspend instanceof HTMLElement ? suspend.click() : undefined);
+  expect(button("Confirm suspension")).toBeUndefined();
+  expect(document.activeElement).toBe(manage);
+  await interact(() => button("Suspend access")?.click());
   await interact(() => button("Confirm suspension")?.click());
   expect(container.querySelector(".toast")?.textContent).toContain("Neighbor’s access suspended.");
   expect(document.activeElement).toBe(document.getElementById("member-access-heading"));

@@ -280,6 +280,7 @@ export const sharedMemberProfileSchema = z.strictObject({
   photoVersion: photoVersionSchema.nullable(),
   isViewer: z.boolean(),
   owner: z.boolean(),
+  admin: z.literal(true).optional(),
   badges: z.array(memberBadgeSchema),
   fields: z.array(z.discriminatedUnion("type", [
     memberDateFieldSchema.omit({ helpText: true }).extend({

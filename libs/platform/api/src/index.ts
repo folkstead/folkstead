@@ -8,7 +8,7 @@ export type { SessionAuth } from "./session.guard.js";
 export { APP_CONFIG } from "./app-config.js";
 export { MAIL } from "./mail.js";
 export type { MailService, Message } from "./mail.js";
-export { activeCommunityAccount, activeCommunityMember, MembershipGuard, missingCommunity } from "./membership.guard.js";
+export { activeCommunityAccount, activeCommunityMember, MembershipGuard, missingCommunity, storedAdminPermissions } from "./membership.guard.js";
 export { validation } from "./validation.js";
 export { comparableDisplayName } from "./display-names.js";
 export { CommunityPhotoFiles, encodePhoto, photoVersion } from "./community-photos.js";

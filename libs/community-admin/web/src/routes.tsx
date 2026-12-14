@@ -1,20 +1,30 @@
+import { canAdminister, hasAdminPermission } from "@folkstead/contracts/community";
+import type { AdminPermission, Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { createRoute, notFound, redirect } from "@tanstack/react-router";
-import { areaPages, idSearch, onDemand, requireCommunityOwner } from "#platform/web";
+import { areaPages, idSearch, onDemand } from "#platform/web";
 import type { CommunityAdminParent, CommunityParent, OwnRouter } from "#platform/web";
 
-/** Admin's pages, downloaded when an owner first opens Admin. */
+/** Admin's pages, downloaded when a reviewer first opens Admin. */
 export const adminPages = onDemand(() => import("./admin-pages"));
 
-/** Admin is core and always on; the owner gate on `/admin` decides who opens it. */
+/** Admin is core and always on; the role check on `/admin` decides who opens it. */
 const pages = (community: { features: readonly string[] }) => areaPages(community, "admin", adminPages);
 
-/** Community Admin, open only to the community's owner. Its pages register through `communityAdminRoutes`. */
+/** Community Admin, open to the community’s owner and admins. Its pages register through `communityAdminRoutes`. */
+function requireAdmin(community: Community) {
+  if (!canAdminister(community.membership.role)) notFound({ throw: true });
+}
+
+const permissionGate = (permission: AdminPermission) => ({ context }: { context: { community: Community } }) => {
+  if (!hasAdminPermission(context.community.membership, permission)) notFound({ throw: true });
+};
+
 export function communityAdminRoute(community: CommunityParent) {
   return createRoute({
     getParentRoute: () => community,
     path: "/admin",
-    beforeLoad: ({ context }) => requireCommunityOwner(context.community),
+    beforeLoad: ({ context }) => requireAdmin(context.community),
   });
 }
 
@@ -24,7 +34,7 @@ export function legacyCommunityAdminRoutes(community: CommunityParent) {
     getParentRoute: () => community,
     path: "/invitations",
     beforeLoad: ({ context, params }) => {
-      requireCommunityOwner(context.community);
+      requireAdmin(context.community);
       redirect({ to: "/c/$slug/admin/members-and-invitations", params, replace: true, throw: true });
     },
   });
@@ -33,7 +43,7 @@ export function legacyCommunityAdminRoutes(community: CommunityParent) {
     getParentRoute: () => community,
     path: "/settings/profile-dates",
     beforeLoad: ({ context, params }) => {
-      requireCommunityOwner(context.community);
+      permissionGate("profileFields")({ context });
       redirect({ to: "/c/$slug/admin/profile-fields", params, replace: true, throw: true });
     },
   });
@@ -55,6 +65,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
   const communityDetails = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/community-details",
+    beforeLoad: permissionGate("settings"),
     loader: async ({ context }) => {
       await pages(context.community);
     },
@@ -68,6 +79,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
   const communityAppearance = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/appearance",
+    beforeLoad: permissionGate("settings"),
     loader: async ({ context }) => {
       await pages(context.community);
     },
@@ -81,6 +93,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
   const features = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/features",
+    beforeLoad: permissionGate("settings"),
     loader: async ({ context, abortController }) => (await pages(context.community)).loadFeatures(context.community.id, abortController.signal),
     component: function Features() {
       const { AdminSection, FeaturesPage } = adminPages.loaded();
@@ -92,6 +105,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
   const feature = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/features/$featureId",
+    beforeLoad: permissionGate("settings"),
     loader: async ({ context, params, abortController }) =>
       (await pages(context.community)).loadFeature(context.community.id, params.featureId, abortController.signal),
     component: function Feature() {
@@ -103,6 +117,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
   const navigation = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/navigation",
+    beforeLoad: permissionGate("settings"),
     loader: async ({ context }) => {
       await pages(context.community);
     },
@@ -117,13 +132,22 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
   const legacyAutomaticPosts = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/automatic-posts",
-    beforeLoad: ({ params }) => redirect({ to: "/c/$slug/admin/features", params, replace: true, throw: true }),
+    beforeLoad: ({ context, params }) => {
+      permissionGate("settings")({ context });
+      redirect({ to: "/c/$slug/admin/features", params, replace: true, throw: true });
+    },
   });
 
   const privacyAndAccess = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/privacy-and-access",
-    loader: async ({ context, abortController }) => (await pages(context.community)).loadPrivacyAndAccess(context.community.id, abortController.signal),
+    beforeLoad: permissionGate("settings"),
+    loader: async ({ context, abortController }) => {
+      const view = await pages(context.community);
+      return context.community.membership.role === "owner"
+        ? view.loadPrivacyAndAccess(context.community.id, abortController.signal)
+        : { chatHistory: undefined };
+    },
     component: function Privacy() {
       const { AdminSection, PrivacyAndAccessPage } = adminPages.loaded();
       const current = privacyAndAccess.useRouteContext<OwnRouter<typeof privacyAndAccess>>().community;
@@ -135,6 +159,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
   const celebrations = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/celebrations",
+    beforeLoad: permissionGate("settings"),
     loader: async ({ context, abortController }) => {
       // Off, the page does not exist: nothing is requested and nothing is downloaded.
       if (!hasFeature(context.community, "celebrations")) notFound({ throw: true });
@@ -186,6 +211,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
   const profileDateSettings = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/profile-fields",
+    beforeLoad: permissionGate("profileFields"),
     loader: async ({ context, abortController }) => (await pages(context.community)).loadProfileFields(context.community.id, abortController.signal),
     component: function Settings() {
       const { ProfileFieldsPage } = adminPages.loaded();

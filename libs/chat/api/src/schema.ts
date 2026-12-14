@@ -224,7 +224,7 @@ export const chatMessageReport = sqliteTable("chat_message_report", {
   reporterId: text("reporter_id").notNull(),
   reportedId: text("reported_id").notNull(),
   // Who may review it, decided at submission from the roles then and shown to the reporter beforehand. It never changes.
-  audience: text("audience", { enum: ["owners", "staff"] }).notNull(),
+  audience: text("audience", { enum: ["owners", "moderators", "staff"] }).notNull(),
   operationKey: text("operation_key").notNull(),
   fingerprint: text("fingerprint").notNull(),
   evidenceText: text("evidence_text"),

@@ -170,7 +170,7 @@ describe("resolveAreas", () => {
   it("takes contributions from the named feature and keeps order", () => {
     expect(testAreas.map(({ id }) => id)).toEqual(["core", "alpha", "beta", "gamma"]);
     expect(testAreas[1]?.contributes.tab?.label).toBe("Alpha");
-    expect(testAreas[0]).toMatchObject({ feature: null, ownerOnly: false });
+    expect(testAreas[0]).toMatchObject({ feature: null, adminOnly: false });
   });
 
   it("turns each area off without touching the others", () => {

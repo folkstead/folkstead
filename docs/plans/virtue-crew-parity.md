@@ -181,7 +181,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | M1 | Propose, reply Yes, Maybe, or No, and confirm; replies bound to the proposal revision | Same | Done | [Meetups and Chat](meetups-and-chat.md) |
-| M2 | Organizer or admin edits and removes a Meetup | Organizers and owners can edit and cancel; rescheduling is organizer-only | Partial | Verify delegated Meetup management with the [admin role](community-admin.md#slice-10--admin-role) |
+| M2 | Organizer or admin edits and removes a Meetup | Organizers, owners, and admins can edit and cancel. Only organizers can reschedule | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | M3 | In person or virtual | In person, online, or hybrid | Done | |
 | M4 | A private video room per Meetup that opens 15 minutes early | Organizer pastes a meeting link | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 14 (decisions 2, 25, and 41) |
 | M5 | Optional description and a location name and address | Description and location | Done | |
@@ -219,14 +219,14 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | C1 | Crew Chat with paged history, safe retries, and live updates | Community Chat | Done | [Community Chat](community-chat.md) |
-| C2 | Announcements written by the operator | Announcements written by the owner | Done | |
+| C2 | Announcements written by the operator | The owner and admins with permission can post announcements | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | C3 | Direct messages with mute and block | Same. An owner can turn Direct Messages off, which hides conversations and keeps them | Done | Slice 5; the switch in [Community features](community-features.md#slice-10-chat-sub-features) Slice 10, [PR #243](https://github.com/folkstead/folkstead/pull/243) |
-| C4 | Edit and remove your own messages; admins remove others | Same | Done | |
+| C4 | Edit and remove your own messages; admins remove others | Same in shared Chat feeds | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | C5 | Quoted replies | Same | Done | |
 | C6 | Six reactions: thumbs up, heart, laugh, celebrate, surprised, and folded hands | Like, love, laugh, celebrate, surprised, and folded hands | Done | [Chat follow-ups](chat-follow-ups.md#slice-8--three-more-reactions) Slice 8 (decision 31), PR #136; its photo double tap follows Slice 1 |
 | C7 | Resume at the first unread message; unread counts | Same | Done | |
 | C8 | Photos, including photo-only messages, captions, and a full-size view | Photos in Community Chat, direct messages, Announcements, and Discussions, with captions, a full-size view, and owner's switches on the Features page, which hide photos while off and keep them | Done | [Chat follow-ups](chat-follow-ups.md#slice-2--photos-in-direct-messages-announcements-and-discussions) Slices 1 and 2, [PR #223](https://github.com/folkstead/folkstead/pull/223); the switches in [Community features](community-features.md#slice-10-chat-sub-features) Slices 7 and 10, [PR #243](https://github.com/folkstead/folkstead/pull/243) |
-| C9 | Mentions of a member or of everyone | Mentions of a member in Community Chat, Announcements, and Discussions, with suggestions and highlighting; **@everyone** for the owner | Partial | [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) Slice 5. Admins gain **@everyone** with the admin role; the Mentions notification category arrives with notifications |
+| C9 | Mentions of a member or of everyone | Mentions of a member in Community Chat, Announcements, and Discussions, with suggestions and highlighting; **@everyone** for owners and admins in Chat | Partial | [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) Slice 5 and [Community Admin](community-admin.md#slice-10--admin-role) Slice 10. The Mentions notification category arrives with notifications |
 | C10 | Polls with private votes and closing | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 6 |
 | C11 | Markdown formatting | Markdown in Chat, direct messages, Announcements, and Discussions, with plain-text summaries | Done | [Chat follow-ups](chat-follow-ups.md#slice-4--formatting) Slice 4, [PR #132](https://github.com/folkstead/folkstead/pull/132) |
 | C12 | Meetup cards in Chat | Same | Done | Slice 2 |
@@ -272,7 +272,7 @@ Source: `server/src/message-reports.ts`, `server/src/admin-activity.ts`.
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| S1 | Report a message; admins review a snapshot | Same, plus platform staff review | Done | Chat Slice 4 |
+| S1 | Report a message; admins review a snapshot | Current community reviewers see reports disclosed to them. Staff review reports about the only owner | Done | Chat Slice 4 and [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | S2 | Report a Meetup photo | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 13 |
 | S3 | Evidence kept for 90 days | 30 days | Different by design | 30 days stays (decision 10) |
 | S4 | An admin activity log, searchable, kept 90 days | None | Missing | [Community Admin](community-admin.md) Slice 11 (decision 38) |
@@ -283,7 +283,7 @@ Source: `client/src/admin.tsx`, `server/src/members.ts`, `server/src/root-admin.
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| AD1 | Several admins, plus one operator | One owner | Missing | [Community Admin](community-admin.md) Slice 10 (decisions 5 and 21) |
+| AD1 | Several admins, plus one operator | One owner can appoint several community admins and configure their delegated permissions | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 (decisions 5 and 21). Slice 11 adds the Activity Log |
 | AD2 | Users list with last sign-in, schedule status, terms acceptance, and notification settings | Member access list | Partial | [Community Admin](community-admin.md) Slice 15, [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2, and notifications |
 | AD3 | The operator permanently deletes a member | None | Missing | [Community Admin](community-admin.md) Slice 13 (decision 22) |
 | AD4 | Manage and revoke invitations | Same | Done | |

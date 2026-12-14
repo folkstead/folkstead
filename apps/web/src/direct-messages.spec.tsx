@@ -418,7 +418,7 @@ describe("a conversation", () => {
     expect(calls.some((call) => call.path === conversationBase + "/messages/" + received.id + "/report-preview")).toBe(true);
     expect(text()).toContain("Only this message is shared, not the rest of the conversation.");
     await interact(() => requiredButton("Send report").click());
-    expect(calls.find((call) => call.method === "POST" && call.path.endsWith("/reports"))?.body).toEqual({ expectedMessageVersion: 1 });
+    expect(calls.find((call) => call.method === "POST" && call.path.endsWith("/reports"))?.body).toEqual({ expectedMessageVersion: 1, expectedAudience: "owners" });
     expect(container.querySelector("form[aria-label='Report message']")).toBeNull();
   });
 

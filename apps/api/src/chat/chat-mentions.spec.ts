@@ -297,7 +297,7 @@ describe("@everyone", () => {
     const response = await send("hey @everyone", bo.cookie);
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code: "INVALID_INPUT", fieldErrors: { body: [everyoneMentionError] } });
-    expect(everyoneMentionError).toBe("Only the owner can mention everyone.");
+    expect(everyoneMentionError).toBe("Only the owner and admins can mention everyone in Community Chat and Announcements.");
     const page = chatPageSchema.parse(await (await app.request(base() + "/messages?limit=50", { cookie: owner })).json());
     expect(page.items.some((item) => item.body === "hey @everyone")).toBe(false);
   });

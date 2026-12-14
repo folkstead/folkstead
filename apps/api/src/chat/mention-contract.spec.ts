@@ -10,7 +10,7 @@ const mention = { start: 0, end: 4, memberId: id, displayName: "Ana" };
 
 it("exports the reserved word and its error", () => {
   expect(everyoneMention).toBe("everyone");
-  expect(everyoneMentionError).toBe("Only the owner can mention everyone.");
+  expect(everyoneMentionError).toBe("Only the owner and admins can mention everyone in Community Chat and Announcements.");
 });
 
 it("accepts a member mention and an everyone mention, and rejects an empty or negative span", () => {

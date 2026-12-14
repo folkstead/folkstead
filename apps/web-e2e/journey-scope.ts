@@ -51,7 +51,6 @@ export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>>
   "usual-times": [
     "community-switcher.spec.ts",
     "community-themes.spec.ts",
-    "member-access.spec.ts",
   ],
 };
 
