@@ -42,7 +42,7 @@ export function useMeetupResource<T>(initial: T, path: string, schema: z.ZodType
   return useRefreshedResource(initial, path, schema, { failureMessage: "We couldn’t refresh the meetup information. Try refreshing again." });
 }
 
-export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => Promise<void>) {
+export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => void | Promise<void>) {
   const router = useRouter();
   const operation = useCreateOperation();
   const action = useAction();
@@ -90,6 +90,12 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => P
             return;
           }
           const subject = error instanceof ApiError && error.code?.startsWith("MEETUP_BALLOT_") ? "ballot" : "meetup";
+          if (error instanceof ApiError && error.code === "MEETUP_SERIES_PREVIEW_STALE") {
+            operation.complete();
+            await onStale?.();
+            action.setStatus({ message: "The schedule changed. Review the dates again.", fields: {} });
+            return;
+          }
           if (error instanceof ApiError && includesCode(conflictCodes.stale, error)) {
             setConflict(true);
             action.setStatus({ message: onStale

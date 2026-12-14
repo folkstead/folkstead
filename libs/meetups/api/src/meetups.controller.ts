@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Query
 import type { Request } from "express";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import {
-  applyMeetupSeriesEditSchema, changeMeetupWelcomeSchema, createMeetupSchema, meetupCancellationSchema, meetupListQuerySchema, meetupNoticeDismissalSchema, meetupRsvpSchema, meetupSeriesEditSchema, meetupTransitionSchema, saveMeetupFeedbackSchema, updateMeetupSchema,
+  applyMeetupSeriesEditSchema, changeMeetupWelcomeSchema, createMeetupSchema, createMeetupSeriesSchema, meetupCancellationSchema, meetupListQuerySchema, meetupNoticeDismissalSchema, meetupRsvpSchema, meetupSeriesEditSchema, meetupSeriesProposalSchema, meetupTransitionSchema, saveMeetupFeedbackSchema, updateMeetupSchema,
 } from "#contracts/meetup";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MeetupsService } from "./meetups.service.js";
@@ -24,6 +24,19 @@ export class MeetupsController {
   @Post()
   create(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
     return this.meetups.create(platformAccount(request).id, id, operationKey(request), validation(createMeetupSchema, body));
+  }
+
+  @Post("series/preview")
+  @HttpCode(200)
+  seriesProposalPreview(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    const { frequency, endDate, ...input } = validation(meetupSeriesProposalSchema, body);
+    return this.meetups.seriesProposalPreview(platformAccount(request).id, id, input, { frequency, endDate });
+  }
+
+  @Post("series")
+  createSeries(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    const { revision, frequency, endDate, ...input } = validation(createMeetupSeriesSchema, body);
+    return this.meetups.createSeries(platformAccount(request).id, id, operationKey(request), input, { frequency, endDate }, revision);
   }
 
   @Get(":meetupId")

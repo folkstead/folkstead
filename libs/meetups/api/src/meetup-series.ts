@@ -1,5 +1,6 @@
 import { and, eq, gte } from "drizzle-orm";
-import { meetupSeriesStart, meetupWallTime } from "#contracts/meetup";
+import { meetupSeriesStart, meetupTimeOptions, meetupWallTime } from "#contracts/meetup";
+import type { MeetupSeriesProposalPreview } from "#contracts/meetup";
 import type { Database } from "#platform/api";
 import { meetup, meetupSeries, meetupSeriesCancellation, meetupSeriesRule } from "./schema.js";
 
@@ -73,6 +74,21 @@ export function projectedSeriesOrdinalAt(series: SeriesSchedule, startAt: Date, 
 /** Projects unsaved future dates in an eight-week local calendar window. Rules are ordered by fromOrdinal. */
 export function projectMeetupSeries(series: SeriesSchedule, now: Date): SeriesSlot[] {
   return seriesSlots(series, now, false);
+}
+
+/** The first date uses the organizer's explicit offset. Later dates use the standing rule. */
+export function previewNewMeetupSeries(rule: SeriesRule, planningZone: string, firstStart: Date, now: Date): MeetupSeriesProposalPreview["dates"] {
+  const first = { ordinal: 0, localStart: rule.localStart, startAt: firstStart, adjusted: false };
+  const following = projectMeetupSeries({
+    planningZone, rules: [rule], nextOrdinal: 1, stopBeforeOrdinal: null,
+    savedOrdinals: new Set(), cancelledOrdinals: new Set(),
+  }, now);
+  return [first, ...following].map(({ ordinal, localStart, startAt, adjusted }) => {
+    const start = startAt.toISOString();
+    const options = meetupTimeOptions(localStart, planningZone);
+    const clockChange = adjusted ? "adjusted" : options.length < 2 ? null : options[0]?.startAt === start ? "earlier" : "later";
+    return { ordinal, localStart, startAt: start, clockChange };
+  });
 }
 
 /** Rollover can pick up a date still underway or a rule beyond the browse window. */

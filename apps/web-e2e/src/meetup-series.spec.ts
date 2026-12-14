@@ -1,8 +1,102 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import Sqlite from "better-sqlite3";
 import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
+
+test("reviews and proposes a standing schedule at phone width and confirms its dates separately", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await signUp(page, "stargazing-organizer@example.test");
+  const community = await createCommunityWithApi(page, "Night Sky Club", "Stargazing organizer");
+  const path = `/c/${community.slug}/meetups`;
+  const title = "Sunday stargazing";
+  // Start a week before the next future March clock change in Los Angeles.
+  const march = new Date(Date.UTC(new Date().getUTCFullYear(), 2, 1));
+  if (march.getTime() < Date.now() + 86_400_000) march.setUTCFullYear(march.getUTCFullYear() + 1);
+  march.setUTCDate(1 + (7 - march.getUTCDay()) % 7);
+  const date = (days: number) => new Date(march.getTime() + days * 86_400_000).toISOString().slice(0, 10);
+
+  await page.goto(path + "/new");
+  const repeat = page.getByLabel("Repeat", { exact: true });
+  const reviewDates = page.getByRole("button", { name: "Review dates", exact: true });
+  const reviewHeading = page.getByRole("heading", { name: "Review Meetup Dates", exact: true });
+  const upcoming = page.getByRole("list", { name: "Upcoming dates" }).getByRole("listitem");
+  await expect(repeat).toHaveValue("none");
+  await expect(page.getByRole("button", { name: "Propose meetup", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Series ends")).toHaveCount(0);
+  await expect(page.getByLabel("Planning zone")).toHaveValue(community.timeZone);
+  await page.getByLabel("Title", { exact: true }).fill(title);
+  await page.getByLabel("Date and time").fill(date(0) + "T02:30");
+  await page.getByLabel("Planning zone").fill("America/Los_Angeles");
+  await page.getByLabel("Location", { exact: true }).fill("Juniper Ridge lookout");
+
+  await repeat.selectOption("daily");
+  await reviewDates.click();
+  await expect(reviewHeading).toBeFocused();
+  await expect(upcoming).toHaveCount(3);
+  await expect(page.getByText(/56 dates in the first eight weeks/)).toBeVisible();
+  await expect(page.getByText(/^Clock change on/)).toBeVisible();
+  const expand = page.getByRole("button", { name: "Show all 56 dates", exact: true });
+  await expand.press("Enter");
+  await expect(page.getByRole("list", { name: "Additional dates" }).getByRole("listitem")).toHaveCount(53);
+  await expect(page.getByText(/Time adjusted for a clock change/)).toBeVisible();
+  expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole("button", { name: "Keep editing", exact: true }).press("Enter");
+  await expect(repeat).toBeFocused();
+  await expect(reviewHeading).toHaveCount(0);
+
+  await repeat.selectOption("weekly");
+  await page.getByLabel("Series ends").selectOption("date");
+  const end = page.getByLabel("End date", { exact: true });
+  await end.fill(date(-1));
+  await reviewDates.click();
+  await expect(end).toBeFocused();
+  await expect(page.getByText("Choose the first Meetup date or a later date.")).toBeVisible();
+  await end.fill(date(21));
+  await reviewDates.click();
+  await expect(reviewHeading).toBeFocused();
+  await expect(page.getByText(/4 dates in the first eight weeks/)).toBeVisible();
+  await expect(upcoming.nth(1)).toContainText("3:30");
+  await expect(upcoming.nth(1)).toContainText("Time adjusted for a clock change.");
+
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.getByLabel("Description", { exact: true }).fill("Bring binoculars.");
+  await expect(reviewHeading).toHaveCount(0);
+  await reviewDates.click();
+  await page.getByRole("button", { name: "Propose weekly meetups", exact: true }).click();
+  await expect(page).toHaveURL(/\/meetups\/[0-9a-f-]{36}$/);
+  const firstUrl = page.url();
+  const details = page.getByRole("region", { name: "Meetup details" });
+  const confirm = page.getByRole("button", { name: "Confirm meetup", exact: true });
+  const calendar = page.getByRole("button", { name: "Download calendar file" });
+  await expect(details.getByText("Proposed", { exact: true })).toBeVisible();
+  await confirm.click();
+  await expect(details.getByText("Confirmed", { exact: true })).toBeVisible();
+  const [firstCalendar] = await Promise.all([page.waitForEvent("download"), calendar.click()]);
+  const firstFile = await readFile(await firstCalendar.path(), "utf8");
+  expect(firstFile.replace(/\r\n[ \t]/g, "")).toContain(firstUrl);
+
+  await page.getByRole("link", { name: "View series dates" }).click();
+  const seriesLinks = page.getByRole("list", { name: "Series dates" }).getByRole("link", { name: new RegExp(title) });
+  await expect(seriesLinks).toHaveCount(4);
+  await seriesLinks.nth(1).click();
+  await expect(details.getByText("Proposed", { exact: true })).toBeVisible();
+  await expect(calendar).toHaveCount(0);
+  await page.getByRole("radio", { name: "Yes", exact: true }).check();
+  await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
+  await expect(page).toHaveURL(/\/meetups\/[0-9a-f-]{36}$/);
+  const secondUrl = page.url();
+  expect(secondUrl).not.toBe(firstUrl);
+  await expect(page.getByText("Your reply: Yes · In person", { exact: true })).toBeVisible();
+  await confirm.click();
+  await expect(details.getByText("Confirmed", { exact: true })).toBeVisible();
+  const [secondCalendar] = await Promise.all([page.waitForEvent("download"), calendar.click()]);
+  expect((await readFile(await secondCalendar.path(), "utf8")).replace(/\r\n[ \t]/g, "")).toContain(secondUrl);
+  await page.goto(firstUrl);
+  await expect(details.getByText("Confirmed", { exact: true })).toBeVisible();
+  await expect(page.getByText("Awaiting your reply", { exact: true })).toBeVisible();
+});
 
 function seedSeries(communityId: string) {
   const directory = process.env.FOLKSTEAD_E2E_DATA_DIR;

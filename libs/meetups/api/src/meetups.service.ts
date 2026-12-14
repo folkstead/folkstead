@@ -10,7 +10,7 @@ import type { CommunitiesDashboard } from "#communities/contracts";
 import { meetupNoticeChangeSchema, meetupTimeOptions, parseProjectedMeetupDate } from "#contracts/meetup";
 import type {
   ApplyMeetupSeriesEdit, ChangeMeetupWelcome, CreateMeetup, MeetupCancellation, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange,
-  MeetupSeriesEdit, MeetupSeriesEditPreview, MeetupUpdateChange,
+  MeetupSeriesEdit, MeetupSeriesEditPreview, MeetupSeriesProposal, MeetupSeriesProposalPreview, MeetupUpdateChange,
   MeetupRsvp, MeetupSummary, MeetupTransition, SaveMeetupFeedback, UpdateMeetup,
 } from "#contracts/meetup";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
@@ -22,7 +22,7 @@ import { activeCommunityMember, featureEnabled, MemberVisibility, MembershipGuar
 import { community, communityLogo, membership, user } from "#platform/api/schema";
 import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp, meetupSeries, meetupSeriesRule } from "./schema.js";
 import { activeSeries, projectedMeetupSeriesDate, projectedMeetupSeriesDates, refillMeetupSeries, savedMeetupSeriesDate, useMeetupSeriesDate } from "./meetup-series-dates.js";
-import { loadMeetupSeriesSchedule } from "./meetup-series.js";
+import { loadMeetupSeriesSchedule, previewNewMeetupSeries } from "./meetup-series.js";
 import { planSeriesEdit } from "./meetup-series-edit.js";
 import { attendanceShown } from "./attendance-sharing.js";
 import { AttendanceNotices } from "./attendance-notices.js";
@@ -40,6 +40,7 @@ const otherDate = alias(meetup, "other_date");
 type MeetupRow = typeof meetup.$inferSelect;
 type DateRow = MeetupRow | NonNullable<ReturnType<typeof projectedMeetupSeriesDate>>;
 type MeetupMember = typeof membership.$inferSelect;
+type SeriesRepeat = Pick<MeetupSeriesProposal, "frequency" | "endDate">;
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type ViewerMembership = string | typeof membership.id;
 
@@ -122,6 +123,16 @@ function schedule(input: CreateMeetup, choice: ReturnType<typeof timeChoice>) {
     meetingUrl: input.meetingUrl,
     arrivalNote: input.arrivalNote,
   };
+}
+
+function seriesProposalReview(actor: MeetupMember, input: CreateMeetup, repeat: SeriesRepeat, startAt: Date, now: Date): MeetupSeriesProposalPreview {
+  if (startAt <= now) throw inputError("localStart", "Choose a future start time.");
+  const { localStart, planningZone, durationMinutes } = input;
+  if (repeat.endDate !== null && (!z.iso.date().safeParse(repeat.endDate).success || repeat.endDate < localStart.slice(0, 10))) {
+    throw inputError("endDate", "Choose an end date on or after the first meetup.");
+  }
+  const dates = previewNewMeetupSeries({ ...repeat, fromOrdinal: 0, localStart, durationMinutes }, planningZone, startAt, now);
+  return { revision: fingerprint([actor.communityId, actor.id, input, repeat, dates]), dates };
 }
 
 function noticeTime({ startAt, planningZone }: Pick<MeetupRow, "startAt" | "planningZone">) {
@@ -520,21 +531,24 @@ export class MeetupsService {
     return { id };
   }
 
-  /** Internal standing-schedule creation. The first date and its creation receipt are saved together. */
-  createSeries(accountId: string, communityId: string, operationKey: string, input: CreateMeetup, repeat: {
-    frequency: typeof meetupSeriesRule.$inferInsert.frequency;
-    endDate: string | null;
-  }) {
+  seriesProposalPreview(accountId: string, communityId: string, input: CreateMeetup, repeat: SeriesRepeat) {
+    const { membership: actor } = this.access(accountId, communityId);
+    const { startAt } = schedule(input, timeChoice(input));
+    return seriesProposalReview(actor, input, repeat, startAt, new Date());
+  }
+
+  /** Recheck the review and save the first date with its creation receipt in the same transaction. */
+  createSeries(accountId: string, communityId: string, operationKey: string, input: CreateMeetup, repeat: SeriesRepeat, revision: string) {
     const originalFingerprint = fingerprint({ input, repeat });
-    return this.db.transaction((tx) => {
+    const { id, changed } = this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId);
       const original = this.originalProposal(tx, actor, operationKey, originalFingerprint);
-      if (original) return { id: original };
+      if (original) return { id: original, changed: false };
       const now = new Date();
       const details = schedule(input, timeChoice(input));
       const { endDate, frequency } = repeat;
-      if (endDate !== null && (!z.iso.date().safeParse(endDate).success || endDate < input.localStart.slice(0, 10))) {
-        throw inputError("endDate", "Choose an end date on or after the first meetup.");
+      if (revision !== seriesProposalReview(actor, input, repeat, details.startAt, now).revision) {
+        throw new ConflictException({ code: "MEETUP_SERIES_PREVIEW_STALE" });
       }
       const seriesId = randomUUID();
       tx.insert(meetupSeries).values({ id: seriesId, communityId, organizerId: actor.id, planningZone: details.planningZone }).run();
@@ -544,8 +558,10 @@ export class MeetupsService {
         template: { title, description, mode, location, meetingUrl, arrivalNote },
       }).run();
       const id = this.insertProposal(tx, communityId, actor.id, operationKey, originalFingerprint, details, now, { seriesId, seriesOrdinal: 0 });
-      return { id };
+      return { id, changed: this.chat.roundupChanged(tx, communityId, now) };
     }, { behavior: "immediate" });
+    if (changed) this.chat.wake(communityId);
+    return { id };
   }
 
   createFromIdea(accountId: string, communityId: string, ideaId: string, operationKey: string, expectedVersion: number, input: CreateMeetup) {
@@ -581,8 +597,7 @@ export class MeetupsService {
     tx.insert(meetup).values({
       ...details, ...seriesDate, id, communityId, organizerId, createOperationKey: operationKey, createFingerprint, createdAt: now, updatedAt: now,
     }).run();
-    // The standing-schedule proposal flow owns invitations for series.
-    if (seriesDate === undefined) this.alert(tx, { communityId, id, actorId: organizerId, now, kind: "proposed" });
+    this.alert(tx, { communityId, id, actorId: organizerId, now, kind: "proposed" });
     return id;
   }
 

@@ -82,7 +82,8 @@ export function meetupRoutes(community: CommunityParent, messageAction?: OnDeman
     component: function NewMeetup() {
       const { MeetupForm } = meetupsPages.loaded();
       const { source, idea } = newMeetup.useLoaderData<OwnRouter<typeof newMeetup>>();
-      return <MeetupForm key={idea?.id ?? source?.id ?? "new"} community={newMeetup.useRouteContext<OwnRouter<typeof newMeetup>>().community}
+      const current = newMeetup.useRouteContext<OwnRouter<typeof newMeetup>>().community;
+      return <MeetupForm key={current.id + ":" + (idea?.id ?? source?.id ?? "new")} community={current}
         {...(source ? { source } : {})} {...(idea ? { idea } : {})} />;
     },
   });

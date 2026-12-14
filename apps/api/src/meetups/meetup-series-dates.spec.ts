@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { chatMessageSchema } from "#contracts/chat";
 import { communitySchema } from "#contracts/community";
 import { createMeetupSchema, meetupDetailSchema, meetupPageSchema, meetupSeriesEditPreviewSchema, meetupWriteResultSchema } from "#contracts/meetup";
+import type { CreateMeetup, MeetupSeriesProposal } from "#contracts/meetup";
 import { z } from "zod";
 import { community, membership, user } from "#platform/api/schema";
 import {
@@ -47,7 +48,7 @@ function createSeries(firstStart = startsOn(1), endDate: string | null = null) {
     planningZone: "UTC", utcOffsetMinutes: 0, durationMinutes: 60, mode: "in-person", location: "Library",
     arrivalNote: "Ring the bell.",
   });
-  const write = () => app.meetups().createSeries(account("owner").id, communityId, key, input, { frequency: "daily", endDate });
+  const write = seriesWrite(input, { frequency: "daily", endDate }, communityId, key);
   const first = write();
   const row = app.db.select().from(meetup).where(eq(meetup.id, first.id)).get();
   if (!row?.seriesId) throw new Error("Expected a saved first series date");
@@ -56,6 +57,15 @@ function createSeries(firstStart = startsOn(1), endDate: string | null = null) {
   const dates = () => app.db.select().from(meetup).where(and(eq(meetup.communityId, communityId), eq(meetup.seriesId, seriesId)))
     .orderBy(meetup.seriesOrdinal).all();
   return { first, row, seriesId, target, dates, write, input, key };
+}
+
+function seriesWrite(
+  input: CreateMeetup, repeat: Pick<MeetupSeriesProposal, "frequency" | "endDate">, scope = communityId, key = randomUUID(),
+) {
+  const accountId = account("owner").id;
+  const service = app.meetups();
+  const { revision } = service.seriesProposalPreview(accountId, scope, input, repeat);
+  return () => app.meetups().createSeries(accountId, scope, key, input, repeat, revision);
 }
 
 const readDetail = async (id: string, person: Person = "owner") => {
@@ -199,8 +209,7 @@ it("rejects stale reply or date reviews and rolls back and retries a racing writ
   const path = `${meetupsPath()}/${first.id}`;
   const other = `${meetupsPath(otherCommunityId)}/${first.id}`;
   const draft = { scope: "future", edit: { ...input, title: "Rollback title", expectedVersion: 1 } };
-  const otherDate = app.meetups().createSeries(account("owner").id, otherCommunityId, randomUUID(), input,
-    { frequency: "daily", endDate: null });
+  const otherDate = seriesWrite(input, { frequency: "daily", endDate: null }, otherCommunityId)();
   const readPreview = async () => {
     const response = await send("owner", path + "/edit-preview", draft);
     expect(response.status).toBe(200);
@@ -277,9 +286,9 @@ it("finds a projected collision when the edited dates move beyond the browse win
   const newStart = new Date(firstStart.getTime() + 75 * day);
   const collisionStart = new Date(newStart.getTime() + day);
   const earlierDate = new Date(collisionStart.getTime() - 7 * day);
-  app.meetups().createSeries(account("owner").id, communityId, randomUUID(), {
+  seriesWrite({
     ...input, title: "Weekly walk", localStart: localTime(earlierDate),
-  }, { frequency: "weekly", endDate: null });
+  }, { frequency: "weekly", endDate: null })();
   const path = `${meetupsPath()}/${selected}/edit-preview`;
   const response = await send("owner", path, {
     scope: "future", edit: { ...input, localStart: localTime(newStart), expectedVersion: 1 },
@@ -296,9 +305,9 @@ it("shows generated clock-gap adjustments and keeps later occurrences at the req
       title: "Clock change book club", localStart: "2027-03-07T02:00", planningZone: "America/New_York",
       utcOffsetMinutes: -300, durationMinutes: 60, mode: "in-person", location: "Library",
     });
-    const first = app.meetups().createSeries(account("owner").id, communityId, randomUUID(), input, {
+    const first = seriesWrite(input, {
       frequency: "weekly", endDate: "2027-03-21",
-    });
+    })();
     const draft = { scope: "future", edit: { ...input, localStart: "2027-03-07T02:30", expectedVersion: 1 } } as const;
     const accountId = account("owner").id;
     const review = app.meetups().seriesEditPreview(accountId, communityId, first.id, draft);
@@ -386,7 +395,7 @@ it("paginates grouped history without letting one series push ordinary meetups t
 it("saves the initial date once and commits racing first replies, shares and management to the same UUID", async () => {
   const { first, row, dates, target, write, input, key } = createSeries();
   expect(write()).toEqual(first);
-  expect(() => app.meetups().createSeries(account("owner").id, communityId, key, input, { frequency: "weekly", endDate: null }))
+  expect(seriesWrite(input, { frequency: "weekly", endDate: null }, communityId, key))
     .toThrow("Conflict");
   expect(dates()).toEqual([row]);
   expect(row).toMatchObject({ seriesOrdinal: 0, proposalRevision: 1, version: 1 });
@@ -531,4 +540,73 @@ it("skips organizers who are no longer active and resumes only within each sched
   expect(dates().map(({ seriesOrdinal }) => seriesOrdinal)).toEqual([0, 1]);
   expect(stopped.dates()).toHaveLength(1);
   expect(expires.dates()).toHaveLength(1);
+});
+
+it("reviews a scoped standing schedule and creates just its first date on concurrent retries", async () => {
+  const input = {
+    title: "Sunday stargazing", localStart: "2030-03-03T02:30", planningZone: "America/Los_Angeles",
+    utcOffsetMinutes: -480, durationMinutes: 60, mode: "in-person", location: "Library",
+    frequency: "weekly", endDate: "2030-03-17",
+  };
+  const path = meetupsPath() + "/series";
+  const previewPath = path + "/preview";
+  const previewSchema = z.object({
+    revision: z.string(), dates: z.array(z.object({ startAt: z.string(), clockChange: z.string().nullable() })),
+  });
+  const response = await send("owner", previewPath, input);
+  expect(response.status).toBe(200);
+  const { revision, dates } = previewSchema.parse(await response.json());
+  expect(dates).toEqual([
+    { startAt: "2030-03-03T10:30:00.000Z", clockChange: null },
+    { startAt: "2030-03-10T10:30:00.000Z", clockChange: "adjusted" },
+    { startAt: "2030-03-17T09:30:00.000Z", clockChange: null },
+  ]);
+  const skippedFirst = await send("owner", previewPath, { ...input, localStart: "2030-03-10T02:30" });
+  expect(skippedFirst.status).toBe(400);
+  const fold = await send("owner", previewPath, {
+    ...input, localStart: "2030-11-03T01:30", utcOffsetMinutes: -480, endDate: "2030-11-03",
+  });
+  expect(fold.status).toBe(200);
+  expect(previewSchema.parse(await fold.json()).dates).toEqual([{ startAt: "2030-11-03T09:30:00.000Z", clockChange: "later" }]);
+  const generatedFold = await send("owner", previewPath, {
+    ...input, localStart: "2030-10-27T01:30", utcOffsetMinutes: -420, endDate: "2030-11-03",
+  });
+  expect(generatedFold.status).toBe(200);
+  expect(previewSchema.parse(await generatedFold.json()).dates[1]).toEqual({ startAt: "2030-11-03T08:30:00.000Z", clockChange: "earlier" });
+  for (const endDate of ["2030-02-30", "2030-03-02", ""]) {
+    const invalid = await send("owner", previewPath, { ...input, endDate });
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({ fieldErrors: { endDate: [expect.any(String)] } });
+  }
+  for (const [person, url, payload] of [
+    ["outsider", previewPath, input],
+    ["outsider", path, { ...input, revision }],
+  ] as const) {
+    expect((await send(person, url, payload)).status).toBe(404);
+  }
+  for (const [person, url, payload] of [
+    ["owner", path, { ...input, title: "Changed draft", revision }],
+    ["member", path, { ...input, revision }],
+    ["owner", meetupsPath(otherCommunityId) + "/series", { ...input, revision }],
+  ] as const) {
+    expect((await send(person, url, payload)).status).toBe(409);
+  }
+  expect(app.db.select().from(meetup).where(eq(meetup.title, input.title)).all()).toEqual([]);
+
+  const key = randomUUID();
+  const write = () => send("owner", path, { ...input, revision }, "POST", key);
+  const results = await Promise.all([write(), write()]);
+  expect(results.map(({ status }) => status)).toEqual([201, 201]);
+  const ids = await Promise.all(results.map(async (result) => meetupWriteResultSchema.parse(await result.json()).id));
+  expect(ids[0]).toBe(ids[1]);
+  const rows = app.db.select().from(meetup).where(eq(meetup.title, input.title)).all();
+  expect(rows).toMatchObject([{ id: ids[0], seriesOrdinal: 0, status: "proposed" }]);
+  const seriesId = rows[0]?.seriesId;
+  if (!seriesId) throw new Error("Expected the first date to belong to a series");
+  expect(app.db.select().from(meetupSeriesRule).where(eq(meetupSeriesRule.seriesId, seriesId)).all())
+    .toMatchObject([{ fromOrdinal: 0, frequency: "weekly", endDate: input.endDate }]);
+  expect((await send("owner", path, { ...input, frequency: "daily", revision }, "POST", key)).status).toBe(409);
+  const browse = await app.request(path + "/" + seriesId, { cookie: account("member").cookie });
+  const browsed = z.object({ dates: z.array(z.object({ startAt: z.string() })) }).parse(await browse.json()).dates;
+  expect(browsed.map(({ startAt }) => startAt)).toEqual(dates.map(({ startAt }) => startAt));
 });

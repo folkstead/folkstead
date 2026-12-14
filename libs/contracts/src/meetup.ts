@@ -70,6 +70,24 @@ function validateMeetupDetails(details: JoinDetails, ctx: z.RefinementCtx) {
 export const meetupJoinFieldsSchema = meetupFields.pick({ location: true, meetingUrl: true });
 export const meetupJoinDetailsSchema = meetupFields.pick({ mode: true, location: true, meetingUrl: true }).superRefine(validateMeetupDetails);
 export const createMeetupSchema = meetupFields.superRefine(validateMeetupDetails);
+export const meetupSeriesFrequencySchema = z.enum(["daily", "weekly"]);
+const seriesEndDateSchema = z.iso.date({ error: ({ input }) => input === "" ? "Enter an end date." : "Enter a valid end date." });
+export const meetupSeriesProposalSchema = createMeetupSchema.safeExtend({
+  frequency: meetupSeriesFrequencySchema,
+  endDate: seriesEndDateSchema.nullable(),
+}).refine(({ localStart, endDate }) => !seriesEndDateSchema.safeParse(endDate).success || endDate === null || endDate >= localStart.slice(0, 10), {
+  path: ["endDate"], message: "Choose the first Meetup date or a later date.",
+});
+export const createMeetupSeriesSchema = meetupSeriesProposalSchema.safeExtend({ revision: z.string().regex(/^[0-9a-f]{64}$/) });
+export const meetupSeriesProposalPreviewSchema = z.object({
+  revision: z.string(),
+  dates: z.array(z.object({
+    ordinal: z.int().nonnegative(),
+    localStart: localStartSchema,
+    startAt: z.iso.datetime(),
+    clockChange: z.enum(["adjusted", "earlier", "later"]).nullable(),
+  })).min(1),
+});
 export const updateMeetupSchema = meetupFields.extend({ expectedVersion: versionSchema }).superRefine(validateMeetupDetails);
 export const meetupSeriesEditSchema = z.strictObject({
   scope: z.enum(["one", "future"]),
@@ -257,6 +275,8 @@ export const meetupPageSchema = z.object({
 export const meetupWriteResultSchema = z.object({ id: z.uuid() });
 
 export type CreateMeetup = z.infer<typeof createMeetupSchema>;
+export type MeetupSeriesProposal = z.infer<typeof meetupSeriesProposalSchema>;
+export type MeetupSeriesProposalPreview = z.infer<typeof meetupSeriesProposalPreviewSchema>;
 export type UpdateMeetup = z.infer<typeof updateMeetupSchema>;
 export type MeetupSeriesEdit = z.infer<typeof meetupSeriesEditSchema>;
 export type ApplyMeetupSeriesEdit = z.infer<typeof applyMeetupSeriesEditSchema>;
