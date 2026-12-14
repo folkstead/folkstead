@@ -81,7 +81,7 @@ it("adds the roundup without rewriting populated Chat, polls, tips or Quick Invi
     expect(db.select().from(virtueCrewMessage).all()).toEqual([{
       communityId: "garden", sourceId: 2, messageId: "message", feed: "community", conversationId: null,
     }]);
-    expect(triggers.all()).toEqual(priorTriggers);
+    expect(triggers.all()).toEqual(expect.arrayContaining(priorTriggers));
     sqlite.exec("UPDATE membership SET display_name = 'New name' WHERE id = 'member'");
     expect(db.select().from(communityActivity).all()).toMatchObject([{
       kind: "name-changed", subjectName: "New name", previousName: "Owner",

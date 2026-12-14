@@ -2,6 +2,47 @@ import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
 import { membership } from "#platform/api/schema";
 
+export const meetupSeries = sqliteTable("meetup_series", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  organizerId: text("organizer_id").notNull(),
+  planningZone: text("planning_zone").notNull(),
+  nextOrdinal: integer("next_ordinal").notNull().default(0),
+  stopBeforeOrdinal: integer("stop_before_ordinal"),
+}, (table) => [
+  unique("meetup_series_community_id").on(table.communityId, table.id),
+  foreignKey({ columns: [table.communityId, table.organizerId], foreignColumns: [membership.communityId, membership.id] }),
+  check("meetup_series_next_ordinal", sql`${table.nextOrdinal} >= 0 and ${table.nextOrdinal} = cast(${table.nextOrdinal} as integer)`),
+  check("meetup_series_stop_ordinal", sql`${table.stopBeforeOrdinal} >= 0 and ${table.stopBeforeOrdinal} = cast(${table.stopBeforeOrdinal} as integer)`),
+]);
+
+// Each rule starts at fromOrdinal and ends just before the next rule's fromOrdinal, if any.
+export const meetupSeriesRule = sqliteTable("meetup_series_rule", {
+  communityId: text("community_id").notNull(),
+  seriesId: text("series_id").notNull(),
+  fromOrdinal: integer("from_ordinal").notNull(),
+  localStart: text("local_start").notNull(),
+  frequency: text("frequency", { enum: ["daily", "weekly"] }).notNull(),
+  durationMinutes: integer("duration_minutes").notNull(),
+  endDate: text("end_date"),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.seriesId, table.fromOrdinal] }),
+  foreignKey({ columns: [table.communityId, table.seriesId], foreignColumns: [meetupSeries.communityId, meetupSeries.id] }),
+  check("meetup_series_rule_ordinal", sql`${table.fromOrdinal} >= 0 and ${table.fromOrdinal} = cast(${table.fromOrdinal} as integer)`),
+  check("meetup_series_rule_frequency", sql`${table.frequency} in ('daily', 'weekly')`),
+  check("meetup_series_rule_duration", sql`${table.durationMinutes} between 1 and 1440 and ${table.durationMinutes} = cast(${table.durationMinutes} as integer)`),
+]);
+
+export const meetupSeriesCancellation = sqliteTable("meetup_series_cancellation", {
+  communityId: text("community_id").notNull(),
+  seriesId: text("series_id").notNull(),
+  ordinal: integer("ordinal").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.seriesId, table.ordinal] }),
+  foreignKey({ columns: [table.communityId, table.seriesId], foreignColumns: [meetupSeries.communityId, meetupSeries.id] }),
+  check("meetup_series_cancellation_ordinal", sql`${table.ordinal} >= 0 and ${table.ordinal} = cast(${table.ordinal} as integer)`),
+]);
+
 export const meetup = sqliteTable("meetup", {
   id: text("id").primaryKey(),
   communityId: text("community_id").notNull(),
@@ -22,11 +63,18 @@ export const meetup = sqliteTable("meetup", {
   proposalRevision: integer("proposal_revision").notNull().default(1),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  // The migration also enforces the community match and freezes the identity once assigned.
+  seriesId: text("series_id").references(() => meetupSeries.id),
+  seriesOrdinal: integer("series_ordinal"),
 }, (table) => [
   unique("meetup_community_id").on(table.communityId, table.id),
   foreignKey({ columns: [table.communityId, table.organizerId], foreignColumns: [membership.communityId, membership.id] }),
   uniqueIndex("meetup_create_operation").on(table.communityId, table.organizerId, table.createOperationKey),
   index("meetup_page").on(table.communityId, table.startAt, table.id),
+  uniqueIndex("meetup_series_ordinal").on(table.communityId, table.seriesId, table.seriesOrdinal).where(sql`${table.seriesId} is not null`),
+  check("meetup_series_identity", sql`(${table.seriesId} is null and ${table.seriesOrdinal} is null) or
+    (${table.seriesId} is not null and ${table.seriesOrdinal} is not null and
+      ${table.seriesOrdinal} >= 0 and ${table.seriesOrdinal} = cast(${table.seriesOrdinal} as integer))`),
 ]);
 
 export const meetupRsvp = sqliteTable("meetup_rsvp", {

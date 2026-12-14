@@ -784,22 +784,23 @@ existing Meetup identity and revision checks.
 
 ### Slice 18 · Series rules and dates
 
-- **Status:** in progress
+- **Status:** merged in #318
 - **Depends on:** Slice 15
 - **Parity:** M9
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Added community-scoped series and a pure eight-week projection for unsaved
+Meetup dates.
 
-Store a community-scoped series, ordered rule ranges, cancelled ordinals, and
-an optional series ID and immutable ordinal on each saved Meetup. Make each
-community, series, and ordinal unique. Project by local wall time with an
-inclusive end date or no end, preserving elapsed duration. For generated dates,
-move a skipped time forward by the clock gap and use the earlier repeated time.
-Manual date entry keeps its existing validation.
+Rules:
 
-Verify daily and weekly cadence, offsets and half-hour clock changes, end and
-stop boundaries, two-community isolation, and sparse ranges with cancellations.
+- A daily or weekly rule starts at its first ordinal and runs until the next
+  rule. Its local end date is inclusive. A series can stop before an ordinal.
+- Saved and cancelled ordinals reserve their places in the projection. A saved
+  date uses an ordinary Meetup with a unique, immutable series identity.
+- Generated dates follow the series' planning zone and preserve elapsed
+  duration. Skipped times move forward by the clock gap and repeated times use
+  the earlier instant. Manual date entry keeps its existing validation.
 
 ### Slice 19 · Save series dates as needed
 
