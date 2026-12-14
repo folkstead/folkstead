@@ -245,24 +245,21 @@ Rules:
 
 ### Slice 8: Cross-screen review
 
-- **Status:** in progress
+- **Status:** merged in #317
 - **Depends on:** Slice 3, Slice 4, Slice 5, Slice 6, Slice 7
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+The [style guide](../ui-style-guide.md#cross-screen-review) records the
+screens reviewed and where compact layouts help. Keyboard focus stays visible
+in the community switcher and Chat. Long names no longer push the New Message
+search field beyond the edge of the picker.
 
-**Outcome** Walk the production route list against the earlier captures.
-Record coverage and justified exceptions in the guide. Reconcile remaining
-shared inconsistencies in spacing, radii, action ordering, focus and typography.
-Keep intentional density differences for Chat and phone navigation.
+Rules:
 
-**Changes for members** Repeated controls and states behave consistently when
-moving between features.
-
-**Verify** Follow invitation → Home → meetup → Chat → profile and dashboard →
-Admin → Appearance by phone and keyboard. Check a second community and both modes.
-Compare each role side by side, including loading and failure. Run affected
-journeys and record any out-of-scope issues separately.
+- Inset the 3px focus ring on community choices, Chat header icons and phone
+  conversation rows so the surrounding panel cannot clip it.
+- Let the recipient picker shrink to the available width. Keep the full
+  accessible name when a long name is shortened on screen.
 
 ## Considered and set aside
 
