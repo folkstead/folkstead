@@ -39,7 +39,7 @@ export function seedCommunity(tx: Transaction, example: DemoCommunity, accounts:
   for (const name of example.availableToCall ?? []) {
     const membershipId = members.get(name);
     if (!membershipId) throw new Error("Unknown demo member " + name);
-    tx.insert(schema.availableToCall).values({ communityId: id, membershipId, createdAt: joinedAt }).run();
+    tx.insert(schema.availableToCall).values({ communityId: id, membershipId, createdAt: now }).run();
   }
   return { id, members };
 }

@@ -68,7 +68,13 @@ function expectSeededUsualTimes(testApp: TestApp) {
 
 /** Four Samba 1 members show Available to call; one is free at every time, so the badge always appears for her. */
 async function expectSeededAvailableToCall(testApp: TestApp, cookie: string) {
-  expect(testApp.db.select().from(schema.availableToCall).all()).toHaveLength(4);
+  const preferences = testApp.db.select({ preferenceCreatedAt: schema.availableToCall.createdAt, membershipCreatedAt: platformSchema.membership.createdAt })
+    .from(schema.availableToCall).innerJoin(platformSchema.membership, and(
+      eq(platformSchema.membership.id, schema.availableToCall.membershipId),
+      eq(platformSchema.membership.communityId, schema.availableToCall.communityId),
+    )).all();
+  expect(preferences).toHaveLength(4);
+  expect(preferences.every(({ preferenceCreatedAt, membershipCreatedAt }) => preferenceCreatedAt >= membershipCreatedAt)).toBe(true);
   const rows = communitiesSchema.parse(await (await testApp.request("/api/me/communities", { cookie })).json());
   const samba = rows.find((row) => row.name === "Samba 1");
   if (!samba) throw new Error("Expected Samba 1");
