@@ -446,9 +446,12 @@ Yes kept. An outsider gets the unavailable page. Covered by
 
 ## 9. Welcome buddies
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 8
 - **Parity:** M12
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Use the **Welcome buddies** scene in the [Meetup workflow mockup](mockups/meetup-follow-ups/9.html)
 selected on Dec 14, 2026 under the user's delegated design approval.
@@ -577,9 +580,12 @@ empty. Covered by `apps/api/src/meetups/meetup-feedback.spec.ts`,
 
 ## 11. Quick invites
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** meetups-and-chat/1
 - **Parity:** P3, H6, C13
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Use the **Quick invites** scene in the [selected mockup](mockups/meetup-follow-ups/9.html).
 
@@ -609,9 +615,12 @@ expiry, history, isolation, and the Chat card after cancellation.
 
 ## 12. Activity ideas
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** meetups-and-chat/1
 - **Parity:** P4, H5
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Use the **Activity ideas** scene in the [selected mockup](mockups/meetup-follow-ups/9.html).
 
@@ -635,9 +644,12 @@ links once, expiry at 30 days, and isolation.
 
 ## 13. Shared Meetup photos
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** chat-follow-ups/1
 - **Parity:** M11, S2, C13
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Use the **Shared photos** scene in the [selected mockup](mockups/meetup-follow-ups/9.html).
 Reuse the protected uploads from Chat follow-ups Slice 1.
