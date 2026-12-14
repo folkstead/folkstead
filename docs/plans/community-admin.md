@@ -630,40 +630,27 @@ Rules:
 
 ## Slice 15 · Last Active
 
-- **Status:** in progress
+- **Status:** merged in #352
 - **Depends on:** Slice 10
 - **Parity:** A5, AD2
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Owners and admins see each membership’s last active date in Member Access.
+The row says “No activity recorded” until the first report from that
+community. This completes A5 and covers part of AD2.
 
-Closes only part of AD2.
+Rules:
 
-**Reference** Carry forward explicit reports from the visible, focused
-community view and reject reports from a stale session. Folkstead scopes
-reports to the current membership and stores its community-local date.
-Member Access shows that date alone and says “No activity recorded” until
-the first report. Platform sign-in and imported history do not supply a fallback.
-[Virtue Crew endpoint](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/auth.ts#L575-L595)
-· [client reporting](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L331-L363)
-· [admin projection](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/members.ts#L176-L189).
-
-**Outcome** The owner and admins can see when each member last used the
-community, to notice who has drifted away.
-
-- The member access list shows a last active date for this community only.
+- Only foreground community use reports activity. Each report is bound to
+  the active session and the membership that opened the view.
+- Store the community-local calendar date on the membership. Member Access
+  exposes the date under current admin authorization. Permanent removal clears it.
 - Before launch with real members, the published Privacy Policy must disclose
   that Folkstead records the last community-local date a member used each
   community, that its owner and admins can see the date in Member Access,
   and that members cannot turn off this collection or admin access
   (decision 51). The [planned bio setting](profile-fields.md#slice-f-show-last-active-on-the-bio)
   controls a separate audience.
-
-**Verify** With the same account in two communities, open just one at phone
-width and check both Member Access lists as an owner or admin. Check the
-community’s midnight boundary, persistence across restart, stale sessions
-and revoked admin access, and that member directory and bio responses omit
-the date. Confirm removal clears the date from the retained membership key.
 
 ### Open questions for Slices 10 to 15
 
