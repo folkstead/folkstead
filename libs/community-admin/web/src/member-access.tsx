@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { memberAccessEntrySchema, memberAccessListSchema } from "#members/contracts";
 import type { MemberAccessEntry, MemberAccessList } from "#members/contracts";
@@ -82,6 +82,7 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
   const [stale, setStale] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const section = useRef<HTMLElement>(null);
+  const focusConfirmation = useCallback((title: HTMLHeadingElement | null) => title?.focus(), []);
   const current = refreshed && refreshed.sequence > initial.sequence ? refreshed : initial;
   const visible = current.members.filter((member) => filter === "admins" ? member.role === "admin" && member.status === "active" : member.status === filter);
   const owner = community.membership.role === "owner";
@@ -184,7 +185,7 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
             </div>
             {open && <div id={actionsId} className="confirm-inset">
               {selected && copy && actions.includes(selected) ? <>
-                <h3>{copy.title}</h3>
+                <h3 ref={focusConfirmation} tabIndex={-1}>{copy.title}</h3>
                 {copy.description && <p className="hint">{copy.description}</p>}
                 <div className="row">
                   <Button type="button" variant={danger(selected) ? "danger" : "primary"} pending={pending}

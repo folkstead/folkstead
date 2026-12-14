@@ -279,6 +279,7 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
   await interact(() => manage?.click());
   await interact(() => button("Suspend access")?.click());
   const inset = element(".confirm-inset", HTMLElement);
+  expect(document.activeElement).toBe(inset.querySelector("h3"));
   expect(inset.querySelector("button.button--danger")?.textContent).toBe("Confirm suspension");
   expect(inset.querySelector("button.button--quiet")?.textContent).toBe("Cancel");
   await interact(() => button("Cancel")?.click());
