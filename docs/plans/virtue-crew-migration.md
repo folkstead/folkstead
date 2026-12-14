@@ -261,9 +261,12 @@ other participant's direct history.
 
 ### Slice 1b · Profiles and privacy
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1, profile-fields/A, profile-fields/B, chat-follow-ups/3
 - **Parity:** O2, D2, D3, D4, D5, D7
+- **Merge:** on green
+
+Picked for a build under the user's Dec 13, 2026 parity authorization.
 
 Import profile fields and choices, contact audiences, grants, blocks, date
 consents, and profile photos. Verify both directions of block-driven grant
@@ -298,9 +301,12 @@ Rules:
 
 ### Slice 2a · Protected message attachments and Meetup references
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 2, Slice 3, chat-follow-ups/2
 - **Parity:** O2, C8, C12, C15
+- **Merge:** on green
+
+Picked for a build under the user's Dec 13, 2026 parity authorization.
 
 Import protected message photos, Meetup links, and retained attendance notices.
 Verify original attachment audiences and dimensions, stable links, and no
@@ -308,9 +314,12 @@ alerts from imported history.
 
 ### Slice 2b · Shared feed mutes
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 2, notifications/2
 - **Parity:** O2, C14
+- **Merge:** on green
+
+Picked for a build under the user's Dec 13, 2026 parity authorization.
 
 Import Community Chat and Announcements mutes. Verify that each setting
 applies only to the imported membership and corresponding feed.
