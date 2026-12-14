@@ -817,23 +817,27 @@ Rules:
 
 ### Slice 20 · Browse dates and cancel a series
 
-- **Status:** in progress
+- **Status:** merged in #351
 - **Depends on:** Slice 19, community-admin/10
 - **Parity:** M9
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Meetups shows one current date per series in Upcoming and groups saved history
+in Past. **View series dates** opens individual dates. Organizers and community
+admins can cancel one date or stop the series from a selected date.
 
-Show the current date per series in Upcoming and group its saved history in
-Past before applying limits. A **View series dates** link lists dates by actual
-start. Preserve each saved date's link, confirmation, RSVP, and calendar entry.
-Show **Only this meetup** and **This and following meetups** for cancellation,
-with the first selected by default. The latter sets an exclusive stop ordinal.
-Keep cancelled rows and their links. Apply existing community-scoped Meetup
-permissions and never refill a cancelled date.
+Rules:
 
-Verify crossed dates, upcoming priorities, old links, and phone-width use by an
-organizer, member, and an authorized admin.
+- Group series before pagination and priority limits. Browse dates by actual
+  start time. Saved dates keep their Meetup links, confirmations, replies, and
+  calendar entries.
+- Default to **Only this meetup**. **This and following meetups** sets an
+  exclusive stop ordinal. Apply it only to dates that have yet to start, even
+  when their actual starts cross. Recheck the reviewed dates and replies in the
+  write transaction, using existing community-scoped Meetup permissions.
+- Keep cancelled rows and links, and skip cancelled dates during refill.
+  Explicit cancellation uses the existing notices and device preferences.
+  Automatic refill stays quiet.
 
 ### Slice 21 · Review changes to following dates
 
