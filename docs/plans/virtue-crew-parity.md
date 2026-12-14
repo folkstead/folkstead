@@ -172,7 +172,7 @@ Source: `server/src/home.ts`, `client/src/home.tsx`.
 | H4 | Around the crew: recent public activity, 30 rows within 30 days | None | Missing | Community Dashboard Slice 4, proposed |
 | H5 | Ideas gaining interest | Home links to up to three open ideas ranked by interest, with anonymous counts | Done | [Activity ideas](meetup-follow-ups.md#12-activity-ideas), PR #320 |
 | H6 | Active quick invites | Active invites and an Anyone free? shortcut on Home | Done | [Meetup follow-ups](meetup-follow-ups.md#11-quick-invites) Slice 11 |
-| H7 | Personal reminders | None | Missing | [Community Admin](community-admin.md) Slice 14 |
+| H7 | Personal reminders | Private Home card with links to the requested tasks and dismissal | Done | [Community Admin](community-admin.md#slice-14--reminders-to-members) Slice 14 |
 
 ## Meetups
 
@@ -250,7 +250,7 @@ Source: `server/src/notifications.ts`, `server/src/fcm.ts`,
 | N4 | Quiet hours, pause, and timing per device | Quiet hours use the device clock; pause alerts for one or 24 hours | Done | [Notifications](notifications.md#slice-4--quiet-hours-and-pause) Slice 4 ([#331](https://github.com/folkstead/folkstead/pull/331)) |
 | N5 | Grouped alerts, no message text in the payload, and no alert for the conversation in focus | Direct messages stay quiet on the device in focus. Detail defaults to Full and the owner or member can reduce it to Names or Private | Partial | [Notifications](notifications.md) Slice 2 adds grouping for Community Chat |
 | N6 | Prompts to turn on notifications and to install the app | Weekly Home prompt across devices, browser install action, and iPhone and iPad Home Screen guidance | Done | [Notifications](notifications.md#slice-5--prompts-and-owner-tools) |
-| N7 | An admin sends a test notification or a reminder to a member | Community-scoped reachability and synthetic test notifications for owners and admins | Partial | [Notifications](notifications.md#slice-5--prompts-and-owner-tools) covers tests. Member reminders remain with AD6. |
+| N7 | An admin sends a test notification or a reminder to a member | Community-scoped reachability and synthetic test notifications for owners and admins. Admin-requested reminders appear on the recipient’s Home. | Partial | [Notifications](notifications.md#slice-5--prompts-and-owner-tools) covers tests. [Community Admin](community-admin.md#slice-14--reminders-to-members) Slice 14 covers Home reminders. The device category remains in [Notifications](notifications.md). |
 
 ## Profiles and directory
 
@@ -288,7 +288,7 @@ Source: `client/src/admin.tsx`, `server/src/members.ts`, `server/src/root-admin.
 | AD3 | The operator permanently deletes a member | The owner or a delegated admin permanently removes a membership, local profile, and settings. The account and other memberships stay, and shared posts show “Former member.” | Done | [Community Admin](community-admin.md#slice-13--remove-a-member-for-good) Slice 13 (decisions 22 and 50) |
 | AD4 | Manage and revoke invitations | Same | Done | |
 | AD5 | Review reports | Same | Done | |
-| AD6 | Send a member a reminder, such as to add a bio | None | Missing | [Community Admin](community-admin.md) Slice 14 (decision 22) |
+| AD6 | Send a member a reminder, such as to add a bio | Owner-controlled delegation for fixed profile photo and usual times reminders | Done | [Community Admin](community-admin.md#slice-14--reminders-to-members) Slice 14 (decision 22) |
 | AD7 | Changelog, and a prompt when a new version is available | Same | Done | |
 | AD8 | Demo scenarios and database reset | Hosted demo mode | Not needed | |
 

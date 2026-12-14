@@ -8,6 +8,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { communityPasswordResetLinkSchema } from "@folkstead/contracts/account";
 import { Button, Chip, Field, InlineError, Segmented, Select } from "@folkstead/ui/controls";
 import { accessDenied, api, apiAction, ApiError, communityPath, isNative, jsonPost, useAction } from "#platform/web";
+import { MemberReminderActions } from "./member-reminder-actions";
 
 type AccessFilter = "active" | "admins" | "suspended";
 type AccessSnapshot = MemberAccessList & { sequence: number };
@@ -95,6 +96,7 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
   const visible = current.members.filter((member) => filter === "admins" ? member.role === "admin" && member.status === "active" : member.status === filter);
   const owner = community.membership.role === "owner";
   const canRemove = hasAdminPermission(community.membership, "removeMembers");
+  const mayRemind = hasAdminPermission(community.membership, "memberReminders");
 
   async function refresh() {
     heading.current?.focus();
@@ -174,7 +176,8 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
         {visible.map((member) => {
           const actions = allowedActions(member, owner, canRemove);
           const showReset = member.status === "active" && member.role !== "owner";
-          const hasActions = actions.length > 0 || showReset;
+          const canRemind = mayRemind && member.status === "active" && (member.role === "member" || (owner && member.role === "admin"));
+          const hasActions = actions.length > 0 || showReset || canRemind;
           const open = expanded === member.membershipId && hasActions;
           const selected = open && confirmation?.version === member.accessVersion ? confirmation.action : undefined;
           const copy = selected && confirmations(member, community.name)[selected];
@@ -230,6 +233,8 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
                 </div>}
                 {showReset && <PasswordResetLink key={member.accessVersion} pendingAccess={pending || stale}
                   path={path + "/" + encodeURIComponent(member.membershipId) + "/password-reset-link"} setNotice={setNotice} />}
+                {canRemind && !stale && <MemberReminderActions path={path + "/" + encodeURIComponent(member.membershipId) + "/reminders"}
+                  accessVersion={member.accessVersion} setNotice={setNotice} />}
               </div>}
             </div>}
           </li>;

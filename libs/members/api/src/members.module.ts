@@ -4,6 +4,7 @@ import { quietMessagePhotos } from "#messaging/api";
 import { APP_CONFIG, AUTH, DATABASE, MembershipGuard, memberExtensions, SessionGuard } from "#platform/api";
 import type { Database, SessionAuth } from "#platform/api";
 import { MembersController } from "./members.controller.js";
+import { MemberRemindersService } from "./member-reminders.service.js";
 import { MembersService } from "./members.service.js";
 import { ProfilePhotoService } from "./profile-photo.service.js";
 
@@ -13,7 +14,7 @@ interface MembersConfig {
 
 @Module({
   controllers: [MembersController],
-  providers: [SessionGuard, MembershipGuard, MembersService, ProfilePhotoService],
+  providers: [SessionGuard, MembershipGuard, MembersService, ProfilePhotoService, MemberRemindersService],
 })
 export class MembersModule {
   /** `extensions` binds what features add to members (badges, blocks, lifecycle); by default none do. */

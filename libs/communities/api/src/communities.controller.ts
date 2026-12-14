@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Req, StreamableFile, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Header, HttpCode, Inject, Param, Patch, Post, Put, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateAdminPermissionSchema, updateChatHistorySchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateCommunityTimeZoneSchema } from "#contracts/community";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
@@ -48,6 +48,7 @@ export class CommunitiesController {
   }
 
   @Get("communities/:id/home")
+  @Header("Cache-Control", "no-store")
   home(@Req() request: Request, @Param("id") id: string) {
     return this.areas.home(platformAccount(request).id, id);
   }

@@ -606,30 +606,27 @@ Rules:
 
 ## Slice 14 · Reminders to Members
 
-- **Status:** in progress
+- **Status:** merged in #333
 - **Depends on:** Slice 10
 - **Parity:** AD6, H7, N7
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Owners and delegated admins can request a profile photo or a review of usual
+times in Member Access. The recipient gets a private card on the requesting
+community’s Home with a task link and a dismiss action. Delivery is in-app.
 
-Closes only the reminder part of N7.
+Rules:
 
-Reference: `POST members/:id/reminders` and `me/reminders` in
-[`members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts).
-
-**Outcome** An admin nudges a member to finish something, such as adding a bio
-or saving usual times, and the member sees it on Home.
-
-- The admin picks from a short fixed list. There is no free text, so a
-  reminder cannot be used as a private message.
-- The member sees it on Home with a link to the right page and can dismiss it.
-  It clears itself when the thing is done.
-- A notification follows when [notifications](notifications.md) exist.
-- On for admins unless the owner turns it off (decision 22).
-
-**Verify** Each reminder type, dismissal, clearing on completion, one
-reminder of a type at a time, and isolation.
+- Owners control delegation. Owners can remind active regular members and admins,
+  and delegated admins can remind active regular members.
+- Only the recipient can see or dismiss a reminder. Each membership has at most
+  one pending reminder per kind. Duplicate, completed-photo, and platform-ineligible
+  requests have the same acknowledgement. A retry preserves the original outcome.
+- Opening a task leaves the reminder pending. A photo upload clears it for that
+  membership in the photo and audit transaction. Saving or confirming usual times
+  clears that task across memberships of the same account.
+- Suspension clears pending requests. Permanent removal deletes reminder records
+  for that membership.
 
 ## Slice 15 · Last Active
 

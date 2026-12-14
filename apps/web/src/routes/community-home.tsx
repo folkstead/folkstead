@@ -6,14 +6,16 @@ import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, ChevronIcon, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { communityHomeSchema } from "#communities/contracts";
+import type { CommunityHome } from "#communities/contracts";
 import { CommunityBasics } from "#communities/web";
 import { accessDenied, api, communityLogo, communityPath, CommunityMark } from "#platform/web";
 import type { HomeEntry, HomeLoad } from "#platform/web";
 import { requiredProfileCard } from "#profile-dates/web/shell";
 import { areaWeb, homeDownloads, homeParts } from "../areas";
 import { HomeNotificationPrompts } from "../notifications/home-notification-prompts";
+import { MemberReminders } from "./member-reminders";
 
-type HomeRead = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; entries: readonly HomeEntry[] };
+type HomeRead = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; data: CommunityHome };
 
 /**
  * Home's own card and the card components of the enabled areas. The route's loader has usually downloaded them already;
@@ -50,10 +52,9 @@ function useHomeParts(community: Community, areas: readonly ResolvedArea[]) {
 
 export function CommunityHomePage({ community, accountId, areas = communityAreas }: { community: Community; accountId: string; areas?: readonly ResolvedArea[] }) {
   const router = useRouter();
-  // Home reads its one response only when an enabled area draws a card from it.
-  const needsData = homeParts(community, areas).some(({ data }) => data);
+  const hasAreaData = homeParts(community, areas).some(({ data }) => data);
   const parts = useHomeParts(community, areas);
-  const [load, setLoad] = useState<HomeRead>(needsData ? { status: "loading" } : { status: "ready", entries: [] });
+  const [load, setLoad] = useState<HomeRead>({ status: "loading" });
   const [retry, setRetry] = useState<{ recheckAccess: boolean }>();
   const nextHeading = useRef<HTMLHeadingElement>(null);
   const homeHeader = useRef<HTMLDivElement>(null);
@@ -97,11 +98,10 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
         setLoad({ status: "loading" });
       }
       try {
-        // One request for every area that has data to show; with none, Home asks for nothing.
-        const entries = needsData ? (await api(communityPath(id) + "/home", communityHomeSchema, { signal, cache: "no-store" })).areas : [];
+        const data = await api(communityPath(id) + "/home", communityHomeSchema, { signal, cache: "no-store" });
         if (isCurrent()) {
           setRefreshError(false);
-          setLoad({ status: "ready", entries });
+          setLoad({ status: "ready", data });
         }
       } catch (error) {
         if (!isCurrent()) return;
@@ -139,7 +139,7 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [accountId, id, needsData, retry, role, router]);
+  }, [accountId, id, retry, role, router]);
 
   loaded.current = load.status === "ready";
   if (load.status === "checking-access") return <div className="loading-center"><Spinner size="lg" label="Checking community access" /></div>;
@@ -148,7 +148,7 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
     <Button variant="secondary" onClick={() => setRetry({ recheckAccess: true })}>Try again</Button>
   </div>;
 
-  const cardLoad: HomeLoad<readonly HomeEntry[]> = load.status === "ready" ? { status: "ready", data: load.entries }
+  const cardLoad: HomeLoad<readonly HomeEntry[]> = load.status === "ready" ? { status: "ready", data: load.data.areas }
     : load.status === "loading" ? { status: "loading" } : { status: "error", retrying: load.status === "retrying" };
   const cards = (slot: "main" | "grouped" | "aside") => homeCards(community, slot, areas).map(({ area, id: card }) => {
     // Nothing stands in for an area's cards while they download.
@@ -175,13 +175,20 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
       </div>
       <div className="layout community-home">
         <div className="stack">
-          {refreshError && <div className="row">
+          {(refreshError || (!hasAreaData && load.status === "error")) && <div className="row">
             <InlineError>We couldn’t refresh this page.</InlineError>
             <Button variant="quiet" onClick={() => {
               setRefreshError(false);
               setRetry({ recheckAccess: false });
             }}>Try again</Button>
           </div>}
+          {load.status === "ready" && <MemberReminders communityId={id} slug={slug} reminders={load.data.reminders ?? []} fallback={homeHeader}
+            onDenied={() => setRetry({ recheckAccess: true })} onDismissed={(dismissed) => {
+              setLoad((current) => current.status === "ready" ? { status: "ready", data: {
+                ...current.data, reminders: current.data.reminders?.filter(({ id: reminderId }) => reminderId !== dismissed),
+              } } : current);
+              setRetry({ recheckAccess: false });
+            }} />}
           {parts.failed && <div className="row">
             <InlineError>We couldn’t load part of Home.</InlineError>
             <Button variant="quiet" onClick={parts.retry}>Try again</Button>

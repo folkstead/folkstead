@@ -1,11 +1,13 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Patch, Put, Query, Req, StreamableFile, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Patch, Post, Put, Query, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { BadRequestException } from "@nestjs/common";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
+import { memberReminderSchema, requestMemberReminderSchema } from "#contracts/member-reminders";
 import { profilePhotoCropSchema } from "#contracts/profile-photo";
 import { removeMembershipSchema, updateMemberAccessSchema, updateMemberRoleSchema } from "#members/contracts";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MembersService } from "./members.service.js";
+import { MemberRemindersService } from "./member-reminders.service.js";
 import { ProfilePhotoService } from "./profile-photo.service.js";
 
 function operationKey(request: Request) {
@@ -18,6 +20,7 @@ export class MembersController {
   constructor(
     @Inject(MembersService) private readonly members: MembersService,
     @Inject(ProfilePhotoService) private readonly photos: ProfilePhotoService,
+    @Inject(MemberRemindersService) private readonly reminders: MemberRemindersService,
   ) {}
 
   @Get()
@@ -53,6 +56,18 @@ export class MembersController {
   @Patch(":membershipId/role")
   updateRole(@Req() request: Request, @Param("id") id: string, @Param("membershipId") membershipId: string, @Body() body: unknown) {
     return this.members.updateRole(platformAccount(request).id, id, membershipId, validation(updateMemberRoleSchema, body));
+  }
+
+  @Post(":membershipId/reminders")
+  @HttpCode(204)
+  sendReminder(@Req() request: Request, @Param("id") id: string, @Param("membershipId") membershipId: string, @Body() body: unknown) {
+    this.reminders.request(platformAccount(request).id, id, membershipId, operationKey(request), validation(requestMemberReminderSchema, body));
+  }
+
+  @Delete("me/reminders/:reminderId")
+  @HttpCode(204)
+  dismissReminder(@Req() request: Request, @Param("id") id: string, @Param("reminderId") reminderId: string) {
+    this.reminders.dismiss(platformAccount(request).id, id, validation(memberReminderSchema.shape.id, reminderId));
   }
 
   @Put("me/photo")

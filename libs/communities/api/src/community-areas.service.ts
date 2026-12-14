@@ -4,7 +4,7 @@ import { communityAreas } from "#contracts/areas";
 import type { CommunitiesDashboard, CommunityHome, CommunityUnreadTotals } from "#communities/contracts";
 import { activeCommunityAccount, areaEnabled, DATABASE, missingCommunity } from "#platform/api";
 import type { Database } from "#platform/api";
-import { community, membership, user } from "#platform/api/schema";
+import { community, memberReminder, membership, user } from "#platform/api/schema";
 import { AREA_SOURCES } from "./area-sources.js";
 import type { AreaSource, AreaTransaction } from "./area-sources.js";
 
@@ -30,7 +30,10 @@ export class CommunityAreasService {
           if (source.area === id && source.home && areaEnabled(row.community, id)) areas.push({ id, data: source.home(tx, { ...row.membership, community: row.community }) });
         }
       }
-      return { areas };
+      const reminders = tx.select({ id: memberReminder.id, kind: memberReminder.kind }).from(memberReminder).where(and(
+        eq(memberReminder.communityId, communityId), eq(memberReminder.membershipId, row.membership.id), eq(memberReminder.pending, true),
+      )).orderBy(memberReminder.kind).all();
+      return reminders.length ? { areas, reminders } : { areas };
     });
   }
 
