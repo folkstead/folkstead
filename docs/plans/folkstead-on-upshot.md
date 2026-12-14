@@ -143,9 +143,11 @@ Rules:
 
 ### Slice 4: Pin to the 2.0.0 commit
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 3
-- **Gates:** the user tags 2.0.0 on `octadecimal/upshot`
+- **Merge:** on green
+
+Picked for a build by the user on Dec 14, 2026.
 
 **Outcome** Folkstead runs the released Upshot plan tools.
 
