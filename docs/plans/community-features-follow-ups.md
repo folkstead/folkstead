@@ -240,7 +240,7 @@ failed.
 ### Slice 8: New communities stored under current zone names
 
 - **Status:** merged in #282
-- **Merge:** after testing
+- **Merge:** on green
 
 The create form sends the device's current IANA time zone name. The web
 regression test verifies that a device reporting `Asia/Calcutta` sends
