@@ -107,7 +107,10 @@ Record results and any deliberate exceptions in each PR.
 
 ### Slice 1: Shared type and spacing
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-13.
 
 **Outcome** Encode the table in `libs/ui/src/tokens.css`, apply it in
 `controls.css` and update the guide together. Preserve heading weight through
@@ -131,8 +134,11 @@ Your Communities cards. Smoke-test a detail page, Chat and a form.
 
 ### Slice 2: Home and community dashboards
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-13.
 
 Mockup: [Home comparison, Proposed selected](mockups/ui-hierarchy/2.html)
 
@@ -161,8 +167,11 @@ with similar names. Keep the mockup's comparison controls out of the app.
 
 ### Slice 3: Shell and account journeys
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-13.
 
 **Outcome** Align shell, switcher, menus, sticky title, breadcrumbs, tabs and
 phone bar in the web app. Apply shared page and form roles to sign-in, recovery,
@@ -179,8 +188,11 @@ Check a failed invitation and a slow submit without releasing stale actions.
 
 ### Slice 4: Meetups and scheduling
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 2
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-13.
 
 **Outcome** Preserve the featured treatment from Slices 1 and 2. Align
 ordinary cards, detail, organizer, time zone, location, status, reply controls,
@@ -195,8 +207,11 @@ location, changed proposal, selected reply and organizer view across time zones.
 
 ### Slice 5: Chat and discussions
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-13.
 
 **Outcome** Keep Chat's dedicated header, timeline and composer compact.
 Separate sender, message, quoted text, attachment, time and delivery state.
@@ -212,8 +227,11 @@ Switch community with a draft and check isolation.
 
 ### Slice 6: Members and profiles
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-13.
 
 **Outcome** Align directory names, avatars and badges, profile sections, photos,
 contact details, custom fields and date editors. Separate value, visibility,
@@ -227,8 +245,11 @@ another member and a hidden field, long badges at 320px and a failed save.
 
 ### Slice 7: Administration and reading pages
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-13.
 
 **Outcome** Align Admin landing rows, settings, invitations, moderation,
 the controls around the Appearance sample and Staff reports. Keep platform
@@ -245,8 +266,11 @@ Compare administrator and ordinary member access without exposing private data.
 
 ### Slice 8: Cross-screen review
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 3, Slice 4, Slice 5, Slice 6, Slice 7
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-13.
 
 **Outcome** Walk the production route list against the earlier captures.
 Record coverage and justified exceptions in the guide. Reconcile remaining
