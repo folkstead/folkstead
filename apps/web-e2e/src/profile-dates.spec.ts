@@ -151,6 +151,7 @@ test("owners arrange profile dates and members share them independently within e
     const recovery = page.getByRole("region", { name: "Recovery", exact: true });
     const addToRecovery = recovery.getByRole("button", { name: "Add widget to Recovery", exact: true });
     const addDateToRecovery = recovery.getByRole("button", { name: "Date", exact: true });
+    await expect(addToRecovery).toBeEnabled();
     await addToRecovery.press("Enter");
     await expect(addDateToRecovery).toBeFocused();
     await addDateToRecovery.press("Escape");
