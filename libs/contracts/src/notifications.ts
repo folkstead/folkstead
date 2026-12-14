@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { communityThemes, communityTimeZoneSchema } from "./community.js";
-import { isDirectNotificationPath } from "./notification-path.js";
+import { isNotificationPath } from "./notification-path.js";
 
 export const notificationDetails = ["full", "names", "private"] as const;
 export const notificationDetailSchema = z.enum(notificationDetails);
@@ -34,7 +34,10 @@ export type NotificationPreferencesUpdate = z.infer<typeof notificationPreferenc
 
 export const notificationEndpointSchema = z.strictObject({ endpoint: z.string().min(1).max(4096) });
 export const notificationDeviceStatusInputSchema = notificationEndpointSchema.extend({ timeZone: communityTimeZoneSchema.optional() });
+export const notificationCategoriesSchema = z.strictObject({ directMessages: z.boolean(), quickInvites: z.boolean() });
+export type NotificationCategories = z.infer<typeof notificationCategoriesSchema>;
 export const notificationSubscriptionSchema = notificationDeviceStatusInputSchema.extend({
+  categories: notificationCategoriesSchema.optional(),
   expirationTime: z.number().int().positive().max(8.64e15).nullish(),
   keys: z.strictObject({ p256dh: z.string().regex(/^[\w-]{87}$/), auth: z.string().regex(/^[\w-]{22}$/) }),
 });
@@ -63,6 +66,6 @@ export const notificationKeySchema = z.object({ publicKey: z.string() });
 export const notificationFocusSchema = notificationEndpointSchema.extend({
   tabId: z.uuid(),
   revision: z.number().int().nonnegative(),
-  path: z.string().max(350).refine(isDirectNotificationPath).nullable(),
+  path: z.string().max(350).refine(isNotificationPath).nullable(),
 });
 export type NotificationSubscription = z.infer<typeof notificationSubscriptionSchema>;

@@ -575,38 +575,29 @@ empty. Covered by `apps/api/src/meetups/meetup-feedback.spec.ts`,
 
 ## 11. Quick invites
 
-- **Status:** in progress
+- **Status:** merged in #323
 - **Depends on:** meetups-and-chat/1
 - **Parity:** P3, H6, C13
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Members can post a Quick Invite from Meetups or Home for something starting in
+the next 24 hours. Members can show interest from the invite page or its
+Community Chat card, undo it, and message the organizer. The organizer can edit
+or cancel, and ended or cancelled invites appear in History.
 
-Use the **Quick invites** scene in the [selected mockup](mockups/meetup-follow-ups/9.html).
+Rules:
 
-Closes only the quick invite part of C13.
-
-Reference: [`spontaneous.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/spontaneous.ts) and the Anyone Free topics in
-[`help-content.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx).
-
-**Outcome** A member posts "Anyone free?" for something starting in the next 24
-hours, without the propose and confirm steps. Others say they are interested,
-and the organizer sees who.
-
-- Its own page under Meetups, and a shortcut on Home (decision 18).
-- A title of up to 120 characters, a start time within 24 hours, and either a
-  place (name, address, or both) or online.
-- **I'm interested** and its undo. Interest opens the option to message the
-  organizer.
-- The organizer edits or cancels. An invite expires at its start time and
-  moves to history.
-- A card in Community Chat when it is posted, kept current as a Meetup card
-  is. Active invites show on Home.
-- Notifications for a new invite, changed interest, an update, and a
-  cancellation join when [notifications](notifications.md) exist.
-
-**Verify** The 24-hour window at both edges, edit and cancel racing interest,
-expiry, history, isolation, and the Chat card after cancellation.
+- A title is limited to 120 characters. The start is in the future and at most
+  24 hours away. Each invite is online or has a place name, address, or both.
+- The invite uses the community's Meetups switch, active membership, and member
+  visibility rules. Only the organizer sees names on the interest list, subject
+  to the attendee-name switch and each member's attendance privacy setting.
+- Posting saves the invite and its Chat card together. The card reads the
+  current invite, and the start time closes active invites on Home and Meetups.
+- Quick Invite alerts are an opt-in device category. Queuing, delivery, and the
+  worker's lookup apply current eligibility and device timing. The worker
+  displays an alert only after confirming the session and timing revision.
+- This slice delivers the Quick Invite part of C13.
 
 ## 12. Activity ideas
 

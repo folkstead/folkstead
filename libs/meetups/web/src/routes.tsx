@@ -4,8 +4,9 @@ import { useEffect } from "react";
 import { hasFeature } from "@folkstead/contracts/features";
 import { accountStorageKey, areaPages, idSearch, onDemand, RouteFailure } from "#platform/web";
 import type { CommunityParent, OnDemand, OwnRouter } from "#platform/web";
+import { quickInviteRoutes } from "./quick-invite-routes";
 import type { MeetupView } from "./resource";
-import type { WelcomeMessageAction } from "./meetup-welcome";
+import type { MeetupMessageAction } from "./meetup-welcome";
 
 /** Meetups' pages, downloaded when a member first opens Meetups. A community with Meetups off never downloads them. */
 export const meetupsPages = onDemand(() => import("./meetups-pages"));
@@ -23,7 +24,7 @@ async function openPolls(community: { features: readonly string[] }) {
 const meetupViewStaleMs = 30_000;
 const meetupViewCacheMs = 5 * 60_000;
 
-export function meetupRoutes(community: CommunityParent, messageAction?: OnDemand<WelcomeMessageAction>) {
+export function meetupRoutes(community: CommunityParent, messageAction?: OnDemand<MeetupMessageAction>) {
   const meetups = createRoute({
     getParentRoute: () => community,
     path: "/meetups",
@@ -174,5 +175,5 @@ export function meetupRoutes(community: CommunityParent, messageAction?: OnDeman
     },
   });
 
-  return [meetups, newMeetup, ideas, newIdea, ideaDetails, findATime, ballot, meetup, editMeetup] as const;
+  return [meetups, newMeetup, ideas, newIdea, ideaDetails, findATime, ballot, meetup, editMeetup, ...quickInviteRoutes(community, messageAction)] as const;
 }

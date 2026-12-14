@@ -11,6 +11,8 @@ export const MEETUP_CHAT = Symbol("meetup-chat");
  * Meetup change's own transaction, so what Chat records commits or rolls back with the change; `wake` runs after it commits.
  */
 export interface MeetupChat {
+  quickInvitePosted(tx: Transaction, communityId: string, inviteId: string, organizerId: string, now: Date): boolean;
+  quickInviteChanged(tx: Transaction, communityId: string, inviteId: string): boolean;
   /** The Meetup's details changed: its shared cards and attendance notices follow. True when any of them did. */
   meetupChanged(tx: Transaction, communityId: string, meetupId: string): boolean;
   /**

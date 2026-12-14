@@ -13,7 +13,7 @@ export interface PushDelivery {
   device: { endpoint: string; p256dh: string; auth: string };
   identity: PushIdentity;
   id: string;
-  payload: { deviceId: string; messageId: string; tag: string; timingRevision: number };
+  payload: { deviceId: string; messageId: string; tag: string; timingRevision: number; kind?: "quick-invite" };
   ttl: number;
 }
 

@@ -103,7 +103,7 @@ export const featureRecords: readonly FeatureRecord[] = [{
   requires: [],
   contributes: {
     tab: { label: "Meetups", path: "meetups" },
-    homeCards: [{ id: "next-meetup", slot: "main" }, { id: "meetup-updates", slot: "main" }, { id: "needs-your-reply", slot: "grouped" },
+    homeCards: [{ id: "next-meetup", slot: "main" }, { id: "meetup-updates", slot: "main" }, { id: "quick-invites", slot: "main" }, { id: "needs-your-reply", slot: "grouped" },
       { id: "ideas-gaining-interest", slot: "grouped" }],
   },
   title: "Meetups",

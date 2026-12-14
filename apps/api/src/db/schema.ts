@@ -18,7 +18,7 @@ export {
 } from "#direct-messages/api";
 export {
   activityIdea, activityIdeaInterest, meetup, meetupAttendanceSharing, meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupChangeNotice,
-  meetupFeedback, meetupMutation, meetupRsvp, meetupWelcomeOffer, meetupWelcomeRequest,
+  meetupFeedback, meetupMutation, meetupRsvp, meetupWelcomeOffer, meetupWelcomeRequest, quickInvite, quickInviteInterest, quickInviteMutation,
 } from "#meetups/api";
 export {
   profileCelebrationConsent, profileCelebrationSettings, profileDateCelebration, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings,

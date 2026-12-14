@@ -3,6 +3,7 @@ import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { chatPageSchema } from "#contracts/chat";
 import { notificationTimingSchema } from "#contracts/notifications";
+import { quickInviteSchema } from "#contracts/quick-invite";
 import { directMessage } from "#direct-messages/api";
 import { placeholderEmail } from "#platform/api";
 import { user } from "#platform/api/schema";
@@ -561,4 +562,132 @@ it("expires old jobs and removes a device when the provider says it is gone", as
   expect(delivered).toHaveLength(1);
   expect(f.app.db.select().from(pushDevice).all()).toEqual([]);
   expect(f.app.db.select().from(pushJob).all()).toEqual([]);
+});
+
+it("queues quick-invite events for opted-in devices and resolves only current, privacy-safe wording", async () => {
+  const browser = "/api/notifications/device";
+  const ownerDevice = browserSubscription();
+  const interestedDevice = browserSubscription();
+  await registerDevice(f.cookies.carol); // An existing direct-message device has no quick-invite opt-in.
+  const categories = { directMessages: false, quickInvites: true };
+  expect((await write(f.cookies.owner, browser, { ...ownerDevice, categories })).status).toBe(200);
+  expect((await write(f.cookies.alice, browser, { ...interestedDevice, categories })).status).toBe(200);
+  const base = `/api/communities/${f.communityId}/meetups/quick-invites`;
+  const fields = { title: "Meet at the station", startAt: new Date(Date.now() + 3_600_000).toISOString(), mode: "online", place: "", address: "" };
+  const create = { cookie: f.cookies.owner, headers: { "idempotency-key": randomUUID() }, json: fields };
+  const posted = await f.app.request(base, create);
+  expect(posted.status).toBe(201);
+  const invite = quickInviteSchema.parse(await posted.json());
+  expect((await f.app.request(base, create)).status).toBe(201);
+  const path = base + "/" + invite.id;
+  const eventLookup = (index: number) => {
+    const payload = delivered[index]?.payload;
+    if (!payload) throw new Error("Expected a quick invite alert");
+    expect(payload.kind).toBe("quick-invite");
+    expect(JSON.stringify(payload)).not.toContain(fields.title);
+    return `${browser}/${payload.deviceId}/quick-invites/${payload.messageId}?timingRevision=${payload.timingRevision}`;
+  };
+  await f.app.deliverPush();
+  expect(delivered.map(({ device }) => device.endpoint)).toEqual([interestedDevice.endpoint]);
+  const lookup = eventLookup(0);
+  expect((await f.app.request(lookup, { cookie: f.cookies.owner })).status).toBe(404);
+  expect(await (await f.app.request(lookup, { cookie: f.cookies.alice })).json()).toMatchObject({
+    path: `/c/direct-community/meetups/quick-invites/${invite.id}`, body: "Owner posted a quick invite · " + fields.title,
+  });
+
+  expect((await write(f.cookies.alice, `/api/communities/${f.communityId}/attendance-sharing/me`, { shown: false, expectedShown: true })).status).toBe(200);
+  async function interest(interested: boolean) {
+    return f.app.request(path + "/interest", { cookie: f.cookies.alice, headers: { "idempotency-key": randomUUID() },
+      method: "PUT", json: { expectedVersion: 1, interested } });
+  }
+  expect((await interest(true)).status).toBe(200);
+  await f.app.deliverPush();
+  const interestLookup = eventLookup(1);
+  expect(await (await f.app.request(interestLookup, { cookie: f.cookies.owner })).json()).toMatchObject({
+    body: "A member is interested in your quick invite · " + fields.title,
+  });
+  expect((await interest(false)).status).toBe(200);
+  expect((await f.app.request(interestLookup, { cookie: f.cookies.owner })).status).toBe(404);
+  await f.app.deliverPush();
+  expect(await (await f.app.request(eventLookup(2), { cookie: f.cookies.owner })).json()).toMatchObject({
+    body: "A member withdrew interest in your quick invite · " + fields.title,
+  });
+
+  expect((await interest(true)).status).toBe(200);
+  await f.app.deliverPush();
+  const edit = { ...fields, title: "Meet online", expectedVersion: 1 };
+  expect((await f.app.request(path, { cookie: f.cookies.owner, method: "PATCH", headers: { "idempotency-key": randomUUID() }, json: edit })).status).toBe(200);
+  expect((await f.app.request(path + "/cancel", { cookie: f.cookies.owner, headers: { "idempotency-key": randomUUID() }, json: { expectedVersion: 2 } })).status).toBe(200);
+  await f.app.deliverPush();
+  expect(delivered).toHaveLength(5);
+  const cancelLookup = eventLookup(4);
+  expect(await (await f.app.request(cancelLookup, { cookie: f.cookies.alice })).json()).toMatchObject({
+    body: "Owner cancelled a quick invite · Meet online",
+  });
+  expect((await f.app.request(lookup, { cookie: f.cookies.alice })).status).toBe(404);
+  expect((await write(f.cookies.alice, prefs() + "/preferences", { muted: true })).status).toBe(200);
+  expect((await f.app.request(cancelLookup, { cookie: f.cookies.alice })).status).toBe(404);
+});
+
+it("discards Quick Invite alerts at enqueue and claim, and rechecks device timing before showing a delivered alert", async () => {
+  const browser = "/api/notifications/device";
+  const cookie = f.cookies.alice;
+  const subscription = browserSubscription();
+  const endpoint = subscription.endpoint;
+  const timeZone = "UTC";
+  expect((await write(cookie, browser, { ...subscription, timeZone, categories: { directMessages: false, quickInvites: true } })).status).toBe(200);
+  const timingPath = browser + "/timing";
+  const setTiming = async (timing: object) => {
+    expect((await write(cookie, timingPath, { endpoint, timeZone, ...timing })).status).toBe(200);
+  };
+  const now = Date.now();
+  const clock = (minutes: number) => new Date(now + minutes * 60_000).toISOString().slice(11, 16);
+  const post = async (title: string) => {
+    const response = await f.app.request(`/api/communities/${f.communityId}/meetups/quick-invites`, {
+      cookie: f.cookies.owner, headers: { "idempotency-key": randomUUID() },
+      json: { title, startAt: new Date(now + 3_600_000).toISOString(), mode: "online", place: "", address: "" },
+    });
+    expect(response.status).toBe(201);
+  };
+  const jobs = () => f.app.db.select().from(pushJob).where(eq(pushJob.category, "quick-invite")).all();
+
+  await setTiming({ pauseHours: 1 });
+  await post("Posted while paused");
+  expect(jobs()).toHaveLength(0);
+  await setTiming({ pauseHours: null });
+  await setTiming({ quietHours: { from: clock(-15), until: clock(15) } });
+  await post("Posted during quiet hours");
+  expect(jobs()).toHaveLength(0);
+  await setTiming({ quietHours: { from: clock(10), until: clock(40) } });
+
+  await post("Queued before quiet hours");
+  expect(jobs()).toHaveLength(1);
+  await f.app.deliverPush(new Date(now + 15 * 60_000));
+  expect(jobs()).toHaveLength(0);
+  expect(delivered).toHaveLength(0);
+  await setTiming({ quietHours: null });
+
+  await f.message(await f.send("bob", await f.between("bob", "alice"), "Quick Invites are on by themselves"));
+  await post("Authorized Quick Invite");
+  await f.app.deliverPush();
+  const payload = delivered[0]?.payload;
+  if (!payload) throw new Error("Expected one Quick Invite alert");
+  expect(delivered).toHaveLength(1);
+  expect(payload.kind).toBe("quick-invite");
+  expect(payload.timingRevision).toBeGreaterThan(0);
+  const path = `${browser}/${payload.deviceId}/quick-invites/${payload.messageId}`;
+  const lookup = (revision: number, session = cookie) => f.app.request(`${path}?timingRevision=${revision}&timeZone=UTC`, { cookie: session });
+  expect((await lookup(payload.timingRevision)).status).toBe(200);
+  expect((await f.app.request(path, { cookie })).status).toBe(404);
+  expect((await lookup(payload.timingRevision, await f.app.signIn(f.email("alice")))).status).toBe(404);
+  await setTiming({ pauseHours: 1 });
+  expect((await lookup(payload.timingRevision + 1)).status).toBe(404);
+  await setTiming({ pauseHours: null });
+  expect((await lookup(payload.timingRevision)).status).toBe(404);
+  expect((await lookup(payload.timingRevision + 2)).status).toBe(200);
+  // A worker traveling to a different time zone checks its local quiet hours before the next status refresh.
+  await setTiming({ quietHours: { from: clock(345), until: clock(375) } });
+  expect((await lookup(payload.timingRevision + 3)).status).toBe(200);
+  const localQuiet = `${path}?timingRevision=${payload.timingRevision + 3}&timeZone=Etc%2FGMT-6`;
+  expect((await f.app.request(localQuiet, { cookie })).status).toBe(404);
 });

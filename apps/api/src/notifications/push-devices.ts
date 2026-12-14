@@ -7,7 +7,7 @@ import type { Database } from "#platform/api";
 import { user } from "#platform/api/schema";
 import type { AppConfig } from "../config.js";
 import { session } from "../db/schema/auth.js";
-import { pushDevice, pushIdentity, pushJob } from "../db/schema/notifications.js";
+import { pushDevice, pushIdentity, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
 import { generatePushIdentity, validSubscription } from "./push-provider.js";
 import { deviceTiming, timingSuppresses } from "./push-timing.js";
 
@@ -107,6 +107,14 @@ export class PushDevices {
     }, { behavior: "immediate" });
   }
 
+  categories(account: DeviceAccount) {
+    this.requireAvailable();
+    const row = this.db.select({ directMessages: pushDevice.directMessages, quickInvites: pushDevice.quickInvites })
+      .from(pushDevice).where(and(eq(pushDevice.accountId, account.id), eq(pushDevice.sessionId, account.sessionId),
+        exists(activePushSession(this.db, new Date())))).get();
+    return row ?? { directMessages: false, quickInvites: false };
+  }
+
   save(account: DeviceAccount, subscription: NotificationSubscription) {
     this.requireAvailable();
     if (!validSubscription(subscription)) throw new BadRequestException({ code: "INVALID_PUSH_SUBSCRIPTION" });
@@ -122,11 +130,17 @@ export class PushDevices {
         throw new ConflictException({ code: "PUSH_SUBSCRIPTION_IN_USE" });
       }
       const keys = subscription.keys;
+      const categories = subscription.categories;
       const expiresAt = subscription.expirationTime == null ? null : new Date(subscription.expirationTime);
       if (previous && previous.accountId === account.id && previous.sessionId === account.sessionId
         && previous.p256dh === keys.p256dh && previous.auth === keys.auth) {
         if (subscription.timeZone && subscription.timeZone !== previous.timeZone) updateTiming(tx, previous, { timeZone: subscription.timeZone }, now);
-        tx.update(pushDevice).set({ expiresAt }).where(eq(pushDevice.id, previous.id)).run();
+        tx.update(pushDevice).set({ expiresAt, ...categories }).where(eq(pushDevice.id, previous.id)).run();
+        if (categories?.directMessages === false) tx.delete(pushJob).where(and(eq(pushJob.deviceId, previous.id), eq(pushJob.category, "direct-message"))).run();
+        if (categories?.quickInvites === false) {
+          tx.delete(pushJob).where(and(eq(pushJob.deviceId, previous.id), eq(pushJob.category, "quick-invite"))).run();
+          tx.delete(quickInvitePushEvent).where(eq(quickInvitePushEvent.deviceId, previous.id)).run();
+        }
       } else {
         // The same session can replace its endpoint or encryption keys. Cascading deletion drops its old queued jobs.
         const sameSession = and(eq(pushDevice.sessionId, account.sessionId), eq(pushDevice.accountId, account.id));
@@ -134,6 +148,8 @@ export class PushDevices {
         tx.delete(pushDevice).where(sameSession).run();
         tx.insert(pushDevice).values({
           id: randomUUID(), accountId: account.id, sessionId: account.sessionId, endpoint: subscription.endpoint, ...keys, expiresAt,
+          directMessages: categories?.directMessages ?? replaced?.directMessages ?? true,
+          quickInvites: categories?.quickInvites ?? replaced?.quickInvites ?? false,
           timeZone: subscription.timeZone ?? replaced?.timeZone ?? null,
           quietFrom: replaced?.quietFrom ?? null, quietUntil: replaced?.quietUntil ?? null, pausedUntil: replaced?.pausedUntil ?? null,
         }).run();

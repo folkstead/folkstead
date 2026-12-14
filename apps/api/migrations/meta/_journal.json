@@ -428,6 +428,13 @@
       "when": 1797254433871,
       "tag": "0060_device_notification_timing",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1797254935847,
+      "tag": "0061_quick_invites",
+      "breakpoints": true
     }
   ]
 }

@@ -235,7 +235,8 @@ describe("Home", () => {
   it("answers an unreadable response with every data card's error, and no card without data", async () => {
     mockCommunity(undefined, (path) => path.endsWith("/home") ? new Response("not json", { status: 200 }) : Response.json({}));
     await visitAreas(communityAreas, "/c/sunday-table/home");
-    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(2);
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(3);
+    expect(container.textContent).toContain("We couldn’t load quick invites.");
     expect(container.textContent).toContain("Go to Discussions");
   });
 });

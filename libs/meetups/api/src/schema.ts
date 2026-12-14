@@ -245,3 +245,46 @@ export const activityIdeaInterest = sqliteTable("activity_idea_interest", {
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
   index("activity_idea_interest_member").on(table.communityId, table.memberId),
 ]);
+
+export const quickInvite = sqliteTable("quick_invite", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  organizerId: text("organizer_id").notNull(),
+  createOperationKey: text("create_operation_key").notNull(),
+  createFingerprint: text("create_fingerprint").notNull(),
+  title: text("title").notNull(),
+  startAt: integer("start_at", { mode: "timestamp_ms" }).notNull(),
+  mode: text("mode", { enum: ["in-person", "online"] }).notNull(),
+  place: text("place").notNull(),
+  address: text("address").notNull(),
+  version: integer("version").notNull().default(1),
+  cancelledAt: integer("cancelled_at", { mode: "timestamp_ms" }),
+}, (table) => [
+  unique("quick_invite_community_id").on(table.communityId, table.id),
+  foreignKey({ columns: [table.communityId, table.organizerId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  unique("quick_invite_create_operation").on(table.communityId, table.organizerId, table.createOperationKey),
+  index("quick_invite_start").on(table.communityId, table.startAt, table.id),
+]);
+
+export const quickInviteInterest = sqliteTable("quick_invite_interest", {
+  communityId: text("community_id").notNull(),
+  inviteId: text("invite_id").notNull(),
+  memberId: text("member_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.inviteId, table.memberId] }),
+  foreignKey({ columns: [table.communityId, table.inviteId], foreignColumns: [quickInvite.communityId, quickInvite.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  index("quick_invite_interest_member").on(table.communityId, table.memberId),
+]);
+
+export const quickInviteMutation = sqliteTable("quick_invite_mutation", {
+  communityId: text("community_id").notNull(),
+  inviteId: text("invite_id").notNull(),
+  memberId: text("member_id").notNull(),
+  operationKey: text("operation_key").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.inviteId, table.memberId, table.operationKey] }),
+  foreignKey({ columns: [table.communityId, table.inviteId], foreignColumns: [quickInvite.communityId, quickInvite.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+]);

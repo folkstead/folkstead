@@ -1,3 +1,4 @@
+import type { NotificationCategories } from "@folkstead/contracts/notifications";
 import { useContext } from "react";
 import { Button, Chip, InlineError, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
@@ -23,23 +24,28 @@ export function DeviceNotifications({ mode }: { mode: "available" | "hosted-demo
   const reason = mode !== "available" ? mode : device.data?.availability !== "available" ? device.data?.availability : undefined;
   const busy = action.pending || timingAction.pending || device.reloading || device.state.status === "loading";
 
-  function change() {
+  function change(category: keyof NotificationCategories) {
     if (!current) return;
+    const enabled = !current.categories[category];
+    const categories = { ...current.categories, [category]: enabled };
+    const label = category === "directMessages" ? "Direct message" : "Quick invite";
     void action.run(async (isCurrent) => {
-      if (current.on) await turnPushOff(current);
-      const saved = current.on || await turnPushOn(current);
+      let saved = true;
+      if (categories.directMessages || categories.quickInvites) saved = await turnPushOn(current, categories);
+      else await turnPushOff(current);
       if (!isCurrent()) return;
-      if (saved) setNotice(current.on ? "Direct message alerts turned off on this device." : "Direct message alerts turned on on this device.");
+      if (saved) setNotice(label + (enabled ? " alerts turned on on this device." : " alerts turned off on this device."));
       device.reload();
     }, "We couldn’t change alerts on this device. Try again.");
   }
+  const enabled = current?.categories.directMessages || current?.categories.quickInvites;
 
   return <section className="panel form-stack" aria-labelledby="notification-device-heading" aria-busy={busy || undefined}>
     <div className="notification-pair">
       <PanelHeading icon="phone"><h2 id="notification-device-heading">This Device</h2></PanelHeading>
       <div className="notification-status">
         {busy && !current ? <Spinner label="Preparing device notifications" /> : reason ? <Chip>{reason === "blocked" ? "Blocked" : "Unavailable"}</Chip>
-          : current && <Chip tone={current.on ? "success" : undefined}>{current.on ? "On" : "Off"}</Chip>}
+          : current && <Chip tone={enabled ? "success" : undefined}>{enabled ? "On" : "Off"}</Chip>}
       </div>
     </div>
     {reason && <div className="notification-inset stack-tight">
@@ -48,12 +54,18 @@ export function DeviceNotifications({ mode }: { mode: "available" | "hosted-demo
     </div>}
     {current && !reason && <>
       <label className="check check-row notification-check">
-        <input type="checkbox" role="switch" checked={current.on} disabled={busy} onChange={change} aria-describedby="direct-alert-hint" />
+        <input type="checkbox" role="switch" checked={current.categories.directMessages} disabled={busy} onChange={() => change("directMessages")} aria-describedby="direct-alert-hint" />
         <span>Direct messages</span>
       </label>
       <p id="direct-alert-hint" className="hint">Get an alert when someone messages you and you’re away from that conversation.</p>
-      <p className="hint">{current.on ? "Alerts stop when you sign out on this device." : Notification.permission === "default"
-        ? "Your browser will ask for permission when you turn this on." : "Direct message alerts are off on this device."} Muted conversations stay quiet.</p>
+      <label className="check check-row notification-check">
+        <input type="checkbox" role="switch" checked={current.categories.quickInvites} disabled={busy}
+          onChange={() => change("quickInvites")} aria-describedby="quick-invite-alert-hint" />
+        <span>Quick invites</span>
+      </label>
+      <p id="quick-invite-alert-hint" className="hint">Get alerts for new invites, responses to your invites, and changes to invites you’re interested in.</p>
+      <p className="hint">{enabled ? "Alerts stop when you sign out on this device." : Notification.permission === "default"
+        ? "Your browser will ask for permission when you turn alerts on." : "Alerts are off on this device."} Muted conversations stay quiet.</p>
       {current.on && <DeviceTiming key={current.subscription.endpoint} endpoint={current.subscription.endpoint} initial={current.timing}
         action={timingAction} busy={busy} reload={device.reload} />}
     </>}

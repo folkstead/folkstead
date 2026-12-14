@@ -139,6 +139,18 @@ test("autosaves quiet hours and pauses on this device at phone width", async ({ 
   await expect(quiet).toBeChecked();
   await expect(from).toHaveValue("21:30");
 
+  const quickInvites = page.getByRole("switch", { name: "Quick invites" });
+  await expect(quickInvites).not.toBeChecked();
+  await quickInvites.click();
+  await expect(quickInvites).toBeChecked();
+  await alerts.click();
+  await expect(alerts).not.toBeChecked();
+  await page.reload();
+  await expect(quickInvites).toBeChecked();
+  await expect(alerts).not.toBeChecked();
+  await expect(quiet).toBeChecked();
+  await expect(from).toHaveValue("21:30");
+
   await page.route("**/api/notifications/device/timing", (route) => route.fulfill({ status: 503 }), { times: 1 });
   await timing.getByRole("button", { name: "1 hour", exact: true }).click();
   await expect(timing.getByRole("alert")).toContainText("We couldn’t save notification timing.");

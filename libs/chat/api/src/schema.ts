@@ -45,6 +45,8 @@ export const chatMessage = sqliteTable("chat_message", {
   noticeMeetupId: text("notice_meetup_id").references(() => meetup.id),
   // Whether the member shared attendance; an unshared attendance notice is served without its author.
   noticeShared: integer("notice_shared", { mode: "boolean" }),
+  // Keep the reference when the invite is removed, so the feed can still show an unavailable card.
+  quickInviteId: text("quick_invite_id"),
   // A celebration card is a message-like entry that members can react to and reply to. The notice columns stay null, because
   // SQLite cannot change the notice shape check without rebuilding the table; this column carries its own check instead.
   cardKind: text("card_kind", { enum: ["celebration"] }),
@@ -58,6 +60,8 @@ export const chatMessage = sqliteTable("chat_message", {
   uniqueIndex("chat_message_create_operation").on(table.communityId, table.feed, table.authorId, table.createOperationKey),
   index("chat_message_timeline").on(table.communityId, table.feed, table.sequence),
   index("chat_message_quote").on(table.communityId, table.feed, table.quoteMessageId),
+  uniqueIndex("chat_message_quick_invite").on(table.communityId, table.quickInviteId)
+    .where(sql`${table.quickInviteId} is not null`),
   index("chat_message_pins").on(table.communityId, table.feed, table.pinnedAt, table.id),
   check("chat_message_notice_shape", sql`(${table.noticeKind} is null and ${table.noticeMeetupId} is null and ${table.noticeShared} is null)
     or (${table.noticeKind} = 'member-joined' and ${table.feed} = 'community' and ${table.body} is null and ${table.noticeMeetupId} is null and ${table.noticeShared} is null)

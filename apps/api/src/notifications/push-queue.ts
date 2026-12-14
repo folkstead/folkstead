@@ -4,7 +4,8 @@ import { and, asc, eq, exists, gt, lt, lte, or } from "drizzle-orm";
 import type { DirectMessagePush } from "#direct-messages/api";
 import type { Database } from "#platform/api";
 import { membership } from "#platform/api/schema";
-import { pushDevice, pushJob } from "../db/schema/notifications.js";
+import { pushDevice, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
+import { eligibleQuickInvite } from "./quick-invite-alert.js";
 import { eligibleDirectMessage } from "./direct-message-alert.js";
 import { activePushSession, prunePushDevices, readPushIdentity } from "./push-devices.js";
 import type { PushFocus } from "./push-focus.js";
@@ -24,7 +25,7 @@ export function queueDirectMessagePush(focus: PushFocus): DirectMessagePush {
     if (!recipient) return;
     const devices = tx.select({ id: pushDevice.id, timeZone: pushDevice.timeZone, quietFrom: pushDevice.quietFrom,
       quietUntil: pushDevice.quietUntil, pausedUntil: pushDevice.pausedUntil }).from(pushDevice)
-      .where(and(eq(pushDevice.accountId, recipient.accountId), exists(activePushSession(tx, now)))).all();
+      .where(and(eq(pushDevice.accountId, recipient.accountId), eq(pushDevice.directMessages, true), exists(activePushSession(tx, now)))).all();
     if (!devices.length) return;
     const message = eligibleDirectMessage(tx, recipient.accountId, reference.messageId, reference);
     if (!message) return;
@@ -76,6 +77,7 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
     this.focus.prune(started);
     this.db.transaction((tx) => {
       prunePushDevices(tx, started);
+      tx.delete(quickInvitePushEvent).where(lte(quickInvitePushEvent.expiresAt, started)).run();
       tx.delete(pushJob).where(or(lte(pushJob.expiresAt, started), and(eq(pushJob.attempts, maxAttempts), lte(pushJob.availableAt, started)))).run();
     }, { behavior: "immediate" });
     // Use a bounded batch. A busy inbox or slow provider should leave time for other API work.
@@ -103,7 +105,10 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
       )).orderBy(asc(pushJob.availableAt), asc(pushJob.id)).limit(1).get();
       if (!pending) return;
       const device = tx.select().from(pushDevice).where(and(eq(pushDevice.id, pending.deviceId), exists(activePushSession(tx, now)))).get();
-      const source = device && eligibleDirectMessage(tx, device.accountId, pending.messageId, pending);
+      const quick = pending.category === "quick-invite";
+      const source = device && (quick
+        ? device.quickInvites && eligibleQuickInvite(tx, device.accountId, pending.messageId, device.id, now)
+        : device.directMessages && eligibleDirectMessage(tx, device.accountId, pending.messageId, pending));
       if (!device || !source || timingSuppresses(device, now) || timingSuppresses(device, pending.availableAt)
         || this.focus.focused(device.id, source.path, now)) {
         tx.delete(pushJob).where(eq(pushJob.id, pending.id)).run();
@@ -118,7 +123,7 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
       const { endpoint, p256dh, auth } = device;
       return { kind: "claimed", job, delivery: {
         device: { endpoint, p256dh, auth }, identity, id: job.id,
-        payload: { deviceId: device.id, messageId: job.messageId, tag: job.id, timingRevision: device.timingRevision }, ttl,
+        payload: { deviceId: device.id, messageId: job.messageId, tag: job.id, timingRevision: device.timingRevision, ...(quick ? { kind: "quick-invite" as const } : {}) }, ttl,
       } };
     }, { behavior: "immediate" });
   }

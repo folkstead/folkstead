@@ -4,7 +4,8 @@ import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "@folkstead/co
 import type { ChatMessage } from "@folkstead/contracts/chat";
 import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 
-export function attachmentQuote(message: Pick<ChatMessage, "thread" | "photo" | "notice" | "author">) {
+export function attachmentQuote(message: Pick<ChatMessage, "thread" | "photo" | "notice" | "author" | "quickInvite">) {
+  if (message.quickInvite) return "Quick invite";
   if (message.notice?.kind === "celebration") {
     return "Celebrating " + (message.author?.displayName ?? "Former member") + ": " + celebrationMilestoneLabel(message.notice.milestone);
   }
@@ -42,7 +43,7 @@ export function useToday() {
 
 /** True when a message continues the previous author's run: no divider, no repeated header. */
 export function groupsWithPrevious(previous: ChatMessage | undefined, message: ChatMessage, unreadStart: number | null) {
-  if (!previous || previous.removed || message.removed || previous.notice || message.notice) return false;
+  if (!previous || previous.removed || message.removed || previous.notice || message.notice || previous.quickInvite || message.quickInvite) return false;
   if (!previous.author || previous.author.id !== message.author?.id) return false;
   if (unreadStart !== null && message.sequence === unreadStart) return false;
   if (!sameDay(new Date(previous.createdAt), new Date(message.createdAt))) return false;
