@@ -335,53 +335,32 @@ Each slice is its own PR. They come after the
 
 ### Slice 1 · Username and password without an email
 
-- **Status:** in progress
+- **Status:** merged in #330
 - **Depends on:** Slice 5, Slice 6, Slice 7
 - **Parity:** A1
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Owners can allow email-free joins and invitation admins can generate single-use
+links without a recipient address. New members choose a private username,
+password, and community display name. A verified account can add a username.
+A member who joins without email can verify an address later, on the same
+account, and use it for sign-in and password recovery.
 
-It is what the [migration](virtue-crew-migration.md) needs for members who have
-no email.
+Rules:
 
-**Outcome** In a community whose owner allows joining without an email, a new
-person picks a username and a password and never gives Folkstead an address.
-
-- A username is unique across Folkstead, compared without regard to case or
-  Unicode spelling, and is never shown to a community. Community display
-  names stay separate.
-- Anyone can sign in with a username or, if they have one, an email.
-- An account with an email can add a username. An account without one can add
-  and verify an email later.
-- A passkey can be added as a second way in, using the findings above.
-- The internal placeholder that stands in for an email stays inside the auth
-  adapter, as required in [Sign-in and recovery](#sign-in-and-recovery).
-
-**Verify** Sign up, sign out, and sign in with no email; the placeholder in no
-response or mail; username uniqueness under competition; rate limits; and the
-call sites listed under [Call sites to change](#call-sites-to-change). Include
-interrupted signup and retry, the join policy remaining off until enabled, an
-existing verified-email account, and an email-free member adding and verifying
-an address before joining a second community that requires one. Check passkey
-backup on a real Android device or document any WebView limitation.
-
-**Reference** Virtue Crew uses a single-use invitation to create a username
-and password. Its form accepts three to 32 letters, digits, dashes, or
-underscores. Folkstead uses the same input shape after Unicode normalization
-and case folding. The username is private to the account holder, and each
-community has a separate display name. The email-free browser journey verifies
-these behaviors through admission, a Meetup, and a second community.
-[Invitation and sign-in screen](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/auth.tsx)
-· [Username validation](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/input.ts)
-· [Invitation redemption](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/auth.ts)
-
-**Passkey verification limits** Chromium uses virtual authenticators to cover
-enrollment, backup sign-in, lost-key removal, and ending other sessions. The
-Android WebView and Credential Manager have no physical-device verification.
-The native app offers password sign-in and directs members to a supported
-browser to manage passkeys. Verify the public relying-party hostname and
-certificate before a deployment.
+- Keep verified email required by default. Addressed invitations always require
+  a verified recipient match. Recheck the current policy when admitting an account.
+- Reserve usernames in one platform-wide unique namespace. Apply Unicode NFKC,
+  trim whitespace, and lowercase before checking the 3–32 characters. The
+  [importer](virtue-crew-migration.md#matching-existing-folkstead-accounts) needs
+  the same normalization and reservation for its staged accounts.
+- Keep usernames separate from community display names. Reject reserved email
+  placeholders at email entry points and keep them out of responses and mail.
+- Require an eligible signed-in account to register a passkey. Chromium's
+  virtual authenticators verified backup sign-in, removal of the lost passkey,
+  and ending other sessions. Android WebView and Credential Manager remain
+  unverified on physical devices. The native app offers password sign-in and
+  directs members to a supported browser for passkeys.
 
 ### Slice 2 · Reset link from an owner or admin
 
