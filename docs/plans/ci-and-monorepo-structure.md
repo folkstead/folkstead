@@ -1,6 +1,6 @@
 # CI conflicts and monorepo structure
 
-**Status:** active
+**Status:** complete
 
 Proposed on Dec 12, 2026, from a review of `master` at `ccebf01`; the user
 settled the open questions the same day (see [Decisions](#decisions)) and
@@ -8,7 +8,7 @@ authorized every slice, one PR per slice, coordinated with the [React reuse
 cleanup](react-reuse-cleanup.md) slices. The user reviewed the Slice 10 record
 and chose "prep first, then Slice 11"; Slice 13's hosting was authorized
 separately; Slice 12 started before Slice 11 finished (see Slice 12).
-Slice 14 is proposed and awaits authorization.
+Slice 14 was authorized on Dec 13, 2026 and merged in #283.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) · [Architecture](architecture.md) · [Deployment](deployment.md)
 
