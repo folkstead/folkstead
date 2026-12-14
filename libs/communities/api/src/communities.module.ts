@@ -6,13 +6,15 @@ import { quietAreaSources } from "./area-sources.js";
 import { CommunityAreasService } from "./community-areas.service.js";
 import { CommunityHelpController } from "./community-help.controller.js";
 import { CommunityHelpService } from "./community-help.service.js";
+import { CommunityPagesController } from "./community-pages.controller.js";
+import { CommunityPagesService } from "./community-pages.service.js";
 import { CommunitiesController } from "./communities.controller.js";
 import { CommunitiesService } from "./communities.service.js";
 import { LOGO_DIRECTORY, LogoService } from "./logo.service.js";
 
 @Module({
-  controllers: [CommunitiesController, CommunityHelpController],
-  providers: [SessionGuard, MembershipGuard, CommunitiesService, CommunityAreasService, CommunityHelpService, LogoService],
+  controllers: [CommunitiesController, CommunityHelpController, CommunityPagesController],
+  providers: [SessionGuard, MembershipGuard, CommunitiesService, CommunityAreasService, CommunityHelpService, CommunityPagesService, LogoService],
   // Invitations show the joined community through the same service.
   exports: [CommunitiesService],
 })

@@ -102,6 +102,18 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     },
   });
 
+  const communityPages = createRoute({
+    getParentRoute: () => communityAdmin,
+    path: "/community-pages",
+    beforeLoad: permissionGate("settings"),
+    loader: async ({ context, abortController }) => (await pages(context.community)).loadCommunityPages(context.community.id, abortController.signal),
+    component: function Pages() {
+      const { AdminSection, CommunityPagesPage } = adminPages.loaded();
+      const current = communityPages.useRouteContext<OwnRouter<typeof communityPages>>().community;
+      return <AdminSection slug={current.slug}><CommunityPagesPage community={current} initial={communityPages.useLoaderData<OwnRouter<typeof communityPages>>()} /></AdminSection>;
+    },
+  });
+
   const features = createRoute({
     getParentRoute: () => communityAdmin,
     path: "/features",
@@ -247,5 +259,5 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     },
   });
 
-  return [communityAdminHome, communityDetails, communityAppearance, helpQuestions, features, feature, navigation, celebrations, legacyAutomaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport, activityLog] as const;
+  return [communityAdminHome, communityDetails, communityAppearance, helpQuestions, communityPages, features, feature, navigation, celebrations, legacyAutomaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport, activityLog] as const;
 }

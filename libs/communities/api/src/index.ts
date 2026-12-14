@@ -8,4 +8,4 @@ export { dashboardCommunityColumns, projectDashboardCommunity } from "./dashboar
 export { assertDisplayNameAvailable } from "./display-names.js";
 export { accountEligibleToJoin } from "./email-policy.js";
 export { logoMaxBytes } from "./logo.service.js";
-export { communityHelp } from "./schema.js";
+export { communityHelp, communityPages } from "./schema.js";

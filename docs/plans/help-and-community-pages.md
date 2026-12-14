@@ -1,8 +1,9 @@
 # Help and community pages
 
-**Status:** proposed
+**Status:** complete
 
-Proposed on Dec 12, 2026. None of these slices is authorized for implementation.
+Proposed on Dec 12, 2026. Shared Help, community questions, and community
+pages were delivered in the three slices below.
 
 [Planning index](../plans.md) · [Virtue Crew parity](virtue-crew-parity.md#content-help-and-legal) ·
 [Community Admin](community-admin.md)
@@ -39,7 +40,7 @@ Virtue Crew at `129cfe1`, inspected and not run:
 | Help in six topics: Getting Started, Meetups, Making Plans, Staying Connected, Privacy and Safety, Troubleshooting | Yes | Rewritten for Folkstead's features and names; answers that are about one crew move to that community's own questions |
 | Each answer has its own address, and answers link to each other | Yes | None |
 | Help is reached from the community menu and the account page | Yes | None |
-| About pages: welcome, the crew's code, and a commitment | Yes | Owner-written pages, alongside the purpose, guidelines, and welcome that exist today |
+| About pages: welcome, the crew's code, and a commitment | Yes | Community-authored pages alongside the existing purpose and guidelines |
 | A page showing the crew's expenses | Yes | An ordinary owner-written page, not a special feature |
 
 ## Slices
@@ -86,24 +87,25 @@ Rules:
 
 ### Slice 3 · Community pages
 
-- **Status:** in progress
+- **Status:** merged in #332
 - **Parity:** J4, L3
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Members open **About** from **Home** to find the community’s purpose,
+guidelines, and published pages. Owners and admins with Settings permission
+can add, edit, order, and delete up to ten pages in **Admin → Community
+Pages**. Each page accepts a title up to 80 characters and plain text up to
+10,000 characters. The editor shows when the content last changed. Page
+links stay the same across edits and reordering.
 
-Use the **About** scene in the [selected mockup](mockups/chat-follow-ups/6.html).
-It shows reading as a member and ordering pages as the owner.
+Rules:
 
-The slice covers:
-
-- Under Admin, the owner adds titled text pages, such as a code of conduct or
-  how the community's money is spent, and sets their order.
-- Members find them in an About section of the community, beside its purpose
-  and guidelines. Nobody outside the community can read them, and they are
-  not shown on the invitation page.
-- Up to 10 pages. A title up to 80 characters and a body up to 10,000.
-- Editing shows when the page was last changed. There is no version history.
+- Only active members of the community can read its pages. Invitations show
+  the existing purpose and guidelines.
+- Require current Settings permission for every editor read and write.
+- Protect the ordered list with one revision and keep a stale edit
+  available to select and copy. Only content changes update a page’s
+  last-changed timestamp.
 
 ## Verification
 
@@ -118,7 +120,6 @@ The slice covers:
 ## Open questions
 
 - Whether Help needs search at the start, or only topics.
-- The limits above are proposals.
 
 ## Help
 

@@ -4,9 +4,9 @@ import { communityAreas, homeCards } from "@folkstead/contracts/areas";
 import type { ResolvedArea } from "@folkstead/contracts/areas";
 import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
-import { Button, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, ChevronIcon, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { communityHomeSchema } from "#communities/contracts";
+import { CommunityBasics } from "#communities/web";
 import { accessDenied, api, communityLogo, communityPath, CommunityMark } from "#platform/web";
 import type { HomeEntry, HomeLoad } from "#platform/web";
 import { requiredProfileCard } from "#profile-dates/web/shell";
@@ -192,14 +192,10 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
           {grouped.length > 0 && <div className="panel stack panel-groups">{grouped}</div>}
         </div>
         <aside className="panel stack panel-groups">
-          <section>
-            <PanelHeading icon="compass"><h2>Our Purpose</h2></PanelHeading>
-            <p className="reading-text">{community.purpose}</p>
-          </section>
-          <section>
-            <PanelHeading icon="scroll"><h2>Our Guidelines</h2></PanelHeading>
-            <p className="reading-text">{community.guidelines}</p>
-          </section>
+          <CommunityBasics community={community} />
+          <div>
+            <Button asChild variant="quiet"><Link to="/c/$slug/about" params={params}>About <ChevronIcon /></Link></Button>
+          </div>
           {(aside.length > 0 || mayInvite) && <div className="row">
             {aside}
             {mayInvite && <Button asChild variant="quiet"><Link to="/c/$slug/invitations" params={params}>Invite someone</Link></Button>}
