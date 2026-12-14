@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
 import { meetupWriteResultSchema } from "#contracts/meetup";
-import { memberExtensions } from "#platform/api";
+import { memberExtensions, placeholderEmail } from "#platform/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { membership, user } from "#platform/api/schema";
@@ -176,6 +176,41 @@ it("keeps a greeting ended after the volunteer's email is verified again", async
   app.db.update(user).set({ emailVerified: true }).where(account).run();
   expect((await detail(url, "Tess")).welcome).toMatchObject({ greeting: null, volunteers: [], ended: true });
   expect((await detail(url, "Mae")).welcome).toMatchObject({ greeting: null, volunteering: false });
+});
+
+it("keeps a greeting when an admitted member changes between verified email and email-free access", async () => {
+  const { url } = await create();
+  const offerId = await volunteer(url);
+  const requestId = await request(url, "Tess", offerId);
+  expect((await change(url, "Mae", { action: "accept", requestId })).status).toBe(200);
+  const { accountId } = person("Mae");
+  const account = eq(user.id, accountId);
+  try {
+    app.db.update(user).set({ email: placeholderEmail(accountId), emailFree: true, emailVerified: false }).where(account).run();
+    expect((await detail(url, "Mae")).welcome?.greeting?.status).toBe("accepted");
+    app.db.update(user).set({ email: "welcome-mae@example.test", emailFree: false, emailVerified: true }).where(account).run();
+    expect((await detail(url, "Tess")).welcome?.greeting?.status).toBe("accepted");
+  } finally {
+    app.db.update(user).set({ email: "welcome-mae@example.test", emailFree: false, emailVerified: true }).where(account).run();
+  }
+});
+
+it("keeps a greeting ended after an email-free member loses and regains platform access", async () => {
+  const { accountId } = person("Mae");
+  const account = eq(user.id, accountId);
+  app.db.update(user).set({ email: placeholderEmail(accountId), emailFree: true, emailVerified: false }).where(account).run();
+  try {
+    const { url } = await create();
+    const offerId = await volunteer(url);
+    const requestId = await request(url, "Tess", offerId);
+    expect((await change(url, "Mae", { action: "accept", requestId })).status).toBe(200);
+    app.db.update(user).set({ status: "suspended" }).where(account).run();
+    app.db.update(user).set({ status: "active" }).where(account).run();
+    expect((await detail(url, "Tess")).welcome).toMatchObject({ greeting: null, volunteers: [], ended: true });
+    expect((await detail(url, "Mae")).welcome).toMatchObject({ greeting: null, volunteering: false });
+  } finally {
+    app.db.update(user).set({ status: "active", email: "welcome-mae@example.test", emailFree: false, emailVerified: true }).where(account).run();
+  }
 });
 
 it("keeps the greeting through an arrival note edit and ends it on a changed RSVP or location", async () => {

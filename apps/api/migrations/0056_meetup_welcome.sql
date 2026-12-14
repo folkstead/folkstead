@@ -41,9 +41,16 @@ BEGIN
     AND `status` IN ('pending', 'accepted');
 END;
 --> statement-breakpoint
+-- Keep this access transition in sync with the platform's activePlatformAccount predicate.
 CREATE TRIGGER `meetup_welcome_account_access`
-AFTER UPDATE OF `status`, `email_verified` ON `user`
-WHEN OLD.`status` = 'active' AND OLD.`email_verified` = 1 AND (NEW.`status` <> 'active' OR NEW.`email_verified` <> 1)
+AFTER UPDATE OF `status`, `email`, `email_verified`, `email_free` ON `user`
+WHEN OLD.`status` = 'active' AND (
+  (OLD.`email_verified` = 1 AND substr(lower(trim(OLD.`email`)), -length('@folkstead.placeholder.invalid')) <> '@folkstead.placeholder.invalid')
+  OR (OLD.`email_free` = 1 AND OLD.`email_verified` = 0 AND OLD.`email` = OLD.`id` || '@folkstead.placeholder.invalid')
+) AND NOT (NEW.`status` = 'active' AND (
+  (NEW.`email_verified` = 1 AND substr(lower(trim(NEW.`email`)), -length('@folkstead.placeholder.invalid')) <> '@folkstead.placeholder.invalid')
+  OR (NEW.`email_free` = 1 AND NEW.`email_verified` = 0 AND NEW.`email` = NEW.`id` || '@folkstead.placeholder.invalid')
+))
 BEGIN
   DELETE FROM `meetup_welcome_offer`
   WHERE (`community_id`, `member_id`) IN (SELECT `community_id`, `id` FROM `membership` WHERE `account_id` = NEW.`id`);
