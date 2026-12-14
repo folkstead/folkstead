@@ -1,6 +1,9 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
 import { membership } from "#platform/api/schema";
+import type { CreateMeetup } from "#contracts/meetup";
+
+export type MeetupSeriesTemplate = Pick<CreateMeetup, "title" | "description" | "mode" | "location" | "meetingUrl" | "arrivalNote">;
 
 export const meetupSeries = sqliteTable("meetup_series", {
   id: text("id").primaryKey(),
@@ -25,6 +28,8 @@ export const meetupSeriesRule = sqliteTable("meetup_series_rule", {
   frequency: text("frequency", { enum: ["daily", "weekly"] }).notNull(),
   durationMinutes: integer("duration_minutes").notNull(),
   endDate: text("end_date"),
+  // Rules created before date persistence can remain without a proposal template.
+  template: text("template", { mode: "json" }).$type<MeetupSeriesTemplate>(),
 }, (table) => [
   primaryKey({ columns: [table.communityId, table.seriesId, table.fromOrdinal] }),
   foreignKey({ columns: [table.communityId, table.seriesId], foreignColumns: [meetupSeries.communityId, meetupSeries.id] }),

@@ -1,0 +1,1 @@
+ALTER TABLE `meetup_series_rule` ADD `template` text;

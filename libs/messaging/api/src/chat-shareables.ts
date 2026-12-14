@@ -7,6 +7,7 @@ import type { Database } from "#platform/api";
 import type { community } from "#platform/api/schema";
 
 type ReadDatabase = Pick<Database, "select">;
+type ShareTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /** The token that provides every implementer to Chat as a `readonly AnyChatShareable[]`. */
 export const CHAT_SHAREABLES = Symbol("chat-shareables");
@@ -32,8 +33,8 @@ export interface ChatShareViewer {
  */
 export interface ChatShareable<Kind extends ChatShareKind = ChatShareKind> {
   readonly kind: Kind;
-  /** Inside Chat's send transaction; reads only. Throws a 404 when the item is missing, not this member's to share, or its feature is off. */
-  requireShareable(tx: ReadDatabase, sharer: ChatShareViewer, itemId: string): void;
+  /** Inside Chat's send transaction. A projected item can be saved here and return the ID the message should store. */
+  requireShareable(tx: ShareTransaction, sharer: ChatShareViewer, itemId: string): string | void;
   /** What a message carrying the item shows this viewer now, or null when it is no longer available (removed, or its feature off or locked). Reads only. */
   shared(db: ReadDatabase, viewer: ChatShareViewer, itemId: string): ChatShareKinds[Kind] | null;
 }

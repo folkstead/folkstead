@@ -3,7 +3,7 @@ import { meetupSeriesStart, meetupWallTime } from "#contracts/meetup";
 import type { Database } from "#platform/api";
 import { meetup, meetupSeries, meetupSeriesCancellation, meetupSeriesRule } from "./schema.js";
 
-type SeriesRule = Omit<typeof meetupSeriesRule.$inferSelect, "communityId" | "seriesId">;
+type SeriesRule = Pick<typeof meetupSeriesRule.$inferSelect, "fromOrdinal" | "localStart" | "frequency" | "durationMinutes" | "endDate">;
 
 interface SeriesSchedule {
   planningZone: string;
@@ -14,7 +14,7 @@ interface SeriesSchedule {
   cancelledOrdinals: ReadonlySet<number>;
 }
 
-interface SeriesSlot {
+export interface SeriesSlot {
   ordinal: number;
   localStart: string;
   startAt: Date;
@@ -32,12 +32,21 @@ function wallDay(localStart: string) {
 
 /** Projects unsaved future dates in an eight-week local calendar window. Rules are ordered by fromOrdinal. */
 export function projectMeetupSeries(series: SeriesSchedule, now: Date): SeriesSlot[] {
+  return seriesSlots(series, now, false);
+}
+
+/** Rollover can pick up a date still underway or a rule beyond the browse window. */
+export function nextMeetupSeriesSlot(series: SeriesSchedule, now: Date): SeriesSlot | undefined {
+  return seriesSlots(series, now, true)[0];
+}
+
+function seriesSlots(series: SeriesSchedule, now: Date, refill: boolean): SeriesSlot[] {
   const { planningZone, rules, nextOrdinal, stopBeforeOrdinal, savedOrdinals, cancelledOrdinals } = series;
   const first = rules[0];
   if (!first) return [];
 
   const today = wallDay(meetupWallTime(now, planningZone));
-  const limit = Math.max(today, wallDay(first.localStart)) + horizon;
+  const limit = refill ? Infinity : Math.max(today, wallDay(first.localStart)) + horizon;
   const slots: SeriesSlot[] = [];
 
   for (const [index, rule] of rules.entries()) {
@@ -47,26 +56,29 @@ export function projectMeetupSeries(series: SeriesSchedule, now: Date): SeriesSl
     }
     const interval = rule.frequency === "daily" ? day : 7 * day;
     const before = Math.min(rules[index + 1]?.fromOrdinal ?? Infinity, stopBeforeOrdinal ?? Infinity);
-    // Jump over the backlog, allowing a skipped time to move into today from yesterday.
-    const firstOffset = Math.ceil((today - day - wallDay(rule.localStart)) / interval);
+    // Allow for a clock gap and, during refill, an occurrence still in progress.
+    const earliest = refill ? wallDay(meetupWallTime(new Date(now.getTime() - rule.durationMinutes * minute), planningZone)) : today;
+    const firstOffset = Math.ceil((earliest - day - wallDay(rule.localStart)) / interval);
     const startOrdinal = Math.max(nextOrdinal, rule.fromOrdinal, rule.fromOrdinal + firstOffset);
 
     for (let ordinal = startOrdinal; ordinal < before; ordinal++) {
       const wall = anchor + (ordinal - rule.fromOrdinal) * interval;
-      if (wall >= limit) break;
+      if (wall >= limit || wall >= Date.UTC(10000, 0, 1)) break;
       const localStart = new Date(wall).toISOString().slice(0, 16);
       if (rule.endDate !== null && localStart.slice(0, 10) > rule.endDate) break;
       if (savedOrdinals.has(ordinal) || cancelledOrdinals.has(ordinal)) continue;
       const time = meetupSeriesStart(localStart, planningZone);
-      if (!time || time.startAt <= now) continue;
+      if (!time) continue;
       const endAt = new Date(time.startAt.getTime() + rule.durationMinutes * minute);
+      if ((refill ? endAt : time.startAt) <= now) continue;
       slots.push({ ordinal, localStart, ...time, endAt });
+      if (refill) break;
     }
   }
   return slots.sort((a, b) => a.startAt.getTime() - b.startAt.getTime() || a.ordinal - b.ordinal);
 }
 
-export function loadMeetupSeriesSchedule(db: Pick<Database, "select">, communityId: string, seriesId: string): SeriesSchedule | undefined {
+export function loadMeetupSeriesSchedule(db: Pick<Database, "select">, communityId: string, seriesId: string) {
   const series = db.select().from(meetupSeries)
     .where(and(eq(meetupSeries.communityId, communityId), eq(meetupSeries.id, seriesId))).get();
   if (!series) return undefined;

@@ -1,7 +1,7 @@
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { meetupWriteResultSchema } from "#contracts/meetup";
+import { createMeetupSchema, meetupWriteResultSchema } from "#contracts/meetup";
 import { meetupBallotWriteResultSchema } from "#meetups/contracts";
 import { meetup, meetupRsvp, meetupSeries, meetupSeriesRule } from "#meetups/api/schema";
 import { openDirectFixture } from "../testing/direct-messages.js";
@@ -81,6 +81,65 @@ it("does not backfill alerts when a saved synthetic series date is replayed", as
     expect(db.select().from(pushJob).where(eq(pushJob.category, "meetup")).all()).toEqual([]);
     expect(delivered).toEqual([]);
   }
+});
+
+it("keeps internal series saves quiet while explicit replies and confirmation honor device consent", async () => {
+  await optIn("owner", { meetupReplies: true, meetupReminders: true });
+  await optIn("alice", { meetupInvitations: true, meetupChanges: true, meetupReminders: true });
+  await optIn("bob", { meetupInvitations: true });
+  const communityId = f.communityId;
+  const owner = f.member("owner");
+  const firstStart = new Date(Math.floor(Date.now() / 60_000) * 60_000 + 7_200_000);
+  const input = createMeetupSchema.parse(proposal(firstStart, "Standing garden walk"));
+  const key = randomUUID();
+  const create = () => f.app.meetups().createSeries(owner.accountId, communityId, key, input, { frequency: "daily", endDate: null });
+  const events = () => f.app.db.select().from(meetupPushEvent).where(eq(meetupPushEvent.communityId, communityId))
+    .orderBy(meetupPushEvent.kind).all();
+  const first = create();
+  expect(create()).toEqual(first);
+  expect(events()).toEqual([]);
+  const row = f.app.db.select().from(meetup).where(eq(meetup.id, first.id)).get();
+  if (!row?.seriesId) throw new Error("Expected first series date");
+  const { seriesId } = row;
+  const projected = `series:${seriesId}:3:${firstStart.getTime() + 3 * 86_400_000}:60`;
+  const dates = () => f.app.db.select().from(meetup).where(eq(meetup.seriesId, seriesId)).orderBy(meetup.seriesOrdinal).all();
+  const shareKey = randomUUID();
+  const share = () => write("alice", `/api/communities/${communityId}/chat/community/messages`, { meetupId: projected }, "POST", shareKey);
+  expect((await share()).status).toBe(201);
+  expect(dates().map(({ seriesOrdinal }) => seriesOrdinal)).toEqual([0, 3]);
+  expect(events()).toEqual([]);
+
+  const url = `${meetupPath()}/${projected}`;
+  const replyKey = randomUUID();
+  const confirmKey = randomUUID();
+  const answer = { answer: "yes", participationMode: "in-person", proposalRevision: 1, expectedRsvpVersion: 0 };
+  const reply = () => write("alice", url + "/rsvp", answer, "PUT", replyKey);
+  const confirm = () => write("owner", url + "/confirm", { expectedVersion: 1 }, "POST", confirmKey);
+  const replied = await reply();
+  expect(replied.status).toBe(200);
+  const { id } = meetupWriteResultSchema.parse(await replied.json());
+  expect(await (await confirm()).json()).toEqual({ id });
+  const aliceId = f.member("alice").id;
+  const explicit = events();
+  expect(explicit).toMatchObject([
+    { kind: "confirmed", meetupId: id, recipientId: aliceId },
+    { kind: "reminder", meetupId: id, recipientId: aliceId },
+    { kind: "reply", meetupId: id, recipientId: owner.id },
+  ]);
+
+  expect((await write("owner", `${meetupPath()}/${first.id}/cancel`, { expectedVersion: 1 })).status).toBe(200);
+  const current = dates().find(({ seriesOrdinal }) => seriesOrdinal === 1);
+  if (!current) throw new Error("Expected cancellation to refill the next date");
+  expect(events()).toEqual(explicit);
+  f.app.db.update(meetup).set({ startAt: new Date(firstStart.getTime() - 86_400_000) }).where(eq(meetup.id, current.id)).run();
+  await f.app.restart();
+  expect(dates().map(({ seriesOrdinal }) => seriesOrdinal)).toEqual([0, 1, 2, 3]);
+  expect(create()).toEqual(first);
+  expect((await share()).status).toBe(201);
+  expect(await (await reply()).json()).toEqual({ id });
+  expect(await (await confirm()).json()).toEqual({ id });
+  expect((await write("alice", url + "/rsvp", { ...answer, expectedRsvpVersion: 1 }, "PUT")).status).toBe(200);
+  expect(events()).toEqual(explicit);
 });
 
 it("delivers one reference-only invitation to each opted-in active member, and rechecks access at lookup", async () => {

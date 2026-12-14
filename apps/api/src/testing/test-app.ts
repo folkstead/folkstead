@@ -10,7 +10,7 @@ import { InvitationEnrollment } from "../auth/invitation-enrollment.js";
 import { InvitationsService } from "#invitations/api";
 import { AREA_SOURCES, CommunitiesService } from "#communities/api";
 import type { AreaSource } from "#communities/api";
-import { AttendanceNotices } from "#meetups/api";
+import { AttendanceNotices, MeetupsService } from "#meetups/api";
 import { AUTH, MemberLifecycle, ScheduledPosts } from "#platform/api";
 import { CelebrationPosts } from "#profile-dates/api";
 import { user } from "#platform/api/schema";
@@ -90,6 +90,7 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; pu
     invitationEnrollment() { return runtime.app.get(InvitationEnrollment, { strict: false }); },
     invitations() { return runtime.app.get(InvitationsService, { strict: false }); },
     communities() { return runtime.app.get(CommunitiesService, { strict: false }); },
+    meetups() { return runtime.app.get(MeetupsService, { strict: false }); },
     // Publishes the attendance notices due at `now` without waiting for the timer.
     attendanceNotices() { return runtime.app.get(AttendanceNotices, { strict: false }); },
     publishDueAttendance(now?: Date) { return runtime.app.get(AttendanceNotices, { strict: false }).publishDue(now); },

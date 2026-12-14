@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { meetupActionTargetSchema } from "#contracts/meetup";
 import { chatMessageSchema, pageLimitSchema, sequenceSchema } from "#contracts/chat";
 import { createChatPollSchema } from "#contracts/chat-poll";
 
@@ -33,7 +34,7 @@ export const chatPinsPageSchema = z.object({
 export const createChatMessageSchema = z.object({
   body: z.string().trim().max(2_000).default(""),
   quoteMessageId: z.uuid().optional(),
-  meetupId: z.uuid().optional(),
+  meetupId: meetupActionTargetSchema.optional(),
   meetupPhotoId: z.uuid().optional(),
   threadId: z.uuid().optional(),
   photoId: z.uuid().optional(),

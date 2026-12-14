@@ -16,6 +16,20 @@ export const durationSchema = z.int().min(1).max(24 * 60);
 export const arrivalNoteMaxLength = 1_000;
 export const meetupFeedbackMaxLength = 2_000;
 
+const decimalInteger = z.string().regex(/^(0|[1-9]\d{0,14})$/).transform(Number);
+const projectedDateParts = z.tuple([z.literal("series"), z.uuid(), decimalInteger, decimalInteger, decimalInteger.pipe(durationSchema)]);
+
+/** A projected date identifies the ordinal and the schedule the member reviewed. Saved dates use ordinary UUIDs. */
+export function parseProjectedMeetupDate(target: string) {
+  if (!target.startsWith("series:") || target.length > 90) return undefined;
+  const parts = projectedDateParts.safeParse(target.split(":"));
+  if (!parts.success) return undefined;
+  const [, seriesId, ordinal, start, durationMinutes] = parts.data;
+  return { seriesId, ordinal, startAt: new Date(start), durationMinutes };
+}
+
+export const meetupActionTargetSchema = z.uuid().or(z.string().refine((value) => parseProjectedMeetupDate(value) !== undefined));
+
 export const meetupFields = z.object({
   title: z.string().trim().min(1, "Enter a title.").max(120),
   description: z.string().trim().max(3_000).default(""),

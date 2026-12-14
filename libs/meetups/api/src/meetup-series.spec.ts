@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { meetupTimeOptions } from "#contracts/meetup";
-import { projectMeetupSeries } from "./meetup-series.js";
+import { nextMeetupSeriesSlot, projectMeetupSeries } from "./meetup-series.js";
 
 const rule = {
   fromOrdinal: 0, localStart: "2026-01-01T18:00", frequency: "daily", durationMinutes: 60, endDate: null,
@@ -50,6 +50,16 @@ it("orders re-anchored ranges by actual start, and finds today without walking t
   // At exactly 16:00 locally, only the 18:00 date and tomorrow are still upcoming.
   expect(projectMeetupSeries(schedule, new Date("2026-01-01T21:00Z")).map(({ ordinal }) => ordinal))
     .toEqual([9_497, 9_500, 9_498]);
+});
+
+it("refills an outstanding date across local midnight and advances when its elapsed duration ends", () => {
+  const schedule = {
+    ...series, rules: [{ ...rule, localStart: "2026-01-01T23:30" }],
+  };
+  expect(nextMeetupSeriesSlot(schedule, new Date("2026-01-05T05:29Z"))).toMatchObject({
+    ordinal: 3, startAt: new Date("2026-01-05T04:30Z"), endAt: new Date("2026-01-05T05:30Z"),
+  });
+  expect(nextMeetupSeriesSlot(schedule, new Date("2026-01-05T05:30Z"))).toMatchObject({ ordinal: 4 });
 });
 
 it.each([
