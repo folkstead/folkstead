@@ -13,9 +13,9 @@ remains proposed, awaiting authorization.
 On Dec 12, 2026 the user chose a username and password as the way to sign in
 without an email, with a passkey as an option, and confirmed usernames, Google
 sign-in, and reset links from an owner or admin. See
-[Sign-in options](#sign-in-options). Those slices are proposed and not
-authorized, except Slice 4 (the stale-tab check), which was authorized and
-implemented on Dec 12, 2026. The username path has not been through the spike.
+[Sign-in options](#sign-in-options). The stale-tab check shipped in Slice 4.
+The [username spike](#username-and-password-spike) now covers synthetic
+username registration and legacy password verification.
 
 The spike and integration findings below were first recorded on Dec 6, 2026,
 against PR #3, and **re-verified on Dec 11, 2026 against `master` at `1e2d1af`**
@@ -276,29 +276,38 @@ Web and contracts:
 
 Unchanged: demo seeding (`demo/demo.ts`) creates verified email accounts.
 
+## Username and password spike
+
+On Dec 13, 2026, an isolated probe used Better Auth `1.7.29`, Drizzle
+`0.45.4`, better-sqlite3 `13.2.0`, Node `24.19.0`, and an in-memory database
+with Folkstead's base auth migration and a fixture username index. It sent
+in-process requests and captured mail in memory. Eleven groups of assertions
+passed. The production routes and browser journey were outside this probe.
+
+- A server-generated placeholder supported username signup, sign-in, session
+  reads, and sign-out in the isolated email-optional configuration. Existing
+  Folkstead verification and membership rules still have to enforce the
+  difference between verified-email and admitted email-free accounts.
+- Signup, sign-in, and session responses need filtering. Reject the placeholder
+  namespace before any email sign-in, verification, or recovery work starts.
+- Concurrent equivalent usernames yielded one account with a unique index.
+  Username rules need to admit the supported Virtue Crew names, including
+  hyphens and lengths up to 32 characters, with conflicts handled as ordinary
+  validation results.
+- After an interrupted credential write, stock signup left an incomplete
+  account that could not register again. Use the invitation-bound staging
+  approach and test retries with production migrations and guards. Preserve the
+  shipped verified-email registration path.
+- Native and synthetic legacy passwords both verified through the library's
+  configured verifier. [Migration](virtue-crew-migration.md#signing-in) owns
+  first-sign-in rehashing and credential replacement.
+
 ## Implementation sequence
 
-1. **Prove the account path.** The isolated spike was re-verified on Dec 11,
-   2026 (see above). Before building on it, decide the verified-email step
-   (a Folkstead-owned step or the two-mail path) and the staged-account state.
-   Then prove it with production migrations and the Drizzle adapter: the
-   staged-registration overlay, the single-initial-credential constraint with
-   the late-duplicate check, the placeholder boundary for every enabled
-   response and mail path, and `localhost` plus the production and native
-   origins. Test passkeys on a real Android device or confirm the WebView
-   cannot register them.
-2. **Apply the policy.** Add the owner setting and community authorization
-   checks with a migration that preserves all existing accounts, invitations,
-   and memberships. Cover owner permissions, policy changes, platform
-   suspension, community isolation, and Meetups visibility. Keep private login
-   identifiers out of community projections.
-3. **Extend copyable invitations.** Build on the verified-recipient links merged
-   in PR #5. Support unbound, expiring, single-use links
-   where the owner’s policy allows them. Bind retries to a community-scoped
-   creation operation so a lost response cannot mint two links for one action.
-   Keep only the token hash and let the owner revoke and regenerate a lost link.
-   Keep recipient-bound email delivery and recovery behavior.
-4. **Verify the two paths.** In an isolated local preview, join an email-optional
+1. **Prove the account path** in [Slice 5](#slice-5--invitation-bound-account-staging).
+2. **Apply the policy** in [Slice 6](#slice-6--community-email-eligibility).
+3. **Extend copyable invitations** in [Slice 7](#slice-7--unbound-invitation-links).
+4. **Verify both paths in Slice 1.** In an isolated local preview, join an email-optional
    community with a brand-new account and no email, sign out, sign in, and
    participate in a Meetup. Use that account to attempt a verified-email join,
    then verify an address and accept a matching invitation using the same
@@ -308,8 +317,7 @@ Unchanged: demo seeding (`demo/demo.ts`) creates verified email accounts.
 
 ## Sign-in options
 
-Proposed on Dec 12, 2026. Slice 4 was authorized and implemented on Dec 12,
-2026; Slices 1 to 3 are not authorized.
+Proposed on Dec 12, 2026. Slice 4 shipped on Dec 12, 2026.
 
 The user confirmed these in the
 [parity decisions](virtue-crew-parity.md#confirmed-decisions) 6, 13, 42, and
@@ -328,8 +336,7 @@ Each slice is its own PR. They come after the
 ### Slice 1 · Username and password without an email
 
 - **Status:** proposed
-- **Depends on:** implementation steps 1 and 2
-- **Gates:** a repeat of the spike
+- **Depends on:** Slice 5, Slice 6, Slice 7
 - **Parity:** A1
 
 It is what the [migration](virtue-crew-migration.md) needs for members who have
@@ -348,14 +355,13 @@ person picks a username and a password and never gives Folkstead an address.
 - The internal placeholder that stands in for an email stays inside the auth
   adapter, as required in [Sign-in and recovery](#sign-in-and-recovery).
 
-**Before building** Repeat the isolated spike for this path. The earlier spike
-proved passkey registration; it did not prove username signup with no email.
-Check interrupted signup, a retry, two people taking one username at once, and
-every mail path with the placeholder.
-
 **Verify** Sign up, sign out, and sign in with no email; the placeholder in no
 response or mail; username uniqueness under competition; rate limits; and the
-call sites listed under [Call sites to change](#call-sites-to-change).
+call sites listed under [Call sites to change](#call-sites-to-change). Include
+interrupted signup and retry, the join policy remaining off until enabled, an
+existing verified-email account, and an email-free member adding and verifying
+an address before joining a second community that requires one. Check passkey
+backup on a real Android device or document any WebView limitation.
 
 ### Slice 2 · Reset link from an owner or admin
 
@@ -480,7 +486,59 @@ one browser context, tab A signs in as one account and opens a page; tab B
 signs out and signs in as another; tab A's read and write are refused, tab A
 reloads as the second account, and nothing was written as either.
 
-### Open questions for sign-in
+### Slice 5 · Invitation-bound account staging
 
-- Whether Virtue Crew's stored passwords can be checked by Folkstead on first
-  sign-in. The [migration plan](virtue-crew-migration.md) has the fallback.
+- **Status:** proposed
+- **Parity:** A1
+
+Implement the staged registration foundation against the production migrations
+and Drizzle adapter. Bind one inactive account to a valid enrollment and keep
+the invitation pending until admission succeeds. Apply the enrollment and
+credential constraints in the same write boundary. Rate-limit new enrollments
+and expire unfinished ones. This slice supports the later username flow through
+internal application code and fixtures. The existing sign-up routes keep their
+verified-email behavior.
+
+Verify with synthetic credentials and an invitation fixture. Recover after a
+credential-write failure, a lost response, and a restart. Two simultaneous
+enrollments can redeem a single-use invitation only once. A late duplicate
+initial write must not add credentials after activation. Check that membership
+creation, account activation, and invitation redemption commit together, and
+that staged accounts have no ordinary platform or community access.
+
+### Slice 6 · Community email eligibility
+
+- **Status:** proposed
+- **Depends on:** Slice 5
+- **Parity:** A1
+
+Add the owner policy and the account and membership checks described under
+[Authorization and policy changes](#authorization-and-policy-changes). Keep
+existing communities and invitations on verified-email behavior. Apply policy
+changes to future joins and recheck eligibility on acceptance. The public
+owner control ships with Slice 1, when the email-free sign-in flow can be used.
+
+Verify with production migrations and synthetic admitted and staged accounts.
+Check verified-email and email-free memberships, a policy change before
+acceptance, suspended accounts, Meetups visibility, and boundaries for an
+account in two communities. Keep placeholders out of responses and private
+login identifiers out of community payloads.
+
+### Slice 7 · Unbound invitation links
+
+- **Status:** proposed
+- **Depends on:** Slice 6
+- **Parity:** J1, A1
+
+Add the unbound, expiring, single-use invitation path with policy checks. Bind
+creation retries to a community-scoped operation identifier, store only the
+token hash, and let an authorized operator revoke and regenerate a lost link.
+Preserve recipient-bound links and verified-email recovery. The owner can
+identify the intended recipient using an optional community-private label.
+Keep the label out of recipient and member responses. Verify delegated access
+when the invitation permission ships in [Community Admin](community-admin.md#slice-10--admin-role).
+Make unbound creation available with the owner control in Slice 1.
+
+Verify expiry, revocation, competing acceptance, lost-response retry, and
+policy tightening after the link was issued. Check that the label appears only
+to an authorized viewer in the issuing community.
