@@ -320,16 +320,34 @@ Rules:
 
 ### Slice 2a · Protected message attachments and Meetup references
 
-- **Status:** in progress
+- **Status:** merged in #350
 - **Depends on:** Slice 2, Slice 3, chat-follow-ups/2
 - **Parity:** O2, C8, C12, C15
 - **Merge:** on green
 
-Picked for a build under the user's Dec 13, 2026 parity authorization.
+The offline importer carries protected message photos, shared Meetups, and
+retained attendance notices in their original timelines. Run
+`pnpm migration:synthetic-identities --fixture protected-history` to reconcile
+three photos, three Meetup shares, and two attendance notices, one anonymous.
+The report separates omitted and unresolved references.
 
-Import protected message photos, Meetup links, and retained attendance notices.
-Verify original attachment audiences and dimensions, stable links, and no
-alerts from imported history.
+Rules:
+
+- Keep photos with their mapped Community Chat, Announcements, or direct
+  message and use that message's current read rules. Decode and re-encode the
+  image without metadata, preserving its dimensions. Omit photos on removed
+  messages. [Legacy photo access](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L879-L888)
+- Resolve shared Meetups in the destination community. Use a native card in
+  Community Chat and a scoped Meetup link in Announcements or direct
+  messages. Report an unresolved Meetup and retain any caption already in
+  the message. [Legacy shares](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L805-L816)
+- Keep published attendance notices for active members with current Yes
+  replies. Preserve the member's attendance privacy in both the notice and
+  the Meetup, and place the notice in source ID order. [Legacy eligibility](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L128-L134),
+  [legacy privacy](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L715-L721)
+- Validate and stage files before opening the destination transaction. On
+  refusal or rollback, remove the new files. Import history without arrival
+  events, alerts, or jobs.
 
 ### Slice 2b · Shared feed mutes
 
