@@ -77,8 +77,7 @@ it.each([
   ["ACTIVITY_IDEA_ORGANIZER_TAKEN", "Another member has already offered to organize this idea."],
   ["MEETUP_IDEA_STALE", "This idea changed. Review the latest details before trying again."],
 ])("refreshes the card and explains %s", async (code, message) => {
-  const open = { ...idea, hasOrganizer: false, organizerName: null, canConvert: false, canOrganize: true };
-  let current = open;
+  let current: ActivityIdea = { ...idea, hasOrganizer: false, organizerName: null, canConvert: false, canOrganize: true };
   mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === ideasPath) return Response.json([current]);
