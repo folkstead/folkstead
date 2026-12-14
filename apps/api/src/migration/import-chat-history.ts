@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { ChatFeed } from "#contracts/chat";
 import type { Database } from "#platform/api";
+import { membership } from "#platform/api/schema";
 import {
   chatFeedHead, chatMessage, chatReaction, chatReadPosition, directConversation, directMessage,
-  directMessageReaction, directMute, directReadPosition, virtueCrewIdentity, virtueCrewMessage,
+  directMessageReaction, directMute, directReadPosition, notificationPreference, virtueCrewIdentity, virtueCrewMessage,
 } from "../db/schema.js";
 import type { SyntheticChatHistory } from "./chat-history-fixture.js";
 import { countChatHistory, matchesChatHistory } from "./chat-history-reconciliation.js";
@@ -78,6 +79,22 @@ export function writeChatHistory(tx: Transaction, communityId: string, source: S
       }
     }
   }
-  const counts = countChatHistory(tx, communityId);
-  return { counts, matches: matchesChatHistory(source, history, counts) };
+
+  // Store feed flags on the imported membership without invoking live notification services.
+  const expectedPreferences = new Map([...history.feedMutes].map(([memberId, feeds]) => [
+    membershipIdFor(memberId), { chatMuted: feeds.has("community"), announcementsMuted: feeds.has("announcements") },
+  ]));
+  for (const [membershipId, flags] of expectedPreferences) {
+    tx.insert(notificationPreference).values({ membershipId, ...flags }).run();
+  }
+  const preferences = tx.select({ preference: notificationPreference }).from(notificationPreference)
+    .innerJoin(membership, eq(membership.id, notificationPreference.membershipId))
+    .where(eq(membership.communityId, communityId)).all().map(({ preference }) => preference);
+  const preferencesMatch = preferences.length === expectedPreferences.size && preferences.every((row) => {
+    const expected = expectedPreferences.get(row.membershipId);
+    return expected && row.chatMuted === expected.chatMuted && row.announcementsMuted === expected.announcementsMuted
+      && !row.muted && row.detail === "full";
+  });
+  const counts = countChatHistory(tx, communityId, preferences);
+  return { counts, matches: preferencesMatch && matchesChatHistory(source, history, counts) };
 }

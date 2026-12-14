@@ -17,9 +17,10 @@ function runFixture(fixture: string) {
 it("exercises the built-in Chat history fixture through the offline dry run", () => {
   expect(JSON.parse(runFixture("chat-history"))).toMatchObject({
     outcome: "dry-run", issues: [],
-    counts: { communityMessages: { source: 4, mapped: 4 }, directMessages: { source: 4, mapped: 4 } },
-    checkedDestination: { communityMessages: 4, directMessages: 4, pushJobs: 0, messageChanges: 0 },
-    destination: { communityMessages: 0, directMessages: 0 },
+    counts: { communityMessages: { source: 4, mapped: 4 }, directMessages: { source: 4, mapped: 4 },
+      communityChatMutes: { source: 2, mapped: 2 }, announcementMutes: { source: 2, mapped: 2 } },
+    checkedDestination: { communityMessages: 4, directMessages: 4, communityChatMutes: 2, announcementMutes: 2, pushJobs: 0, messageChanges: 0 },
+    destination: { communityMessages: 0, directMessages: 0, communityChatMutes: 0, announcementMutes: 0 },
   });
 }, 20_000);
 

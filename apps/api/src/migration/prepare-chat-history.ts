@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ChatEmoji } from "#contracts/chat";
+import type { ChatEmoji, ChatFeed } from "#contracts/chat";
 import type { HistoryScope, SyntheticChatHistory, SyntheticChatMessage, SyntheticReadCursor } from "./chat-history-fixture.js";
 
 const legacyReactions = new Map<string, ChatEmoji>([
@@ -8,7 +8,8 @@ const legacyReactions = new Map<string, ChatEmoji>([
 
 export interface ChatHistoryIssue {
   reason: "invalid-message" | "duplicate-message" | "invalid-quote" | "invalid-reaction" | "duplicate-reaction"
-    | "invalid-read-cursor" | "duplicate-read-cursor" | "invalid-direct-mute" | "duplicate-direct-mute";
+    | "invalid-read-cursor" | "duplicate-read-cursor" | "invalid-direct-mute" | "duplicate-direct-mute"
+    | "invalid-feed-mute" | "duplicate-feed-mute";
   source?: { kind: "chatMessages"; id: number };
 }
 
@@ -120,7 +121,21 @@ export function prepareChatHistory(source: SyntheticChatHistory, memberIds: Read
     if (timeline.muted.has(memberId)) issues.push({ reason: "duplicate-direct-mute" });
     else timeline.muted.add(memberId);
   }
-  return { groups, issues, removedReactions };
+
+  const feedMutes = new Map<number, Set<ChatFeed>>();
+  for (const feed of ["community", "announcements"] as const) {
+    for (const memberId of source.sharedFeedMutes?.[feed] ?? []) {
+      if (!validId(memberId) || !memberIds.has(memberId)) {
+        issues.push({ reason: "invalid-feed-mute" });
+        continue;
+      }
+      const feeds = feedMutes.get(memberId) ?? new Set<ChatFeed>();
+      if (feeds.has(feed)) issues.push({ reason: "duplicate-feed-mute" });
+      feeds.add(feed);
+      feedMutes.set(memberId, feeds);
+    }
+  }
+  return { groups, issues, removedReactions, feedMutes };
 }
 
 // A cursor may point beyond this scope's last message or between its messages. Look only in this scope.
