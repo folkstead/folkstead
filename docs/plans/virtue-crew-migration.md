@@ -272,6 +272,21 @@ Import profile fields and choices, contact audiences, grants, blocks, date
 consents, and profile photos. Verify both directions of block-driven grant
 revocation. Validate files before writing and remove staged files on failure.
 
+- Carry the legacy bio into multiline Text. Carry known Meetup areas into
+  unpublished multiple Choice entries, since the legacy profile exposes the
+  choices to their owner. Leave unsupported values unresolved.
+  [Legacy profile and area list](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/members.ts#L137-L165)
+- Preserve each contact's own audience and canonicalize its value. Withdraw
+  selected grants in both directions of a block. Keep community-wide contact
+  values private and report the audience as unresolved when a block prevents
+  Folkstead from representing it exactly.
+  [Legacy contact visibility](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/members.ts#L248-L278), [legacy block](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/members.ts#L547-L566)
+- Carry the date's sharing and celebration choices independently. Use local
+  synthetic JPEGs, validate and encode them before the transaction, and attach
+  the protected WebP to the mapped membership. Verify locked and cross-community
+  denial, scoped IDs, dry-run cleanup, and rollback after a late write failure.
+  [Legacy date handling](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/members.ts#L465-L481), [legacy photo handling](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/profile-photo.ts#L6-L37)
+
 ### Slice 2 · Chat and direct history
 
 - **Status:** merged in #338
