@@ -261,16 +261,35 @@ other participant's direct history.
 
 ### Slice 1b · Profiles and privacy
 
-- **Status:** in progress
+- **Status:** merged in #348
 - **Depends on:** Slice 1, profile-fields/A, profile-fields/B, chat-follow-ups/3
 - **Parity:** O2, D2, D3, D4, D5, D7
 - **Merge:** on green
 
-Picked for a build under the user's Dec 13, 2026 parity authorization.
+The offline importer carries synthetic profiles, scoped contact grants,
+blocks, date-sharing and celebration consent, and protected profile photos.
+Run `pnpm migration:synthetic-identities --fixture profiles` to reconcile
+profiles, Chat, shared feed mutes, and ordinary Meetups in one dry run.
 
-Import profile fields and choices, contact audiences, grants, blocks, date
-consents, and profile photos. Verify both directions of block-driven grant
-revocation. Validate files before writing and remove staged files on failure.
+Rules:
+
+- Carry the legacy bio into multiline Text. Carry known Meetup areas into
+  unpublished multiple Choice entries, since the legacy profile exposes the
+  choices to their owner. Leave unsupported values unresolved.
+  [Legacy profile and area list](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/members.ts#L137-L165)
+- Preserve each contact's own audience and canonicalize its value. Withdraw
+  selected grants in both directions of a block. Keep community-wide contact
+  values private and report the audience as unresolved when a block prevents
+  Folkstead from representing it exactly.
+  [Legacy contact visibility](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/members.ts#L248-L278), [legacy block](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/members.ts#L547-L566)
+- Carry the date's sharing and celebration choices independently. Use local
+  synthetic JPEGs, validate and encode them before the transaction, and attach
+  the protected WebP to the mapped membership. Verify locked and cross-community
+  denial, scoped IDs, dry-run cleanup, and rollback after a late write failure.
+  [Legacy date handling](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/members.ts#L465-L481), [legacy photo handling](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/profile-photo.ts#L6-L37)
+- Resolve the old photo through the community's member mapping because the
+  legacy table has one photo per member. Reuse an imported direct conversation
+  for a block on its pair and create a conversation for a block without history.
 
 ### Slice 2 · Chat and direct history
 

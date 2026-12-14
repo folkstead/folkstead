@@ -16,6 +16,8 @@ import type { ImportIssue } from "./import-reconciliation.js";
 import { prepareChatHistory } from "./prepare-chat-history.js";
 import { fixtureInstant } from "./synthetic-fixtures.js";
 import type { SyntheticCommunity, SyntheticMember, SyntheticReference } from "./synthetic-fixtures.js";
+import { writeProfiles } from "./write-profiles.js";
+import type { StagedProfiles } from "./write-profiles.js";
 
 type ReadDatabase = Pick<Database, "select">;
 type PreparedMember = Omit<SyntheticMember, "email"> & { emailKey: string | null };
@@ -139,18 +141,22 @@ class Rollback extends Error {
 }
 
 /** Takes a built-in synthetic fixture and an isolated, already migrated destination. */
-export function importIdentities(db: Pick<Database, "transaction">, source: SyntheticCommunity, mode: "commit" | "dry-run") {
+export function importIdentities(
+  db: Pick<Database, "transaction">, source: SyntheticCommunity, mode: "commit" | "dry-run", stagedProfiles?: StagedProfiles,
+) {
   const memberIds = new Set(source.members.map(({ id }) => id));
   const history = source.meetupHistory && prepareMeetupHistory(source.meetupHistory, memberIds);
   const chat = source.chatHistory && prepareChatHistory(source.chatHistory, memberIds);
+  const prepared = { history, chat, profiles: stagedProfiles?.prepared };
+  if (stagedProfiles?.prepared.fatal) return importReport("refused", source, [], prepared);
   try {
     return db.transaction((tx) => {
       const { issues, invalidReferences, members } = validate(tx, source);
       if (issues.length > 0 || history?.duplicate || chat?.issues.length) {
-        return importReport("refused", source, issues, { invalidReferences, history, chat });
+        return importReport("refused", source, issues, { ...prepared, invalidReferences });
       }
 
-      const communityId = randomUUID();
+      const communityId = stagedProfiles?.communityId ?? randomUUID();
       tx.insert(community).values({
         id: communityId, slug: source.slug, name: source.name.trim(), purpose: "Synthetic migration fixture",
         guidelines: "Fixture data for offline reconciliation", theme: "grove", createdAt: fixtureInstant,
@@ -175,12 +181,13 @@ export function importIdentities(db: Pick<Database, "transaction">, source: Synt
 
       const meetups = history && writeMeetupHistory(tx, communityId, history);
       const chatHistory = source.chatHistory && chat && writeChatHistory(tx, communityId, source.chatHistory, chat);
+      const profiles = stagedProfiles && writeProfiles(tx, stagedProfiles);
       const checked = reconcile(tx, communityId, members);
-      const evidence = { checked, history, checkedMeetups: meetups?.counts, chat, checkedChat: chatHistory?.counts };
+      const evidence = { ...prepared, checked, checkedMeetups: meetups?.counts, checkedChat: chatHistory?.counts, checkedProfiles: profiles?.counts };
       const { counts } = checked;
       if (!checked.locked || counts.communities !== 1 || counts.accounts !== members.length || counts.memberships !== members.length
         || counts.mappings !== members.length || counts.credentials !== 0 || counts.sessions !== 0
-        || meetups?.matches === false || chatHistory?.matches === false) {
+        || meetups?.matches === false || chatHistory?.matches === false || profiles?.matches === false) {
         throw new Rollback(importReport("refused", source, [{ reason: "destination-mismatch" }], evidence));
       }
       if (mode === "dry-run") throw new Rollback(importReport("dry-run", source, [], evidence));
@@ -188,7 +195,7 @@ export function importIdentities(db: Pick<Database, "transaction">, source: Synt
     }, { behavior: "immediate" });
   } catch (error) {
     if (error instanceof Rollback) return error.report;
-    if (error instanceof Sqlite.SqliteError) return importReport("refused", source, [{ reason: "destination-write-failed" }], { history, chat });
+    if (error instanceof Sqlite.SqliteError) return importReport("refused", source, [{ reason: "destination-write-failed" }], prepared);
     throw error;
   }
 }
