@@ -67,7 +67,10 @@ declared under `## Slice fields` in [the planning index](../plans.md) (#264).
 
 ### Slice 1: Upshot plan tools in CI
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build by the user on Dec 14, 2026.
 
 **Outcome** CI's Hygiene job and every contributor check plans with Upshot's
 pinned command, and Folkstead's own plan tools are gone.
@@ -112,8 +115,11 @@ command. Lint, type checks, and unit tests pass with the tools removed.
 
 ### Slice 2: One set of instructions
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
+- **Merge:** on green
+
+Picked for a build by the user on Dec 14, 2026.
 
 **Outcome** Agents in Folkstead read Upshot for the plan workflow and
 `AGENTS.md` only for what is Folkstead's own, and the first build under
