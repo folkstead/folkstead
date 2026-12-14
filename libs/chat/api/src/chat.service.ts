@@ -587,7 +587,7 @@ export class ChatService {
       )).get();
       // Notices are not messages: nothing can be edited, removed, reacted to, or pinned on one. A celebration is the exception
       // members can react to, and, as for any notice, nobody can change or pin it, its celebrated member included.
-      if (!row || row.noticeKind || row.dailyTipDay !== null || (row.cardKind && kind !== "reaction")) throw missingMessage();
+      if (!row || row.noticeKind || row.dailyTipDay !== null || row.quickInviteId || (row.cardKind && kind !== "reaction")) throw missingMessage();
       if ((kind === "reaction" || kind === "pin" || kind === "poll") && row.removedAt) throw missingMessage();
       if (row.removedAt || ("expectedVersion" in input && row.version !== input.expectedVersion)) {
         throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
@@ -611,7 +611,11 @@ export class ChatService {
   private project(db: ReadDatabase, member: Member, floors: FeedFloors, row: typeof chatMessage.$inferSelect): ChatMessage {
     if (row.noticeKind || row.dailyTipDay !== null) return this.projectNotice(db, member, row);
     if (row.cardKind) return this.projectCelebration(db, member, row);
-    const author = messageAuthor(db, row);
+    const quickInvite = row.quickInviteId && !row.removedAt
+      ? chatShareable(this.shareables, "quick-invite")?.shared(db, { accountId: member.accountId, community: member.community }, row.quickInviteId)
+        ?? { status: "unavailable" as const }
+      : undefined;
+    const author = quickInvite?.status === "unavailable" ? null : messageAuthor(db, row);
     const quoteRow = !row.removedAt && row.quoteMessageId ? db.select().from(chatMessage).where(and(
       eq(chatMessage.communityId, row.communityId), eq(chatMessage.feed, row.feed), eq(chatMessage.id, row.quoteMessageId), visible(floors),
       postsShown(member.community),
@@ -639,7 +643,7 @@ export class ChatService {
       updatedAt: row.updatedAt.toISOString(),
       author,
       isOwn,
-      edited: row.version > 1 && !row.removedAt,
+      edited: row.version > 1 && !row.removedAt && !quickInvite,
       removed: row.removedAt !== null,
       quote: row.removedAt ? null : row.quoteMessageId ? {
         messageId: row.quoteMessageId,
@@ -648,6 +652,7 @@ export class ChatService {
         edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt,
         unavailable: quoteBody === null,
       } : null,
+      ...(quickInvite ? { quickInvite } : {}),
       meetup: attachment ? this.sharedMeetup(db, member, attachment.meetupId) : null,
       thread: threadAttachment ? this.sharedThread(db, member, threadAttachment.threadId) : null,
       photo: photoShown ? photo : null,
@@ -777,6 +782,7 @@ export class ChatService {
 
   // What a quote of a message without text reads, or null when nothing of it can be shown: a photo alone that its switch hides.
   private attachmentQuote(db: ReadDatabase, member: Member, row: typeof chatMessage.$inferSelect) {
+    if (row.quickInviteId) return "Quick invite";
     if (row.cardKind) {
       const { author, notice } = this.celebrationOf(db, row);
       return "Celebrating " + (author?.displayName ?? "Former member") + ": " + celebrationMilestoneLabel(notice.milestone);

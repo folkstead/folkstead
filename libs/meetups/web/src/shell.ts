@@ -7,7 +7,9 @@ export { meetupRoutes, meetupsPages } from "./routes";
 export { MeetupsAccountWork } from "./calendar-sync-work";
 // A Meetup's time and status, which a card in Community Chat shows too. They are small and need nothing else of Meetups,
 // so Chat takes them from here and downloads none of the Meetups pages.
-export { MeetupStatus, MeetupTime } from "./meetup-time";
+export { QuickInviteInterest } from "./quick-invite-interest";
+export { quickInviteLocation, quickInvitePath, useInviteTime } from "./quick-invite-resource";
+export { formatMeetupStart, MeetupStatus, MeetupTime } from "./meetup-time";
 
 /** Meetups' cards on Home. */
 export const meetupsHome = onDemand(() => import("./meetups-home").then(({ home }) => home));

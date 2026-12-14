@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { activityIdeaLinkSchema, activityIdeaPrioritySchema } from "./activity-idea.js";
+import { quickInvitePreviewSchema } from "./quick-invite.js";
 
 export const meetupModeSchema = z.enum(["in-person", "online", "hybrid"]);
 export const meetupParticipationModeSchema = z.enum(["in-person", "online"]);
@@ -190,6 +191,7 @@ export const meetupChangeNoticeSchema = z.strictObject({
   currentTime: noticeTimeSchema.nullable(), currentDurationMinutes: durationSchema.optional(), needsReply: z.boolean(),
 });
 export const meetupPrioritiesSchema = z.strictObject({
+  quickInvites: z.array(quickInvitePreviewSchema).optional(),
   nextConfirmed: meetupPrioritySchema.nullable(),
   needsReply: z.array(meetupPrioritySchema).max(3),
   changeNotices: z.array(meetupChangeNoticeSchema),

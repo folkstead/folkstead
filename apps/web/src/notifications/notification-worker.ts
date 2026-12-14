@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
 
-import { isDirectNotificationPath, isNotificationId } from "@folkstead/contracts/notification-path";
+import { isDirectNotificationPath, isNotificationId, isQuickInviteNotificationPath } from "@folkstead/contracts/notification-path";
 
-interface Target { deviceId: string; messageId: string; timingRevision?: number }
+interface Target { deviceId: string; messageId: string; timingRevision?: number; kind?: "quick-invite" }
 interface Alert { path: string; title: string; body: string }
 /** False means the server denied the current session or message. Undefined means it could not be reached. */
 type Lookup = (target: Target) => Promise<Alert | false | undefined>;
@@ -11,27 +11,34 @@ function targetFrom(value: unknown): Target | undefined {
   if (!value || typeof value !== "object" || !("deviceId" in value) || !("messageId" in value)) return;
   if (!isNotificationId(value.deviceId) || !isNotificationId(value.messageId)) return;
   const { deviceId, messageId } = value;
-  if (!("timingRevision" in value)) return { deviceId, messageId };
-  const { timingRevision } = value;
+  const kind = "kind" in value ? value.kind : undefined;
+  if (kind !== undefined && kind !== "quick-invite") return;
+  const timingRevision = "timingRevision" in value ? value.timingRevision : undefined;
   if (typeof timingRevision === "number" && Number.isSafeInteger(timingRevision) && timingRevision >= 0) {
-    return { deviceId, messageId, timingRevision };
+    return { deviceId, messageId, timingRevision, ...(kind ? { kind } : {}) };
   }
+  if (timingRevision === undefined && kind === undefined) return { deviceId, messageId };
 }
 
-async function checkAlert({ deviceId, messageId, timingRevision }: Target) {
+function addressFor(target: Target, path: unknown): path is string {
+  return target.kind === "quick-invite" ? isQuickInviteNotificationPath(path) : isDirectNotificationPath(path);
+}
+
+async function checkAlert(target: Target) {
+  const { deviceId, messageId, kind, timingRevision } = target;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3_000);
   try {
     const query = new URLSearchParams({ timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone });
     if (timingRevision !== undefined) query.set("timingRevision", String(timingRevision));
-    const response = await fetch(`/api/notifications/device/${deviceId}/messages/${messageId}?${query}`, {
+    const response = await fetch(`/api/notifications/device/${deviceId}/${kind ? "quick-invites" : "messages"}/${messageId}?${query}`, {
       cache: "no-store", credentials: "same-origin", redirect: "error", signal: controller.signal,
     });
     if (response.status >= 400 && response.status < 500) return false;
     if (!response.ok) return;
     const data: unknown = await response.json();
     if (data && typeof data === "object" && "path" in data && "title" in data && "body" in data &&
-      isDirectNotificationPath(data.path) && typeof data.title === "string" && typeof data.body === "string") {
+      addressFor(target, data.path) && typeof data.title === "string" && typeof data.body === "string") {
       return { path: data.path, title: data.title, body: data.body };
     }
   } catch {
@@ -46,7 +53,7 @@ export async function notificationToShow(input: unknown, lookup: Lookup, focused
   const target = targetFrom(input);
   if (!target || !input || typeof input !== "object" || !("tag" in input) || !isNotificationId(input.tag)) return;
   const alert = await lookup(target);
-  if (!alert || !isDirectNotificationPath(alert.path) || await focused(alert.path)) return;
+  if (!alert || !addressFor(target, alert.path) || await focused(alert.path)) return;
   return { title: alert.title, body: alert.body, data: target, tag: input.tag };
 }
 
@@ -57,7 +64,7 @@ export async function notificationDestination(input: unknown, lookup: Lookup) {
   const alert = await lookup(target);
   if (alert === false) return;
   if (!alert) return "/";
-  return isDirectNotificationPath(alert.path) ? alert.path : undefined;
+  return addressFor(target, alert.path) ? alert.path : undefined;
 }
 
 function installWorker(worker: ServiceWorkerGlobalScope) {

@@ -40,6 +40,22 @@ describe("notification worker", () => {
     expect(lookup).not.toHaveBeenCalled();
   });
 
+  it("validates Quick Invite paths and keeps unconfirmed timing silent", async () => {
+    const quickInvite = { ...target, kind: "quick-invite", timingRevision: 12 };
+    const payload = { ...quickInvite, tag: push.tag };
+    const invitePath = "/c/sunday-table/meetups/quick-invites/0441457b-874c-4242-8454-3e4ec3df211d";
+    const confirmed = vi.fn(() => Promise.resolve({ ...alert, path: invitePath }));
+    const notice = await notificationToShow(payload, confirmed, away);
+    expect(confirmed).toHaveBeenCalledWith(quickInvite);
+    expect(notice?.data).toEqual(quickInvite);
+    expect(await notificationDestination(notice?.data, confirmed)).toBe(invitePath);
+    expect(await notificationToShow(payload, lookup, away)).toBeUndefined();
+    expect(await notificationToShow(payload, () => Promise.resolve(undefined), away)).toBeUndefined();
+    confirmed.mockClear();
+    expect(await notificationToShow({ ...push, kind: "quick-invite" }, confirmed, away)).toBeUndefined();
+    expect(confirmed).not.toHaveBeenCalled();
+  });
+
   it("drops invalid push ids and destinations outside the direct conversation route", async () => {
     expect(await notificationToShow({ ...push, deviceId: "../session" }, lookup, away)).toBeUndefined();
     for (const path of ["//example.test/", "/c/sunday-table/chat", "/c/sunday-table/chat/messages/../home", alert.path + "\n"]) {

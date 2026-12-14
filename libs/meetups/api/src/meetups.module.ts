@@ -12,13 +12,17 @@ import { AUTH, SessionGuard, MembershipGuard, DATABASE, ScheduledPostsModule } f
 import { ATTENDANCE_NOTICE_DELAY_MS, AttendanceNotices, defaultAttendanceNoticeDelayMs } from "./attendance-notices.js";
 import { MeetupsAreaSource } from "./meetups-area-source.js";
 import { MeetupsService } from "./meetups.service.js";
+import { QuickInvitesController } from "./quick-invites.controller.js";
+import { QuickInviteShareable, QuickInvitesService } from "./quick-invites.service.js";
+import { QUICK_INVITE_ALERTS } from "./quick-invite-alerts.js";
+import type { QuickInviteAlerts } from "./quick-invite-alerts.js";
 import { MeetupsShareable } from "./meetups-shareable.js";
 
 @Module({
-  controllers: [ActivityIdeasController, AttendanceSharingController, MeetupsController, MeetupBallotsController],
-  providers: [SessionGuard, MembershipGuard, ActivityIdeasService, MeetupsService, MeetupBallotsService, AttendanceSharingService, AttendanceNotices, MeetupsAreaSource, MeetupsShareable],
+  controllers: [QuickInvitesController, ActivityIdeasController, AttendanceSharingController, MeetupsController, MeetupBallotsController],
+  providers: [QuickInvitesService, QuickInviteShareable, SessionGuard, MembershipGuard, ActivityIdeasService, MeetupsService, MeetupBallotsService, AttendanceSharingService, AttendanceNotices, MeetupsAreaSource, MeetupsShareable],
   // Core reads Meetups' Home data through MeetupsAreaSource; Chat shares a Meetup through MeetupsShareable.
-  exports: [MeetupsService, MeetupsAreaSource, MeetupsShareable, AttendanceNotices],
+  exports: [QuickInviteShareable, MeetupsService, MeetupsAreaSource, MeetupsShareable, AttendanceNotices],
 })
 export class MeetupsModule {
   /**
@@ -28,12 +32,12 @@ export class MeetupsModule {
    */
   static register(
     db: Database, auth: SessionAuth, meetupChat: DynamicModule, members: DynamicModule, scheduled: DynamicModule = ScheduledPostsModule.register(db),
-    attendanceNoticeDelayMs = defaultAttendanceNoticeDelayMs,
+    attendanceNoticeDelayMs = defaultAttendanceNoticeDelayMs, quickInviteAlerts: QuickInviteAlerts = () => undefined,
   ): DynamicModule {
     return {
       module: MeetupsModule,
       imports: [meetupChat, members, scheduled],
-      providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: ATTENDANCE_NOTICE_DELAY_MS, useValue: attendanceNoticeDelayMs }],
+      providers: [{ provide: QUICK_INVITE_ALERTS, useValue: quickInviteAlerts }, { provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: ATTENDANCE_NOTICE_DELAY_MS, useValue: attendanceNoticeDelayMs }],
     };
   }
 }

@@ -42,7 +42,10 @@ test("owners add a Choice field and members publish their choices only after con
     await expect(inspector.getByText("Community Visible", { exact: true })).toBeVisible();
     await expect(inspector.getByLabel("Sharing options", { exact: true })).toHaveCount(0);
     await fillChoice(page, field, ["Can host", "Can drive", "Can set up"]);
-    await toolbox.getByRole("button", { name: "Add date", exact: true }).press("Enter");
+    // Saving closes the Choice inspector before the settings refresh re-enables the toolbox.
+    const addDate = toolbox.getByRole("button", { name: "Add date", exact: true });
+    await expect(addDate).toBeEnabled();
+    await addDate.press("Enter");
     const dateSharing = inspector.getByLabel("Sharing options", { exact: true });
     await expect(dateSharing.locator("option")).toHaveText([
       "Only Me", "Only Me or Selected Members", "Only Me or Community Members", "Only Me, Selected Members, or Community Members",

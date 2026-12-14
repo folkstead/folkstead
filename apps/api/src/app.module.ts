@@ -26,7 +26,7 @@ import { profilePhotoMaxBytes } from "#contracts/profile-photo";
 import { communityHelpBodyLimit } from "#contracts/community-help";
 import { openDatabase } from "./db/database.js";
 import { InvitationsModule } from "#invitations/api";
-import { activityIdeasLifecycle, MeetupsAreaSource, MeetupsModule, MeetupsShareable } from "#meetups/api";
+import { activityIdeasLifecycle, MeetupsAreaSource, MeetupsModule, MeetupsShareable, quickInviteLifecycle, QuickInviteShareable } from "#meetups/api";
 import { profileDatesLifecycle, ProfileDatesModule } from "#profile-dates/api";
 import { availableToCallBadge, availableToCallLifecycle, UsualTimesModule } from "#usual-times/api";
 import { MembersModule } from "#members/api";
@@ -44,6 +44,7 @@ import { PushDevices } from "./notifications/push-devices.js";
 import { PushFocus } from "./notifications/push-focus.js";
 import { syntheticPushProvider, webPushProvider } from "./notifications/push-provider.js";
 import type { PushProvider } from "./notifications/push-provider.js";
+import { queueQuickInvitePush } from "./notifications/quick-invite-alert.js";
 import { PushQueue, queueDirectMessagePush } from "./notifications/push-queue.js";
 import { ActivityLogController } from "./activity-log.controller.js";
 import { purgeCommunityActivity } from "#platform/api";
@@ -77,12 +78,11 @@ class AppModule {
     testPush?: PushProvider,
   ): DynamicModule {
     // What features add to members, bound once: who blocks whom, the badges beside a name, and what a feature does when a member's access changes.
-    const members = memberExtensions({ blocks: directMessageBlocks, badges: [availableToCallBadge], lifecycle: [profileDatesLifecycle, availableToCallLifecycle, chatLifecycle, activityIdeasLifecycle] });
+    const members = memberExtensions({ blocks: directMessageBlocks, badges: [availableToCallBadge], lifecycle: [profileDatesLifecycle, availableToCallLifecycle, chatLifecycle, activityIdeasLifecycle, quickInviteLifecycle] });
     // Chat implements the automatic posts (join notices, attendance notices, celebrations) and MEETUP_CHAT. The one scheduled-posts
     // timer brings the automatic posts with it to the features whose posts come due later.
     const chatPosts = ChatPostsModule.register();
     const scheduled = ScheduledPostsModule.register(database.db, chatPosts);
-    const meetups = MeetupsModule.register(database.db, auth, chatPosts, members, scheduled, config.attendanceNoticeDelayMs);
     const photos = MessagePhotosModule.register(database.db, config);
     const conversations = ConversationsModule.register(database.db, auth, photos);
     const pushDevices = new PushDevices(database.db, config);
@@ -90,9 +90,10 @@ class AppModule {
     const push = pushDevices.availability() === "available"
       ? testPush ?? (config.webPush === "web" ? webPushProvider(config.origin) : syntheticPushProvider)
       : undefined;
+    const meetups = MeetupsModule.register(database.db, auth, chatPosts, members, scheduled, config.attendanceNoticeDelayMs, push && queueQuickInvitePush(pushFocus));
     const directMessages = DirectMessagesModule.register(database.db, auth, photos, push && queueDirectMessagePush(pushFocus));
     // What a Chat message can carry is listed here, not imported by Chat.
-    const shareables = chatShareablesFrom([conversations, meetups], [DiscussionsShareable, MeetupsShareable]);
+    const shareables = chatShareablesFrom([conversations, meetups], [DiscussionsShareable, MeetupsShareable, QuickInviteShareable]);
     const chat = ChatModule.register(database.db, auth, config, shareables, scheduled);
     // Core reads Home, unread totals, and the Communities Dashboard through the areas' sources; the same module objects are reused so Nest builds each once.
     const areaSources = areaSourcesFrom([chat, meetups], [ChatAreaSource, MeetupsAreaSource]);

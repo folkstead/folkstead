@@ -7,8 +7,8 @@ import { NoticeContext, useOnDemand } from "#platform/web";
 import type { OnDemand } from "#platform/web";
 import { useMeetupWrite } from "./resource";
 
-export type WelcomeMessageAction = ComponentType<{
-  community: Community; membershipId: string; label: string; disabled: boolean;
+export type MeetupMessageAction = ComponentType<{
+  community: Community; membershipId: string; label?: string; disabled?: boolean; navigate?(url: string): void; variant?: "secondary";
 }>;
 
 type Props = {
@@ -22,7 +22,7 @@ type Props = {
   refresh: () => Promise<void>;
   refreshError: string;
   denyAccess: () => Promise<void>;
-  messageAction?: OnDemand<WelcomeMessageAction> | undefined;
+  messageAction?: OnDemand<MeetupMessageAction> | undefined;
 };
 
 type WelcomeChange<Input = ChangeMeetupWelcome> = Input extends ChangeMeetupWelcome ? Omit<Input, "proposalRevision"> : never;

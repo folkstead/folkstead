@@ -16,14 +16,14 @@ import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { UsualTimesReminderLine } from "#usual-times/web";
 import { MeetupFeedbackPanel } from "./meetup-feedback";
 import { MeetupWelcomePanel } from "./meetup-welcome";
-import type { WelcomeMessageAction } from "./meetup-welcome";
+import type { MeetupMessageAction } from "./meetup-welcome";
 import { RsvpControls } from "./rsvp-controls";
 import { meetupAncestors } from "./meetup-ancestors";
 
 type Transition = "confirm" | "cancel";
 
 export function MeetupDetails({ community, initial, account, messageAction }: {
-  community: Community; initial: MeetupDetail; account: string; messageAction?: OnDemand<WelcomeMessageAction> | undefined;
+  community: Community; initial: MeetupDetail; account: string; messageAction?: OnDemand<MeetupMessageAction> | undefined;
 }) {
   const path = meetupPath(community.id, initial.id);
   const namesOn = hasFeature(community, "attendee-names");

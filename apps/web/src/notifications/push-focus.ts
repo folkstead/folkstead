@@ -1,12 +1,12 @@
 import { useEffect } from "react";
-import { isDirectNotificationPath } from "@folkstead/contracts/notification-path";
+import { isNotificationPath } from "@folkstead/contracts/notification-path";
 import { apiAction, jsonPost } from "#platform/web";
 import { currentPushSubscription, pushDevicePath } from "./browser-push";
 
 export function usePushFocus(pathname: string, accountId: string | undefined) {
   useEffect(() => {
     const path = pathname.replace(/\/$/, "");
-    if (accountId === undefined || !isDirectNotificationPath(path) || !window.crypto?.randomUUID) return;
+    if (accountId === undefined || !isNotificationPath(path) || !window.crypto?.randomUUID) return;
     let active = true;
     let endpoint: string | undefined;
     const tabId = crypto.randomUUID();

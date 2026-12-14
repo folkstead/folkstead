@@ -8,6 +8,7 @@ import { MeetupStatus, MeetupTime } from "#meetups/web/shell";
 import { celebrationMilestoneLabel } from "@folkstead/contracts/chat";
 import { Icon } from "@folkstead/ui/icons";
 import { MessageBubble } from "./chat-message";
+import { ChatQuickInviteCard } from "./chat-quick-invite";
 import { ChatPhoto } from "#messaging/web";
 import { ReportMessageForm } from "./chat-reports";
 import { SenderCard } from "./sender-card";
@@ -97,8 +98,9 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
   </a></blockquote>;
   return <MessageBubble message={message} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)}
     parseMessage={source.parse.message} shareLink={urls.share(source.messageUrl(message.id))} fallbackText={attachmentQuote(message)}
-    canPost={source.canPost} canReact={source.canReact} canPin={source.pins && role === "owner"} canRemove={message.isOwn || (source.moderation && moderator)}
-    report={!message.isOwn && message.author
+    canPost={source.canPost && !message.quickInvite} canReact={source.canReact && !message.quickInvite}
+    canPin={source.pins && role === "owner" && !message.quickInvite} canRemove={!message.quickInvite && (message.isOwn || (source.moderation && moderator))}
+    report={!message.quickInvite && !message.isOwn && message.author
       ? (close) => <ReportMessageForm community={community} thread={{ base: source.base, direct: source.kind === "direct", pageSchema: source.parse.page }} message={message} onChanged={onChanged} onLink={clientLink(navigate)} onClose={close} />
       : undefined}
     mentions={source.kind === "feed" ? { communityId: community.id, everyone: moderator } : undefined}
@@ -122,6 +124,7 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
     {message.removed ? <p className="reading-text">Message removed</p> : message.body && (message.poll
       ? <ChatPollCard messageId={message.id} question={message.body} poll={message.poll} source={source} onChanged={onChanged} />
       : <MessageText body={message.body} mentions={message.mentions} />)}
+    {!message.removed && message.quickInvite && <ChatQuickInviteCard card={message.quickInvite} community={community} navigate={navigate} />}
     {!message.removed && message.meetup && <ChatMessageMeetup meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
   </MessageBubble>;

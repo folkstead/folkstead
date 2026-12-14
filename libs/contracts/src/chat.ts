@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { chatPollSchema } from "./chat-poll.js";
+import { quickInviteChatSchema } from "./quick-invite.js";
 import { sharedMeetupSchema } from "./meetup.js";
 import { messageMentionSchema } from "./mention.js";
 import { photoVersionSchema } from "./profile-photo.js";
@@ -101,6 +102,7 @@ export const chatMessageSchema = z.object({
   removed: z.boolean(),
   quote: chatQuoteSchema.nullable(),
   meetup: chatMeetupCardSchema.nullable(),
+  quickInvite: quickInviteChatSchema.optional(),
   thread: sharedThreadSchema.nullable(),
   // Where the message has a photo, its size; the image itself is read from the photo route. Optional so existing clients compile unchanged.
   photo: chatPhotoSchema.nullable().optional(),

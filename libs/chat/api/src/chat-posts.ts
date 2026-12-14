@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { Inject, Injectable, Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { MEETUP_CHAT } from "#meetups/api";
 import type { MeetupChat } from "#meetups/api";
 import type { Database } from "#platform/api";
@@ -8,7 +9,7 @@ import { AUTOMATIC_POSTS } from "#platform/api";
 import { chatMessage, chatMessageMeetup } from "./schema.js";
 import { updateAttendanceSharing } from "./chat-notices.js";
 import { ChatAutomaticPosts } from "./automatic-posts.js";
-import { ChatFeedWakeups, ChatFeedWakeupsModule, recordChatChange } from "./feed-changes.js";
+import { ChatFeedWakeups, ChatFeedWakeupsModule, recordChatChange, reserveSequence } from "./feed-changes.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -19,6 +20,26 @@ type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 @Injectable()
 export class ChatMeetupLink implements MeetupChat {
   constructor(@Inject(ChatFeedWakeups) private readonly wakeups: ChatFeedWakeups) {}
+
+  quickInvitePosted(tx: Transaction, communityId: string, inviteId: string, organizerId: string, now: Date) {
+    const message = tx.insert(chatMessage).values({
+      id: randomUUID(), communityId, feed: "community", authorId: organizerId, quickInviteId: inviteId,
+      createOperationKey: "quick-invite:" + inviteId, createFingerprint: "quick-invite",
+      sequence: reserveSequence(tx, communityId, "community"), createdAt: now, updatedAt: now,
+    }).returning({ id: chatMessage.id, version: chatMessage.version }).get();
+    recordChatChange(tx, { communityId, feed: "community", kind: "created", messageId: message.id, messageVersion: message.version });
+    return true;
+  }
+
+  quickInviteChanged(tx: Transaction, communityId: string, inviteId: string) {
+    const message = tx.update(chatMessage).set({ version: sql`${chatMessage.version} + 1` })
+      .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"),
+        eq(chatMessage.quickInviteId, inviteId), isNull(chatMessage.removedAt)))
+      .returning({ id: chatMessage.id, version: chatMessage.version }).get();
+    if (!message) return false;
+    recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", messageId: message.id, messageVersion: message.version });
+    return true;
+  }
 
   meetupChanged(tx: Transaction, communityId: string, meetupId: string) {
     const messages = tx.select({ messageId: chatMessage.id, messageVersion: chatMessage.version })

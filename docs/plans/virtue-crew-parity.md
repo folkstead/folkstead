@@ -171,7 +171,7 @@ Source: `server/src/home.ts`, `client/src/home.tsx`.
 | H3 | Unread Chat and Announcements | Unread counts on Home | Done | Slice 2 |
 | H4 | Around the crew: recent public activity, 30 rows within 30 days | None | Missing | Community Dashboard Slice 4, proposed |
 | H5 | Ideas gaining interest | Home links to up to three open ideas ranked by interest, with anonymous counts | Done | [Activity ideas](meetup-follow-ups.md#12-activity-ideas), PR #320 |
-| H6 | Active quick invites | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 11 |
+| H6 | Active quick invites | Active invites and an Anyone free? shortcut on Home | Done | [Meetup follow-ups](meetup-follow-ups.md#11-quick-invites) Slice 11 |
 | H7 | Personal reminders | None | Missing | [Community Admin](community-admin.md) Slice 14 |
 
 ## Meetups
@@ -206,7 +206,7 @@ Source: `server/src/availability.ts`, `server/src/spontaneous.ts`,
 | --- | --- | --- | --- | --- |
 | P1 | My Free Time: weekly hours, specific dates, and one-time exceptions | Usual times by day part, one grid per account | Different by design | Usual times only (decision 3). Specific dates and exceptions are not carried |
 | P2 | A saved time zone, and a prompt when the device zone differs | A planning zone per Meetup; the device zone is recorded with usual times for the Available to call badge (PR #215), with no setting or prompt | Partial | *Check* whether a member zone setting is needed |
-| P3 | Anyone Free: a quick invite for the next 24 hours with interest, edits, cancellation, and history | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 11 (decision 18) |
+| P3 | Anyone Free: a quick invite for the next 24 hours with interest, edits, cancellation, and history | Quick Invites under Meetups, with interest, organizer controls, and history | Done | [Meetup follow-ups](meetup-follow-ups.md#11-quick-invites) Slice 11 (decision 18) |
 | P4 | Activity ideas: suggest, show interest, volunteer to organize, and turn into a Meetup | Community-scoped ideas under Meetups, private interest, one volunteer, and a linked proposal with separate RSVPs | Done | [Activity ideas](meetup-follow-ups.md#12-activity-ideas), PR #320. The author can close an idea early. |
 | P5 | An Available to call badge during saved free time, by opt-in | An Available to call badge in Members and on profiles during usual times, turned on per community | Done | [Meeting slot discovery](meeting-slot-discovery.md#slice-4-available-to-call) Slice 4 (decision 4), PR #215. Follows usual times by day part, not exact hours. An owner can turn it off for the community, and a new community starts with it off ([Community features](community-features.md#slice-2-member-badges-and-member-settings) Slice 2, PR #235) |
 | P6 | Private reminders to check in with a member | None | Different by design | Not carried (decision 19) |
@@ -230,7 +230,7 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C10 | Polls with private votes and closing | Community Chat, Announcements, and Direct Messages support single-choice polls, vote changes, live or close-only aggregate totals, and closing by the author or an eligible administrator | Done | [Chat follow-ups](chat-follow-ups.md#slice-6--polls) Slice 6, [PR #322](https://github.com/folkstead/folkstead/pull/322) |
 | C11 | Markdown formatting | Markdown in Chat, direct messages, Announcements, and Discussions, with plain-text summaries | Done | [Chat follow-ups](chat-follow-ups.md#slice-4--formatting) Slice 4, [PR #132](https://github.com/folkstead/folkstead/pull/132) |
 | C12 | Meetup cards in Chat | Same | Done | Slice 2 |
-| C13 | Quick invite cards and shared Meetup photos in Chat | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slices 11 and 13 |
+| C13 | Quick invite cards and shared Meetup photos in Chat | Live Quick Invite cards in Community Chat | Partial | Quick invites in [Meetup follow-ups](meetup-follow-ups.md#11-quick-invites) Slice 11. Shared Meetup photos remain in Slice 13 |
 | C14 | Mute Crew Chat or Announcements | Mute for direct messages | Partial | [Notifications](notifications.md) Slice 2 |
 | C15 | Automated posts: daily tip, daily roundup, milestone celebrations, attendance, and joins | Join and attendance notices (PR #91) with owner switches (Slice 9, PR #131); Profile Date celebrations with member consent ([Slice 12](chat-follow-ups.md#slice-12--profile-date-celebrations), PR #221); owner-enabled Daily Tip with community replacements ([Slice 11](chat-follow-ups.md#slice-11--daily-tip), PR #312) | Partial | [Slice 10](chat-follow-ups.md#slice-10--daily-roundup): daily roundup |
 | C16 | Chat sounds | A tone for new messages while Folkstead is open, one tab plays, with a switch for each device on the Notifications page (PR #134) | Partial | [Chat follow-ups](chat-follow-ups.md#slice-7--chat-sounds) Slice 7: one sound, not two, when a push arrives for the same message, after [Notifications](notifications.md) Slice 2 |
@@ -246,7 +246,7 @@ Source: `server/src/notifications.ts`, `server/src/fcm.ts`,
 | --- | --- | --- | --- | --- |
 | N1 | Web Push, opted in per device | Direct-message alerts opt in on the current browser session | Done | [Notifications](notifications.md#slice-1--notifications-on-this-device-for-direct-messages) Slice 1 |
 | N2 | Android push, and a tap opens the right page | Android app without push | Missing | [Notifications](notifications.md) Slice 6 |
-| N3 | Categories for Chat, mentions, direct messages, reactions, Announcements, Meetup invitations and reminders, quick invites, check-ins, and personal reminders | None | Missing | [Notifications](notifications.md) Slices 1–3 and 7. Mentions, quick invites, and personal reminders join with their features |
+| N3 | Categories for Chat, mentions, direct messages, reactions, Announcements, Meetup invitations and reminders, quick invites, check-ins, and personal reminders | Direct messages and Quick Invites | Partial | [Notifications](notifications.md) Slices 1–3 and 7. Quick invites joined in [Meetup follow-ups](meetup-follow-ups.md#11-quick-invites) Slice 11. Mentions and personal reminders join with their features |
 | N4 | Quiet hours, pause, and timing per device | Quiet hours use the device clock; pause alerts for one or 24 hours | Done | [Notifications](notifications.md#slice-4--quiet-hours-and-pause) Slice 4 ([#331](https://github.com/folkstead/folkstead/pull/331)) |
 | N5 | Grouped alerts, no message text in the payload, and no alert for the conversation in focus | Direct messages stay quiet on the device in focus. Detail defaults to Full and the owner or member can reduce it to Names or Private | Partial | [Notifications](notifications.md) Slice 2 adds grouping for Community Chat |
 | N6 | Prompts to turn on notifications and to install the app | None | Missing | [Notifications](notifications.md) Slice 5 |

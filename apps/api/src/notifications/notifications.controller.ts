@@ -4,8 +4,10 @@ import { isNotificationId } from "#contracts/notification-path";
 import { notificationDeviceStatusInputSchema, notificationEndpointSchema, notificationFocusSchema, notificationLimitSchema, notificationLookupSchema, notificationPreferencesUpdateSchema, notificationSubscriptionSchema, notificationTimingUpdateSchema } from "#contracts/notifications";
 import { DATABASE, platformAccount, SessionGuard, validation } from "#platform/api";
 import type { Database } from "#platform/api";
+import { eligibleQuickInvite, quickInviteAlert } from "./quick-invite-alert.js";
 import { directMessageAlert, eligibleDirectMessage } from "./direct-message-alert.js";
 import { NotificationPreferences } from "./notification-preferences.js";
+import type { DeviceAccount } from "./push-devices.js";
 import { PushDevices } from "./push-devices.js";
 import { PushFocus } from "./push-focus.js";
 import { quietHoursAt, timingSuppresses } from "./push-timing.js";
@@ -35,6 +37,11 @@ export class NotificationsController {
     return this.devices.status(platformAccount(request), endpoint, timeZone);
   }
 
+  @Get("notifications/device/categories")
+  categories(@Req() request: Request) {
+    return this.devices.categories(platformAccount(request));
+  }
+
   @Put("notifications/device")
   setDevice(@Req() request: Request, @Body() body: unknown) {
     return this.devices.save(platformAccount(request), validation(notificationSubscriptionSchema, body));
@@ -61,14 +68,28 @@ export class NotificationsController {
   @Get("notifications/device/:deviceId/messages/:messageId")
   message(@Req() request: Request, @Param("deviceId") deviceId: string, @Param("messageId") messageId: string, @Query() query: unknown) {
     const account = platformAccount(request);
-    const { timingRevision = 0, timeZone } = validation(notificationLookupSchema, query);
-    const now = new Date();
-    const device = isNotificationId(deviceId) && this.devices.activeDevice(account, { id: deviceId }, now);
-    const eligible = device && device.timingRevision === timingRevision && !timingSuppresses(device, now)
-      && (!timeZone || timeZone === device.timeZone || !quietHoursAt(device, now, timeZone));
-    const source = eligible && isNotificationId(messageId) && eligibleDirectMessage(this.db, account.id, messageId);
+    const device = this.lookupDevice(account, deviceId, query, new Date(), 0);
+    const source = device?.directMessages && isNotificationId(messageId) && eligibleDirectMessage(this.db, account.id, messageId);
     if (!source) throw new NotFoundException({ code: "NOTIFICATION_NOT_FOUND" });
     return directMessageAlert(source);
+  }
+
+  @Get("notifications/device/:deviceId/quick-invites/:eventId")
+  quickInvite(@Req() request: Request, @Param("deviceId") deviceId: string, @Param("eventId") eventId: string, @Query() query: unknown) {
+    const account = platformAccount(request);
+    const now = new Date();
+    const device = this.lookupDevice(account, deviceId, query, now);
+    const source = device?.quickInvites && isNotificationId(eventId) && eligibleQuickInvite(this.db, account.id, eventId, device.id, now);
+    if (!source) throw new NotFoundException({ code: "NOTIFICATION_NOT_FOUND" });
+    return quickInviteAlert(source);
+  }
+
+  private lookupDevice(account: DeviceAccount, deviceId: string, query: unknown, now: Date, legacyRevision?: number) {
+    const { timingRevision = legacyRevision, timeZone } = validation(notificationLookupSchema, query);
+    const device = isNotificationId(deviceId) && this.devices.activeDevice(account, { id: deviceId }, now);
+    if (!device || device.timingRevision !== timingRevision || timingSuppresses(device, now)) return;
+    if (timeZone && timeZone !== device.timeZone && quietHoursAt(device, now, timeZone)) return;
+    return device;
   }
 
   @Get("communities/:id/notifications/preferences")

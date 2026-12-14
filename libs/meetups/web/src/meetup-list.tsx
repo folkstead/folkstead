@@ -58,6 +58,7 @@ function MeetupsFrame({ community, view, upcomingTab, refresh, children }: {
         actions={<Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>} />
       <div className="stack">
         <nav className="row" aria-label="Plan a meetup">
+          <Button asChild variant="secondary"><Link to="/c/$slug/meetups/quick-invites" params={params}>Quick Invites</Link></Button>
           {hasFeature(community, "find-a-time") && <Button asChild variant="secondary"><Link to="/c/$slug/meetups/find-a-time" params={params}>Find a time</Link></Button>}
           <Button asChild variant="secondary"><Link to="/c/$slug/meetups/ideas" params={params}>Activity Ideas</Link></Button>
         </nav>

@@ -134,7 +134,7 @@ describe("enabledAreas", () => {
 
 describe("homeCards", () => {
   it("lists each slot's cards in area order, then card order", () => {
-    expect(homeCards(member, "main")).toEqual([{ area: "meetups", id: "next-meetup" }, { area: "meetups", id: "meetup-updates" }]);
+    expect(homeCards(member, "main")).toEqual([{ area: "meetups", id: "next-meetup" }, { area: "meetups", id: "meetup-updates" }, { area: "meetups", id: "quick-invites" }]);
     expect(homeCards(member, "grouped")).toEqual([
       { area: "meetups", id: "needs-your-reply" },
       { area: "meetups", id: "ideas-gaining-interest" },

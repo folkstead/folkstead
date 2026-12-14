@@ -143,11 +143,11 @@ the night's alerts in a burst.
 | Meetup reminders | A confirmed Meetup you said Yes to is about to start | No | 3 |
 | Discussions | Someone replies in a discussion you started or replied in | No | 2 |
 | Mentions | Someone mentions you | No | With Chat mentions, implemented in [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) Slice 5. The category starts once notifications exist |
+| Quick invites | A new invite, a change in interest on your invite, or an update or cancellation of an invite you’re interested in | No | [Meetup follow-ups](meetup-follow-ups.md#11-quick-invites) Slice 11 |
 | Daily check-in | At the times you chose, when the owner has turned it on | No | 7 |
 
-Quick invites and personal reminders add their own categories when those
-features are planned. Discussions have no Virtue Crew equivalent; the user confirmed
-their own category for a topic's author and repliers on Dec 11, 2026.
+Personal reminders add their own category with the feature. The user confirmed
+a Discussions category for a topic's author and repliers on Dec 11, 2026.
 
 ## Slices
 
