@@ -17,7 +17,7 @@ import { community, communityActivity, memberPhoto, membership, user } from "#pl
 import { celebrationCandidates } from "#profile-dates/api";
 import { openDatabase } from "../db/database.js";
 import {
-  account, chatCelebration, chatPushEvent, directBlock, directConversation, directMessage, profileCelebrationConsent,
+  account, chatCelebration, chatPushEvent, directBlock, directConversation, directMessage, meetupPushEvent, notificationPreference, profileCelebrationConsent,
   profileCelebrationSettings, profileDateCelebration, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings,
   profileFieldChoice, profileFieldOption, pushJob, session, virtueCrewIdentity, virtueCrewMeetup, virtueCrewMessage,
 } from "../db/schema.js";
@@ -91,6 +91,8 @@ async function seedBeforeUpgrade(path: string, jpeg: Buffer) {
       id: "prior-session", userId: owner.accountId, token: "synthetic-session-marker",
       expiresAt: new Date("2026-01-10T00:00:00Z"), createdAt: fixtureInstant, updatedAt: fixtureInstant,
     }).run();
+    // The old schema has the general preference, and the feed flags arrive in the upgrade.
+    prior.prepare("INSERT INTO notification_preference (membership_id, detail, muted) VALUES (?, 'private', 1)").run(owner.id);
     await new ProfilePhotoService(db, { databasePath: path }, new MembershipGuard(db)).seed([{ communityId, membershipId: owner.id }], jpeg);
     return { communityId, owner, before: priorRows(db, communityId) };
   } finally {
@@ -106,6 +108,9 @@ function priorRows(db: Database, communityId: string) {
     photos: photos(db, communityId),
     credentials: db.select().from(account).all(),
     sessions: db.select().from(session).all(),
+    preferences: db.select({ membershipId: notificationPreference.membershipId, detail: notificationPreference.detail, muted: notificationPreference.muted })
+      .from(notificationPreference).innerJoin(membership, eq(notificationPreference.membershipId, membership.id))
+      .where(eq(membership.communityId, communityId)).all(),
   };
 }
 
@@ -124,6 +129,12 @@ it("imports a scoped profile over a seeded database upgrade and serves only auth
       const root = join(directory, "profile-photos");
       const dryRun = await importProfiles(db, path, source, profiles, "dry-run");
       expect(dryRun.outcome).toBe("dry-run");
+      const fresh = openDatabase(":memory:");
+      try {
+        expect(await importProfiles(fresh.db, join(directory, "fresh", "fixture.sqlite"), source, profiles, "dry-run")).toEqual(dryRun);
+      } finally {
+        fresh.close();
+      }
       expect(await readdir(root)).toEqual([prior.communityId]);
       const report = await importProfiles(db, path, source, profiles, "commit");
       expect(report.outcome).toBe("committed");
@@ -136,6 +147,14 @@ it("imports a scoped profile over a seeded database upgrade and serves only auth
       const peer = scopedMember(db, communityId, 10);
       expect(owner.id).not.toBe(prior.owner.id);
       expect(priorRows(db, prior.communityId)).toEqual(prior.before);
+      const preferences = db.select().from(notificationPreference).all();
+      expect(preferences).toHaveLength(4);
+      expect(preferences).toEqual(expect.arrayContaining([
+        { membershipId: prior.owner.id, detail: "private", muted: true, chatMuted: false, announcementsMuted: false },
+        { membershipId: suspended.id, detail: "full", muted: false, chatMuted: true, announcementsMuted: false },
+        { membershipId: blocker.id, detail: "full", muted: false, chatMuted: false, announcementsMuted: true },
+        { membershipId: peer.id, detail: "full", muted: false, chatMuted: true, announcementsMuted: true },
+      ]));
       expect(storedProfiles(db, communityId)).toEqual(expect.arrayContaining([
         { member: owner.id, type: "text", value: "Synthetic bio\nSecond line.", shared: true },
         { member: owner.id, type: "choice", value: null, shared: false },
@@ -196,7 +215,7 @@ it("imports a scoped profile over a seeded database upgrade and serves only auth
       expect((await importProfiles(db, path, source, profiles, "commit")).issues).toContainEqual({ reason: "target-slug-exists" });
       expect(new Set(await readdir(root))).toEqual(new Set([prior.communityId, communityId]));
       expect(db.$client.pragma("foreign_key_check")).toEqual([]);
-      for (const table of [chatCelebration, profileDateCelebration, pushJob, chatPushEvent, communityActivity]) {
+      for (const table of [chatCelebration, profileDateCelebration, pushJob, chatPushEvent, meetupPushEvent, communityActivity]) {
         expect(db.select().from(table).all()).toEqual([]);
       }
       expect(priorRows(db, prior.communityId)).toEqual(prior.before);
@@ -241,12 +260,14 @@ it("removes staged photo files and rolls back the whole combined import after a 
       WHEN EXISTS (SELECT 1 FROM member_photo WHERE community_id = NEW.community_id)
         AND EXISTS (SELECT 1 FROM virtue_crew_import_meetup WHERE community_id = NEW.community_id)
         AND EXISTS (SELECT 1 FROM virtue_crew_import_message WHERE community_id = NEW.community_id)
+        AND EXISTS (SELECT 1 FROM notification_preference p JOIN membership m ON m.id = p.membership_id WHERE m.community_id = NEW.community_id)
       BEGIN SELECT RAISE(ABORT, 'private fixture error'); END`);
     const report = await importProfiles(db, join(directory, "fixture.sqlite"), source, profiles, "commit");
     expect(report.outcome).toBe("refused");
     expect(report.issues).toContainEqual({ reason: "destination-write-failed" });
     expect(JSON.stringify(report)).not.toContain("private fixture error");
-    for (const table of [community, user, virtueCrewIdentity, virtueCrewMeetup, virtueCrewMessage, profileDateEntry, directBlock, memberPhoto]) {
+    for (const table of [community, user, virtueCrewIdentity, virtueCrewMeetup, virtueCrewMessage, profileDateEntry, directBlock,
+      memberPhoto, notificationPreference, pushJob, chatPushEvent, meetupPushEvent]) {
       expect(db.select().from(table).all()).toEqual([]);
     }
     expect(await readdir(join(directory, "profile-photos"))).toEqual([]);
