@@ -20,6 +20,7 @@ export { MemberBadges } from "./member-badges";
 export { onDemandMemberSetting } from "./member-settings";
 export type { MemberSetting, MemberSettingPart } from "./member-settings";
 export { CommunityMark, CommunityPreview, communityLogo, memberPhoto } from "./community-mark";
+export { NotificationSample, notificationDetailLabels, notificationDetailDescriptions } from "./notification-detail";
 export type { CommunityAdminParent, CommunityParent, OwnRouter, ParentRoute, SecureParent } from "./routing";
 export type { HomeCardProps, HomeLoad } from "./home-card";
 export { dataCards, plainCards } from "./area-parts";

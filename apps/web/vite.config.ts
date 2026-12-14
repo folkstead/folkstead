@@ -75,6 +75,20 @@ function nativeViewport(): Plugin {
   return { name: "folkstead-native-viewport", transformIndexHtml: (html) => html.replace("viewport-fit=cover", "viewport-fit=contain") };
 }
 
+const workerFile = "notification-worker.js";
+
+function notificationWorker(): Plugin {
+  return {
+    name: "folkstead-notification-worker",
+    configureServer(server) {
+      server.middlewares.use((request, _response, next) => {
+        if (request.url === "/" + workerFile) request.url = "/src/notifications/notification-worker.ts";
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   root,
   // The `paths` in tsconfig.json map the @folkstead aliases for the dev server, builds, and tests alike.
@@ -87,8 +101,14 @@ export default defineConfig(({ mode }) => ({
     // the environment or a .env file: a release build cannot be repointed, and only this define can set it.
     ...(mode === "native-debug" ? { "import.meta.env.FOLKSTEAD_NATIVE_BACKEND": JSON.stringify(process.env.FOLKSTEAD_NATIVE_BACKEND ?? "http://localhost:3001") } : {}),
   },
-  plugins: [react(), tailwind(), changelog(), ...(mode === "native" || mode === "native-debug" ? [nativeViewport()] : [])],
-  build: { outDir: mode === "native" || mode === "native-debug" ? `../../dist/${mode}` : "../../dist/web", emptyOutDir: true },
+  plugins: [react(), tailwind(), changelog(), notificationWorker(), ...(mode === "native" || mode === "native-debug" ? [nativeViewport()] : [])],
+  build: {
+    outDir: mode === "native" || mode === "native-debug" ? `../../dist/${mode}` : "../../dist/web", emptyOutDir: true,
+    rolldownOptions: {
+      input: { index: root + "index.html", notifications: root + "src/notifications/notification-worker.ts" },
+      output: { entryFileNames: (entry) => entry.name === "notifications" ? workerFile : "assets/[name]-[hash].js" },
+    },
+  },
   server: {
     host: "127.0.0.1",
     port: Number(process.env.FOLKSTEAD_WEB_PORT ?? "5173"),

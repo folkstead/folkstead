@@ -154,26 +154,27 @@ Each slice is one PR with a user-visible outcome.
 
 ### Slice 1 · Notifications on this device, for direct messages
 
-- **Status:** in progress
+- **Status:** merged in #304
 - **Parity:** N1, N5
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Members can turn on direct-message Web Push from **Notifications** for their
+current sign-in. The same page holds community mute and privacy preferences.
+The owner sets the maximum detail under **Admin → Privacy & Access**.
 
-The user approved the [Notifications mockup](mockups/community-admin/10.html)
-on Dec 14, 2026. Select **Notifications** and use **First visit**, **Blocked**,
-or **iPhone or iPad** to inspect the relevant states.
+Rules:
 
-A member opens **Notifications** from the account menu, turns on direct
-messages for this device, and gets an alert when someone messages them.
-
-- Service worker, Web Push identity, device registration bound to the session.
-- The queue, poller, retries, and the second eligibility check.
-- The three privacy levels, with the owner's limit under Admin > Privacy &
-  Access and the member's choice per community.
-- Community mute.
-- Egress policy change and its test.
-- Existing direct-message mute and block already apply; cover them in tests.
+- Register one endpoint per account session. A new endpoint replaces the old
+  registration and its queued jobs. The browser retires the old subscription
+  when the sign-in changes. The hosted demo disables device alerts.
+- Enqueue references only, check eligibility again when sending, and discard
+  suppressed jobs. Direct messages are ungrouped and stay quiet on a device
+  with the conversation in focus.
+- Full detail previews up to 160 characters of plain text. Names shows the
+  community and sender, and Private shows only Folkstead and “New activity”.
+- The worker confirms the device's session and access before showing details
+  or opening the conversation. If it cannot reach the server, it uses Private
+  wording and opens the start page.
 
 ### Slice 2 · Chat, Announcements, and reactions
 

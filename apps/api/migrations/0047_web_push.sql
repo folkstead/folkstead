@@ -27,7 +27,7 @@ CREATE TABLE `push_device` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `push_device_endpoint_unique` ON `push_device` (`endpoint`);--> statement-breakpoint
 CREATE INDEX `push_device_account` ON `push_device` (`account_id`);--> statement-breakpoint
-CREATE INDEX `push_device_session` ON `push_device` (`session_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `push_device_session` ON `push_device` (`session_id`);--> statement-breakpoint
 CREATE TABLE `push_identity` (
 	`id` integer PRIMARY KEY NOT NULL,
 	`public_key` text NOT NULL,

@@ -71,7 +71,8 @@ export class PushDevices {
         && previous.p256dh === keys.p256dh && previous.auth === keys.auth) {
         tx.update(pushDevice).set({ expiresAt }).where(eq(pushDevice.id, previous.id)).run();
       } else {
-        if (previous) tx.delete(pushDevice).where(eq(pushDevice.id, previous.id)).run();
+        // The same session can replace its endpoint or encryption keys. Cascading deletion drops its old queued jobs.
+        tx.delete(pushDevice).where(eq(pushDevice.sessionId, account.sessionId)).run();
         tx.insert(pushDevice).values({ id: randomUUID(), accountId: account.id, sessionId: account.sessionId, endpoint: subscription.endpoint, ...keys, expiresAt }).run();
       }
       return { on: true };

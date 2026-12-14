@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { communityThemes } from "./community.js";
+import { isDirectNotificationPath } from "./notification-path.js";
 
 export const notificationDetails = ["full", "names", "private"] as const;
 export const notificationDetailSchema = z.enum(notificationDetails);
@@ -38,4 +39,9 @@ export const notificationSubscriptionSchema = notificationEndpointSchema.extend(
 });
 export const notificationDeviceSchema = z.object({ on: z.boolean() });
 export const notificationKeySchema = z.object({ publicKey: z.string() });
+export const notificationFocusSchema = notificationEndpointSchema.extend({
+  tabId: z.uuid(),
+  revision: z.number().int().nonnegative(),
+  path: z.string().max(350).refine(isDirectNotificationPath).nullable(),
+});
 export type NotificationSubscription = z.infer<typeof notificationSubscriptionSchema>;

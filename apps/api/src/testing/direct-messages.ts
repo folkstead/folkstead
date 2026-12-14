@@ -7,15 +7,16 @@ import { directConversationSchema, directMessageSchema } from "#direct-messages/
 import type { DirectConversation, DirectMessage } from "#direct-messages/contracts";
 import { membership, user } from "#platform/api/schema";
 import { openTestApp } from "./test-app.js";
+import type { PushProvider } from "../notifications/push-provider.js";
 
 export const directNames = ["owner", "alice", "bob", "carol", "dave", "staff", "other"] as const;
 export type DirectName = typeof directNames[number];
 
 // One community with an owner and four members, and a second community where Alice and Bob also belong under
 // other profiles. "staff" is a platform staff account with no membership; "other" owns the second community.
-export async function openDirectFixture(prefix: string, options: { staff?: boolean; push?: boolean } = {}) {
+export async function openDirectFixture(prefix: string, options: { staff?: boolean; push?: PushProvider } = {}) {
   const email = (name: DirectName) => `${prefix}-${name}@example.test`;
-  const app = await openTestApp({ staffEmails: options.staff === false ? [] : [email("staff")], ...(options.push ? { push: true } : {}) });
+  const app = await openTestApp({ staffEmails: options.staff === false ? [] : [email("staff")], ...(options.push ? { push: options.push } : {}) });
   for (const name of directNames) await app.register(email(name));
   const cookies: Record<DirectName, string> = { owner: "", alice: "", bob: "", carol: "", dave: "", staff: "", other: "" };
   for (const name of directNames) cookies[name] = await app.signIn(email(name));

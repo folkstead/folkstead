@@ -78,7 +78,8 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     nativeOrigins: readNativeOrigins(env.FOLKSTEAD_NATIVE_ORIGINS, local),
     staffEmails: readStaffEmails(env.FOLKSTEAD_STAFF_EMAILS),
     ...(demo ? { demo: { cookiePrefix: demo.cookiePrefix } } : {}),
-    ...(local && demo ? { webPush: "synthetic" } : !local && !demo && env.FOLKSTEAD_WEB_PUSH === "1" ? { webPush: "web" } : {}),
+    ...(local && (demo || env.FOLKSTEAD_WEB_PUSH === "1") ? { webPush: "synthetic" }
+      : !local && !demo && env.FOLKSTEAD_WEB_PUSH === "1" ? { webPush: "web" } : {}),
     secret,
     databasePath: resolve(dataDirectory, "folkstead.sqlite"),
   };

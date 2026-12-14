@@ -1,6 +1,7 @@
 import { createHash, ECDH } from "node:crypto";
 import { request } from "node:https";
 import { generateRequestDetails, generateVAPIDKeys } from "web-push";
+import type { RequestDetails } from "web-push";
 import type { NotificationSubscription } from "#contracts/notifications";
 
 export interface PushIdentity {
@@ -48,11 +49,16 @@ export function validSubscription(subscription: NotificationSubscription): boole
 export function webPushProvider(subject: string): PushProvider {
   return ({ device, identity, id, payload, ttl }) => {
     if (!allowedPushEndpoint(device.endpoint)) return Promise.resolve({ status: 400 });
-    const details = generateRequestDetails({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, JSON.stringify(payload), {
-      TTL: ttl,
-      topic: createHash("sha256").update(id).digest("base64url").slice(0, 32),
-      vapidDetails: { ...identity, subject },
-    });
+    let details: RequestDetails;
+    try {
+      details = generateRequestDetails({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, JSON.stringify(payload), {
+        TTL: ttl,
+        topic: createHash("sha256").update(id).digest("base64url").slice(0, 32),
+        vapidDetails: { ...identity, subject },
+      });
+    } catch {
+      return Promise.resolve({ status: 400 });
+    }
     // HTTPS only, no redirect following, and a shorter deadline than the queue lease. The service firewall denies non-public IPs.
     return new Promise((resolve) => {
       const outgoing = request(details.endpoint, { method: details.method, headers: details.headers, family: 4, signal: AbortSignal.timeout(10_000) }, (response) => {
@@ -61,7 +67,7 @@ export function webPushProvider(subject: string): PushProvider {
         resolve({ status: response.statusCode ?? 0, ...(retryAfter === undefined ? {} : { retryAfter }) });
       });
       outgoing.on("error", () => resolve({ status: 0 }));
-      outgoing.end(details.body);
+      outgoing.end(details.body ?? undefined);
     });
   };
 }

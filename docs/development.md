@@ -23,6 +23,8 @@ The browser port defaults to 5173 and the API port defaults to 3001. Set `FOLKST
 
 `FOLKSTEAD_NATIVE_ORIGINS` is optional and holds a comma-separated list of exact WebView origins of the [Android app](android-app.md) that may make credentialed API requests. Production accepts only `https://android.folkstead.app`; development also accepts `http://localhost`. Any other value stops the API at startup, and unset leaves behavior unchanged. Enabling it on the hosted server is a deployment change that needs separate approval.
 
+The checkout-owned local demo and browser tests use synthetic Web Push delivery. Set `FOLKSTEAD_WEB_PUSH=1` to use the same synthetic transport on a regular development stack. In production, that setting enables the real Web Push transport for a regular site only. The hosted demo keeps device alerts unavailable.
+
 SQLite and logo files persist under `.folkstead/` by default. The API applies committed migrations on startup. To generate a migration after updating the Drizzle schema, run `npx --yes pnpm@12.26.0 db:generate --name describe_change` and review the generated SQL and metadata. Treat the configured data directory as private operator data.
 
 ## Local demo

@@ -69,8 +69,9 @@ table ip virtue_crew_egress {
 
 # Includes the metadata server, other public ports, local addresses, Virtue Crew's
 # loopback listener, and Caddy's admin API.
-blocked = [('8.8.8.8', 80), ('8.8.8.8', 443), ('10.0.0.2', 465), ('169.254.169.254', 80),
+blocked = [('8.8.8.8', 80), ('10.0.0.2', 465), ('169.254.169.254', 80),
            ('169.254.169.254', 465), ('127.0.0.1', 465), ('9.9.9.9', 465), ('127.0.0.1', 53),
+           ('10.0.0.2', 443), ('169.254.169.254', 443), ('127.0.0.1', 443), ('9.9.9.9', 443),
            ('127.0.0.1', 3081), ('127.0.0.1', 2019)]
 
 if sys.argv[1] == 'peer':
@@ -88,6 +89,7 @@ elif sys.argv[1] == 'app':
             continue
         raise AssertionError(f'service could open a {family.name} socket')
     connect('8.8.8.8', 465)
+    connect('8.8.8.8', 443)
     connect('127.0.0.53', 53)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as dns:
         dns.settimeout(1)
@@ -104,7 +106,7 @@ elif sys.argv[1] == 'app':
     echo(server)
 else:
     peer, namespace = sys.argv[1:]
-    for host, port in [('0.0.0.0', 53), ('0.0.0.0', 465), ('0.0.0.0', 3081), ('0.0.0.0', 2019)]:
+    for host, port in [('0.0.0.0', 53), ('0.0.0.0', 443), ('0.0.0.0', 465), ('0.0.0.0', 3081), ('0.0.0.0', 2019)]:
         threading.Thread(target=echo, args=(listen(host, port),), daemon=True).start()
 
     def udp_dns():

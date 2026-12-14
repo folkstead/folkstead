@@ -23,6 +23,8 @@ import type { SignInReturn } from "./areas";
 import { ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
 import { NotificationsPage } from "./routes/notifications";
+import { reconcileBrowserPush } from "./notifications/browser-push";
+import { usePushFocus } from "./notifications/push-focus";
 import { AuthPage } from "./routes/auth";
 import { CommunityFrame } from "./routes/community-frame";
 import { CommunitySwitcher } from "./routes/community-switcher";
@@ -66,6 +68,13 @@ function Shell() {
   const [announcement, setAnnouncement] = useState("");
   const currentCommunity = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community : undefined });
   const signedIn = email !== undefined;
+  usePushFocus(pathname, email);
+  useEffect(() => {
+    if (email === undefined) return;
+    const controller = new AbortController();
+    void reconcileBrowserPush(controller.signal).catch(() => undefined);
+    return () => controller.abort();
+  }, [email]);
   const scrolled = useScrolled();
   const titleStore = useMemo(createPageTitleStore, [pathname, email, currentCommunity?.id]);
   // A chat page lays out its own header and scrolls inside itself, so it never hands its title to the bar.
@@ -396,7 +405,7 @@ const index = createRoute({
 const notifications = createRoute({
   getParentRoute: () => secure,
   path: "/account/notifications",
-  component: NotificationsPage,
+  component: function Notifications() { return <NotificationsPage key={notifications.useRouteContext().email} />; },
 });
 
 const community = createRoute({

@@ -1,4 +1,4 @@
-import { check, foreignKey, index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { check, foreignKey, index, integer, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import { notificationDetails } from "#contracts/notifications";
 import { community, membership, user } from "#platform/api/schema";
@@ -23,7 +23,7 @@ export const pushDevice = sqliteTable("push_device", {
   p256dh: text("p256dh").notNull(),
   auth: text("auth").notNull(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
-}, (table) => [index("push_device_account").on(table.accountId), index("push_device_session").on(table.sessionId)]);
+}, (table) => [index("push_device_account").on(table.accountId), uniqueIndex("push_device_session").on(table.sessionId)]);
 
 export const pushIdentity = sqliteTable("push_identity", {
   id: integer("id").primaryKey(),
