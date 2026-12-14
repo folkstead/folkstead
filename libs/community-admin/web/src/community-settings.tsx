@@ -1,9 +1,9 @@
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { ZodType } from "zod";
-import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSchema, communitySchema, currentTimeZoneName, noCommunityLogoVersion } from "@folkstead/contracts/community";
+import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSchema, communityEmailPolicySchema, communitySchema, currentTimeZoneName, emailPolicySettingSchema, noCommunityLogoVersion } from "@folkstead/contracts/community";
 import type { ChatHistoryAccess, Community, CommunityDetails } from "@folkstead/contracts/community";
 import { celebrationSettingsSchema } from "#profile-dates/contracts";
 import type { CelebrationSettings } from "#profile-dates/contracts";
@@ -26,6 +26,10 @@ export function useSettingsSave(path: string, savedMessage: string, discard: () 
       try {
         await api(path, response, { ...jsonPost(body), method });
       } catch (error) {
+        if (error instanceof ApiError && error.code === "VERIFIED_EMAIL_REQUIRED") {
+          if (isCurrent()) action.setStatus({ message: "Verify your account email before requiring email from new members.", fields: {} });
+          return;
+        }
         if (!(error instanceof ApiError) || error.code !== "COMMUNITY_SETTINGS_CONFLICT") throw error;
         if (isCurrent()) setConflict(true);
         return;
@@ -106,6 +110,38 @@ export function ChatHistoryForm({ community, chatHistory }: { community: Communi
     </fieldset>
     <p>Changing this applies to people who join from now on. Current members keep the history they can already read.</p>
     <SettingsSave {...action} changed={changed} />
+  </form>;
+}
+
+type EmailPolicy = z.infer<typeof communityEmailPolicySchema>;
+const emailPolicyLabels: Record<EmailPolicy, string> = {
+  "verified-email-required": "Verified email required",
+  "no-email-required": "No email required",
+};
+
+export function EmailPolicyForm({ community, emailPolicy }: { community: Community; emailPolicy: EmailPolicy }) {
+  const [draft, setDraft] = useState<{ expected: EmailPolicy; value: EmailPolicy }>();
+  const action = useSettingsSave(communityPath(community.id) + "/settings/email-policy", "Joining requirements saved.",
+    () => setDraft(undefined), emailPolicySettingSchema);
+  const changed = !!draft && draft.value !== draft.expected;
+  return <form className="form-stack" aria-label="Email requirements" aria-busy={action.pending}
+    data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+      event.preventDefault();
+      if (draft && changed) action.save({ emailPolicy: draft.value, expectedPolicy: draft.expected });
+    }}>
+    <fieldset className="theme-field" disabled={action.pending}>
+      <legend>Email for new members</legend>
+      <div className="stack-tight">
+        {communityEmailPolicySchema.options.map((option) => <label key={option} className="check check-row">
+          <input type="radio" name="emailPolicy" value={option} checked={(draft?.value ?? emailPolicy) === option}
+            onChange={() => setDraft({ expected: draft?.expected ?? emailPolicy, value: option })} />
+          <span>{emailPolicyLabels[option]}</span>
+        </label>)}
+      </div>
+    </fieldset>
+    <p>Changes apply to future joins, including outstanding links. Invitations for an email address always require a verified match.</p>
+    {draft?.value === "verified-email-required" && <p><Link to="/account/sign-in">Manage your sign-in email</Link></p>}
+    <SettingsSave {...action} changed={changed} label="Save joining requirements" />
   </form>;
 }
 

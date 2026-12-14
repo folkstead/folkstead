@@ -3,10 +3,23 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import { communitySchema } from "@folkstead/contracts/community";
-import { acceptInvitationSchema, invitationPreviewSchema } from "#invitations/contracts";
+import { acceptInvitationSchema, invitationPreviewSchema, invitationRegistrationSchema } from "#invitations/contracts";
+import { signInStatusSchema } from "@folkstead/contracts/account";
 import type { InvitationPreview } from "#invitations/contracts";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { api, ApiError, CommunityPreview, jsonPost, SignOut, useAction } from "#platform/web";
+import { api, ApiError, CommunityPreview, flushSession, forgetAccount, jsonPost, SignOut, useAction } from "#platform/web";
+
+const admittedSchema = z.object({ slug: z.string() });
+
+function enrollmentKey(token: string) {
+  const storageKey = "folkstead:invitation-enrollment:" + token;
+  const saved = sessionStorage.getItem(storageKey);
+  if (saved) return saved;
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const key = btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  sessionStorage.setItem(storageKey, key);
+  return key;
+}
 
 export function InvitationUnavailable({ token }: { token: string }) {
   return (
@@ -14,6 +27,7 @@ export function InvitationUnavailable({ token }: { token: string }) {
       <PageHeader title="This invitation is unavailable.">It may have expired, been used, or been sent to a different email address.</PageHeader>
       <div className="stack">
         <p>Sign in with the verified email that received the invitation, or ask the sender for a new link.</p>
+        <p><Link to="/account/sign-in">Add or verify an email for your account</Link></p>
         <div className="row">
           <SignOut next={"/invitations/" + encodeURIComponent(token)} label="Sign in with a different account" variant="secondary" />
           <Button asChild variant="secondary"><Link to="/communities">Your Communities</Link></Button>
@@ -23,14 +37,16 @@ export function InvitationUnavailable({ token }: { token: string }) {
   );
 }
 
-export function JoinPage({ token, preview, onJoined }: {
+export function JoinPage({ token, preview, onJoined, enrollment = false }: {
   token: string;
   preview: InvitationPreview;
   onJoined: () => void;
+  enrollment?: boolean;
 }) {
   const navigate = useNavigate();
   const destination = "/invitations/" + encodeURIComponent(token);
   const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
   const [consent, setConsent] = useState<string>();
   const [refreshed, setRefreshed] = useState<InvitationPreview>();
   const [needsRefresh, setNeedsRefresh] = useState(false);
@@ -49,7 +65,7 @@ export function JoinPage({ token, preview, onJoined }: {
 
   async function refreshGuidelines(isCurrent: () => boolean) {
     try {
-      const latest = await api("/api" + destination, invitationPreviewSchema);
+      const latest = await api("/api" + destination + (enrollment ? "/enrollment" : ""), invitationPreviewSchema);
       if (!isCurrent()) return;
       setRefreshed(latest);
       setNeedsRefresh(false);
@@ -74,9 +90,32 @@ export function JoinPage({ token, preview, onJoined }: {
       });
       return;
     }
+    const credentials = enrollment ? invitationRegistrationSchema.safeParse({
+      username, password: new FormData(event.currentTarget).get("password"), enrollmentKey: enrollmentKey(token), acceptance: parsed.data,
+    }) : undefined;
+    if (credentials && !credentials.success) {
+      const { fieldErrors } = z.flattenError(credentials.error);
+      setStatus({ message: "Check the highlighted fields.", fields: {
+        ...(fieldErrors.username ? { username: ["Use 3–32 letters, numbers, dashes, or underscores."] } : {}),
+        ...(fieldErrors.password ? { password: ["Use at least 8 characters."] } : {}),
+      } });
+      return;
+    }
     void run(async (isCurrent) => {
       setReloading(false);
       try {
+        if (credentials?.success) {
+          const joined = await api("/api" + destination + "/enrollment", admittedSchema, jsonPost(credentials.data));
+          forgetAccount();
+          await api("/api/auth/sign-in/username", signInStatusSchema, jsonPost({ username: credentials.data.username, password: credentials.data.password }));
+          await flushSession();
+          sessionStorage.removeItem("folkstead:invitation-enrollment:" + token);
+          if (isCurrent()) {
+            onJoined();
+            await navigate({ to: "/c/$slug/home", params: { slug: joined.slug }, replace: true });
+          }
+          return;
+        }
         const community = await api("/api" + destination + "/accept", communitySchema, jsonPost(parsed.data));
         if (isCurrent()) {
           onJoined();
@@ -88,6 +127,12 @@ export function JoinPage({ token, preview, onJoined }: {
           setConsent(undefined);
           setNeedsRefresh(true);
           await refreshGuidelines(isCurrent);
+        } else if (error instanceof ApiError && enrollment && error.code === "ALREADY_SIGNED_IN") {
+          if (isCurrent()) location.assign(destination);
+        } else if (error instanceof ApiError && enrollment && error.code === "ENROLLMENT_NOT_FOUND") {
+          if (isCurrent()) setStatus({ message: "Use the same password you first entered. If this attempt expired, reopen the link in a new tab.", fields: {} });
+        } else if (error instanceof ApiError && enrollment && error.status === 429) {
+          if (isCurrent()) setStatus({ message: "Too many attempts. Wait and try this invitation again.", fields: {} });
         } else await handleUnavailable(error, isCurrent);
       }
     });
@@ -101,7 +146,16 @@ export function JoinPage({ token, preview, onJoined }: {
     <div className="account-page">
       <PageHeader eyebrow="You’re invited" title={"A seat at " + current.name + "."}>{current.purpose}</PageHeader>
       <div className="layout">
-        <form className="panel form-stack" onSubmit={join} aria-busy={pending} data-release-editing={Boolean(displayName || consent) || pending || undefined}>
+        <form className="panel form-stack" onSubmit={join} aria-busy={pending} data-release-editing={Boolean(displayName || username || consent) || pending || undefined}>
+          {enrollment && <>
+            <p>Already have a Folkstead account? <Link to="/sign-in" search={{ next: destination }}>Sign in to join</Link>.</p>
+            <Field label="Username" hint="Your sign-in name is private. Use 3–32 letters, numbers, dashes, or underscores." error={status.fields.username?.[0]}
+              controlProps={{ name: "username", autoComplete: "username", autoCapitalize: "none", spellCheck: false, value: username,
+                onChange: (event) => setUsername(event.target.value), required: true, maxLength: 128, disabled: pending }} />
+            <Field label="Password" hint="Use at least 8 characters." error={status.fields.password?.[0]}
+              controlProps={{ name: "password", type: "password", autoComplete: "new-password", minLength: 8, maxLength: 128, required: true, disabled: pending }} />
+            <hr className="rule" />
+          </>}
           <Field label="Your name here" hint="This profile is visible only within this community." error={nameError}
             controlProps={{ name: "displayName", value: displayName, onChange: (event) => setDisplayName(event.target.value), required: true, maxLength: 60, disabled: pending }} />
           <hr className="rule" />
@@ -126,7 +180,7 @@ export function JoinPage({ token, preview, onJoined }: {
             setReloading(true);
             await refreshGuidelines(isCurrent);
           })}>Reload guidelines</Button></div>}
-          <Button type="submit" disabled={needsRefresh || pending} pending={pending && !reloading}>Join community</Button>
+          <Button type="submit" disabled={needsRefresh || pending} pending={pending && !reloading}>{enrollment ? "Create account and join" : "Join community"}</Button>
         </form>
         <CommunityPreview name={current.name} purpose={current.purpose} />
       </div>

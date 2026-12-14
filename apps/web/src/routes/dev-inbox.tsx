@@ -10,9 +10,15 @@ const inboxSchema = z.object({
 type Mail = z.infer<typeof inboxSchema>["messages"][number];
 
 function linksIn(text: string) {
-  return (text.match(/https?:\/\/[^\s<>"]+/g) ?? []).filter((value) => {
+  return (text.match(/https?:\/\/[^\s<>"]+/g) ?? []).flatMap((value) => {
     const parsed = URL.parse(value);
-    return parsed?.origin === location.origin && /^\/(?:invitations\/|api\/auth\/(?:verify-email|reset-password)(?:\/|$))/.test(parsed.pathname);
+    if (!parsed || !/^\/(?:invitations\/|api\/auth\/(?:verify-email|reset-password)(?:\/|$)|account\/sign-in$)/.test(parsed.pathname)) return [];
+    if (parsed.origin === location.origin) return [value];
+    if (parsed.hostname === "127.0.0.1" && parsed.port === location.port
+      && (location.hostname === "localhost" || location.hostname.endsWith(".ts.net"))) {
+      return [location.origin + parsed.pathname + parsed.search + parsed.hash];
+    }
+    return [];
   });
 }
 

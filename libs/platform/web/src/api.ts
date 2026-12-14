@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ZodType } from "zod";
+import { accountSessionSchema } from "@folkstead/contracts/account";
 import { accountHeaders, reloadOnAccountChange, rememberAccount } from "./account";
 import { isNative, urls } from "./native";
 
@@ -60,10 +61,10 @@ export function communityPath(id: string) {
   return "/api/communities/" + encodeURIComponent(id);
 }
 
-export const sessionSchema = z.object({ id: z.string().min(1), email: z.email().nullable() });
+export const sessionSchema = accountSessionSchema;
 export type AccountSession = z.infer<typeof sessionSchema>;
 
 /** Retain the keys already used for last-community preferences and device calendar links. */
-export function accountStorageKey({ id, email }: AccountSession) {
-  return email ?? `id:${id}`;
+export function accountStorageKey({ id, email, useAccountIdForStorage }: AccountSession) {
+  return useAccountIdForStorage || email === null ? `id:${id}` : email;
 }

@@ -97,6 +97,10 @@ export const updateCommunityTimeZoneSchema = z.strictObject({ timeZone: communit
 
 export const chatHistorySettingSchema = z.strictObject({ chatHistory: chatHistoryAccessSchema });
 export const updateChatHistorySchema = z.strictObject({ chatHistory: chatHistoryAccessSchema, expectedChatHistory: chatHistoryAccessSchema });
+export const communityEmailPolicies = ["verified-email-required", "no-email-required"] as const;
+export const communityEmailPolicySchema = z.enum(communityEmailPolicies);
+export const emailPolicySettingSchema = z.object({ emailPolicy: communityEmailPolicySchema });
+export const updateEmailPolicySchema = z.strictObject({ emailPolicy: communityEmailPolicySchema, expectedPolicy: communityEmailPolicySchema });
 
 export const communitySchema = z.object({
   id: z.uuid(),
@@ -106,6 +110,7 @@ export const communitySchema = z.object({
   guidelines: z.string(),
   theme: communityThemeSchema,
   timeZone: z.string(),
+  emailPolicy: communityEmailPolicySchema.optional(),
   hasLogo: z.boolean(),
   logoVersion: communityLogoVersionSchema.optional(),
   // The effective features. A string, not the enum, so an older bundle still reads a payload that names a newer feature.

@@ -35,7 +35,7 @@ export const demoResetTables = [
   schema.meetupRsvp, schema.meetupAttendanceSharing, schema.meetup, schema.threadOutcome, schema.replyMention, schema.threadMention, schema.reply, schema.thread,
   schema.availableToCall, schema.accountUsualTimes, schema.profileDateCelebration, schema.profileCelebrationConsent, schema.profileCelebrationSettings, schema.profileRequiredDismissal, schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
   schema.communityHelp, platformSchema.communityLogo, schema.invitationEnrollment, schema.invitation, platformSchema.memberPhoto, platformSchema.membership, platformSchema.community,
-  schema.session, schema.account, schema.verification, platformSchema.user,
+  schema.session, schema.account, schema.passkey, schema.verification, platformSchema.user,
 ];
 
 export function mountDemo(server: ReturnType<typeof express>, config: AppConfig, db: AppDatabase, auth: PlatformAuth, inbox: TestInbox | undefined, admission: DemoAdmission | undefined) {

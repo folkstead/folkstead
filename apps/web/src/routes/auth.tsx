@@ -1,8 +1,11 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
-import { auth, flushSession, formText, useAction } from "#platform/web";
+import { api, ApiError, auth, browserPasskeys, flushSession, formText, jsonPost, useAction } from "#platform/web";
+import { signInStatusSchema } from "@folkstead/contracts/account";
+import { passkeyAuth } from "../passkey-client";
+import { verifyEmailFragment } from "./sign-in-settings";
 
 type Mode = "signin" | "signup" | "recover" | "reset";
 
@@ -32,6 +35,9 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
   const [unverifiedEmail, setUnverifiedEmail] = useState("");
   const [signupComplete, setSignupComplete] = useState(false);
   const [resending, setResending] = useState(false);
+  const [usingPasskey, setUsingPasskey] = useState(false);
+  const hash = useRouterState({ select: (state) => state.location.hash });
+  const signedInDestination = next === "/account/sign-in" && verifyEmailFragment.test(hash) ? next + "#" + hash : next ?? "/";
   const nextSearch = next ? { next } : {};
   const callbackURL = next ? "/sign-in?next=" + encodeURIComponent(next) : "/sign-in";
   const emailField = mode !== "reset";
@@ -60,14 +66,27 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
     const password = formText(data, "password");
     void run(async (isCurrent) => {
       setResending(false);
+      setUsingPasskey(false);
       setNotice("");
       setUnverifiedEmail("");
       switch (mode) {
         case "signin": {
+          if (!email.includes("@")) {
+            try {
+              await api("/api/auth/sign-in/username", signInStatusSchema, jsonPost({ username: email, password }));
+              await flushSession();
+              if (isCurrent()) location.assign(signedInDestination);
+            } catch (error) {
+              if (error instanceof ApiError && error.status === 401) setError("Check your username and password and try again.");
+              else if (error instanceof ApiError && error.status === 429) setError("Too many sign-in attempts. Wait a minute and try again.");
+              else throw error;
+            }
+            break;
+          }
           const result = await auth.signIn.email({ email, password });
           if (!result.error) {
             await flushSession();
-            if (isCurrent()) location.assign(next ?? "/");
+            if (isCurrent()) location.assign(signedInDestination);
           } else if (result.error.code === "EMAIL_NOT_VERIFIED") {
             setUnverifiedEmail(email);
             setError("Verify your email address before signing in.");
@@ -104,6 +123,18 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
     }, "Folkstead is temporarily unavailable. Please try again.");
   }
 
+  function signInWithPasskey() {
+    void run(async (isCurrent) => {
+      setUsingPasskey(true);
+      const result = await passkeyAuth.signIn.passkey();
+      if (result.error) setError("We couldn't sign you in with a passkey. Try again or use your password.");
+      else {
+        await flushSession();
+        if (isCurrent()) location.assign(signedInDestination);
+      }
+    });
+  }
+
   const action = {
     signin: "Sign in",
     signup: "Create account",
@@ -118,7 +149,10 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
         <form className="panel form-stack" onSubmit={submit} aria-busy={pending} data-release-editing={pending || undefined}>
           {!invalidReset && !signupComplete && <>
             {mode === "signup" && <Field label="Name" controlProps={{ name: "name", autoComplete: "name", maxLength: 80, disabled: pending, required: true }} />}
-            {emailField && <Field label="Email address" controlProps={{ type: "email", name: "email", autoComplete: "email", disabled: pending, required: true }} />}
+            {emailField && <Field label={mode === "signin" ? "Email address or username" : "Email address"}
+              controlProps={{ type: mode === "signin" ? "text" : "email", name: "email",
+                autoComplete: mode === "signin" ? "username" : "email", autoCapitalize: "none", spellCheck: false,
+                maxLength: 254, disabled: pending, required: true }} />}
             {passwordField && <Field label="Password" hint={mode === "signin" ? undefined : "Use at least 8 characters."} controlProps={{
               type: "password",
               name: "password",
@@ -128,7 +162,9 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
               disabled: pending,
               required: true,
             }} />}
-            <Button type="submit" disabled={pending} pending={pending && !resending}>{action}</Button>
+            <Button type="submit" disabled={pending} pending={pending && !resending && !usingPasskey}>{action}</Button>
+            {mode === "signin" && browserPasskeys() && <Button type="button" variant="secondary"
+              disabled={pending} pending={pending && usingPasskey} onClick={signInWithPasskey}>Sign in with a passkey</Button>}
           </>}
           {(invalidReset || status.message) && <InlineError>{invalidReset ? "This reset link is invalid or expired. Request a new one." : status.message}</InlineError>}
           {notice && <Notice role="status">{notice}</Notice>}

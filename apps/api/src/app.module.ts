@@ -1,7 +1,8 @@
 import "reflect-metadata";
 import { demoAdmission } from "./demo/admission.js";
 import { mountDemo } from "./demo/demo.js";
-import { Controller, Get, Module, Req, UseGuards } from "@nestjs/common";
+import { Controller, Get, Inject, Module, Req, UseGuards } from "@nestjs/common";
+import { eq } from "drizzle-orm";
 import type { DynamicModule } from "@nestjs/common";
 import { dirname, resolve } from "node:path";
 import { NestFactory } from "@nestjs/core";
@@ -11,10 +12,12 @@ import { toNodeHandler } from "better-auth/node";
 import express from "express";
 import type { Request } from "express";
 import type { AppConfig } from "./config.js";
+import { demoPasskeyOrigin } from "./config.js";
 import { accountChangedCode, accountHeader } from "../../../libs/contracts/src/account.js";
 import { createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
 import { InvitationEnrollment } from "./auth/invitation-enrollment.js";
+import { InvitationEnrollmentController } from "./auth/invitation-enrollment.controller.js";
 import { areaSourcesFrom, CommunitiesModule, logoMaxBytes } from "#communities/api";
 import { ConversationsModule, DiscussionsShareable } from "#discussions/api";
 import { chatShareablesFrom } from "#messaging/api";
@@ -31,6 +34,8 @@ import type { TestInbox } from "./mail/mail.service.js";
 import { ChatAreaSource, ChatFeedWakeupsModule, chatLifecycle, ChatModule, ChatPhotoFiles, ChatPostsModule, MessagePhotosModule, purgeExpiredChatReports } from "#chat/api";
 import { StaffModule } from "./staff/staff.module.js";
 import type { MailService } from "#platform/api";
+import type { Database } from "#platform/api";
+import { user } from "#platform/api/schema";
 import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE, memberExtensions, ScheduledPostsModule } from "#platform/api";
 import { DirectMessagesModule, directMessageBlocks } from "#direct-messages/api";
 import { NotificationPreferences } from "./notifications/notification-preferences.js";
@@ -45,6 +50,8 @@ import { purgeCommunityActivity } from "#platform/api";
 
 @Controller("api")
 class PlatformController {
+  constructor(@Inject(DATABASE) private readonly db: Database) {}
+
   @Get("health")
   health() {
     return { status: "ok" };
@@ -54,7 +61,9 @@ class PlatformController {
   @UseGuards(SessionGuard)
   session(@Req() request: Request) {
     const { id, email } = platformAccount(request);
-    return { id, email };
+    // An account that joined without email already has device preferences keyed by its ID.
+    const admittedWithoutEmail = email !== null && this.db.select({ emailFree: user.emailFree }).from(user).where(eq(user.id, id)).get()?.emailFree;
+    return { id, email, ...(admittedWithoutEmail ? { useAccountIdForStorage: true } : {}) };
   }
 }
 
@@ -95,7 +104,7 @@ class AppModule {
         UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth, members, scheduled),
         communities, InvitationsModule.register(database.db, auth, config, mail, communities, members, chatPosts),
         MembersModule.register(database.db, auth, config, members)],
-      controllers: [PlatformController, NotificationsController, ActivityLogController],
+      controllers: [PlatformController, NotificationsController, ActivityLogController, InvitationEnrollmentController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: DATABASE, useValue: database.db },
@@ -117,6 +126,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
   const database = openDatabase(config.databasePath);
   const adapter = new ExpressAdapter();
   const server = adapter.getInstance<ReturnType<typeof express>>();
+  const localPasskeyOrigin = demoPasskeyOrigin(config);
   server.disable("x-powered-by");
   server.use((_request, response, next) => {
     response.set("Referrer-Policy", "no-referrer");
@@ -143,7 +153,8 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
         return;
       }
     }
-    if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && origin !== config.origin && !native) {
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && origin !== config.origin
+      && (localPasskeyOrigin === undefined || origin !== localPasskeyOrigin) && !native) {
       response.status(403).json({ code: "INVALID_ORIGIN" });
       return;
     }
@@ -219,7 +230,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
     );
     if (admission) app.useGlobalInterceptors(admission.interceptor);
     const publicAuth = new Set([
-      "/sign-up/email", "/sign-in/email", "/sign-out",
+      "/sign-up/email", "/sign-in/email", "/sign-in/username", "/sign-out",
       "/verify-email", "/send-verification-email", "/request-password-reset", "/reset-password",
     ]);
     server.use("/api/auth", async (request, response, next) => {

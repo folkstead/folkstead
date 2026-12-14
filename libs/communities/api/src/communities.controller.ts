@@ -4,6 +4,7 @@ import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedComm
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import { updateNavigationSchema } from "#contracts/areas";
 import { updateFeatureSchema } from "#contracts/features";
+import { updateEmailPolicySchema } from "#contracts/community";
 import { LogoService } from "./logo.service.js";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { CommunitiesService } from "./communities.service.js";
@@ -95,6 +96,17 @@ export class CommunitiesController {
   @Patch("communities/:id/settings/chat-history")
   updateChatHistory(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
     return this.communities.updateChatHistory(platformAccount(request).id, id, validation(updateChatHistorySchema, body));
+  }
+
+  @Get("communities/:id/settings/email-policy")
+  emailPolicy(@Req() request: Request, @Param("id") id: string) {
+    return { emailPolicy: this.communities.emailPolicy(platformAccount(request).id, id) };
+  }
+
+  @Patch("communities/:id/settings/email-policy")
+  updateEmailPolicy(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    const { emailPolicy, expectedPolicy } = validation(updateEmailPolicySchema, body);
+    return { emailPolicy: this.communities.updateEmailPolicy(platformAccount(request).id, id, emailPolicy, expectedPolicy) };
   }
 
   @Get("communities/:id/features")

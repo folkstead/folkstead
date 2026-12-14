@@ -49,6 +49,7 @@
     "db:renumber": "node tools/migration-journal.ts renumber"
   },
   "dependencies": {
+    "@better-auth/passkey": "1.7.29",
     "@capacitor/android": "9.1.1",
     "@capacitor/app": "9.0.2",
     "@capacitor/browser": "9.0.2",

@@ -2,8 +2,7 @@ import { and, eq, or, sql } from "drizzle-orm";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { Database } from "./database.js";
 import { user } from "./schema.js";
-
-const placeholderDomain = "@folkstead.placeholder.invalid";
+import { reservedEmailDomain as placeholderDomain } from "#contracts/account";
 
 export function placeholderEmail(accountId: string) {
   return accountId + placeholderDomain;

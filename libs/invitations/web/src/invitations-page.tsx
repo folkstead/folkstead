@@ -5,6 +5,7 @@ import {
   boundInvitationSchema,
   invitationsSchema,
   generatedInvitationSchema,
+  generatedUnboundInvitationSchema,
   issueInvitationSchema,
 } from "#invitations/contracts";
 import type { BoundInvitation, Invitation } from "#invitations/contracts";
@@ -38,13 +39,21 @@ interface InvitationList {
 
 /** The app is not served from the website's origin, so a link made for people to open elsewhere points at the website. */
 export function shareInvitationUrl(url: string) {
-  if (!isNative) return url;
-  const { pathname, search } = new URL(url);
-  return urls.share(pathname + search);
+  const { pathname, search, port, hostname } = new URL(url);
+  if (isNative) return urls.share(pathname + search);
+  if (hostname === "127.0.0.1" && location.port === port
+    && (location.hostname === "localhost" || location.hostname.endsWith(".ts.net"))) {
+    return location.origin + pathname + search;
+  }
+  return url;
 }
 
-function invitationMessage(community: Community, generated: { invitation: BoundInvitation; url: string }) {
-  return `You’re invited to join ${community.name} on Folkstead.\n\nJoin: ${shareInvitationUrl(generated.url)}\n\nThis invitation is for ${generated.invitation.email} and expires ${new Date(generated.invitation.expiresAt).toLocaleDateString()}.`;
+function invitationMessage(community: Community, generated: { invitation: Invitation; url: string }) {
+  const expires = new Date(generated.invitation.expiresAt).toLocaleDateString();
+  const detail = generated.invitation.email === null
+    ? `This invitation can be used once and expires ${expires}.`
+    : `This invitation is for ${generated.invitation.email} and expires ${expires}.`;
+  return `You’re invited to join ${community.name} on Folkstead.\n\nJoin: ${shareInvitationUrl(generated.url)}\n\n${detail}`;
 }
 
 let invitationRead = 0;
@@ -64,7 +73,9 @@ export function InvitationsPage({ community, initial, setNotice }: {
   const [email, setEmail] = useState("");
   const [refreshed, setRefreshed] = useState<InvitationList>();
   const [failedRead, setFailedRead] = useState(0);
-  const [generated, setGenerated] = useState<{ invitation: BoundInvitation; url: string; readAt: number }>();
+  const [generated, setGenerated] = useState<{ invitation: Invitation; url: string; readAt: number }>();
+  const [recipientLabel, setRecipientLabel] = useState("");
+  const [operationId, setOperationId] = useState(() => crypto.randomUUID());
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string>();
   const [confirmation, setConfirmation] = useState<string>();
   const confirmationId = useId();
@@ -159,6 +170,29 @@ export function InvitationsPage({ community, initial, setNotice }: {
     }
   }
 
+  function generateWithoutEmail(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (stale) return;
+    void run(async () => {
+      setUnconfirmedEmail(undefined);
+      setNotice("");
+      const input = { operationId, ...(recipientLabel.trim() ? { recipientLabel: recipientLabel.trim() } : {}) };
+      try {
+        const created = await api(path + "/generate-unbound", generatedUnboundInvitationSchema, jsonPost(input));
+        setRecipientLabel("");
+        setOperationId(crypto.randomUUID());
+        if (created.url) {
+          setGenerated({ invitation: created.invitation, url: created.url, readAt: invitationRead });
+          setNotice("Invitation link generated.");
+        } else {
+          setStatus({ message: "The invitation already exists. Revoke it before generating a replacement link.", fields: {} });
+        }
+      } finally {
+        await refresh();
+      }
+    });
+  }
+
   function issue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (stale) return;
@@ -212,6 +246,15 @@ export function InvitationsPage({ community, initial, setNotice }: {
             <Field label="Member’s email address" error={emailError} controlProps={{ name: "email", type: "email", autoComplete: "off", maxLength: 254, required: true, value: email, disabled: pending || stale, onChange: (event) => { setEmail(event.target.value); setUnconfirmedEmail(undefined); } }} />
             <div className="row"><Button type="submit" disabled={pending || stale}>Send invitation</Button><Button type="button" variant="secondary" disabled={pending || stale} onClick={() => void run(generate)}>Generate invite</Button></div>
           </form>
+          {community.emailPolicy === "no-email-required" && <form className="form-stack" onSubmit={generateWithoutEmail}
+            data-release-editing={recipientLabel !== "" || pending || undefined}>
+            <hr className="rule" />
+            <p>Anyone who receives this link can use it once. Share it only with the person you’re inviting.</p>
+            <Field label="Private recipient label (optional)" hint="Only invitation admins in this community can see it."
+              error={status.fields.recipientLabel?.[0]} controlProps={{ value: recipientLabel, maxLength: 80, disabled: pending || stale,
+                onChange: (event) => { setRecipientLabel(event.target.value); setOperationId(crypto.randomUUID()); } }} />
+            <div><Button type="submit" variant="secondary" disabled={pending || stale}>Generate link without email</Button></div>
+          </form>}
           {message && <div className="form-stack" aria-live="polite">
             <Field as="textarea" label="Invitation message" controlProps={{ readOnly: true, value: message, rows: 5 }} />
             <div className="row"><Button type="button" variant="secondary" onClick={() => void copy()}>Copy invitation</Button><Button type="button" variant="quiet" onClick={() => setGenerated(undefined)}>Dismiss</Button></div>

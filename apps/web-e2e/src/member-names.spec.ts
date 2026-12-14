@@ -90,10 +90,13 @@ test("member names are unique within a community, reusable across communities, a
     expect(await badge.evaluate((element) => element.getBoundingClientRect().right <= innerWidth)).toBe(true);
     expect(await second.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const empty = second.getByRole("heading", { name: "Nothing shared with you yet" }).locator("..");
-    const badgeBox = await badge.boundingBox();
-    const emptyBox = await empty.boundingBox();
-    if (!badgeBox || !emptyBox) throw new Error("Expected to see the profile badge and the following panel.");
-    expect(emptyBox.y - badgeBox.y - badgeBox.height).toBeCloseTo(24, 0);
+    await expect(empty).toBeVisible();
+    // The Message action can move both elements between browser calls.
+    const gap = await badge.or(empty).evaluateAll(([badgeElement, emptyPanel]) => {
+      if (!badgeElement || !emptyPanel) throw new Error("Expected to see the profile badge and the following panel.");
+      return emptyPanel.getBoundingClientRect().top - badgeElement.getBoundingClientRect().bottom;
+    });
+    expect(gap).toBeCloseTo(24, 0);
     await second.unroute(badgeRoute);
 
     await page.goto("/communities");

@@ -34,6 +34,9 @@ npx --yes pnpm@12.26.0 dev:demo
 ```
 
 Open the **Demo preview** URL printed in the terminal, ending in `/dev/demo`.
+To test browser passkeys in the local demo, open the same port at
+`http://localhost:<port>/dev/demo`. Passkeys are tied to the relying-party
+hostname. The tailnet relay can preview username and password sign-in.
 The signed-out page offers **Seed examples** and **Reset and reseed**. Then choose a
 person from the list (Dylan H, Mary B, Kyle G, Jan G, John C, Debbie N, Val M, or Lisa M)
 and choose **Enter as**. No login details are needed. A fresh seed or reset creates nine
