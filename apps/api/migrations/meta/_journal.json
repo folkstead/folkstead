@@ -407,6 +407,13 @@
       "when": 1797250274213,
       "tag": "0057_community_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1797251151833,
+      "tag": "0058_username_passkeys",
+      "breakpoints": true
     }
   ]
 }

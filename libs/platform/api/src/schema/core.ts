@@ -1,5 +1,5 @@
 import { sqliteTable, integer, text, index, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { communityRoles, communityThemes } from "#contracts/community";
+import { communityEmailPolicies, communityRoles, communityThemes } from "#contracts/community";
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
@@ -7,14 +7,14 @@ export const user = sqliteTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   emailFree: integer("email_free", { mode: "boolean" }).notNull().default(false),
+  username: text("username"),
   image: text("image"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   status: text("status", { enum: ["active", "suspended", "staged"] }).notNull().default("active"),
-});
+}, (table) => [uniqueIndex("user_username").on(table.username)]);
 
-const emailPolicies = ["verified-email-required", "no-email-required"] as const;
-export type CommunityEmailPolicy = (typeof emailPolicies)[number];
+export type CommunityEmailPolicy = (typeof communityEmailPolicies)[number];
 
 export const community = sqliteTable("community", {
   id: text("id").primaryKey(),
@@ -25,7 +25,7 @@ export const community = sqliteTable("community", {
   theme: text("theme", { enum: communityThemes }).notNull(),
   chatHistory: text("chat_history", { enum: ["all", "after-join"] }).notNull().default("all"),
   timeZone: text("time_zone").notNull().default("UTC"),
-  emailPolicy: text("email_policy", { enum: emailPolicies }).notNull().default("verified-email-required"),
+  emailPolicy: text("email_policy", { enum: communityEmailPolicies }).notNull().default("verified-email-required"),
   // JSON text of the owner's feature choices, kept plain so it moves to PostgreSQL unchanged.
   featureSwitches: text("feature_switches").notNull().default("{}"),
   adminPermissions: text("admin_permissions").notNull().default("{}"),

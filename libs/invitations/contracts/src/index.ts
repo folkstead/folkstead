@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { chatHistoryAccessSchema, displayNameSchema } from "#contracts/community";
 import { createOperationSchema } from "#contracts/create-operation";
+import { newPasswordSchema, usernameSchema } from "#contracts/account";
 
 export const issueInvitationSchema = z.object({
   email: z.email().max(254).trim().transform((email) => email.toLowerCase()),
@@ -17,6 +18,13 @@ const recipientLabelSchema = z.string().trim().min(1).max(80);
 export const generateUnboundInvitationSchema = z.strictObject({
   operationId: createOperationSchema.shape.operationKey,
   recipientLabel: recipientLabelSchema.optional(),
+});
+
+export const invitationRegistrationSchema = z.strictObject({
+  enrollmentKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  username: usernameSchema,
+  password: newPasswordSchema,
+  acceptance: acceptInvitationSchema,
 });
 
 const invitationDetailsSchema = z.object({
@@ -42,6 +50,11 @@ export const invitationsSchema = z.array(invitationSchema);
 export const generatedInvitationSchema = z.object({
   invitation: boundInvitationSchema,
   url: z.url(),
+});
+
+export const generatedUnboundInvitationSchema = z.object({
+  invitation: unboundInvitationSchema,
+  url: z.url().optional(),
 });
 
 export const invitationPreviewSchema = z.object({

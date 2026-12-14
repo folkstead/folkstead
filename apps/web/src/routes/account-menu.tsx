@@ -9,7 +9,7 @@ import { useDisclosure } from "../menu";
 import { InlineError } from "@folkstead/ui/controls";
 
 /** Who is signed in, and the account actions that do not belong in the page header. Communities live in the switcher. */
-export function AccountMenu({ email }: { email: string | null }) {
+export function AccountMenu({ email, accountId }: { email: string | null; accountId: string }) {
   const href = useRouterState({ select: (state) => state.location.href });
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
   const { pending, error, signOut } = useSignOut();
@@ -19,15 +19,15 @@ export function AccountMenu({ email }: { email: string | null }) {
   const debug = useDebugLinks();
   const version = import.meta.env.VITE_FOLKSTEAD_APP_VERSION;
   // Staff are known to the server only; ask when the menu opens, and show the item to nobody else.
-  const [staff, setStaff] = useState<{ email: string | null; staff: boolean }>();
+  const [staff, setStaff] = useState<{ accountId: string; staff: boolean }>();
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
     void api("/api/staff/session", staffSessionSchema, { signal: controller.signal, cache: "no-store" })
-      .then((session) => setStaff({ email, staff: session.staff })).catch(() => undefined);
+      .then((session) => setStaff({ accountId, staff: session.staff })).catch(() => undefined);
     return () => controller.abort();
-  }, [open, email]);
-  const isStaff = staff?.email === email && staff.staff;
+  }, [open, accountId]);
+  const isStaff = staff?.accountId === accountId && staff.staff;
   return (
     <>
       <div className="account-menu" ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
@@ -49,6 +49,7 @@ export function AccountMenu({ email }: { email: string | null }) {
           <p className="account-identity"><span className="meta">{email === null ? "Signed in" : "Signed in as"}</span>{email !== null && <span>{email}</span>}</p>
           <Link to="/account/usual-times">Usual Times</Link>
           <Link to="/account/notifications">Notifications</Link>
+          <Link to="/account/sign-in">Sign-in Methods</Link>
           <Link to="/help">Help</Link>
           {isStaff && <Link to="/staff/reports">Staff Reports</Link>}
           {isStaff && <Link to="/staff/communities">Staff Communities</Link>}

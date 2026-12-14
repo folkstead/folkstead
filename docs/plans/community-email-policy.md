@@ -366,6 +366,23 @@ existing verified-email account, and an email-free member adding and verifying
 an address before joining a second community that requires one. Check passkey
 backup on a real Android device or document any WebView limitation.
 
+**Reference** Virtue Crew uses a single-use invitation to create a username
+and password. Its form accepts three to 32 letters, digits, dashes, or
+underscores. Folkstead uses the same input shape after Unicode normalization
+and case folding. The username is private to the account holder, and each
+community has a separate display name. The email-free browser journey verifies
+these behaviors through admission, a Meetup, and a second community.
+[Invitation and sign-in screen](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/auth.tsx)
+· [Username validation](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/input.ts)
+· [Invitation redemption](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/auth.ts)
+
+**Passkey verification limits** Chromium uses virtual authenticators to cover
+enrollment, backup sign-in, lost-key removal, and ending other sessions. The
+Android WebView and Credential Manager have no physical-device verification.
+The native app offers password sign-in and directs members to a supported
+browser to manage passkeys. Verify the public relying-party hostname and
+certificate before a deployment.
+
 ### Slice 2 · Reset link from an owner or admin
 
 - **Status:** proposed

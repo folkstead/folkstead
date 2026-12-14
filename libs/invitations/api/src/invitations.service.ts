@@ -86,6 +86,17 @@ export function requireInvitationRecipient(link: InvitationLink, verifiedEmail: 
   if (verifiedEmail === null || isPlaceholderEmail(verifiedEmail) || link.email !== verifiedEmail.toLowerCase()) throw missing();
 }
 
+export function requireEmailFreeInvitation(db: Pick<Database, "select">, link: InvitationLink, now: Date) {
+  requirePendingInvitation(link, now);
+  if (link.email !== null || db.select({ policy: community.emailPolicy }).from(community)
+    .where(eq(community.id, link.communityId)).get()?.policy !== "no-email-required") throw missing();
+}
+
+function projectPreview(link: InvitationLink): InvitationPreview {
+  const { name, purpose, guidelines, chatHistory, features } = link;
+  return featureEnabled(features, "chat") ? { name, purpose, guidelines, chatHistory } : { name, purpose, guidelines };
+}
+
 function requireEligibleRecipient(db: Pick<Database, "select">, link: InvitationLink, accountId: string, now: Date) {
   requirePendingInvitation(link, now);
   const account = accountEligibleToJoin(db, link.communityId, accountId);
@@ -156,7 +167,7 @@ export class InvitationsService {
     return { invitation: projectBound(created, email), url: this.linkUrl(token) };
   }
 
-  /** Internal until the owner policy control ships. Revoke a lost link before creating one with a new operation ID. */
+  /** Revoke a lost link before creating one with a new operation ID. */
   generateUnbound(accountId: string, communityId: string, input: GenerateUnboundInvitation): { invitation: UnboundInvitation; url?: string } {
     const { operationId, recipientLabel = null } = validation(generateUnboundInvitationSchema, input);
     return this.db.transaction((tx) => {
@@ -213,8 +224,13 @@ export class InvitationsService {
   preview(accountId: string, token: string): InvitationPreview {
     const link = invitationByToken(this.db, token);
     requireEligibleRecipient(this.db, link, accountId, new Date());
-    const { name, purpose, guidelines, chatHistory, features } = link;
-    return featureEnabled(features, "chat") ? { name, purpose, guidelines, chatHistory } : { name, purpose, guidelines };
+    return projectPreview(link);
+  }
+
+  enrollmentPreview(token: string): InvitationPreview {
+    const link = invitationByToken(this.db, token);
+    requireEmailFreeInvitation(this.db, link, new Date());
+    return projectPreview(link);
   }
 
   accept(accountId: string, token: string, acceptance: AcceptInvitation) {

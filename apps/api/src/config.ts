@@ -20,6 +20,14 @@ export interface AppConfig {
   attendanceNoticeDelayMs?: number;
 }
 
+export function demoPasskeyOrigin(config: AppConfig) {
+  if (!config.local || !config.demo) return undefined;
+  const origin = new URL(config.origin);
+  if (origin.hostname !== "127.0.0.1") return undefined;
+  origin.hostname = "localhost";
+  return origin.origin;
+}
+
 const releaseNativeOrigin = "https://android.folkstead.app";
 const debugNativeOrigin = "http://localhost";
 

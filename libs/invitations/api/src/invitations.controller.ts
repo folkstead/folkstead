@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { acceptInvitationSchema, issueInvitationSchema } from "#invitations/contracts";
+import { acceptInvitationSchema, generateUnboundInvitationSchema, issueInvitationSchema } from "#invitations/contracts";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { InvitationsService } from "./invitations.service.js";
 
@@ -30,6 +30,11 @@ export class InvitationsController {
   @HttpCode(204)
   revoke(@Req() request: Request, @Param("id") id: string, @Param("invitationId") invitationId: string) {
     this.invitations.revoke(platformAccount(request).id, id, invitationId);
+  }
+
+  @Post("communities/:id/invitations/generate-unbound")
+  generateUnbound(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.invitations.generateUnbound(platformAccount(request).id, id, validation(generateUnboundInvitationSchema, body));
   }
 
   @Post("communities/:id/invitations/:invitationId/retry")

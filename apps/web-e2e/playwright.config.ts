@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const port = z.coerce.number().int().min(1).max(65_535);
 const webPort = port.parse(process.env.FOLKSTEAD_E2E_WEB_PORT ?? 5273);
 const apiPort = port.parse(process.env.FOLKSTEAD_E2E_API_PORT ?? 3273);
-const origin = "http://127.0.0.1:" + webPort;
+const origin = "http://localhost:" + webPort;
 const dataDirectory = process.env.FOLKSTEAD_E2E_DATA_DIR;
 if (!dataDirectory) throw new Error("Run the Playwright suite with pnpm e2e.");
 

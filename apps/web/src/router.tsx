@@ -29,6 +29,7 @@ import { NotificationsPage } from "./routes/notifications";
 import { reconcileBrowserPush } from "./notifications/browser-push";
 import { usePushFocus } from "./notifications/push-focus";
 import { AuthPage } from "./routes/auth";
+import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
 import { CommunityFrame } from "./routes/community-frame";
 import { CommunitySwitcher } from "./routes/community-switcher";
 import { discussionRoutes } from "#discussions/web/shell";
@@ -193,7 +194,7 @@ function TopBar({ session, current, titles }: { session: AccountSession | undefi
             {action}
             <nav className="account-nav" aria-label="Account">
               <DisplayModeControl />
-              <AccountMenu key={session.id} email={session.email} />
+              <AccountMenu key={session.id} email={session.email} accountId={session.id} />
             </nav>
           </> : <>
             {action}
@@ -290,7 +291,7 @@ const coreReturns: readonly SignInReturn[] = [
 ];
 
 /** Every page sign-in may return to: the core pages and each area's own, whatever any community has switched off. */
-const signInReturns: readonly SignInReturn[] = [...coreReturns, ...areaSignInReturns];
+const signInReturns: readonly SignInReturn[] = [...coreReturns, { accepts: (destination) => destination === "/account/sign-in" }, ...areaSignInReturns];
 
 function nextSearch(search: Record<string, unknown>): { next?: string } {
   const next = search.next;
@@ -380,7 +381,9 @@ const secure = createRoute({
         const helpDestination = location.pathname + (location.hash ? "#" + location.hash : "");
         const next = helpReturn.test(helpDestination) ? helpDestination
           : location.pathname + keptQuery(location.pathname, new URLSearchParams(location.searchStr));
-        redirect({ to: "/sign-in", search: nextSearch({ next }), throw: true });
+        // Keep the verification proof in the fragment across sign-in, outside server request URLs.
+        const hash = next === "/account/sign-in" && verifyEmailFragment.test(location.hash) ? location.hash : undefined;
+        redirect({ to: "/sign-in", search: nextSearch({ next }), ...(hash ? { hash } : {}), throw: true });
       }
       throw error;
     }
@@ -416,6 +419,17 @@ const notifications = createRoute({
   getParentRoute: () => secure,
   path: "/account/notifications",
   component: function Notifications() { return <NotificationsPage key={notifications.useRouteContext().session.id} />; },
+});
+
+const signInSettings = createRoute({
+  getParentRoute: () => secure,
+  path: "/account/sign-in",
+  loader: ({ abortController }) => loadSignInSettings(abortController.signal),
+  component: function SignInSettingsRoute() {
+    const hash = useRouterState({ select: (state) => state.location.hash });
+    const token = verifyEmailFragment.test(hash) ? new URLSearchParams(hash).get("verifyEmail") ?? undefined : undefined;
+    return <SignInSettings key={signInSettings.useRouteContext().session.id} current={signInSettings.useLoaderData()} token={token} />;
+  },
 });
 
 const help = createRoute({
@@ -545,10 +559,17 @@ const invitation = createRoute({
   path: "/invitations/$token",
   loader: async ({ params, abortController }) => {
     if (!/^[\w-]+$/.test(params.token)) return null;
+    const path = "/api/invitations/" + encodeURIComponent(params.token);
+    const options = { signal: abortController.signal };
     try {
-      return await api("/api/invitations/" + encodeURIComponent(params.token), invitationPreviewSchema, { signal: abortController.signal });
+      return { enrollment: false, preview: await api(path, invitationPreviewSchema, options) };
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
+        try {
+          return { enrollment: true, preview: await api(path + "/enrollment", invitationPreviewSchema, options) };
+        } catch (previewError) {
+          if (!(previewError instanceof ApiError) || previewError.status !== 404) throw previewError;
+        }
         redirect({ to: "/sign-in", search: { next: "/invitations/" + params.token }, throw: true });
       }
       if (error instanceof ApiError && error.status === 404) return null;
@@ -557,10 +578,10 @@ const invitation = createRoute({
   },
   component: function Invitation() {
     const { token } = invitation.useParams();
-    const preview = invitation.useLoaderData();
+    const available = invitation.useLoaderData();
     const setNotice = useContext(NoticeContext);
-    return preview
-      ? <JoinPage key={token} token={token} preview={preview} onJoined={() => setNotice("You joined the community.")} />
+    return available
+      ? <JoinPage key={token} token={token} {...available} onJoined={() => setNotice("You joined the community.")} />
       : <InvitationUnavailable token={token} />;
   },
 });
@@ -588,7 +609,7 @@ const communityAdmin = communityAdminRoute(community);
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, help, community.addChildren([
+    secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, signInSettings, help, community.addChildren([
       home, communityHelp, legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
       ...discussionRoutes(community), ...meetupRoutes(community, messageMemberAction), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting, attendancePrivacy] }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),

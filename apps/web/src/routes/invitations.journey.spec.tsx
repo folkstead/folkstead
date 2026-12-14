@@ -12,7 +12,7 @@ it("offers the same generic invitation help for unavailable links, without commu
 });
 
 it("carries invitation links through sign-in and account creation", async () => {
-  mockApi(() => new Response(null, { status: 401 }));
+  mockApi((url) => new Response(null, { status: url.endsWith("/enrollment") ? 404 : 401 }));
   await visit("/invitations/welcome-recipient");
   expect(container.querySelector("h1")?.textContent).toBe("Your people are here.");
   const signupLink = container.querySelector('a[href^="/sign-up?"]');

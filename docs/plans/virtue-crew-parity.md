@@ -137,7 +137,7 @@ Source: `server/src/auth.ts`, `server/src/google-auth.ts`, `client/src/auth.tsx`
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| A1 | Sign in with a username and password; email is optional | Verified-email sign-in and internal email-free admission through an unbound link | Partial | [Sign-in options](community-email-policy.md#sign-in-options) Slice 1: a username and password with no email (decisions 6 and 48) |
+| A1 | Sign in with a username and password; email is optional | Username and password from an email-optional invitation, plus optional verified email and browser passkeys | Done | [Username and password without an email](community-email-policy.md#slice-1--username-and-password-without-an-email) |
 | A2 | Sign in with Google; register from an invitation; connect Google to an existing account | None | Missing | [Sign-in options](community-email-policy.md#sign-in-options) Slice 3 |
 | A3 | An admin generates a 24-hour password reset link | Self-service reset by email | Partial | [Sign-in options](community-email-policy.md#sign-in-options) Slice 2: a reset link from an owner or admin, in one narrow case (decision 42) |
 | A4 | Sign-in attempts are rate limited | Rate limited outside local runs | Done | |
@@ -152,7 +152,7 @@ Source: `server/src/members.ts`, `client/src/setup.tsx`, `client/src/crew-inform
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| J1 | Single-use invitation links that expire after seven days, with the recipient's name kept for admins | Email-bound invitations and internal unbound links with seven-day expiry and an optional admin-only label | Partial | [Slice 7](community-email-policy.md#slice-7--unbound-invitation-links) adds the internal path. [Slice 1](community-email-policy.md#slice-1--username-and-password-without-an-email) exposes unbound creation with the owner control. |
+| J1 | Single-use invitation links that expire after seven days, with the recipient's name kept for admins | Email-bound invitations and unbound links with seven-day expiry and an optional admin-only label | Done | [Slice 7](community-email-policy.md#slice-7--unbound-invitation-links) adds the internal path. [Slice 1](community-email-policy.md#slice-1--username-and-password-without-an-email) exposes unbound creation with the owner control. |
 | J2 | An admin creates a member without an invitation | None | Missing | [Community Admin](community-admin.md) Slice 12 (decision 22) |
 | J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Display name and guidelines on joining; a usual-times reminder; a Home card and profile prompts for [required profile fields](profile-fields.md#slice-c--required) | Partial | A guided setup, once profile fields and notifications exist |
 | J4 | About pages: welcome, Crew Code, and commitment | Purpose, guidelines, and a welcome page | Partial | [Help and community pages](help-and-community-pages.md) Slice 3 |

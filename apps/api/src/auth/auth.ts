@@ -1,12 +1,20 @@
 import { betterAuth } from "better-auth";
+import { passkey } from "@better-auth/passkey";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { verifyJWT } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import type { AppConfig } from "../config.js";
+import { demoPasskeyOrigin } from "../config.js";
 import type { AppDatabase } from "../db/database.js";
 import { user } from "#platform/api/schema";
 import { findActivePlatformAccount, isPlaceholderEmail } from "#platform/api";
 import type { MailService } from "#platform/api";
+import { signInMethods } from "./sign-in-methods.js";
+
+const verificationClaims = z.object({ email: z.string(), updateTo: z.string().optional() });
+const passkeyOptionsUser = z.object({ name: z.string(), displayName: z.string() }).passthrough();
 
 export function createAuth(
   config: AppConfig,
@@ -15,30 +23,58 @@ export function createAuth(
   runInBackground: (task: Promise<unknown>) => void,
 ) {
   const accountStatus = (id: string) => db.select({ status: user.status }).from(user).where(eq(user.id, id)).get()?.status;
+  const localPasskeyOrigin = demoPasskeyOrigin(config);
 
   return betterAuth({
     appName: "Folkstead",
     baseURL: config.origin,
     secret: config.secret,
     database: drizzleAdapter(db, { provider: "sqlite" }),
-    trustedOrigins: [config.origin, ...config.nativeOrigins],
+    trustedOrigins: [config.origin, ...config.nativeOrigins, ...(localPasskeyOrigin ? [localPasskeyOrigin] : [])],
     logger: { disabled: true },
     advanced: { ...(config.demo ? { cookiePrefix: config.demo.cookiePrefix } : {}), useSecureCookies: !config.local, backgroundTasks: { handler: runInBackground } },
     rateLimit: { enabled: !config.local },
+    plugins: [
+      signInMethods(db, config, mail),
+      passkey({
+        rpID: new URL(localPasskeyOrigin ?? config.origin).hostname,
+        authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        advanced: { webAuthnChallengeCookie: (config.demo?.cookiePrefix ?? "better-auth") + ".passkey_challenge" },
+      }),
+    ],
     session: { cookieCache: { enabled: false } },
     user: { additionalFields: { status: { type: ["active", "suspended", "staged"], input: false, defaultValue: "active" } } },
     hooks: {
-      after: createAuthMiddleware((ctx): Promise<void | { user: { email: null } }> => {
+      after: createAuthMiddleware(async (ctx) => {
         const data: unknown = ctx.context.returned;
-        if (typeof data !== "object" || data === null || !("user" in data)) return Promise.resolve();
+        if (typeof data !== "object" || data === null || !("user" in data)) return;
+        if (ctx.path === "/passkey/generate-register-options") {
+          const parsed = passkeyOptionsUser.safeParse(data.user);
+          if (parsed.success) {
+            const { name, displayName } = parsed.data;
+            if (isPlaceholderEmail(name) || isPlaceholderEmail(displayName)) {
+              return ctx.json({ ...data, user: {
+                ...parsed.data,
+                name: isPlaceholderEmail(name) ? "Folkstead account" : name,
+                displayName: isPlaceholderEmail(displayName) ? "Folkstead account" : displayName,
+              } });
+            }
+          }
+        }
         const account = data.user;
         if (typeof account === "object" && account !== null && "email" in account
           && typeof account.email === "string" && isPlaceholderEmail(account.email)) {
-          return Promise.resolve(ctx.json({ ...data, user: { ...account, email: null } }));
+          return ctx.json({ ...data, user: { ...account, email: null } });
         }
-        return Promise.resolve();
       }),
-      before: createAuthMiddleware((ctx): Promise<void | { status: boolean; message?: string }> => {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/verify-email" && typeof ctx.query?.token === "string") {
+          const payload = verificationClaims.safeParse(await verifyJWT<unknown>(ctx.query.token, config.secret));
+          if (payload.success && (isPlaceholderEmail(payload.data.email)
+            || (payload.data.updateTo !== undefined && isPlaceholderEmail(payload.data.updateTo)))) {
+            throw new APIError("BAD_REQUEST", { code: "INVALID_TOKEN", message: "Invalid token" });
+          }
+        }
         const body: unknown = ctx.body;
         const email = typeof body === "object" && body !== null && "email" in body ? body.email : undefined;
         if (typeof email === "string" && isPlaceholderEmail(email)) {
@@ -48,12 +84,11 @@ export function createAuth(
           if (ctx.path === "/sign-in/email") {
             throw new APIError("UNAUTHORIZED", { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
           }
-          if (ctx.path === "/send-verification-email") return Promise.resolve(ctx.json({ status: true }));
+          if (ctx.path === "/send-verification-email") return ctx.json({ status: true });
           if (ctx.path === "/request-password-reset") {
-            return Promise.resolve(ctx.json({ status: true, message: "If this email exists in our system, check your email for the reset link" }));
+            return ctx.json({ status: true, message: "If this email exists in our system, check your email for the reset link" });
           }
         }
-        return Promise.resolve();
       }),
     },
     emailAndPassword: {

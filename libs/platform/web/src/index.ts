@@ -5,7 +5,7 @@
 export { accountChange, accountHeaders, forgetAccount, reloadOnAccountChange, rememberAccount, withAccountQuery } from "./account";
 export { accountStorageKey, ApiError, api, apiAction, communityPath, jsonPost, sessionSchema } from "./api";
 export type { AccountSession } from "./api";
-export { auth } from "./auth-client";
+export { auth, authFetchOptions, browserPasskeys } from "./auth-client";
 export { displayModes, setDisplayMode, startDisplayMode, useDisplayMode } from "./display-mode";
 export type { DisplayMode } from "./display-mode";
 export { launchSlug, rememberedCommunityId, rememberLastCommunity } from "./last-community";

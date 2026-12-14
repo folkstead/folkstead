@@ -12,6 +12,7 @@ it("registers every route under its id and path", () => {
     "/secure /",
     "/secure/ /",
     "/secure/account/notifications /account/notifications",
+    "/secure/account/sign-in /account/sign-in",
     "/secure/account/usual-times /account/usual-times",
     "/secure/c/$slug /c/$slug",
     "/secure/c/$slug/admin /c/$slug/admin",

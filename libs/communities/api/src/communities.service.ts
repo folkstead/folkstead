@@ -15,11 +15,11 @@ import { community, membership } from "#platform/api/schema";
 import type { CommunityEmailPolicy } from "#platform/api/schema";
 
 function project(row: { community: typeof community.$inferSelect; membership: typeof membership.$inferSelect; logo?: { storageKey: string } | null }): Community {
-  const { id, slug, name, purpose, guidelines, theme, timeZone } = row.community;
+  const { id, slug, name, purpose, guidelines, theme, timeZone, emailPolicy } = row.community;
   const logoVersion = row.logo ? communityLogoVersion(row.logo.storageKey) : undefined;
   const { displayName, role } = row.membership;
   return {
-    id, slug, name, purpose, guidelines, theme, timeZone, hasLogo: Boolean(row.logo), logoVersion,
+    id, slug, name, purpose, guidelines, theme, timeZone, emailPolicy, hasLogo: Boolean(row.logo), logoVersion,
     features: communityFeatures(row.community), tabOrder: storedTabOrder(row.community),
     membership: { displayName, role, ...(role === "admin" ? { adminPermissions: storedAdminPermissions(row.community) } : {}) },
   };
@@ -120,14 +120,18 @@ export class CommunitiesService {
     return project(this.memberships.requireBySlug(accountId, slug));
   }
 
-  /** Internal owner operation until email-free sign-in is available. */
+  emailPolicy(accountId: string, id: string) {
+    return this.memberships.require(accountId, id, "owner").community.emailPolicy;
+  }
+
   updateEmailPolicy(accountId: string, id: string, emailPolicy: CommunityEmailPolicy, expectedPolicy: CommunityEmailPolicy) {
     return this.db.transaction((tx) => {
       const access = this.memberships.require(accountId, id, "owner");
       if (emailPolicy === "verified-email-required") requireVerifiedEmail(tx, accountId);
-      if (access.community.emailPolicy === emailPolicy) return;
+      if (access.community.emailPolicy === emailPolicy) return emailPolicy;
       if (access.community.emailPolicy !== expectedPolicy) throw settingsConflict();
       tx.update(community).set({ emailPolicy }).where(eq(community.id, id)).run();
+      return emailPolicy;
     }, { behavior: "immediate" });
   }
 

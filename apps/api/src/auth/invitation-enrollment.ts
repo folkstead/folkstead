@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { ConflictException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, count, eq, gt, inArray, isNull, lte } from "drizzle-orm";
-import { invitation, invitationByToken, invitationEnrollment, InvitationsService, requireInvitationRecipient, requirePendingInvitation } from "#invitations/api";
+import { invitation, invitationByToken, invitationEnrollment, InvitationsService, requireEmailFreeInvitation, requireInvitationRecipient, requirePendingInvitation } from "#invitations/api";
 import type { AcceptInvitation } from "#invitations/contracts";
 import { AUTH, DATABASE, findActivePlatformAccount, isPlaceholderEmail, placeholderEmail } from "#platform/api";
 import type { Database } from "#platform/api";
@@ -30,7 +30,7 @@ function keyHash(key: string) {
 function readEnrollment(db: Pick<Database, "select">, key: EnrollmentKey, now: Date) {
   const link = invitationByToken(db, key.invitationToken);
   const found = db.select({
-    accountId: user.id, status: user.status,
+    accountId: user.id, status: user.status, username: user.username,
     admittedAt: invitationEnrollment.admittedAt, passwordHash: account.password,
   }).from(invitationEnrollment)
     .innerJoin(user, eq(user.id, invitationEnrollment.accountId))
@@ -63,6 +63,8 @@ function purgeExpiredEnrollments(db: Pick<Database, "select" | "delete">, now: D
 /** Internal registration only. Invitation and enrollment secrets must stay out of logs. */
 @Injectable()
 export class InvitationEnrollment {
+  private passwordOperations = 0;
+
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(AUTH) private readonly auth: PlatformAuth,
@@ -73,18 +75,21 @@ export class InvitationEnrollment {
     this.db.transaction((tx) => { purgeExpiredEnrollments(tx, new Date()); }, { behavior: "immediate" });
   }
 
-  reserve(key: EnrollmentKey) {
+  reserve(key: EnrollmentKey, emailFree = false) {
     const enrollmentHash = keyHash(key.enrollmentKey);
     this.db.transaction((tx) => {
       const now = new Date();
       const link = invitationByToken(tx, key.invitationToken);
-      requirePendingInvitation(link, now);
-
       const previous = tx.select().from(invitationEnrollment).where(eq(invitationEnrollment.keyHash, enrollmentHash)).get();
       if (previous) {
         if (previous.invitationId !== link.id || !previous.accountId || previous.expiresAt <= now) throw missingEnrollment();
+        if (emailFree && previous.admittedAt) return;
+        if (emailFree) requireEmailFreeInvitation(tx, link, now);
+        else requirePendingInvitation(link, now);
         return;
       }
+      if (emailFree) requireEmailFreeInvitation(tx, link, now);
+      else requirePendingInvitation(link, now);
 
       const recent = tx.select({ total: count() }).from(invitationEnrollment).where(and(
         eq(invitationEnrollment.invitationId, link.id), gt(invitationEnrollment.expiresAt, now),
@@ -106,13 +111,15 @@ export class InvitationEnrollment {
     }, { behavior: "immediate" });
   }
 
-  async writeInitialPassword(key: EnrollmentKey, password: string) {
+  async writeInitialPassword(key: EnrollmentKey, password: string, retry = false) {
     const { password: passwords } = await this.auth.$context;
     if (password.length < passwords.config.minPasswordLength || password.length > passwords.config.maxPasswordLength) {
       throw new HttpException({ code: "INVALID_PASSWORD_LENGTH" }, HttpStatus.BAD_REQUEST);
     }
     const checkedAt = new Date();
-    requireStaged(readEnrollment(this.db, key, checkedAt), checkedAt);
+    const checked = readEnrollment(this.db, key, checkedAt);
+    if (retry && checked.passwordHash) return;
+    requireStaged(checked, checkedAt);
     const passwordHash = await passwords.hash(password);
 
     this.db.transaction((tx) => {
@@ -120,6 +127,7 @@ export class InvitationEnrollment {
       // Hashing can finish after another attempt admits the account. Resolve
       // the enrollment again in the same transaction as the credential write.
       const enrollment = readEnrollment(tx, key, now);
+      if (retry && enrollment.passwordHash) return;
       requireStaged(enrollment, now);
       if (enrollment.passwordHash) throw new ConflictException({ code: "INITIAL_CREDENTIAL_EXISTS" });
       tx.insert(account).values({
@@ -131,7 +139,7 @@ export class InvitationEnrollment {
 
   // Only trusted application code can supply a verified address. Passing null
   // requires an unbound link and a community that allows email-free admission.
-  async admit(key: EnrollmentKey, password: string, verifiedRecipientEmail: string | null, acceptance: AcceptInvitation) {
+  async admit(key: EnrollmentKey, password: string, verifiedRecipientEmail: string | null, acceptance: AcceptInvitation, username?: string) {
     const email = verifiedRecipientEmail?.toLowerCase() ?? null;
     if (email !== null && isPlaceholderEmail(email)) throw missingEnrollment();
     const { password: passwords } = await this.auth.$context;
@@ -147,15 +155,23 @@ export class InvitationEnrollment {
       requireInvitationRecipient(link, email);
       if (accountId !== checked.accountId || enrollment.passwordHash !== checked.passwordHash) throw missingEnrollment();
       if (enrollment.admittedAt) {
-        if (findActivePlatformAccount(tx, accountId)?.email !== email) throw missingEnrollment();
+        const active = findActivePlatformAccount(tx, accountId);
+        if (!active || (username === undefined ? active.email !== email : enrollment.username !== username)) throw missingEnrollment();
         return { accountId, communityId: link.communityId, slug: link.slug };
       }
       requireStaged(enrollment, now);
+      if (username !== undefined) {
+        requireEmailFreeInvitation(tx, link, now);
+        if (tx.select({ id: user.id }).from(user).where(eq(user.username, username)).get()) {
+          throw new ConflictException({ code: "USERNAME_TAKEN", fieldErrors: { username: ["Choose another username."] } });
+        }
+      }
       if (email !== null && tx.select({ id: user.id }).from(user).where(eq(user.email, email)).get()) {
         throw new ConflictException({ code: "EMAIL_ALREADY_REGISTERED" });
       }
       const activated = tx.update(user).set({
         status: "active", email: email ?? placeholderEmail(accountId), emailVerified: email !== null, emailFree: email === null, updatedAt: now,
+        ...(username === undefined ? {} : { username }),
       })
         .where(and(eq(user.id, accountId), eq(user.status, "staged"))).run();
       if (activated.changes !== 1) throw missingEnrollment();
@@ -169,5 +185,22 @@ export class InvitationEnrollment {
     }, { behavior: "immediate" });
     this.invitations.wakeAfterAcceptance(result.communityId);
     return result;
+  }
+
+  async register(key: EnrollmentKey, username: string, password: string, acceptance: AcceptInvitation) {
+    // The invitation limits new reservations. Bound simultaneous hashing even when
+    // clients retry a valid reservation or use different invitations.
+    if (this.passwordOperations >= 4) {
+      throw new HttpException({ code: "ENROLLMENT_LIMIT_REACHED" }, HttpStatus.TOO_MANY_REQUESTS);
+    }
+    this.passwordOperations++;
+    try {
+      this.reserve(key, true);
+      await this.writeInitialPassword(key, password, true);
+      const { slug } = await this.admit(key, password, null, acceptance, username);
+      return { slug };
+    } finally {
+      this.passwordOperations--;
+    }
   }
 }

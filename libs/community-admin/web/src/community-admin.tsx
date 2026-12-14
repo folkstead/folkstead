@@ -9,7 +9,7 @@ import { ChevronIcon, Chip, PageHeader, UnreadCount } from "@folkstead/ui/contro
 import { PageAncestorsContext } from "@folkstead/ui/page-title";
 import type { PageAncestor } from "@folkstead/ui/page-title";
 import { IconTile, PanelHeading } from "@folkstead/ui/icons";
-import { ChatHistoryForm, MilestoneCelebrationsForm } from "./community-settings";
+import { ChatHistoryForm, EmailPolicyForm, MilestoneCelebrationsForm } from "./community-settings";
 import { NotificationLimit } from "./notification-limit";
 
 const adminSections = [
@@ -81,7 +81,8 @@ export function PrivacyAndAccessPage({ community, chatHistory }: { community: Co
       {community.membership.role === "owner" && <NotificationLimit key={community.id} communityId={community.id} name={community.name} />}
       <section className="panel admin-prose">
         <PanelHeading icon="users"><h2>Joining the Community</h2></PanelHeading>
-        <p>Membership is invite-only. People with a valid invitation and a verified email address matching the invitation can read the community name, purpose, and guidelines before they join.</p>
+        <p>Membership is invite-only. People with a valid invitation can read the community name, purpose, and guidelines once they meet its joining requirements.</p>
+        {community.membership.role === "owner" && community.emailPolicy && <EmailPolicyForm community={community} emailPolicy={community.emailPolicy} />}
         <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Members &amp; Invitations</Link></p>
       </section>
       <section className="panel admin-prose">
