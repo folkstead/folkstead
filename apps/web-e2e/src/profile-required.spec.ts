@@ -8,7 +8,10 @@ const phone = "Mobile phone";
 const town = "Home town";
 
 async function addRequired(page: Page, kind: "phone" | "text", name: string) {
-  await page.getByRole("region", { name: "Widget Toolbox" }).getByRole("button", { name: "Add " + kind, exact: true }).press("Enter");
+  const add = page.getByRole("region", { name: "Widget Toolbox" }).getByRole("button", { name: "Add " + kind, exact: true });
+  // The inspector closes before the settings refresh re-enables the toolbox.
+  await expect(add).toBeEnabled();
+  await add.press("Enter");
   const inspector = page.getByRole("dialog");
   await expect(inspector.getByRole("heading", { name: "Add " + (kind === "phone" ? "Phone" : "Text") + " Field", exact: true })).toBeVisible();
   await inspector.getByLabel("Field name", { exact: true }).fill(name);
