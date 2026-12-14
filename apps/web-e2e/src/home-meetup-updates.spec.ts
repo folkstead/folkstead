@@ -294,3 +294,31 @@ test("Meetups screens hold their layout at desktop and phone widths", async ({ p
   if (!last || !bar) throw new Error("Expected the last panel and the navigation to be visible");
   expect(last.y + last.height).toBeLessThanOrEqual(bar.y);
 });
+
+test("featured meetup titles lead sections while linked community titles keep their weight", async ({ page }) => {
+  await signUp(page, "hierarchy-owner@example.test");
+  await createCommunity(page, "Hierarchy Garden", "Owner");
+  const community = await resolve(page, "Hierarchy Garden");
+  const events = meetups(page, community.id);
+  const id = await events.propose("Garden gathering");
+  await events.transition(id, "confirm");
+  await page.goto(`/c/${community.slug}/home`);
+  const title = page.getByText("Garden gathering", { exact: true });
+  const section = page.getByRole("heading", { name: "Needs Your Reply", exact: true });
+  await expect(title).toHaveCSS("font-size", "24px");
+  await expect(title).toHaveCSS("font-weight", "700");
+  await expect(section).toHaveCSS("font-size", "20px");
+  await page.goto(`/c/${community.slug}/meetups`);
+  const featured = page.locator(".meetup-next").getByRole("heading", { name: "Garden gathering" });
+  await expect(featured).toHaveCSS("font-size", "24px");
+  await expect(featured.getByRole("link")).toHaveCSS("font-weight", "700");
+  await goToYourCommunities(page);
+  const dashboard = page.getByRole("link", { name: "Communities Dashboard", exact: true });
+  await expect(dashboard.locator(".item-title")).toHaveCSS("font-size", "17px");
+  await expect(dashboard).toHaveCSS("row-gap", "4px");
+  const card = page.locator(".community-card").getByRole("heading", { name: "Hierarchy Garden" });
+  await expect(card).toHaveCSS("font-size", "17px");
+  await expect(card).toHaveCSS("font-weight", "600");
+  await expect(card.getByRole("link")).toHaveCSS("font-weight", "600");
+  await expect(card.getByRole("link")).toHaveCSS("font-size", "17px");
+});
