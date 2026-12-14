@@ -143,20 +143,13 @@ Rules:
 
 ### Slice 4: Pin to the 2.0.0 commit
 
-- **Status:** in progress
+- **Status:** merged in #275
 - **Depends on:** Slice 3
 - **Merge:** on green
 
-Picked for a build by the user on Dec 14, 2026.
-
-**Outcome** Folkstead runs the released Upshot plan tools.
-
-The slice replaces the SHA in the `package.json` `upshot` script with the full
-commit SHA that the 2.0.0 tag points at (Decision 8), and nothing else. The
-pin stays a SHA, not the tag.
-
-**Verify** Hygiene passes at the new pin, and `plans check` passes locally
-through the script.
+Folkstead pins the released Upshot: the `upshot` script in `package.json` now
+points at `octadecimal/upshot` `v2.0.0`, commit `13c1c010`, still as a full
+SHA rather than the tag (Decision 8). Hygiene and `plans check` pass at it.
 
 ## Considered and set aside
 
