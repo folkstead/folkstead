@@ -13,5 +13,10 @@
 .notification-sample { display: grid; gap: var(--space-2); }
 .notification-sample-message { display: grid; overflow-wrap: anywhere; }
 .notification-save-status { position: absolute; inset-inline-end: 0; bottom: 0; }
+.notification-timing { border-top: 1px solid var(--border); padding-top: var(--space-4); }
+.notification-timing-times { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.notification-timing-times > .field { flex: 0 1 10rem; min-width: 0; }
+.notification-timing fieldset { margin-top: var(--space-3); }
+.notification-timing legend { margin-bottom: var(--space-2); font-weight: 600; }
 .notification-loading { display: grid; min-height: 12rem; place-items: center; }
 .notification-limit-description { display: block; }

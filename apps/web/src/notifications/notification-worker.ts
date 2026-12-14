@@ -2,21 +2,29 @@
 
 import { isDirectNotificationPath, isNotificationId } from "@folkstead/contracts/notification-path";
 
-interface Target { deviceId: string; messageId: string }
+interface Target { deviceId: string; messageId: string; timingRevision?: number }
 interface Alert { path: string; title: string; body: string }
 /** False means the server denied the current session or message. Undefined means it could not be reached. */
 type Lookup = (target: Target) => Promise<Alert | false | undefined>;
 
 function targetFrom(value: unknown): Target | undefined {
   if (!value || typeof value !== "object" || !("deviceId" in value) || !("messageId" in value)) return;
-  if (isNotificationId(value.deviceId) && isNotificationId(value.messageId)) return { deviceId: value.deviceId, messageId: value.messageId };
+  if (!isNotificationId(value.deviceId) || !isNotificationId(value.messageId)) return;
+  const { deviceId, messageId } = value;
+  if (!("timingRevision" in value)) return { deviceId, messageId };
+  const { timingRevision } = value;
+  if (typeof timingRevision === "number" && Number.isSafeInteger(timingRevision) && timingRevision >= 0) {
+    return { deviceId, messageId, timingRevision };
+  }
 }
 
-async function checkAlert({ deviceId, messageId }: Target) {
+async function checkAlert({ deviceId, messageId, timingRevision }: Target) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3_000);
   try {
-    const response = await fetch(`/api/notifications/device/${deviceId}/messages/${messageId}`, {
+    const query = new URLSearchParams({ timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone });
+    if (timingRevision !== undefined) query.set("timingRevision", String(timingRevision));
+    const response = await fetch(`/api/notifications/device/${deviceId}/messages/${messageId}?${query}`, {
       cache: "no-store", credentials: "same-origin", redirect: "error", signal: controller.signal,
     });
     if (response.status >= 400 && response.status < 500) return false;
@@ -27,7 +35,7 @@ async function checkAlert({ deviceId, messageId }: Target) {
       return { path: data.path, title: data.title, body: data.body };
     }
   } catch {
-    // A failed confirmation is eligible only for the generic offline alert.
+    // The session or its timing may have changed since this push was sent.
   } finally {
     clearTimeout(timer);
   }
@@ -38,9 +46,7 @@ export async function notificationToShow(input: unknown, lookup: Lookup, focused
   const target = targetFrom(input);
   if (!target || !input || typeof input !== "object" || !("tag" in input) || !isNotificationId(input.tag)) return;
   const alert = await lookup(target);
-  if (alert === false) return;
-  if (!alert) return { title: "Folkstead", body: "New activity", data: null, tag: input.tag };
-  if (!isDirectNotificationPath(alert.path) || await focused(alert.path)) return;
+  if (!alert || !isDirectNotificationPath(alert.path) || await focused(alert.path)) return;
   return { title: alert.title, body: alert.body, data: target, tag: input.tag };
 }
 

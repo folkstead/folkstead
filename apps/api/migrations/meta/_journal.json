@@ -421,6 +421,13 @@
       "when": 1797251556921,
       "tag": "0059_virtue_crew_import_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "6",
+      "when": 1797254433871,
+      "tag": "0060_device_notification_timing",
+      "breakpoints": true
     }
   ]
 }

@@ -112,3 +112,52 @@ test("retires the earlier browser subscription when the same browser signs in as
   expect(replacement).toBeTruthy();
   expect(replacement).not.toBe(prior);
 });
+
+test("autosaves quiet hours and pauses on this device at phone width", async ({ page }) => {
+  await stubBrowserPush(page);
+  await page.setViewportSize({ width: 320, height: 840 });
+  await signUp(page, "notifications-timing@example.test", "/account/notifications");
+  const alerts = page.getByRole("switch", { name: "Direct messages" });
+  const timing = page.getByRole("region", { name: "Notification Timing" });
+  const quiet = timing.getByRole("switch", { name: "Quiet hours" });
+  const from = timing.getByLabel("From", { exact: true });
+  const until = timing.getByLabel("Until", { exact: true });
+  await expect(alerts).toBeEnabled();
+  await expect(timing).toHaveCount(0);
+  await alerts.click();
+  await expect(quiet).not.toBeChecked();
+  await quiet.click();
+  await expect(page.getByRole("status").filter({ hasText: "Quiet hours saved." })).toBeVisible();
+  await expect(from).toHaveValue("22:00");
+  await expect(until).toHaveValue("08:00");
+  await from.fill("08:00");
+  await expect(timing.getByText("Choose two different times.")).toBeVisible();
+  await from.fill("21:30");
+  await expect(timing.getByText("Choose two different times.")).toHaveCount(0);
+  await expect(from).toBeEnabled();
+  await page.reload();
+  await expect(quiet).toBeChecked();
+  await expect(from).toHaveValue("21:30");
+
+  await page.route("**/api/notifications/device/timing", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await timing.getByRole("button", { name: "1 hour", exact: true }).click();
+  await expect(timing.getByRole("alert")).toContainText("We couldn’t save notification timing.");
+  await timing.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Notifications paused." })).toBeVisible();
+  await expect(timing.getByText("Paused until", { exact: false })).toBeVisible();
+  await timing.getByRole("button", { name: "24 hours", exact: true }).click();
+  await expect.poll(async () => {
+    const expiry = await timing.locator("time").getAttribute("datetime");
+    return Date.parse(expiry ?? "") - Date.now();
+  }).toBeGreaterThan(23 * 3_600_000);
+  await page.reload();
+  await expect(timing.getByText("Paused until", { exact: false })).toBeVisible();
+  await timing.getByRole("button", { name: "Resume now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Notifications resumed." })).toBeVisible();
+  await expect(timing.getByText("Paused until", { exact: false })).toHaveCount(0);
+  await expect(quiet).toBeChecked();
+  await quiet.click();
+  await expect(from).toHaveCount(0);
+  await expect(quiet).not.toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});

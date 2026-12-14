@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { communityThemes } from "./community.js";
+import { communityThemes, communityTimeZoneSchema } from "./community.js";
 import { isDirectNotificationPath } from "./notification-path.js";
 
 export const notificationDetails = ["full", "names", "private"] as const;
@@ -33,11 +33,32 @@ export type NotificationCommunity = z.infer<typeof notificationCommunitySchema>;
 export type NotificationPreferencesUpdate = z.infer<typeof notificationPreferencesUpdateSchema>;
 
 export const notificationEndpointSchema = z.strictObject({ endpoint: z.string().min(1).max(4096) });
-export const notificationSubscriptionSchema = notificationEndpointSchema.extend({
+export const notificationDeviceStatusInputSchema = notificationEndpointSchema.extend({ timeZone: communityTimeZoneSchema.optional() });
+export const notificationSubscriptionSchema = notificationDeviceStatusInputSchema.extend({
   expirationTime: z.number().int().positive().max(8.64e15).nullish(),
   keys: z.strictObject({ p256dh: z.string().regex(/^[\w-]{87}$/), auth: z.string().regex(/^[\w-]{22}$/) }),
 });
 export const notificationDeviceSchema = z.object({ on: z.boolean() });
+export const notificationClockSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+const quietHoursSchema = z.strictObject({ from: notificationClockSchema, until: notificationClockSchema })
+  .refine(({ from, until }) => from !== until);
+export const notificationTimingSchema = z.object({ quietHours: quietHoursSchema.nullable(), pausedUntil: z.iso.datetime().nullable() });
+export const notificationDeviceStatusSchema = z.discriminatedUnion("on", [
+  z.object({ on: z.literal(false) }),
+  z.object({ on: z.literal(true), timing: notificationTimingSchema }),
+]);
+export const notificationTimingUpdateSchema = notificationEndpointSchema.extend({
+  timeZone: communityTimeZoneSchema,
+  quietHours: quietHoursSchema.nullable().optional(),
+  pauseHours: z.union([z.literal(1), z.literal(24), z.null()]).optional(),
+}).refine(({ quietHours, pauseHours }) => (quietHours === undefined) !== (pauseHours === undefined));
+export const notificationLookupSchema = z.strictObject({
+  timingRevision: z.string().regex(/^(0|[1-9]\d*)$/).transform(Number).pipe(z.int().nonnegative()).optional(),
+  timeZone: communityTimeZoneSchema.optional(),
+});
+export type NotificationTiming = z.infer<typeof notificationTimingSchema>;
+export type NotificationTimingUpdate = z.infer<typeof notificationTimingUpdateSchema>;
+export type NotificationDeviceStatus = z.infer<typeof notificationDeviceStatusSchema>;
 export const notificationKeySchema = z.object({ publicKey: z.string() });
 export const notificationFocusSchema = notificationEndpointSchema.extend({
   tabId: z.uuid(),
