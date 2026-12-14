@@ -220,26 +220,31 @@ authorization.
 
 ### Slice 1 · Offline synthetic identities and reconciliation
 
-- **Status:** in progress
-- **Depends on:** community-admin/10, community-email-policy/5, community-email-policy/6
+- **Status:** merged in #327
+- **Depends on:** community-admin/10, community-email-policy/1, community-email-policy/5, community-email-policy/6
 - **Merge:** on green
 - **Parity:** O2, AD1
 
-Picked for a build by the user on Dec 14, 2026.
+Added an offline synthetic importer with isolated SQLite storage, locked
+credential-free accounts, and community-scoped source identity mappings. It
+preserves roles and suspensions, reconciles redacted counts, and refuses identity
+conflicts or replay before writing to an occupied target.
 
-Import a synthetic community through an offline application entry point using
-the migrated database opener and one destination transaction. Keep imported
-accounts locked and credential-free, with separate account and membership IDs
-and source mappings keyed by community, kind, and ID. Map exactly one operator
-to owner and preserve admin roles and suspended memberships.
+Rules:
 
-Reject duplicate or ambiguous identities, normalized username or email
-collisions, conflicting Google subjects, duplicate display names, existing
-target slugs, and dangling references. A dry run exercises the same writes
-and rolls back. Report counts, opaque IDs, and reason codes. Reconcile mapped,
-omitted, unresolved, and actual destination counts. Verify fresh repeatability,
-late-failure rollback, replay refusal on a populated target, two-community
-isolation, and zero outbound or scheduled work.
+- Keep imported accounts staged and credential-free. Reserve legacy emails and
+  Google subjects for collision checks. The platform account uses a placeholder
+  address. The sole active operator becomes owner, admins keep their role, and
+  inactive source memberships become suspended.
+- Normalize imported usernames with the sign-in contract and reserve them in the
+  platform account's unique username index as part of the import transaction.
+- Resolve a source member by destination community, source kind, and source ID.
+  Resolve the separate platform account through that community's mapped membership.
+- Write and reconcile in the same destination transaction. A dry run executes the
+  same writes before rolling back. Report source dispositions and queried row
+  counts using only counts, opaque identifiers, and reason codes.
+- Keep the synthetic import offline and free of outbound or scheduled work.
+  Account claims and schedule conversion belong to their later slices.
 
 ### Slice 1a · Synthetic account claims and terms
 

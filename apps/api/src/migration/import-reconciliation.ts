@@ -1,0 +1,69 @@
+import type { ReferenceKind, SyntheticCommunity, SyntheticReference } from "./synthetic-fixtures.js";
+
+type SourceKind = ReferenceKind | "members" | "passwords" | "googleLinks" | "terms";
+
+type Reason = "invalid-community" | "target-slug-exists" | "missing-operator" | "multiple-operators" | "invalid-operator"
+  | "invalid-member" | "duplicate-member-id" | "username-collision" | "email-collision" | "google-subject-collision"
+  | "display-name-collision" | "invalid-reference" | "duplicate-reference" | "dangling-member-reference"
+  | "destination-write-failed" | "destination-mismatch";
+
+export interface ImportIssue {
+  reason: Reason;
+  source?: { kind: SourceKind; id: number };
+}
+
+function disposition(mapped: number, omitted: number, unresolved: number) {
+  return { source: mapped + omitted + unresolved, mapped, omitted, unresolved };
+}
+
+function sourceCounts(source: SyntheticCommunity, mapped: number, invalidReferences: ReadonlySet<SyntheticReference> | undefined) {
+  const entries = (kind: ReferenceKind, omit: boolean) => {
+    const rows = source.references.filter((reference) => reference.kind === kind);
+    const omitted = omit ? rows.filter((reference) => !invalidReferences?.has(reference)).length : 0;
+    return disposition(0, omitted, rows.length - omitted);
+  };
+  return {
+    members: disposition(mapped, 0, source.members.length - mapped),
+    passwords: disposition(0, source.members.filter((member) => member.hasPassword).length, 0),
+    googleLinks: disposition(0, source.members.filter((member) => member.googleSubject !== null).length, 0),
+    terms: disposition(0, source.members.filter((member) => member.acceptedTerms).length, 0),
+    sessions: entries("sessions", true),
+    accessLinks: entries("accessLinks", true),
+    weeklySchedules: entries("weeklySchedules", false),
+    datedSchedules: entries("datedSchedules", false),
+    scheduleExceptions: entries("scheduleExceptions", false),
+  };
+}
+
+interface DestinationCounts {
+  communities: number;
+  accounts: number;
+  memberships: number;
+  mappings: number;
+  credentials: number;
+  sessions: number;
+}
+
+interface ReconciledDestination {
+  communityId: string;
+  counts: DestinationCounts;
+}
+
+interface ImportEvidence {
+  checked?: ReconciledDestination;
+  invalidReferences?: ReadonlySet<SyntheticReference>;
+}
+
+const emptyDestination: DestinationCounts = { communities: 0, accounts: 0, memberships: 0, mappings: 0, credentials: 0, sessions: 0 };
+
+export function importReport(outcome: "committed" | "dry-run" | "refused", source: SyntheticCommunity, issues: ImportIssue[], evidence: ImportEvidence = {}) {
+  const { checked, invalidReferences } = evidence;
+  return {
+    outcome,
+    counts: sourceCounts(source, outcome === "refused" ? 0 : checked?.counts.mappings ?? 0, invalidReferences),
+    issues,
+    ...(outcome === "committed" && checked ? { communityId: checked.communityId } : {}),
+    checkedDestination: checked?.counts ?? emptyDestination,
+    destination: outcome === "committed" && checked ? checked.counts : emptyDestination,
+  };
+}
