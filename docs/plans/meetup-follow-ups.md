@@ -446,33 +446,24 @@ Yes kept. An outsider gets the unavailable page. Covered by
 
 ## 9. Welcome buddies
 
-- **Status:** in progress
+- **Status:** merged in #315
 - **Depends on:** Slice 8
 - **Parity:** M12
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Members can volunteer or ask one volunteer for a greeting at a confirmed
+in-person Meetup. The panel shows each member who can see their name before
+they share it, and an arranged greeting can continue in a private message.
 
-Use the **Welcome buddies** scene in the [Meetup workflow mockup](mockups/meetup-follow-ups/9.html)
-selected on Dec 14, 2026 under the user's delegated design approval.
+Rules:
 
-Reference: [`meetup-welcome.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-welcome.ts).
-
-**Outcome** A member going to a confirmed in-person Meetup can offer to greet
-someone, and a member who would like a familiar face can ask one of the
-volunteers to look out for them.
-
-- Available from confirmation until the Meetup ends, to members who replied
-  Yes.
-- A member volunteers or steps back. A member sends one request to one
-  volunteer, who accepts or declines. Only the two of them see the request.
-- A change of time or place, a changed reply, a block between the two, or
-  either one losing access ends the request and tells the other person.
-- No request is shown to the organizer or the community.
-
-**Verify** Volunteering, requesting, accepting, and declining; that a request
-ends when the Meetup changes or a reply changes; that nobody else can read a
-request; and competing requests to one volunteer.
+- Welcome Buddies uses the current Yes RSVP and opens from confirmation until
+  the Meetup's scheduled end. A volunteer can accept one request. Only the two
+  participants can read it, including when either hides their attendance name.
+- A new time or place, cancellation, a changed RSVP, a block, or loss of access
+  ends the request and leaves a private notice without a name or reason.
+  Restoring access or removing a block does not revive it.
+- An arrival-note-only edit preserves both the RSVP and the greeting.
 
 ## 10. Private feedback
 
