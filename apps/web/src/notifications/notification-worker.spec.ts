@@ -80,6 +80,21 @@ describe("notification worker", () => {
     expect(await notificationToShow(payload, invalid, away)).toBeUndefined();
   });
 
+  it("claims the Daily Check-in display and only opens the confirmed community Home", async () => {
+    const reference = { ...target, kind: "daily-check-in", timingRevision: 3 };
+    const payload = { ...reference, tag: push.tag };
+    const current = { path: "/c/sunday-table/home", title: "Check in", body: "How is your day?" };
+    const session = vi.fn(() => Promise.resolve(current));
+    const notice = await notificationToShow(payload, session, () => Promise.resolve(true));
+    expect(session).toHaveBeenCalledWith(reference, "display");
+    expect(notice).toMatchObject({ title: current.title, data: reference });
+    expect(await notificationDestination(notice?.data, session)).toBe(current.path);
+    expect(session).toHaveBeenCalledWith(reference, "open");
+    expect(await notificationToShow(payload, lookup, away)).toBeUndefined();
+    expect(await notificationToShow(payload, () => Promise.resolve(undefined), away)).toBeUndefined();
+    expect(await notificationToShow({ ...push, kind: "daily-check-in" }, session, away)).toBeUndefined();
+  });
+
   it("drops invalid push ids and destinations outside the direct conversation route", async () => {
     expect(await notificationToShow({ ...push, deviceId: "../session" }, lookup, away)).toBeUndefined();
     for (const path of ["//example.test/", "/c/sunday-table/chat", "/c/sunday-table/chat/messages/../home", alert.path + "\n"]) {

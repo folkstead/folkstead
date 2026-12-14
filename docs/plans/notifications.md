@@ -284,18 +284,29 @@ Read with the [native app plan](native-app-and-calendar.md).
 
 ### Slice 7 · Daily check-ins
 
-- **Status:** in progress
+- **Status:** merged in #339
 - **Depends on:** Slice 1, Slice 4
 - **Parity:** N3
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Owners turn on check-ins and write their title and message in
+**Admin → Privacy & Access**. Members opt in independently of other categories
+and choose two local times under **Notifications → This Device**. A confirmed
+tap opens the community's Home.
 
-The slice covers:
+Rules:
 
-- The owner turns check-ins on and writes the title and message.
-- A member opts in on a device and picks two times.
-- Each local time slot fires once, including across a clock change.
+- Record each slot once per sign-in, community, and local date. A repeated hour
+  keeps the same slot key. A time skipped during a forward clock change becomes
+  due at the first valid minute.
+- Forecast wall-clock minutes by zone for one hour at a time. Delivery expires
+  after ten minutes. Mute, quiet hours, and pause consume a suppressed slot.
+- Recheck current consent, timing, membership, and session when queuing,
+  claiming, and resolving the alert. The worker claims display once through
+  the authenticated lookup.
+- Push carries an opaque reference. Full detail uses current owner wording.
+  Names shows the community and “Daily check-in”. Private shows “Folkstead” and
+  “New activity”.
 
 ## Not in this plan
 

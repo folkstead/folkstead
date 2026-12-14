@@ -4,8 +4,9 @@ import { and, asc, eq, exists, gt, lt, lte, or } from "drizzle-orm";
 import type { DirectMessagePush } from "#direct-messages/api";
 import type { Database } from "#platform/api";
 import { membership } from "#platform/api/schema";
-import { chatPushEvent, pushDevice, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
+import { chatPushEvent, dailyCheckInOccurrence, pushDevice, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
 import { eligibleChatEvent } from "./chat-alert.js";
+import { createCheckInForecast, eligibleDailyCheckIn, queueDailyCheckIns } from "./daily-check-in.js";
 import { eligibleQuickInvite } from "./quick-invite-alert.js";
 import { eligibleDirectMessage } from "./direct-message-alert.js";
 import { activePushSession, prunePushDevices, readPushIdentity } from "./push-devices.js";
@@ -47,6 +48,8 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
   private timer: NodeJS.Timeout | undefined;
   private running: Promise<void> | undefined;
   private closed = false;
+  private readonly checkInForecast = createCheckInForecast();
+  private lastCheckInMinute: number | undefined;
 
   constructor(
     private readonly db: Database,
@@ -75,13 +78,16 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
   async drain(at?: Date) {
     if (!this.provider || this.closed) return;
     const started = at ?? new Date();
+    const minute = Math.floor(started.getTime() / 60_000);
     this.focus.prune(started);
     this.db.transaction((tx) => {
       prunePushDevices(tx, started);
       tx.delete(quickInvitePushEvent).where(lte(quickInvitePushEvent.expiresAt, started)).run();
       tx.delete(chatPushEvent).where(lte(chatPushEvent.expiresAt, started)).run();
       tx.delete(pushJob).where(or(lte(pushJob.expiresAt, started), and(eq(pushJob.attempts, maxAttempts), lte(pushJob.availableAt, started)))).run();
+      if (minute !== this.lastCheckInMinute) queueDailyCheckIns(tx, started, this.checkInForecast);
     }, { behavior: "immediate" });
+    this.lastCheckInMinute = minute;
     // Use a bounded batch. A busy inbox or slow provider should leave time for other API work.
     const provider = this.provider;
     for (let count = 0; count < 20 && !this.closed; count++) {
@@ -107,10 +113,11 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
       )).orderBy(asc(pushJob.availableAt), asc(pushJob.id)).limit(1).get();
       if (!pending) return;
       const device = tx.select().from(pushDevice).where(and(eq(pushDevice.id, pending.deviceId), exists(activePushSession(tx, now)))).get();
-      const kind = pending.category === "direct-message" ? undefined : pending.category === "quick-invite" ? "quick-invite" : "chat";
+      const kind = pending.category === "direct-message" ? undefined
+        : pending.category === "daily-check-in" || pending.category === "quick-invite" ? pending.category : "chat";
       const source = device && this.source(tx, device, pending, now);
       if (!device || !source || timingSuppresses(device, now) || timingSuppresses(device, pending.availableAt)
-        || this.focus.focused(device.id, source.path, now)) {
+        || (kind !== "daily-check-in" && this.focus.focused(device.id, source.path, now))) {
         tx.delete(pushJob).where(eq(pushJob.id, pending.id)).run();
         if (kind === "chat") tx.delete(chatPushEvent).where(and(eq(chatPushEvent.id, pending.messageId), eq(chatPushEvent.deviceId, pending.deviceId))).run();
         return { kind: "discarded" };
@@ -119,6 +126,8 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
         attempts: pending.attempts + 1, version: pending.version + 1, availableAt: new Date(now.getTime() + leaseMs),
       }).where(and(eq(pushJob.id, pending.id), eq(pushJob.version, pending.version))).returning().get();
       if (!job) return { kind: "discarded" };
+      if (kind === "daily-check-in") tx.update(dailyCheckInOccurrence).set({ issued: true })
+        .where(eq(dailyCheckInOccurrence.id, job.messageId)).run();
       const identity = readPushIdentity(tx);
       const ttl = Math.ceil((job.expiresAt.getTime() - now.getTime()) / 1_000);
       const { endpoint, p256dh, auth } = device;
@@ -135,6 +144,11 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
         return device.directMessages && eligibleDirectMessage(db, device.accountId, job.messageId, job);
       case "quick-invite":
         return device.quickInvites && eligibleQuickInvite(db, device.accountId, job.messageId, device.id, now);
+      case "daily-check-in": {
+        const source = eligibleDailyCheckIn(db, device, job.messageId, now);
+        return source && !source.occurrence.displayed && source.occurrence.communityId === job.communityId
+          && source.occurrence.recipientId === job.recipientId && source;
+      }
       default:
         return eligibleChatEvent(db, device, job.messageId, now, job);
     }

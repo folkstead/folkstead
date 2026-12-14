@@ -20,6 +20,13 @@ export const notificationPreference = sqliteTable("notification_preference", {
   announcementsMuted: integer("announcements_muted", { mode: "boolean" }).notNull().default(false),
 }, (table) => [check("notification_preference_detail", sql`${table.detail} in ('full', 'names', 'private')`)]);
 
+export const dailyCheckIn = sqliteTable("daily_check_in", {
+  communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),
+  enabledSince: integer("enabled_since", { mode: "timestamp_ms" }),
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+});
+
 export const pushDevice = sqliteTable("push_device", {
   id: text("id").primaryKey(),
   accountId: text("account_id").notNull().references(() => user.id, { onDelete: "cascade" }),
@@ -38,7 +45,30 @@ export const pushDevice = sqliteTable("push_device", {
   communityChat: integer("community_chat", { mode: "boolean" }).notNull().default(false),
   announcements: integer("announcements", { mode: "boolean" }).notNull().default(false),
   reactions: integer("reactions", { mode: "boolean" }).notNull().default(false),
+  checkInFirst: text("check_in_first"),
+  checkInSecond: text("check_in_second"),
+  checkInSince: integer("check_in_since", { mode: "timestamp_ms" }),
 }, (table) => [index("push_device_account").on(table.accountId), uniqueIndex("push_device_session").on(table.sessionId)]);
+
+export const dailyCheckInOccurrence = sqliteTable("daily_check_in_occurrence", {
+  id: text("id").primaryKey(),
+  sessionId: text("session_id").notNull().references(() => session.id, { onDelete: "cascade" }),
+  communityId: text("community_id").notNull(),
+  recipientId: text("recipient_id").notNull(),
+  deviceId: text("device_id").notNull(),
+  localDate: text("local_date").notNull(),
+  slot: integer("slot").notNull(),
+  dueAt: integer("due_at", { mode: "timestamp_ms" }).notNull(),
+  timeZone: text("time_zone").notNull(),
+  timingRevision: integer("timing_revision").notNull(),
+  issued: integer("issued", { mode: "boolean" }).notNull().default(false),
+  displayed: integer("displayed", { mode: "boolean" }).notNull().default(false),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.recipientId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  uniqueIndex("daily_check_in_occurrence_slot").on(table.sessionId, table.communityId, table.localDate, table.slot),
+  index("daily_check_in_occurrence_age").on(table.dueAt),
+  index("daily_check_in_occurrence_recipient").on(table.communityId, table.recipientId),
+]);
 
 export const pushIdentity = sqliteTable("push_identity", {
   id: integer("id").primaryKey(),
@@ -50,7 +80,7 @@ export const openChatWindow = sql`"category" = 'community-chat' AND "attempts" =
 
 export const pushJob = sqliteTable("push_job", {
   id: text("id").primaryKey(),
-  category: text("category", { enum: ["direct-message", "quick-invite", ...chatPushCategories] }).notNull(),
+  category: text("category", { enum: ["direct-message", "quick-invite", "daily-check-in", ...chatPushCategories] }).notNull(),
   communityId: text("community_id").notNull(),
   recipientId: text("recipient_id").notNull(),
   actorId: text("actor_id").notNull(),

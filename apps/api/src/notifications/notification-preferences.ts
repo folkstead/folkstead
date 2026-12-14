@@ -2,12 +2,12 @@ import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
 import type { ChatFeed } from "#contracts/chat";
 import { effectiveNotificationDetail } from "#contracts/notifications";
-import type { NotificationDetail, NotificationPreferencesUpdate } from "#contracts/notifications";
+import type { DailyCheckIn, NotificationDetail, NotificationPreferencesUpdate } from "#contracts/notifications";
 import { DATABASE, MembershipGuard } from "#platform/api";
 import type { Database } from "#platform/api";
 import { activeCommunityAccount } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
-import { chatPushEvent, notificationLimit, notificationPreference } from "../db/schema/notifications.js";
+import { chatPushEvent, dailyCheckIn, notificationLimit, notificationPreference } from "../db/schema/notifications.js";
 import { deleteChatEvents } from "./chat-push-events.js";
 
 @Injectable()
@@ -17,14 +17,36 @@ export class NotificationPreferences {
   list(accountId: string) {
     return this.db.select({ id: community.id, name: community.name, theme: community.theme,
       limit: notificationLimit.detail, detail: notificationPreference.detail, muted: notificationPreference.muted,
-      chatMuted: notificationPreference.chatMuted, announcementsMuted: notificationPreference.announcementsMuted })
+      chatMuted: notificationPreference.chatMuted, announcementsMuted: notificationPreference.announcementsMuted,
+      checkInEnabledSince: dailyCheckIn.enabledSince })
       .from(membership).innerJoin(community, eq(community.id, membership.communityId))
       .innerJoin(user, eq(user.id, membership.accountId))
       .leftJoin(notificationLimit, eq(notificationLimit.communityId, community.id))
       .leftJoin(notificationPreference, eq(notificationPreference.membershipId, membership.id))
+      .leftJoin(dailyCheckIn, eq(dailyCheckIn.communityId, community.id))
       .where(activeCommunityAccount(accountId)).orderBy(community.name, community.id).all()
-      .map((row) => ({ ...row, limit: row.limit ?? "full", detail: row.detail ?? "full", muted: row.muted ?? false,
+      .map(({ checkInEnabledSince, ...row }) => ({ ...row, dailyCheckIns: checkInEnabledSince !== null, limit: row.limit ?? "full", detail: row.detail ?? "full", muted: row.muted ?? false,
         chatMuted: row.chatMuted ?? false, announcementsMuted: row.announcementsMuted ?? false }));
+  }
+
+  checkIn(accountId: string, communityId: string): DailyCheckIn {
+    this.access.require(accountId, communityId, "owner");
+    const row = this.db.select().from(dailyCheckIn).where(eq(dailyCheckIn.communityId, communityId)).get();
+    return row ? { enabled: row.enabledSince !== null, title: row.title, message: row.message }
+      : { enabled: false, title: "Daily check-in", message: "Take a moment to check in with your community." };
+  }
+
+  setCheckIn(accountId: string, communityId: string, { enabled, title, message }: DailyCheckIn) {
+    return this.db.transaction((tx) => {
+      this.access.require(accountId, communityId, "owner");
+      const previous = tx.select({ enabledSince: dailyCheckIn.enabledSince }).from(dailyCheckIn)
+        .where(eq(dailyCheckIn.communityId, communityId)).get();
+      const enabledSince = enabled ? previous?.enabledSince ?? new Date() : null;
+      const change = { enabledSince, title, message };
+      tx.insert(dailyCheckIn).values({ communityId, ...change })
+        .onConflictDoUpdate({ target: dailyCheckIn.communityId, set: change }).run();
+      return { enabled, title, message };
+    }, { behavior: "immediate" });
   }
 
   limit(accountId: string, communityId: string) {
