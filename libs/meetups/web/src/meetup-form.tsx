@@ -4,13 +4,13 @@ import type { FormEvent } from "react";
 import { z } from "zod";
 import type { Community } from "@folkstead/contracts/community";
 import type { ActivityIdea } from "@folkstead/contracts/activity-idea";
-import { arrivalNoteMaxLength, createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupTimeOptions, updateMeetupSchema } from "@folkstead/contracts/meetup";
+import { arrivalNoteMaxLength, createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupTimeOptions, meetupWallTime, updateMeetupSchema } from "@folkstead/contracts/meetup";
 import type { CreateMeetup, MeetupDetail } from "@folkstead/contracts/meetup";
 import { Button, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { meetupAncestors } from "./meetup-ancestors";
 import { NoticeContext } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
-import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime, wallTime } from "./meetup-time";
+import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
 import { ideaAncestors, ideasPath } from "./activity-ideas-links";
@@ -32,7 +32,7 @@ function makeDraft(communityZone: string, meetup?: MeetupDetail, source?: Meetup
     };
   }
   const { title, description, planningZone, startAt, durationMinutes, mode, location, meetingUrl, arrivalNote } = meetup;
-  const localStart = wallTime(startAt, planningZone);
+  const localStart = meetupWallTime(startAt, planningZone);
   const utcOffsetMinutes = meetupTimeOptions(localStart, planningZone)
     .find((option) => Date.parse(option.startAt) === Date.parse(startAt))?.utcOffsetMinutes ?? null;
   return { title, description, planningZone, localStart, utcOffsetMinutes, durationMinutes: String(durationMinutes), mode, location, meetingUrl, arrivalNote };

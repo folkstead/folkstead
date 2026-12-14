@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Sqlite from "better-sqlite3";
-import { eq, exists } from "drizzle-orm";
+import { and, eq, exists, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { expect, it } from "vitest";
@@ -19,13 +19,42 @@ import { activePushSession } from "../notifications/push-devices.js";
 import { timingSuppresses } from "../notifications/push-timing.js";
 import { crewHistoryFixture } from "./chat-history-fixture.js";
 import { importIdentities } from "./import-identities.js";
+import { prepareMeetupHistory } from "./import-meetups.js";
 import { fixtureInstant } from "./synthetic-fixtures.js";
 import { meetupHistoryFixture } from "./synthetic-meetups.js";
+import type { SyntheticMeetupHistory } from "./synthetic-meetups.js";
 
 const existingAccount = "existing-email-free";
 const existingMember = "existing-email-free-member";
 const existingSession = "existing-current-session";
 const expiresAt = new Date("2026-01-06T12:00:00.000Z");
+
+function seedLegacyMeetups(db: Database, communityId: string, history: SyntheticMeetupHistory) {
+  const members = new Map(db.select({ sourceId: virtueCrewIdentity.sourceId, id: virtueCrewIdentity.membershipId })
+    .from(virtueCrewIdentity).where(and(eq(virtueCrewIdentity.communityId, communityId), eq(virtueCrewIdentity.sourceKind, "member")))
+    .all().map(({ sourceId, id }) => [sourceId, id]));
+  const { meetups, replies } = prepareMeetupHistory(history, new Set(members.keys()));
+  for (const [sourceId, { source, details }] of meetups) {
+    const organizerId = members.get(source.organizerId);
+    if (!organizerId) throw new Error("Expected a legacy Meetup organizer");
+    const meetupId = `legacy-meetup-${sourceId}`;
+    const location = details.mode === "online" ? "" : [source.meetingSpot, source.meetingAddress].filter(Boolean).join(", ");
+    db.run(sql`INSERT INTO meetup (id, community_id, organizer_id, create_operation_key, create_fingerprint,
+      title, description, start_at, planning_zone, duration_minutes, mode, location, meeting_url, status, proposal_revision, created_at, updated_at)
+      VALUES (${meetupId}, ${communityId}, ${organizerId}, ${`virtue-crew:${sourceId}`}, 'virtue-crew-import',
+        ${source.title}, ${source.description ?? ""}, ${details.startAt.getTime()}, ${source.planningTimeZone}, ${source.durationMinutes},
+        ${details.mode}, ${location}, '', ${details.status}, ${source.proposalVersion + 1}, ${details.createdAt.getTime()}, ${fixtureInstant.getTime()})`);
+    db.insert(virtueCrewMeetup).values({ communityId, sourceId, meetupId }).run();
+  }
+  for (const reply of replies) {
+    const memberId = members.get(reply.memberId);
+    const current = meetups.get(reply.meetupId);
+    if (!memberId || !current) throw new Error("Expected a legacy Meetup reply reference");
+    db.insert(meetupRsvp).values({ communityId, meetupId: `legacy-meetup-${reply.meetupId}`, memberId, answer: reply.answer,
+      proposalRevision: reply.proposalVersion + 1, participationMode: reply.answer === "no" ? null : current.details.mode, version: 1,
+    }).run();
+  }
+}
 
 function seedEligibility(db: Database, communityId: string, ownerId: string) {
   db.insert(user).values({
@@ -100,11 +129,13 @@ it("preserves the provisional schema and rolls back both histories after a late 
           }
         })();
         const db = drizzle(prior);
-        const legacy = importIdentities(db, meetupHistoryFixture("second"), "commit");
+        const { meetupHistory, ...identities } = meetupHistoryFixture("second");
+        const legacy = importIdentities(db, identities, "commit");
         const communityId = legacy.communityId;
         if (!communityId) throw new Error("Expected existing synthetic identities");
         const owner = db.select().from(virtueCrewIdentity).where(eq(virtueCrewIdentity.sourceId, 1)).get();
         if (!owner) throw new Error("Expected existing owner mapping");
+        seedLegacyMeetups(db, communityId, meetupHistory);
         db.insert(chatFeedHead).values({ communityId, feed: "community", messageHead: 1, changeHead: 2 }).run();
         // Seed the historical schema, which may have fewer columns than today's Chat table.
         prior.prepare(`
@@ -135,8 +166,9 @@ it("preserves the provisional schema and rolls back both histories after a late 
       expect(before.meetups).toHaveLength(3);
       expect(before.replies).toHaveLength(4);
       expect(beforeTriggers).toHaveLength(5);
-      expect(triggers(db.$client)).toEqual(beforeTriggers);
-      expect(triggers(fresh.db.$client)).toEqual(beforeTriggers);
+      const upgradedTriggers = triggers(db.$client);
+      expect(upgradedTriggers).toEqual(expect.arrayContaining(beforeTriggers));
+      expect(triggers(fresh.db.$client)).toEqual(upgradedTriggers);
       expect(existingRows(db, communityId)).toEqual(before);
       expect(upgraded.db.select().from(chatFeedHead).all()).toMatchObject([{ messageHead: 1, changeHead: 2 }]);
       expect(upgraded.db.select().from(virtueCrewIdentity).all()).toHaveLength(4);
@@ -194,7 +226,7 @@ it("preserves the provisional schema and rolls back both histories after a late 
         .toMatchObject({ body: "Pre-upgrade fixture message", sequence: 1, version: 2 });
       expect(upgraded.db.select().from(virtueCrewIdentity).all()).toHaveLength(8);
       expect(existingRows(db, communityId)).toEqual(before);
-      expect(triggers(db.$client)).toEqual(beforeTriggers);
+      expect(triggers(db.$client)).toEqual(upgradedTriggers);
       expect(upgraded.db.$client.pragma("foreign_key_check")).toEqual([]);
     } finally {
       fresh.close();

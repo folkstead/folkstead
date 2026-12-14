@@ -1,4 +1,4 @@
-import { meetupTimeOptions } from "@folkstead/contracts/meetup";
+import { meetupTimeOptions, meetupWallTime } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupSummary } from "@folkstead/contracts/meetup";
 import { Chip } from "@folkstead/ui/controls";
 import { localZone } from "#platform/web";
@@ -6,15 +6,6 @@ import { localZone } from "#platform/web";
 export const modeLabels = { "in-person": "In person", online: "Online", hybrid: "Hybrid" };
 export const answerLabels = { yes: "Yes", maybe: "Maybe", no: "No" };
 export const declineReasonLabels = { time: "The time doesn’t work", place: "The place doesn’t work", "not-this-time": "Not for me this time" };
-
-export function wallTime(startAt: string, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en", {
-    timeZone, calendar: "iso8601", numberingSystem: "latn",
-    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(new Date(startAt));
-  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value;
-  return `${value("year")}-${value("month")}-${value("day")}T${value("hour")}:${value("minute")}`;
-}
 
 const startOptions: Intl.DateTimeFormatOptions = {
   weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
@@ -53,14 +44,14 @@ export function nextMeetupTime(source: NextMeetupSource, now = Date.now()) {
 
   const { startAt, planningZone } = source;
   // Read the local fields as UTC temporarily to do calendar arithmetic without applying an offset.
-  const next = new Date(wallTime(startAt, planningZone) + ":00.000Z");
+  const next = new Date(meetupWallTime(startAt, planningZone) + ":00.000Z");
   next.setUTCDate(next.getUTCDate() + 7);
   const localStart = next.toISOString().slice(0, 16);
   const options = meetupTimeOptions(localStart, planningZone);
   // A skipped time has no instant. Keep the wall time for the form to flag if it is still ahead.
   const future = options.length
     ? options.some((option) => Date.parse(option.startAt) > now)
-    : localStart > wallTime(new Date(now).toISOString(), planningZone);
+    : localStart > meetupWallTime(new Date(now), planningZone);
   return future ? { localStart, planningZone } : undefined;
 }
 

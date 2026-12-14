@@ -222,7 +222,16 @@ export type MeetupNoticeChange = z.infer<typeof meetupNoticeChangeSchema>;
 export type MeetupUpdateChange = Extract<MeetupNoticeChange, { kind: "updated" }>;
 export type MeetupChangeNotice = z.infer<typeof meetupChangeNoticeSchema>;
 
-export function meetupTimeOptions(localStart: string, planningZone: string) {
+export function meetupWallTime(startAt: Date | string, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone, calendar: "iso8601", numberingSystem: "latn",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(startAt));
+  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value;
+  return `${value("year")?.padStart(4, "0")}-${value("month")}-${value("day")}T${value("hour")}:${value("minute")}`;
+}
+
+function meetupTimeCandidates(localStart: string, planningZone: string) {
   if (!localStartSchema.safeParse(localStart).success || !planningZoneSchema.safeParse(planningZone).success) return [];
   const wall = new Date(localStart + ":00.000Z");
   if (!Number.isFinite(wall.getTime()) || !wall.toISOString().startsWith(localStart)) return [];
@@ -248,6 +257,19 @@ export function meetupTimeOptions(localStart: string, planningZone: string) {
   return [...offsets].flatMap((utcOffsetMinutes) => {
     if (utcOffsetMinutes === undefined) return [];
     const utc = epoch - utcOffsetMinutes * 60_000;
-    return offsetAt(utc) === utcOffsetMinutes ? [{ startAt: new Date(utc).toISOString(), utcOffsetMinutes }] : [];
-  }).sort((a, b) => a.startAt.localeCompare(b.startAt));
+    const actualOffset = offsetAt(utc);
+    return actualOffset === undefined ? [] : [{ utc, utcOffsetMinutes, shift: actualOffset - utcOffsetMinutes }];
+  }).sort((a, b) => a.utc - b.utc);
+}
+
+export function meetupTimeOptions(localStart: string, planningZone: string) {
+  return meetupTimeCandidates(localStart, planningZone).filter(({ shift }) => shift === 0)
+    .map(({ utc, utcOffsetMinutes }) => ({ startAt: new Date(utc).toISOString(), utcOffsetMinutes }));
+}
+
+/** Generated dates choose the first repeated time and advance skipped times by the clock gap. */
+export function meetupSeriesStart(localStart: string, planningZone: string) {
+  const candidates = meetupTimeCandidates(localStart, planningZone);
+  const chosen = candidates.find(({ shift }) => shift === 0) ?? candidates.find(({ shift }) => shift > 0);
+  return chosen && { startAt: new Date(chosen.utc), adjusted: chosen.shift > 0 };
 }

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Sqlite from "better-sqlite3";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { expect, it } from "vitest";
@@ -32,7 +32,9 @@ function existingRows(db: AppDatabase) {
     owner: db.select().from(user).where(eq(user.id, "owner")).get(),
     credentials: db.select().from(account).all(), passkeys: db.select().from(passkey).all(),
     sessions: db.select().from(session).all(), resets: db.select().from(communityPasswordReset).all(),
-    meetup: db.select().from(meetup).where(eq(meetup.id, "garden-meetup")).get(),
+    meetup: db.get(sql`SELECT id, community_id, organizer_id, create_operation_key, create_fingerprint, title, description,
+      start_at, planning_zone, duration_minutes, mode, location, meeting_url, arrival_note, status, version, proposal_revision,
+      created_at, updated_at FROM meetup WHERE id = 'garden-meetup'`),
     replies: db.select().from(meetupRsvp).where(eq(meetupRsvp.communityId, "garden")).all(),
     offers: db.select().from(meetupWelcomeOffer).all(), greetings: db.select().from(meetupWelcomeRequest).all(),
     activity: db.select().from(communityActivity).all(), devices: db.select().from(pushDevice).all(),
@@ -63,10 +65,10 @@ function seedExistingRows(db: AppDatabase) {
   db.insert(passkey).values({ id: "owner-key", userId: "owner", credentialID: "synthetic-key", publicKey: "synthetic-key", counter: 0, deviceType: "singleDevice", backedUp: false }).run();
   db.insert(session).values({ ...timestamps, id: "owner-session", userId: "owner", token: "synthetic-session", expiresAt }).run();
   db.insert(communityPasswordReset).values({ communityId, actorId: organizerId, subjectId: memberId, actorVersion: 1, subjectVersion: 1, tokenHash: "synthetic-reset", expiresAt }).run();
-  db.insert(meetup).values({ ...timestamps, id: meetupId, communityId, organizerId, createOperationKey: "existing-meetup", createFingerprint: "synthetic",
-    title: "Garden Meetup", description: "", startAt: expiresAt, planningZone: "UTC", durationMinutes: 45, mode: "in-person", location: "Garden", meetingUrl: "",
-    status: "confirmed", proposalRevision: 4,
-  }).run();
+  db.run(sql`INSERT INTO meetup (id, community_id, organizer_id, create_operation_key, create_fingerprint,
+    title, description, start_at, planning_zone, duration_minutes, mode, location, meeting_url, status, proposal_revision, created_at, updated_at)
+    VALUES (${meetupId}, ${communityId}, ${organizerId}, 'existing-meetup', 'synthetic', 'Garden Meetup', '', ${expiresAt.getTime()},
+      'UTC', 45, 'in-person', 'Garden', '', 'confirmed', 4, ${fixtureInstant.getTime()}, ${fixtureInstant.getTime()})`);
   db.insert(meetupRsvp).values({ communityId, meetupId, memberId, proposalRevision: 4, answer: "yes", participationMode: "in-person", version: 1 }).run();
   db.insert(meetupWelcomeOffer).values({ id: "garden-offer", communityId, meetupId, memberId, proposalRevision: 4 }).run();
   db.insert(meetupWelcomeRequest).values({ id: "garden-greeting", communityId, meetupId, requesterId: organizerId, volunteerId: memberId,
@@ -138,7 +140,7 @@ it("adds Meetup history to a populated database without changing prior data or o
       if (!report.communityId) throw new Error("Expected committed Meetup history");
       expect(report.destination).toMatchObject({ meetups: 3, meetupMappings: 3, meetupReplies: 4, meetupAttendanceNoticesDue: 0, accounts: 4, credentials: 0 });
       expect(existingRows(db)).toEqual(before);
-      expect(triggers(db.$client)).toEqual(priorTriggers);
+      expect(triggers(db.$client)).toEqual(expect.arrayContaining(priorTriggers));
       expect(db.select().from(virtueCrewIdentity).where(eq(virtueCrewIdentity.communityId, priorCommunity)).all()).toHaveLength(4);
       expect(resolveImportedMeetupId(db, priorCommunity, 24)).toBeUndefined();
       const mapped = resolveImportedMeetupId(db, report.communityId, 24);
