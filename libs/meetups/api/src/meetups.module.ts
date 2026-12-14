@@ -23,10 +23,15 @@ import { MeetupPhotosShareable } from "./meetup-photos-shareable.js";
 import { MEETUP_ALERTS } from "./meetup-alerts.js";
 import type { MeetupAlerts } from "./meetup-alerts.js";
 import { MeetupsShareable } from "./meetups-shareable.js";
+import { MeetupSeriesRefill } from "./meetup-series-dates.js";
 
 @Module({
   controllers: [MeetupPhotosController, QuickInvitesController, ActivityIdeasController, AttendanceSharingController, MeetupsController, MeetupBallotsController],
-  providers: [MeetupPhotosService, MeetupPhotosShareable, QuickInvitesService, QuickInviteShareable, SessionGuard, MembershipGuard, ActivityIdeasService, MeetupsService, MeetupBallotsService, AttendanceSharingService, AttendanceNotices, MeetupsAreaSource, MeetupsShareable],
+  providers: [
+    MeetupPhotosService, MeetupPhotosShareable, QuickInvitesService, QuickInviteShareable, SessionGuard, MembershipGuard,
+    ActivityIdeasService, MeetupsService, MeetupBallotsService, AttendanceSharingService, AttendanceNotices, MeetupsAreaSource,
+    MeetupsShareable, MeetupSeriesRefill,
+  ],
   // Core reads Meetups' Home data through MeetupsAreaSource; Chat shares a Meetup through MeetupsShareable.
   exports: [MeetupPhotosShareable, QuickInviteShareable, MeetupsService, MeetupsAreaSource, MeetupsShareable, AttendanceNotices],
 })

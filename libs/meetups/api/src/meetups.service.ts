@@ -2,10 +2,11 @@ import { canAdminister } from "#contracts/community";
 import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import type { SQL } from "drizzle-orm";
 import { dashboardMeetupLimit } from "#communities/contracts";
 import type { CommunitiesDashboard } from "#communities/contracts";
-import { meetupNoticeChangeSchema, meetupTimeOptions } from "#contracts/meetup";
+import { meetupNoticeChangeSchema, meetupTimeOptions, parseProjectedMeetupDate } from "#contracts/meetup";
 import type {
   ChangeMeetupWelcome, CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange, MeetupUpdateChange,
   MeetupRsvp, MeetupSummary, MeetupTransition, SaveMeetupFeedback, UpdateMeetup,
@@ -17,7 +18,8 @@ import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meet
 import { changeWelcome, endWelcome, welcomeFor } from "./meetup-welcome.js";
 import { activeCommunityMember, featureEnabled, MemberVisibility, MembershipGuard, recordCommunityActivity, requireFeature, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
-import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "./schema.js";
+import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp, meetupSeries, meetupSeriesRule } from "./schema.js";
+import { refillMeetupSeries, savedMeetupSeriesDate, useMeetupSeriesDate } from "./meetup-series-dates.js";
 import { attendanceShown } from "./attendance-sharing.js";
 import { AttendanceNotices } from "./attendance-notices.js";
 import { MeetupPhotosService } from "./meetup-photos.service.js";
@@ -47,7 +49,8 @@ function upcomingConfirmed(now: Date) {
 }
 
 function upcomingNeedsReply(now: Date, viewer: ViewerMembership) {
-  return and(gt(meetup.startAt, now), eq(meetup.status, "proposed"), ne(meetup.organizerId, viewer), isNull(meetupRsvp.answer));
+  return and(gt(meetup.startAt, now), eq(meetup.status, "proposed"),
+    or(ne(meetup.organizerId, viewer), isNotNull(meetup.seriesId)), isNull(meetupRsvp.answer));
 }
 
 export type ProposalDetails = ReturnType<typeof schedule>;
@@ -134,7 +137,7 @@ function permissions(row: MeetupRow, actor: MeetupMember, now: Date) {
     canReschedule: organizer && open && upcoming,
     canConfirm: organizer && row.status === "proposed" && upcoming,
     canCancel: manager && open && beforeEnd,
-    canRsvp: !organizer && open && upcoming,
+    canRsvp: (!organizer || row.seriesId !== null) && open && upcoming,
     canJoin: row.status === "confirmed" && row.mode !== "in-person" && beforeEnd,
   };
 }
@@ -295,6 +298,7 @@ export class MeetupsService {
       const row = this.find(tx, communityId, id);
       const now = new Date();
       const viewerIsOrganizer = row.organizerId === actor.id;
+      const eligibleToReply = row.seriesId === null ? ne(membership.id, row.organizerId) : undefined;
       const organizer = tx.select({ displayName: membership.displayName }).from(membership)
         .innerJoin(user, eq(user.id, membership.accountId))
         .where(and(eq(membership.communityId, communityId), eq(membership.id, row.organizerId), activeCommunityMember())).get();
@@ -310,7 +314,7 @@ export class MeetupsService {
         ))
         .where(and(
           eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, id), eq(meetupRsvp.proposalRevision, row.proposalRevision),
-          activeCommunityMember(), ne(membership.id, row.organizerId),
+          activeCommunityMember(), eligibleToReply,
         )).orderBy(membership.displayName, membership.id).all();
 
       // With Attendee Names off the counts stay and no name shows; each member's own choice is kept.
@@ -328,7 +332,7 @@ export class MeetupsService {
       }
       const eligible = viewerIsOrganizer
         ? tx.select({ total: count() }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
-          .where(and(eq(membership.communityId, communityId), ne(membership.id, row.organizerId), activeCommunityMember())).get()?.total
+          .where(and(eq(membership.communityId, communityId), eligibleToReply, activeCommunityMember())).get()?.total
         : undefined;
       const own = responses.find(({ memberId }) => memberId === actor.id);
       const sourceIdea = this.ideas.source(tx, actor, id);
@@ -376,6 +380,34 @@ export class MeetupsService {
     return { id };
   }
 
+  /** Internal standing-schedule creation. The first date and its creation receipt are saved together. */
+  createSeries(accountId: string, communityId: string, operationKey: string, input: CreateMeetup, repeat: {
+    frequency: typeof meetupSeriesRule.$inferInsert.frequency;
+    endDate: string | null;
+  }) {
+    const originalFingerprint = fingerprint({ input, repeat });
+    return this.db.transaction((tx) => {
+      const { membership: actor } = this.access(accountId, communityId);
+      const original = this.originalProposal(tx, actor, operationKey, originalFingerprint);
+      if (original) return { id: original };
+      const now = new Date();
+      const details = schedule(input, timeChoice(input));
+      const { endDate, frequency } = repeat;
+      if (endDate !== null && (!z.iso.date().safeParse(endDate).success || endDate < input.localStart.slice(0, 10))) {
+        throw inputError("endDate", "Choose an end date on or after the first meetup.");
+      }
+      const seriesId = randomUUID();
+      tx.insert(meetupSeries).values({ id: seriesId, communityId, organizerId: actor.id, planningZone: details.planningZone }).run();
+      const { title, description, mode, location, meetingUrl, arrivalNote } = details;
+      tx.insert(meetupSeriesRule).values({
+        communityId, seriesId, fromOrdinal: 0, localStart: input.localStart, frequency, durationMinutes: details.durationMinutes, endDate,
+        template: { title, description, mode, location, meetingUrl, arrivalNote },
+      }).run();
+      const id = this.insertProposal(tx, communityId, actor.id, operationKey, originalFingerprint, details, now, { seriesId, seriesOrdinal: 0 });
+      return { id };
+    }, { behavior: "immediate" });
+  }
+
   createFromIdea(accountId: string, communityId: string, ideaId: string, operationKey: string, expectedVersion: number, input: CreateMeetup) {
     const proposalFingerprint = fingerprint({ ideaId, input });
     const { id, changed } = this.db.transaction((tx) => {
@@ -402,23 +434,28 @@ export class MeetupsService {
   /** Inserts a Proposed Meetup inside the caller's transaction. Callers verify membership and retry protection. */
   insertProposal(
     tx: Transaction, communityId: string, organizerId: string, operationKey: string, createFingerprint: string,
-    details: ProposalDetails, now: Date,
+    details: ProposalDetails, now: Date, seriesDate?: { seriesId: string; seriesOrdinal: number },
   ) {
     if (details.startAt <= now) throw inputError("localStart", "Choose a future start time.");
     const id = randomUUID();
     tx.insert(meetup).values({
-      ...details, id, communityId, organizerId, createOperationKey: operationKey, createFingerprint, createdAt: now, updatedAt: now,
+      ...details, ...seriesDate, id, communityId, organizerId, createOperationKey: operationKey, createFingerprint, createdAt: now, updatedAt: now,
     }).run();
-    this.alert(tx, { communityId, id, actorId: organizerId, now, kind: "proposed" });
+    // The standing-schedule proposal flow owns invitations for series.
+    if (seriesDate === undefined) this.alert(tx, { communityId, id, actorId: organizerId, now, kind: "proposed" });
     return id;
   }
 
-  change(accountId: string, communityId: string, id: string, operationKey: string, change: Change) {
+  change(accountId: string, communityId: string, targetId: string, operationKey: string, change: Change) {
     const currentFingerprint = fingerprint(change);
     const choice = change.action === "edit" ? timeChoice(change.input) : undefined;
+    const target = parseProjectedMeetupDate(targetId);
     const result = this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId);
-      const row = this.find(tx, communityId, id);
+      const now = new Date();
+      const saved = target ? savedMeetupSeriesDate(tx, communityId, target) : undefined;
+      const row = target ? saved ?? useMeetupSeriesDate(tx, communityId, target, now) : this.find(tx, communityId, targetId);
+      const { id } = row;
       const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
       const previous = tx.select({ fingerprint: meetupMutation.fingerprint }).from(meetupMutation).where(and(
         eq(meetupMutation.communityId, receipt.communityId), eq(meetupMutation.meetupId, receipt.meetupId),
@@ -426,9 +463,9 @@ export class MeetupsService {
       )).get();
       if (previous) {
         if (previous.fingerprint !== currentFingerprint) throw operationConflict();
-        return { changed: false, pending: false };
+        return { id, changed: false, pending: false };
       }
-      const now = new Date();
+      if (target && saved) useMeetupSeriesDate(tx, communityId, target, now, saved);
       const allowed = permissions(row, actor, now);
       let notice = { changed: false, pending: false };
       // A reschedule or cancellation ends every earlier Yes, so its attendance notices go with it.
@@ -492,16 +529,19 @@ export class MeetupsService {
           }
           tx.update(meetup).set({ ...version, status: change.action === "confirm" ? "confirmed" : "cancelled" }).where(rowScope).run();
           if (change.action === "confirm") this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "confirmed" });
-          else this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "cancelled", previousProposalRevision: row.proposalRevision });
+          else {
+            this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "cancelled", previousProposalRevision: row.proposalRevision });
+            if (row.seriesId !== null) refillMeetupSeries(tx, communityId, row.seriesId, now);
+          }
         }
       }
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
-      return change.action === "rsvp" ? notice : { changed: this.chat.meetupChanged(tx, communityId, id, now) || withdrawn, pending: false };
+      return { id, ...(change.action === "rsvp" ? notice : { changed: this.chat.meetupChanged(tx, communityId, id, now) || withdrawn, pending: false }) };
     }, { behavior: "immediate" });
     if (result.changed) this.chat.wake(communityId);
     if (result.pending) this.attendance.arm();
     if (change.action === "cancel") void this.photos.sweep();
-    return { id };
+    return { id: result.id };
   }
 
   updateWelcome(accountId: string, communityId: string, id: string, operationKey: string, input: ChangeMeetupWelcome) {

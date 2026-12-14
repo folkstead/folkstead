@@ -12,7 +12,7 @@ import { membership, user } from "#platform/api/schema";
 import { MeetupsAreaSource } from "./meetups-area-source.js";
 import { MeetupsModule } from "./meetups.module.js";
 import { quietMeetupChat } from "./quiet-meetup-chat.js";
-import { meetup, meetupChangeNotice, meetupMutation, meetupRsvp } from "./schema.js";
+import { meetup, meetupChangeNotice, meetupMutation, meetupRsvp, meetupSeries } from "./schema.js";
 
 let app: FeatureTestApp;
 let owner: string;
@@ -78,6 +78,27 @@ async function details(url: string, cookie = owner) {
   expect(response.status).toBe(200);
   return meetupDetailSchema.parse(await response.json());
 }
+
+it("counts an explicit organizer reply only on a series date", async () => {
+  const url = await propose();
+  const { id, canRsvp } = await details(url);
+  expect(canRsvp).toBe(false);
+  expect((await send("PUT", url + "/rsvp", reply)).status).toBe(409);
+  const row = app.db.select({ organizerId: meetup.organizerId }).from(meetup).where(eq(meetup.id, id)).get();
+  if (!row) throw new Error("Expected the saved proposal");
+  const seriesId = randomUUID();
+  app.db.insert(meetupSeries).values({ id: seriesId, communityId, organizerId: row.organizerId, planningZone: schedule.planningZone }).run();
+  app.db.update(meetup).set({ seriesId, seriesOrdinal: 0 }).where(eq(meetup.id, id)).run();
+  const before = await details(url);
+  expect(before.canRsvp).toBe(true);
+  expect(before.ownRsvp.answer).toBeNull();
+  expect((await send("PUT", url + "/rsvp", reply)).status).toBe(200);
+  expect(await details(url)).toMatchObject({
+    ownRsvp: { answer: "yes", version: 1 },
+    counts: { yes: 1, maybe: 0, no: 0 },
+    awaitingReplyCount: (before.awaitingReplyCount ?? 0) - 1,
+  });
+});
 
 it("delivers the latest material update to private RSVP recipients and dismisses only that version", async () => {
   const url = await propose(hybrid);

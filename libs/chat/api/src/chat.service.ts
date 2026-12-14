@@ -358,11 +358,12 @@ export class ChatService {
         if (original.createFingerprint !== requestFingerprint) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
         return { message: this.project(tx, member, floors, original), changed: false, authorMemberId: member.id };
       }
-      if (input.meetupId) {
+      let meetupId = input.meetupId;
+      if (meetupId) {
         if (feed !== "community") throw new BadRequestException({ code: "CHAT_MEETUP_NOT_ALLOWED" });
         const sharing = chatShareable(this.shareables, "meetup");
         if (!sharing) throw new NotFoundException({ code: "CHAT_SHARE_UNAVAILABLE" });
-        sharing.requireShareable(tx, { accountId, community: member.community }, input.meetupId);
+        meetupId = sharing.requireShareable(tx, { accountId, community: member.community }, meetupId) ?? meetupId;
       }
       if (input.threadId) {
         if (feed !== "community") throw new BadRequestException({ code: "CHAT_THREAD_NOT_ALLOWED" });
@@ -395,7 +396,7 @@ export class ChatService {
       }).returning().get();
       if (input.photoId) claimPhoto(tx, feed, communityId, member.id, input.photoId, row.id);
       replaceChatMentions(tx, communityId, feed, row.id, spans);
-      if (input.meetupId) tx.insert(chatMessageMeetup).values({ communityId, feed: "community", messageId: row.id, meetupId: input.meetupId }).run();
+      if (meetupId) tx.insert(chatMessageMeetup).values({ communityId, feed: "community", messageId: row.id, meetupId }).run();
       if (input.threadId) tx.insert(chatMessageThread).values({ communityId, feed: "community", messageId: row.id, threadId: input.threadId }).run();
       recordChatChange(tx, { communityId, feed, kind: "created", messageId: row.id, messageVersion: 1 });
       this.postPush(tx, row, now);

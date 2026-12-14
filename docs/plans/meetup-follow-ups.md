@@ -811,6 +811,14 @@ Verify simultaneous first actions and retries yield one Meetup per ordinal,
 and that restart leaves historical replies and links intact. Existing one-time
 Meetups keep their organizer and RSVP behavior.
 
+The [reference materializes a date in its caller's transaction and refills the
+earliest outstanding date](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-series.ts#L176-L239).
+Folkstead uses its community-scoped Meetup rows, operation receipts, and Chat
+share transaction for those actions. It keeps joining details in each rule's
+proposal template so edits to a saved date stay with that date. Verify with
+synthetic schedules, concurrent replies and shares, and a restart on the same
+database.
+
 ### Slice 20 · Browse dates and cancel a series
 
 - **Status:** in progress
