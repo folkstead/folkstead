@@ -491,26 +491,23 @@ reloads as the second account, and nothing was written as either.
 
 ### Slice 5 · Invitation-bound account staging
 
-- **Status:** in progress
+- **Status:** merged in #302
 - **Parity:** A1
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Added internal invitation enrollment with one inactive account and one initial
+password per enrollment. Admission atomically activates the account, creates
+the membership, and redeems the invitation.
 
-Implement the staged registration foundation against the production migrations
-and Drizzle adapter. Bind one inactive account to a valid enrollment and keep
-the invitation pending until admission succeeds. Apply the enrollment and
-credential constraints in the same write boundary. Rate-limit new enrollments
-and expire unfinished ones. This slice supports the later username flow through
-internal application code and fixtures. The existing sign-up routes keep their
-verified-email behavior.
+Rules:
 
-Verify with synthetic credentials and an invitation fixture. Recover after a
-credential-write failure, a lost response, and a restart. Two simultaneous
-enrollments can redeem a single-use invitation only once. A late duplicate
-initial write must not add credentials after activation. Check that membership
-creation, account activation, and invitation redemption commit together, and
-that staged accounts have no ordinary platform or community access.
+- Keep the same enrollment key for retries. A link allows five new reservations
+  in 30 minutes, and each reservation expires by the invitation's expiry.
+- Recheck enrollment state in the same transaction as the initial credential
+  write. Admission retries require the same enrollment and credential proof.
+- A recipient-bound invitation requires the matching verified address at
+  admission. Staged accounts cannot sign in, recover a password, or access a
+  community.
 
 ### Slice 6 · Community email eligibility
 

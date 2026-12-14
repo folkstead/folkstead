@@ -1,11 +1,12 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import type { AppConfig } from "../config.js";
 import type { AppDatabase } from "../db/database.js";
 import { user } from "#platform/api/schema";
 import type { MailService } from "#platform/api";
+import { isPlaceholderEmail } from "./placeholder-email.js";
 
 export function createAuth(
   config: AppConfig,
@@ -13,6 +14,8 @@ export function createAuth(
   mail: MailService,
   runInBackground: (task: Promise<unknown>) => void,
 ) {
+  const accountStatus = (id: string) => db.select({ status: user.status }).from(user).where(eq(user.id, id)).get()?.status;
+
   return betterAuth({
     appName: "Folkstead",
     baseURL: config.origin,
@@ -23,14 +26,33 @@ export function createAuth(
     advanced: { ...(config.demo ? { cookiePrefix: config.demo.cookiePrefix } : {}), useSecureCookies: !config.local, backgroundTasks: { handler: runInBackground } },
     rateLimit: { enabled: !config.local },
     session: { cookieCache: { enabled: false } },
-    user: { additionalFields: { status: { type: ["active", "suspended"], input: false, defaultValue: "active" } } },
+    user: { additionalFields: { status: { type: ["active", "suspended", "staged"], input: false, defaultValue: "active" } } },
+    hooks: {
+      before: createAuthMiddleware((ctx): Promise<void | { status: boolean; message?: string }> => {
+        const body: unknown = ctx.body;
+        const email = typeof body === "object" && body !== null && "email" in body ? body.email : undefined;
+        if (typeof email === "string" && isPlaceholderEmail(email)) {
+          if (ctx.path === "/sign-up/email") {
+            throw new APIError("BAD_REQUEST", { code: "INVALID_EMAIL", message: "Invalid email" });
+          }
+          if (ctx.path === "/sign-in/email") {
+            throw new APIError("UNAUTHORIZED", { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
+          }
+          if (ctx.path === "/send-verification-email") return Promise.resolve(ctx.json({ status: true }));
+          if (ctx.path === "/request-password-reset") {
+            return Promise.resolve(ctx.json({ status: true, message: "If this email exists in our system, check your email for the reset link" }));
+          }
+        }
+        return Promise.resolve();
+      }),
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
       minPasswordLength: 8,
       revokeSessionsOnPasswordReset: true,
       async sendResetPassword({ user: account, url }) {
-        if (db.select({ status: user.status }).from(user).where(eq(user.id, account.id)).get()?.status !== "active") return;
+        if (isPlaceholderEmail(account.email) || accountStatus(account.id) !== "active") return;
         try {
           await mail.send({ to: account.email, subject: "Reset your Folkstead password", text: url });
         } catch {
@@ -42,6 +64,7 @@ export function createAuth(
     emailVerification: {
       sendOnSignUp: false,
       async sendVerificationEmail({ user: account, url }) {
+        if (isPlaceholderEmail(account.email) || accountStatus(account.id) === "staged") return;
         try {
           await mail.send({ to: account.email, subject: "Verify your Folkstead email", text: url });
         } catch {
@@ -53,11 +76,21 @@ export function createAuth(
       },
     },
     databaseHooks: {
+      verification: {
+        create: {
+          before(verification) {
+            if (verification.identifier.startsWith("reset-password:")) {
+              const account = db.select({ status: user.status, email: user.email }).from(user).where(eq(user.id, verification.value)).get();
+              if (account && (account.status === "staged" || isPlaceholderEmail(account.email))) return Promise.resolve(false);
+            }
+            return Promise.resolve();
+          },
+        },
+      },
       session: {
         create: {
           before(session) {
-            const account = db.select({ status: user.status }).from(user).where(eq(user.id, session.userId)).get();
-            if (account?.status !== "active") {
+            if (accountStatus(session.userId) !== "active") {
               throw new APIError("UNAUTHORIZED", { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
             }
             return Promise.resolve();
