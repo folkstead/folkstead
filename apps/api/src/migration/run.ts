@@ -9,11 +9,12 @@ import { importIdentities } from "./import-identities.js";
 import { importSyntheticMedia } from "./import-synthetic-media.js";
 import { protectedHistoryFixture } from "./protected-history-fixture.js";
 import { crewDemoFixture, identityFixture } from "./synthetic-fixtures.js";
-import { meetupCrewDemoFixture, meetupHistoryFixture } from "./synthetic-meetups.js";
+import { meetupCrewDemoFixture, meetupHistoryFixture, meetupSeriesFixture } from "./synthetic-meetups.js";
 import { profileHistoryFixture } from "./synthetic-profiles.js";
 
 const fixtures = {
   identities: identityFixture, "crew-demo": crewDemoFixture, meetups: meetupHistoryFixture, "meetups-crew-demo": meetupCrewDemoFixture,
+  "meetup-series": meetupSeriesFixture,
   "chat-history": chatHistoryFixture, "crew-history": crewHistoryFixture,
 };
 const mediaFixtures = { profiles: profileHistoryFixture, "protected-history": protectedHistoryFixture, "crew-media": crewMediaFixture };
@@ -22,7 +23,7 @@ function options(): { fixture: keyof typeof fixtures | keyof typeof mediaFixture
   try {
     const { values } = parseArgs({ options: { fixture: { type: "string" }, mode: { type: "string" } } });
     const { fixture = "identities", mode = "dry-run" } = values;
-    if ((fixture === "identities" || fixture === "crew-demo" || fixture === "meetups" || fixture === "meetups-crew-demo"
+    if ((fixture === "identities" || fixture === "crew-demo" || fixture === "meetups" || fixture === "meetups-crew-demo" || fixture === "meetup-series"
       || fixture === "chat-history" || fixture === "crew-history" || fixture === "profiles"
       || fixture === "protected-history" || fixture === "crew-media")
       && (mode === "commit" || mode === "dry-run")) return { fixture, mode };

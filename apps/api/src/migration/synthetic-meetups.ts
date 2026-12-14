@@ -17,6 +17,34 @@ export interface SyntheticMeetup {
   createdAt: number | null;
   providerRoomUrl: string | null;
   seriesId: number | null;
+  seriesOrdinal?: number;
+  welcomeNote?: string | null;
+  seriesAdjusted?: boolean;
+}
+
+export interface SyntheticMeetupSeriesTemplate {
+  title: string;
+  description: string | null;
+  welcomeNote: string | null;
+  meetingSpot: string | null;
+  meetingAddress: string | null;
+  anchorWall: number;
+  anchorOrdinal: number;
+  durationMinutes: number;
+  endDate: string | null;
+}
+
+export interface SyntheticMeetupSeries extends SyntheticMeetupSeriesTemplate {
+  id: number;
+  organizerId: number;
+  meetupType: SyntheticMeetup["meetupType"];
+  planningTimeZone: string;
+  frequency?: "daily" | "weekly";
+  firstDate: string;
+  nextOrdinal: number;
+  stopBeforeOrdinal: number | null;
+  rules: readonly { beforeOrdinal: number; template: SyntheticMeetupSeriesTemplate }[];
+  cancellations: readonly number[];
 }
 
 export interface SyntheticMeetupReply {
@@ -30,6 +58,7 @@ export interface SyntheticMeetupReply {
 export interface SyntheticMeetupHistory {
   meetups: readonly SyntheticMeetup[];
   replies: readonly SyntheticMeetupReply[];
+  series?: readonly SyntheticMeetupSeries[];
 }
 
 function row(id: number, fields: Partial<SyntheticMeetup> = {}): SyntheticMeetup {
@@ -94,6 +123,64 @@ export function meetupCrewDemoFixture(): SyntheticCommunity & { meetupHistory: S
         row(5, { organizerId: 5, confirmedStart: Date.parse("2026-01-18T21:00:00.000Z"), durationMinutes: 120 }),
       ],
       replies: [],
+    },
+  };
+}
+
+export function meetupSeriesFixture(variant: "first" | "second" = "first"): SyntheticCommunity & {
+  meetupHistory: SyntheticMeetupHistory & { series: readonly SyntheticMeetupSeries[] };
+} {
+  const originalRule = {
+    title: "Synthetic Sunday Series", description: "Synthetic series description", welcomeNote: "Use the side entrance.",
+    meetingSpot: "Synthetic garden", meetingAddress: null, durationMinutes: 60,
+    anchorWall: Date.parse("2026-03-01T02:30:15.125Z"), anchorOrdinal: 0, endDate: null,
+  };
+  return {
+    ...identityFixture(variant),
+    slug: `synthetic-meetup-series-${variant}`,
+    name: "Synthetic Meetup series",
+    meetupHistory: {
+      series: [
+        {
+          ...originalRule,
+          id: 8, organizerId: 1, meetupType: "inPerson", planningTimeZone: "America/Los_Angeles",
+          firstDate: "2026-03-01", nextOrdinal: 1, stopBeforeOrdinal: 4,
+          title: "Synthetic Stopped Rule", anchorWall: Date.parse("2026-03-25T19:00:00Z"), anchorOrdinal: 4,
+          // Historical ranges are keyed by exclusive upper bound, independent of input order.
+          rules: [
+            { beforeOrdinal: 4, template: { ...originalRule, title: "Synthetic Later Rule", durationMinutes: 90,
+              anchorWall: Date.parse("2026-03-11T19:00:00Z"), anchorOrdinal: 2, endDate: "2026-03-18" } },
+            { beforeOrdinal: 2, template: originalRule },
+          ],
+          cancellations: [2],
+        },
+        {
+          ...originalRule,
+          id: 9, organizerId: 7, meetupType: "virtual", planningTimeZone: "Asia/Kolkata", frequency: "daily",
+          title: "Synthetic Daily Series", firstDate: "2026-03-06",
+          // Virtue Crew can prune old ranges. Its first remaining template need not anchor ordinal 0.
+          anchorWall: Date.parse("2026-03-09T18:45:00Z"), anchorOrdinal: 2, endDate: "2026-03-09",
+          nextOrdinal: 1, stopBeforeOrdinal: null, rules: [], cancellations: [1],
+        },
+      ],
+      meetups: [
+        row(41, { title: originalRule.title, welcomeNote: originalRule.welcomeNote, meetingSpot: originalRule.meetingSpot,
+          seriesId: 8, seriesOrdinal: 0, confirmedStart: Date.parse("2026-03-01T10:30:15.125Z"),
+          createdAt: Date.parse("2026-02-26T12:00:00Z"), proposalVersion: 2 }),
+        // Synthetic cancellation evidence exercises retaining a saved row and its old link.
+        // In a legacy database a deletion normally leaves only the ordinal reservation.
+        row(43, { meetingSpot: "Synthetic garden", seriesId: 8, seriesOrdinal: 2,
+          proposedStart: Date.parse("2026-03-11T22:00:00Z"), proposalVersion: 4 }),
+        row(45, { title: "Synthetic Adjusted Date", seriesId: 8, seriesOrdinal: 4, seriesAdjusted: true,
+          confirmedStart: Date.parse("2026-02-24T14:00:00.321Z"), proposalVersion: 3, durationMinutes: 45, meetingSpot: "Synthetic corner" }),
+        row(51, { title: "Synthetic Online Date", organizerId: 7, seriesId: 9, seriesOrdinal: 3, meetupType: "virtual",
+          planningTimeZone: "Asia/Kolkata", proposedStart: Date.parse("2026-03-06T13:15:00Z"), proposalVersion: 1,
+          providerRoomUrl: "https://rooms.example.test/synthetic-series?token=fixture-only" }),
+      ],
+      replies: [
+        reply(41, 4, 1, "maybe"), reply(41, 10, 2, "yes"), reply(43, 10, 4, "no"), reply(45, 4, 3, "yes"),
+        { ...reply(51, 7, 1, "yes"), chatNoticeDueAt: Date.parse("2026-03-07T12:00:00Z") },
+      ],
     },
   };
 }

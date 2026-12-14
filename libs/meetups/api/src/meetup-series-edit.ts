@@ -4,7 +4,8 @@ import { meetupSeriesStart, meetupWallTime } from "#contracts/meetup";
 import type { MeetupSeriesEdit, MeetupSeriesEditPreview } from "#contracts/meetup";
 import { projectedMeetupSeriesDates } from "./meetup-series-dates.js";
 import {
-  firstFutureSeriesOrdinal, loadMeetupSeriesSchedule, projectedSeriesOrdinalAt, seriesWallStart,
+  firstFutureSeriesOrdinal, formatSeriesLocalStart, loadMeetupSeriesSchedule, projectedSeriesOrdinalAt,
+  seriesLocalEpoch, seriesStartAt, seriesWallStart,
 } from "./meetup-series.js";
 import type { ProposalDetails, Transaction } from "./meetups.service.js";
 import { meetup, meetupRsvp, meetupSeries } from "./schema.js";
@@ -31,7 +32,7 @@ const numbers = (a: number, b: number) => a - b;
 
 function slotTime(rule: Rule | undefined, ordinal: number, zone: string) {
   const local = rule && seriesWallStart(rule, ordinal);
-  return local ? meetupSeriesStart(local, zone) : undefined;
+  return local ? seriesStartAt(local, zone) : undefined;
 }
 
 function listedTime(details: Pick<ProposalDetails, "startAt" | "durationMinutes">) {
@@ -85,7 +86,7 @@ function rulesWithEdit(schedule: Schedule, selectedOrdinal: number, selectedRule
   const newLocalStart = meetupWallTime(details.startAt, zone);
   const firstOldStart = seriesWallStart(selectedRule, selectedOrdinal);
   if (!firstOldStart) throw new RangeError("Invalid Meetup series edit anchor");
-  const shift = Date.parse(newLocalStart + ":00Z") - Date.parse(firstOldStart + ":00Z");
+  const shift = seriesLocalEpoch(newLocalStart) - seriesLocalEpoch(firstOldStart);
   if (startChanged && meetupSeriesStart(newLocalStart, zone)?.startAt.getTime() !== epoch(details)) {
     invalid("localStart", "Choose the earlier occurrence of this repeated time for a series.");
   }
@@ -93,8 +94,8 @@ function rulesWithEdit(schedule: Schedule, selectedOrdinal: number, selectedRule
   function change(rule: Rule, ordinal: number): Rule {
     const previous = seriesWallStart(rule, ordinal);
     if (!previous) throw new RangeError("Invalid Meetup series edit date");
-    const next = startChanged ? new Date(Date.parse(previous + ":00Z") + shift).toISOString().slice(0, 16) : previous;
-    if (next.length !== 16) invalid("localStart", "Choose a date supported by the series calendar.");
+    const next = startChanged ? formatSeriesLocalStart(seriesLocalEpoch(previous) + shift) : previous;
+    if (!/^\d{4}-/.test(next)) invalid("localStart", "Choose a date supported by the series calendar.");
     return {
       ...rule, fromOrdinal: ordinal, localStart: next,
       durationMinutes: durationChanged ? details.durationMinutes : rule.durationMinutes,

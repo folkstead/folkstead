@@ -36,7 +36,7 @@ export const demoResetTables = [
   schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,
   schema.meetupWelcomeRequest, schema.meetupWelcomeOffer, schema.meetupChangeNotice, schema.meetupFeedback, schema.meetupMutation,
   schema.meetupRsvp, schema.meetupAttendanceSharing, schema.meetupPhoto, schema.virtueCrewMeetup, schema.meetup, schema.threadOutcome, schema.replyMention, schema.threadMention, schema.reply, schema.thread,
-  schema.meetupSeriesCancellation, schema.meetupSeriesRule, schema.meetupSeries,
+  schema.meetupSeriesCancellation, schema.meetupSeriesRule, schema.virtueCrewMeetupSeries, schema.meetupSeries,
   schema.availableToCall, schema.accountUsualTimes, schema.profileDateCelebration, schema.profileCelebrationConsent, schema.profileCelebrationSettings, schema.profileRequiredDismissal, schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
   schema.communityHelp, schema.communityPages, platformSchema.communityLogo, schema.invitationEnrollment, schema.invitation, schema.virtueCrewIdentity,
   schema.communityPasswordReset, platformSchema.memberPhotoRemoval, platformSchema.memberPhoto, platformSchema.membership, platformSchema.community,

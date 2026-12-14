@@ -8,6 +8,7 @@ export type SeriesRule = Pick<typeof meetupSeriesRule.$inferSelect, "fromOrdinal
 
 interface SeriesSchedule {
   planningZone: string;
+  firstDate?: string | null;
   nextOrdinal: number;
   stopBeforeOrdinal: number | null;
   rules: readonly SeriesRule[];
@@ -37,17 +38,34 @@ function intervalFor(rule: SeriesRule) {
   return rule.frequency === "daily" ? day : 7 * day;
 }
 
+export function seriesLocalEpoch(localStart: string) {
+  return Date.parse(localStart.length === 16 ? localStart + ":00.000Z" : localStart + "Z");
+}
+
+export function formatSeriesLocalStart(wall: number) {
+  const iso = new Date(wall).toISOString();
+  return wall % minute === 0 ? iso.slice(0, -8) : iso.slice(0, -1);
+}
+
+// Legacy rules can specify seconds and milliseconds; the clock-gap resolution uses the local minute.
+export function seriesStartAt(localStart: string, planningZone: string) {
+  const time = meetupSeriesStart(localStart.slice(0, 16), planningZone);
+  if (!time || localStart.length === 16) return time;
+  const fraction = ((seriesLocalEpoch(localStart) % minute) + minute) % minute;
+  return { ...time, startAt: new Date(time.startAt.getTime() + fraction) };
+}
+
 export function seriesWallStart(rule: SeriesRule, ordinal: number) {
-  const wall = Date.parse(rule.localStart + ":00.000Z") + (ordinal - rule.fromOrdinal) * intervalFor(rule);
+  const wall = seriesLocalEpoch(rule.localStart) + (ordinal - rule.fromOrdinal) * intervalFor(rule);
   return Number.isFinite(wall) && wall >= firstWallDate && wall < afterLastWallDate
-    ? new Date(wall).toISOString().slice(0, 16) : undefined;
+    ? formatSeriesLocalStart(wall) : undefined;
 }
 
 export function firstFutureSeriesOrdinal(rule: SeriesRule, planningZone: string, now: Date) {
   const today = wallDay(meetupWallTime(now, planningZone));
   let ordinal = Math.max(rule.fromOrdinal, rule.fromOrdinal + Math.ceil((today - day - wallDay(rule.localStart)) / intervalFor(rule)));
   for (let local = seriesWallStart(rule, ordinal); local; local = seriesWallStart(rule, ++ordinal)) {
-    const start = meetupSeriesStart(local, planningZone)?.startAt;
+    const start = seriesStartAt(local, planningZone)?.startAt;
     if (start && start > now) return ordinal;
   }
   return Infinity;
@@ -66,7 +84,7 @@ export function projectedSeriesOrdinalAt(series: SeriesSchedule, startAt: Date, 
         || series.savedOrdinals.has(ordinal) || series.cancelledOrdinals.has(ordinal) || !include(ordinal)) continue;
       const local = seriesWallStart(rule, ordinal);
       if (!local || (rule.endDate !== null && local.slice(0, 10) > rule.endDate)) continue;
-      if (meetupSeriesStart(local, series.planningZone)?.startAt.getTime() === startAt.getTime()) return ordinal;
+      if (seriesStartAt(local, series.planningZone)?.startAt.getTime() === startAt.getTime()) return ordinal;
     }
   }
 }
@@ -102,12 +120,12 @@ function seriesSlots(series: SeriesSchedule, now: Date, refill: boolean): Series
   if (!first) return [];
 
   const today = wallDay(meetupWallTime(now, planningZone));
-  const limit = refill ? Infinity : Math.max(today, wallDay(first.localStart)) + horizon;
+  const limit = refill ? Infinity : Math.max(today, wallDay(series.firstDate ?? first.localStart)) + horizon;
   const slots: SeriesSlot[] = [];
 
   for (const [index, rule] of rules.entries()) {
-    const anchor = Date.parse(`${rule.localStart}:00.000Z`);
-    if (!Number.isFinite(anchor) || new Date(anchor).toISOString().slice(0, 16) !== rule.localStart) {
+    const anchor = seriesLocalEpoch(rule.localStart);
+    if (!Number.isFinite(anchor) || formatSeriesLocalStart(anchor) !== rule.localStart) {
       throw new RangeError("Invalid Meetup series rule start");
     }
     const interval = intervalFor(rule);
@@ -120,10 +138,10 @@ function seriesSlots(series: SeriesSchedule, now: Date, refill: boolean): Series
     for (let ordinal = startOrdinal; ordinal < before; ordinal++) {
       const wall = anchor + (ordinal - rule.fromOrdinal) * interval;
       if (wall >= limit || wall >= afterLastWallDate) break;
-      const localStart = new Date(wall).toISOString().slice(0, 16);
+      const localStart = formatSeriesLocalStart(wall);
       if (rule.endDate !== null && localStart.slice(0, 10) > rule.endDate) break;
       if (savedOrdinals.has(ordinal) || cancelledOrdinals.has(ordinal)) continue;
-      const time = meetupSeriesStart(localStart, planningZone);
+      const time = seriesStartAt(localStart, planningZone);
       if (!time) continue;
       const endAt = new Date(time.startAt.getTime() + rule.durationMinutes * minute);
       if ((refill ? endAt : time.startAt) <= now) continue;

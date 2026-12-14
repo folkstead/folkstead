@@ -10,6 +10,7 @@ export const meetupSeries = sqliteTable("meetup_series", {
   communityId: text("community_id").notNull(),
   organizerId: text("organizer_id").notNull(),
   planningZone: text("planning_zone").notNull(),
+  firstDate: text("first_date"),
   nextOrdinal: integer("next_ordinal").notNull().default(0),
   stopBeforeOrdinal: integer("stop_before_ordinal"),
 }, (table) => [

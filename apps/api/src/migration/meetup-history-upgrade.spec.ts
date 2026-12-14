@@ -15,15 +15,34 @@ import { openDatabase } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
 import * as schema from "../db/schema.js";
 import { importIdentities } from "./import-identities.js";
+import { resolveImportedMeetupSeriesId } from "./import-meetup-series.js";
 import { resolveImportedMeetupId } from "./import-meetups.js";
 import { fixtureInstant, identityFixture } from "./synthetic-fixtures.js";
-import { meetupHistoryFixture } from "./synthetic-meetups.js";
+import { meetupHistoryFixture, meetupSeriesFixture } from "./synthetic-meetups.js";
 
 const { communityActivity, membership, user, passkey } = platformSchema;
 const {
   account, communityPasswordReset, meetup, meetupRsvp, meetupWelcomeOffer, meetupWelcomeRequest, pushDevice,
-  pushJob, quickInvite, quickInvitePushEvent, session, virtueCrewIdentity, virtueCrewMeetup,
+  meetupSeries, meetupSeriesRule, pushJob, quickInvite, quickInvitePushEvent, session, virtueCrewIdentity, virtueCrewMeetup,
 } = schema;
+
+function migrateUntil(sqlite: Sqlite.Database, suffix: string) {
+  const migrationsFolder = "apps/api/migrations";
+  const journal = z.object({ entries: z.array(z.object({ tag: z.string() })) });
+  const { entries } = journal.parse(JSON.parse(readFileSync(join(migrationsFolder, "meta/_journal.json"), "utf8")));
+  const upgrade = entries.findIndex(({ tag }) => tag.endsWith(suffix));
+  expect(upgrade).toBeGreaterThan(0);
+  sqlite.pragma("foreign_keys = ON");
+  sqlite.function("activity_name", { deterministic: true }, (name: unknown) => typeof name === "string" ? comparableDisplayName(name) : null);
+  sqlite.exec("CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)");
+  const record = sqlite.prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)");
+  sqlite.transaction(() => {
+    for (const migration of readMigrationFiles({ migrationsFolder }).slice(0, upgrade)) {
+      for (const statement of migration.sql) sqlite.exec(statement);
+      record.run(migration.hash, migration.folderMillis);
+    }
+  })();
+}
 
 function triggers(sqlite: Sqlite.Database) {
   return sqlite.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name").all();
@@ -95,27 +114,13 @@ function seedExistingRows(db: AppDatabase) {
 }
 
 it("adds Meetup history to a populated database without changing prior data or outbound jobs", () => {
-  const migrationsFolder = "apps/api/migrations";
-  const journal = z.object({ entries: z.array(z.object({ tag: z.string() })) });
-  const { entries } = journal.parse(JSON.parse(readFileSync(join(migrationsFolder, "meta/_journal.json"), "utf8")));
-  const upgrade = entries.findIndex(({ tag }) => tag.endsWith("_virtue_crew_import_meetups"));
-  expect(upgrade).toBeGreaterThan(0);
   const directory = mkdtempSync(join(tmpdir(), "folkstead-meetup-import-upgrade-"));
   const path = join(directory, "legacy.sqlite");
   try {
     const sqlite = new Sqlite(path);
     const setup = () => {
       try {
-        sqlite.pragma("foreign_keys = ON");
-        sqlite.function("activity_name", { deterministic: true }, (name: unknown) => typeof name === "string" ? comparableDisplayName(name) : null);
-        sqlite.exec("CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)");
-        const record = sqlite.prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)");
-        sqlite.transaction(() => {
-          for (const migration of readMigrationFiles({ migrationsFolder }).slice(0, upgrade)) {
-            for (const statement of migration.sql) sqlite.exec(statement);
-            record.run(migration.hash, migration.folderMillis);
-          }
-        })();
+        migrateUntil(sqlite, "_virtue_crew_import_meetups");
         expect(sqlite.prepare("SELECT name FROM sqlite_schema WHERE name = 'virtue_crew_import_meetup'").get()).toBeUndefined();
         const db = drizzle(sqlite, { schema: { ...platformSchema, ...schema } });
         seedExistingRows(db);
@@ -158,6 +163,51 @@ it("adds Meetup history to a populated database without changing prior data or o
       db.update(membership).set({ status: "suspended" }).where(eq(membership.id, "garden-willow")).run();
       expect(db.select().from(meetupWelcomeOffer).all()).toEqual([]);
       expect(db.select().from(meetupWelcomeRequest).get()).toMatchObject({ status: "ended" });
+      expect(db.$client.pragma("foreign_key_check")).toEqual([]);
+    } finally {
+      close();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it("adds the scoped series mapping to a populated database while preserving native rules and existing Meetup history", () => {
+  const directory = mkdtempSync(join(tmpdir(), "folkstead-series-import-upgrade-"));
+  const path = join(directory, "legacy.sqlite");
+  try {
+    const sqlite = new Sqlite(path);
+    const before = (() => {
+      try {
+        migrateUntil(sqlite, "_virtue_crew_meetup_series");
+        const db = drizzle(sqlite, { schema: { ...platformSchema, ...schema } });
+        seedExistingRows(db);
+        db.run(sql`INSERT INTO meetup_series (id, community_id, organizer_id, planning_zone, next_ordinal, stop_before_ordinal)
+          VALUES ('garden-series', 'garden', 'garden-owner', 'America/New_York', 2, 10)`);
+        db.insert(meetupSeriesRule).values({
+          seriesId: "garden-series", communityId: "garden", fromOrdinal: 0, localStart: "2026-01-06T12:00", frequency: "weekly",
+          durationMinutes: 45, template: { title: "Garden series", description: "", mode: "in-person", location: "Garden",
+            meetingUrl: "", arrivalNote: "" },
+        }).run();
+        db.run(sql`INSERT INTO virtue_crew_import_meetup (community_id, source_id, meetup_id) VALUES ('garden', 41, 'garden-meetup')`);
+        return { state: existingRows(db), rules: db.select().from(meetupSeriesRule).all(), triggers: triggers(sqlite) };
+      } finally {
+        sqlite.close();
+      }
+    })();
+    const { db, close } = openDatabase(path);
+    try {
+      const report = importIdentities(db, meetupSeriesFixture(), "commit");
+      expect(report).toMatchObject({ outcome: "committed", destination: { meetupSeries: 2, meetupSeriesRules: 4, meetupReplies: 5 } });
+      if (!report.communityId) throw new Error("Expected the imported community");
+      expect(resolveImportedMeetupSeriesId(db, report.communityId, 8)).toBeDefined();
+      expect(resolveImportedMeetupId(db, report.communityId, 41)).not.toBe("garden-meetup");
+      expect(resolveImportedMeetupId(db, "garden", 41)).toBe("garden-meetup");
+      expect(db.select().from(meetupSeries).where(eq(meetupSeries.id, "garden-series")).get())
+        .toMatchObject({ planningZone: "America/New_York", nextOrdinal: 2, stopBeforeOrdinal: 10, firstDate: null });
+      expect(db.select().from(meetupSeriesRule).where(eq(meetupSeriesRule.communityId, "garden")).all()).toEqual(before.rules);
+      expect(existingRows(db)).toEqual(before.state);
+      expect(triggers(db.$client)).toEqual(before.triggers);
       expect(db.$client.pragma("foreign_key_check")).toEqual([]);
     } finally {
       close();
