@@ -23,6 +23,7 @@ explicit dependencies. Rules for writing plans and recording status live in
 | Document | Read when |
 | --- | --- |
 | [CI conflicts and monorepo structure](plans/ci-and-monorepo-structure.md) | Reducing merge conflicts between slices, changing CI, splitting shared files or Nx projects, or adding a remote cache |
+| [Folkstead on Upshot](plans/folkstead-on-upshot.md) | Changing how Folkstead uses Upshot's skills and plan tools, the plan-check pin, or the contributor instructions that defer to Upshot |
 | [Deployment](plans/deployment.md) | Changing release packaging, the deploy job, the VM runbook, or backups, or leaving demo mode |
 | [React reuse cleanup](plans/react-reuse-cleanup.md) | Planning or reviewing import aliases, shared client loading, inline errors, date formats, or the Chat thread and Profile Fields settings splits |
 | [Loading states](plans/loading-states.md) | Showing loading or pending state, or reviewing spinners, skeletons, and layout stability |
