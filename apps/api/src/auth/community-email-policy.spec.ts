@@ -114,6 +114,34 @@ it("rechecks the recipient after preview and preserves email binding when policy
   expect((await accept()).status).toBe(404);
 });
 
+it("admits an active email-free account through an unbound link under the current policy", async () => {
+  const generate = () => app.invitations().generateUnbound(owner.accountId, communityId, { operationId: randomUUID() });
+  expect(generate).toThrow(expect.objectContaining({ status: 409 }));
+  app.communities().updateEmailPolicy(owner.accountId, communityId, "no-email-required", "verified-email-required");
+  useEmailFreeAccount();
+  const link = generate();
+  if (!link.url) throw new Error("Expected a newly generated invitation URL");
+  const path = "/api" + new URL(link.url).pathname;
+  expect((await as(member, path)).status).toBe(200);
+  const accept = () => app.request(path + "/accept", {
+    cookie: member.cookie, json: { displayName: "New Member", guidelines: "Be kind", guidelinesAccepted: true },
+  });
+
+  app.communities().updateEmailPolicy(owner.accountId, communityId, "verified-email-required", "no-email-required");
+  expect((await as(member, path)).status).toBe(404);
+  expect((await accept()).status).toBe(404);
+
+  app.communities().updateEmailPolicy(owner.accountId, communityId, "no-email-required", "verified-email-required");
+  for (const status of ["staged", "suspended"] as const) {
+    app.db.update(user).set({ status }).where(eq(user.id, member.accountId)).run();
+    expect((await as(member, path)).status).toBe(401);
+    expect((await accept()).status).toBe(401);
+  }
+  app.db.update(user).set({ status: "active" }).where(eq(user.id, member.accountId)).run();
+  expect((await accept()).status).toBe(201);
+  expect((await accept()).status).toBe(404);
+});
+
 it("includes an admitted email-free organizer and keeps memberships scoped to each community", async () => {
   const placeholder = useEmailFreeAccount();
   const otherCommunityId = await createCommunity(app, owner, "Second Garden");

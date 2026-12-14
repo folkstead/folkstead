@@ -6,6 +6,7 @@ import { community, membership, user } from "#platform/api/schema";
 import { account, invitation, invitationEnrollment, session, verification } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
+import { createCommunity, createPerson } from "../testing/community-world.js";
 
 describe("invitation account enrollment", () => {
   let app: TestApp;
@@ -90,6 +91,7 @@ describe("invitation account enrollment", () => {
     await app.restart();
     await expect(stage().admit(link.key, "incorrect password", link.email, acceptance)).rejects.toMatchObject({ status: 404 });
     await expect(stage().admit(link.key, password, "other@example.test", acceptance)).rejects.toMatchObject({ status: 404 });
+    await expect(stage().admit(link.key, password, null, acceptance)).rejects.toMatchObject({ status: 404 });
     await stage().admit(link.key, password, link.email, acceptance);
     await app.restart();
     await expect(stage().admit(link.key, password, link.email, acceptance))
@@ -104,6 +106,56 @@ describe("invitation account enrollment", () => {
     const listed = await app.request("/api/me/communities", { cookie });
     expect(listed.status).toBe(200);
     expect(await listed.text()).toContain(link.slug);
+  });
+
+  it("admits one staged email-free account through an unbound link and replays only the winning proof", async () => {
+    const owner = await createPerson(app, "unbound-enrollment-owner@example.test");
+    const id = await createCommunity(app, owner, "New Garden");
+    const policy = (next: "no-email-required" | "verified-email-required") => app.communities().updateEmailPolicy(
+      owner.accountId, id, next, next === "no-email-required" ? "verified-email-required" : "no-email-required",
+    );
+    policy("no-email-required");
+    const link = app.invitations().generateUnbound(owner.accountId, id, { operationId: randomUUID() });
+    if (!link.url) throw new Error("Expected a new URL");
+    const invitationToken = new URL(link.url).pathname.slice("/invitations/".length);
+    const key = { invitationToken, enrollmentKey: randomBytes(32).toString("base64url") };
+    const otherKey = { invitationToken, enrollmentKey: randomBytes(32).toString("base64url") };
+    stage().reserve(key);
+    stage().reserve(otherKey);
+    await stage().writeInitialPassword(key, password);
+    await stage().writeInitialPassword(otherKey, password);
+    const consent = { ...acceptance, guidelines: "Be kind" };
+
+    policy("verified-email-required");
+    await expect(stage().admit(key, password, null, consent)).rejects.toMatchObject({ status: 404 });
+    const reservations = enrollments(link.invitation.id);
+    expect(reservations).toHaveLength(2);
+    for (const reservation of reservations) {
+      if (!reservation.accountId) throw new Error("Expected a reserved account");
+      expect(accountRow(reservation.accountId)).toMatchObject({ status: "staged", emailFree: false });
+    }
+    expect(members(id)).toHaveLength(1);
+    expect(redeemed(link.invitation.id)).toBeNull();
+
+    policy("no-email-required");
+    const results = await Promise.allSettled([
+      stage().admit(key, password, null, consent), stage().admit(otherKey, password, null, consent),
+    ]);
+    const [first, second] = results;
+    const winner = first.status === "fulfilled" ? first : second;
+    if (winner.status !== "fulfilled") throw new Error("Expected one admitted account");
+    expect((winner === first ? second : first).status).toBe("rejected");
+    const winningKey = winner === first ? key : otherKey;
+    const losingKey = winningKey === key ? otherKey : key;
+    expect(accountRow(winner.value.accountId)).toMatchObject({ status: "active", emailFree: true, emailVerified: false });
+    expect(members(id)).toHaveLength(2);
+    expect(redeemed(link.invitation.id)).toBeInstanceOf(Date);
+
+    await app.restart();
+    policy("verified-email-required");
+    await expect(stage().admit(winningKey, password, null, consent)).resolves.toEqual(winner.value);
+    await expect(stage().admit(losingKey, password, null, consent)).rejects.toMatchObject({ status: 404 });
+    await expect(stage().admit(winningKey, "incorrect password", null, consent)).rejects.toMatchObject({ status: 404 });
   });
 
   it("rolls back activation, membership and redemption if admission is interrupted", async () => {

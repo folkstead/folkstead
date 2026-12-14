@@ -2,12 +2,12 @@ import { useRouter } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
-  invitationSchema,
+  boundInvitationSchema,
   invitationsSchema,
   generatedInvitationSchema,
   issueInvitationSchema,
 } from "#invitations/contracts";
-import type { Invitation } from "#invitations/contracts";
+import type { BoundInvitation, Invitation } from "#invitations/contracts";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Chip, Field, InlineError } from "@folkstead/ui/controls";
 import { accessDenied, api, apiAction, ApiError, communityLogo, communityPath, CommunityPreview, isNative, jsonPost, urls, useAction } from "#platform/web";
@@ -43,7 +43,7 @@ export function shareInvitationUrl(url: string) {
   return urls.share(pathname + search);
 }
 
-function invitationMessage(community: Community, generated: { invitation: Invitation; url: string }) {
+function invitationMessage(community: Community, generated: { invitation: BoundInvitation; url: string }) {
   return `You’re invited to join ${community.name} on Folkstead.\n\nJoin: ${shareInvitationUrl(generated.url)}\n\nThis invitation is for ${generated.invitation.email} and expires ${new Date(generated.invitation.expiresAt).toLocaleDateString()}.`;
 }
 
@@ -64,7 +64,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
   const [email, setEmail] = useState("");
   const [refreshed, setRefreshed] = useState<InvitationList>();
   const [failedRead, setFailedRead] = useState(0);
-  const [generated, setGenerated] = useState<{ invitation: Invitation; url: string; readAt: number }>();
+  const [generated, setGenerated] = useState<{ invitation: BoundInvitation; url: string; readAt: number }>();
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string>();
   const [confirmation, setConfirmation] = useState<string>();
   const confirmationId = useId();
@@ -98,7 +98,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
     }
   }
 
-  async function send(request: () => Promise<Invitation>, update: (invitation: Invitation) => void) {
+  async function send(request: () => Promise<BoundInvitation>, update: (invitation: BoundInvitation) => void) {
     setUnconfirmedEmail(undefined);
     setNotice("");
     try {
@@ -168,7 +168,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
       return;
     }
     void run(() => send(
-      () => api(path, invitationSchema, jsonPost(result.data)),
+      () => api(path, boundInvitationSchema, jsonPost(result.data)),
       () => setEmail(""),
     ));
   }
@@ -176,7 +176,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
   function retry(invitation: Invitation) {
     if (stale) return;
     void run(() => send(
-      () => api(path + "/" + invitation.id + "/retry", invitationSchema, { method: "POST" }),
+      () => api(path + "/" + invitation.id + "/retry", boundInvitationSchema, { method: "POST" }),
       (replacement) => {
         if (email.trim().toLowerCase() === replacement.email.toLowerCase()) setEmail("");
       },
@@ -220,38 +220,41 @@ export function InvitationsPage({ community, initial, setNotice }: {
           <h2 ref={invitationHeading} tabIndex={-1}>Invitations</h2>
           {invitations.length ? (
             <ul className="item-rows member-rows">
-              {invitations.map((invitation) => (
-                <li key={invitation.id}>
-                  <div className="member-row">
-                    <div className="member-row-identity"><div className="stack-tight">
-                      <strong className="item-title">{invitation.email}</strong>
-                      {invitation.status === "pending" && <span className="meta">Expires <time dateTime={invitation.expiresAt}>{new Date(invitation.expiresAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</time></span>}
-                    </div></div>
-                    <div className="member-row-actions">
-                      <Chip tone={tone(invitation)}>{label(invitation)}</Chip>
-                      {invitation.status === "pending" && <>
-                        {invitation.deliveryStatus === "failed" && <Button type="button" variant="secondary" disabled={pending || stale} onClick={() => retry(invitation)}>Retry delivery<span className="sr-only"> to {invitation.email}</span></Button>}
-                        <Button type="button" variant="danger" disabled={pending || stale} aria-expanded={confirmation === invitation.id}
-                          aria-controls={confirmation === invitation.id ? confirmationId : undefined}
-                          onClick={(event) => {
-                            revokeTrigger.current = event.currentTarget;
-                            setConfirmation(confirmation === invitation.id ? undefined : invitation.id);
-                          }}>Revoke<span className="sr-only"> invitation for {invitation.email}</span></Button>
-                      </>}
+              {invitations.map((invitation) => {
+                const recipient = invitation.email === null ? invitation.recipientLabel : invitation.email;
+                return (
+                  <li key={invitation.id}>
+                    <div className="member-row">
+                      <div className="member-row-identity"><div className="stack-tight">
+                        <strong className="item-title">{recipient ?? "Invitation link"}</strong>
+                        {invitation.status === "pending" && <span className="meta">Expires <time dateTime={invitation.expiresAt}>{new Date(invitation.expiresAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</time></span>}
+                      </div></div>
+                      <div className="member-row-actions">
+                        <Chip tone={tone(invitation)}>{label(invitation)}</Chip>
+                        {invitation.status === "pending" && <>
+                          {invitation.deliveryStatus === "failed" && <Button type="button" variant="secondary" disabled={pending || stale} onClick={() => retry(invitation)}>Retry delivery<span className="sr-only"> to {invitation.email}</span></Button>}
+                          <Button type="button" variant="danger" disabled={pending || stale} aria-expanded={confirmation === invitation.id}
+                            aria-controls={confirmation === invitation.id ? confirmationId : undefined}
+                            onClick={(event) => {
+                              revokeTrigger.current = event.currentTarget;
+                              setConfirmation(confirmation === invitation.id ? undefined : invitation.id);
+                            }}>Revoke<span className="sr-only">{recipient ? " invitation for " + recipient : " invitation link"}</span></Button>
+                        </>}
+                      </div>
                     </div>
-                  </div>
-                  {invitation.status === "pending" && confirmation === invitation.id && <div className="confirm-inset" id={confirmationId}>
-                    <p id={confirmationId + "-copy"}>Revoke the invitation for {invitation.email}? Its link will stop working.</p>
-                    <div className="row">
-                      <Button type="button" variant="danger" aria-describedby={confirmationId + "-copy"} disabled={pending || stale} onClick={() => revoke(invitation)}>Confirm revocation</Button>
-                      <Button type="button" variant="quiet" aria-describedby={confirmationId + "-copy"} disabled={pending} autoFocus onClick={() => {
-                        setConfirmation(undefined);
-                        (stale ? refreshButton : revokeTrigger).current?.focus();
-                      }}>Cancel</Button>
-                    </div>
-                  </div>}
-                </li>
-              ))}
+                    {invitation.status === "pending" && confirmation === invitation.id && <div className="confirm-inset" id={confirmationId}>
+                      <p id={confirmationId + "-copy"}>{recipient ? "Revoke the invitation for " + recipient + "?" : "Revoke this invitation?"} Its link will stop working.</p>
+                      <div className="row">
+                        <Button type="button" variant="danger" aria-describedby={confirmationId + "-copy"} disabled={pending || stale} onClick={() => revoke(invitation)}>Confirm revocation</Button>
+                        <Button type="button" variant="quiet" aria-describedby={confirmationId + "-copy"} disabled={pending} autoFocus onClick={() => {
+                          setConfirmation(undefined);
+                          (stale ? refreshButton : revokeTrigger).current?.focus();
+                        }}>Cancel</Button>
+                      </div>
+                    </div>}
+                  </li>
+                );
+              })}
             </ul>
           ) : <p className="hint">No invitations yet.</p>}
           <InlineError>{errorMessage}</InlineError>

@@ -137,7 +137,7 @@ Source: `server/src/auth.ts`, `server/src/google-auth.ts`, `client/src/auth.tsx`
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| A1 | Sign in with a username and password; email is optional | Email and password with a verified email | Partial | [Sign-in options](community-email-policy.md#sign-in-options) Slice 1: a username and password with no email (decisions 6 and 48) |
+| A1 | Sign in with a username and password; email is optional | Verified-email sign-in and internal email-free admission through an unbound link | Partial | [Sign-in options](community-email-policy.md#sign-in-options) Slice 1: a username and password with no email (decisions 6 and 48) |
 | A2 | Sign in with Google; register from an invitation; connect Google to an existing account | None | Missing | [Sign-in options](community-email-policy.md#sign-in-options) Slice 3 |
 | A3 | An admin generates a 24-hour password reset link | Self-service reset by email | Partial | [Sign-in options](community-email-policy.md#sign-in-options) Slice 2: a reset link from an owner or admin, in one narrow case (decision 42) |
 | A4 | Sign-in attempts are rate limited | Rate limited outside local runs | Done | |
@@ -152,7 +152,7 @@ Source: `server/src/members.ts`, `client/src/setup.tsx`, `client/src/crew-inform
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| J1 | Single-use invitation links that expire after seven days, with the recipient's name kept for admins | Email invitations and copyable links with seven-day expiry; the list keeps email | Partial | [Sign-in and email](community-email-policy.md#slice-7--unbound-invitation-links) Slice 7 proposes a private recipient label for invitation admins |
+| J1 | Single-use invitation links that expire after seven days, with the recipient's name kept for admins | Email-bound invitations and internal unbound links with seven-day expiry and an optional admin-only label | Partial | [Slice 7](community-email-policy.md#slice-7--unbound-invitation-links) adds the internal path. [Slice 1](community-email-policy.md#slice-1--username-and-password-without-an-email) exposes unbound creation with the owner control. |
 | J2 | An admin creates a member without an invitation | None | Missing | [Community Admin](community-admin.md) Slice 12 (decision 22) |
 | J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Display name and guidelines on joining; a usual-times reminder; a Home card and profile prompts for [required profile fields](profile-fields.md#slice-c--required) | Partial | A guided setup, once profile fields and notifications exist |
 | J4 | About pages: welcome, Crew Code, and commitment | Purpose, guidelines, and a welcome page | Partial | [Help and community pages](help-and-community-pages.md) Slice 3 |
@@ -227,7 +227,7 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | C7 | Resume at the first unread message; unread counts | Same | Done | |
 | C8 | Photos, including photo-only messages, captions, and a full-size view | Photos in Community Chat, direct messages, Announcements, and Discussions, with captions, a full-size view, and owner's switches on the Features page, which hide photos while off and keep them | Done | [Chat follow-ups](chat-follow-ups.md#slice-2--photos-in-direct-messages-announcements-and-discussions) Slices 1 and 2, [PR #223](https://github.com/folkstead/folkstead/pull/223); the switches in [Community features](community-features.md#slice-10-chat-sub-features) Slices 7 and 10, [PR #243](https://github.com/folkstead/folkstead/pull/243) |
 | C9 | Mentions of a member or of everyone | Mentions of a member in Community Chat, Announcements, and Discussions, with suggestions and highlighting; **@everyone** for owners and admins in Chat | Partial | [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) Slice 5 and [Community Admin](community-admin.md#slice-10--admin-role) Slice 10. The Mentions notification category arrives with notifications |
-| C10 | Polls with private votes and closing | Community Chat, Announcements, and Direct Messages support single-choice polls, vote changes, live or close-only aggregate totals, and closing by the author or an eligible administrator | Done | [Chat follow-ups](chat-follow-ups.md#slice-6--polls) Slice 6 |
+| C10 | Polls with private votes and closing | Community Chat, Announcements, and Direct Messages support single-choice polls, vote changes, live or close-only aggregate totals, and closing by the author or an eligible administrator | Done | [Chat follow-ups](chat-follow-ups.md#slice-6--polls) Slice 6, [PR #322](https://github.com/folkstead/folkstead/pull/322) |
 | C11 | Markdown formatting | Markdown in Chat, direct messages, Announcements, and Discussions, with plain-text summaries | Done | [Chat follow-ups](chat-follow-ups.md#slice-4--formatting) Slice 4, [PR #132](https://github.com/folkstead/folkstead/pull/132) |
 | C12 | Meetup cards in Chat | Same | Done | Slice 2 |
 | C13 | Quick invite cards and shared Meetup photos in Chat | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slices 11 and 13 |

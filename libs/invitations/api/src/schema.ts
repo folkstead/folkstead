@@ -1,17 +1,27 @@
-import { sqliteTable, integer, text, index } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { sqliteTable, integer, text, index, uniqueIndex, check } from "drizzle-orm/sqlite-core";
 import { community, user } from "#platform/api/schema";
 
 export const invitation = sqliteTable("invitation", {
   id: text("id").primaryKey(),
   communityId: text("community_id").notNull().references(() => community.id),
-  email: text("email").notNull(),
+  email: text("email"),
+  recipientLabel: text("recipient_label"),
+  operationId: text("operation_id"),
   tokenHash: text("token_hash").notNull().unique(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
   acceptedAt: integer("accepted_at", { mode: "timestamp_ms" }),
   revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   deliveryStatus: text("delivery_status", { enum: ["pending", "sent", "failed", "not_requested"] }).notNull().default("pending"),
-}, (table) => [index("invitation_community_email").on(table.communityId, table.email)]);
+}, (table) => [
+  index("invitation_community_email").on(table.communityId, table.email),
+  uniqueIndex("invitation_community_operation").on(table.communityId, table.operationId),
+  check("invitation_recipient_kind", sql`
+    (${table.email} is not null and ${table.recipientLabel} is null and ${table.operationId} is null)
+    or (${table.email} is null and ${table.operationId} is not null and ${table.deliveryStatus} = 'not_requested')
+  `),
+]);
 
 export const invitationEnrollment = sqliteTable("invitation_enrollment", {
   keyHash: text("key_hash").primaryKey(),
