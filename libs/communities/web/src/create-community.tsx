@@ -30,11 +30,14 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
   const [logo, setLogo] = useState("");
   const [logoError, setLogoError] = useState("");
   const [created, setCreated] = useState<Community>();
+  const [logoAction, setLogoAction] = useState<"continue" | "retry">();
   const heading = useRef<HTMLDivElement>(null);
   const { pending, status, setStatus, run } = useAction();
   const operation = useCreateOperation();
   const focusStep = useRef(false);
   const editing = Boolean(data.name.get() || data.purpose.get() || data.displayName.get() || file);
+  // Keep the creation form in place during the initial upload. Once the retry screen opens, its controls stay put.
+  const recovery = created && (!pending || logoAction !== undefined) ? created : undefined;
 
   useEffect(() => {
     if (!file) return;
@@ -45,7 +48,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
 
   useEffect(() => {
     if (focusStep.current) heading.current?.querySelector("h1")?.focus();
-  }, [stage, created]);
+  }, [stage, recovery]);
 
   function submitDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,25 +102,29 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
   const fieldError = (name: keyof CreateCommunity) => status.fields[name]?.[0];
 
   return (
-    <>
+    <div className="account-page">
       {stage === 1 && !created && <BackLink><Link to="/communities">Back to Your Communities</Link></BackLink>}
       <div ref={heading}>
         <PageHeader
-          eyebrow={created ? "Your community is ready" : stage === 1 ? "Step 1 of 2" : "Create a Community · Step 2 of 2"}
-          title={created ? "Community Logo" : stage === 1 ? "Create a Community" : "Make it feel like your place."}
+          eyebrow={recovery ? "Your community is ready" : stage === 1 ? "Step 1 of 2" : "Create a Community · Step 2 of 2"}
+          title={recovery ? "Community Logo" : stage === 1 ? "Create a Community" : "Make it feel like your place."}
         >
-          {created ? created.name : stage === 1 ? "Give your community a name and a reason to gather." : "A shared layout, with a personality that’s yours."}
+          {recovery ? recovery.name : stage === 1 ? "Give your community a name and a reason to gather." : "A shared layout, with a personality that’s yours."}
         </PageHeader>
       </div>
       <div className="layout">
-        {created && file ? (
+        {recovery && file ? (
           <section className="panel form-stack" aria-busy={pending}>
             <InlineError>{status.message}</InlineError>
             <div className="row spread">
-              <Button variant="secondary" disabled={pending} onClick={() => void run(() => finish(created))}>Continue without logo</Button>
-              <Button disabled={pending} onClick={() => void run(async (isCurrent) => {
-                await uploadCommunityLogo(created.id, file);
-                if (isCurrent()) await finish(created);
+              <Button variant="secondary" disabled={pending} pending={pending && logoAction === "continue"} onClick={() => void run(async () => {
+                setLogoAction("continue");
+                await finish(recovery);
+              })}>Continue without logo</Button>
+              <Button disabled={pending} pending={pending && logoAction === "retry"} onClick={() => void run(async (isCurrent) => {
+                setLogoAction("retry");
+                await uploadCommunityLogo(recovery.id, file);
+                if (isCurrent()) await finish(recovery);
               }, "We couldn't upload the logo. Please try again.")}>Retry logo upload</Button>
             </div>
           </section>
@@ -164,12 +171,12 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
                 setStatus({ message: "", fields: {} });
                 setStage(1);
               }}>Back</Button>
-              <Button type="submit" disabled={pending || !!logoError}>Create community</Button>
+              <Button type="submit" disabled={!!logoError} pending={pending}>Create community</Button>
             </div>
           </form>
         )}
         <CommunityPreview name={data.name.get()} purpose={data.purpose.get()} theme={data.theme.get()} logo={logo} />
       </div>
-    </>
+    </div>
   );
 }

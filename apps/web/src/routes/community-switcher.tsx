@@ -107,7 +107,7 @@ function Switcher({ current }: { current: Community | undefined }) {
         {open && <div className="menu-popover community-switcher-menu" id={menuId}>
           <span className="community-switcher-grab" aria-hidden="true" />
           <nav className="community-switcher-nav" aria-labelledby={headingId}>
-            <p className="meta community-switcher-heading" id={headingId}>Your communities</p>
+            <p className="caption community-switcher-heading" id={headingId}>Your communities</p>
             {communities !== undefined && (communities.length ? <ul className="community-switcher-list">
               {communities.map((community) => (
                 <li key={community.id}>
@@ -124,7 +124,11 @@ function Switcher({ current }: { current: Community | undefined }) {
             </SkeletonList>}
             {failed && <div className="community-switcher-failure">
               <InlineError>We couldn’t load your communities.</InlineError>
-              <Button variant="secondary" pending={retrying} onClick={() => { list.reload(); totals.reload(); }}>Try again</Button>
+              <Button variant="secondary" pending={retrying} onClick={() => {
+                triggerRef.current?.focus({ preventScroll: true });
+                list.reload();
+                totals.reload();
+              }}>Try again</Button>
             </div>}
             <hr />
             <div className="community-switcher-links">

@@ -348,7 +348,7 @@ describe("community switcher", () => {
     expect(rows()).toHaveLength(3);
   });
 
-  it("explains a failed load inline and retries", async () => {
+  it("explains a failed load, retries and keeps Escape available", async () => {
     const retry = Promise.withResolvers<Response>();
     let calls = 0;
     mockApi((path) => {
@@ -362,13 +362,21 @@ describe("community switcher", () => {
     expect(container.querySelectorAll("#community-switcher-menu .community-switcher-links a")).toHaveLength(3);
     const again = Array.from(container.querySelectorAll("#community-switcher-menu button")).find((entry) => entry.textContent === "Try again");
     if (!(again instanceof HTMLButtonElement)) throw new Error("Missing Try again");
-    await interact(() => again.click());
+    await interact(() => {
+      again.focus();
+      again.click();
+    });
     expect(again.disabled).toBe(true);
     expect(again.getAttribute("aria-busy")).toBe("true");
     await interact(() => retry.resolve(Response.json(all)));
     await act(() => Promise.resolve());
     expect(container.querySelector('#community-switcher-menu [role="alert"]')).toBeNull();
     expect(rows()).toHaveLength(3);
+    expect(document.activeElement).toBe(trigger());
+    await interact(() => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(menu()).toBeNull();
   });
 
   it("shows the list without counts when the counts fail", async () => {
