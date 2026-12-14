@@ -507,9 +507,12 @@ standing in another, and nothing shows a member's other memberships.
 
 - **Status:** proposed
 - **Depends on:** Slice 2
-- **Gates:** mockup review of the member access list and the Admin page as an
-  admin sees it
 - **Parity:** AD1
+
+The user approved the [role and permissions mockup](mockups/community-admin/10.html)
+on Dec 14, 2026. Review **Admin permissions** from the owner view and
+**Core access only** from the admin view. The Activity Log entry previews
+Slice 11.
 
 **Outcome** The owner appoints members as admins, so one person no longer has
 to run the community alone.
