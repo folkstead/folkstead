@@ -239,7 +239,10 @@ failed.
 
 ### Slice 8: New communities stored under current zone names
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-13.
 
 Found by Slice 3. The create form stores the device zone as the browser
 reports it, so a Chrome-family browser still stores a new community under an

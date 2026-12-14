@@ -687,8 +687,11 @@ no key or room address reaches a member who may not join.
 
 ## 15. Recurring Meetups
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** M9
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-13.
 
 Carried by decision 17, design not started. The user wants a simpler approach
 than Virtue Crew's and asked to explore it later.
