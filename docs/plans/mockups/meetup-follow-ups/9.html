@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en" data-mode="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Folkstead · Meetup workflows · Design 1</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body,h1,h2,h3,p,figure,fieldset,legend,ul,dl,dd,button,input,textarea,select{margin:0;padding:0;border:0;font:inherit;background:none;color:inherit}
+/* Folkstead design tokens. Roles are documented in docs/ui-style-guide.md. */
+
+/*
+ * Mode and palette are two independent attributes:
+ *   data-mode="light|dark"       neutrals, elevation, color-scheme. On <html> it is the viewer's
+ *                                display mode (apps/web/src/display-mode.ts). On any other element
+ *                                it starts a nested scope, such as the Admin > Appearance preview.
+ *   data-theme="<palette>"       the four accent tokens of one community palette.
+ * A nested mode scope must carry data-theme on the same element and set its own background and
+ * color. data-theme on a descendant of a nested scope is not supported.
+ */
+:root {
+  /* Type */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-heading: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", P052, ui-serif, Georgia, serif;
+
+  /* Space: n × 4px, matching Tailwind's spacing numbers */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
+  --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
+  --content-max: 60rem;
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  /* Media viewer: a dark surface in light and dark mode alike, so a photo is judged on a neutral ground */
+  --media-surface: #11120f;
+  --media-foreground: #f1efe8;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+  --ease-standard: cubic-bezier(.2, .8, .2, 1);
+  --loading-delay: 200ms; /* Spinners and skeletons stay hidden this long, so fast responses never flash. */
+}
+
+/* Light neutrals, shared by every palette. */
+:root, [data-mode="light"] {
+  color-scheme: light;
+  --background: #f6f3ec;
+  --foreground: #27251f;
+  --card: #fffdf9;
+  --popover: #fffdf9;
+  --raised: #fffdf9;
+  --field: #ffffff;
+  --muted: #efebe1;
+  --muted-foreground: #5c574b;
+  --border: #e0d9ca;
+  --border-strong: #8d8775;
+  --destructive: #a12a28;
+  --destructive-surface: #fbebe8;
+  --success: #285641;
+  --warning: #9a6700;
+  --success-surface: #e4f0e6;
+  --shadow-color: 60 45 20;
+  --elevation-1: 0 1px 2px rgb(var(--shadow-color) / 6%);
+  --elevation-2: 0 1px 2px rgb(var(--shadow-color) / 6%), 0 3px 8px rgb(var(--shadow-color) / 5%);
+  --elevation-3: 0 2px 6px rgb(var(--shadow-color) / 8%), 0 10px 28px rgb(var(--shadow-color) / 14%);
+}
+
+/* Dark neutrals, shared by every palette. */
+[data-mode="dark"] {
+  color-scheme: dark;
+  --background: #151713;
+  --foreground: #e9e7de;
+  --card: #1e211c;
+  --popover: #262a23;
+  --raised: #343a30;
+  --field: #171a15;
+  --muted: #262a23;
+  --muted-foreground: #adb0a2;
+  --border: #343a30;
+  --border-strong: #737a69;
+  --destructive: #ff9a8f;
+  --destructive-surface: #3a1f1c;
+  --success: #8fd3ad;
+  --warning: #e3b341;
+  --success-surface: #1c3226;
+  --shadow-color: 0 0 0;
+  --elevation-1: 0 1px 2px rgb(0 0 0 / 30%);
+  --elevation-2: 0 1px 2px rgb(0 0 0 / 30%), 0 3px 8px rgb(0 0 0 / 22%);
+  --elevation-3: 0 2px 6px rgb(0 0 0 / 35%), 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+/*
+ * Community palettes, light. The platform shell and signed-out pages use Grove.
+ * The last selector in each list keeps a light preview scope light inside a dark page:
+ * it must outrank the two-attribute dark selectors below. Saved light values are unchanged.
+ */
+:root, [data-theme="grove"], [data-mode] [data-theme="grove"][data-mode="light"] {
+  --primary: #38563c; --primary-foreground: #ffffff; --secondary: #e6eedf; --ring: #4c7251;
+}
+[data-theme="clay"], [data-mode] [data-theme="clay"][data-mode="light"] {
+  --primary: #794635; --primary-foreground: #ffffff; --secondary: #f4e4d8; --ring: #89503d;
+}
+[data-theme="ink"], [data-mode] [data-theme="ink"][data-mode="light"] {
+  --primary: #364961; --primary-foreground: #ffffff; --secondary: #e3eaf3; --ring: #46627b;
+}
+[data-theme="tide"], [data-mode] [data-theme="tide"][data-mode="light"] {
+  --primary: #1f5a5b; --primary-foreground: #ffffff; --secondary: #dcefed; --ring: #2c6d6e;
+}
+[data-theme="plum"], [data-mode] [data-theme="plum"][data-mode="light"] {
+  --primary: #5b3d6b; --primary-foreground: #ffffff; --secondary: #efe4f3; --ring: #6e4b80;
+}
+[data-theme="berry"], [data-mode] [data-theme="berry"][data-mode="light"] {
+  --primary: #7a2f4d; --primary-foreground: #ffffff; --secondary: #f6e1e8; --ring: #8c3a5b;
+}
+[data-theme="ochre"], [data-mode] [data-theme="ochre"][data-mode="light"] {
+  --primary: #6b4f12; --primary-foreground: #ffffff; --secondary: #f5ebcf; --ring: #7d5d18;
+}
+[data-theme="olive"], [data-mode] [data-theme="olive"][data-mode="light"] {
+  --primary: #4f5a1e; --primary-foreground: #ffffff; --secondary: #ecefd6; --ring: #5f6c26;
+}
+[data-theme="slate"], [data-mode] [data-theme="slate"][data-mode="light"] {
+  --primary: #45484f; --primary-foreground: #ffffff; --secondary: #e7e8ea; --ring: #575b63;
+}
+
+/* Community palettes, dark: inside a dark page, or on a dark preview scope. */
+[data-mode="dark"], [data-mode="dark"] [data-theme="grove"], [data-theme="grove"][data-mode="dark"] {
+  --primary: #9fcca3; --primary-foreground: #132316; --secondary: #27332a; --ring: #8fc596;
+}
+[data-mode="dark"] [data-theme="clay"], [data-theme="clay"][data-mode="dark"] {
+  --primary: #e4a78c; --primary-foreground: #2c150c; --secondary: #382a23; --ring: #dc9878;
+}
+[data-mode="dark"] [data-theme="ink"], [data-theme="ink"][data-mode="dark"] {
+  --primary: #a8c3e4; --primary-foreground: #111e30; --secondary: #252f3d; --ring: #93b4dc;
+}
+[data-mode="dark"] [data-theme="tide"], [data-theme="tide"][data-mode="dark"] {
+  --primary: #8fd0cc; --primary-foreground: #0e2423; --secondary: #21332f; --ring: #7cc6c1;
+}
+[data-mode="dark"] [data-theme="plum"], [data-theme="plum"][data-mode="dark"] {
+  --primary: #cfaee0; --primary-foreground: #24142d; --secondary: #322839; --ring: #c29cd6;
+}
+[data-mode="dark"] [data-theme="berry"], [data-theme="berry"][data-mode="dark"] {
+  --primary: #eba5bf; --primary-foreground: #2e0f1c; --secondary: #3a2530; --ring: #e292b0;
+}
+[data-mode="dark"] [data-theme="ochre"], [data-theme="ochre"][data-mode="dark"] {
+  --primary: #e3c27a; --primary-foreground: #261b05; --secondary: #36301f; --ring: #d9b563;
+}
+[data-mode="dark"] [data-theme="olive"], [data-theme="olive"][data-mode="dark"] {
+  --primary: #c3cf8a; --primary-foreground: #1c2108; --secondary: #2e3220; --ring: #b5c374;
+}
+[data-mode="dark"] [data-theme="slate"], [data-theme="slate"][data-mode="dark"] {
+  --primary: #c2c6cf; --primary-foreground: #1a1c21; --secondary: #2c2f33; --ring: #b1b6c1;
+}
+
+
+/*
+ * Base element styles and shared control classes.
+ * Cascade contract (file order, no @layer): tokens, then this file, then the shell and
+ * feature styles in apps/web/src/styles.css, then feature files such as chat.css.
+ * Feature rules win ties because they come later. Values come from tokens.css.
+ */
+
+/* Base elements */
+:root { background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+body {  -webkit-font-smoothing: antialiased; }
+h1 { font-family: var(--font-heading); font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.125rem); font-weight: 700; letter-spacing: -.01em; line-height: 1.15; text-wrap: balance; }
+h2 { font-size: 1.125rem; font-weight: 700; line-height: 1.3; margin-bottom: 8px; }
+h3 { font-size: 1rem; font-weight: 600; line-height: 1.35; }
+p { line-height: 1.55; }
+a { color: var(--primary); text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+a:hover { text-decoration-color: currentColor; }
+h2 a, h3 a { text-decoration-line: none; font-weight: 600; }
+h2 a:hover, h3 a:hover, h2 a:focus-visible, h3 a:focus-visible { text-decoration-line: underline; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+:is(h1, h2, h3)[tabindex="-1"]:focus { outline: none; }
+::selection { background: var(--primary); color: var(--primary-foreground); }
+
+/* Text roles */
+.hint { font-size: .875rem; }
+.hint, .meta { color: var(--muted-foreground); }
+.meta { font-size: .8125rem; }
+.eyebrow { color: var(--primary); font-size: .8125rem; font-weight: 600; }
+.error { color: var(--destructive); font-size: .875rem; }
+.reading-text { white-space: pre-wrap; }
+.intro h1, .reading-text { overflow-wrap: anywhere; }
+.rule { border: 0; border-top: 1px solid var(--border); }
+.anchor-target { scroll-margin-top: 1rem; }
+.back-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: 0 0 4px -2px; color: var(--muted-foreground); font-size: .9375rem; font-weight: 600; text-decoration: none; }
+.back-link:hover { color: var(--foreground); text-decoration: underline; }
+.chevron { flex: none; width: 16px; height: 16px; }
+.chevron[data-direction="back"] { transform: scaleX(-1); }
+.page-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.page-toolbar .back-link { margin-bottom: 0; }
+.page-toolbar > .button:only-child { margin-inline-start: auto; }
+.page-toolbar .button--quiet { margin-inline-end: -12px; }
+
+/* Layout helpers */
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.spread { justify-content: space-between; }
+.stack { display: grid; gap: var(--space-4); }
+.stack-tight { display: grid; gap: var(--space-1); }
+.layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr); align-items: start; gap: var(--space-6); }
+
+/* Page header */
+.intro { margin-bottom: var(--space-6); }
+.intro p { color: var(--muted-foreground); margin-top: 8px; max-width: 62ch; }
+.intro .eyebrow { color: var(--primary); margin: 0 0 6px; }
+.page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: var(--space-6); }
+.page-header .intro { margin-bottom: 0; min-width: 0; }
+.page-header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Surfaces */
+.panel, .preview { padding: 20px; border-radius: var(--radius-lg); }
+.panel { background: var(--card); border: 1px solid var(--border); box-shadow: var(--elevation-1); }
+.preview { background: var(--secondary); border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent); border-top: 3px solid var(--primary); box-shadow: none; }
+.preview p + p { margin-top: 12px; }
+.preview-title { margin-top: 16px; }
+.preview .rule { margin-block: 16px; }
+.empty { padding: 36px 20px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); background: transparent; text-align: center; }
+.empty h2, .empty h3 { margin-bottom: 4px; }
+.empty .button { margin-top: 16px; }
+
+/* Buttons */
+.button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 1px solid transparent; border-radius: var(--radius-md); font: 600 .9375rem/1.2 var(--font-sans); text-align: center; text-decoration: none; cursor: pointer; }
+.button--primary { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); box-shadow: var(--elevation-1); }
+.button--primary:not(:disabled):hover { background: color-mix(in srgb, var(--primary) 88%, var(--foreground)); border-color: color-mix(in srgb, var(--primary) 88%, var(--foreground)); }
+.button--secondary { background: var(--card); border-color: var(--border-strong); color: var(--foreground); }
+.button--secondary:not(:disabled):hover { background: var(--muted); }
+.button--quiet { background: transparent; border-color: transparent; color: var(--primary); }
+.button--quiet:not(:disabled):hover { background: var(--muted); }
+.button--danger { background: var(--card); border-color: color-mix(in srgb, var(--destructive) 45%, transparent); color: var(--destructive); }
+.button--danger:not(:disabled):hover { background: var(--destructive-surface); }
+.button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+.button-label { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.button-spinner { position: absolute; inset: 0; display: grid; place-items: center; }
+.button-spinner > .spinner-ring { width: 20px; height: 20px; }
+.button[data-pending]:disabled, .button[data-pending][aria-disabled="true"] { cursor: progress; }
+.button[data-pending][aria-disabled="true"] { opacity: .5; box-shadow: none; }
+
+/* Loading: spinners and skeletons reserve their space at once and become visible after --loading-delay. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.spinner { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; vertical-align: middle; }
+.spinner[data-size="lg"] { width: 24px; height: 24px; }
+.spinner > .spinner-ring { width: 100%; height: 100%; }
+.spinner, .skeleton, .button-spinner { opacity: 0; }
+/* A spinner centered in a region that keeps the size of what it replaces. */
+.loading-center { display: grid; place-items: center; min-height: 12rem; }
+.skeleton { display: block; flex: none; max-width: 100%; border-radius: var(--radius-sm); background-color: var(--muted); }
+.skeleton[data-shape="line"] { height: 1em; margin-block: .275em; }
+.skeleton[data-shape="inline"] { display: inline-block; height: .75em; vertical-align: baseline; }
+.skeleton[data-shape="round"] { border-radius: var(--radius-full); }
+
+/* Fields */
+.field { display: grid; gap: 6px; align-content: start; }
+.field > label, .form-stack label { font-size: .875rem; font-weight: 600; }
+.form-stack { display: grid; gap: var(--space-4); }
+.form-stack label { display: grid; gap: 6px; }
+.form-stack .check { display: flex; gap: 10px; align-items: start; }
+.input { width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background-color: var(--field); color: var(--foreground); font-size: 1rem; }
+.input:hover:not(:disabled) { border-color: color-mix(in srgb, var(--border-strong) 70%, var(--foreground)); }
+.input::placeholder { color: var(--muted-foreground); }
+.input:focus-visible { outline-offset: 0; border-color: var(--ring); }
+.input:disabled { background-color: var(--muted); cursor: not-allowed; }
+.input[aria-invalid="true"] { border-color: var(--destructive); }
+.textarea { min-height: 92px; resize: vertical; }
+select.input { appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 19px) calc(50% + 1px), calc(100% - 14px) calc(50% + 1px); background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
+.check input { width: 18px; height: 18px; margin-top: 3px; flex: none; }
+.check-row { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding-block: 10px; }
+.check-row input { width: 20px; height: 20px; margin-top: 0; }
+
+/* Chips, avatars, marks */
+.chip { display: inline-block; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--muted); color: var(--foreground); font: 600 .75rem/1.2 var(--font-sans); }
+.avatar { display: grid; place-items: center; flex: none; overflow: hidden; width: 36px; height: 36px; border-radius: 50%; background: var(--secondary); color: var(--primary); font-size: .875rem; font-weight: 600; }
+.avatar > img { width: 100%; height: 100%; object-fit: cover; }
+.avatar--lg { width: 56px; height: 56px; font-size: 1.25rem; }
+.mark { display: grid; place-items: center; flex: none; width: 52px; height: 52px; object-fit: cover; border-radius: 14px; margin-bottom: 20px; background: var(--primary); color: var(--primary-foreground); font: 700 26px/1 var(--font-heading); }
+
+.chip[data-tone="accent"] { background: var(--secondary); border-color: color-mix(in srgb, var(--primary) 20%, transparent); color: var(--primary); }
+.chip[data-tone="success"] { background: var(--success-surface); border-color: color-mix(in srgb, var(--success) 25%, transparent); color: var(--success); }
+.chip[data-tone="danger"] { background: var(--destructive-surface); border-color: color-mix(in srgb, var(--destructive) 25%, transparent); color: var(--destructive); }
+
+/* Notice: an inline message about a change or a decision. Info by default. Hold links and quiet buttons in an info notice, not secondary buttons. */
+.notice { --notice-accent: var(--primary); --notice-surface: var(--secondary); display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--notice-accent) 22%, transparent); border-radius: var(--radius-md); background: var(--notice-surface); overflow-wrap: anywhere; }
+.notice[data-tone="danger"] { --notice-accent: var(--destructive); --notice-surface: var(--destructive-surface); }
+.notice-status { color: var(--notice-accent); font-size: .8125rem; font-weight: 600; }
+.notice .button--quiet:not(:disabled):hover { background: color-mix(in srgb, var(--notice-accent) 12%, transparent); }
+
+/* Divided rows: a list of linked items inside a panel. */
+.item-rows > li + li { border-top: 1px solid var(--border); }
+.item-rows > li > a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; column-gap: var(--space-3); min-height: 44px; padding-block: var(--space-2); text-decoration: none; overflow-wrap: anywhere; }
+.item-rows > li > a > * { grid-column: 1; }
+.item-rows > li > a > .unread-count { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.item-title { color: var(--primary); font-weight: 600; }
+.item-rows > li > a:hover .item-title, .item-rows > li > a:focus-visible .item-title { text-decoration: underline; }
+/* Decorative count beside a title; pair it with text that says what is unread. */
+.unread-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding-inline: 6px; border-radius: var(--radius-full); background: var(--primary); color: var(--primary-foreground); font: 600 .75rem/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+
+/* Settings list: linked sections or destinations as divided rows with a trailing chevron. */
+.settings-list { padding-block: 4px; }
+.settings-list .item-rows > li > a { padding: 14px 4px; border-radius: var(--radius-sm); }
+.settings-list .item-rows > li > a > svg { grid-column: 2; align-self: center; grid-row: 1 / span 2; width: 16px; height: 16px; color: var(--muted-foreground); }
+.settings-list a:hover { background: var(--muted); }
+.settings-list a:hover > svg { color: var(--foreground); }
+.settings-list .hint { margin-top: 2px; }
+.settings-list .item-rows > li > a:has(> .icon-tile) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.settings-list .item-rows > li > a:has(> .icon-tile) > * { grid-column: 2; }
+.settings-list .item-rows > li > a:has(> .icon-tile) > .icon-tile { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+.settings-list .item-rows > li > a:has(> .icon-tile) > svg { grid-column: 3; }
+
+/* Icon tile: a decorative icon in a tinted square. Large beside settings rows, small beside panel headings. */
+.icon-tile { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--secondary); color: var(--primary); }
+.icon-tile[data-size="sm"] { width: 32px; height: 32px; border-radius: 8px; }
+.panel-heading { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
+.panel-heading > :is(h2, h3) { margin: 0; min-width: 0; }
+
+/* Panel groups: several short sections in one panel, divided by a rule. */
+.panel-groups > * + * { border-top: 1px solid var(--border); padding-top: var(--space-4); }
+
+/* Linked card: the title link covers the whole card; other controls stay separately clickable. */
+.linked-card { position: relative; }
+.linked-card :is(h2, h3) > a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-lg); }
+.linked-card :is(h2, h3) > a:focus-visible { outline: none; }
+.linked-card :is(h2, h3) > a:focus-visible::after { outline: 3px solid var(--ring); outline-offset: 3px; border-radius: var(--radius-lg); }
+.linked-card :is(a, button, summary, input, select, textarea):not(:is(h2, h3) > a) { position: relative; z-index: 1; }
+@media (hover: hover) and (pointer: fine) { .linked-card:hover { border-color: var(--border-strong); box-shadow: var(--elevation-2); } }
+.clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* Toast: the shared save confirmation. */
+.toast { position: fixed; z-index: 5; left: 50%; bottom: 24px; display: inline-flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 10px 16px; border-radius: var(--radius-full); background: var(--foreground); color: var(--background); font: 600 .875rem/1.3 var(--font-sans); box-shadow: var(--elevation-3); pointer-events: none; transform: translateX(-50%); }
+.toast:empty { opacity: 0; transform: translate(-50%, 8px); padding: 0; background: none; box-shadow: none; }
+.toast:empty::before { content: none; }
+
+.segmented { display: inline-flex; justify-self: start; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; background: var(--muted); }
+.segmented > :is(button, a) { display: inline-flex; border: 1px solid transparent; align-items: center; justify-content: center; min-height: 44px; padding-inline: 14px; border-radius: 9px; color: var(--muted-foreground); font: 600 .875rem/1.2 var(--font-sans); text-decoration: none; cursor: pointer; }
+.segmented > :is(button, a):not(:disabled):hover { color: var(--foreground); }
+.segmented > :is([aria-pressed="true"], [aria-current="page"]) { background: var(--raised); color: var(--foreground); box-shadow: var(--elevation-1); border-color: var(--border-strong); }
+.segmented > button:disabled { opacity: .5; cursor: not-allowed; }
+
+@media (max-width: 440px) {
+  .panel { padding: 16px; }
+}
+
+
+[hidden]{display:none!important}
+body{line-height:1.45;overflow-wrap:anywhere}
+body *{min-width:0}
+button,select,summary,label:has([type=radio],[type=checkbox]){cursor:pointer}
+button,.button,.segment{max-width:100%;min-width:44px}
+:focus-visible{scroll-margin-block:116px 86px}
+svg{display:block;flex:none}
+.skip{position:absolute;z-index:10;top:-120px;padding:12px;background:var(--card)}
+.skip:focus{top:12px;left:12px}
+.wrap{margin:auto;max-width:calc(var(--content-max) + 40px);padding-inline:max(20px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-right))}
+.review{background:#222c29;color:#f7faf7;font-size:14px;--ring:#cde5c7}
+.review .row{padding-block:8px;gap:8px 16px}
+.review select,.review button{color-scheme:dark;border-radius:8px;color:inherit;border:1px solid #909c92;background:#293532;min-height:44px;padding:6px 10px;font-weight:600}
+.review select{max-width:100%;min-width:0}
+.review button:hover{background:#42544a}
+.review small{display:block;font-size:12px;color:#c1cec7}
+.review label{display:flex;align-items:center;gap:8px}
+.review .scenario{margin-left:auto}
+header{background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:3}
+.bar,.brand,.pill,.acct,.tabs,.tabs>*{display:flex;align-items:center;gap:8px}
+.bar{min-height:60px;gap:16px}
+.brand{font-size:1.1875rem;font-weight:700;letter-spacing:-.025em}
+.pill{font-weight:600;font-size:.9375rem;padding:6px 12px 6px 6px;background:var(--muted);border-radius:30px}
+.pill span:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mark{margin:0;width:32px;height:32px;border-radius:10px;font-size:18px}
+.acct{margin-left:auto;flex:none;font-size:14px;font-weight:600}
+.acct button{padding:0}
+.tabs{gap:20px;font-size:.9375rem;font-weight:600;color:var(--muted-foreground)}
+.tabs>*{min-height:44px;border-bottom:3px solid transparent}
+.tabs [aria-current]{border-color:var(--primary);color:var(--primary)}
+.tabs button:hover{text-decoration:underline}
+.phone{display:none}
+main.wrap{padding-block:16px 52px}
+h2{margin-bottom:0}
+main p{max-width:65ch}
+.tight{display:grid;gap:8px}
+.panel,.stack,.tight,.notice,form{grid-template-columns:minmax(0,1fr)}
+.row>*{max-width:100%}
+.bar svg,.icon-tile svg,.tabs svg{width:20px;height:20px}
+.bar .brand svg{width:34px;height:34px}
+.fact,.inline{display:flex;gap:6px;align-items:center}
+.fact svg,.back-link svg{width:16px;height:16px;color:var(--muted-foreground)}
+.fact{font-size:.875rem}
+.inset{background:var(--muted);padding:12px;border-radius:10px}
+.rule-top{padding-top:16px;border-top:1px solid var(--border)}
+.form{max-width:28rem}
+label.field,legend{font-size:.875rem;font-weight:600}
+label.field .input,.hint,.check-row{font-weight:400}
+fieldset{min-inline-size:0}
+legend{margin-bottom:8px}
+.choice{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:10px;font-weight:600;font-size:.9375rem}
+.choice:has(:checked){background:var(--secondary);border-color:var(--primary)}
+.choice input{flex:none;width:18px;height:18px}
+.choice .avatar{background:var(--muted)}
+.choice:has(:checked) .avatar{background:var(--card)}
+.check-row input{flex:none}
+.buddies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.counts div{padding:8px 12px;background:var(--muted);border-radius:10px}
+.counts dd{font-size:1.25rem;font-weight:700}
+.status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.status .chip{flex:none}
+.list>article+article{padding-top:16px;border-top:1px solid var(--border)}
+.item{font-size:1.0625rem}
+.chat{max-width:35rem}
+.chat-card{background:var(--card);border-radius:10px;border:1px solid var(--border);padding:12px;display:grid;gap:4px}
+.chat-card .meta{font-weight:600;font-size:.75rem}
+.titlelink{display:flex;min-height:44px;align-items:center;font-weight:600;text-decoration:none}
+.titlelink:hover{text-decoration:underline}
+.album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+figure .thumb,.art{width:100%;border-radius:10px;overflow:hidden;display:block}
+.thumb:hover{box-shadow:0 0 0 2px var(--primary)}
+figcaption{padding-top:8px;font-size:.875rem;font-weight:600}
+.sample{max-width:20rem}
+dialog{width:min(42rem,calc(100% - 24px));border:none;border-radius:16px;background:var(--popover);color:var(--foreground);padding:16px;box-shadow:var(--elevation-3)}
+dialog::backdrop{background:#10130fd1}
+.stage{background:var(--media-surface);padding:8px;border-radius:10px}
+.stage svg{width:100%;max-height:420px}
+.dialog-title{font-size:1rem}
+fieldset label{line-height:1.45}
+.segmented{max-width:100%}
+.seg-interest[aria-pressed=true]{background:var(--secondary);color:var(--primary);border-color:var(--primary)}
+@media(max-width:620px){
+.wrap{padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))}
+.bar{gap:8px;min-height:54px}
+.desktop,.brand,.intro .eyebrow,.tabs:not(.phone){display:none}
+.pill{font-size:.875rem}
+.acct{gap:4px}
+.layout{grid-template-columns:minmax(0,1fr);gap:16px}
+.phone{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0 8px max(4px,env(safe-area-inset-bottom));gap:0;position:fixed;z-index:3;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--border)}
+.phone>*{flex-direction:column;justify-content:center;min-height:56px;font-size:.75rem;gap:2px;border-top:3px solid transparent;border-bottom:0}
+main.wrap{padding-block:8px calc(96px + env(safe-area-inset-bottom))}
+.toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+.review .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px}
+.review .scenario{margin:0;grid-row:2;grid-column:1}
+.review .scene{grid-column:1;grid-row:1}
+.review .caption{display:none}
+.review label{font-size:12px;display:grid;grid-template-columns:44px minmax(0,1fr)}
+.review select{font-size:14px;padding:4px}
+.review button{grid-column:2;grid-row:1/3}
+.album{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.page-header{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+:focus-visible{scroll-margin-block-start:70px}
+}
+@media(max-width:440px){
+.buddies{grid-template-columns:minmax(0,1fr)}
+.row.actions>.button{width:100%}
+.input[type=datetime-local]{padding-inline:4px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<aside class="review" aria-label="Offline design preview with sample data">
+<div class="wrap row"><div class="caption"><strong>Meetup workflows · 1</strong><small>Offline · Sample data only</small></div>
+<label class="scene">Scene<select id="scene"><option value="buddy">Welcome buddies</option><option value="quick">Quick invites</option><option value="chat">Invite in Chat</option><option value="ideas">Activity ideas</option><option value="photos">Shared photos</option><option value="home">Home</option><option value="meetups">Meetups</option></select></label>
+<label class="scenario">View<select id="example"></select></label>
+<button type="button" data-act="reset">Reset</button></div></aside>
+<header id="shell"></header>
+<main id="main" class="wrap" tabindex="-1"></main>
+<div id="mobile"></div>
+<div id="toast" class="toast" role="status"></div>
+<dialog id="modal" aria-labelledby="dialog-heading"></dialog>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),main=$('main'),dialog=$('modal');
+const community='Alder Grove', outing='Sketching by the lake', times='Today · 10:00 AM – noon';
+const samples={
+ buddy:['Going · Yes','Volunteer · requests','Greeting arranged','Request ended','No volunteers','Organizer','Going · Maybe'],
+ quick:['Active','New invite','Organizer','History'],
+ chat:['Active','Cancelled','Expired','Unavailable','Photo · invited','Photo · unavailable'],
+ ideas:['Open','New idea','Volunteer','Closed','Converted'],
+ photos:['Invited member','Add photo','Organizer','Uploads closed','Before start','Owner or admin','Photos off','Outside invitation','Upload retry'],
+ home:['Member'],meetups:['Member']
+};
+const paths={"users":"<circle cx=\"9\" cy=\"8\" r=\"3.5\" /><path d=\"M3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-3.5-5.4\" />","calendar":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\" /><path d=\"M7 3v4M17 3v4M3 10h18\" />","user":"<circle cx=\"12\" cy=\"8\" r=\"3.5\" /><path d=\"M5 20a7 7 0 0 1 14 0\" />","compass":"<circle cx=\"12\" cy=\"12\" r=\"9\" /><path d=\"m15.5 8.5-2 5-5 2 2-5Z\" />","home":"<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z\" />","map-pin":"<path d=\"M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11Z\" /><circle cx=\"12\" cy=\"10\" r=\"2.5\" />","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\" /><path d=\"M12 7v5l3 2\" />","chat":"<path d=\"M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.5-.7L4 20l1.4-3.8A7.3 7.3 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z\" /><path d=\"M8 12h.01M12 12h.01M16 12h.01\" />","more":"<circle cx=\"5\" cy=\"12\" r=\"1\" /><circle cx=\"12\" cy=\"12\" r=\"1\" /><circle cx=\"19\" cy=\"12\" r=\"1\" />","lightbulb":"<path d=\"M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z\" />"};
+paths.sun='<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>';
+paths.moon='<path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/>';
+paths.left='<path d="M15 5l-7 7 7 7"/>';
+paths.down='<path d="M6 9l6 6 6-6"/>';
+const icon=n=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[n]}</svg>`;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const btn=(label,a,v='secondary',attrs='')=>`<button type="button" class="button button--${v}${attrs.includes('aria-pressed')?' seg-interest':''}" data-act="${a}" ${attrs}>${label}</button>`;
+const go=(label,scene,cls='titlelink')=>`<a class="${cls}" data-act="go:${scene}" href="#${scene}">${label}</a>`;
+const chip=(s,t='')=>`<span class="chip" data-tone="${t}">${s}</span>`;
+const avatar=n=>`<span class="avatar" aria-hidden="true">${n[0]}</span>`;
+const fact=(i,t)=>`<div class="fact">${icon(i)}<span>${t}</span></div>`;
+const title=(i,s)=>`<div class="panel-heading"><span class="icon-tile" data-size="sm">${icon(i)}</span><h2>${s}</h2></div>`;
+const actions=(...items)=>`<div class="row actions">${items.join('')}</div>`;
+const field=(name,label,value='',attrs='')=>`<label class="field">${label}<input class="input" name="${name}" value="${esc(value)}" ${attrs}></label>`;
+const area=(name,label,value='')=>`<label class="field">${label}<textarea class="input textarea" name="${name}" rows="3">${esc(value)}</textarea></label>`;
+const submit=(label,attrs='')=>`<button class="button button--primary" type="submit" ${attrs}>${label}</button>`;
+const seg=(labels,active)=>`<div class="segmented" role="group" aria-label="List view">${labels.map((l,i)=>`<button type="button" data-act="tab:${i}" aria-pressed="${i===active}">${l}</button>`).join('')}</div>`;
+const header=(h,desc='',action='',parent='meetups')=>`${parent?go(icon('left')+'Back to '+({meetups:'Meetups',ideas:'Activity Ideas',quick:'Quick Invites'}[parent]),parent,'back-link'):''}<div class="page-header"><div class="intro"><p class="eyebrow">${community}</p><h1 tabindex="-1">${esc(h)}</h1>${desc?`<p>${desc}</p>`:''}</div>${action}</div>`;
+const confirm=(key,text,yes,no)=>ask===key?`<div class="notice" data-tone="danger"><p>${text}</p>${actions(btn(yes,key,'danger'),btn(no,'keep'))}</div>`:'';
+const prompt=(label,key)=>btn(label,'ask:'+key,'danger');
+let scene,view,ask,tab,who,buddy,volunteers,requests,invites,ideas,photos,closed,mode,selected,step,error,chatState,flashTimeout,previewTime,proposal;
+function toast(message){
+ clearTimeout(flashTimeout);$('toast').textContent=message;
+ flashTimeout=setTimeout(()=>$('toast').textContent='',2600);
+}
+function reset(){
+ previewTime=new Date(); previewTime.setMinutes(0,0,0);
+ invites=[{name:'Noor',title:'Coffee and a walk along the waterfront?',start:2,place:'Harbor Roasters',address:'12 Pier Lane',count:3},{name:'Alex',title:'A few rounds of word games',start:6,count:1,online:true}];
+ ideas=[{name:'Eli',title:'A sketchbook swap at the botanical gardens',desc:'Bring a sketchbook and a pencil. We could trade drawing prompts and spend an hour outdoors.',count:8,days:12},{name:'You',title:'Learn to bake sourdough together',desc:'I can bring enough starter for everyone.',count:4,days:27,host:'Noor'}];
+ photos=[{name:'Mae',time:'10:18 AM',art:0},{name:'You',time:'10:32 AM',art:1},{name:'Eli',time:'10:44 AM',art:2}];
+ closed=false;chatState=0;proposal=null;
+}
+function show(next,v=0,fresh=false){
+ if(dialog.open)dialog.close();
+ clearTimeout(flashTimeout);$('toast').textContent='';
+ if(fresh)reset();
+ scene=next;view=v;ask='';tab=0;mode='';step='';error='';selected=0;
+ $('scene').value=scene;
+ $('example').innerHTML=samples[scene].map((s,i)=>`<option value="${i}">${s}</option>`).join('');
+ $('example').value=String(v);$('example').disabled=samples[scene].length===1;
+ if(scene==='buddy'){
+   buddy=['pick','volunteer','arranged','ended','pick','hidden','hidden'][v];who='Mae';
+   volunteers=v===4?[]:['Mae','Jonah'];requests=['Tess','Cal'];
+ }
+ if(scene==='quick'){
+   if(v===1)mode='new';
+   if(v===2)invites[0].name='You';
+   if(v===3)tab=1;
+ }
+ if(scene==='chat'){chatState=v;if(v===2)invites[0].start=-2;}
+ if(scene==='ideas'){
+   if(v===1)mode='new';
+   if(v===2)ideas[0].host='You';
+   if(v>=3)tab=1;
+   if(v===4){ideas[0].done='Meetup proposed';proposal={title:ideas[0].title,desc:ideas[0].desc,place:'Garden entrance',date:'Saturday · 11:00 AM'};ideas[0].proposal=proposal;}
+ }
+ if(scene==='photos'){
+   closed=v===3||closed;
+   if(v===1||v===8){mode='upload';error=v===8?'The upload didn’t finish. Retry with the same photo.':'';}
+ }
+ render();document.documentElement.scrollTop=0;
+}
+function shell(){
+ const current=scene==='chat'?'Chat':scene==='home'?'Home':'Meetups';
+ const tabs=phone=>`<nav class="tabs ${phone?'phone':'wrap'}" aria-label="Community">${['Home','Meetups','Chat'].map((n,i)=>`<button data-act="go:${n.toLowerCase()}" ${n===current?'aria-current="page"':''}>${phone?icon(['home','calendar','chat'][i]):''}${n}</button>`).join('')}${phone?`<span>${icon('more')}More</span>`:'<span>Discussions</span><span>Members</span><span>Profile</span>'}</nav>`;
+ $('shell').innerHTML=`<div class="wrap bar"><div class="brand"><svg viewBox="0 0 80 80" aria-hidden="true"><rect width="80" height="80" rx="20" fill="var(--primary)"/><path d="M18 42 L40 22 L62 42 M24 37 V62 H56 V37" fill="none" stroke="var(--primary-foreground)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="35" y="47" width="10" height="15" rx="3" fill="var(--primary-foreground)"/><circle cx="40" cy="36" r="3.5" fill="var(--primary-foreground)"/></svg>folkstead</div><div class="pill"><span class="mark">A</span><span>${community}</span>${icon('down')}</div><div class="acct">${btn(icon(document.documentElement.dataset.mode==='dark'?'sun':'moon'),'theme','quiet','aria-label="Change display mode"')}${icon('user')}<span class="desktop">Account</span></div></div>${tabs(false)}`;
+ $('mobile').innerHTML=tabs(true);
+}
+function details(panel,isPhoto=false){
+ const organizer=(!isPhoto&&view===5)||(isPhoto&&view===2);
+ return header(outing)+`<div class="stack"><div class="layout"><section class="panel tight" aria-label="Meetup details"><div class="status">${chip('Confirmed','success')}<span class="meta">In person</span></div>${fact('clock',isPhoto?times:'Saturday · 10:00 AM – noon')}${fact('map-pin','Willow Lake · East pavilion')}<p class="meta">Organized by ${organizer?'you':'Sam'}</p><div class="rule-top"><div class="fact">${icon('compass')}<strong>Arrival note</strong></div><p>Look for the blue sketchbook by the picnic tables.</p></div></section>
+ <section class="panel stack"><h2>Attendance</h2><dl class="counts">${['Yes','Maybe','No'].map((a,i)=>`<div><dt class="meta">${a}</dt><dd>${[12,3,1][i]}</dd></div>`).join('')}</dl>${organizer?'<p class="hint">You’re organizing this meetup.</p>':`<p>Your reply &nbsp;${chip(!isPhoto&&view===6?'Maybe':'Yes','accent')}</p>`}</section></div>${panel}</div>`;
+}
+function welcome(){
+ if(buddy==='hidden')return details('');
+ let body='';
+ if(buddy==='pick'||buddy==='ended'){
+   body=`${buddy==='ended'?'<div class="notice" role="status"><strong>Your greeting is no longer arranged.</strong><p>Use the arrival note to find the group or ask someone else.</p></div>':''}
+   ${volunteers.length?`<fieldset><legend>Who would you like to greet you?</legend><div class="buddies">${volunteers.map(n=>`<label class="choice"><input type="radio" name="buddy" value="${n}">${avatar(n)}${n}</label>`).join('')}</div></fieldset>
+   <p id="privacy" class="hint">Only you and the person you choose can see your request. They’ll see your name and know you’re going, even if you hide your name on meetups.</p>
+   <div>${btn('Send request','request','primary','disabled aria-describedby="privacy"')}</div>`:'<p>No volunteers are available right now. The arrival note can help you find the group.</p>'}
+   <div class="rule-top tight"><h3>Offer to greet someone</h3><p class="hint">Members who replied Yes will see your name and know you’re going, even if you hide your name on meetups. You can accept one request.</p><div>${btn('Volunteer to greet someone','volunteer')}</div></div>`;
+ }else if(buddy==='volunteer'){
+   body=`<p>You volunteered to greet one person. Only you and each person who asks can see their request.</p>${requests.length?`<div class="list stack">${requests.map((n,i)=>`<article class="row spread"><div class="row">${avatar(n)}<strong>${n}</strong> asked for a greeting</div>${actions(btn('Accept','accept:'+i,'secondary',`aria-label="Accept ${n}’s request"`),btn('Decline','decline:'+i,'quiet',`aria-label="Decline ${n}’s request"`))}</article>`).join('')}</div><p class="hint">Accepting one request ends the others.</p>`:'<p class="hint">No requests yet.</p>'}
+   <div>${prompt('Stop volunteering','stop')}</div>${confirm('stop','Stop volunteering and end any pending requests? Your RSVP stays the same.','Stop volunteering','Keep volunteering')}`;
+ }else{
+   const pending=buddy==='pending';
+   body=`<div class="status">${avatar(who)}<strong>${who}</strong>${chip(pending?'Waiting for a reply':'Greeting arranged',pending?'':'success')}</div><p>${pending?`Your greeting depends on ${who} accepting your request.`:buddy==='host'?`You’ll greet ${who}. Agree on a meeting spot in a private message.`:`${who} will greet you. Agree on a meeting spot in a private message.`}</p><p class="hint">Only you and ${who} can see this request.</p>
+   ${actions(pending?'':btn('Message '+who,'dm','primary'),prompt(pending?'Cancel request':'Cancel greeting','end'))}${confirm('end',`Cancel the ${pending?'request':'greeting'} with ${who}? Your RSVP stays the same.`,'Yes, cancel','Keep it')}`;
+ }
+ return details(`<section class="panel stack" id="welcome"><h2>Welcome Buddies</h2>${body}</section>`);
+}
+
+function dateValue(d){return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
+const timeOf=q=>q.date||new Date(previewTime.getTime()+q.start*3600000);
+function when(q){
+ const t=timeOf(q);
+ return (t.toDateString()===previewTime.toDateString()?'Today':t<previewTime?'Yesterday':'Tomorrow')+' · '+t.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+}
+function interest(q,i,kind){
+ const pressed=!!q.liked;
+ return btn(pressed?'✓ Interested · Undo':'I’m interested',kind+':'+i,'secondary',`aria-pressed="${pressed}" aria-label="${pressed?'Interested · Undo':'I’m interested'} in ${esc(q.title)}"`);
+}
+function invite(q,i,chat=false){
+ if(chat&&(q.cancelled||chatState===1||chatState===3))return `<div class="chat-card"><span class="meta">Quick invite</span><p>${chatState===3?'This invite is unavailable.':'This invite was cancelled.'}</p></div>`;
+ const expired=chat&&(chatState===2||q.start<0),own=q.name==='You';
+ return `<article class="${chat?'chat-card':'panel tight'}" id="invite${i}">${chat?'<span class="meta">Quick invite</span>':''}
+ <div class="row spread"><h2>${chat?go(esc(q.title),expired?'quick:3':'quick'):esc(q.title)}</h2>${chip(expired?'Ended':own?'Your invite':`${q.count+Number(!!q.liked)} interested`,own?'accent':'')}</div>
+ ${fact('clock',when(q))}${expired?'':`${fact(q.online?'chat':'map-pin',q.online?'Online':[q.place,q.address].filter(Boolean).map(esc).join(' · '))}
+ <p class="meta">Organized by ${own?'you':q.name} · Closes at the start time</p>
+ ${own?chat?'':`<div class="rule-top tight"><h3>Interested Members · ${q.count}</h3>${q.count?`<div class="row">${avatar('Alex')}Alex ${avatar('Eli')}Eli</div><p class="hint">Only you see this list. Some members keep their names private.</p>`:'<p class="hint">No interest yet.</p>'}</div>
+ ${actions(btn('Edit invite','edit:'+i),prompt('Cancel invite','cancelInvite:'+i))}${confirm('cancelInvite:'+i,`Cancel “${esc(q.title)}”? Its Chat card will show that it was cancelled.`,'Yes, cancel invite','Keep invite')}`:
+ `<p class="hint">Only the organizer sees names. Your attendance privacy setting applies.</p>${actions(interest(q,i,'quickInterest'),q.liked?btn('Message '+q.name,'dm','quiet'):'')}`}`}
+ </article>`;
+}
+function quick(){
+ if(mode){
+   const q=mode==='edit'?invites[selected]:null;
+   const t=q?timeOf(q):new Date(Date.now()+3600000);
+   return header(q?'Edit Quick Invite':'New Quick Invite','Choose a start time in the next 24 hours.','','quick')+
+   `<form class="panel stack form" id="inviteForm">${field('title','Title',q?.title,'maxlength="120" required placeholder="Coffee in an hour?"')}
+   ${field('date','Start time',dateValue(t),'type="datetime-local" required')}<label class="field">Where<select class="input" name="where"><option>In person</option><option ${q?.online?'selected':''}>Online</option></select></label>
+   <div class="tight" id="place" ${q?.online?'hidden':''}>${field('place','Place name',q?.place)}${field('address','Address',q?.address)}<p class="hint">Enter a place name, an address or both. Choose a public place.</p></div>
+   <p class="hint">Members of ${community} will see this invite on Home and in Community Chat. It closes at the start time.</p>
+   <p class="error" role="alert" hidden></p>${actions(submit(q?'Save changes':'Post invite'),btn('Cancel','back','quiet'))}</form>`;
+ }
+ const current=invites.map((q,i)=>q.cancelled||q.start<0?'':invite(q,i)).join('');
+ return header('Quick Invites','Find company for something starting in the next 24 hours.',btn('New quick invite','new','primary'))+
+ `<div class="stack">${seg(['Active','History'],tab)}${tab?`<section class="panel stack list"><h2>History</h2>${invites.filter(q=>q.start<0).map(q=>`<article class="row spread"><div><h3>${esc(q.title)}</h3><p class="meta">${when(q)}</p></div>${chip('Ended')}</article>`).join('')}${invites.filter(q=>q.cancelled).map(q=>`<article class="row spread"><h3>${esc(q.title)}</h3>${chip('Cancelled','danger')}</article>`).join('')}<article class="row spread"><div><h3>Morning walk at Cedar Point</h3><p class="meta">Yesterday · 8:30 AM</p></div>${chip('Ended')}</article></section>`:current||'<div class="empty"><h2>No active invites</h2><p>Invite someone to join you in the next 24 hours.</p></div>'}</div>`;
+}
+function chat(){
+ const q=invites[0];
+ if(chatState>=4)return header('Community Chat','','','')+`<div class="stack chat"><div class="row">${avatar('Noor')}<strong>Noor</strong><span class="meta">7 min ago</span></div><div class="chat-card"><span class="meta">Meetup photo</span>${chatState===5?'<p>This photo is unavailable.</p>':`<div class="sample">${art(0)}</div>${go(outing,'photos')}`}</div></div>`;
+ return header('Community Chat','','','')+`<div class="stack chat"><div class="row">${avatar(q.name)}<strong>${q.name}</strong><span class="meta">12 min ago</span></div>${invite(q,0,true)}</div>`;
+}
+function activity(){
+ if(mode==='new')return header('Suggest an Activity','','','ideas')+`<form class="panel stack form" id="ideaForm">${field('title','Title','','required maxlength="120"')}${area('desc','Description (optional)')}<p class="hint">Members of ${community} can see your idea. It closes after 30 days, when you close it or when it becomes a meetup.</p><p class="error" role="alert" hidden></p>${actions(submit('Post idea'),btn('Cancel','back','quiet'))}</form>`;
+ const idea=ideas[selected];
+ if(mode==='proposal')return header('Propose a Meetup','','','ideas')+`<form class="panel stack form" id="proposalForm"><div class="notice"><h2>From Activity Ideas</h2><p>${esc(idea.title)}</p><p class="hint">Proposing this meetup closes the idea. Everyone will need to RSVP separately.</p></div>${field('title','Title',idea.title,'required maxlength="120"')}${area('desc','Description',idea.desc)}${field('date','Date and time','','type="datetime-local" required')}${field('duration','Duration (minutes)','60','type="number" min="1" required')}${field('place','Location','','required')}<p class="error" role="alert" hidden></p>${actions(submit('Propose meetup'),btn('Cancel','back','quiet'))}</form>`;
+ if(mode==='linked')return header(proposal.title,'','','ideas')+`<section class="panel stack"><div>${chip('Proposed')}</div><p>${esc(proposal.desc)}</p>${fact('clock',proposal.date)}${fact('map-pin',esc(proposal.place))}<p>From ${go(esc(idea.title),'ideas:3','')} in Activity Ideas.</p><p class="hint">Members reply to this meetup separately. No replies yet.</p></section>`;
+ const result=ideas.map((q,i)=>{
+   if(!!q.done!==!!tab)return '';
+   const mine=q.host==='You';
+   return `<article class="panel tight" id="idea${i}"><div class="row spread"><h2>${esc(q.title)}</h2>${chip((q.count+Number(!!q.liked))+' interested')}</div>${q.desc?`<p class="reading-text">${esc(q.desc)}</p>`:''}<p class="meta">Suggested by ${q.name==='You'?'you':q.name}${q.done?'':' · Closes in '+q.days+' days'}</p>
+   ${q.done?`<div>${chip(q.done)}</div>${q.done==='Meetup proposed'?`<p class="hint">Interested earlier? RSVP separately on the meetup.</p><div>${btn('View meetup','linked:'+i)}</div>`:''}`:
+   `<p>${mine?'You offered to organize.':q.host?q.host+' offered to organize.':'Looking for an organizer'}</p>
+    ${actions(interest(q,i,'ideaInterest'),mine?btn('Create Meetup from idea','convert:'+i,'primary')+btn('Step back','organize:'+i,'quiet'):!q.host?btn('I can organize','organize:'+i):'',q.name==='You'?prompt('Close idea','closeIdea:'+i):'')}
+    ${confirm('closeIdea:'+i,`Close “${esc(q.title)}”? Members won’t be able to offer to organize or show interest.`,'Close idea','Keep open')}`}</article>`;
+ }).join('');
+ return header('Activity Ideas','Only the interest count is shared. RSVP separately when an idea becomes a meetup.',btn('Suggest an activity','new','primary'))+`<div class="stack">${seg(['Open','Closed'],tab)}${result}${tab?`<section class="panel tight"><div class="row spread"><h2>Picnic and a plant swap</h2>${chip('Expired')}</div><p class="hint">Closed after 30 days</p></section>`:''}</div>`;
+}
+function entry(){
+ const home=scene==='home';
+ return header(home?'Home':'Meetups','','','')+`<div class="stack">${home?`
+ <section class="panel stack">${title('clock','Quick Invites')}${invites.map(q=>q.cancelled||q.start<0?'':`<div>${go(esc(q.title),'quick')}<p class="hint">${when(q)} · ${q.online?'Online':esc(q.place||q.address)}</p></div>`).join('')}<div>${btn('Anyone free?','go:quick:1','primary')}</div></section>
+ <section class="panel">${title('lightbulb','Ideas Gaining Interest')}${ideas.filter(q=>!q.done&&q.count).map(q=>`<div>${go(esc(q.title),'ideas')}<p class="hint">${q.count+Number(!!q.liked)} interested</p></div>`).join('')}</section>`:
+ `<nav class="row" aria-label="Plan a meetup">${go('Quick Invites','quick','button button--secondary')}${go('Activity Ideas','ideas','button button--secondary')}</nav>
+ <section class="panel">${title('calendar','Upcoming')}${go(outing,'buddy')}<p class="hint">Saturday · 10:00 AM · Willow Lake</p></section>
+ <section class="panel">${title('calendar','Past')}${go(outing,'photos')}<p class="hint">Today · 10:00 AM · Willow Lake</p></section>`}</div>`;
+}
+
+function art(n){
+ const [sky,water,far,near,sun]=[['#bcdce0','#78acb2','#76958a','#28554a','#fff1bc'],['#ffdbac','#8aadc0','#a29c93','#465f6a','#fff9d4'],['#e4e3c8','#b1c7b9','#8c9e70','#4b6545','#fffcdf'],['#eec8a2','#95acac','#bc8e77','#674d46','#fff7d4']][n];
+ const mirrors=Array.from({length:28},(_,j)=>`<path d="M${(j*137+n*60)%480} ${205+(j*13)%112}h${8+(j*19)%58}" stroke="${j%3?sky:near}" opacity=".46" stroke-width="2"/>`).join('');
+ const trees=Array.from({length:11},(_,j)=>`<path transform="translate(${j*22-4} 212) scale(${.35+((j*13+7*n)%11)/15})" d="M0 0v-36m0-86-22 48h10l-20 38h14l-22 32h80L18-36h14L12-74h10Z" fill="${near}" stroke="${near}" stroke-width="3"/>`).join('');
+ return `<svg class="art" role="img" aria-label="${['Lake and evergreens in morning light','Sailboat near the far shore','Sketchbook beside the lake','Sunlight on the lake'][n]}" viewBox="0 0 480 320">
+ <rect width="480" height="320" fill="${sky}"/><circle cx="${[352,148,318,283][n]}" cy="${[75,121,96,121][n]}" r="43" fill="${sun}"/>
+ <path d="M0 140L75 90l32 27 48-48 92 94 63-49 84 48 86-65v125H0Z" fill="${far}"/>
+ <path d="M0 138Q80 107 158 159T332 164T480 143V209H0Z" fill="${near}"/>
+ <path fill="${water}" d="M0 189h480v131H0z"/>${mirrors}<g transform="${n%2?'translate(480) scale(-1 1)':''}"><path d="M0 185l255 27-255 18Z" fill="${near}"/>${trees}</g>
+ ${n===1?`<path d="M157 153v95h-65Z" fill="${sun}"/><path d="M161 184v64h30Z" fill="#db8455"/><path d="M84 251h117l-11 11h-93Z" fill="${near}"/>`:''}
+ ${n===2?`<g transform="translate(164 206) rotate(-9)"><rect width="212" height="160" rx="6" fill="#ad643c"/><rect x="8" y="8" width="196" height="145" fill="#fff9e4"/><path d="M104 9v145M20 70l34-25 24 17 43-22 51 35 18-11M20 83h169m-160 10h35m67 7h45" fill="none" stroke="${near}" stroke-width="2"/></g>`:''}
+ </svg>`;
+}
+function album(){
+ if(view===7)return header('This page is unavailable.','It may have been removed, or you may not have access to it.');
+ if(view===6)return details('',true);
+ if(view===4)return details('<section class="panel tight"><h2>Meetup Photos</h2><p class="hint">You can add photos once this meetup starts.</p></section>');
+ const upload=mode==='upload';
+ return details(`<section class="panel stack" id="album">
+ <div class="row spread"><div class="row"><h2>Meetup Photos</h2>${chip(`${photos.length} ${photos.length===1?'photo':'photos'}`)}</div>${closed?chip('Uploads closed'):upload?'':btn('Add photo','upload','primary')}</div>
+ <p class="hint">Only members invited to this meetup can see these photos. Ask before saving or sharing them.</p>
+ ${upload?`<form class="form tight rule-top" id="uploadForm"><h3>Add a Photo</h3><div class="sample">${art(3)}</div><p class="meta">lake.jpg · 1.4 MB · Sample photo</p>
+ <p class="hint">JPEG, PNG or WebP, up to 8 MB. Location metadata is removed. Your community name appears with the photo.</p>
+ <label class="check-row"><input id="consent" type="checkbox" ${error?'checked':''} required><span>Everyone recognizable in this photo gave me permission to share it with members invited to this meetup.</span></label>
+ ${error?`<p role="alert" class="error">${error}</p>`:''}${actions(submit(error?'Retry upload':'Share photo',error?'':'disabled'),btn('Cancel','back','quiet'))}</form>`:''}
+ ${photos.length?`<div class="album">${photos.map((p,i)=>`<figure><button class="thumb" data-act="photo:${i}" aria-label="View photo from ${p.name} at ${p.time}">${art(p.art)}</button><figcaption>${p.name} <span class="meta">· ${p.time}</span></figcaption></figure>`).join('')}</div>`:'<div class="empty"><h3>No photos yet</h3><p>Share a moment from this meetup.</p></div>'}
+ ${view===2?`<div class="rule-top tight"><p class="hint">Closing uploads keeps existing photos visible.</p><div>${closed?btn('Reopen uploads','reopen'):prompt('Close uploads','closeUploads')}</div>${confirm('closeUploads','Close uploads for this meetup? Existing photos will stay visible.','Close uploads','Keep open')}</div>`:''}
+ </section>`,true);
+}
+function viewer(){
+ const p=photos[selected],mine=p.name==='You',canRemove=mine||view===2||view===5;
+ dialog.innerHTML=`<div class="stack"><div class="row spread"><h2 id="dialog-heading" class="dialog-title">Photo from ${mine?'you':p.name} · ${p.time}</h2>${btn('Close','dismiss','quiet','autofocus')}</div>
+ <div class="stage">${art(p.art)}</div>
+ ${step==='report'?`<form class="tight" id="reportForm"><h3>Report Photo</h3><p>The owners of ${community} will see this photo, your community name and any reason you add.</p><p class="hint">Reviewers can see the photo for 30 days. Backups may keep it for up to 30 more days. Reporting won’t remove the photo or notify ${p.name}.</p>${area('reason','Reason (optional)')}${actions(submit('Send report'),btn('Cancel','view','quiet'))}</form>`:
+ step==='share'?`<div class="tight"><h3>Community Chat</h3><div class="chat-card"><span class="meta">Meetup photo</span><strong>${outing}</strong></div><p class="hint">Only invited members can see the photo and meetup details. Other members see that the photo is unavailable.</p>${actions(btn('Send to Community Chat','shareNow','primary'),btn('Cancel','view','quiet'))}</div>`:
+ step==='remove'?`<div class="notice" data-tone="danger"><p>Remove this photo from the meetup and its Chat cards? Reviewers can still see reported photos for 30 days after a report.</p>${actions(btn('Remove photo','removeNow','danger'),btn('Keep photo','view'))}</div>`:
+ `<div class="row actions">${btn('Share in Community Chat','share')}${mine?'':p.reported?chip('Report sent'):btn('Report photo','report','quiet')}${canRemove?btn('Remove photo','remove','danger'):''}</div>`}</div>`;
+ if(!dialog.open)dialog.showModal();
+ dialog.querySelector('button').focus();
+}
+function render(focus){
+ shell();
+ main.innerHTML=({buddy:welcome,quick,chat,ideas:activity,photos:album,meetups:entry,home:entry}[scene])();
+ document.title=main.querySelector('h1').textContent+' · '+community+' · Folkstead preview';
+ if(focus){
+  const target=main.querySelector(focus)||main.querySelector('h1');
+  if(!target.matches('input,textarea,button,a'))target.tabIndex=-1;
+  target.focus();
+ }
+}
+function navigate(key,v){
+ show(key,v??0);
+ main.querySelector('h1').focus();
+}
+$('scene').addEventListener('change',e=>show(e.target.value,0,!(scene==='quick'&&e.target.value==='chat'||scene==='chat'&&e.target.value==='quick')));
+$('example').addEventListener('change',e=>show(scene,Number(e.target.value),true));
+document.addEventListener('change',e=>{
+ const el=e.target;
+ if(el.name==='buddy'){who=el.value;main.querySelector('[data-act="request"]').disabled=false;$('privacy').textContent=`Only you and ${who} can see this request. ${who} will see your name and know you’re going, even if you hide your name on meetups.`}
+ if(el.name==='where')$('place').hidden=el.value==='Online';
+ if(el.id==='consent')$('uploadForm').querySelector('[type=submit]').disabled=!el.checked;
+});
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-act]');if(!button)return;
+ e.preventDefault();
+ const [a,k,v]=button.dataset.act.split(':'),i=Number(k);
+ let focus='h1',msg='';
+ switch(a){
+ case 'theme':document.documentElement.dataset.mode=document.documentElement.dataset.mode==='light'?'dark':'light';shell();$('shell').querySelector('button').focus();return;
+ case 'reset':show(scene,0,true);return;
+ case 'go':navigate(k,v===undefined?undefined:Number(v));return;
+ case 'dm':toast('Private messages stay outside this preview.');return;
+ case 'ask':ask=button.dataset.act.slice(4);render('.notice button');return;
+ case 'keep':focus=`[data-act="ask:${ask}"]`;ask='';break;
+ case 'request':buddy='pending';msg='Request sent.';focus='#welcome';break;
+ case 'volunteer':buddy='volunteer';requests=[];msg='You volunteered.';focus='#welcome';break;
+ case 'stop':case 'end':buddy='pick';msg=a==='stop'?'You stopped volunteering.':'Cancelled.';focus='#welcome';break;
+ case 'accept':who=requests[i];buddy='host';msg='Greeting arranged.';focus='#welcome';break;
+ case 'decline':requests.splice(i,1);msg='Request declined.';focus='#welcome';break;
+ case 'tab':tab=i;focus=`[data-act="tab:${i}"]`;break;
+ case 'new':case 'edit':mode=a;selected=i||0;focus='input';break;
+ case 'back':mode='';error='';focus=scene==='photos'?'#album':'h1';break;
+ case 'quickInterest':case 'ideaInterest':{
+   const item=(a==='quickInterest'?invites:ideas)[i];
+   item.liked=!item.liked;focus=`[data-act="${a}:${i}"]`;msg=item.liked?'Interest saved.':'Interest withdrawn.';break;
+ }
+ case 'cancelInvite':invites[i].cancelled=true;msg='Invite cancelled.';break;
+ case 'organize':ideas[i].host=ideas[i].host?'':'You';focus='#idea'+i;msg=ideas[i].host?'You offered to organize.':'You stepped back.';break;
+ case 'closeIdea':ideas[i].done='Closed by author';tab=1;msg='Idea closed.';break;
+ case 'convert':selected=i;mode='proposal';break;
+ case 'linked':selected=i;mode='linked';proposal=ideas[i].proposal||proposal;break;
+ case 'upload':mode='upload';focus='#uploadForm';break;
+ case 'photo':selected=i;step='view';viewer();return;
+ case 'report':case 'share':case 'view':case 'remove':step=a;viewer();return;
+ case 'dismiss':dialog.close();return;
+ case 'removeNow':photos.splice(selected,1);dialog.close();focus='#album';msg='Photo removed.';break;
+ case 'shareNow':{
+   const p=photos[selected];dialog.close();show('chat');
+   main.innerHTML=header('Community Chat','','','')+`<div class="chat stack"><strong>You</strong><div class="chat-card"><span class="meta">Meetup photo</span><div class="sample">${art(p.art)}</div>${go(outing,'photos')}</div></div>`;toast('Photo shared.');return;
+ }
+ case 'closeUploads':case 'reopen':closed=a==='closeUploads';focus='#album';msg=closed?'Uploads closed.':'Uploads reopened.';break;
+ }
+ ask='';render(focus);if(msg)toast(msg);
+});
+document.addEventListener('submit',e=>{
+ e.preventDefault();const form=e.target,data=new FormData(form),read=n=>String(data.get(n)||'').trim();
+ const fail=s=>{const error=form.querySelector('.error');error.hidden=false;error.textContent=s;};
+ const title=read('title'),desc=read('desc'),place=read('place'),date=new Date(read('date'));
+ if(data.has('title')&&!title)return fail('Enter a title.');
+ if(form.id==='reportForm'){photos[selected].reported=true;dialog.close();toast('Report sent.');return;}
+ let msg='',focus='h1';
+ if(form.id==='uploadForm'){
+  if(!$('consent').checked)return;
+  photos.unshift({name:'You',time:'10:50 AM',art:3});error='';msg='Photo added.';focus='#album';
+ }
+ if(form.id==='inviteForm'){
+  const online=read('where')==='Online',address=read('address'),delta=date.getTime()-Date.now();
+  const issues=[];
+  if(!(delta>0&&delta<=86400000))issues.push('Choose a start time in the next 24 hours.');
+  if(!online&&!place&&!address)issues.push('Enter a place name or an address.');
+  if(issues.length)return fail(issues.join(' '));
+  const q={title,date,name:'You',online,place:online?'':place,address:online?'':address};
+  if(mode==='edit'){Object.assign(invites[selected],q);msg='Invite updated.';}
+  else{invites.unshift({...q,count:0});msg='Invite posted.';}
+  tab=0;chatState=0;
+ }
+ if(form.id==='ideaForm'){ideas.unshift({title,desc,name:'You',count:0,days:30});tab=0;msg='Idea posted.';}
+ if(form.id==='proposalForm'){
+  if(!(date.getTime()>Date.now()))return fail('Choose a future date and time.');
+  if(!place)return fail('Enter a location.');
+  proposal={title,desc,date:date.toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'}),place};
+  ideas[selected].proposal=proposal;ideas[selected].done='Meetup proposed';tab=1;msg='Meetup proposed.';
+ }
+ mode='';render(focus);toast(msg);
+});
+show('buddy',0,true);
+})();
+</script>
+</body>
+</html>
