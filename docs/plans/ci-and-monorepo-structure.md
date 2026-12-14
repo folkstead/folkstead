@@ -1,6 +1,6 @@
 # CI conflicts and monorepo structure
 
-**Status:** complete
+**Status:** active
 
 Proposed on Dec 12, 2026, from a review of `master` at `ccebf01`; the user
 settled the open questions the same day (see [Decisions](#decisions)) and
@@ -8,6 +8,7 @@ authorized every slice, one PR per slice, coordinated with the [React reuse
 cleanup](react-reuse-cleanup.md) slices. The user reviewed the Slice 10 record
 and chose "prep first, then Slice 11"; Slice 13's hosting was authorized
 separately; Slice 12 started before Slice 11 finished (see Slice 12).
+Slice 14 is proposed and awaits authorization.
 
 [Planning index](../plans.md) · [Engineering principles](../engineering-principles.md) · [Architecture](architecture.md) · [Deployment](deployment.md)
 
@@ -204,6 +205,49 @@ Remote cache in [Decisions](#decisions).
 The `master` run reuses the merge queue's verdict (Option B, #159, fixed in
 #161), and all CI runs share an Nx remote cache server on Cloud Run
 (Option A, #164, fixed in #168).
+
+### 14. Run plan mockups through docs-only CI
+
+- **Status:** proposed
+
+**Outcome** A pull request containing Markdown, documentation images, and
+standalone plan mockups reaches green CI in about 20 seconds under normal runner
+availability. Aim for a median of 25 seconds or less in both PR and merge-queue
+workflow runs.
+
+[PR #277](https://github.com/folkstead/folkstead/pull/277/files) changed two
+Markdown files and one HTML mockup. The HTML triggered lint, type checks, unit
+tests, build, browser shards, and the production release job. The
+[PR run took 120 seconds](https://github.com/folkstead/folkstead/actions/runs/49226357758)
+and its [merge-queue run took 113 seconds](https://github.com/folkstead/folkstead/actions/runs/49227002811).
+Recent Markdown-only runs took 17–24 seconds on the PR and 19–24 seconds in the
+merge queue. [PR baseline](https://github.com/folkstead/folkstead/actions/runs/49225533196) ·
+[Queue baseline](https://github.com/folkstead/folkstead/actions/runs/49225623518)
+
+- Add `docs/plans/mockups/**/*.html` to the existing docs-only diff allowlist
+  in `.github/workflows/ci.yml`. Apply the same exclusion in
+  `apps/web-e2e/scope-journeys.ts` so a mockup alongside a scoped feature change
+  does not force every PR journey to run.
+- Keep the Hygiene job and required `CI` summary. For a docs-only PR or merge
+  group, run whitespace and conflict marker checks, Upshot plan validation,
+  and the existing Conventional Commit checks. Report lint, type checks, unit
+  tests, build, browser journeys, and `Production release` as skipped. Keep
+  the workflow triggers and required check names.
+- Classify the whole merge-group diff against its base. A group with any
+  runtime, tooling, workflow, or other non-allowlisted change gets the usual
+  full queue checks and release verification. Keep protected-branch push
+  behavior, queue verdict reuse, and production release and deployment rules.
+
+**Verify** Replay #277's diff. Check Markdown-only, mockup-only,
+Markdown-plus-mockup, and mixed code-and-mockup diffs. Include app HTML, HTML
+outside the mockup directory, renames across the allowlist boundary, and a
+failed Hygiene check. Verify that a mixed feature PR can still scope its
+journeys and that a mixed merge group runs all four shards. Confirm the
+required checks report correctly on the first qualifying PR and merge group
+after rollout. Measure workflow creation to completion for the next ten
+qualifying runs of each event type, with time spent waiting to enter the merge
+queue tracked separately. Use the median to decide whether to revisit runner
+startup and the CI summary job. Runner delays alone do not fail CI.
 
 ## Order
 
