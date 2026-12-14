@@ -891,9 +891,12 @@ Rules:
 
 ### Slice 23 · Import synthetic series
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 22, virtue-crew-migration/3
 - **Parity:** M9, O2
+- **Merge:** on green
+
+Picked for a build under the user's Dec 13, 2026 parity authorization.
 
 Import series, rule ranges, cancelled or adjusted ordinals, and saved Meetup
 dates in the same synthetic data path used for ordinary Meetups. Preserve
