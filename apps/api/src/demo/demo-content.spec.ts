@@ -10,7 +10,8 @@ import { memberAccessListSchema, memberDirectorySchema } from "#members/contract
 import { meetupBallotListSchema } from "#meetups/contracts";
 import { meetupPageSchema } from "../../../../libs/contracts/src/meetup.js";
 import { sharedMemberProfileSchema } from "#profile-dates/contracts";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
+import { communityViewSchema } from "#contracts/community";
 import * as schema from "../db/schema.js";
 import { demoTimeZone } from "./demo-content.js";
 import { homePath, meetupsHome } from "../testing/meetups-home.js";
@@ -183,6 +184,29 @@ it("keeps communities isolated from people who do not belong", { timeout: 30_000
   }
   const lisa = await enter("lisa-m");
   expect([...(await communityIds(lisa)).keys()].sort()).toEqual(["Samba 1", "Social Group 1", "Social Group 3"]);
+});
+
+it("records demo activity only through the community report and clears it on reset", { timeout: 30_000 }, async () => {
+  const dylan = await enter("dylan-h");
+  const kyle = await enter("kyle-g");
+  const samba = await read("/api/communities/samba-1", dylan, communityViewSchema);
+  const mahjong = await read("/api/communities/mahjong-1", dylan, communityViewSchema);
+  const activityClaim = required(samba.activityClaim, "activity claim");
+  const { membership } = platformSchema;
+  const activity = () => app.db.select({ communityId: membership.communityId, displayName: membership.displayName })
+    .from(membership).where(isNotNull(membership.lastActiveOn)).all();
+  expect(activity()).toEqual([]);
+  const report = await app.request(`/api/communities/${samba.id}/members/me/activity`, { cookie: dylan, json: { activityClaim } });
+  expect(report.status).toBe(204);
+  const lastActive = async (id: string) => (await read(`/api/communities/${id}/members/access`, kyle, memberAccessListSchema))
+    .members.find(({ displayName }) => displayName === "Dylan H")?.lastActiveOn;
+  expect(await lastActive(samba.id)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(await lastActive(mahjong.id)).toBeNull();
+  expect(activity()).toEqual([{ communityId: samba.id, displayName: "Dylan H" }]);
+  expect((await app.request("/api/dev/demo/seed", { method: "POST" })).status).toBe(200);
+  expect(activity()).toEqual([{ communityId: samba.id, displayName: "Dylan H" }]);
+  expect((await app.request("/api/dev/demo/reset", { method: "POST" })).status).toBe(200);
+  expect(activity()).toEqual([]);
 });
 
 it("resets twice in a row and leaves only the fresh examples", { timeout: 30_000 }, async () => {
