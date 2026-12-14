@@ -20,10 +20,11 @@ async function openChat(page: Page) {
   await expect(page.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
 }
 
-/** A conversation can share neither a Meetup nor a Discussion; its Chat actions offer only a photo. */
-async function expectPhotoOnlyActions(page: Page) {
+/** Direct conversations offer photos and polls. */
+async function expectDirectActions(page: Page) {
   await page.getByRole("button", { name: "Chat actions", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add a photo", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create a poll", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Share a (Meetup|Discussion)$/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Add a photo", exact: true })).toHaveCount(0);
@@ -105,7 +106,7 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect(aspen.getByRole("navigation", { name: "Chat feeds" })).toBeHidden();
     await expect(aspen.getByRole("link", { name: "Back to Direct Messages" })).toBeVisible();
     await expect(aspen.getByRole("link", { name: "Search Messages" })).toHaveCount(0);
-    await expectPhotoOnlyActions(aspen);
+    await expectDirectActions(aspen);
     await sendAs(aspen, "Hello Birch, welcome.");
     await expectNoOverflow(aspen, 390);
 
@@ -120,7 +121,7 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect(birch.getByText("New messages", { exact: true })).toBeVisible();
     await expect(chatBadge(birch)).toHaveCount(0);
     for (const noun of ["Pinned Messages", "Search Messages"]) await expect(birch.getByText(noun, { exact: true })).toHaveCount(0);
-    await expectPhotoOnlyActions(birch);
+    await expectDirectActions(birch);
 
     // Birch replies with a quote and reacts; Aspen receives both live.
     const { sheet: replySheet } = await openActions(birch, "Hello Birch, welcome.");

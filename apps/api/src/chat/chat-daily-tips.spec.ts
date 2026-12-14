@@ -76,12 +76,17 @@ describe("Daily Tip", () => {
     expect(text.sort()).toEqual([...replacements].sort());
     const tip = posted[0];
     if (!tip) throw new Error("Expected a published tip");
+    expect(tip.poll).toBeUndefined();
     const page = await app.request(chatPath(communityId) + "/messages", { cookie: memberCookie });
     expect(chatPageSchema.parse(await page.json()).unreadCount).toBe(0);
     const removed = await app.request(chatPath(communityId) + "/messages/" + tip.id, {
       method: "DELETE", cookie: ownerCookie, json: { expectedVersion: 1, operationKey: randomUUID() },
     });
     expect(removed.status).toBe(404);
+    const vote = await app.request(chatPath(communityId) + "/messages/" + tip.id + "/poll", {
+      method: "PUT", cookie: ownerCookie, json: { action: "vote", optionIndex: 0, operationKey: randomUUID() },
+    });
+    expect(vote.status).toBe(404);
 
     const list = await app.request(tipsPath(communityId), { cookie: memberCookie });
     expect(await list.json()).toEqual({ tips: replacements });

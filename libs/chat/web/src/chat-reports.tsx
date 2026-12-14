@@ -181,7 +181,10 @@ export function ReportMessageForm({ community, thread, message, onChanged, onClo
       <div className="stack-tight">
         <p><strong>What is shared</strong></p>
         <ul className="stack-tight">
-          <li>The message as it reads now:<blockquote className="chat-report-quote reading-text">{text}</blockquote></li>
+          <li>The message as it reads now:<blockquote className="chat-report-quote reading-text">
+            {text}
+            {message.poll && <ul>{message.poll.options.map((option) => <li key={option}>{option}</li>)}</ul>}
+          </blockquote></li>
           <li>Your name in this community: {community.membership.displayName}</li>
           <li>Your reason, if you add one</li>
         </ul>

@@ -1,12 +1,13 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { ZodType } from "zod";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPhotosOffCode, chatPhotoUploadSchema } from "@folkstead/contracts/chat";
 import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
+import type { CreateChatPoll } from "@folkstead/contracts/chat-poll";
 import { hasAdminPermission } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, EmptyState, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
-import { api, ApiError, communityPath, openEventStream } from "#platform/web";
+import { api, ApiError, communityPath, NoticeContext, openEventStream } from "#platform/web";
 import { ChatActionsHint } from "./chat-message";
 import { clientLink, feedUrl } from "./chat-links";
 import { chatAttachment, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, MessageText, photoRefusal, releaseAttachment, saveChatAttachment, saveChatDraft, saveChatOutbound, subscribeChatAttempt } from "#messaging/web";
@@ -82,6 +83,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
   const today = useToday();
   const unreadStart = useRef(initial.firstUnreadSequence);
   const sending = useRef(false);
+  const setNotice = useContext(NoticeContext);
   const links = useRef<ThreadSyncLinks>();
   const composer = useComposerDraft(key, {
     communityId: community.id, sharing: source.sharing, contextMessageId,
@@ -216,6 +218,19 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
     followLatest(true);
     void sendRequest(request);
   }
+
+  async function createPoll(poll: CreateChatPoll, request: (body: object) => RequestInit) {
+    const reply = composer.reply;
+    const created = await api(base + "/messages", source.parse.message, request({
+      poll, ...(reply ? { quoteMessageId: reply.id } : {}),
+    }));
+    if (!mounted.current) return;
+    if (composer.attachment) composer.removeAttachment();
+    if (reply) composer.setReply(undefined);
+    followLatest(true);
+    sync.updateMessages((current) => sync.safeMerge(current, [created]));
+    setNotice("Poll created.");
+  }
   const { canPost } = source;
   const { reply } = composer;
   const replySource = reply && (known.current.get(reply.id) ?? reply);
@@ -266,7 +281,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
         </div>
         <ChatActionsHint messages={shown.some((message) => !message.notice)} />
         {!canPost && !contextMessageId && source.composerNotice}
-        {canPost && !contextMessageId && <ChatComposer composer={composer} community={community} source={source} replySource={replySource} outbound={outbound} navigate={navigate} onSubmit={send} />}
+        {canPost && !contextMessageId && <ChatComposer composer={composer} community={community} source={source} replySource={replySource} outbound={outbound} navigate={navigate} onSubmit={send} onCreatePoll={createPoll} />}
       </div>
     </div>
   </section>;

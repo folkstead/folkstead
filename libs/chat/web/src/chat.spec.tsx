@@ -886,11 +886,12 @@ it("leaves Share a Meetup out of Chat actions while Meetups is off, and keeps Sh
   expect([...container.querySelectorAll(".chat-composer-menu a")].map((link) => link.textContent)).toEqual(["Share a Discussion"]);
 });
 
-it("omits Chat actions on the announcements feed", async () => {
+it("offers a poll without shared content actions to an Announcement author", async () => {
   vi.stubGlobal("fetch", withPins(vi.fn(() => Promise.resolve(Response.json({})))));
   await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="announcements" initial={{ ...initial, items: [] }} contextMessageId={undefined} />)));
   expect(container.querySelector("textarea[name=message]")).not.toBeNull();
-  expect(container.querySelector('button[aria-label="Chat actions"]')).toBeNull();
+  await interact(() => button("Chat actions").click());
+  expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Create a poll"]);
   expect(button("Send")).toBeDefined();
 });
 

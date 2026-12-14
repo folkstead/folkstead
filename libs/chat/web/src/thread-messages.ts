@@ -71,6 +71,7 @@ export function newerMessage(left: ChatMessage | undefined, right: ChatMessage) 
   const text = right.version >= left.version ? right : left;
   const reactions = right.reactionRevision >= left.reactionRevision ? right : left;
   const pin = right.pinRevision >= left.pinRevision ? right : left;
+  const poll = (right.poll?.revision ?? 0) >= (left.poll?.revision ?? 0) ? right.poll : left.poll;
   return {
     ...text,
     quote: newerQuote(left.quote, right.quote),
@@ -80,6 +81,7 @@ export function newerMessage(left: ChatMessage | undefined, right: ChatMessage) 
     reactionRevision: reactions.reactionRevision,
     pinned: pin.pinned,
     pinRevision: pin.pinRevision,
+    poll,
   };
 }
 

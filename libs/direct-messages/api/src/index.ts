@@ -8,5 +8,5 @@ export { directMessageFor, directParticipant, directPhotosShown, missingDirectMe
 export type { Participant } from "./direct-messages.service.js";
 export {
   directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMessageReport, directMutation, directMute,
-  directReadPosition,
+  directPollVote, directReadPosition,
 } from "./schema.js";

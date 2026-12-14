@@ -15,7 +15,7 @@ import {
 } from "./chat-report-records.js";
 import type { ReportDatabase } from "./chat-report-records.js";
 import { APP_CONFIG, missingCommunity, DATABASE } from "#platform/api";
-import { fingerprint } from "#messaging/api";
+import { fingerprint, pollEvidence } from "#messaging/api";
 import { ChatService } from "./chat.service.js";
 
 type Member = ReturnType<ChatService["access"]>;
@@ -83,7 +83,7 @@ export class ChatReportsService {
       if (photo) retainPhoto(tx, photo.id, new Date(now.getTime() + chatReportEvidenceDays * day));
       return reportReceipt(tx.insert(chatMessageReport).values({
         id: randomUUID(), communityId, feed, messageId, messageVersion: target.version, reporterId: member.id, reportedId: target.authorId, audience,
-        operationKey, fingerprint: requestFingerprint, evidenceText: target.body, attachmentKind: attachment?.kind ?? null,
+        operationKey, fingerprint: requestFingerprint, evidenceText: pollEvidence(target.body, target.poll), attachmentKind: attachment?.kind ?? null,
         attachmentTitle: attachment?.title ?? null, evidencePhotoId: photo?.id ?? null, reason, submittedAt: now, expiresAt: new Date(now.getTime() + chatReportEvidenceDays * day),
       }).returning().get());
     }, { behavior: "immediate" });

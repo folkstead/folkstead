@@ -394,7 +394,8 @@ describe("a conversation", () => {
     await visit("/c/sunday-table/chat/messages/" + conversationId);
     expect(text()).not.toMatch(/Pinned Messages|Pin message|Share a Meetup|Share a Discussion/);
     expect(container.querySelector("a[aria-label='Search Messages']")).toBeNull();
-    expect(button("Chat actions")).toBeUndefined();
+    await interact(() => requiredButton("Chat actions").click());
+    expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Create a poll"]);
     const articles = [...container.querySelectorAll("article")];
     const theirsLabels = await sheetActions(articles[0]);
     expect(theirsLabels).not.toContain("Remove");
@@ -605,7 +606,7 @@ describe("photos in a conversation", () => {
     }));
     await visit("/c/sunday-table/chat/messages/" + conversationId);
     await interact(() => requiredButton("Chat actions").click());
-    expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Add a photo"]);
+    expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Add a photo", "Create a poll"]);
     await interact(() => requiredButton("Add a photo").click());
     await choose(new File([new Uint8Array(8)], "IMG_0001.jpg", { type: "image/jpeg" }));
     expect(container.querySelector(".chat-photo-draft")?.textContent).toContain("Remove photo");
@@ -622,7 +623,8 @@ describe("photos in a conversation", () => {
   it("offers no photo action when the server says the viewer may not add a photo here", async () => {
     mockApi(conversationRoutes(conversation(), []));
     await visit("/c/sunday-table/chat/messages/" + conversationId);
-    expect(button("Chat actions")).toBeUndefined();
+    await interact(() => requiredButton("Chat actions").click());
+    expect(button("Add a photo")).toBeUndefined();
     expect(container.querySelector("input[type=file]")).toBeNull();
   });
 
@@ -677,7 +679,8 @@ describe("photos in a conversation", () => {
     expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
     expect(calls.filter((call) => call.path === conversationBase + "/messages" && call.method === "POST").length).toBe(sends);
     await interact(() => requiredButton("Remove photo").click());
-    expect(button("Chat actions")).toBeUndefined();
+    await interact(() => requiredButton("Chat actions").click());
+    expect(button("Add a photo")).toBeUndefined();
     expect(container.querySelector("input[type=file]")).toBeNull();
   });
 

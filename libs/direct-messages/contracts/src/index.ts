@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsQuerySchema, removeChatMessageSchema } from "#contracts/chat";
+import { createChatPollSchema } from "#contracts/chat-poll";
 
 // Each member may start this many new conversations per community in any rolling 24 hours.
 export const directConversationDailyLimit = 20;
@@ -40,7 +41,7 @@ export type DirectUnreadSummary = z.infer<typeof directUnreadSummarySchema>;
 
 export const directMessageSchema = chatMessageSchema.pick({
   id: true, sequence: true, version: true, body: true, createdAt: true, updatedAt: true, isOwn: true, edited: true, removed: true,
-  quote: true, reactionRevision: true, reactions: true, photo: true, photoHidden: true,
+  quote: true, reactionRevision: true, reactions: true, photo: true, photoHidden: true, poll: true,
 }).extend({ conversationId: z.uuid() });
 export type DirectMessage = z.infer<typeof directMessageSchema>;
 
@@ -51,8 +52,11 @@ export const createDirectMessageSchema = z.strictObject({
   body: z.string().trim().max(2_000).default(""),
   quoteMessageId: z.uuid().optional(),
   photoId: z.uuid().optional(),
-}).refine(({ body, photoId }) => body.length > 0 || photoId !== undefined, {
+  poll: createChatPollSchema.optional(),
+}).refine(({ body, photoId, poll }) => body.length > 0 || photoId !== undefined || poll !== undefined, {
   path: ["body"], message: "Enter a message or attach a photo.",
+}).refine(({ body, photoId, poll }) => !poll || (!body && !photoId), {
+  path: ["poll"], message: "Enter the question in the poll and remove the other attachment.",
 });
 export type CreateDirectMessage = z.infer<typeof createDirectMessageSchema>;
 
@@ -60,7 +64,7 @@ export type CreateDirectMessage = z.infer<typeof createDirectMessageSchema>;
 export const removeDirectMessageSchema = removeChatMessageSchema.omit({ reason: true }).strict();
 export type RemoveDirectMessage = z.infer<typeof removeDirectMessageSchema>;
 
-export const directChangeKindSchema = z.enum(["created", "edited", "removed", "reaction-updated"]);
+export const directChangeKindSchema = z.enum(["created", "edited", "removed", "reaction-updated", "poll-updated"]);
 export const directChangeSchema = z.object({
   cursor: z.number().int().positive(),
   kind: directChangeKindSchema,

@@ -503,20 +503,24 @@ offered it. At phone width the list fits without horizontal scrolling.
 
 ### Slice 6 · Polls
 
-- **Status:** in progress
+- **Status:** merged in #322
 - **Parity:** C10
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Members can create polls in Community Chat, Announcements, and Direct
+Messages. The author chooses live results or totals at close.
 
-Use the [poll mockup](mockups/chat-follow-ups/6.html) selected on Dec 14, 2026
-under the user's delegated design approval. The slice defines the supported
-vote actions and visibility.
+Rules:
 
-The slice covers:
-
-- Create, vote, change a vote, and close.
-- Live totals for members who have the conversation open.
+- Each member casts one ballot and can change its option while voting is
+  open. The ballot stays in the tally after it is cast.
+- Members see their own selection and aggregate totals. In a direct message,
+  those totals can reveal the other participant's choice.
+- While results are hidden, the participation count stays hidden and votes
+  emit no conversation updates. Closing publishes the final totals.
+- The author and eligible owners and admins can close a poll they can access.
+- Polls can be quoted, reported, pinned where messages support pins, and
+  removed. Removing a poll deletes its ballots.
 
 ### Slice 7 · Chat sounds
 

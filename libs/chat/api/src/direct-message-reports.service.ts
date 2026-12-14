@@ -8,7 +8,7 @@ import {
 } from "./chat-report-records.js";
 import type { ReportDatabase } from "./chat-report-records.js";
 import { livePhoto, retainPhoto } from "./chat-photo-records.js";
-import { fingerprint } from "#messaging/api";
+import { fingerprint, pollEvidence } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { directMessageFor, directMessageReport, directParticipant, directPhotosShown, missingDirectMessage } from "#direct-messages/api";
 import { APP_CONFIG, DATABASE } from "#platform/api";
@@ -79,7 +79,7 @@ export class DirectMessageReportsService {
       if (photo) retainPhoto(tx, photo.id, expiresAt);
       const created = tx.insert(directMessageReport).values({
         id: randomUUID(), communityId, conversationId: participant.conversation.id, messageId, messageVersion: target.version, reporterId: member.id,
-        reportedId: target.authorId, audience, operationKey, fingerprint: requestFingerprint, evidenceText: target.body,
+        reportedId: target.authorId, audience, operationKey, fingerprint: requestFingerprint, evidenceText: pollEvidence(target.body, target.poll),
         evidencePhotoId: photo?.id ?? null, reason, submittedAt: now, expiresAt,
       }).returning().get();
       return reportReceipt({ ...created, feed: "direct" });

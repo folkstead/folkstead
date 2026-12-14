@@ -120,7 +120,9 @@ for (const { name, viewport } of widths) {
     await expect(member.getByText("Failed to send", { exact: true })).toHaveCount(0);
     await expect(member.locator("textarea[name=message]")).toHaveValue("Soup again");
     await expect(member.locator(".chat-photo-draft")).toBeVisible();
-    await expect(member.getByRole("button", { name: "Chat actions", exact: true })).toHaveCount(0);
+    await member.getByRole("button", { name: "Chat actions", exact: true }).click();
+    await expect(member.getByRole("button", { name: "Add a photo", exact: true })).toHaveCount(0);
+    await expect(member.getByRole("button", { name: "Create a poll", exact: true })).toBeVisible();
 
     await member.goto(topicUrl);
     await expect(member.getByRole("button", { name: "Add a photo", exact: true })).toBeVisible();
@@ -137,7 +139,8 @@ for (const { name, viewport } of widths) {
     await expect(member.getByLabel("Message", { exact: true })).toBeVisible();
     await expect(member.getByText("Soup for the potluck", { exact: true })).toBeVisible();
     await expect(sentDirect).toHaveCount(0);
-    await expect(member.getByRole("button", { name: "Chat actions", exact: true })).toHaveCount(0);
+    await member.getByRole("button", { name: "Chat actions", exact: true }).click();
+    await expect(member.getByRole("button", { name: "Add a photo", exact: true })).toHaveCount(0);
     await expect(member.locator("input[type=file]")).toHaveCount(0);
 
     await member.goto(topicUrl);

@@ -5,6 +5,7 @@ import { createOperationHeader, createOperationSchema } from "#contracts/create-
 import { chatSearchQuerySchema, createChatMessageSchema, setChatPinSchema } from "#chat/contracts";
 import { chatChangesQuerySchema, chatFeedSchema, chatMessagesQuerySchema, chatPinsQuerySchema, chatReadPositionSchema, editChatMessageSchema, removeChatMessageSchema, setChatReactionSchema } from "#contracts/chat";
 import type { ChatFeed } from "#contracts/chat";
+import { setChatPollSchema } from "#contracts/chat-poll";
 import { mentionSuggestionsQuerySchema } from "#contracts/mention";
 import type { Database, SessionAuth } from "#platform/api";
 import { ChatPhotoPlaces } from "./chat-photo-places.js";
@@ -72,6 +73,11 @@ export class ChatController implements OnModuleDestroy {
   @Put("messages/:messageId/pin")
   pin(@Req() request: Request, @Param("id") id: string, @Param("feed") value: string, @Param("messageId") messageId: string, @Body() body: unknown) {
     return this.chat.pin(platformAccount(request).id, id, feed(value), messageId, validation(setChatPinSchema, body));
+  }
+
+  @Put("messages/:messageId/poll")
+  poll(@Req() request: Request, @Param("id") id: string, @Param("feed") value: string, @Param("messageId") messageId: string, @Body() body: unknown) {
+    return this.chat.setPoll(platformAccount(request).id, id, feed(value), messageId, validation(setChatPollSchema, body));
   }
 
   @Get("pins")
