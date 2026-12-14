@@ -176,8 +176,13 @@ test("two members message each other privately, with mute, block, reports, and a
 
     // Aspen posts in Community Chat, then sees the badge on the Messages tab at the narrowest phone width.
     const back = aspen.getByRole("link", { name: "Back to Direct Messages" });
-    await aspen.getByRole("button", { name: "Conversation actions" }).press("Shift+Tab");
+    const conversationActions = aspen.getByRole("button", { name: "Conversation actions", exact: true });
+    await conversationActions.press("Shift+Tab");
     await expectUnclippedFocusRing(back, ".chat-panel");
+    await aspen.keyboard.press("Tab");
+    await expectUnclippedFocusRing(conversationActions, ".chat-panel");
+    await aspen.keyboard.press("Shift+Tab");
+    await expect(back).toBeFocused();
     await aspen.keyboard.press("Enter");
     const conversation = aspen.getByRole("list", { name: "Conversations" }).getByRole("link", { name: /^Birch/ });
     await expect(conversation).toBeVisible();
