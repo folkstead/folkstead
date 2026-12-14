@@ -414,6 +414,13 @@
       "when": 1797251151833,
       "tag": "0058_username_passkeys",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 1797251556921,
+      "tag": "0059_virtue_crew_import_identities",
+      "breakpoints": true
     }
   ]
 }

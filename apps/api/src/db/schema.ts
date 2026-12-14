@@ -3,6 +3,7 @@
 export * from "./schema/auth.js";
 export * from "./schema/staff.js";
 export * from "./schema/notifications.js";
+export * from "./schema/virtue-crew-import.js";
 export {
   chatCelebration, chatChange, chatDailyTipSettings, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatMutation,
   chatPhoto, chatPollVote, chatReaction, chatReadPosition,

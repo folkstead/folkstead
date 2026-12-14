@@ -283,7 +283,7 @@ Source: `client/src/admin.tsx`, `server/src/members.ts`, `server/src/root-admin.
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| AD1 | Several admins, plus one operator | One owner can appoint several community admins and configure their delegated permissions | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 (decisions 5 and 21). Slice 11 adds the Activity Log |
+| AD1 | Several admins, plus one operator | One owner can appoint several community admins and configure their delegated permissions | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 (decisions 5 and 21). [Synthetic migration](virtue-crew-migration.md#slice-1--offline-synthetic-identities-and-reconciliation) verifies operator and admin mapping (decision 29). Community Admin Slice 11 adds the Activity Log |
 | AD2 | Users list with last sign-in, schedule status, terms acceptance, and notification settings | Member access list | Partial | [Community Admin](community-admin.md) Slice 15, [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2, and notifications |
 | AD3 | The operator permanently deletes a member | None | Missing | [Community Admin](community-admin.md) Slice 13 (decision 22) |
 | AD4 | Manage and revoke invitations | Same | Done | |
@@ -323,7 +323,7 @@ Source: `deploy/gce/`, `docs/operations.md`.
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | O1 | Hosting, hourly backups, and a restore check | Same pattern on the shared VM | Done | [Deployment](deployment.md) |
-| O2 | Existing members, messages, Meetups, and photos | No migration path | Missing | Migrate everything (decision 1). [Synthetic migration slices](virtue-crew-migration.md#slices). Real-data rehearsal and cutover require separate authorization |
+| O2 | Existing members, messages, Meetups, and photos | Offline synthetic identities with locked accounts and reconciliation | Partial | [Synthetic migration Slice 1](virtue-crew-migration.md#slice-1--offline-synthetic-identities-and-reconciliation). Account claims and community history remain in later slices. Real-data rehearsal and cutover require separate authorization |
 | O3 | Its own domain, Android package, and push keys | One Folkstead origin | Different by design | Decision 8. Redirecting the old domain and retiring the old app are cutover details |
 | O4 | A live production service | Public demo mode | Missing | Leaving demo mode and the launch prerequisites in [accounts](accounts-and-owner-access.md) |
 
