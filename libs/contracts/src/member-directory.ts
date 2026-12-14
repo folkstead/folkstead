@@ -8,6 +8,7 @@ export const memberDirectoryEntrySchema = z.strictObject({
   membershipId: z.uuid(),
   displayName: z.string().min(1),
   owner: z.boolean(),
+  admin: z.literal(true).optional(),
   photoVersion: photoVersionSchema.nullable(),
   badges: z.array(memberBadgeSchema),
 });

@@ -110,7 +110,7 @@ describe("Navigation page", () => {
     expect(labels()).toEqual(["Home", "Meetups", "Discussions", "Chat", "Members", "Profile", "Admin"]);
     expect(placementOf("Discussions")).toBe("Phone bar");
     expect(placementOf("Chat")).toBe("Under More");
-    expect(preview()).toContain("Under More: Chat, Members, Profile.");
+    expect(preview()).toContain("Under More: Chat, Members, Profile, Help.");
     await click("Move Discussions down");
     expect(labels()).toEqual(["Home", "Meetups", "Chat", "Discussions", "Members", "Profile", "Admin"]);
     expect(container.querySelector<HTMLButtonElement>("button[type=submit]")?.disabled).toBe(true);
@@ -160,14 +160,14 @@ describe("Navigation page", () => {
     expect(bar?.closest("[aria-hidden]")).toBeNull();
     expect(Array.from(bar?.children ?? [], (item) => item.tagName + item.textContent)).toEqual(["LIHome", "LIProfile", "LIMembers", "LIMore"]);
     expect(bar?.querySelector("a, button, [tabindex]")).toBeNull();
-    expect(preview()).toContain("Under More: Chat, Meetups, Discussions.");
-    expect(preview()).toContain("Only owners see Admin");
+    expect(preview()).toContain("Under More: Chat, Meetups, Discussions, Help.");
+    expect(preview()).toContain("Owners and admins see Admin");
   });
 
-  it("has no More in the preview when members see three tabs or fewer", async () => {
+  it("previews Help under More when every community tab fits on the phone bar", async () => {
     await show(<NavigationPreview tabs={[{ area: "home", label: "Home" }, { area: "chat", label: "Chat" }, { area: "profile", label: "Profile" }]} />);
-    expect(Array.from(container.querySelectorAll(".navigation-bar > *"), (item) => item.textContent)).toEqual(["Home", "Chat", "Profile"]);
-    expect(text()).toContain("Every tab fits on the phone bar, so there is no More.");
+    expect(Array.from(container.querySelectorAll(".navigation-bar > *"), (item) => item.textContent)).toEqual(["Home", "Chat", "Profile", "More"]);
+    expect(text()).toContain("Under More: Help.");
   });
 
   it("saves the arranged order with the order that was shown", async () => {

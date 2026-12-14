@@ -63,6 +63,7 @@ for (const { name, viewport, narrow } of sizes) {
       // The owner of A sees the feature locked, and not as a link.
       await ownerA.goto(`/c/${communityA.slug}/admin/features`);
       const lockedRow = ownerA.getByRole("main").getByRole("listitem").filter({ hasText: "Members Directory" }).first();
+      await expect(lockedRow.locator(".feature-locked")).toHaveCSS("row-gap", "4px");
       await expect(lockedRow).toContainText("Locked");
       await expect(lockedRow).toContainText("Not included in your plan");
       await expect(ownerA.getByRole("main").getByRole("link", { name: /^Members Directory/ })).toHaveCount(0);
@@ -83,6 +84,7 @@ for (const { name, viewport, narrow } of sizes) {
       await expect(memberB.getByRole("link", { name: /Birch Owner/ })).toBeVisible();
       await ownerB.goto(`/c/${communityB.slug}/admin/features`);
       const rowB = ownerB.getByRole("main").getByRole("link", { name: /^Members Directory/ });
+      await expect(rowB).toHaveCSS("row-gap", "4px");
       await expect(rowB).toContainText("On");
 
       // Staff make it available again; the member's entry and the same directory return.

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7e69c9a5-d4b7-4e87-a10c-74ce395c14ac",
+  "id": "ddb2d1af-8211-41fc-b39c-181df44f3ab2",
   "prevId": "2dc0f8e6-1cf1-4fcc-9cfd-f37a4666eaa2",
   "tables": {
     "community_logo": {
@@ -6336,6 +6336,101 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "invitation_enrollment": {
+      "name": "invitation_enrollment",
+      "columns": {
+        "key_hash": {
+          "name": "key_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "invitation_id": {
+          "name": "invitation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "admitted_at": {
+          "name": "admitted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "invitation_enrollment_account_id_unique": {
+          "name": "invitation_enrollment_account_id_unique",
+          "columns": [
+            "account_id"
+          ],
+          "isUnique": true
+        },
+        "invitation_enrollment_invite_expiry": {
+          "name": "invitation_enrollment_invite_expiry",
+          "columns": [
+            "invitation_id",
+            "expires_at"
+          ],
+          "isUnique": false
+        },
+        "invitation_enrollment_expiry": {
+          "name": "invitation_enrollment_expiry",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "invitation_enrollment_invitation_id_invitation_id_fk": {
+          "name": "invitation_enrollment_invitation_id_invitation_id_fk",
+          "tableFrom": "invitation_enrollment",
+          "tableTo": "invitation",
+          "columnsFrom": [
+            "invitation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "invitation_enrollment_account_id_user_id_fk": {
+          "name": "invitation_enrollment_account_id_user_id_fk",
+          "tableFrom": "invitation_enrollment",
+          "tableTo": "user",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "account": {
       "name": "account",
       "columns": {
@@ -6610,395 +6705,6 @@
         }
       },
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "notification_limit": {
-      "name": "notification_limit",
-      "columns": {
-        "community_id": {
-          "name": "community_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "detail": {
-          "name": "detail",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "notification_limit_community_id_community_id_fk": {
-          "name": "notification_limit_community_id_community_id_fk",
-          "tableFrom": "notification_limit",
-          "tableTo": "community",
-          "columnsFrom": [
-            "community_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "notification_limit_detail": {
-          "name": "notification_limit_detail",
-          "value": "\"notification_limit\".\"detail\" in ('full', 'names', 'private')"
-        }
-      }
-    },
-    "notification_preference": {
-      "name": "notification_preference",
-      "columns": {
-        "membership_id": {
-          "name": "membership_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "detail": {
-          "name": "detail",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'full'"
-        },
-        "muted": {
-          "name": "muted",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "notification_preference_membership_id_membership_id_fk": {
-          "name": "notification_preference_membership_id_membership_id_fk",
-          "tableFrom": "notification_preference",
-          "tableTo": "membership",
-          "columnsFrom": [
-            "membership_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "notification_preference_detail": {
-          "name": "notification_preference_detail",
-          "value": "\"notification_preference\".\"detail\" in ('full', 'names', 'private')"
-        }
-      }
-    },
-    "push_device": {
-      "name": "push_device",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "session_id": {
-          "name": "session_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "endpoint": {
-          "name": "endpoint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "p256dh": {
-          "name": "p256dh",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "auth": {
-          "name": "auth",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "push_device_endpoint_unique": {
-          "name": "push_device_endpoint_unique",
-          "columns": [
-            "endpoint"
-          ],
-          "isUnique": true
-        },
-        "push_device_account": {
-          "name": "push_device_account",
-          "columns": [
-            "account_id"
-          ],
-          "isUnique": false
-        },
-        "push_device_session": {
-          "name": "push_device_session",
-          "columns": [
-            "session_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "push_device_account_id_user_id_fk": {
-          "name": "push_device_account_id_user_id_fk",
-          "tableFrom": "push_device",
-          "tableTo": "user",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "push_device_session_id_session_id_fk": {
-          "name": "push_device_session_id_session_id_fk",
-          "tableFrom": "push_device",
-          "tableTo": "session",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "push_identity": {
-      "name": "push_identity",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "public_key": {
-          "name": "public_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "private_key": {
-          "name": "private_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "push_identity_singleton": {
-          "name": "push_identity_singleton",
-          "value": "\"push_identity\".\"id\" = 1"
-        }
-      }
-    },
-    "push_job": {
-      "name": "push_job",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "category": {
-          "name": "category",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "community_id": {
-          "name": "community_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "recipient_id": {
-          "name": "recipient_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "actor_id": {
-          "name": "actor_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "device_id": {
-          "name": "device_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "message_id": {
-          "name": "message_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "available_at": {
-          "name": "available_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        }
-      },
-      "indexes": {
-        "push_job_due": {
-          "name": "push_job_due",
-          "columns": [
-            "available_at"
-          ],
-          "isUnique": false
-        },
-        "push_job_message_device": {
-          "name": "push_job_message_device",
-          "columns": [
-            "device_id",
-            "category",
-            "message_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "push_job_device_id_push_device_id_fk": {
-          "name": "push_job_device_id_push_device_id_fk",
-          "tableFrom": "push_job",
-          "tableTo": "push_device",
-          "columnsFrom": [
-            "device_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "push_job_community_id_recipient_id_membership_community_id_id_fk": {
-          "name": "push_job_community_id_recipient_id_membership_community_id_id_fk",
-          "tableFrom": "push_job",
-          "tableTo": "membership",
-          "columnsFrom": [
-            "community_id",
-            "recipient_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "push_job_community_id_actor_id_membership_community_id_id_fk": {
-          "name": "push_job_community_id_actor_id_membership_community_id_id_fk",
-          "tableFrom": "push_job",
-          "tableTo": "membership",
-          "columnsFrom": [
-            "community_id",
-            "actor_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}

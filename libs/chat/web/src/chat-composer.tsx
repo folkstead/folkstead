@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { chatQuoteExcerptLength } from "@folkstead/contracts/chat";
 import type { ChatMessage } from "@folkstead/contracts/chat";
 import { areaOn } from "@folkstead/contracts/areas";
+import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, InlineError, Textarea } from "@folkstead/ui/controls";
 import { messageExcerpt } from "@folkstead/contracts/message-markdown";
@@ -150,9 +151,9 @@ export function ChatComposer({ composer, community, source, replySource, outboun
   const hintId = useId();
   const [touchKeyboard] = useState(isTouchKeyboard);
   const canSend = !((!draft.trim() && !attachment) || !!incoming || !!outbound);
-  // Mentions belong to the shared feeds; a direct conversation has none. Only the owner may mention everyone.
+  // Mentions belong to the shared feeds; a direct conversation has none. Owners and admins may mention everyone.
   const mention = useMentionSuggestions({
-    communityId: community.id, everyone: community.membership.role === "owner", enabled: source.kind === "feed",
+    communityId: community.id, everyone: canAdminister(community.membership.role), enabled: source.kind === "feed",
     value: draft, maxLength: 2_000, onValueChange: composer.setDraft,
   });
   return <form className="chat-composer" data-release-editing={Boolean(draft || attachment || incoming || outbound) || undefined} onSubmit={(event) => void onSubmit(event)}

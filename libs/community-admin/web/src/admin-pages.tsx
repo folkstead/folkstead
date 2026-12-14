@@ -1,5 +1,5 @@
 import { Link, notFound } from "@tanstack/react-router";
-import { Suspense, useContext } from "react";
+import { Suspense, useContext, useState } from "react";
 import { chatHistorySettingSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { areaOn } from "@folkstead/contracts/areas";
@@ -13,10 +13,11 @@ import { ProfileDateSettingsPage } from "#profile-dates/web";
 import { InvitationsPage, requestInvitations } from "#invitations/web";
 import { AdminSection } from "./community-admin";
 import { FeaturePage, hiddenReason, needsOf } from "./features";
+import { AdminPermissionsPanel } from "./admin-permissions";
 import { MemberAccess, requestMemberAccess } from "./member-access";
 
 /*
- * Community Admin's pages and what their routes load, downloaded when an owner first opens Admin. The routes in
+ * Community Admin's pages and what their routes load, downloaded when a reviewer first opens Admin. The routes in
  * `routes.tsx` stay in the app's first download and reach these only through `adminPages`.
  */
 
@@ -87,10 +88,26 @@ export function MembersAndInvitationsPage({ community, initial }: { community: C
       </Button>
     ) : undefined}>Invite people and manage member access.</PageHeader>
     <div className="stack">
-      <MemberAccess key={community.id + "-access"} community={community} initial={initial.access} setNotice={setNotice} />
+      <MembershipManagement key={community.id} community={community} initial={initial.access} setNotice={setNotice} />
       <InvitationsPage key={community.id + "-invitations"} community={community} initial={initial.invitations} setNotice={setNotice} />
     </div>
   </AdminSection>;
+}
+
+function MembershipManagement({ community, initial, setNotice }: {
+  community: Community; initial: Awaited<ReturnType<typeof requestMemberAccess>>; setNotice: (text: string) => void;
+}) {
+  const [permissionOpen, setPermissionOpen] = useState(false);
+  const owner = community.membership.role === "owner";
+  return <MemberAccess community={community} initial={initial} setNotice={setNotice}
+    permissions={owner && permissionOpen ? <AdminPermissionsPanel community={community} setNotice={setNotice} /> : undefined}
+    permissionsControl={owner ? (
+      <Button type="button" variant="secondary" aria-expanded={permissionOpen}
+        aria-controls={permissionOpen ? "admin-permissions-panel" : undefined}
+        onClick={() => setPermissionOpen(!permissionOpen)}>
+        {permissionOpen ? "Hide permissions" : "Admin permissions"}
+      </Button>
+    ) : undefined} />;
 }
 
 export function loadReports(communityId: string, signal: AbortSignal) {
@@ -106,7 +123,7 @@ export function loadProfileFields(communityId: string, signal: AbortSignal) {
   return api(communityPath(communityId) + "/profile-dates/settings", profileDateSettingsSchema, { signal }).catch(routeResourceError);
 }
 
-/** The owner's profile fields page, which downloads apart from the rest of Admin. */
+/** The profile fields page, which downloads apart from the rest of Admin. */
 export function ProfileFieldsPage({ community, initial }: { community: Community; initial: ProfileDateSettings }) {
   return <AdminSection slug={community.slug}>
     <Suspense fallback={<div className="loading-center"><Spinner size="lg" label="Loading profile fields" /></div>}>

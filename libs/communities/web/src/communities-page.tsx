@@ -31,8 +31,8 @@ export function CommunitiesPage({ communities }: { communities: Community[] }) {
                   <h2><Link to="/c/$slug/home" params={{ slug: community.slug }}>{community.name}</Link></h2>
                   <p className="reading-text clamp-2">{community.purpose}</p>
                   <p className="community-card-foot">
-                    {community.membership.role === "owner" && <Chip tone="accent">Owner</Chip>}
-                    <span className="hint">Your name here is {community.membership.displayName}.</span>
+                    {community.membership.role !== "member" && <Chip tone="accent">{community.membership.role === "owner" ? "Owner" : "Admin"}</Chip>}
+                    <span className="meta">Your name here is {community.membership.displayName}.</span>
                   </p>
                 </div>
               </li>

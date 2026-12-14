@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
+import { canAdminister } from "#contracts/community";
 import { chatReportBackupDays, chatReportEvidenceDays, chatReportMineLimit } from "#chat/contracts";
 import type { ChatReportDetail, ChatReportList, ChatReportListQuery, ChatReportMine, ChatReportPreview, ChatReportReceipt, ChatReportSummary, CreateChatReport, ResolveChatReport } from "#chat/contracts";
 import type { ChatFeed } from "#contracts/chat";
@@ -9,7 +10,7 @@ import { chatMessageReport, chatPhoto } from "./schema.js";
 import { ChatPhotoFiles, photoNotFound } from "./chat-photo-files.js";
 import { livePhoto, retainPhoto } from "./chat-photo-records.js";
 import {
-  findReport, isExpired, missingReport, openReportCount, ownerReports, projectReport, purgeExpiredChatReports, reportAudience, reporterReceipts, reportPage,
+  findReport, isExpired, missingReport, openReportCount, communityReports, projectReport, purgeExpiredChatReports, reportAudience, reporterReceipts, reportPage,
   reportReceipt, requireReportCapacity, requireUnusedReportOperation, resolveReport,
 } from "./chat-report-records.js";
 import type { ReportDatabase } from "./chat-report-records.js";
@@ -51,7 +52,7 @@ export class ChatReportsService {
   submit(accountId: string, communityId: string, feed: ChatFeed, messageId: string, operationKey: string, input: CreateChatReport): ChatReportReceipt {
     this.purge();
     const reason = input.reason || null;
-    const requestFingerprint = fingerprint({ feed, messageId, expectedMessageVersion: input.expectedMessageVersion, reason });
+    const requestFingerprint = fingerprint({ feed, messageId, expectedMessageVersion: input.expectedMessageVersion, expectedAudience: input.expectedAudience, reason });
     return this.db.transaction((tx) => {
       const member = this.chat.feedAccess(accountId, communityId, feed, tx);
       // A retry after a lost response returns the original report, even once it has been resolved.
@@ -69,6 +70,9 @@ export class ChatReportsService {
       if (target.removed || target.version !== input.expectedMessageVersion) throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
       // The audience is fixed here, from the roles now, and is what the reporter was shown.
       const audience = reportAudience(tx, this.config.staffEmails.length > 0, communityId, target.authorId);
+      if (input.expectedAudience !== undefined && input.expectedAudience !== audience) {
+        throw new ConflictException({ code: "CHAT_REPORT_AUDIENCE_CHANGED" });
+      }
       if (audience === "unavailable") throw new ConflictException({ code: "CHAT_REPORT_NO_REVIEWER" });
       const now = new Date();
       requireReportCapacity(tx, communityId, member.id, now);
@@ -97,7 +101,7 @@ export class ChatReportsService {
     return this.db.transaction((tx) => {
       const reviewer = this.reviewer(tx, accountId, communityId);
       const now = new Date();
-      const page = reportPage(tx, ownerReports(communityId, reviewer.id), "owner", communityId, query);
+      const page = reportPage(tx, communityReports(communityId, reviewer), "owner", communityId, query);
       return { items: page.rows.map((row) => projectReport(row, now)), nextCursor: page.nextCursor };
     });
   }
@@ -106,7 +110,7 @@ export class ChatReportsService {
     this.purge();
     return this.db.transaction((tx) => {
       const reviewer = this.reviewer(tx, accountId, communityId);
-      return { open: openReportCount(tx, ownerReports(communityId, reviewer.id), new Date()) };
+      return { open: openReportCount(tx, communityReports(communityId, reviewer), new Date()) };
     });
   }
 
@@ -115,11 +119,11 @@ export class ChatReportsService {
     return this.db.transaction((tx) => this.read(tx, this.reviewer(tx, accountId, communityId), reportId));
   }
 
-  // The reported photo, for the reviewing owner until the evidence expires.
+  // The reported photo, for the eligible reviewer until the evidence expires.
   async evidencePhoto(accountId: string, communityId: string, reportId: string) {
     this.purge();
     const photo = this.db.transaction((tx) => {
-      const found = findReport(tx, ownerReports(communityId, this.reviewer(tx, accountId, communityId).id), reportId);
+      const found = findReport(tx, communityReports(communityId, this.reviewer(tx, accountId, communityId)), reportId);
       if (!found?.report.evidencePhotoId || isExpired(found.report.expiresAt, new Date())) throw photoNotFound();
       return tx.select().from(chatPhoto).where(eq(chatPhoto.id, found.report.evidencePhotoId)).get();
     });
@@ -131,7 +135,7 @@ export class ChatReportsService {
     this.purge();
     return this.db.transaction((tx) => {
       const reviewer = this.reviewer(tx, accountId, communityId);
-      const found = findReport(tx, ownerReports(communityId, reviewer.id), reportId);
+      const found = findReport(tx, communityReports(communityId, reviewer), reportId);
       if (!found) throw missingReport();
       resolveReport(tx, found.report, input, operationKey, { membershipId: reviewer.id });
       return this.read(tx, reviewer, reportId);
@@ -145,7 +149,7 @@ export class ChatReportsService {
   }
 
   private read(tx: ReportDatabase, reviewer: Member, reportId: string): ChatReportDetail {
-    const found = findReport(tx, ownerReports(reviewer.communityId, reviewer.id), reportId);
+    const found = findReport(tx, communityReports(reviewer.communityId, reviewer), reportId);
     if (!found) throw missingReport();
     const { feed, messageId } = found.report;
     // A direct message is private to its conversation, so reviewers get no live state or link for it.
@@ -157,11 +161,11 @@ export class ChatReportsService {
     };
   }
 
-  // Only a current owner may review, and the same not-found answer hides the endpoints from everyone else. Chat's switch is not
+  // Only an active owner or admin may review, and the same not-found answer hides the endpoints from everyone else. Chat's switch is not
   // read: open reports stay reachable while Chat is off, though no new one can be made.
   private reviewer(tx: ReportDatabase, accountId: string, communityId: string) {
     const member = this.chat.member(accountId, communityId, tx);
-    if (member.role !== "owner") throw missingCommunity();
+    if (!canAdminister(member.role)) throw missingCommunity();
     return member;
   }
 

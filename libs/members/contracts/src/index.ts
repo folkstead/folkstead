@@ -1,3 +1,4 @@
+import { communityRoleSchema } from "#contracts/community";
 import { z } from "zod";
 
 // The list of a community's members is a shared contract: Chat and Profile Dates choose people from it too.
@@ -8,7 +9,7 @@ export const memberAccessStatusSchema = z.enum(["active", "suspended"]);
 export const memberAccessEntrySchema = z.strictObject({
   membershipId: z.uuid(),
   displayName: z.string().min(1),
-  role: z.enum(["owner", "member"]),
+  role: communityRoleSchema,
   status: memberAccessStatusSchema,
   accessVersion: z.number().int().nonnegative(),
 });
@@ -24,4 +25,10 @@ export const updateMemberAccessSchema = z.strictObject({
 
 export type MemberAccessEntry = z.infer<typeof memberAccessEntrySchema>;
 export type MemberAccessList = z.infer<typeof memberAccessListSchema>;
+export const updateMemberRoleSchema = z.strictObject({
+  role: z.enum(["admin", "member"]),
+  expectedAccessVersion: z.number().int().nonnegative(),
+});
+export type UpdateMemberRole = z.infer<typeof updateMemberRoleSchema>;
+
 export type UpdateMemberAccess = z.infer<typeof updateMemberAccessSchema>;

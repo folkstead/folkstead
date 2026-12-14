@@ -33,7 +33,7 @@ export function PhoneInput({ name, helpText, error, disabled, country, text, onC
   name: string; helpText: string; error: string | undefined; disabled: boolean; country: CountryCode; text: string;
   onChange: (country: CountryCode, text: string) => void;
 }) {
-  return <div className="grid gap-4 sm:grid-cols-2">
+  return <div className="grid gap-2 sm:grid-cols-2">
     <Field as="select" label={name + " country"} controlProps={{
       value: country, disabled, autoComplete: "country",
       onChange: (event) => {

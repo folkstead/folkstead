@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import type { z } from "zod";
 import type { meetupPrioritiesSchema } from "@folkstead/contracts/meetup";
 import { Button, InlineError, Skeleton, SkeletonRegion, SkeletonRows } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Icon, PanelHeading } from "@folkstead/ui/icons";
 import { rememberCount, skeletonCount } from "#platform/web";
 import type { HomeCardProps } from "#platform/web";
 import { formatMeetupStart } from "./meetup-time";
@@ -21,21 +21,23 @@ export function NextMeetupCard({ community, load, onRetry, focusFallback }: Home
   const params = { slug: community.slug };
   const next = load.status === "ready" ? load.data.nextConfirmed : null;
   return (
-    <section className="panel community-home-next" aria-labelledby="community-home-next">
-      <PanelHeading icon="calendar"><h2 id="community-home-next" tabIndex={-1} ref={focusFallback}>Next Meetup</h2></PanelHeading>
-      {load.status === "loading" && <SkeletonRegion label="Loading meetups">
-        <p className="community-home-event-title" aria-hidden="true"><Skeleton shape="inline" width="60%" /></p>
-        <p className="hint" aria-hidden="true"><Skeleton shape="inline" width="12rem" /></p>
+    <section className="panel featured-surface community-home-next" aria-labelledby="community-home-next">
+      <h2 className="featured-label community-home-next-label" id="community-home-next" tabIndex={-1} ref={focusFallback}>
+        <Icon name="calendar" size={18} />Next Meetup
+      </h2>
+      {load.status === "loading" && <SkeletonRegion className="stack-tight" label="Loading meetups">
+        <p className="featured-title" aria-hidden="true"><Skeleton shape="inline" width="60%" /></p>
+        <p aria-hidden="true"><Skeleton shape="inline" width="12rem" /></p>
       </SkeletonRegion>}
       {load.status === "error" && <div className="row">
         <InlineError>We couldn’t load meetup priorities.</InlineError>
         <Button variant="secondary" pending={load.retrying} onClick={onRetry}>Try again</Button>
       </div>}
       {load.status === "ready" && !next && <p className="hint">No upcoming meetups are confirmed.</p>}
-      {load.status === "ready" && next && <>
-        <p className="community-home-event-title">{next.title}</p>
-        <p className="hint"><StartTime startAt={next.startAt} /></p>
-      </>}
+      {load.status === "ready" && next && <div className="stack-tight">
+        <h3 className="featured-title">{next.title}</h3>
+        <p><StartTime startAt={next.startAt} /></p>
+      </div>}
       <div className="row community-home-actions">
         {load.status === "ready" && (next
           ? <Button asChild><Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: next.id }} aria-label={"View meetup, " + next.title}>View meetup</Link></Button>

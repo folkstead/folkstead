@@ -2,6 +2,40 @@ import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { communitySwitcherButton, createCommunity, goToYourCommunities, guidelines, invite, openCommunitySwitcher, post, signIn, signOut, signUpWithForm } from "./fixtures.js";
 
+test("the sign-in preview groups its detail and recovery keeps its pending action stable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/sign-in");
+  const previewTitle = page.getByRole("heading", { level: 2, name: "A Community of Your Own" });
+  expect(await previewTitle.evaluate((title) => {
+    const detail = title.nextElementSibling;
+    return detail ? detail.getBoundingClientRect().top - title.getBoundingClientRect().bottom : null;
+  })).toBe(4);
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  await expect(page.getByRole("heading", { name: "Reset Your Password", level: 1 })).toBeVisible();
+  const email = page.getByRole("textbox", { name: "Email address" });
+  await expect(email).toHaveCSS("font-size", "16px");
+  await email.fill("unknown-recovery@example.test");
+
+  const request = Promise.withResolvers<void>();
+  await page.route("**/api/auth/request-password-reset", async (route) => {
+    await request.promise;
+    await route.continue();
+  });
+  const submit = page.getByRole("button", { name: "Send reset link" });
+  const resting = await submit.boundingBox();
+  try {
+    await submit.click();
+    await expect(submit).toHaveAttribute("aria-busy", "true");
+    await expect(submit).toBeDisabled();
+    await expect(email).toBeDisabled();
+    expect(await submit.boundingBox()).toEqual(resting);
+  } finally {
+    request.resolve();
+  }
+  await expect(page.getByRole("status").filter({ hasText: "If this address has a Folkstead account" })).toBeVisible();
+  await expect(submit).toBeEnabled();
+});
+
 test("a verified owner invites a member who joins and persists a conversation", async ({ page, browser }) => {
   // A two-session journey through sign-up, joining, Discussions, and sign-in, like the other long journeys.
   test.setTimeout(120_000);
@@ -43,6 +77,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await signUpWithForm(member, memberEmail, new URL(invitation).pathname);
     await expect(member.getByRole("heading", { name: "A seat at " + community + "." })).toBeVisible();
     await expect(member.getByText(guidelines, { exact: true })).toBeVisible();
+    await expect(member.getByRole("heading", { name: "Our Guidelines", exact: true })).toHaveCSS("margin-bottom", "4px");
     const displayName = member.getByLabel(/Your name here/);
     await displayName.fill("Jamie");
     const consent = member.getByRole("checkbox", { name: "I agree to these community guidelines." });

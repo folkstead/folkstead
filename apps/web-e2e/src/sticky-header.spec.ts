@@ -50,6 +50,27 @@ async function scrollPadding(page: Page) {
   return page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop));
 }
 
+test("a short desktop viewport keeps the account menu actions in view as focus advances", async ({ page }) => {
+  // A 1280 × 720 window at 200% browser zoom.
+  await page.setViewportSize({ width: 640, height: 360 });
+  await signUp(page, "sticky-account-menu@example.test");
+  const account = page.getByRole("button", { name: "Account menu" });
+  await account.press("Enter");
+  const menu = page.locator("#account-menu");
+  const version = menu.getByRole("button", { name: /^Open changelog, version / });
+  const actions = await menu.getByRole("link").count() + await menu.getByRole("button").count();
+  for (let index = 0; index < actions; index += 1) await page.keyboard.press("Tab");
+
+  await expect(version).toBeFocused();
+  await expect(version).toBeInViewport({ ratio: 1 });
+  const menuBox = await box(menu);
+  const versionBox = await box(version);
+  expect(menuBox.y + menuBox.height - (versionBox.y + versionBox.height)).toBeGreaterThanOrEqual(5);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(account).toBeFocused();
+});
+
 test("on a desktop the bar shrinks to 44px, stays at the top, and docks the community tabs under it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
   // Each repeat of this journey (--repeat-each) gets its own account, so repeats can run side by side.
@@ -88,6 +109,7 @@ test("on a desktop the bar shrinks to 44px, stays at the top, and docks the comm
   await expect(brand).toBeVisible();
   await expect.poll(async () => (await box(brand.locator(".brand-name"))).width).toBeLessThanOrEqual(1);
   expect((await box(brand)).height).toBeGreaterThanOrEqual(44);
+  expect((await box(brand)).width).toBeGreaterThanOrEqual(43.9);
   // Shrunk visuals keep full-size hit targets.
   for (const control of [
     header.getByRole("button", { name: /^Switch to (light|dark) mode$/ }),
@@ -105,7 +127,7 @@ test("on a desktop the bar shrinks to 44px, stays at the top, and docks the comm
   expect(Math.abs(tabBox.y - 44)).toBeLessThanOrEqual(1);
   for (const link of await tabs.getByRole("link").all()) expect((await box(link)).height).toBeGreaterThanOrEqual(43.9);
   expect(await tabs.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
-  await expect.poll(() => tabs.getByRole("link", { name: "Meetups", exact: true }).evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize))).toBeLessThan(15);
+  await expect(tabs.getByRole("link", { name: "Meetups", exact: true })).toHaveCSS("font-size", "14px");
   // The tabs sit below the bar in the stack, so the account menu still opens over them.
   await header.getByRole("button", { name: "Account menu", exact: true }).click();
   const menuBox = await box(page.locator("#account-menu"));

@@ -115,9 +115,9 @@ it("replaces a browser endpoint and its queued jobs within the same session", as
   const status = (endpoint: string) => write(cookie, "/api/notifications/device/status", { endpoint }, "POST");
   expect(await (await status(prior.endpoint)).json()).toEqual({ on: false });
   expect(await (await status(next.endpoint)).json()).toEqual({ on: true });
-  await f.message(await f.send("bob", id, "Queued for the replacement endpoint"));
+  const replacement = await f.message(await f.send("bob", id, "Queued for the replacement endpoint"));
   await f.app.deliverPush();
-  expect(delivered.map(({ device, payload }) => [device.endpoint, payload.body])).toEqual([[next.endpoint, "Bob: Queued for the replacement endpoint"]]);
+  expect(delivered.map(({ device, payload }) => [device.endpoint, payload.messageId])).toEqual([[next.endpoint, replacement.id]]);
 });
 
 it("queues a direct message once for each opted-in recipient device using only references", async () => {
@@ -134,31 +134,40 @@ it("queues a direct message once for each opted-in recipient device using only r
   expect(JSON.stringify(jobs)).not.toContain("Preview text");
 });
 
-it("uses current message text and the stricter privacy choice, and checks the receiving session again", async () => {
+it("sends only references and resolves current wording for the authenticated receiving session", async () => {
   await registerDevice(f.cookies.alice);
   const id = await f.between("bob", "alice");
+  const conversationPath = `/c/direct-community/chat/messages/${id}`;
+  const lookupPath = (index: number, expectedMessageId: string) => {
+    const delivery = delivered[index];
+    if (!delivery) throw new Error("Expected a delivered push");
+    expect(Object.keys(delivery.payload).sort()).toEqual(["deviceId", "messageId", "tag"]);
+    expect(delivery.payload).toMatchObject({ messageId: expectedMessageId, tag: delivery.id });
+    return `/api/notifications/device/${delivery.payload.deviceId}/messages/${delivery.payload.messageId}`;
+  };
+  async function wording(path: string) {
+    const response = await f.app.request(path, { cookie: f.cookies.alice });
+    expect(response.status).toBe(200);
+    const alert: unknown = await response.json();
+    return alert;
+  }
   const full = await f.message(await f.send("bob", id, "Old preview"));
-  expect((await write(f.cookies.bob, `${messagePath(id)}/${full.id}`, { body: "**Current preview**", expectedVersion: 1, operationKey: randomUUID() }, "PATCH")).status).toBe(200);
   await f.app.deliverPush();
-  expect(delivered.map(({ payload }) => [payload.title, payload.body])).toEqual([["Direct community", "Bob: Current preview"]]);
+  expect((await write(f.cookies.bob, `${messagePath(id)}/${full.id}`, { body: "**Current preview**", expectedVersion: 1, operationKey: randomUUID() }, "PATCH")).status).toBe(200);
+  expect(await wording(lookupPath(0, full.id))).toEqual({ path: conversationPath, title: "Direct community", body: "Bob: Current preview" });
 
-  await f.message(await f.send("bob", id, "Only the name may appear"));
+  const names = await f.message(await f.send("bob", id, "Only the name may appear"));
+  await f.app.deliverPush();
   expect((await write(f.cookies.owner, `${prefs()}/limit`, { limit: "names" })).status).toBe(200);
   const preference = await f.app.request(`${prefs()}/preferences`, { cookie: f.cookies.alice });
   expect(await preference.json()).toEqual({ detail: "full", limit: "names", muted: false });
-  await f.app.deliverPush();
-  expect(delivered[1]?.payload).toMatchObject({ title: "Direct community", body: "New message from Bob" });
+  expect(await wording(lookupPath(1, names.id))).toEqual({ path: conversationPath, title: "Direct community", body: "New message from Bob" });
 
   const privateMessage = await f.message(await f.send("bob", id, "Private on all devices"));
-  expect((await write(f.cookies.alice, `${prefs()}/preferences`, { detail: "private" })).status).toBe(200);
   await f.app.deliverPush();
-  const payload = delivered[2]?.payload;
-  if (!payload) throw new Error("Expected private push");
-  expect(payload).toMatchObject({ messageId: privateMessage.id, title: "Folkstead", body: "New activity" });
-  expect(Object.keys(payload).sort()).toEqual(["body", "deviceId", "messageId", "tag", "title"]);
-  const path = `/api/notifications/device/${payload.deviceId}/messages/${payload.messageId}`;
-  const receiving = await f.app.request(path, { cookie: f.cookies.alice });
-  expect(await receiving.json()).toEqual({ path: `/c/direct-community/chat/messages/${id}`, title: "Folkstead", body: "New activity" });
+  expect((await write(f.cookies.alice, `${prefs()}/preferences`, { detail: "private" })).status).toBe(200);
+  const path = lookupPath(2, privateMessage.id);
+  expect(await wording(path)).toEqual({ path: conversationPath, title: "Folkstead", body: "New activity" });
   expect((await f.app.request(path, { cookie: await f.app.signIn(f.email("alice")) })).status).toBe(404);
   expect((await f.app.request(path, { cookie: f.cookies.bob })).status).toBe(404);
   expect((await f.app.request(path)).status).toBe(401);
@@ -186,9 +195,9 @@ it("discards both newly muted messages and messages muted after they were queued
   const muted = await f.message(await f.send("bob", id, "Already community-muted"));
   expect(f.app.db.select().from(pushJob).where(eq(pushJob.messageId, muted.id)).all()).toEqual([]);
   const other = await f.between("bob", "alice", f.otherCommunityId);
-  await f.message(await f.send("bob", other, "Still heard here", {}, undefined, f.otherCommunityId));
+  const elsewhere = await f.message(await f.send("bob", other, "Still heard here", {}, undefined, f.otherCommunityId));
   await f.app.deliverPush();
-  expect(delivered.map(({ payload }) => payload.title)).toEqual(["Other direct community"]);
+  expect(delivered.map(({ payload }) => payload.messageId)).toEqual([elsewhere.id]);
 });
 
 it("drops jobs after either participant blocks, loses access, or removes the message", async () => {

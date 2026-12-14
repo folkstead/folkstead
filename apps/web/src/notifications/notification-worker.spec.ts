@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { notificationDestination, notificationToShow } from "./notification-worker";
 
 const target = { deviceId: "6613b23f-4b62-4e00-8951-3ee601895bf2", messageId: "0f83fc6c-b09d-4049-aa8b-5aa4f183ba56" };
-const push = { ...target, tag: "d327189d-0cc2-4db4-a453-630124f140ea", title: "Old community name", body: "Old content" };
+const push = { ...target, tag: "d327189d-0cc2-4db4-a453-630124f140ea" };
 const path = "/c/sunday-table/chat/messages/0441457b-874c-4242-8454-3e4ec3df211d";
 const alert = { path, title: "Sunday Table", body: "New message from Sam" };
 const lookup = () => Promise.resolve(alert);

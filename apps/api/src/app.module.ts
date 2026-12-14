@@ -14,6 +14,7 @@ import type { AppConfig } from "./config.js";
 import { accountChangedCode, accountHeader } from "../../../libs/contracts/src/account.js";
 import { createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
+import { InvitationEnrollment } from "./auth/invitation-enrollment.js";
 import { areaSourcesFrom, CommunitiesModule, logoMaxBytes } from "#communities/api";
 import { ConversationsModule, DiscussionsShareable } from "#discussions/api";
 import { chatShareablesFrom } from "#messaging/api";
@@ -99,6 +100,7 @@ class AppModule {
         { provide: MAIL, useValue: mail },
         SessionGuard,
         MembershipGuard,
+        InvitationEnrollment,
         NotificationPreferences,
         { provide: PushDevices, useValue: pushDevices },
         { provide: PushFocus, useValue: pushFocus },

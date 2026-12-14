@@ -109,8 +109,11 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await expect(upcoming.getByText("No upcoming meetups.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   const link = meetupRow(upcoming, title);
+  await expect(link.getByText(title, { exact: true })).toHaveCSS("font-size", "17px");
+  await expect(link.locator(".dashboard-row-body")).toHaveCSS("row-gap", "4px");
   await expect(upcoming.getByText(communityName, { exact: true })).toBeVisible();
   await expect(upcoming.locator("time")).toHaveAttribute("datetime", "2040-01-15T10:00:00.000Z");
+  await expect(upcoming.locator("time")).toHaveCSS("font-size", "13px");
   await expect(upcoming.locator("time")).toHaveText(/7:00.*PM/);
   // Days are named in the viewer's zone (Tokyo), and each row wears its community's palette.
   await expect(upcoming.getByRole("heading", { level: 3 })).toHaveText("Sunday, Jan 15, 2040");

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useId, useState } from "react";
 import { Button, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { notificationSettingsSchema } from "@folkstead/contracts/notifications";
@@ -11,7 +11,7 @@ const options = [{ value: true, label: "On" }, { value: false, label: "Off" }] a
 
 export function NotificationsPage() {
   const settings = useLoad((signal) => api("/api/notifications", notificationSettingsSchema, { signal }), { key: "account-notifications" });
-  return <>
+  return <div className="account-page">
     <PageHeader title="Notifications">Choose which alerts reach this device and what they show.</PageHeader>
     <div className="stack">
       {settings.data && <>
@@ -25,7 +25,7 @@ export function NotificationsPage() {
       </div>}
       <ChatSounds />
     </div>
-  </>;
+  </div>;
 }
 
 /** Chat sound plays locally while the app is open and is saved immediately on this browser. */
@@ -35,6 +35,8 @@ function ChatSounds() {
   const [saveError, setSaveError] = useState(false);
   const [playError, setPlayError] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const hintId = useId();
+  const saveErrorId = useId();
 
   // Another tab of this device may change the switch.
   useEffect(() => {
@@ -65,21 +67,23 @@ function ChatSounds() {
   }
 
   return (
-    <form className="panel form-stack" aria-labelledby="chat-sounds-heading" onSubmit={(event) => event.preventDefault()}>
-        <PanelHeading icon="chat"><h2 id="chat-sounds-heading">Chat Sounds</h2></PanelHeading>
-        <fieldset className="theme-field">
-          <legend>Chat sounds</legend>
+    <form className="panel form-stack notification-settings" aria-labelledby="chat-sounds-heading" onSubmit={(event) => event.preventDefault()}>
+      <PanelHeading icon="chat"><h2 id="chat-sounds-heading">Chat Sounds</h2></PanelHeading>
+      <fieldset className="theme-field" aria-describedby={saveError ? `${hintId} ${saveErrorId}` : hintId}>
+        <legend>Chat sounds</legend>
+        <div className="field">
           <div className="stack-tight">
             {options.map((option) => <label key={option.label} className="check check-row">
               <input type="radio" name="chatSounds" value={option.label.toLowerCase()} checked={on === option.value} onChange={() => choose(option.value)} />
               <span>{option.label}</span>
             </label>)}
           </div>
-        </fieldset>
-        <p className="hint">Plays a short tone when someone else’s message arrives while Folkstead is open on this device, after you’ve tapped or clicked the page. One open tab plays it. Muted conversations stay quiet.</p>
-        {saveError && <InlineError>We couldn’t save this setting on this device. Try again.</InlineError>}
-        <div className="row"><Button type="button" variant="secondary" disabled={playing} onClick={play}>Play sound</Button></div>
-        {playError && <InlineError>We couldn’t play the sound. Check this device’s sound settings.</InlineError>}
+          <p id={hintId} className="hint">Plays a short tone when someone else’s message arrives while Folkstead is open on this device, after you’ve tapped or clicked the page. One open tab plays it. Muted conversations stay quiet.</p>
+          {saveError && <InlineError id={saveErrorId}>We couldn’t save this setting on this device. Try again.</InlineError>}
+        </div>
+      </fieldset>
+      <div className="row"><Button type="button" variant="secondary" pending={playing} onClick={play}>Play sound</Button></div>
+      {playError && <InlineError>We couldn’t play the sound. Check this device’s sound settings.</InlineError>}
     </form>
   );
 }

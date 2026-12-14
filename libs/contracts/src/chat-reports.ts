@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { chatFeedSchema } from "./chat.js";
 
-// Reports about Chat and direct messages: what a member submits and what the community's owners and Folkstead staff
+// Reports about Chat and direct messages: what a member submits and what the community's reviewers and Folkstead staff
 // review. They live with the shared contracts because the review pages belong to Community Admin and Staff, which stay
 // open while Chat is off, so neither may import Chat.
 
@@ -22,7 +22,7 @@ export type ChatReportFeed = z.infer<typeof chatReportFeedSchema>;
 export const chatReportStatusSchema = z.enum(["open", "resolved"]);
 export type ChatReportStatus = z.infer<typeof chatReportStatusSchema>;
 
-export const chatReportAudienceSchema = z.enum(["owners", "staff", "unavailable"]);
+export const chatReportAudienceSchema = z.enum(["owners", "moderators", "staff", "unavailable"]);
 export type ChatReportAudience = z.infer<typeof chatReportAudienceSchema>;
 
 export const chatReportPreviewSchema = z.strictObject({
@@ -36,6 +36,7 @@ export type ChatReportPreview = z.infer<typeof chatReportPreviewSchema>;
 
 export const createChatReportSchema = z.strictObject({
   expectedMessageVersion: z.number().int().positive(),
+  expectedAudience: chatReportAudienceSchema.exclude(["unavailable"]).optional(),
   reason: z.string().trim().max(chatReportReasonMaxLength).optional(),
 });
 export type CreateChatReport = z.infer<typeof createChatReportSchema>;

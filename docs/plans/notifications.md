@@ -94,8 +94,9 @@ the night's alerts in a burst.
 - Busy categories group: Community Chat activity and replies to a Meetup
   organizer wait ten seconds and collapse into one alert per device.
 - A device viewing the conversation gets no alert for it.
-- The payload is built at send time from current data, at the privacy level
-  that applies, so a muted or edited item cannot leak stale content.
+- Web Push carries references and a notification tag. The worker retrieves
+  wording from current data at the applicable privacy level after confirming
+  the session, so a muted or edited item cannot leak stale content.
 - The server keeps one Web Push identity (VAPID key pair) in the database so it
   survives restarts and restores.
 - Push endpoints are restricted to the known browser push services.
@@ -161,13 +162,14 @@ Each slice is one PR with a user-visible outcome.
 Members can turn on direct-message Web Push from **Notifications** for their
 current sign-in. The same page holds community mute and privacy preferences.
 The owner sets the maximum detail under **Admin → Privacy & Access**.
+See the [approved Notifications mockup](mockups/community-admin/10.html).
 
 Rules:
 
 - Register one endpoint per account session. A new endpoint replaces the old
   registration and its queued jobs. The browser retires the old subscription
   when the sign-in changes. The hosted demo disables device alerts.
-- Enqueue references only, check eligibility again when claiming a job, and
+- Send and enqueue references only, check eligibility again when claiming a job, and
   discard suppressed jobs. Commit the claim before sending. Direct messages
   are ungrouped and stay quiet on a device with the conversation in focus.
 - Full detail previews up to 160 characters of plain text. Names shows the

@@ -37,6 +37,7 @@ it("registers every route under its id and path", () => {
     "/secure/c/$slug/chat/search /c/$slug/chat/search",
     "/secure/c/$slug/conversations /c/$slug/conversations",
     "/secure/c/$slug/conversations/$threadId /c/$slug/conversations/$threadId",
+    "/secure/c/$slug/help /c/$slug/help",
     "/secure/c/$slug/home /c/$slug/home",
     "/secure/c/$slug/invitations /c/$slug/invitations",
     "/secure/c/$slug/meetups /c/$slug/meetups",
@@ -53,6 +54,7 @@ it("registers every route under its id and path", () => {
     "/secure/communities /communities",
     "/secure/communities/dashboard /communities/dashboard",
     "/secure/communities/new /communities/new",
+    "/secure/help /help",
     "/secure/staff /staff",
     "/secure/staff/communities /staff/communities",
     "/secure/staff/communities/$communityId /staff/communities/$communityId",
@@ -62,6 +64,18 @@ it("registers every route under its id and path", () => {
     "/sign-up /sign-up",
     "__root__ /",
   ]);
+});
+
+it("keeps Help answer fragments in local sign-in destinations", () => {
+  const { validateSearch } = router.routesById["/sign-in"].options;
+  const next = (value: string) => typeof validateSearch === "function" ? validateSearch({ next: value }) : undefined;
+  for (const path of ["/help", "/c/sunday-table/help"]) {
+    const answer = path + "#how-do-i-change-my-profile";
+    expect(next(path)).toEqual({ next: path });
+    expect(next(answer)).toEqual({ next: answer });
+    expect(next(path + "?redirect=//example.test")).toEqual({});
+  }
+  expect(next("//example.test/help#how-do-i-change-my-profile")).toEqual({});
 });
 
 it("keeps a sign-in redirect to the Features pages, and drops one that is not a feature path", () => {

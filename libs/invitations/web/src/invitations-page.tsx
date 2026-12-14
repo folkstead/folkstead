@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   invitationSchema,
@@ -9,7 +10,7 @@ import {
 import type { Invitation } from "#invitations/contracts";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Chip, Field, InlineError } from "@folkstead/ui/controls";
-import { api, apiAction, ApiError, communityLogo, communityPath, CommunityPreview, isNative, jsonPost, urls, useAction } from "#platform/web";
+import { accessDenied, api, apiAction, ApiError, communityLogo, communityPath, CommunityPreview, isNative, jsonPost, urls, useAction } from "#platform/web";
 
 function tone(invitation: Invitation) {
   if (invitation.status === "accepted") return "success";
@@ -58,12 +59,18 @@ export function InvitationsPage({ community, initial, setNotice }: {
   initial: InvitationList;
   setNotice: (notice: string) => void;
 }) {
+  const router = useRouter();
   const path = communityPath(community.id) + "/invitations";
   const [email, setEmail] = useState("");
   const [refreshed, setRefreshed] = useState<InvitationList>();
   const [failedRead, setFailedRead] = useState(0);
   const [generated, setGenerated] = useState<{ invitation: Invitation; url: string; readAt: number }>();
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string>();
+  const [confirmation, setConfirmation] = useState<string>();
+  const confirmationId = useId();
+  const invitationHeading = useRef<HTMLHeadingElement>(null);
+  const revokeTrigger = useRef<HTMLButtonElement | null>(null);
+  const refreshButton = useRef<HTMLButtonElement>(null);
   // A route read can finish after a mutation has already started a newer list read.
   const current = refreshed && refreshed.sequence > initial.sequence ? refreshed : initial;
   const invitations = current.rows;
@@ -85,8 +92,9 @@ export function InvitationsPage({ community, initial, setNotice }: {
     const { sequence, response } = requestInvitations(path);
     try {
       setRefreshed({ sequence, rows: await response });
-    } catch {
+    } catch (error) {
       setFailedRead(sequence);
+      if (accessDenied(error)) await router.invalidate();
     }
   }
 
@@ -99,6 +107,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
       setNotice("Invitation sent.");
       await refresh();
     } catch (error) {
+      if (accessDenied(error)) await router.invalidate();
       if (!(error instanceof ApiError)) throw error;
       const message = error.code === "INVITATION_DELIVERY_FAILED"
         ? "We couldn't deliver the invitation. Retry delivery from the invitations list."
@@ -175,11 +184,14 @@ export function InvitationsPage({ community, initial, setNotice }: {
   }
 
   function revoke(invitation: Invitation) {
-    if (stale) return;
+    if (pending || stale || confirmation !== invitation.id || invitation.status !== "pending") return;
+    // A completed revocation removes the row's action. Focus the list's stable heading.
+    invitationHeading.current?.focus();
     void run(async () => {
       setNotice("");
       try {
         await apiAction(path + "/" + invitation.id, { method: "DELETE" });
+        setConfirmation(undefined);
         setGenerated((link) => link?.invitation.id === invitation.id ? undefined : link);
         if (invitation.email === unconfirmedEmail) setUnconfirmedEmail(undefined);
         setNotice("Invitation revoked.");
@@ -193,7 +205,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
   const errorMessage = status.message || recovery || (stale ? "We couldn't refresh invitations. Please try again." : "");
   return (
     <>
-      <div className="layout">
+      <div className="layout invitation-layout">
         <section className="panel form-stack" aria-busy={pending}>
           <h2>Invite People</h2>
           <form className="form-stack" data-release-editing={email !== "" || pending || undefined} onSubmit={issue}>
@@ -205,31 +217,46 @@ export function InvitationsPage({ community, initial, setNotice }: {
             <div className="row"><Button type="button" variant="secondary" onClick={() => void copy()}>Copy invitation</Button><Button type="button" variant="quiet" onClick={() => setGenerated(undefined)}>Dismiss</Button></div>
           </div>}
           <hr className="rule" />
-          <h2>Invitations</h2>
+          <h2 ref={invitationHeading} tabIndex={-1}>Invitations</h2>
           {invitations.length ? (
             <ul className="item-rows member-rows">
               {invitations.map((invitation) => (
                 <li key={invitation.id}>
                   <div className="member-row">
                     <div className="member-row-identity"><div className="stack-tight">
-                      <strong>{invitation.email}</strong>
-                      {invitation.status === "pending" && <span className="hint">Expires {new Date(invitation.expiresAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</span>}
+                      <strong className="item-title">{invitation.email}</strong>
+                      {invitation.status === "pending" && <span className="meta">Expires <time dateTime={invitation.expiresAt}>{new Date(invitation.expiresAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</time></span>}
                     </div></div>
                     <div className="member-row-actions">
                       <Chip tone={tone(invitation)}>{label(invitation)}</Chip>
                       {invitation.status === "pending" && <>
                         {invitation.deliveryStatus === "failed" && <Button type="button" variant="secondary" disabled={pending || stale} onClick={() => retry(invitation)}>Retry delivery<span className="sr-only"> to {invitation.email}</span></Button>}
-                        <Button type="button" variant="danger" disabled={pending || stale} onClick={() => revoke(invitation)}>Revoke<span className="sr-only"> invitation for {invitation.email}</span></Button>
+                        <Button type="button" variant="danger" disabled={pending || stale} aria-expanded={confirmation === invitation.id}
+                          aria-controls={confirmation === invitation.id ? confirmationId : undefined}
+                          onClick={(event) => {
+                            revokeTrigger.current = event.currentTarget;
+                            setConfirmation(confirmation === invitation.id ? undefined : invitation.id);
+                          }}>Revoke<span className="sr-only"> invitation for {invitation.email}</span></Button>
                       </>}
                     </div>
                   </div>
+                  {invitation.status === "pending" && confirmation === invitation.id && <div className="confirm-inset" id={confirmationId}>
+                    <p id={confirmationId + "-copy"}>Revoke the invitation for {invitation.email}? Its link will stop working.</p>
+                    <div className="row">
+                      <Button type="button" variant="danger" aria-describedby={confirmationId + "-copy"} disabled={pending || stale} onClick={() => revoke(invitation)}>Confirm revocation</Button>
+                      <Button type="button" variant="quiet" aria-describedby={confirmationId + "-copy"} disabled={pending} autoFocus onClick={() => {
+                        setConfirmation(undefined);
+                        (stale ? refreshButton : revokeTrigger).current?.focus();
+                      }}>Cancel</Button>
+                    </div>
+                  </div>}
                 </li>
               ))}
             </ul>
           ) : <p className="hint">No invitations yet.</p>}
           <InlineError>{errorMessage}</InlineError>
-          {stale && <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(refresh)}>Refresh invitations</Button>}
-          <p className="hint">Only invited people can join. Only active members can read community discussions.</p>
+          {stale && <Button ref={refreshButton} type="button" variant="secondary" disabled={pending} onClick={() => void run(refresh)}>Refresh invitations</Button>}
+          <p>Only invited people can join. Only active members can read community discussions.</p>
         </section>
         <CommunityPreview name={community.name} purpose={community.purpose} theme={community.theme} logo={communityLogo(community)} />
       </div>

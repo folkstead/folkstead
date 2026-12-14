@@ -48,7 +48,7 @@ export class DirectMessageReportsService {
   submit(accountId: string, communityId: string, conversationId: string, messageId: string, operationKey: string, input: CreateChatReport): ChatReportReceipt {
     purgeExpiredChatReports(this.db);
     const reason = input.reason || null;
-    const requestFingerprint = fingerprint({ feed: "direct", conversationId, messageId, expectedMessageVersion: input.expectedMessageVersion, reason });
+    const requestFingerprint = fingerprint({ feed: "direct", conversationId, messageId, expectedMessageVersion: input.expectedMessageVersion, expectedAudience: input.expectedAudience, reason });
     return this.db.transaction((tx) => {
       const participant = directParticipant(tx, accountId, communityId, conversationId);
       const { member } = participant;
@@ -67,6 +67,9 @@ export class DirectMessageReportsService {
       if (target.removedAt || target.version !== input.expectedMessageVersion) throw new ConflictException({ code: "CHAT_VERSION_CONFLICT" });
       // The audience is fixed here, from the roles now, and is what the reporter was shown.
       const audience = reportAudience(tx, this.config.staffEmails.length > 0, communityId, target.authorId);
+      if (input.expectedAudience !== undefined && input.expectedAudience !== audience) {
+        throw new ConflictException({ code: "CHAT_REPORT_AUDIENCE_CHANGED" });
+      }
       if (audience === "unavailable") throw new ConflictException({ code: "CHAT_REPORT_NO_REVIEWER" });
       const now = new Date();
       requireReportCapacity(tx, communityId, member.id, now);

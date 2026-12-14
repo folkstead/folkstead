@@ -48,22 +48,20 @@ Each slice is one PR with a user-visible outcome.
 
 ### Slice 1 · Help
 
-- **Status:** in progress
+- **Status:** merged in #301
 - **Parity:** L1
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Added the shared signed-in FAQ with six topics, expandable answers, and
+permanent links. Members can open Help from the account menu or stay in a
+community by opening it from the desktop navigation or **More** on phones.
 
-Closes most of L1. Use the [Help wording](#help) approved on Dec 14, 2026.
+Rules:
 
-- A Help page with topics and questions, the same for every community, with a
-  link to each answer.
-- Reached from the community menu and the account menu, signed in.
-- Answers describe only what Folkstead can do at the time. A slice that adds
-  a feature adds or changes its Help answer in the same PR.
-
-The wording is drafted first, as its own review, and nothing ships before the
-user approves it.
+- The account and community routes share the same Folkstead answers. Help
+  inside a community requires active membership.
+- Keep existing answer IDs stable when editing or moving questions. Update
+  Help in the feature PR when member steps or availability change.
 
 ### Slice 2 · Questions from the owner
 

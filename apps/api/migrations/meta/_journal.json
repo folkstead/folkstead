@@ -334,8 +334,22 @@
     {
       "idx": 47,
       "version": "6",
-      "when": 1797237191440,
-      "tag": "0047_web_push",
+      "when": 1797235859375,
+      "tag": "0047_invitation_account_enrollment",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1797237520543,
+      "tag": "0048_admin_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "6",
+      "when": 1797241733936,
+      "tag": "0049_web_push",
       "breakpoints": true
     }
   ]

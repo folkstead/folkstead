@@ -22,6 +22,7 @@ import { accountWork, areaSignInReturns, homeDownloads, startAreaParts } from ".
 import type { SignInReturn } from "./areas";
 import { ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
+import { HelpPage } from "./routes/help";
 import { NotificationsPage } from "./routes/notifications";
 import { reconcileBrowserPush } from "./notifications/browser-push";
 import { usePushFocus } from "./notifications/push-focus";
@@ -273,8 +274,11 @@ function DebugMenu() {
   );
 }
 
-/** Pages outside any one area that sign-in may return to: the communities pages, an invitation, Home, Welcome, Invitations, staff reports, and the staff communities pages. */
+const helpReturn = /^(?:\/c\/[\w-]+)?\/help(?:#[a-z0-9-]+)?$/;
+
+/** Pages outside any one area that sign-in may return to. */
 const coreReturns: readonly SignInReturn[] = [
+  { accepts: (destination) => helpReturn.test(destination) },
   { accepts: (destination) => /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations)|staff\/(?:reports|communities))$/.test(destination) },
   { accepts: (destination) => {
     const report = /^\/staff\/(?:reports|communities)\/([\w-]+)$/.exec(destination);
@@ -370,7 +374,9 @@ const secure = createRoute({
       return { email };
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        const next = location.pathname + keptQuery(location.pathname, new URLSearchParams(location.searchStr));
+        const helpDestination = location.pathname + (location.hash ? "#" + location.hash : "");
+        const next = helpReturn.test(helpDestination) ? helpDestination
+          : location.pathname + keptQuery(location.pathname, new URLSearchParams(location.searchStr));
         redirect({ to: "/sign-in", search: nextSearch({ next }), throw: true });
       }
       throw error;
@@ -408,6 +414,12 @@ const notifications = createRoute({
   component: function Notifications() { return <NotificationsPage key={notifications.useRouteContext().email} />; },
 });
 
+const help = createRoute({
+  getParentRoute: () => secure,
+  path: "/help",
+  component: HelpPage,
+});
+
 const community = createRoute({
   getParentRoute: () => secure,
   path: "/c/$slug",
@@ -426,6 +438,15 @@ const community = createRoute({
     // Even when the page inside is unavailable, opening the community makes it the one a launch returns to.
     useEffect(() => rememberLastCommunity(email, current.id), [email, current.id]);
     return <CommunityFrame key={current.id} community={current} />;
+  },
+});
+
+const communityHelp = createRoute({
+  getParentRoute: () => community,
+  path: "/help",
+  component: function CommunityHelp() {
+    const { community: current } = communityHelp.useRouteContext();
+    return <HelpPage communityName={current.name} />;
   },
 });
 
@@ -555,8 +576,8 @@ const communityAdmin = communityAdminRoute(community);
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, community.addChildren([
-      home, legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
+    secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, help, community.addChildren([
+      home, communityHelp, legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
       ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting, attendancePrivacy] }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
     ]), staffArea.addChildren([staffReports, staffReport, staffCommunities, staffCommunity])]),

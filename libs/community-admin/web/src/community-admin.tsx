@@ -2,9 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import type { CelebrationSettings } from "#profile-dates/contracts";
+import { hasAdminPermission } from "@folkstead/contracts/community";
 import type { ChatHistoryAccess, Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
-import { ChevronIcon, PageHeader, UnreadCount } from "@folkstead/ui/controls";
+import { ChevronIcon, Chip, PageHeader, UnreadCount } from "@folkstead/ui/controls";
 import { PageAncestorsContext } from "@folkstead/ui/page-title";
 import type { PageAncestor } from "@folkstead/ui/page-title";
 import { IconTile, PanelHeading } from "@folkstead/ui/icons";
@@ -12,22 +13,32 @@ import { ChatHistoryForm, MilestoneCelebrationsForm } from "./community-settings
 import { NotificationLimit } from "./notification-limit";
 
 const adminSections = [
-  { title: "Community Details", icon: "info", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
-  { title: "Appearance", icon: "palette", to: "/c/$slug/admin/appearance", description: "Preview and choose a color theme for your community." },
-  { title: "Features", icon: "dashboard", to: "/c/$slug/admin/features", description: "Choose which features your community uses." },
-  { title: "Navigation", icon: "compass", to: "/c/$slug/admin/navigation", description: "Choose the order of your community’s tabs." },
-  { title: "Privacy & Access", icon: "shield", to: "/c/$slug/admin/privacy-and-access", description: "See who can join and what members can share." },
-  { title: "Celebrations", icon: "chat", to: "/c/$slug/admin/celebrations", description: "Choose which date Community Chat celebrates.", feature: "celebrations" },
+  { title: "Community Details", permission: "settings", icon: "info", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
+  { title: "Appearance", permission: "settings", icon: "palette", to: "/c/$slug/admin/appearance", description: "Preview and choose a color theme for your community." },
+  { title: "Features", permission: "settings", icon: "dashboard", to: "/c/$slug/admin/features", description: "Choose which features your community uses." },
+  { title: "Navigation", permission: "settings", icon: "compass", to: "/c/$slug/admin/navigation", description: "Choose the order of your community’s tabs." },
+  { title: "Privacy & Access", permission: "settings", icon: "shield", to: "/c/$slug/admin/privacy-and-access", description: "See who can join and what members can share." },
+  { title: "Celebrations", permission: "settings", icon: "chat", to: "/c/$slug/admin/celebrations", description: "Choose which date Community Chat celebrates.", feature: "celebrations" },
   { title: "Members & Invitations", icon: "users", to: "/c/$slug/admin/members-and-invitations", description: "Manage member access, invite people to join, and review outstanding invitations." },
-  { title: "Profile Fields", icon: "list", to: "/c/$slug/admin/profile-fields", description: "Choose which dates members can add, organize them, and set the sharing options for each field." },
+  { title: "Profile Fields", permission: "profileFields", icon: "list", to: "/c/$slug/admin/profile-fields", description: "Choose which dates members can add, organize them, and set the sharing options for each field." },
   { title: "Reports", icon: "flag", to: "/c/$slug/admin/reports", description: "Review reports about messages in Chat." },
 ] as const;
 
 export function CommunityAdminPage({ community, openReports }: { community: Community; openReports: number }) {
   const id = useId();
-  const sections = adminSections.filter((section) => !("feature" in section) || hasFeature(community, section.feature));
+  const owner = community.membership.role === "owner";
+  const sections = adminSections.filter((section) => (
+    (!("feature" in section) || hasFeature(community, section.feature))
+    && (!("permission" in section) || hasAdminPermission(community.membership, section.permission))
+  ));
+  const mayAnnounce = hasFeature(community, "announcements") && hasAdminPermission(community.membership, "announcements");
   return <>
-    <PageHeader eyebrow={community.name} title="Admin">Manage this community’s settings.</PageHeader>
+    <PageHeader eyebrow={community.name} title="Admin">{owner ? "Manage this community’s settings." : "You’re an admin for " + community.name + "."}</PageHeader>
+    {!owner && <div className="row admin-role-summary">
+      <Chip tone="accent">{community.membership.displayName} · Admin</Chip>
+      {hasFeature(community, "meetups") && <p className="hint">You can edit or cancel any Meetup{mayAnnounce ? " and post announcements in Chat" : ""}.</p>}
+      {!hasFeature(community, "meetups") && mayAnnounce && <p className="hint">You can post announcements in Chat.</p>}
+    </div>}
     <nav className="panel settings-list" aria-label="Admin sections">
       <ul className="item-rows">
         {sections.map(({ title, icon, to, description }, index) => <li key={to}>
@@ -35,7 +46,10 @@ export function CommunityAdminPage({ community, openReports }: { community: Comm
             <IconTile name={icon} />
             <span className="item-title" id={id + "-title-" + index}>{title}{to.endsWith("/reports") && openReports > 0 && <>
               <UnreadCount>{openReports > 99 ? "99+" : openReports}</UnreadCount><span className="sr-only">, {openReports} open</span></>}</span>
-            <span className="hint" id={id + "-description-" + index}>{description}</span>
+            <span className="hint" id={id + "-description-" + index}>{!owner && title === "Privacy & Access" ? "Review joining and sharing rules."
+              : !owner && title === "Members & Invitations" ? "Suspend or restore members, invite people, and revoke invitations."
+              : owner && title === "Members & Invitations" ? "Appoint admins, manage member access, and review invitations."
+              : description}</span>
             <ChevronIcon />
           </Link>
         </li>)}
@@ -57,7 +71,7 @@ export function CelebrationsPage({ community, celebrations }: { community: Commu
   </>;
 }
 
-export function PrivacyAndAccessPage({ community, chatHistory }: { community: Community; chatHistory: ChatHistoryAccess }) {
+export function PrivacyAndAccessPage({ community, chatHistory }: { community: Community; chatHistory: ChatHistoryAccess | undefined }) {
   const { slug } = community;
   return <>
     <PageHeader eyebrow={community.name} title="Privacy & Access" />
@@ -74,7 +88,7 @@ export function PrivacyAndAccessPage({ community, chatHistory }: { community: Co
         <p>Suspending a membership blocks that person’s access and hides their shared profile. Restoring access resumes any sharing choices that are still saved and permitted. Dates other members shared with this person through Selected Members are withdrawn and must be shared again.</p>
         <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Manage Member Access</Link></p>
       </section>
-      <ChatHistoryForm community={community} chatHistory={chatHistory} />
+      {chatHistory && <ChatHistoryForm community={community} chatHistory={chatHistory} />}
       <section className="panel admin-prose">
         <PanelHeading icon="chat"><h2>Direct Messages and Photos</h2></PanelHeading>
         <p>Choose whether members can send direct messages and photos under Features.</p>
@@ -85,7 +99,7 @@ export function PrivacyAndAccessPage({ community, chatHistory }: { community: Co
         <p>Dates are private by default, including from community owners. Members can share an individual date with members they select or with all Community Members, when the field allows it. Only the member can see who they selected.</p>
         <p>Saving Only Me or archiving a field clears its existing sharing choices and keeps saved dates private. Removing an audience from a date field clears the choices that used it. If you allow sharing again, members can choose to share that date again.</p>
         <p>Text, Link, and Choice fields, such as Volunteer interests, are Community Visible: a member’s details appear on their profile for Community Members only after they confirm, and they can save a draft first or leave the field blank.</p>
-        <p><Link to="/c/$slug/admin/profile-fields" params={{ slug }}>Profile Fields</Link></p>
+        {hasAdminPermission(community.membership, "profileFields") && <p><Link to="/c/$slug/admin/profile-fields" params={{ slug }}>Profile Fields</Link></p>}
       </section>
     </div>
   </>;

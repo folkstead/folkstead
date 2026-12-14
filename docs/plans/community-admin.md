@@ -505,58 +505,28 @@ standing in another, and nothing shows a member's other memberships.
 
 ## Slice 10 · Admin Role
 
-- **Status:** in progress
+- **Status:** merged in #303
 - **Depends on:** Slice 2
 - **Parity:** AD1
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
-
-The user approved the [role and permissions mockup](mockups/community-admin/10.html)
-on Dec 14, 2026. Review **Admin permissions** from the owner view and
-**Core access only** from the admin view. The Activity Log entry previews
-Slice 11.
-
-**Outcome** The owner appoints members as admins, so one person no longer has
-to run the community alone.
-
-What an admin can always do:
-
-- Suspend and restore members, and manage and revoke invitations.
-- Review reports and remove messages.
-- Edit and cancel any member's Meetup.
-- Mention everyone in Chat, once mentions exist.
-
-What an admin can do unless the owner turns it off, each with its own switch
-(decision 21):
-
-- Post Announcements.
-- Edit community settings.
-- Manage profile fields.
-- See the activity log.
-
-What stays with the owner:
-
-- Appointing and removing admins, and these switches.
-- Transferring ownership and closing the community.
-- Turning on anything that costs money, such as video rooms.
+Owners can appoint admins from Members & Invitations. Admins can manage member
+access, invitations, reports, public Chat messages, and Meetups. Owners can set
+four independent delegation switches for the community.
 
 Rules:
 
-- An admin cannot suspend, remove, or change the owner or another admin.
-- A report about an admin goes to the owner and the other admins, never to the
-  reported admin. A report about the only owner still goes to platform staff,
-  as in [accounts](accounts-and-owner-access.md#confirmed-support-access-for-reports).
-- Admins show an **Admin** label where owners show **Owner**.
-- Removing the role takes effect on the admin's next request. A suspended
-  admin loses the role.
-- Every check is made on the server for each request. Hiding a control is not
-  a permission.
-
-**Verify** Each power with the switch on and off; an admin acting on the
-owner or another admin; a demoted admin's open page; reports about an admin;
-and that an admin of one community has no power in another.
-
+- Only the owner can appoint or demote admins, change the switches, change
+  another admin’s access, transfer ownership, close the community, or enable a
+  paid feature. Suspending an admin removes their role. Each request checks the
+  active membership and current permissions in its own community.
+- Admins can post announcements, edit community settings, and manage profile
+  fields by default. The owner can turn each permission off. Chat history
+  visibility stays with the owner. The Activity Log permission also defaults
+  to on, and Slice 11 uses it when the Activity Log ships.
+- Reports disclosed to community moderators exclude the reported member.
+  Reports disclosed to owners keep their existing audience. Platform staff
+  receive reports about the only owner when staff review is configured.
 
 ## Slice 11 · Activity Log
 

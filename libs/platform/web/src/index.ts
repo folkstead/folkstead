@@ -13,7 +13,7 @@ export { SignOut, useSignOut } from "./sign-out";
 export { clearListMemory, rememberCount, skeletonCount } from "./list-memory";
 export { flushSession, isNative, openEventStream, openExternal, startNative, urls } from "./native";
 export { isNativeOrigin, nativeBackAction, nativeUrls, publicWebsite } from "./native-urls";
-export { chatSearch, chatSearchQuery, idSearch, requireCommunityOwner, routeResourceError } from "./routing";
+export { chatSearch, chatSearchQuery, idSearch, routeResourceError } from "./routing";
 export { accessDenied, formText, NoticeContext, useAction, useCreateOperation, useLoad, useNotice, useOlderPages, useRefreshedResource } from "./state";
 export type { ActionStatus, LoadState } from "./state";
 export { MemberBadges } from "./member-badges";

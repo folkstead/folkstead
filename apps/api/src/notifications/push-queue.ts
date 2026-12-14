@@ -5,7 +5,7 @@ import type { DirectMessagePush } from "#direct-messages/api";
 import type { Database } from "#platform/api";
 import { membership } from "#platform/api/schema";
 import { pushDevice, pushJob } from "../db/schema/notifications.js";
-import { directMessageAlert, eligibleDirectMessage } from "./direct-message-alert.js";
+import { eligibleDirectMessage } from "./direct-message-alert.js";
 import { activePushSession, prunePushDevices, readPushIdentity } from "./push-devices.js";
 import type { PushFocus } from "./push-focus.js";
 import type { PushDelivery, PushProvider, PushResult } from "./push-provider.js";
@@ -109,13 +109,12 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
         attempts: pending.attempts + 1, version: pending.version + 1, availableAt: new Date(now.getTime() + leaseMs),
       }).where(and(eq(pushJob.id, pending.id), eq(pushJob.version, pending.version))).returning().get();
       if (!job) return { kind: "discarded" };
-      const { title, body } = directMessageAlert(source);
       const identity = readPushIdentity(tx);
       const ttl = Math.ceil((job.expiresAt.getTime() - now.getTime()) / 1_000);
       const { endpoint, p256dh, auth } = device;
       return { kind: "claimed", job, delivery: {
         device: { endpoint, p256dh, auth }, identity, id: job.id,
-        payload: { deviceId: device.id, messageId: job.messageId, title, body, tag: job.id }, ttl,
+        payload: { deviceId: device.id, messageId: job.messageId, tag: job.id }, ttl,
       } };
     }, { behavior: "immediate" });
   }

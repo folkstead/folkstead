@@ -5,10 +5,12 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { expect } from "vitest";
 import { createApp } from "../app.module.js";
+import type { PlatformAuth } from "../auth/auth.js";
+import { InvitationEnrollment } from "../auth/invitation-enrollment.js";
 import { AREA_SOURCES } from "#communities/api";
 import type { AreaSource } from "#communities/api";
 import { AttendanceNotices } from "#meetups/api";
-import { MemberLifecycle, ScheduledPosts } from "#platform/api";
+import { AUTH, MemberLifecycle, ScheduledPosts } from "#platform/api";
 import { CelebrationPosts } from "#profile-dates/api";
 import { user } from "#platform/api/schema";
 import { createMailService, openLocalInbox } from "../mail/mail.service.js";
@@ -83,6 +85,8 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; pu
     register,
     inbox,
     directory,
+    auth() { return runtime.app.get<symbol, PlatformAuth>(AUTH, { strict: false }); },
+    invitationEnrollment() { return runtime.app.get(InvitationEnrollment, { strict: false }); },
     // Publishes the attendance notices due at `now` without waiting for the timer.
     attendanceNotices() { return runtime.app.get(AttendanceNotices, { strict: false }); },
     publishDueAttendance(now?: Date) { return runtime.app.get(AttendanceNotices, { strict: false }).publishDue(now); },

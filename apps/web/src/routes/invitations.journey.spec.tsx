@@ -109,6 +109,32 @@ it("uses invitation history to recover when generation and the first refresh bot
   expect(button("Revoke invitation for " + row.email)?.disabled).toBe(false);
 });
 
+it("focuses Refresh invitations on cancel when revocation and the list refresh both fail", async () => {
+  const path = "/api/communities/" + first.id + "/invitations";
+  const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-17T00:00:00Z" };
+  let offline = false;
+  mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === path + "/" + row.id && options?.method === "DELETE") offline = true;
+    return offline ? new Response(null, { status: 503 }) : Response.json([row]);
+  });
+  await visit("/c/sunday-table/invitations");
+  const revoke = button("Revoke invitation for " + row.email);
+  await interact(() => revoke?.click());
+  await interact(() => button("Confirm revocation")?.click());
+  expect(revoke?.disabled).toBe(true);
+  expect(button("Confirm revocation")?.disabled).toBe(true);
+  const cancel = button("Cancel");
+  cancel?.focus();
+  await interact(() => cancel?.click());
+  expect(button("Confirm revocation")).toBeUndefined();
+  const refresh = button("Refresh invitations");
+  expect(document.activeElement).toBe(refresh);
+  offline = false;
+  await interact(() => refresh?.click());
+  expect(button("Revoke invitation for " + row.email)?.disabled).toBe(false);
+});
+
 it("hides a generated link when a revocation commits without a response", async () => {
   const path = "/api/communities/" + first.id + "/invitations";
   const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-17T00:00:00Z" };
@@ -127,6 +153,8 @@ it("hides a generated link when a revocation commits without a response", async 
   await interact(() => button("Generate invite")?.click());
   expect(button("Copy invitation")).toBeDefined();
   await interact(() => button("Revoke invitation for " + row.email)?.click());
+  expect(revoked).toBe(false);
+  await interact(() => button("Confirm revocation")?.click());
   expect(button("Copy invitation")).toBeUndefined();
   expect(container.querySelector(".member-rows .chip")?.textContent).toBe("Revoked");
 });
@@ -202,6 +230,96 @@ it("announces a missing guidelines consent and keeps it described by the checkbo
   expect(alert.textContent).toBe(message);
   expect(alert.id).toBe("join-consent-error");
   expect(element("[name=guidelinesAccepted]", HTMLInputElement).getAttribute("aria-describedby")).toBe(alert.id);
+});
+
+it("keeps joining disabled during a slow acceptance and clears the form when the invite becomes unavailable", async () => {
+  const path = "/api/invitations/abc";
+  const response = Promise.withResolvers<Response>();
+  let accepts = 0;
+  mockApi((url) => {
+    if (url === path) return Response.json({ name: first.name, purpose: first.purpose, guidelines: first.guidelines });
+    if (url === path + "/accept") {
+      accepts++;
+      return response.promise;
+    }
+    return Response.json([]);
+  });
+  await visit("/invitations/abc");
+  const consent = element("[name=guidelinesAccepted]", HTMLInputElement);
+  const displayName = element("[name=displayName]", HTMLInputElement);
+  await interact(() => write("[name=displayName]", "Alder"));
+  await interact(() => consent.click());
+  await interact(submit);
+  expect(button("Join community")?.getAttribute("aria-busy")).toBe("true");
+  expect(button("Join community")?.disabled).toBe(true);
+  expect(displayName.disabled).toBe(true);
+  expect(displayName.value).toBe("Alder");
+  expect(consent.disabled).toBe(true);
+  expect(consent.checked).toBe(true);
+  await interact(submit);
+  expect(accepts).toBe(1);
+
+  await interact(() => response.resolve(new Response(null, { status: 404 })));
+  expect(container.querySelector("h1")?.textContent).toBe("This invitation is unavailable.");
+  expect(button("Join community")).toBeUndefined();
+  expect(button("Reload guidelines")).toBeUndefined();
+  expect(container.querySelector("[name=displayName], [name=guidelinesAccepted]")).toBeNull();
+});
+
+it("blocks stale consent after a failed refresh and accepts only the guidelines loaded by retrying", async () => {
+  const path = "/api/invitations/abc";
+  const preview = { name: first.name, purpose: first.purpose, guidelines: first.guidelines };
+  const updated = { ...preview, guidelines: "Ask before sharing someone’s story." };
+  const reload = Promise.withResolvers<Response>();
+  let reads = 0;
+  let accepts = 0;
+  const fetcher = mockApi((url) => {
+    if (url === path) {
+      if (++reads === 1) return Response.json(preview);
+      return reads === 2 ? new Response(null, { status: 503 }) : reload.promise;
+    }
+    if (url === path + "/accept") {
+      return ++accepts === 1
+        ? Response.json({ code: "INVITATION_GUIDELINES_CHANGED" }, { status: 409 })
+        : Response.json(first, { status: 201 });
+    }
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    return Response.json({ nextConfirmed: null, needsReply: [], changeNotices: [] });
+  });
+  const app = await visit("/invitations/abc");
+  const consent = element("[name=guidelinesAccepted]", HTMLInputElement);
+  const displayName = element("[name=displayName]", HTMLInputElement);
+  await interact(() => write("[name=displayName]", "Alder"));
+  await interact(() => consent.click());
+  await interact(submit);
+  expect(consent.checked).toBe(false);
+  expect(consent.disabled).toBe(true);
+  expect(button("Join community")?.disabled).toBe(true);
+  expect(button("Reload guidelines")?.disabled).toBe(false);
+
+  await interact(() => button("Reload guidelines")?.click());
+  expect(button("Reload guidelines")?.getAttribute("aria-busy")).toBe("true");
+  expect(button("Reload guidelines")?.disabled).toBe(true);
+  expect(button("Join community")?.disabled).toBe(true);
+  expect(button("Join community")?.hasAttribute("aria-busy")).toBe(false);
+  expect(consent.disabled).toBe(true);
+  await interact(submit);
+  expect(accepts).toBe(1);
+
+  await interact(() => reload.resolve(Response.json(updated)));
+  expect(container.querySelector("form")?.textContent).toContain(updated.guidelines);
+  expect(displayName.value).toBe("Alder");
+  expect(consent.disabled).toBe(false);
+  expect(consent.checked).toBe(false);
+  expect(button("Reload guidelines")).toBeUndefined();
+  await interact(submit);
+  expect(accepts).toBe(1);
+  await interact(() => consent.click());
+  await interact(submit);
+  const request = fetcher.mock.calls.findLast(([url]) => url === path + "/accept");
+  expect(request?.[1]?.body).toBe(JSON.stringify({ displayName: "Alder", guidelinesAccepted: true, guidelines: updated.guidelines }));
+  expect(accepts).toBe(2);
+  expect(app.state.location.pathname).toBe("/c/sunday-table/home");
 });
 
 it("tells the invitee which Chat history they will be able to read", async () => {

@@ -34,16 +34,16 @@ const placementLabel = (phoneBar: boolean) => phoneBar ? "Phone bar" : "Under Mo
 
 export function NavigationPreview({ tabs }: { tabs: readonly { area: string; label: string }[] }) {
   const id = useId();
-  const bar = tabs.slice(0, tabs.length > phoneBarTabs ? phoneBarTabs : tabs.length);
-  const more = tabs.slice(phoneBarTabs);
+  const bar = tabs.slice(0, phoneBarTabs);
+  const more = [...tabs.slice(phoneBarTabs).map(({ label }) => label), "Help"];
   return <section className="panel navigation-preview" aria-labelledby={id}>
     <h2 id={id}>Phone bar preview</h2>
     <ul className="navigation-bar" aria-label="Phone bar">
       {bar.map((tab) => <li key={tab.area}>{tab.label}</li>)}
-      {more.length > 0 && <li>More</li>}
+      <li>More</li>
     </ul>
-    <p className="hint">{more.length > 0 ? `Under More: ${more.map(({ label }) => label).join(", ")}.` : "Every tab fits on the phone bar, so there is no More."}</p>
-    <p className="hint">Only owners see Admin, which is always last.</p>
+    <p className="hint">Under More: {more.join(", ")}.</p>
+    <p className="hint">Owners and admins see Admin after the other community tabs.</p>
   </section>;
 }
 
@@ -132,7 +132,7 @@ export function NavigationPage({ community }: { community: Community }) {
             {arranged.filter(({ area }) => pinOf(area) === "first").map(({ area }) => row(area, "Always first"))}
             {order.map((area, index) => <MovableRow key={area} area={area} label={labelOf(area)} index={index} count={order.length}
               phoneBar={onPhoneBar(community, order, area)} disabled={locked} onMove={(offset) => move(area, offset)} />)}
-            {arranged.filter(({ area }) => pinOf(area) === "last").map(({ area }) => row(area, "Always last. Only owners see it"))}
+            {arranged.filter(({ area }) => pinOf(area) === "last").map(({ area }) => row(area, "Always last in the tab order. Visible to owners and admins"))}
           </ol>
         </DragDropProvider>
         <p className="hint">Drag a tab by its handle, or use the Move buttons. The first three tabs go on the phone bar and the rest under More.</p>

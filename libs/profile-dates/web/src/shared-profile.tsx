@@ -42,8 +42,8 @@ export function SharedProfile({ profile, communityId, membershipId, communityNam
           actions={profile.fields.length > 0 || !profile.isViewer ? actions : undefined}>{profile.isViewer && profile.fields.length > 0
           ? "This is what other members see. Dates you share with Selected Members appear only for the people you chose."
           : undefined}</PageHeader>
-        {(profile.owner || profile.badges.length > 0) && <div className="row">
-          {profile.owner && <Chip tone="accent">Owner</Chip>}
+        {(profile.owner || profile.admin || profile.badges.length > 0) && <div className="row">
+          {(profile.owner || profile.admin) && <Chip tone="accent">{profile.owner ? "Owner" : "Admin"}</Chip>}
           <MemberBadges badges={profile.badges} />
         </div>}
       </div>
@@ -54,7 +54,7 @@ export function SharedProfile({ profile, communityId, membershipId, communityNam
           {ids.map((id) => {
             const field = dates.get(id);
             return field && <div key={id}>
-              <dt className="hint">{field.name}</dt>
+              <dt>{field.name}</dt>
               <dd><ProfileFieldValue field={field} /></dd>
             </div>;
           })}

@@ -192,7 +192,7 @@ export function ProfilePhotoEditor({ communityId, membershipId, displayName, pho
   return <section className="profile-photo" role="group" aria-labelledby="profile-photo-heading">
     <Avatar name={displayName} size="lg" photo={memberPhoto(communityId, membershipId, version)} />
     <div className="stack-tight">
-      <p id="profile-photo-heading" className="font-semibold">Profile photo</p>
+      <h2 id="profile-photo-heading">Profile Photo</h2>
       <div className="row">
         <Button type="button" variant="secondary" disabled={removing} onClick={() => input.current?.click()}>
           {version ? "Change photo" : "Add photo"}

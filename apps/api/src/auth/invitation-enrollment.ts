@@ -1,0 +1,172 @@
+import { createHash, randomUUID } from "node:crypto";
+import { ConflictException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { and, count, eq, gt, inArray, isNull, lte } from "drizzle-orm";
+import { invitation, invitationByToken, invitationEnrollment, InvitationsService, requireInvitationRecipient, requirePendingInvitation } from "#invitations/api";
+import type { AcceptInvitation } from "#invitations/contracts";
+import { AUTH, DATABASE } from "#platform/api";
+import type { Database } from "#platform/api";
+import { user } from "#platform/api/schema";
+import { account } from "../db/schema/auth.js";
+import type { PlatformAuth } from "./auth.js";
+import { isPlaceholderEmail, placeholderEmail } from "./placeholder-email.js";
+
+const enrollmentLifetimeMs = 30 * 60_000;
+const enrollmentsPerInvitation = 5;
+
+interface EnrollmentKey {
+  invitationToken: string;
+  // The caller generates a random 32-byte key and keeps it for all retries.
+  enrollmentKey: string;
+}
+
+function missingEnrollment() {
+  return new NotFoundException({ code: "ENROLLMENT_NOT_FOUND" });
+}
+
+function keyHash(key: string) {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(key)) throw missingEnrollment();
+  return createHash("sha256").update(key).digest("hex");
+}
+
+function readEnrollment(db: Pick<Database, "select">, key: EnrollmentKey, now: Date) {
+  const link = invitationByToken(db, key.invitationToken);
+  const found = db.select({
+    accountId: user.id, status: user.status, email: user.email, emailVerified: user.emailVerified,
+    admittedAt: invitationEnrollment.admittedAt, passwordHash: account.password,
+  }).from(invitationEnrollment)
+    .innerJoin(user, eq(user.id, invitationEnrollment.accountId))
+    .leftJoin(account, and(eq(account.userId, user.id), eq(account.providerId, "credential")))
+    .where(and(
+      eq(invitationEnrollment.keyHash, keyHash(key.enrollmentKey)),
+      eq(invitationEnrollment.invitationId, link.id),
+      gt(invitationEnrollment.expiresAt, now),
+    )).get();
+  if (!found) throw missingEnrollment();
+  return { link, ...found };
+}
+
+function requireStaged(enrollment: ReturnType<typeof readEnrollment>, now: Date) {
+  if (enrollment.status !== "staged" || enrollment.admittedAt) throw missingEnrollment();
+  requirePendingInvitation(enrollment.link, now);
+}
+
+function purgeExpiredEnrollments(db: Pick<Database, "select" | "delete">, now: Date) {
+  // Keep the operation keys until their invites expire. A late retry cannot
+  // recreate an expired account under the same key.
+  db.delete(user).where(and(eq(user.status, "staged"), inArray(user.id,
+    db.select({ id: invitationEnrollment.accountId }).from(invitationEnrollment).where(lte(invitationEnrollment.expiresAt, now)),
+  ))).run();
+  db.delete(invitationEnrollment).where(inArray(invitationEnrollment.invitationId,
+    db.select({ id: invitation.id }).from(invitation).where(lte(invitation.expiresAt, now)),
+  )).run();
+}
+
+/** Internal registration only. Invitation and enrollment secrets must stay out of logs. */
+@Injectable()
+export class InvitationEnrollment {
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(AUTH) private readonly auth: PlatformAuth,
+    @Inject(InvitationsService) private readonly invitations: InvitationsService,
+  ) {}
+
+  onModuleInit() {
+    this.db.transaction((tx) => { purgeExpiredEnrollments(tx, new Date()); }, { behavior: "immediate" });
+  }
+
+  reserve(key: EnrollmentKey) {
+    const enrollmentHash = keyHash(key.enrollmentKey);
+    this.db.transaction((tx) => {
+      const now = new Date();
+      const link = invitationByToken(tx, key.invitationToken);
+      requirePendingInvitation(link, now);
+
+      const previous = tx.select().from(invitationEnrollment).where(eq(invitationEnrollment.keyHash, enrollmentHash)).get();
+      if (previous) {
+        if (previous.invitationId !== link.id || !previous.accountId || previous.expiresAt <= now) throw missingEnrollment();
+        return;
+      }
+
+      const recent = tx.select({ total: count() }).from(invitationEnrollment).where(and(
+        eq(invitationEnrollment.invitationId, link.id), gt(invitationEnrollment.expiresAt, now),
+      )).get();
+      if (recent && recent.total >= enrollmentsPerInvitation) {
+        throw new HttpException({ code: "ENROLLMENT_LIMIT_REACHED" }, HttpStatus.TOO_MANY_REQUESTS);
+      }
+
+      purgeExpiredEnrollments(tx, now);
+      const accountId = randomUUID();
+      tx.insert(user).values({
+        id: accountId, name: "New account", email: placeholderEmail(accountId), status: "staged",
+        createdAt: now, updatedAt: now,
+      }).run();
+      tx.insert(invitationEnrollment).values({
+        keyHash: enrollmentHash, invitationId: link.id, accountId,
+        expiresAt: new Date(Math.min(now.getTime() + enrollmentLifetimeMs, link.expiresAt.getTime())),
+      }).run();
+    }, { behavior: "immediate" });
+  }
+
+  async writeInitialPassword(key: EnrollmentKey, password: string) {
+    const { password: passwords } = await this.auth.$context;
+    if (password.length < passwords.config.minPasswordLength || password.length > passwords.config.maxPasswordLength) {
+      throw new HttpException({ code: "INVALID_PASSWORD_LENGTH" }, HttpStatus.BAD_REQUEST);
+    }
+    const checkedAt = new Date();
+    requireStaged(readEnrollment(this.db, key, checkedAt), checkedAt);
+    const passwordHash = await passwords.hash(password);
+
+    this.db.transaction((tx) => {
+      const now = new Date();
+      // Hashing can finish after another attempt admits the account. Resolve
+      // the enrollment again in the same transaction as the credential write.
+      const enrollment = readEnrollment(tx, key, now);
+      requireStaged(enrollment, now);
+      if (enrollment.passwordHash) throw new ConflictException({ code: "INITIAL_CREDENTIAL_EXISTS" });
+      tx.insert(account).values({
+        id: randomUUID(), accountId: enrollment.accountId, userId: enrollment.accountId,
+        providerId: "credential", password: passwordHash, createdAt: now, updatedAt: now,
+      }).run();
+    }, { behavior: "immediate" });
+  }
+
+  // verifiedRecipientEmail comes from trusted application code after recipient
+  // verification. An invitation token alone does not prove ownership of its address.
+  async admit(key: EnrollmentKey, password: string, verifiedRecipientEmail: string, acceptance: AcceptInvitation) {
+    const email = verifiedRecipientEmail.toLowerCase();
+    if (isPlaceholderEmail(email)) throw missingEnrollment();
+    const { password: passwords } = await this.auth.$context;
+    const checked = readEnrollment(this.db, key, new Date());
+    requireInvitationRecipient(checked.link, email);
+    if (!checked.passwordHash || password.length > passwords.config.maxPasswordLength
+      || !await passwords.verify({ hash: checked.passwordHash, password })) throw missingEnrollment();
+
+    const result = this.db.transaction((tx) => {
+      const now = new Date();
+      const enrollment = readEnrollment(tx, key, now);
+      const { accountId, link } = enrollment;
+      requireInvitationRecipient(link, email);
+      if (accountId !== checked.accountId || enrollment.passwordHash !== checked.passwordHash) throw missingEnrollment();
+      if (enrollment.admittedAt) {
+        if (enrollment.status !== "active" || !enrollment.emailVerified || enrollment.email !== email) throw missingEnrollment();
+        return { accountId, communityId: link.communityId, slug: link.slug };
+      }
+      requireStaged(enrollment, now);
+      if (tx.select({ id: user.id }).from(user).where(eq(user.email, email)).get()) {
+        throw new ConflictException({ code: "EMAIL_ALREADY_REGISTERED" });
+      }
+      const activated = tx.update(user).set({ status: "active", email, emailVerified: true, updatedAt: now })
+        .where(and(eq(user.id, accountId), eq(user.status, "staged"))).run();
+      if (activated.changes !== 1) throw missingEnrollment();
+      this.invitations.acceptInTransaction(tx, link, accountId, acceptance, now);
+      const admitted = tx.update(invitationEnrollment).set({ admittedAt: now }).where(and(
+        eq(invitationEnrollment.keyHash, keyHash(key.enrollmentKey)),
+        eq(invitationEnrollment.accountId, accountId), isNull(invitationEnrollment.admittedAt),
+      )).run();
+      if (admitted.changes !== 1) throw missingEnrollment();
+      return { accountId, communityId: link.communityId, slug: link.slug };
+    }, { behavior: "immediate" });
+    this.invitations.wakeAfterAcceptance(result.communityId);
+    return result;
+  }
+}

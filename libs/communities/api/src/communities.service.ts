@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type {
-  ChatHistorySetting, Community, CommunityDetails, CreateCommunity, UpdateChatHistory, UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone,
+  ChatHistorySetting, Community, CommunityDetails, CreateCommunity, UpdateChatHistory, UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone, UpdateAdminPermission, AdminPermissions,
 } from "#contracts/community";
 import type { Database } from "#platform/api";
 import { featureChoice, featureIds, featureIdSchema, featureLock } from "#contracts/features";
@@ -10,13 +10,18 @@ import { communityTabs, movableAreaIds } from "#contracts/areas";
 import type { UpdateNavigation } from "#contracts/areas";
 import type { FeatureSetting, FeatureSettings, UpdateFeature } from "#contracts/features";
 import { communityLogoVersion } from "./logo.service.js";
-import { communityFeatureAccess, communityFeatures, DATABASE, MembershipGuard, missingCommunity, ScheduledPosts, storedFeatureSwitches, storedTabOrder } from "#platform/api";
+import { communityFeatureAccess, communityFeatures, DATABASE, MembershipGuard, missingCommunity, ScheduledPosts, storedAdminPermissions, storedFeatureSwitches, storedTabOrder } from "#platform/api";
 import { community, membership } from "#platform/api/schema";
 
 function project(row: { community: typeof community.$inferSelect; membership: typeof membership.$inferSelect; logo?: { storageKey: string } | null }): Community {
   const { id, slug, name, purpose, guidelines, theme, timeZone } = row.community;
   const logoVersion = row.logo ? communityLogoVersion(row.logo.storageKey) : undefined;
-  return { id, slug, name, purpose, guidelines, theme, timeZone, hasLogo: Boolean(row.logo), logoVersion, features: communityFeatures(row.community), tabOrder: storedTabOrder(row.community), membership: { displayName: row.membership.displayName, role: row.membership.role } };
+  const { displayName, role } = row.membership;
+  return {
+    id, slug, name, purpose, guidelines, theme, timeZone, hasLogo: Boolean(row.logo), logoVersion,
+    features: communityFeatures(row.community), tabOrder: storedTabOrder(row.community),
+    membership: { displayName, role, ...(role === "admin" ? { adminPermissions: storedAdminPermissions(row.community) } : {}) },
+  };
 }
 
 function sameDetails(left: CommunityDetails, right: CommunityDetails) {
@@ -106,9 +111,27 @@ export class CommunitiesService {
     return project(this.memberships.requireBySlug(accountId, slug));
   }
 
+  adminPermissions(accountId: string, id: string): AdminPermissions {
+    return storedAdminPermissions(this.memberships.require(accountId, id, "owner").community);
+  }
+
+  updateAdminPermission(accountId: string, id: string, { permission, allowed, expectedAllowed }: UpdateAdminPermission): AdminPermissions {
+    return this.db.transaction((tx) => {
+      const { community: current } = this.memberships.require(accountId, id, "owner");
+      const permissions = storedAdminPermissions(current);
+      if (permissions[permission] === allowed) return permissions;
+      if (permissions[permission] !== expectedAllowed) throw settingsConflict();
+      const next = { ...permissions, [permission]: allowed };
+      const updated = tx.update(community).set({ adminPermissions: JSON.stringify(next) })
+        .where(and(eq(community.id, id), eq(community.adminPermissions, current.adminPermissions))).returning({ id: community.id }).get();
+      if (!updated) throw settingsConflict();
+      return next;
+    }, { behavior: "immediate" });
+  }
+
   updateDetails(accountId: string, id: string, { expected, ...details }: UpdateCommunityDetails): Community {
     return this.db.transaction((tx) => {
-      const access = this.memberships.require(accountId, id, "owner");
+      const access = this.memberships.require(accountId, id, "settings");
       if (sameDetails(access.community, details)) return project(access);
       if (!sameDetails(access.community, expected)) throw settingsConflict();
       preserveLegacyCreateRequest(tx, access.community);
@@ -131,7 +154,7 @@ export class CommunitiesService {
   }
 
   features(accountId: string, id: string): FeatureSettings {
-    const { community: current } = this.memberships.require(accountId, id, "owner");
+    const { community: current } = this.memberships.require(accountId, id, "settings");
     const switches = storedFeatureSwitches(current);
     const access = communityFeatureAccess(current);
     return {
@@ -152,7 +175,7 @@ export class CommunitiesService {
 
   private saveFeature(accountId: string, id: string, featureId: string, { mode, expectedMode }: UpdateFeature): FeatureSetting {
     return this.db.transaction((tx) => {
-      const { community: current } = this.memberships.require(accountId, id, "owner");
+      const { community: current } = this.memberships.require(accountId, id, "settings");
       const feature = featureIdSchema.safeParse(featureId);
       if (!feature.success) throw missingCommunity();
       // Staff hold this feature back: the owner cannot change it at all, and the stored choice stays as it was.
@@ -179,7 +202,7 @@ export class CommunitiesService {
 
   updateNavigation(accountId: string, id: string, { order, expectedOrder }: UpdateNavigation): Community {
     return this.db.transaction((tx) => {
-      const access = this.memberships.require(accountId, id, "owner");
+      const access = this.memberships.require(accountId, id, "settings");
       const shown = this.shownOrder(access.community);
       const same = (left: readonly string[], right: readonly string[]) => left.length === right.length && left.every((area, index) => area === right[index]);
       if (same(order, shown)) return project(access);
@@ -194,7 +217,7 @@ export class CommunitiesService {
 
   updateAppearance(accountId: string, id: string, { theme, expectedTheme }: UpdateCommunityAppearance): Community {
     return this.db.transaction((tx) => {
-      const access = this.memberships.require(accountId, id, "owner");
+      const access = this.memberships.require(accountId, id, "settings");
       if (access.community.theme === theme) return project(access);
       if (access.community.theme !== expectedTheme) throw settingsConflict();
       preserveLegacyCreateRequest(tx, access.community);
@@ -205,7 +228,7 @@ export class CommunitiesService {
 
   updateTimeZone(accountId: string, id: string, { timeZone, expectedTimeZone }: UpdateCommunityTimeZone): Community {
     return this.db.transaction((tx) => {
-      const access = this.memberships.require(accountId, id, "owner");
+      const access = this.memberships.require(accountId, id, "settings");
       if (access.community.timeZone === timeZone) return project(access);
       if (access.community.timeZone !== expectedTimeZone) throw settingsConflict();
       const updated = tx.update(community).set({ timeZone }).where(eq(community.id, id)).returning().get();

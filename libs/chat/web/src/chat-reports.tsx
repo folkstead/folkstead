@@ -26,6 +26,7 @@ export function myReportsUrl(slug: string) {
 const unavailableText = "Nobody is available to review a report about this message right now.";
 
 function Audience({ community, preview }: { community: Community; preview: ChatReportPreview }) {
+  if (preview.audience === "moderators") return <p>The owner and admins of {community.name} can review this report. The person you report cannot see it.</p>;
   if (preview.audience === "owners") return <p>This report goes to the owners of {community.name}.</p>;
   if (preview.audience === "staff") {
     return <p>This report goes to Folkstead staff, because the message is from this community’s only owner. Staff see this report only, not the rest of the community.</p>;
@@ -102,13 +103,14 @@ export function ReportMessageForm({ community, thread, message, onChanged, onClo
     event.preventDefault();
     if (inFlight.current || load.status !== "ready") return;
     const { preview } = load;
+    if (preview.audience === "unavailable") return;
     inFlight.current = true;
     setPending(true);
     setError("");
     const text = reason.trim();
     try {
       await api(path + "/reports", chatReportReceiptSchema, operation.request({
-        expectedMessageVersion: preview.messageVersion, ...(text ? { reason: text } : {}),
+        expectedMessageVersion: preview.messageVersion, expectedAudience: preview.audience, ...(text ? { reason: text } : {}),
       }, "POST", path));
       operation.complete();
       setNotice("Report sent.");
@@ -118,6 +120,10 @@ export function ReportMessageForm({ community, thread, message, onChanged, onClo
       if (caught instanceof ApiError && caught.code === "CHAT_VERSION_CONFLICT") {
         operation.complete();
         setChanged(true);
+        setReload((value) => value + 1);
+      } else if (caught instanceof ApiError && caught.code === "CHAT_REPORT_AUDIENCE_CHANGED") {
+        operation.complete();
+        setError("Who can review this report changed. Review the updated details before sending.");
         setReload((value) => value + 1);
       } else if (caught instanceof ApiError && caught.code === "CHAT_REPORT_NO_REVIEWER") {
         setLoad({ status: "ready", preview: { ...preview, audience: "unavailable" } });
@@ -136,7 +142,7 @@ export function ReportMessageForm({ community, thread, message, onChanged, onClo
 
   const ready = load.status === "ready" ? load.preview : undefined;
   const canSend = ready !== undefined && ready.messageVersion === message.version && ready.audience !== "unavailable" && !ready.hasOpenReport;
-  const reviewers = ready?.audience === "staff" ? "Staff" : "Owners";
+  const reviewers = ready?.audience === "staff" ? "Staff" : ready?.audience === "moderators" ? "Reviewers" : "Owners";
   const text = message.body ?? attachmentQuote(message);
   const mineLink = <a href={myReportsUrl(community.slug)} onClick={onLink}>My Reports</a>;
   const closeOnly = (note: string) => <>

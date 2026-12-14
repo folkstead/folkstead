@@ -29,7 +29,15 @@ export const staffOutcomes: readonly ReviewOutcome[] = (["no-action", "community
 const feedLabel = (report: ChatReportItem) => chatReportFeedLabels[report.feed];
 const reporterName = (report: ChatReportItem) => report.reporterDisplayName ?? "Former member";
 const reportedName = (report: ChatReportItem) => report.reportedDisplayName ?? "Former member";
-const expiry = (report: ChatReportItem) => report.expired ? "Evidence expired" : "Expires " + formatDay(report.expiresAt);
+
+function ReportAttribution({ report }: { report: ReviewedReport }) {
+  return <>
+    <p className="hint">{report.communityName ? report.communityName + " · " : ""}{feedLabel(report)}</p>
+    <p className="meta">Sent <time dateTime={report.submittedAt}>{formatDay(report.submittedAt)}</time> · {report.expired
+      ? "Evidence expired"
+      : <>Expires <time dateTime={report.expiresAt}>{formatDay(report.expiresAt)}</time></>}</p>
+  </>;
+}
 
 function StatusChip({ report }: { report: ChatReportItem }) {
   return <Chip tone={report.status === "resolved" ? "success" : undefined}>{report.status === "resolved" ? "Resolved" : "Open"}</Chip>;
@@ -61,7 +69,7 @@ export function ReportList<T extends ReviewedReport>({ initial, loadMore, link }
     <ul className="panel item-rows report-rows">
       {pages.items.map((report) => <li key={report.id}>{link(report, <>
         <span className="item-title">{reporterName(report)} reported {reportedName(report)}</span>
-        <span className="hint">{report.communityName ? report.communityName + " · " : ""}{feedLabel(report)} · Sent {formatDay(report.submittedAt)} · {expiry(report)}</span>
+        <ReportAttribution report={report} />
         <StatusChip report={report} />
       </>)}</li>)}
     </ul>
@@ -132,16 +140,18 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
     }
   }
 
-  return <div className="stack">
+  return <div className="stack report-review">
     <section className="panel stack" aria-labelledby={headingId}>
-      <h2 id={headingId}>Reported Message</h2>
-      <p className="hint">{report.communityName ? report.communityName + " · " : ""}{feedLabel(report)} · Sent {formatDay(report.submittedAt)} · {expiry(report)}</p>
+      <div className="stack-tight">
+        <h2 id={headingId}>Reported Message</h2>
+        <ReportAttribution report={report} />
+      </div>
       <p>Reported by <strong>{reporterName(report)}</strong> about a message from <strong>{reportedName(report)}</strong>.</p>
       {evidence && !report.expired
         ? <>
           {evidence.text && <blockquote className="chat-report-quote reading-text">{evidence.text}</blockquote>}
           {evidence.photo && <img className="chat-report-photo" src={chatPhotoUrl(path)} alt="The reported photo" width={evidence.photo.width} height={evidence.photo.height} />}
-          {evidence.attachment && <p className="hint">Shared {evidence.attachment.kind === "meetup" ? "Meetup" : "discussion"}: {evidence.attachment.title}</p>}
+          {evidence.attachment && <p>Shared {evidence.attachment.kind === "meetup" ? "Meetup" : "discussion"}: {evidence.attachment.title}</p>}
         </>
         : <p>The reported text expired on {formatDay(report.expiresAt)} and is no longer available.</p>}
       <div className="stack-tight">
@@ -153,13 +163,16 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
     {report.status === "resolved"
       ? <section className="panel stack" aria-labelledby={headingId + "-resolved"}>
         <h2 id={headingId + "-resolved"} ref={status} tabIndex={-1}>Resolved</h2>
-        <p><strong>{report.outcome ? outcomeLabels[report.outcome] : "Resolved"}</strong>{report.resolvedAt && <> · {formatDay(report.resolvedAt)}</>}</p>
+        <div className="stack-tight">
+          <p><strong className="item-title">{report.outcome ? outcomeLabels[report.outcome] : "Resolved"}</strong></p>
+          {report.resolvedAt && <p className="meta">Resolved <time dateTime={report.resolvedAt}>{formatDay(report.resolvedAt)}</time></p>}
+        </div>
         {report.note && <p className="reading-text">{report.note}</p>}
         {error && <p className="hint" role="status">{error}</p>}
       </section>
       : <form className="panel form-stack" aria-labelledby={headingId + "-resolve"} aria-busy={pending} onSubmit={(event) => { event.preventDefault(); void resolve(); }}>
         <h2 id={headingId + "-resolve"}>Resolve Report</h2>
-        <p className="hint">Resolving a report records the outcome only. It doesn’t remove the message or change anyone’s access.</p>
+        <p>Resolving a report records the outcome only. It doesn’t remove the message or change anyone’s access.</p>
         {guidance}
         <fieldset className="theme-field" disabled={pending} aria-labelledby={legendId}>
           <legend id={legendId}>Outcome</legend>

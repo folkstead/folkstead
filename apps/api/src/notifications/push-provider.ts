@@ -13,7 +13,7 @@ export interface PushDelivery {
   device: { endpoint: string; p256dh: string; auth: string };
   identity: PushIdentity;
   id: string;
-  payload: { deviceId: string; messageId: string; tag: string; title: string; body: string };
+  payload: { deviceId: string; messageId: string; tag: string };
   ttl: number;
 }
 

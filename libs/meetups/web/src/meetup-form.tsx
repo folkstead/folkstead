@@ -165,11 +165,11 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
         <h2>Review the Latest Meetup</h2>
         <MeetupStatus meetup={latest} />
         <p className="reading-text">{latest.title}</p>
-        {latest.description && <p className="reading-text hint">{latest.description}</p>}
         <MeetupTime meetup={latest} />
         {latest.location && <p className="reading-text">{latest.location}</p>}
         {latest.meetingUrl && <p className="reading-text">{latest.meetingUrl}</p>}
         {latest.arrivalNote && <p className="reading-text">{latest.arrivalNote}</p>}
+        {latest.description && <p className="reading-text">{latest.description}</p>}
         <p className="hint">{stale
           ? "Review the latest details before applying your changes. Your draft is still below."
           : "Refresh to check for changes before trying again."}</p>
