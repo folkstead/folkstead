@@ -122,6 +122,6 @@ export class CommunitiesController {
 
   @Get("communities/:slug")
   summary(@Req() request: Request, @Param("slug") slug: string) {
-    return this.communities.summary(platformAccount(request).id, slug);
+    return this.communities.view(platformAccount(request), slug);
   }
 }

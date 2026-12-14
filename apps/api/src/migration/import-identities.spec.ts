@@ -73,6 +73,7 @@ it("imports one owner with separate staged accounts and community memberships", 
   const actual = state();
   expect(actual.communities.map(({ id }) => id)).toEqual([id]);
   expect(actual.accounts).toHaveLength(4);
+  expect(actual.memberships.map(({ lastActiveOn }) => lastActiveOn)).toEqual([null, null, null, null]);
   for (const imported of actual.accounts) {
     expect(imported).toMatchObject({ status: "staged", email: placeholderEmail(imported.id), emailVerified: false, emailFree: false, createdAt: fixtureInstant });
     expect(findActivePlatformAccount(storage.db, imported.id)).toBeUndefined();

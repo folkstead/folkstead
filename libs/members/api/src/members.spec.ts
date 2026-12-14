@@ -102,7 +102,7 @@ it("lets owners suspend and restore ordinary members without losing profile shar
   expect(list.status).toBe(200);
   const access = memberAccessListSchema.parse(await list.json());
   expect(access.members.find(({ membershipId }) => membershipId === firstMembershipId)).toEqual({
-    membershipId: firstMembershipId, displayName: "zoe", role: "member", status: "active", accessVersion: 0,
+    membershipId: firstMembershipId, displayName: "zoe", role: "member", status: "active", accessVersion: 0, lastActiveOn: null,
   });
   expect(access.members.find(({ role }) => role === "owner")).toMatchObject({
     displayName: "Organizer", role: "owner", status: "active",

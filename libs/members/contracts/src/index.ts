@@ -15,7 +15,7 @@ export const memberAccessEntrySchema = z.strictObject({
 });
 
 export const memberAccessListSchema = z.strictObject({
-  members: z.array(memberAccessEntrySchema),
+  members: z.array(memberAccessEntrySchema.extend({ lastActiveOn: z.iso.date().nullable() })),
 });
 
 export const updateMemberAccessSchema = z.strictObject({

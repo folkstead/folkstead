@@ -18,7 +18,7 @@ it("refreshes member access without showing an older roster after a suspension",
         delayNextRead = false;
         return olderRead.promise;
       }
-      return Response.json({ members: rows });
+      return Response.json({ members: rows.map((row) => ({ ...row, lastActiveOn: null })) });
     }
     if (url === base + "/members/" + active.membershipId + "/access" && options?.method === "PATCH") {
       rows = [suspended];
@@ -36,7 +36,7 @@ it("refreshes member access without showing an older roster after a suspension",
   delayNextRead = true;
   await interact(() => { void app.invalidate(); });
   await interact(() => button("Confirm suspension")?.click());
-  await interact(() => olderRead.resolve(Response.json({ members: [active] })));
+  await interact(() => olderRead.resolve(Response.json({ members: [{ ...active, lastActiveOn: null }] })));
   expect(button("Manage")).toBeUndefined();
   await interact(() => button("Suspended")?.click());
   await interact(() => button("Manage")?.click());
@@ -263,7 +263,7 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
     if (url === "/api/session") return Response.json({ id: "north", email: "north@example.test" });
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base + "/invitations") return Response.json([]);
-    if (url === base + "/members/access") return Response.json({ members: rows });
+    if (url === base + "/members/access") return Response.json({ members: rows.map((row) => ({ ...row, lastActiveOn: "2026-12-14" })) });
     if (url === base + "/members/" + active.membershipId + "/access" && options?.method === "PATCH") {
       rows = [{ ...active, status: "suspended", accessVersion: 1 }];
       return Response.json(rows[0]);
@@ -278,6 +278,7 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
   const row = element(".member-row", HTMLElement);
   expect(row.querySelectorAll('.avatar[aria-hidden="true"]')).toHaveLength(1);
   expect(row.querySelector('.chip[data-tone="success"]')?.textContent).toBe("Active");
+  expect(row.querySelector("time")?.dateTime).toBe("2026-12-14");
   const manage = row.querySelector<HTMLButtonElement>('button[aria-label="Manage Neighbor"]');
   expect(manage?.textContent).toBe("Manage");
   await interact(() => manage?.click());

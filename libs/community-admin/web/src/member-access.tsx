@@ -22,6 +22,7 @@ const accessViews: ReadonlyArray<{ value: AccessFilter; label: string }> = [
 const roleLabels = { owner: "Owner", admin: "Admin", member: "Member" };
 const actionLabels = { appoint: "Make admin", demote: "Remove admin", suspend: "Suspend access", restore: "Restore access", remove: "Remove for good" };
 const confirmLabels = { appoint: "Make admin", demote: "Remove admin", suspend: "Confirm suspension", restore: "Confirm restoration", remove: "Remove for good" };
+const activityDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 
 let accessRead = 0;
 
@@ -189,6 +190,9 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
                 <div className="stack-tight">
                   <strong className="item-title">{member.displayName}</strong>
                   <span className="hint">{roleLabels[member.role]}</span>
+                  <span className="hint">{member.lastActiveOn
+                    ? <>Last active <time dateTime={member.lastActiveOn}>{activityDate.format(new Date(member.lastActiveOn))}</time></>
+                    : "No activity recorded"}</span>
                 </div>
               </div>
               <div className="member-row-actions">

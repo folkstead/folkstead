@@ -533,6 +533,13 @@
       "when": 1797268418287,
       "tag": "0075_member_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "6",
+      "when": 1797274017137,
+      "tag": "0076_member_last_active",
+      "breakpoints": true
     }
   ]
 }

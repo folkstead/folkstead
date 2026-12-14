@@ -124,7 +124,15 @@ export const communitySchema = z.object({
 
 export const communitiesSchema = z.array(communitySchema);
 
+export const communityActivityReportSchema = z.strictObject({
+  activityClaim: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export const communityViewSchema = communitySchema.extend({
+  activityClaim: communityActivityReportSchema.shape.activityClaim.optional(),
+});
+
 export type Community = z.infer<typeof communitySchema>;
+export type CommunityView = z.infer<typeof communityViewSchema>;
 export type CreateCommunity = z.infer<typeof createCommunitySchema>;
 export type CommunityDetails = z.infer<typeof communityDetailsSchema>;
 export type UpdateCommunityDetails = z.infer<typeof updateCommunityDetailsSchema>;

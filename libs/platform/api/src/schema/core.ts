@@ -50,6 +50,8 @@ export const membership = sqliteTable("membership", {
   createRequestFingerprint: text("create_request_fingerprint"),
   status: text("status", { enum: ["active", "suspended", "revoked"] }).notNull().default("active"),
   accessVersion: integer("access_version").notNull().default(0),
+  // Most recent reported calendar date in this community, with no time of day.
+  lastActiveOn: text("last_active_on"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 }, (table) => [
   unique("membership_account").on(table.communityId, table.accountId),

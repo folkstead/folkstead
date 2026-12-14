@@ -10,7 +10,7 @@ import { communityTabs, movableAreaIds } from "#contracts/areas";
 import type { UpdateNavigation } from "#contracts/areas";
 import type { FeatureSetting, FeatureSettings, UpdateFeature } from "#contracts/features";
 import { communityLogoVersion } from "./logo.service.js";
-import { communityFeatureAccess, communityFeatures, DATABASE, findActivePlatformAccount, MembershipGuard, missingCommunity, recordCommunityActivity, ScheduledPosts, storedAdminPermissions, storedFeatureSwitches, storedTabOrder } from "#platform/api";
+import { communityActivityClaim, communityFeatureAccess, communityFeatures, DATABASE, findActivePlatformAccount, MembershipGuard, missingCommunity, recordCommunityActivity, ScheduledPosts, storedAdminPermissions, storedFeatureSwitches, storedTabOrder } from "#platform/api";
 import { community, membership } from "#platform/api/schema";
 import type { CommunityEmailPolicy } from "#platform/api/schema";
 
@@ -118,6 +118,11 @@ export class CommunitiesService {
 
   summary(accountId: string, slug: string): Community {
     return project(this.memberships.requireBySlug(accountId, slug));
+  }
+
+  view(account: { id: string; sessionId: string }, slug: string) {
+    const access = this.memberships.requireBySlug(account.id, slug);
+    return { ...project(access), activityClaim: communityActivityClaim(account.sessionId, access.membership.id) };
   }
 
   emailPolicy(accountId: string, id: string) {

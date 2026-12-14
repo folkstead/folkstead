@@ -141,7 +141,7 @@ Source: `server/src/auth.ts`, `server/src/google-auth.ts`, `client/src/auth.tsx`
 | A2 | Sign in with Google; register from an invitation; connect Google to an existing account | None | Missing | [Sign-in options](community-email-policy.md#sign-in-options) Slice 3 |
 | A3 | An admin generates a 24-hour password reset link | An owner or admin can issue a single-use link to an eligible email-free member of one community | Done | [Community password recovery](community-email-policy.md#slice-2--reset-link-from-an-owner-or-admin) (decision 42) |
 | A4 | Sign-in attempts are rate limited | Rate limited outside local runs | Done | |
-| A5 | Explicit activity reporting gives admins a last-active time | None | Missing | [Community Admin](community-admin.md) Slice 15 |
+| A5 | Explicit activity reporting gives admins a last-active time | Last active calendar date for the current community in Member Access | Done | [Last Active](community-admin.md#slice-15--last-active) (decision 51) |
 | A6 | Versioned terms that every member must accept | Guidelines accepted on joining | Partial | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2 |
 | A7 | Delete my own account with my password or a fresh Google proof | Lifecycle defaults confirmed; no flow | Missing | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 3 |
 | A8 | A stale tab cannot act as a newly signed-in account | Every request names its account; a stale tab is refused and reloads | Done | [Sign-in options](community-email-policy.md#slice-4--a-stale-tab-cannot-act-as-someone-else) Slice 4 |
@@ -284,7 +284,7 @@ Source: `client/src/admin.tsx`, `server/src/members.ts`, `server/src/root-admin.
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | AD1 | Several admins, plus one operator | One owner can appoint several community admins and configure their delegated permissions | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 (decisions 5 and 21). [Synthetic migration](virtue-crew-migration.md#slice-1--offline-synthetic-identities-and-reconciliation) verifies operator and admin mapping (decision 29). Community Admin Slice 11 adds the Activity Log |
-| AD2 | Users list with last sign-in, schedule status, terms acceptance, and notification settings | Member access list | Partial | [Community Admin](community-admin.md) Slice 15, [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2, and notifications |
+| AD2 | Users list with last sign-in, schedule status, terms acceptance, and notification settings | Member Access includes the community-local last active date | Partial | [Last Active](community-admin.md#slice-15--last-active), [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2, and notifications |
 | AD3 | The operator permanently deletes a member | The owner or a delegated admin permanently removes a membership, local profile, and settings. The account and other memberships stay, and shared posts show “Former member.” | Done | [Community Admin](community-admin.md#slice-13--remove-a-member-for-good) Slice 13 (decisions 22 and 50) |
 | AD4 | Manage and revoke invitations | Same | Done | |
 | AD5 | Review reports | Same | Done | |

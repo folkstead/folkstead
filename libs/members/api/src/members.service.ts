@@ -4,7 +4,7 @@ import { memberRemovalReasonLabels } from "#members/contracts";
 import type { MemberAccessEntry, MemberAccessList, MemberDirectory, RemoveMembership, UpdateMemberAccess, UpdateMemberRole } from "#members/contracts";
 import { MESSAGE_PHOTOS } from "#messaging/api";
 import type { MessagePhotos } from "#messaging/api";
-import { activeCommunityMember, findActivePlatformAccount, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, recordCommunityActivity, requireFeature } from "#platform/api";
+import { activeCommunityMember, communityActivityClaim, findActivePlatformAccount, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, recordCommunityActivity, requireFeature } from "#platform/api";
 import type { Database, FeatureRow } from "#platform/api";
 import { memberPhoto, memberReminder, membership, user } from "#platform/api/schema";
 import { ProfilePhotoService } from "./profile-photo.service.js";
@@ -61,12 +61,13 @@ export class MembersService {
       role: membership.role,
       status: membership.status,
       accessVersion: membership.accessVersion,
+      lastActiveOn: membership.lastActiveOn,
     }).from(membership).where(and(
       eq(membership.communityId, communityId),
       inArray(membership.status, ["active", "suspended"]),
     )).all();
     const collator = new Intl.Collator(undefined, { sensitivity: "base" });
-    const members = rows.flatMap<MemberAccessEntry>((row) => {
+    const members = rows.flatMap<MemberAccessList["members"][number]>((row) => {
       if (row.status === "revoked") return [];
       return [{
         membershipId: row.membershipId,
@@ -74,12 +75,28 @@ export class MembersService {
         role: row.role,
         status: row.status,
         accessVersion: row.accessVersion,
+        lastActiveOn: row.lastActiveOn,
       }];
     });
     return {
       members: members.sort((left, right) => collator.compare(left.displayName, right.displayName)
         || left.membershipId.localeCompare(right.membershipId)),
     };
+  }
+
+  recordActivity(account: { id: string; sessionId: string }, communityId: string, claim: string) {
+    this.db.transaction((tx) => {
+      const access = this.memberships.require(account.id, communityId);
+      if (claim !== communityActivityClaim(account.sessionId, access.membership.id)) {
+        throw new ConflictException({ code: "COMMUNITY_ACTIVITY_STALE" });
+      }
+      const lastActiveOn = new Intl.DateTimeFormat("en-CA", {
+        timeZone: access.community.timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+      }).format(new Date());
+      if (access.membership.lastActiveOn === lastActiveOn) return;
+      tx.update(membership).set({ lastActiveOn })
+        .where(and(eq(membership.communityId, communityId), eq(membership.id, access.membership.id))).run();
+    }, { behavior: "immediate" });
   }
 
   updateAccess(
@@ -168,7 +185,7 @@ export class MembersService {
       this.lifecycle.removed(tx, { communityId, membershipId });
       tx.update(membership).set({
         accountId: null, displayName: "Former member", role: "member", status: "revoked", createdAt: new Date(0),
-        accessVersion: target.accessVersion + 1, createOperationKey: null, createRequestFingerprint: null,
+        accessVersion: target.accessVersion + 1, createOperationKey: null, createRequestFingerprint: null, lastActiveOn: null,
       }).where(and(eq(membership.communityId, communityId), eq(membership.id, membershipId))).run();
       return photo;
     }, { behavior: "immediate" });

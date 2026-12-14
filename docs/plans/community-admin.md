@@ -642,8 +642,8 @@ Closes only part of AD2.
 **Reference** Carry forward explicit reports from the visible, focused
 community view and reject reports from a stale session. Folkstead scopes
 reports to the current membership and stores its community-local date.
-Member Access shows that date alone and leaves it empty until the first
-report. Platform sign-in and imported history do not supply a fallback.
+Member Access shows that date alone and says “No activity recorded” until
+the first report. Platform sign-in and imported history do not supply a fallback.
 [Virtue Crew endpoint](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/auth.ts#L575-L595)
 · [client reporting](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L331-L363)
 · [admin projection](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/members.ts#L176-L189).
@@ -659,8 +659,11 @@ community, to notice who has drifted away.
   (decision 51). The [planned bio setting](profile-fields.md#slice-f-show-last-active-on-the-bio)
   controls a separate audience.
 
-**Verify** That activity in one community never updates another, and that
-members cannot see each other's dates.
+**Verify** With the same account in two communities, open just one at phone
+width and check both Member Access lists as an owner or admin. Check the
+community’s midnight boundary, persistence across restart, stale sessions
+and revoked admin access, and that member directory and bio responses omit
+the date. Confirm removal clears the date from the retained membership key.
 
 ### Open questions for Slices 10 to 15
 
